@@ -60,8 +60,9 @@ export function ShareMenu({ url, handle, name, bio, avatarUrl, showNfc, qrStyle,
           setPngSrc(png);
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (cancelled) return;
+        console.error("[share:qr-render-failed]", error);
         setQrFailed(true);
         toast.error(t("profile.generationFailed"));
       });
