@@ -901,7 +901,7 @@ export function ProfileView({
                 {b.thumbnailUrl ? (
                   <img
                     src={b.thumbnailUrl}
-                    alt=""
+                    alt={tx("image.linkIcon", { name: b.label })}
                     className="h-6 w-6 shrink-0 rounded-md object-cover"
                     loading="lazy"
                   />
