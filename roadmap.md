@@ -628,3 +628,9 @@
 - [x] raspy-flower: 0302 stond er al; 0303 toegepast met checksum-guard (357246a0…), gelijk aan productie
 - [ ] Deploy main naar Vercel + live test /tour met testadres — wacht op: eigenaar (buiten Lovable)
 - [ ] Fase 0–10 masterspec: Fase 0 grotendeels al klaar; plan voorgelegd — wacht op: GO eigenaar voor Fase 1
+
+## Fase 1 masterplan (2026-11-22)
+- [x] Titels: 20–60 tekens én ≤ 580 px (Arial 20 px, vaste breedtetabel src/lib/seo/title-width.ts); fitTitle kort ook op breedte in
+- [x] Zero-JS: rawHtmlIssues eist <main> + ≥ 200 tekens tekst zonder scripts; crawl van 155 sitemap-pagina's × NL/EN/FR/DE: 0 problemen
+- [x] Redirects: body met <title> + canonical = Location, gecontroleerd in crawl (/@jdelplanche 308 ok)
+- [ ] Fase 2 (wacht op GO): onbekend /u/-adres geeft 200 zonder inhoud (soft-404); trailing slash geeft 307 i.p.v. 308; /nl, /fr, /de, /en zonder pad geven 404; http→https en www→apex lopen via Vercel zelf (body daar niet in onze code)

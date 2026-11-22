@@ -3,7 +3,7 @@ import { docs, docHead, getDoc } from "@/lib/docs-catalog";
 import { PAGE_CARDS } from "@/lib/page-cards";
 import { PRESS_COPY, PRESS_LOCALES, pressHead } from "@/lib/press/press-kit";
 import { brandTitle } from "@/lib/page-title";
-import { DESCRIPTION_LIMITS, TITLE_LIMITS } from "@/lib/seo/metadata-guard";
+import { DESCRIPTION_LIMITS, TITLE_LIMITS, TITLE_MAX_PX, titlePixelWidth } from "@/lib/seo/metadata-guard";
 
 // Bing and Google report titles over 60 and descriptions outside 120–155 characters.
 // Source metadata must already fit, so the runtime guard never has to cut or pad it.
@@ -23,6 +23,7 @@ function expectFits(label: string, title: string, description: string) {
   expect(title.endsWith(" | ROUT"), `${label}: title must end with " | ROUT"`).toBe(true);
   expect(title.length, `${label}: title "${title}"`).toBeGreaterThanOrEqual(TITLE_LIMITS.min);
   expect(title.length, `${label}: title "${title}"`).toBeLessThanOrEqual(TITLE_LIMITS.max);
+  expect(titlePixelWidth(title), `${label}: title "${title}" is too wide`).toBeLessThanOrEqual(TITLE_MAX_PX);
   expect(description.length, `${label}: description "${description}"`).toBeGreaterThanOrEqual(DESCRIPTION_LIMITS.min);
   expect(description.length, `${label}: description "${description}"`).toBeLessThanOrEqual(DESCRIPTION_LIMITS.max);
 }
