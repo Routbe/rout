@@ -625,6 +625,6 @@
 - [x] Rondleidingskeuzes uit een andere browser: alleen via eenmalige nonce in precies die inloglink, gebonden aan het e-mailadres, single-use; nooit meer op los e-mailadres
 - [x] /u/-beschikbaarheidscheck: 30 per minuut per lid (Neon, fail-closed), look-alikes/Unicode/spaties geweigerd, zelfde antwoord voor gereserveerd/alias/root
 - [x] Preview-only BETTER_AUTH_SECRET ingesteld
-- [ ] raspy-flower bijwerken met 0302 en 0303 — wacht op: beheerdersverbinding (neondb_owner) voor raspy-flower; de enige Neon-verbinding wijst naar productie
+- [x] raspy-flower: 0302 stond er al; 0303 toegepast met checksum-guard (357246a0…), gelijk aan productie
 - [ ] Deploy main naar Vercel + live test /tour met testadres — wacht op: eigenaar (buiten Lovable)
 - [ ] Fase 0–10 masterspec: Fase 0 grotendeels al klaar; plan voorgelegd — wacht op: GO eigenaar voor Fase 1
