@@ -176,8 +176,18 @@ export const checkAliasHandle = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator(validateHandle)
   .handler(async ({ data, context }) => {
+    const { aliasCheckInputIssue, ALIAS_CHECK_RULE } = await import("./alias-check");
+    // Same answer for a reserved name and a taken one, and for an alias or a root
+    // name: the probe only says "free or not", never whose name it is.
+    if (aliasCheckInputIssue(data.handle)) return { ok: false, reason: "invalid" as const };
+    const { hitRateLimit } = await import("./rate-limit-db.server");
+    const limit = await hitRateLimit("alias-check", context.userId, ALIAS_CHECK_RULE, { failClosed: true }).catch(
+      () => ({ ok: false }),
+    );
+    if (!limit.ok) return { ok: false, reason: "rate_limited" as const };
     const { isAliasHandleFree } = await import("./alias-profile.server");
-    return isAliasHandleFree(data.handle, context.userId);
+    const free = await isAliasHandleFree(data.handle, context.userId);
+    return free.ok ? free : { ok: false, reason: "taken" as const };
   });
 
 /** Publieke read voor de `/u/<handle>`-pagina's — geen auth nodig. */

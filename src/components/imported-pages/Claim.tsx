@@ -440,7 +440,7 @@ function AliasClaimForm({ initial, onDone }: { initial: string | null; onDone: (
     timer.current = window.setTimeout(async () => {
       try {
         const res = await checkAliasHandle({ data: { handle: name } });
-        setCheck({ checking: false, ok: res.ok, reason: res.ok ? undefined : t("claim.alias.taken") });
+        setCheck({ checking: false, ok: res.ok, reason: res.ok ? undefined : res.reason === "rate_limited" ? t("claim.checkFailed") : t("claim.alias.taken") });
       } catch {
         setCheck({ checking: false, ok: null, reason: t("claim.checkFailed") });
       }
