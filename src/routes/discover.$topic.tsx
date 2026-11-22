@@ -14,13 +14,14 @@ export const Route = createFileRoute("/discover/$topic")({
   head: ({ loaderData, params }) => {
     if (!loaderData) return { meta: [{ title: "Pagina niet gevonden | ROUT" }, { name: "robots", content: "noindex" }] };
     const c = discoverCopy(loaderData.locale).topics[loaderData.slug];
-    const title = `${c.brand}: ${c.title}`;
+    const title = c.seo.title;
+    const description = c.seo.description;
     return {
       meta: [
         { title },
-        { name: "description", content: c.lead },
+        { name: "description", content: description },
         { property: "og:title", content: title },
-        { property: "og:description", content: c.lead },
+        { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: `https://rout.be/discover/${loaderData.slug}` },
         { property: "og:image", content: topicCardImage(loaderData.slug, loaderData.locale) },
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/discover/$topic")({
         { property: "og:image:alt", content: title },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
-        { name: "twitter:description", content: c.lead },
+        { name: "twitter:description", content: description },
         { name: "twitter:image", content: topicCardImage(loaderData.slug, loaderData.locale) },
         { name: "theme-color", content: TOPIC_CARD_ACCENT[loaderData.slug][0] },
       ],
