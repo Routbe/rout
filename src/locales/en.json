@@ -2373,5 +2373,13 @@
   "trust.reason.already_proven": "Your authority is already proven with an official document.",
   "trust.reason.frozen": "Your authority is frozen.",
   "trust.reason.statement_mismatch": "The details changed in the meantime. Please try again.",
-  "trust.admin.result.audit_chain_broken": "The audit log is not intact. Nothing was decided."
+  "trust.admin.result.audit_chain_broken": "The audit log is not intact. Nothing was decided.",
+  "image.profilePhotoOf": "Profile photo of {{name}}",
+  "image.workspaceLogoOf": "Logo of {{name}}",
+  "image.albumArt": "Album cover of {{title}}",
+  "image.gameArt": "Image of {{title}}",
+  "image.videoThumb": "Video preview: {{title}}",
+  "image.postImage": "Image in post by {{name}}",
+  "image.bitmoji": "Bitmoji avatar",
+  "image.linkIcon": "Icon for {{name}}"
 }

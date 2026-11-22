@@ -2373,5 +2373,13 @@
   "trust.reason.already_proven": "Ihre Befugnis ist bereits mit einem offiziellen Dokument nachgewiesen.",
   "trust.reason.frozen": "Ihre Befugnis ist eingefroren.",
   "trust.reason.statement_mismatch": "Die Angaben haben sich inzwischen geändert. Bitte erneut versuchen.",
-  "trust.admin.result.audit_chain_broken": "Das Audit-Protokoll ist nicht intakt. Es wurde nichts entschieden."
+  "trust.admin.result.audit_chain_broken": "Das Audit-Protokoll ist nicht intakt. Es wurde nichts entschieden.",
+  "image.profilePhotoOf": "Profilfoto von {{name}}",
+  "image.workspaceLogoOf": "Logo von {{name}}",
+  "image.albumArt": "Albumcover von {{title}}",
+  "image.gameArt": "Bild von {{title}}",
+  "image.videoThumb": "Videovorschau: {{title}}",
+  "image.postImage": "Bild im Beitrag von {{name}}",
+  "image.bitmoji": "Bitmoji-Avatar",
+  "image.linkIcon": "Symbol für {{name}}"
 }

@@ -2373,5 +2373,13 @@
   "trust.reason.already_proven": "Votre pouvoir est déjà prouvé par un document officiel.",
   "trust.reason.frozen": "Votre pouvoir est gelé.",
   "trust.reason.statement_mismatch": "Les données ont changé entre-temps. Réessayez.",
-  "trust.admin.result.audit_chain_broken": "Le journal d'audit n'est pas intact. Rien n'a été décidé."
+  "trust.admin.result.audit_chain_broken": "Le journal d'audit n'est pas intact. Rien n'a été décidé.",
+  "image.profilePhotoOf": "Photo de profil de {{name}}",
+  "image.workspaceLogoOf": "Logo de {{name}}",
+  "image.albumArt": "Pochette de {{title}}",
+  "image.gameArt": "Image de {{title}}",
+  "image.videoThumb": "Aperçu vidéo : {{title}}",
+  "image.postImage": "Image de la publication de {{name}}",
+  "image.bitmoji": "Avatar Bitmoji",
+  "image.linkIcon": "Icône de {{name}}"
 }

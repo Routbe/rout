@@ -2373,5 +2373,13 @@
   "trust.reason.already_proven": "Je bevoegdheid is al met een officieel document bewezen.",
   "trust.reason.frozen": "Je bevoegdheid is bevroren.",
   "trust.reason.statement_mismatch": "De gegevens zijn intussen gewijzigd. Probeer opnieuw.",
-  "trust.admin.result.audit_chain_broken": "Het auditlogboek is niet intact. Er is niets beslist."
+  "trust.admin.result.audit_chain_broken": "Het auditlogboek is niet intact. Er is niets beslist.",
+  "image.profilePhotoOf": "Profielfoto van {{name}}",
+  "image.workspaceLogoOf": "Logo van {{name}}",
+  "image.albumArt": "Albumhoes van {{title}}",
+  "image.gameArt": "Afbeelding van {{title}}",
+  "image.videoThumb": "Videovoorbeeld: {{title}}",
+  "image.postImage": "Afbeelding bij bericht van {{name}}",
+  "image.bitmoji": "Bitmoji-avatar",
+  "image.linkIcon": "Pictogram van {{name}}"
 }
