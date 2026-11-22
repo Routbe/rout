@@ -73,3 +73,16 @@ describe("press pages", () => {
     expect(canonical?.href).toMatch(/^https:\/\/rout\.be\//);
   });
 });
+
+describe("discover product pages", async () => {
+  const { discoverCopy } = await import("@/lib/discover/copy");
+  const { TOPIC_SLUGS } = await import("@/lib/discover/topics");
+  for (const locale of ["nl", "en", "fr", "de"] as const) {
+    for (const slug of TOPIC_SLUGS) {
+      it(`${slug} (${locale}) has search metadata within limits`, () => {
+        const { seo } = discoverCopy(locale).topics[slug];
+        expectFits(`discover ${slug} ${locale}`, seo.title, seo.description);
+      });
+    }
+  }
+});
