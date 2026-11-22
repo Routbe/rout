@@ -14,6 +14,8 @@ export const ALIAS_CHECK_RULE = { limit: 30, windowSec: 60 } as const;
 export function aliasCheckInputIssue(raw: string): "invalid" | null {
   const typed = sanitizeHandleInput(raw);
   if (!typed) return "invalid";
+  // No hidden rewriting: spaces, percent-escapes and the like are refused, not folded away.
+  if (raw.trim().replace(/^@+/, "").toLowerCase() !== typed) return "invalid";
   if (typed !== typed.normalize("NFKC")) return "invalid";
   if (strictHandleIssue(typed, { alias: true })) return "invalid";
   if (normalizeHandle(typed) !== typed) return "invalid";
