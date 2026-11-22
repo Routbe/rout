@@ -136,16 +136,20 @@ export const Route = createFileRoute("/$username")({
       /* keep the fallback */
     }
     if (looksLikeBase36Slug(params.username) || RESERVED_SLUGS.has(handle)) {
-      return { handle, locale, profile: null as Row };
+      // An unknown short code or a reserved name that is no page: a real 404.
+      throw notFound({ data: { handle, free: false } });
     }
     // Omgezet naar workspace: het oude adres stuurt 30 dagen tijdelijk door.
     const migrated = await resolveMigratedHandle({ data: { handle, space: "root" } }).catch(() => null);
     if (migrated) throw redirect({ to: "/w/$slug", params: { slug: migrated }, statusCode: 302 });
     let row: Row = null;
+    // A failed lookup is not "missing": only a successful empty answer becomes a 404.
+    let lookupFailed = false;
     try {
       row = (await getPublicProfileByHandle({ data: { handle } })) as Row;
     } catch {
       row = null;
+      lookupFailed = true;
     }
     if (row) {
       // Eén hoofd-URL per identiteit: de niet-gekozen vorm (met/zonder @)
@@ -156,6 +160,8 @@ export const Route = createFileRoute("/$username")({
     } else {
       const wsSlug = await resolveWorkspaceRootAlias({ data: { handle } }).catch(() => null);
       if (wsSlug) throw redirect({ to: "/w/$slug", params: { slug: wsSlug }, statusCode: 301 });
+      // No member, no workspace: a real HTTP 404 (never a soft 404 with status 200).
+      if (!lookupFailed) throw notFound({ data: { handle, free: false } });
     }
     return { handle, locale, profile: row };
   },
