@@ -46,7 +46,35 @@ describe("the single daily job purges organisation review documents", () => {
   it("a failing trust sweep does not stop the other purges", async () => {
     sweep.mockRejectedValueOnce(new Error("neon down"));
     const body = await (await callDaily({ authorization: `Bearer ${SECRET}` })).json();
-    expect(body.organisationTrust).toEqual({ error: true });
+    expect(body.organisationTrust).toEqual({ ok: false, code: "organisation_trust_failed" });
     expect(body.assets).toEqual({ ok: true });
+  });
+
+  it("a failing trust sweep makes the whole run answer 500", async () => {
+    sweep.mockRejectedValueOnce(new Error("neon down"));
+    const res = await callDaily({ authorization: `Bearer ${SECRET}` });
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+    expect(body.failed).toEqual(["organisation_trust_failed"]);
+  });
+
+  it("the failure answer and log never carry the error text", async () => {
+    const pii = "jane.doe@example.com failed for 10.1.2.3";
+    sweep.mockRejectedValueOnce(new Error(pii));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await callDaily({ authorization: `Bearer ${SECRET}` });
+    const text = await res.text();
+    const logged = JSON.stringify(spy.mock.calls);
+    spy.mockRestore();
+    expect(text).not.toContain("jane.doe");
+    expect(logged).not.toContain("jane.doe");
+    expect(logged).not.toContain("10.1.2.3");
+  });
+
+  it("a fully successful run answers 200 with ok true", async () => {
+    const res = await callDaily({ authorization: `Bearer ${SECRET}` });
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe(true);
   });
 });

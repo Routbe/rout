@@ -10,7 +10,13 @@ async function handle(request: Request) {
   const denied = await cronGuard(request);
   if (denied) return denied;
   const { attestationSweep } = await import("@/lib/org-attestation/attestation.server");
-  return Response.json({ success: true, ...(await attestationSweep()) });
+  try {
+    return Response.json({ success: true, ...(await attestationSweep()) });
+  } catch (err) {
+    // Fail loud for monitoring, but never echo the error text (it may carry data).
+    console.error("[cron] attestation sweep failed", { kind: err instanceof Error ? err.name : "Error" });
+    return Response.json({ success: false, code: "organisation_trust_failed" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
 }
 
 export const Route = createFileRoute("/api_/public/cron/attestation-sweep")({
