@@ -4,8 +4,8 @@ import { fitPlainTitle, fitTitle, sourceMetadataIssues } from "./metadata-guard"
 
 describe("title width in Arial 20 px", () => {
   it("measures known strings exactly", () => {
-    expect(titlePixelWidth("ROUT")).toBe(54.56); // R722 O778 U722 T611 = 2833 units
-    expect(titlePixelWidth(" | ROUT")).toBe(70.88);
+    expect(titlePixelWidth("ROUT")).toBe(56.66); // R722 O778 U722 T611 = 2833 units
+    expect(titlePixelWidth(" | ROUT")).toBe(72.98);
     expect(titlePixelWidth("iiii")).toBe(17.76);
     expect(titlePixelWidth("WWWW")).toBe(75.52);
   });
