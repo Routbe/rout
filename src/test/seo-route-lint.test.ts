@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docs, docHead } from "@/lib/docs-catalog";
+import { docs, docHead, getDoc } from "@/lib/docs-catalog";
 import { PAGE_CARDS } from "@/lib/page-cards";
 import { PRESS_COPY, PRESS_LOCALES, pressHead } from "@/lib/press/press-kit";
 import { brandTitle } from "@/lib/page-title";
@@ -27,12 +27,20 @@ function expectFits(label: string, title: string, description: string) {
   expect(description.length, `${label}: description "${description}"`).toBeLessThanOrEqual(DESCRIPTION_LIMITS.max);
 }
 
+// Every language version of every MDX page (Dutch plus the translations that exist).
+const allDocs = docs.flatMap((nl) =>
+  (["nl", "en", "fr", "de"] as const).flatMap((locale) => {
+    const doc = getDoc(nl.path, locale);
+    return doc && doc.locale === locale ? [doc] : [];
+  }),
+);
+
 describe("documentation pages", () => {
-  it("covers the whole catalogue", () => {
-    expect(docs.length).toBeGreaterThan(200);
+  it("covers the whole catalogue in every language", () => {
+    expect(allDocs.length).toBeGreaterThan(200);
   });
 
-  it.each(docs.map((d) => [`${d.locale} ${d.path}`, d] as const))("%s has search metadata within limits", (_label, doc) => {
+  it.each(allDocs.map((d) => [`${d.locale} ${d.path}`, d] as const))("%s has search metadata within limits", (_label, doc) => {
     const head = docHead(doc.path, doc.locale);
     const { title, description } = metaOf(head);
     expectFits(`${doc.locale} ${doc.path}`, title, description);
