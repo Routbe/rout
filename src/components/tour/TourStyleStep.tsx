@@ -6,8 +6,14 @@ import { cn } from "@/lib/utils";
 
 const RADIUS: Record<string, string> = { sharp: "rounded-none", rounded: "rounded-md", pill: "rounded-full" };
 
+/** Canvas of a preset id, or undefined when none is chosen. */
+export function presetCanvas(id: string): string | undefined {
+  const p = ROUT_PRESETS.find((x) => x.id === id);
+  return p ? canvasOf(p) : undefined;
+}
+
 /** Canvas colour of a preset, as the profile will show it. Design artwork, not interface colour. */
-function presetCanvas(p: (typeof ROUT_PRESETS)[number]): string {
+function canvasOf(p: (typeof ROUT_PRESETS)[number]): string {
   const d = p.design;
   if (d.wallpaperType === "gradient") {
     const g = GRADIENT_PRESETS.find((x) => x.id === d.wallpaperGradient);
@@ -50,7 +56,7 @@ export function TourStyleStep({ value, onChange }: { value: string; onChange: (i
               <span
                 aria-hidden
                 className="flex h-24 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl px-4"
-                style={{ background: presetCanvas(p) }}
+                style={{ background: canvasOf(p) }}
               >
                 <span className="h-3 w-3 rounded-full" style={{ background: theme?.accent }} />
                 <span

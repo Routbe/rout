@@ -6,9 +6,15 @@ import { cn } from "@/lib/utils";
 export function BackToTop() {
   const [visible, setVisible] = useState(false);
   const [nearFooter, setNearFooter] = useState(false);
+  /** Height of a page's own fixed bottom bar (marked data-bottom-bar), so the puck sits above it. */
+  const [barOffset, setBarOffset] = useState(0);
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 400);
+    const onScroll = () => {
+      setVisible(window.scrollY > 400);
+      const bar = document.querySelector<HTMLElement>("[data-bottom-bar]");
+      setBarOffset(bar ? bar.offsetHeight : 0);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -35,6 +41,7 @@ export function BackToTop() {
       aria-label="Scroll to top"
       data-testid="back-to-top"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      style={barOffset ? { bottom: barOffset + 12 } : undefined}
       className={cn(
         "fixed bottom-6 right-6 z-50",
         "flex h-11 w-11 items-center justify-center rounded-full",

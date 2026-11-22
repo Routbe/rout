@@ -9,7 +9,7 @@ import { TourIntroStep } from "@/components/tour/TourIntroStep";
 import { TourProfileStep, type HandleState } from "@/components/tour/TourProfileStep";
 import { TourProgress } from "@/components/tour/TourProgress";
 import { TourSocialsStep, TOUR_SOCIALS } from "@/components/tour/TourSocialsStep";
-import { TourStyleStep } from "@/components/tour/TourStyleStep";
+import { TourStyleStep, presetCanvas } from "@/components/tour/TourStyleStep";
 import { useI18n } from "@/lib/i18n";
 import { checkHandleAvailability } from "@/lib/bootstrap.functions";
 import { beginAuthIntent, saveTourDraftToken } from "@/lib/tour-draft.functions";
@@ -212,7 +212,7 @@ export default function Tour() {
               </p>
               <div
                 className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-lg transition-[background] duration-500"
-                style={{ background: themeOf(design.theme)?.bg }}
+                style={{ background: presetCanvas(draft.preset) ?? themeOf(design.theme)?.bg }}
               >
                 <div className="max-h-[38vh] overflow-y-auto overscroll-contain lg:max-h-[70vh]">
                   <ProfileView profile={preview} free />
@@ -224,7 +224,7 @@ export default function Tour() {
       </div>
 
       {/* Sticky navigatiebalk (duimbereik op mobiel). */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+      <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Button
             type="button"
