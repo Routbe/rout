@@ -5,7 +5,7 @@ import { PressFileGrid, PressSubpage, type PressFile } from "@/components/press/
 import { useI18n } from "@/lib/i18n";
 
 const TITLE = "Google Wallet-beelden | ROUT perskit";
-const DESCRIPTION = "Officiële ROUT-beelden voor Google Wallet: logo 660×660, breed logo 1280×400, hero 1032×336 en afbeeldingsmodules, in code getekend uit het echte ROUT-logo.";
+const DESCRIPTION = "Officiële ROUT-beelden voor Google Wallet: logo 660×660, breed logo 1280×400, hero 1032×336 en modules, in code getekend uit het echte logo.";
 
 const FILES: PressFile[] = [
   { name: "Logo", size: "660 × 660", ratio: "1", use: "Google Wallet-console → Logo. Wordt rond bijgesneden; het konijn blijft binnen de ringen.", href: "/assets/wallet/rout-logo.png" },

@@ -39,9 +39,13 @@ describe("styledProfilePath", () => {
     expect(styledProfilePath("jona", "clean_at")).toBe("/@jona");
   });
 
-  it("defaults to /u/@handle", () => {
+  it("defaults to the address without @ (rout.be/handle)", () => {
     expect(styledProfilePath("jona")).toBe(styledProfilePath("jona", DEFAULT_URL_STYLE));
-    expect(styledProfilePath("jona")).toBe("/u/@jona");
+    expect(styledProfilePath("jona")).toBe("/jona");
+  });
+
+  it("folds the default to /u/handle (without @) for an unverified member", () => {
+    expect(styledProfilePath("jona", effectiveUrlStyle(DEFAULT_URL_STYLE, false))).toBe("/u/jona");
   });
 
   it("canonicalises the handle regardless of input casing or @", () => {

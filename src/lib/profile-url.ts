@@ -13,10 +13,28 @@ export type UrlStyle = "u" | "u_at" | "clean" | "clean_at";
 
 export const URL_STYLES: UrlStyle[] = ["u_at", "u", "clean_at", "clean"];
 
-export const DEFAULT_URL_STYLE: UrlStyle = "u_at";
+/**
+ * Default main URL: without the @ sign (owner decision 2026-11-22). A verified
+ * member lives at `rout.be/<handle>`; an unverified one is folded back to
+ * `rout.be/u/<handle>` by effectiveUrlStyle.
+ */
+export const DEFAULT_URL_STYLE: UrlStyle = "clean";
 
 export const isUrlStyle = (value: unknown): value is UrlStyle =>
   typeof value === "string" && (URL_STYLES as string[]).includes(value);
+
+/**
+ * The style a stored `profiles.url_style` value stands for.
+ *
+ * `u_at` was only ever the column default: the app itself writes `clean`,
+ * `clean_at` (the binary @ choice) or `u` (alias space). A stored `u_at`
+ * therefore means "no choice made" and resolves to the default without @, as
+ * does a missing or unknown value. Only `clean_at` keeps the @ sign.
+ */
+export function storedUrlStyle(value: unknown): UrlStyle {
+  if (!isUrlStyle(value) || value === "u_at") return DEFAULT_URL_STYLE;
+  return value;
+}
 
 /** Strips a leading @, decodeert URL-encoding en lowercased — de canonieke databasehandle. */
 export const canonicalHandle = (raw: string) => sanitizeHandleInput(raw);

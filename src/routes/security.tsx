@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
@@ -7,11 +8,12 @@ import { useI18n } from "@/lib/i18n";
 import { PILLAR_IDS, pillar } from "@/lib/privacy-pillars";
 import { securityStatus, type StatusLevel } from "@/lib/security-status";
 
-const TITLE = "Trust Center | ROUT";
-const DESC = "Hoe ROUT gegevens beschermt: lokale versleuteling, standaard OIDC, minimale gegevensdeling en gecontroleerde toegang.";
+const TITLE = "Trust Center: zo beschermen we data | ROUT";
+const DESC = "Hoe ROUT gegevens beschermt: lokale versleuteling, standaard OIDC, minimale gegevensdeling en gecontroleerde toegang, met de actuele beveiligingsstatus.";
 
 export const Route = createFileRoute("/security")({
   head: () => ({
+    links: [canonicalLink("/security")],
     meta: [...pathCardMeta("/security", "nl"), 
       { title: TITLE },
       { name: "description", content: DESC },

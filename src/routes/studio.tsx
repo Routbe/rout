@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { studioPageParam } from "@/lib/studio-page-param";
@@ -18,18 +19,19 @@ export const Route = createFileRoute("/studio")({
     workspace: typeof search["workspace"] === "string" ? (search["workspace"] as string) : undefined,
   }),
   head: () => ({
+    links: [canonicalLink("/studio")],
     meta: [...pathCardMeta("/studio", "nl"), 
       { title: "Studio — creatie & profielhub | ROUT" },
       {
         name: "description",
         content:
-          "De ROUT-werkplaats: ontwerp dynamische QR-codes en bouw je soevereine link-in-bio profielhub.",
+          "De ROUT-werkplaats: ontwerp dynamische QR-codes, bouw je soevereine link-in-bio profielhub en beheer alles op één plek, zonder trackers.",
       },
       { property: "og:title", content: "Studio — creatie & profielhub | ROUT" },
       {
         property: "og:description",
         content:
-          "De ROUT-werkplaats: ontwerp dynamische QR-codes en bouw je soevereine link-in-bio profielhub.",
+          "De ROUT-werkplaats: ontwerp dynamische QR-codes, bouw je soevereine link-in-bio profielhub en beheer alles op één plek, zonder trackers.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

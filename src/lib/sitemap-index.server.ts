@@ -1,6 +1,6 @@
 import { docs } from "@/lib/docs-catalog";
 import { STATIC_SITEMAP_ENTRIES, buildSitemapXml, docSitemapEntry, type SitemapEntry } from "@/lib/sitemap";
-import { styledProfilePath, urlStyleForAtPreference, urlStyleHasAt, isUrlStyle } from "@/lib/profile-url";
+import { styledProfilePath, urlStyleForAtPreference, urlStyleHasAt, storedUrlStyle } from "@/lib/profile-url";
 import { workspacePublicPath } from "@/lib/workspace-rules";
 
 export const SEO_CACHE_HEADERS = {
@@ -54,7 +54,7 @@ export async function profileEntries(): Promise<SitemapEntry[]> {
     where ${PUBLIC_MEMBER_PREDICATE} and p.username > $1
     order by p.username limit $2`, [after, limit]), "username");
   return rows.map((r) => {
-    const style = isUrlStyle(r["url_style"]) ? r["url_style"] : "clean_at";
+    const style = storedUrlStyle(r["url_style"]);
     return {
       path: styledProfilePath(String(r["username"]), urlStyleForAtPreference(urlStyleHasAt(style))),
       lastmod: day(r["updated_at"]),

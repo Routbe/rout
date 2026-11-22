@@ -77,6 +77,8 @@ export type TopicCopy = {
   brand: string;
   title: string;
   lead: string;
+  /** Search-result title (20–60 incl. " | ROUT") and description (120–155). */
+  seo: { title: string; description: string };
   primary: string;
   /** Four short labels floating around the hero visual. */
   chips: readonly [string, string, string, string];

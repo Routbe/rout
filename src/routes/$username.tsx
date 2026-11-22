@@ -10,9 +10,8 @@ import { ProfilePrivate } from "@/components/profile/ProfilePrivate";
 import { useProfileRecord } from "@/hooks/useProfileRecord";
 import {
   canonicalHandle,
-  DEFAULT_URL_STYLE,
-  isUrlStyle,
   rootRedirectFor,
+  storedUrlStyle,
   styledProfilePath,
   urlStyleForAtPreference,
   urlStyleHasAt,
@@ -151,9 +150,9 @@ export const Route = createFileRoute("/$username")({
     if (row) {
       // Eén hoofd-URL per identiteit: de niet-gekozen vorm (met/zonder @)
       // stuurt permanent door naar de gekozen hoofd-URL.
-      const style = isUrlStyle(row["url_style"]) ? row["url_style"] : DEFAULT_URL_STYLE;
+      const style = storedUrlStyle(row["url_style"]);
       const target = rootRedirectFor(params.username, style);
-      if (target) throw redirect({ href: target, statusCode: 301 });
+      if (target) throw redirect({ href: target, statusCode: 308 });
     } else {
       const wsSlug = await resolveWorkspaceRootAlias({ data: { handle } }).catch(() => null);
       if (wsSlug) throw redirect({ to: "/w/$slug", params: { slug: wsSlug }, statusCode: 301 });
@@ -168,7 +167,7 @@ export const Route = createFileRoute("/$username")({
     if (!profile) return { meta: socialMeta(locale), links: canonicalLinks(`/${slug}`) };
     // Canonical link wijst naar de gekozen hoofd-URL (met of zonder @).
     const rawStyle = profile["url_style"];
-    const style = isUrlStyle(rawStyle) ? rawStyle : DEFAULT_URL_STYLE;
+    const style = storedUrlStyle(rawStyle);
     const canonicalPath = styledProfilePath(slug, urlStyleForAtPreference(urlStyleHasAt(style)));
     return {
       links: [...canonicalLinks(canonicalPath), ...fediverseHeadLinks(profile["fediverse"] as FediverseIdentity | null, profile["social_links"])],

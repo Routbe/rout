@@ -162,6 +162,11 @@ export default function Onboarding() {
           nav("/studio", { replace: true });
           return;
         }
+        // Before identity verification only the private /u/ address can be chosen.
+        if (!mine.rootAllowed) {
+          nav("/claim", { replace: true });
+          return;
+        }
         const res = await suggestHandlesFromEmailAddress({ data: { email: user.email } });
         const list = res.handles ?? [];
         setSuggestions(list);

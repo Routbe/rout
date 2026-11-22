@@ -1,0 +1,1 @@
+- Members without identity verification pick their /u/ alias on /claim (alias draft via updateProfileMeta, published from the Studio); onboarding and post-login treat the alias as their handle. Why: root handles require KYC, so a root-only name screen dead-ends every new member.

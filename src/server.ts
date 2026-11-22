@@ -4,6 +4,7 @@ import { installRequestScopedTranslator } from "./lib/i18n-request.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { withSecureDocumentHeaders } from "./lib/security-headers";
+import { withRedirectBody } from "./lib/seo/redirect-body";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -55,7 +56,9 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       // /secure/* documents are the only cross-origin-isolated pages (COOP/COEP).
-      return withSecureDocumentHeaders(request, await normalizeCatastrophicSsrResponse(response));
+      // Page redirects carry a minimal HTML body so crawlers never see an empty page (SEO S1).
+      const normalized = await withRedirectBody(request, await normalizeCatastrophicSsrResponse(response));
+      return withSecureDocumentHeaders(request, normalized);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

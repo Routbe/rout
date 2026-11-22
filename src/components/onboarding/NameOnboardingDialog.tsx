@@ -43,12 +43,16 @@ export function NameOnboardingDialog() {
     let active = true;
     void (async () => {
       try {
-        const [{ displayName }, { handle }] = await Promise.all([
+        const [{ displayName }, mine] = await Promise.all([
           getMyDisplayNameFn(),
-          getMyHandleFn().catch(() => ({ handle: null as string | null })),
+          getMyHandleFn().catch(() => ({ handle: null as string | null, rootAllowed: true, aliasHandle: null as string | null })),
         ]);
         if (!active) return;
-        if (!handle) {
+        // Before identity verification a member cannot hold a root handle at all: their
+        // private /u/ address is their handle, so only send them to the name screen when
+        // they have neither (verified members still pick their rout.be address there).
+        const needsName = mine.rootAllowed ? !mine.handle : !mine.aliasHandle;
+        if (needsName) {
           // No handle yet: skip the name modal entirely and continue into the
           // handle claim instead of parking the member behind a dialog.
           void navigate({ to: "/claim", replace: true } as never);

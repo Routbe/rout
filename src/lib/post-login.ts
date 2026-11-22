@@ -17,8 +17,10 @@ async function readHandleWithRetry(attempts = 3): Promise<string | null | undefi
     try {
       console.info(`[post-login:handle-check] attempt ${i + 1}/${attempts}`);
       const res = await withAuthTimeout(getMyHandle({}), "post-login:getMyHandle", 5_000);
-      console.info(`[post-login:handle-result] ${res.handle ? "existing-member" : "new-member"}`);
-      return res.handle ?? null;
+      // Before identity verification the private /u/ address is the member's handle.
+      const handle = res.handle ?? (res.rootAllowed ? null : res.aliasHandle) ?? null;
+      console.info(`[post-login:handle-result] ${handle ? "existing-member" : "new-member"}`);
+      return handle;
     } catch (error) {
       console.error(`[post-login:handle-failed] attempt ${i + 1}/${attempts}`, error);
       if (i < attempts - 1) await sleep(400 * (i + 1));

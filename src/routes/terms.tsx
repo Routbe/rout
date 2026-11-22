@@ -324,6 +324,7 @@ function TermsPage() {
 export const Route = createFileRoute("/terms")({
   loader: () => getRequestLocale().catch(() => ({ locale: "en" as const })),
   head: ({ loaderData }) => ({
+    links: [canonicalLink("/terms")],
     meta: pageMeta("terms", loaderData?.locale),
   }),
   component: TermsPage,

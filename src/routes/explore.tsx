@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/explore")({
     ]);
     return { cards, reviews, locale };
   },
-  head: ({ loaderData }) => ({ meta: pageMeta("explore", loaderData?.locale) }),
+  head: ({ loaderData }) => ({
+    links: [canonicalLink("/explore")], meta: pageMeta("explore", loaderData?.locale) }),
   component: ExplorePage,
 });
 

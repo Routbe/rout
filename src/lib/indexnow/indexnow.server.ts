@@ -64,14 +64,14 @@ export function notifyRootProfilePublished(userId: string): void {
   inBackground(async () => {
     const { sql } = await import("@/lib/neon");
     const { PUBLIC_MEMBER_PREDICATE } = await import("@/lib/sitemap-index.server");
-    const { styledProfilePath, urlStyleForAtPreference, urlStyleHasAt, isUrlStyle } = await import("@/lib/profile-url");
+    const { styledProfilePath, urlStyleForAtPreference, urlStyleHasAt, storedUrlStyle } = await import("@/lib/profile-url");
     const rows = (await sql.query(
       `select p.username, p.url_style from public.profiles p where p.user_id = $1::uuid and ${PUBLIC_MEMBER_PREDICATE} limit 1`,
       [userId],
     )) as Record<string, unknown>[];
     const row = rows[0];
     if (!row) return [];
-    const style = isUrlStyle(row["url_style"]) ? row["url_style"] : "clean_at";
+    const style = storedUrlStyle(row["url_style"]);
     return [styledProfilePath(String(row["username"]), urlStyleForAtPreference(urlStyleHasAt(style)))];
   });
 }

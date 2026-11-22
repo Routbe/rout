@@ -342,6 +342,7 @@ function PrivacyPage() {
 export const Route = createFileRoute("/privacy")({
   loader: () => getRequestLocale().catch(() => ({ locale: "en" as const })),
   head: ({ loaderData }) => ({
+    links: [canonicalLink("/privacy")],
     meta: pageMeta("privacy", loaderData?.locale),
   }),
   component: PrivacyPage,

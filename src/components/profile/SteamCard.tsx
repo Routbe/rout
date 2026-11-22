@@ -25,7 +25,7 @@ export function SteamCard({ handle, theme, effects }: { handle: string; theme: T
   const avatar = proxied(d.avatar);
   const body = (
     <>
-      {avatar && <img src={avatar} alt="" className="h-10 w-10 rounded-lg object-cover" loading="lazy" />}
+      {avatar && <img src={avatar} alt={t("image.gameArt", { title: d.game })} className="h-10 w-10 rounded-lg object-cover" loading="lazy" />}
       <div className="min-w-0 flex-1 text-left">
         <p className="truncate text-sm font-medium">{live ? d.game : t("steam.online")}</p>
         <p className="truncate text-xs" style={{ color: theme.muted }}>

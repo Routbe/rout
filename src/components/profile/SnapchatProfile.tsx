@@ -18,7 +18,7 @@ export function SnapchatProfile({ handle, theme, buttonStyle, ownerName }: { han
     <div className="mt-3 flex w-full flex-col gap-2">
       {data.mood && (
         <div className="flex items-center gap-2 self-center rounded-full border px-3 py-1.5 text-sm" style={box}>
-          {data.mood.bitmojiUrl && <img src={proxied(data.mood.bitmojiUrl) ?? ""} alt="" className="h-6 w-6 object-contain" />}
+          {data.mood.bitmojiUrl && <img src={proxied(data.mood.bitmojiUrl) ?? ""} alt={t("image.bitmoji")} className="h-6 w-6 object-contain" />}
           <span>{data.mood.emoji}</span>
           <span>{data.mood.text}</span>
         </div>

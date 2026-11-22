@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import Page from "@/components/imported-pages/Signature";
@@ -8,6 +9,7 @@ const description =
 
 export const Route = createFileRoute("/signature")({
   head: () => ({
+    links: [canonicalLink("/signature")],
     meta: [...pathCardMeta("/signature", "nl"), 
       { title },
       { name: "description", content: description },

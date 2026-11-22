@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aliasRedirectFor,
   rootRedirectFor,
+  storedUrlStyle,
   urlStyleForAtPreference,
   urlStyleHasAt,
 } from "@/lib/profile-url";
@@ -36,6 +37,21 @@ describe("profile URL canonicalisation", () => {
     expect(aliasRedirectFor("jona", "clean_at")).toBe("/u/@jona");
     expect(aliasRedirectFor("@jona", "u_at")).toBeNull();
     expect(aliasRedirectFor("jona", "u")).toBeNull();
+  });
+
+  it("serves rout.be/<handle> directly when no @ choice was stored", () => {
+    // u_at is only the old column default; the app never writes it.
+    expect(storedUrlStyle("u_at")).toBe("clean");
+    expect(storedUrlStyle(null)).toBe("clean");
+    expect(storedUrlStyle("bogus")).toBe("clean");
+    expect(rootRedirectFor("jdelplanche", storedUrlStyle("u_at"))).toBeNull();
+    expect(rootRedirectFor("@jdelplanche", storedUrlStyle("u_at"))).toBe("/jdelplanche");
+    expect(aliasRedirectFor("@jdelplanche", storedUrlStyle("u_at"))).toBe("/u/jdelplanche");
+  });
+
+  it("keeps an explicit @ choice", () => {
+    expect(storedUrlStyle("clean_at")).toBe("clean_at");
+    expect(rootRedirectFor("jdelplanche", storedUrlStyle("clean_at"))).toBe("/@jdelplanche");
   });
 
   it("never redirects an empty handle", () => {
