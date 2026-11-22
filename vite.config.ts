@@ -16,25 +16,32 @@ import remarkGfm from "remark-gfm";
 import remarkMdxFrontmatter from "remark-mdx-frontmatter";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
+
+// The catalog is imported by both the browser and the SSR environment; a stale
+// SSR copy kept serving old page titles until the dev server restarted.
+function invalidateDocsCatalog(server: ViteDevServer) {
+  const graphs = [server.moduleGraph, ...Object.values(server.environments ?? {}).map((env) => env.moduleGraph)];
+  for (const graph of graphs) {
+    const catalog = graph.getModuleById("\0virtual:rout-docs");
+    if (catalog) graph.invalidateModule(catalog as never);
+  }
+  server.ws.send({ type: "full-reload" });
+}
 
 const docsCatalogPlugin: Plugin = {
   name: "rout-docs-catalog",
   configureServer(server) {
     const refresh = (file: string) => {
       if (!file.includes("/src/content/") || !file.endsWith(".mdx")) return;
-      const catalog = server.moduleGraph.getModuleById("\0virtual:rout-docs");
-      if (catalog) server.moduleGraph.invalidateModule(catalog);
-      server.ws.send({ type: "full-reload" });
+      invalidateDocsCatalog(server);
     };
     server.watcher.on("add", refresh);
     server.watcher.on("unlink", refresh);
   },
   handleHotUpdate({ file, server }) {
     if (!file.includes("/src/content/") || !file.endsWith(".mdx")) return;
-    const catalog = server.moduleGraph.getModuleById("\0virtual:rout-docs");
-    if (catalog) server.moduleGraph.invalidateModule(catalog);
-    server.ws.send({ type: "full-reload" });
+    invalidateDocsCatalog(server);
   },
   resolveId(id: string) {
     if (id === "virtual:rout-docs") return "\0virtual:rout-docs";
