@@ -16,10 +16,16 @@ export const Route = createFileRoute("/$username_/$slug")({
           await import("@/lib/short-link-redirect.server");
         const { RateLimitError } = await import("@/lib/rate-limit.server");
         const handle = params.username.replace(/^@/, "").toLowerCase();
+        // ROUT Card front codes are not short links: they always open the profile below.
+        const isCardCode = /^(?:\d{4}|\d{6})$/.test(params.slug);
         try {
           const result = await resolveShortLink(`${handle}/${params.slug}`, request);
           if (result?.status === "ok") return redirectResponse(result.targetUrl);
           if (result?.status === "paused") return pausedResponse(request);
+          if (result?.status === "not_found" && !isCardCode) {
+            const { notFoundResponse } = await import("@/lib/seo/not-found-document");
+            return notFoundResponse(request);
+          }
         } catch (error) {
           if (error instanceof RateLimitError) {
             return rateLimitedResponse(error.retryAfterSeconds);

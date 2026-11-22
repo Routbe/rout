@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createFileRoute, redirect, useParams } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useParams } from "@tanstack/react-router";
 import { getPublicWorkspace, resolveMigratedHandle } from "@/lib/workspace-public.functions";
 import { Loader2 } from "lucide-react";
 import { ProfileLookupError, ProfileMissing, ProfileView } from "@/components/profile/ProfileView";

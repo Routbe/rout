@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createFileRoute, redirect, useParams } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useParams } from "@tanstack/react-router";
 import { resolveMigratedHandle, resolveWorkspaceRootAlias } from "@/lib/workspace-public.functions";
 import { Loader2 } from "lucide-react";
 import { ProfileLookupError, ProfileMissing, ProfileView } from "@/components/profile/ProfileView";
@@ -118,6 +118,10 @@ export const Route = createFileRoute("/$username")({
           const result = await resolveShortLink(params.username, request);
           if (result?.status === "ok") return redirectResponse(result.targetUrl);
           if (result?.status === "paused") return pausedResponse(request);
+          if (result?.status === "not_found") {
+            const { notFoundResponse } = await import("@/lib/seo/not-found-document");
+            return notFoundResponse(request);
+          }
         } catch (error) {
           if (error instanceof RateLimitError) {
             return rateLimitedResponse(error.retryAfterSeconds);
@@ -135,10 +139,13 @@ export const Route = createFileRoute("/$username")({
     } catch {
       /* keep the fallback */
     }
-    if (looksLikeBase36Slug(params.username) || RESERVED_SLUGS.has(handle)) {
-      // An unknown short code or a reserved name that is no page: a real 404.
-      throw notFound({ data: { handle, free: false } });
+    if (looksLikeBase36Slug(params.username)) {
+      // Unknown codes already answered 404 in the server handler; this only remains when
+      // the lookup could not run, and the client resolver retries.
+      return { handle, locale, profile: null as Row };
     }
+    // A reserved name that is no page: a real 404.
+    if (RESERVED_SLUGS.has(handle)) throw notFound({ data: { handle, free: false } });
     // Omgezet naar workspace: het oude adres stuurt 30 dagen tijdelijk door.
     const migrated = await resolveMigratedHandle({ data: { handle, space: "root" } }).catch(() => null);
     if (migrated) throw redirect({ to: "/w/$slug", params: { slug: migrated }, statusCode: 302 });
