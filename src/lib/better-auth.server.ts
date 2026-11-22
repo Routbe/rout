@@ -136,17 +136,27 @@ async function mayReceiveSignInMail(email: string): Promise<boolean> {
   return canUseAdminEmail(email);
 }
 
-/** Ties the anonymous tour draft to this e-mail, so the link finds it on any device. */
-async function linkTourDraft(request: Request | undefined, email: string) {
+/**
+ * Binds this browser's tour draft to exactly this sign-in link (single-use nonce in
+ * the callback URL, see tour-draft-link.ts) and returns the link to send. Never
+ * stores anything under the bare e-mail address: whoever requests a link for an
+ * address they do not own can therefore not plant a draft on that account.
+ */
+async function linkTourDraft(request: Request | undefined, email: string, url: string): Promise<string> {
   try {
     const raw = (request?.headers.get("cookie") ?? "").split(";").map((c) => c.trim()).find((c) => c.startsWith("rout_tour_draft="));
     const token = raw ? decodeURIComponent(raw.slice("rout_tour_draft=".length)) : "";
-    if (token.length < 8) return;
-    const { readTourDraftByToken, upsertTourDraft } = await import("@/lib/tour-draft.server");
+    if (!/^[0-9a-f]{64}$/.test(token)) return url;
+    const { readTourDraftByToken, upsertTourDraftForLink } = await import("@/lib/tour-draft.server");
     const draft = await readTourDraftByToken(token);
-    if (draft) await upsertTourDraft(email, draft);
+    if (!draft) return url;
+    const { newTourLinkNonce, withTourLinkNonce } = await import("@/lib/tour-draft-link");
+    const nonce = newTourLinkNonce();
+    await upsertTourDraftForLink(email, nonce, draft);
+    return withTourLinkNonce(url, nonce);
   } catch (err) {
     logServerError("auth-draft-link", err);
+    return url;
   }
 }
 
@@ -192,9 +202,9 @@ export function createRoutAuth(request?: Request) {
       expiresIn: 60 * 15,
       // New accounts only through the passkey sign-up (consent + age checks).
       disableSignUp: true,
-      sendMagicLink: async ({ email, url }: { email: string; url: string }) => {
+      sendMagicLink: async ({ email, url: issued }: { email: string; url: string }) => {
         if (!(await mayReceiveSignInMail(email))) return;
-        await linkTourDraft(request, email);
+        const url = await linkTourDraft(request, email, issued);
         const { sendLocalizedEmail, localeFromRequest } = await import("@/lib/email.server");
         const { issueLoginCode } = await import("@/lib/login-code.server");
         const code = await issueLoginCode(email, url);

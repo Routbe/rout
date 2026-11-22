@@ -52,30 +52,31 @@ export async function handlePostAuth(request: Request): Promise<Response> {
   const mode = appMode();
 
   // A pending tour draft is applied straight to a new account; existing members keep their profile.
-  // The draft is found by this browser's cookie, or, when the sign-in link was opened in another
-  // browser, by the copy stored under the member's own e-mail when that link was requested.
+  // The draft is found by this browser's own HttpOnly cookie, or, when the sign-in link was opened
+  // in another browser, by the single-use nonce inside exactly that link, bound to the signed-in
+  // e-mail address. Never by e-mail alone. Each copy is deleted before it is used (no replay).
   if (mode !== "admin") {
     let result: "applied" | "handle_taken" | "skipped" | "none" = "none";
     try {
-      const { readTourDraftByToken, readTourDraft, upsertTourDraft, deleteTourDraftByToken, deleteTourDraft } =
-        await import("@/lib/tour-draft.server");
+      const { takeTourDraftByToken, takeTourDraftForLink, upsertTourDraft } = await import("@/lib/tour-draft.server");
+      const { TOUR_LINK_PARAM } = await import("@/lib/tour-draft-link");
       const token = draftToken ? decodeURIComponent(draftToken) : null;
       const email = user.email?.trim().toLowerCase() ?? "";
-      const byCookie = token ? await readTourDraftByToken(token) : null;
-      const draft = byCookie ?? (email ? await readTourDraft(email) : null);
+      const nonce = url.searchParams.get(TOUR_LINK_PARAM) ?? "";
+      const byCookie = token ? await takeTourDraftByToken(token) : null;
+      const byLink = nonce && email ? await takeTourDraftForLink(email, nonce) : null;
+      const draft = byCookie ?? byLink;
       if (draft) {
         const { applyTourDraftToUser } = await import("@/lib/tour-draft-apply.server");
-        // A copy found only by e-mail could have been requested from someone else's browser,
-        // so it may only fill an account created in the last half hour.
+        // A copy that arrived through a link opened in another browser may only fill an
+        // account created in the last half hour.
         result = await applyTourDraftToUser(user.id, draft, undefined, { recentOnly: !byCookie });
-        // Keep the e-mail copy only while the member still has to pick a name.
+        // Keep a copy for the signed-in member only while they still have to pick a name.
         if (result === "handle_taken" && email) await upsertTourDraft(email, draft);
-        else if (email) await deleteTourDraft(email);
-        if (token) await deleteTourDraftByToken(token);
       }
     } catch (err) {
       result = draftToken ? "handle_taken" : "none";
-      console.error("[auth] post-auth draft apply failed", err);
+      console.error("[auth] post-auth draft apply failed", { kind: err instanceof Error ? err.name : "Error" });
     }
     if (result === "handle_taken") next = "/claim";
     else if (result === "applied") next = "/studio";

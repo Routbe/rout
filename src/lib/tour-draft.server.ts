@@ -49,3 +49,25 @@ export async function readTourDraftByToken(token: string): Promise<TourDraft | n
 export async function deleteTourDraftByToken(token: string) {
   await sql`select public.rout_onboarding_draft_drop(${tokenKey(token)})`;
 }
+
+/**
+ * Single-use reads: the copy is removed before the caller uses it, so a replayed
+ * link or cookie finds nothing.
+ */
+export async function takeTourDraftByToken(token: string): Promise<TourDraft | null> {
+  const draft = await readTourDraftByToken(token);
+  if (draft) await deleteTourDraftByToken(token);
+  return draft;
+}
+
+/** Copy bound to one sign-in link (see tour-draft-link.ts). */
+export async function upsertTourDraftForLink(email: string, nonce: string, draft: TourDraft) {
+  const { tourLinkKey } = await import("@/lib/tour-draft-link");
+  return upsertTourDraftByToken(await tourLinkKey(email, nonce), draft);
+}
+
+export async function takeTourDraftForLink(email: string, nonce: string): Promise<TourDraft | null> {
+  const { tourLinkKey, TOUR_LINK_NONCE_RE } = await import("@/lib/tour-draft-link");
+  if (!TOUR_LINK_NONCE_RE.test(nonce) || !email.includes("@")) return null;
+  return takeTourDraftByToken(await tourLinkKey(email, nonce));
+}
