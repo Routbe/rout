@@ -1,25 +1,17 @@
 import { Check } from "lucide-react";
-import { ROUT_PRESETS, GRADIENT_PRESETS } from "@/lib/profile-design";
+import { ROUT_PRESETS } from "@/lib/profile-design";
 import { themeOf } from "@/lib/profile";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const RADIUS: Record<string, string> = { sharp: "rounded-none", rounded: "rounded-md", pill: "rounded-full" };
 
-/** Canvas of a preset id, or undefined when none is chosen. */
-export function presetCanvas(id: string): string | undefined {
-  const p = ROUT_PRESETS.find((x) => x.id === id);
-  return p ? canvasOf(p) : undefined;
-}
-
-/** Canvas colour of a preset, as the profile will show it. Design artwork, not interface colour. */
+/**
+ * Canvas a preset really gives the public profile: presets switch the custom
+ * background off, so the profile shows the theme's own colour (see wallpaperStyle).
+ */
 function canvasOf(p: (typeof ROUT_PRESETS)[number]): string {
-  const d = p.design;
-  if (d.wallpaperType === "gradient") {
-    const g = GRADIENT_PRESETS.find((x) => x.id === d.wallpaperGradient);
-    if (g) return g.css;
-  }
-  return d.wallpaperColor ?? themeOf(p.themeId)?.bg ?? "";
+  return themeOf(p.themeId)?.bg ?? "";
 }
 
 /**

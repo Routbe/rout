@@ -9,7 +9,7 @@ import { TourIntroStep } from "@/components/tour/TourIntroStep";
 import { TourProfileStep, type HandleState } from "@/components/tour/TourProfileStep";
 import { TourProgress } from "@/components/tour/TourProgress";
 import { TourSocialsStep, TOUR_SOCIALS } from "@/components/tour/TourSocialsStep";
-import { TourStyleStep, presetCanvas } from "@/components/tour/TourStyleStep";
+import { TourStyleStep } from "@/components/tour/TourStyleStep";
 import { useI18n } from "@/lib/i18n";
 import { checkHandleAvailability } from "@/lib/bootstrap.functions";
 import { beginAuthIntent, saveTourDraftToken } from "@/lib/tour-draft.functions";
@@ -212,7 +212,7 @@ export default function Tour() {
               </p>
               <div
                 className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-lg transition-[background] duration-500"
-                style={{ background: presetCanvas(draft.preset) ?? themeOf(design.theme)?.bg }}
+                style={{ background: themeOf(design.theme)?.bg }}
               >
                 <div className="max-h-[38vh] overflow-y-auto overscroll-contain lg:max-h-[70vh]">
                   <ProfileView profile={preview} free />
