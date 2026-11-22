@@ -611,7 +611,7 @@
 - [ ] S1: redirects (/@handle → /<handle>) met korte HTML-body (titel + canonical), 308
 - [x] S1: Vitest-linter src/test/seo-route-lint.test.ts (alle MDX in 4 talen, paginakaarten, perskit + canonical); lang/Content-Language blijft in scripts/seo-raw-html-check.ts
 - [x] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
-- [ ] Lovable-voorbeeld draait op een andere Neon-branch (br-raspy-flower / ep-restless-haze) dan productie (ep-autumn-salad): daar ontbreken 0302 en 0303, dus het voorbeeld toont nog /@jdelplanche — wacht op: keuze eigenaar (branch opnieuw van productie afleiden in Neon, of de app-verbinding naar productie wijzen)
+- [x] Lovable-voorbeeld blijft bewust een aparte testomgeving op br-raspy-flower (ep-restless-haze) met oudere gegevens; productie is ep-autumn-salad (keuze eigenaar 2026-11-22)
 - [x] Bing: alt-teksten op /explore (profielfoto's), profielen en workspaces (album, game, video, feed, linkpictogrammen) in 4 talen
 - [x] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen (naamscherm, onboarding, na-login-bestemming)
 - [x] /tour herontwerp: 5 schermen i.p.v. 8, stijl = de ROUT-presets van de Studio, animaties, voorbeeld bovenaan op mobiel; keuzes landen op de /u/-alias; andere browser alleen voor accounts < 30 min (veiligheid)
