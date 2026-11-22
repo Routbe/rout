@@ -18293,7 +18293,7 @@
           "name": "url_style",
           "type": "text",
           "notNull": true,
-          "default": "'u_at'::text",
+          "default": "'clean'::text",
           "identity": null,
           "generated": null
         },
