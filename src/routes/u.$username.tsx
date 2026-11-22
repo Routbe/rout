@@ -18,8 +18,7 @@ import { useRecordVisit } from "@/hooks/useRecordVisit";
 import { fediverseHeadLinks, type FediverseIdentity } from "@/lib/fediverse-profile";
 import {
   aliasRedirectFor,
-  DEFAULT_URL_STYLE,
-  isUrlStyle,
+  storedUrlStyle,
   urlStyleHasAt,
 } from "@/lib/profile-url";
 

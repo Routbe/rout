@@ -4,7 +4,7 @@ import { Copy, ExternalLink, HeartHandshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getMyDonations } from "@/lib/donations.functions";
-import { canonicalHandle, effectiveUrlStyle, type UrlStyle } from "@/lib/profile-url";
+import { canonicalHandle, DEFAULT_URL_STYLE, effectiveUrlStyle, type UrlStyle } from "@/lib/profile-url";
 import { i18n as trI18n } from "@/lib/i18n";
 
 const euro = (cents: number) =>
