@@ -32,7 +32,7 @@ export function YouTubeCardView({ card, theme, cardStyle, live }: { card: Card; 
       )}
       <a href={card.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3">
         {avatar ? (
-          <img src={avatar} alt="" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+          <img src={avatar} alt={t("image.profilePhotoOf", { name: card.title })} referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded-full object-cover" />
         ) : (
           <span className="h-12 w-12 shrink-0 rounded-full" style={{ background: theme.border }} />
         )}

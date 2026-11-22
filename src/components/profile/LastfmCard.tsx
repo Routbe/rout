@@ -24,7 +24,7 @@ export function LastfmCard({ handle, theme }: { handle: string; theme: Theme }) 
   const art = proxied(d.art);
   const body = (
     <>
-      {art && <img src={art} alt="" className="h-10 w-10 rounded-lg object-cover" loading="lazy" />}
+      {art && <img src={art} alt={t("image.albumArt", { title: d.track })} className="h-10 w-10 rounded-lg object-cover" loading="lazy" />}
       <div className="min-w-0 flex-1 text-left">
         <p className="truncate text-xs" style={{ color: theme.muted }}>{t("lastfm.now")}</p>
         <p className="truncate text-sm font-medium">{d.track}{d.artist ? ` – ${d.artist}` : ""}</p>

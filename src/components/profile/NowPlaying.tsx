@@ -130,7 +130,7 @@ export function NowPlaying({ handle, theme }: { handle: string; theme: Theme }) 
 
   const artwork = (size: string) =>
     art ? (
-      <img src={art} alt="" referrerPolicy="no-referrer" className={`${size} shrink-0 rounded-xl object-cover shadow-lg`} />
+      <img src={art} alt={t("image.albumArt", { title: d.title })} referrerPolicy="no-referrer" className={`${size} shrink-0 rounded-xl object-cover shadow-lg`} />
     ) : (
       <span className={`${size} shrink-0 rounded-xl`} style={{ background: theme.border }} />
     );

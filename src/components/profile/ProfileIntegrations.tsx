@@ -110,7 +110,7 @@ function ChessCard({ item, theme }: { item: Item; theme: Theme }) {
     <div className="flex items-center gap-3 rounded-2xl p-2.5" style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.text }}>
       <a href={item.status?.url} target="_blank" rel="noopener noreferrer" className="relative shrink-0">
         {img ? (
-          <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-11 w-11 rounded-lg object-cover" />
+          <img src={img} alt={t("image.profilePhotoOf", { name: item.handle })} loading="lazy" referrerPolicy="no-referrer" className="h-11 w-11 rounded-lg object-cover" />
         ) : (
           <span className="flex h-11 w-11 items-center justify-center rounded-lg" style={{ border: `1px solid ${theme.border}` }}>
             <BrandIcon icon={meta?.icon ?? null} className="h-5 w-5" />
@@ -185,7 +185,7 @@ function VideoCard({ item, theme }: { item: Item; theme: Theme }) {
             <li key={v.url}>
               <a href={v.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:opacity-80">
                 {img ? (
-                  <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-video w-24 shrink-0 rounded-lg object-cover" />
+                  <img src={img} alt={v.title} loading="lazy" referrerPolicy="no-referrer" className="aspect-video w-24 shrink-0 rounded-lg object-cover" />
                 ) : (
                   <span className="aspect-video w-24 shrink-0 rounded-lg" style={{ border: `1px solid ${theme.border}` }} />
                 )}
@@ -215,7 +215,7 @@ function Card({ item, theme, buttonStyle }: { item: Item; theme: Theme; buttonSt
   const body = (
     <div className="flex min-h-12 w-full items-center gap-3 p-2.5 pr-4 transition-opacity hover:opacity-80" style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.text, borderRadius: "1rem", ...buttonStyle }}>
       {img ? (
-        <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+        <img src={img} alt={meta?.label ? `${meta.label} ${item.handle}` : item.handle} loading="lazy" referrerPolicy="no-referrer" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
       ) : (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg" style={{ border: `1px solid ${theme.border}` }}>
           <BrandIcon icon={meta?.icon ?? null} className="h-5 w-5" />

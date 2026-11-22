@@ -8,12 +8,14 @@ type Props = {
   className?: string;
   /** Rendered size of the inner glyph. */
   iconClassName?: string;
+  /** Text for the uploaded logo; leave empty when a visible name sits next to it. */
+  alt?: string;
 };
 
 /** Uploaded logo when present, otherwise the chosen or category icon. */
-export function WorkspaceIcon({ avatarUrl, icon, category, className, iconClassName }: Props) {
+export function WorkspaceIcon({ avatarUrl, icon, category, className, iconClassName, alt = "" }: Props) {
   if (avatarUrl) {
-    return <img src={avatarUrl} alt="" className={cn("h-4 w-4 shrink-0 rounded object-cover", className)} />;
+    return <img src={avatarUrl} alt={alt} className={cn("h-4 w-4 shrink-0 rounded object-cover", className)} />;
   }
   const Glyph = WORKSPACE_ICONS[resolveWorkspaceIcon(icon, category)];
   return <Glyph className={cn("h-4 w-4 shrink-0", className, iconClassName)} aria-hidden />;
