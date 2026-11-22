@@ -1,9 +1,16 @@
 /** Pure security-header rules (applied in src/start.ts, covered by tests). */
 
-/** Only rout.be may frame the app; the Lovable editor only in development builds. */
+const EDITOR_ANCESTORS = " https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com";
+
+/** Only rout.be may frame the app; the Lovable editor only in development builds and on preview hosts. */
 export const FRAME_ANCESTORS =
   "frame-ancestors 'self' https://rout.be https://*.rout.be" +
-  ((typeof process !== "undefined" && process.env?.["NODE_ENV"] === "development") ? " https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com" : "");
+  ((typeof process !== "undefined" && process.env?.["NODE_ENV"] === "development") ? EDITOR_ANCESTORS : "");
+
+/** frame-ancestors for a request: production hosts never allow the editor to frame them. */
+export function frameAncestors(preview: boolean): string {
+  return FRAME_ANCESTORS.includes("lovable.dev") || !preview ? FRAME_ANCESTORS : `${FRAME_ANCESTORS}${EDITOR_ANCESTORS}`;
+}
 
 /** Public OIDC endpoints — the only paths that may answer cross-origin. */
 export const PUBLIC_OIDC_PATHS = [
@@ -30,7 +37,7 @@ export function isStrictPath(pathname: string): boolean {
  */
 export const STRICT_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
@@ -65,8 +72,10 @@ export const PUBLIC_CSP = [
  * same-origin resource policy. COOP stays `same-origin-allow-popups` there
  * because OAuth/passkey popups must keep their opener.
  */
-export function securityHeaders(isHttps: boolean, pathname = "/"): Record<string, string> {
+export function securityHeaders(isHttps: boolean, pathname = "/", options: { preview?: boolean } = {}): Record<string, string> {
   const strict = isStrictPath(pathname);
+  const ancestors = frameAncestors(options.preview === true);
+  const withAncestors = (csp: string) => csp.replace(FRAME_ANCESTORS, ancestors);
   const h: Record<string, string> = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -74,11 +83,11 @@ export function securityHeaders(isHttps: boolean, pathname = "/"): Record<string
     "Permissions-Policy": "geolocation=(), microphone=(), payment=()",
   };
   if (strict) {
-    h["Content-Security-Policy"] = STRICT_CSP;
+    h["Content-Security-Policy"] = withAncestors(STRICT_CSP);
     h["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
     h["Cross-Origin-Resource-Policy"] = "same-origin";
   } else {
-    h["Content-Security-Policy"] = PUBLIC_CSP;
+    h["Content-Security-Policy"] = withAncestors(PUBLIC_CSP);
     h["Cross-Origin-Opener-Policy"] = "unsafe-none";
     h["Cross-Origin-Resource-Policy"] = "cross-origin";
   }
