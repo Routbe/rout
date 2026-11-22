@@ -66,6 +66,8 @@ export async function applyTourDraftToUser(
   userId: string,
   draft: TourDraft,
   deps?: DraftApplyDeps,
+  /** Drafts found only by e-mail (another browser) apply to brand-new accounts only. */
+  opts: { recentOnly?: boolean } = {},
 ): Promise<DraftApplyResult> {
   const d = deps ?? (await defaultDeps());
   const now = (d.now ?? Date.now)();
@@ -75,7 +77,7 @@ export async function applyTourDraftToUser(
   // Without verification nobody holds a root handle, so "no handle" alone no longer means "new":
   // a member who already published an alias page keeps it untouched.
   const untouched = !account.handle && !(account.aliasPublished ?? false);
-  if (!recent && !untouched) return "skipped";
+  if (!recent && (opts.recentOnly || !untouched)) return "skipped";
 
   const space: DraftSpace = rootAllowed ? "verified" : "alias";
   const current = space === "verified" ? account.handle : (account.aliasHandle ?? null);

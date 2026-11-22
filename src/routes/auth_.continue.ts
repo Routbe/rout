@@ -61,10 +61,13 @@ export async function handlePostAuth(request: Request): Promise<Response> {
         await import("@/lib/tour-draft.server");
       const token = draftToken ? decodeURIComponent(draftToken) : null;
       const email = user.email?.trim().toLowerCase() ?? "";
-      const draft = (token ? await readTourDraftByToken(token) : null) ?? (email ? await readTourDraft(email) : null);
+      const byCookie = token ? await readTourDraftByToken(token) : null;
+      const draft = byCookie ?? (email ? await readTourDraft(email) : null);
       if (draft) {
         const { applyTourDraftToUser } = await import("@/lib/tour-draft-apply.server");
-        result = await applyTourDraftToUser(user.id, draft);
+        // A copy found only by e-mail could have been requested from someone else's browser,
+        // so it may only fill an account created in the last half hour.
+        result = await applyTourDraftToUser(user.id, draft, undefined, { recentOnly: !byCookie });
         // Keep the e-mail copy only while the member still has to pick a name.
         if (result === "handle_taken" && email) await upsertTourDraft(email, draft);
         else if (email) await deleteTourDraft(email);
