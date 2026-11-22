@@ -7,7 +7,7 @@
  * Without paths it checks the key pages; --sitemap adds every URL of /sitemap-static.xml.
  */
 import { writeFileSync } from "node:fs";
-import { decodeEntities, rawHtmlIssues } from "../src/lib/seo/metadata-guard";
+import { decodeEntities, rawHtmlIssues, redirectBodyIssues } from "../src/lib/seo/metadata-guard";
 
 const KEY_PATHS = ["/", "/nl/pers", "/fr/presse", "/de/presse", "/en/press", "/tour", "/support/account/security", "/privacy", "/terms", "/discover"];
 const UA = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)";
@@ -28,11 +28,20 @@ if (args.includes("--sitemap")) {
 let failing = 0;
 for (const path of paths) {
   const res = await fetch(`${base}${path}`, { headers, redirect: "manual" });
-  if (res.status !== 200) { console.log(`${res.status} ${path}${res.headers.get("location") ? ` -> ${res.headers.get("location")}` : ""}`); continue; }
+  if (res.status >= 300 && res.status < 400) {
+    const location = new URL(res.headers.get("location") ?? "/", `${base}${path}`).toString();
+    const issues = redirectBodyIssues(await res.text(), location);
+    if (issues.length) failing++;
+    console.log(`${issues.length ? "FAIL" : "ok  "} ${res.status} ${path} -> ${location}${issues.map((i) => `\n     - ${i.field}: ${i.message}`).join("")}`);
+    continue;
+  }
+  if (res.status !== 200) { failing++; console.log(`FAIL ${res.status} ${path}`); continue; }
   const html = await res.text();
   const issues = rawHtmlIssues(html);
   const header = res.headers.get("content-language");
   if (!header) issues.push({ field: "content-language", message: "no Content-Language header" });
+  const htmlLang = /<html\b[^>]*\slang="([^"]*)"/i.exec(html)?.[1];
+  if (header && htmlLang && header !== htmlLang) issues.push({ field: "content-language", message: `header ${header} differs from <html lang="${htmlLang}">` });
   if (issues.length) failing++;
   const head = /<head[\s>][\s\S]*?<\/head>/i.exec(html)?.[0] ?? "";
   report.push({
