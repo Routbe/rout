@@ -58,7 +58,7 @@ export async function handlePostAuth(request: Request): Promise<Response> {
   if (mode !== "admin") {
     let result: "applied" | "handle_taken" | "skipped" | "none" = "none";
     try {
-      const { takeTourDraftByToken, takeTourDraftForLink, upsertTourDraft } = await import("@/lib/tour-draft.server");
+      const { takeTourDraftByToken, takeTourDraftForLink, upsertTourDraft, deleteTourDraft } = await import("@/lib/tour-draft.server");
       const { TOUR_LINK_PARAM } = await import("@/lib/tour-draft-link");
       const token = draftToken ? decodeURIComponent(draftToken) : null;
       const email = user.email?.trim().toLowerCase() ?? "";
@@ -73,6 +73,7 @@ export async function handlePostAuth(request: Request): Promise<Response> {
         result = await applyTourDraftToUser(user.id, draft, undefined, { recentOnly: !byCookie });
         // Keep a copy for the signed-in member only while they still have to pick a name.
         if (result === "handle_taken" && email) await upsertTourDraft(email, draft);
+        else if (email) await deleteTourDraft(email);
       }
     } catch (err) {
       result = draftToken ? "handle_taken" : "none";
