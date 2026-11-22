@@ -5,14 +5,11 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { TourAccountStep } from "@/components/tour/TourAccountStep";
-import { TourAvatarStep } from "@/components/tour/TourAvatarStep";
-import { TourBackgroundStep } from "@/components/tour/TourBackgroundStep";
-import { TourFooterStep } from "@/components/tour/TourFooterStep";
 import { TourIntroStep } from "@/components/tour/TourIntroStep";
 import { TourProfileStep, type HandleState } from "@/components/tour/TourProfileStep";
 import { TourProgress } from "@/components/tour/TourProgress";
 import { TourSocialsStep, TOUR_SOCIALS } from "@/components/tour/TourSocialsStep";
-import { TourTypographyStep } from "@/components/tour/TourTypographyStep";
+import { TourStyleStep } from "@/components/tour/TourStyleStep";
 import { useI18n } from "@/lib/i18n";
 import { checkHandleAvailability } from "@/lib/bootstrap.functions";
 import { beginAuthIntent, saveTourDraftToken } from "@/lib/tour-draft.functions";
@@ -21,6 +18,7 @@ import {
   LAST_TOUR_STEP,
   newTourToken,
   readLocalTourDraft,
+  tourDesign,
   writeLocalTourDraft,
   type TourDraft,
 } from "@/lib/tour-draft";
@@ -117,6 +115,7 @@ export default function Tour() {
     [draft.socials],
   );
 
+  const design = useMemo(() => tourDesign(draft), [draft]);
   const preview: ProfileRecord = useMemo(
     () => ({
       id: "tour-preview",
@@ -124,36 +123,21 @@ export default function Tour() {
       display_name: draft.displayName || t("tour.preview.name"),
       tagline: draft.bio || null,
       avatar_url: draft.avatarUrl.trim() || null,
-      theme: draft.theme,
-      card_style: "bordered",
+      theme: design.theme,
+      card_style: design.cardStyle,
       blocks,
       verified: false,
       status: "active",
-      display_prefs: {
-        ...DEFAULT_DISPLAY_PREFS,
-        typography: draft.typography,
-        backgroundStyle: draft.backgroundStyle,
-        wallpaperType: draft.wallpaperType,
-        ...(draft.wallpaperColor ? { wallpaperColor: draft.wallpaperColor } : {}),
-        wallpaperGradient: draft.wallpaperGradient,
-        fontPairing: draft.fontPairing,
-        footerTagline: draft.footerTagline,
-        footerStyle: draft.footerStyle,
-        ...(draft.footerAccent ? { footerAccent: draft.footerAccent } : {}),
-        showRoutBadge: draft.showRoutBadge,
-      },
+      display_prefs: { ...DEFAULT_DISPLAY_PREFS, ...design.prefs } as ProfileRecord["display_prefs"],
     }),
-    [normalized, blocks, draft, t],
+    [normalized, blocks, draft, design, t],
   );
 
   const steps = [
     t("tour.steps.intro"),
     t("tour.steps.profile"),
     t("tour.steps.socials"),
-    t("tour.steps.background"),
-    t("tour.steps.typography"),
-    t("tour.steps.footer"),
-    t("tour.steps.avatar"),
+    t("tour.steps.style"),
     t("tour.steps.account"),
   ];
 
@@ -177,19 +161,24 @@ export default function Tour() {
       <div className="mx-auto w-full max-w-6xl space-y-6 pb-28">
         <TourProgress steps={steps} current={draft.step} />
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
-          <div className="rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8">
+          <div
+            key={draft.step}
+            className="rounded-3xl border border-border bg-card p-5 shadow-sm animate-in fade-in slide-in-from-bottom-3 duration-300 motion-reduce:animate-none sm:p-7"
+          >
             {draft.step === 0 ? <TourIntroStep /> : null}
             {draft.step === 1 ? (
               <TourProfileStep
                 handle={draft.handle}
                 displayName={draft.displayName}
                 bio={draft.bio}
+                avatarUrl={draft.avatarUrl}
                 state={handleState}
                 reason={handleReason}
                 onHandle={(value) => patch({ handle: value })}
                 onDisplayName={(value) => patch({ displayName: value })}
                 onBio={(value) => patch({ bio: value })}
+                onAvatarUrl={(value) => patch({ avatarUrl: value })}
               />
             ) : null}
             {draft.step === 2 ? (
@@ -201,45 +190,7 @@ export default function Tour() {
               />
             ) : null}
             {draft.step === 3 ? (
-              <TourBackgroundStep
-                theme={draft.theme}
-                backgroundStyle={draft.backgroundStyle}
-                wallpaperType={draft.wallpaperType}
-                wallpaperColor={draft.wallpaperColor}
-                wallpaperGradient={draft.wallpaperGradient}
-                onTheme={(value) => patch({ theme: value })}
-                onBackgroundStyle={(value) => patch({ backgroundStyle: value })}
-                onWallpaperType={(value) => patch({ wallpaperType: value })}
-                onWallpaperColor={(value) => patch({ wallpaperColor: value })}
-                onWallpaperGradient={(value) => patch({ wallpaperGradient: value })}
-              />
-            ) : null}
-            {draft.step === 4 ? (
-              <TourTypographyStep
-                typography={draft.typography}
-                fontPairing={draft.fontPairing}
-                onTypography={(value) => patch({ typography: value })}
-                onFontPairing={(value) => patch({ fontPairing: value })}
-              />
-            ) : null}
-            {draft.step === 5 ? (
-              <TourFooterStep
-                tagline={draft.footerTagline}
-                style={draft.footerStyle}
-                accent={draft.footerAccent}
-                showRoutBadge={draft.showRoutBadge}
-                onTagline={(value) => patch({ footerTagline: value })}
-                onStyle={(value) => patch({ footerStyle: value })}
-                onAccent={(value) => patch({ footerAccent: value })}
-                onShowRoutBadge={(value) => patch({ showRoutBadge: value })}
-              />
-            ) : null}
-            {draft.step === 6 ? (
-              <TourAvatarStep
-                avatarUrl={draft.avatarUrl}
-                displayName={draft.displayName}
-                onAvatarUrl={(value) => patch({ avatarUrl: value })}
-              />
+              <TourStyleStep value={draft.preset} onChange={(id) => patch({ preset: id })} />
             ) : null}
             {draft.step === LAST_TOUR_STEP ? (
               <TourAccountStep
@@ -250,17 +201,20 @@ export default function Tour() {
             ) : null}
           </div>
 
-          {/* Voorbeeld: rechts op desktop, onder de vragen op mobiel. */}
+          {/* Voorbeeld: rechts op desktop; op mobiel bovenaan als compact telefoonscherm. */}
           {draft.step > 0 ? (
-            <section aria-label={t("tour.preview.label")} className="space-y-3 lg:sticky lg:top-24">
+            <section
+              aria-label={t("tour.preview.label")}
+              className="order-first space-y-2 lg:order-none lg:sticky lg:top-24"
+            >
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("tour.preview.label")}
               </p>
               <div
-                className="overflow-hidden rounded-[2rem] border border-border shadow-lg"
-                style={{ background: themeOf(draft.theme)?.bg }}
+                className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-lg transition-[background] duration-500"
+                style={{ background: themeOf(design.theme)?.bg }}
               >
-                <div className="max-h-[70vh] overflow-y-auto">
+                <div className="max-h-[38vh] overflow-y-auto overscroll-contain lg:max-h-[70vh]">
                   <ProfileView profile={preview} free />
                 </div>
               </div>
@@ -281,6 +235,9 @@ export default function Tour() {
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
             {t("tour.nav.back")}
           </Button>
+          <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
+            {t("tour.nav.progress", { current: draft.step + 1, total: LAST_TOUR_STEP + 1 })}
+          </span>
           <Button
             type="button"
             disabled={draft.step === LAST_TOUR_STEP || !canContinue}
