@@ -1,0 +1,1 @@
+- The /tour style step offers only ROUT_PRESETS, mapped to theme/card/prefs by tourDesign() in src/lib/tour-draft.ts for both the preview and the applied draft. Why: the tour must never promise a colour or button the Studio cannot show.
