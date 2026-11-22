@@ -602,3 +602,18 @@
 - [ ] Officieel profieladres zonder @ (rout.be/jdelplanche); /@jdelplanche verwijst door naar /jdelplanche (keuze eigenaar 2026-11-22)
 - [ ] /tour en de andere door Bing gemelde pagina's: titel ≤ 60, description 120–155, h1 en JSON-LD in de ruwe HTML
 - [ ] Standaard profieladres zonder @ voor nieuwe leden en leden zonder keuze; wie @ koos houdt dat (keuze eigenaar 2026-11-22)
+
+## Overdracht 2026-11-22 (Lovable-import)
+- [ ] Migratie 0302 op productie (ep-autumn-salad) via owner-verbinding, checksum-guard; nl/fr/de/en gereserveerd nakijken
+- [ ] S1: titels 20–60 tekens eindigend op " | ROUT", descriptions 120–155, in bronbestanden (docs/MDX/routes)
+- [ ] S1: /support/account/security titel "Accountbeveiliging & Sleutels | ROUT Support" + description 120–155; perspagina's idem
+- [ ] S1: ontbrekende canonicals (o.a. /tour, /privacy, /contact, /press)
+- [ ] S1: redirects (/@handle → /<handle>) met korte HTML-body (titel + canonical), 308
+- [ ] S1: Vitest-linter src/test/seo-route-lint.test.ts (titel, description, canonical, lang/Content-Language)
+- [ ] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
+- [ ] Bing: ontbrekende alt-teksten (/w/<slug>, /explore)
+- [ ] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen
+- [ ] /tour herontwerp: mobiel-vriendelijk, korter, beweging, gebaseerd op Profielstudio-opties; keuzes blijven bewaard na Google/magic link/code, ook in andere browser
+- [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
+- [ ] Sitemaps nakijken: alles publiek en indexeerbaar staat erin, geen /u/*
+- [ ] Volledige typecheck + volledige Vitest-suite draaien en rapporteren
