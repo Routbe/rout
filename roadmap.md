@@ -599,9 +599,9 @@
 ## Bing Webmaster-meldingen (opdracht eigenaar 2026-11-22 18:54)
 - [ ] Ruwe HTML (zonder JS) van /, /nl/pers, /fr/presse, /de/presse, /en/press, profielen en workspaces: niet-lege title, description, content-language, lang, één h1 en JSON-LD @graph — opgenomen als eerste fase in het SEO-plan, wacht op: GO eigenaar
 - [ ] Centrale bewaker titel (20–60 tekens, " | ROUT") en description (120–155) + Vitest-linter over alle routes; /support/account/security-titel inkorten — opgenomen in het SEO-plan, wacht op: GO eigenaar
-- [ ] Officieel profieladres zonder @ (rout.be/jdelplanche); /@jdelplanche verwijst door naar /jdelplanche (keuze eigenaar 2026-11-22)
+- [x] Officieel profieladres zonder @ (rout.be/jdelplanche); /@jdelplanche verwijst door naar /jdelplanche (keuze eigenaar 2026-11-22) — op productie via 0303
 - [x] /tour en de andere door Bing gemelde pagina's: titel ≤ 60, description 120–155 (155 pagina's × 4 talen, 0 fouten)
-- [ ] Standaard profieladres zonder @ voor nieuwe leden en leden zonder keuze; wie @ koos houdt dat (keuze eigenaar 2026-11-22)
+- [x] Standaard profieladres zonder @ voor iedereen: migratie 0303 op productie (ep-autumn-salad, 2026-11-22 21:15 UTC, GO eigenaar), 17 zonder keuze + 2 met @-keuze → zonder @ (eigenaar koos ook die 2)
 
 ## Overdracht 2026-11-22 (Lovable-import)
 - [x] Migratie 0302 op productie (ep-autumn-salad) via owner-verbinding, checksum-guard; nl/fr/de/en gereserveerd, 0 bewijsrijen met PII
@@ -610,7 +610,8 @@
 - [x] S1: ontbrekende canonicals (o.a. /tour, /privacy, /contact, /press) — 17 routes
 - [ ] S1: redirects (/@handle → /<handle>) met korte HTML-body (titel + canonical), 308
 - [x] S1: Vitest-linter src/test/seo-route-lint.test.ts (alle MDX in 4 talen, paginakaarten, perskit + canonical); lang/Content-Language blijft in scripts/seo-raw-html-check.ts
-- [ ] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
+- [x] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
+- [ ] Lovable-voorbeeld draait op een andere Neon-branch (br-raspy-flower / ep-restless-haze) dan productie (ep-autumn-salad): daar ontbreken 0302 en 0303, dus het voorbeeld toont nog /@jdelplanche — wacht op: keuze eigenaar (branch opnieuw van productie afleiden in Neon, of de app-verbinding naar productie wijzen)
 - [x] Bing: alt-teksten op /explore (profielfoto's), profielen en workspaces (album, game, video, feed, linkpictogrammen) in 4 talen
 - [x] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen (naamscherm, onboarding, na-login-bestemming)
 - [x] /tour herontwerp: 5 schermen i.p.v. 8, stijl = de ROUT-presets van de Studio, animaties, voorbeeld bovenaan op mobiel; keuzes landen op de /u/-alias; andere browser alleen voor accounts < 30 min (veiligheid)
