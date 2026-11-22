@@ -19,13 +19,13 @@ describe("applyTourDraftToUser", () => {
   it("applies the draft to a new account", async () => {
     const d = deps();
     expect(await applyTourDraftToUser("u1", draft, d)).toBe("applied");
-    expect(d.writeProfile).toHaveBeenCalledWith("u1", expect.objectContaining({ username: "jona.test", displayName: "Jona" }));
+    expect(d.writeProfile).toHaveBeenCalledWith("u1", expect.objectContaining({ username: "jona.test", displayName: "Jona" }), "verified");
   });
 
-  it("falls back to onboarding when the handle is taken, still saving other choices", async () => {
+  it("falls back to the name screen when the handle is taken, still saving other choices", async () => {
     const d = deps({ claimHandle: vi.fn(async () => ({ ok: false })) });
     expect(await applyTourDraftToUser("u1", draft, d)).toBe("handle_taken");
-    expect(d.writeProfile).toHaveBeenCalledWith("u1", expect.objectContaining({ username: "jona4827", tagline: "Hi" }));
+    expect(d.writeProfile).toHaveBeenCalledWith("u1", expect.objectContaining({ username: "jona4827", tagline: "Hi" }), "verified");
   });
 
   it("never overwrites an existing member", async () => {
