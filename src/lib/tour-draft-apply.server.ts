@@ -1,4 +1,4 @@
-import type { TourDraft } from "@/lib/tour-draft";
+import { tourDesign, type TourDraft } from "@/lib/tour-draft";
 
 export type DraftApplyResult = "applied" | "handle_taken" | "skipped";
 
@@ -39,20 +39,6 @@ function draftBlocks(socials: Record<string, string>) {
     .map(([kind, value]) => ({ id: `onboarding-${kind}`, kind, label: kind, value: value.trim() }));
 }
 
-function draftPrefs(d: TourDraft) {
-  return {
-    typography: d.typography,
-    backgroundStyle: d.backgroundStyle,
-    wallpaperType: d.wallpaperType,
-    ...(d.wallpaperColor ? { wallpaperColor: d.wallpaperColor } : {}),
-    wallpaperGradient: d.wallpaperGradient,
-    fontPairing: d.fontPairing,
-    footerTagline: d.footerTagline,
-    footerStyle: d.footerStyle,
-    ...(d.footerAccent ? { footerAccent: d.footerAccent } : {}),
-    showRoutBadge: d.showRoutBadge,
-  };
-}
 
 /**
  * Applies a tour draft to a freshly created account. Existing members are never
@@ -97,6 +83,7 @@ export async function applyTourDraftToUser(
   username = username ?? current;
 
   if (username) {
+    const design = tourDesign(draft);
     await d.writeProfile(
       userId,
       {
@@ -104,10 +91,10 @@ export async function applyTourDraftToUser(
         displayName: draft.displayName?.trim() || null,
         tagline: draft.bio?.trim() || null,
         avatarUrl: draft.avatarUrl?.trim() || null,
-        theme: draft.theme || null,
-        cardStyle: "bordered",
+        theme: design.theme || null,
+        cardStyle: design.cardStyle,
         blocks: draftBlocks(draft.socials),
-        displayPrefs: draftPrefs(draft),
+        displayPrefs: design.prefs,
       },
       space,
     );

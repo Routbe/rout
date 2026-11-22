@@ -9,6 +9,7 @@ import {
   type Typography,
   type WallpaperType,
 } from "@/lib/profile-display";
+import { ROUT_PRESETS, presetPrefEntries } from "@/lib/profile-design";
 
 /** Alles wat de publieke rondleiding verzamelt vóór er een account bestaat. */
 export type TourDraft = {
@@ -20,6 +21,8 @@ export type TourDraft = {
   avatarUrl: string;
   /** Mediakanalen: `{ instagram: "@jona" }` — leeg = niet getoond. */
   socials: Record<string, string>;
+  /** Chosen ROUT preset (the same one-click styles as the Studio); "" = legacy fields below. */
+  preset: string;
   theme: string;
   backgroundStyle: BackgroundStyle;
   wallpaperType: WallpaperType;
@@ -36,7 +39,7 @@ export type TourDraft = {
 };
 
 /** Aantal stappen in de rondleiding (index 0 … LAST_TOUR_STEP). */
-export const LAST_TOUR_STEP = 7;
+export const LAST_TOUR_STEP = 4;
 
 export function newTourToken(): string {
   // Altijd cryptografisch willekeurig; nooit Math.random (raadbaar).
@@ -52,6 +55,7 @@ export const EMPTY_TOUR_DRAFT: TourDraft = {
   bio: "",
   avatarUrl: "",
   socials: {},
+  preset: "noir",
   theme: "noir",
   backgroundStyle: "solid",
   wallpaperType: "theme",
@@ -97,6 +101,7 @@ export function parseTourDraft(input: unknown): TourDraft {
     bio: str("bio"),
     avatarUrl: str("avatarUrl"),
     socials,
+    preset: ROUT_PRESETS.some((p) => p.id === raw["preset"]) ? (raw["preset"] as string) : "",
     theme: str("theme") || EMPTY_TOUR_DRAFT.theme,
     backgroundStyle: pick(
       raw["backgroundStyle"],
@@ -156,4 +161,39 @@ export function clearLocalTourDraft() {
   } catch {
     /* niets te doen */
   }
+}
+
+/**
+ * Theme, card style and display prefs a draft puts on the profile. A chosen ROUT
+ * preset maps exactly like the Studio's preset button; drafts saved before the
+ * preset step keep their separate fields.
+ */
+export function tourDesign(d: TourDraft): { theme: string; cardStyle: string; prefs: Record<string, unknown> } {
+  const footer = {
+    ...(d.footerTagline ? { footerTagline: d.footerTagline } : {}),
+    footerStyle: d.footerStyle,
+    ...(d.footerAccent ? { footerAccent: d.footerAccent } : {}),
+    showRoutBadge: d.showRoutBadge,
+  };
+  const preset = ROUT_PRESETS.find((p) => p.id === d.preset);
+  if (preset) {
+    return {
+      theme: preset.themeId,
+      cardStyle: preset.cardStyle,
+      prefs: { ...Object.fromEntries(presetPrefEntries(preset.design as Record<string, unknown>)), ...footer },
+    };
+  }
+  return {
+    theme: d.theme,
+    cardStyle: "bordered",
+    prefs: {
+      typography: d.typography,
+      backgroundStyle: d.backgroundStyle,
+      wallpaperType: d.wallpaperType,
+      ...(d.wallpaperColor ? { wallpaperColor: d.wallpaperColor } : {}),
+      wallpaperGradient: d.wallpaperGradient,
+      fontPairing: d.fontPairing,
+      ...footer,
+    },
+  };
 }
