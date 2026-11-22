@@ -52,27 +52,29 @@ export async function handlePostAuth(request: Request): Promise<Response> {
   const mode = appMode();
 
   // A pending tour draft is applied straight to a new account; existing members keep their profile.
-  if (draftToken && mode !== "admin") {
-    let result: "applied" | "handle_taken" | "skipped" = "handle_taken";
+  // The draft is found by this browser's cookie, or, when the sign-in link was opened in another
+  // browser, by the copy stored under the member's own e-mail when that link was requested.
+  if (mode !== "admin") {
+    let result: "applied" | "handle_taken" | "skipped" | "none" = "none";
     try {
-      const { readTourDraftByToken, upsertTourDraft, deleteTourDraftByToken, deleteTourDraft } =
+      const { readTourDraftByToken, readTourDraft, upsertTourDraft, deleteTourDraftByToken, deleteTourDraft } =
         await import("@/lib/tour-draft.server");
-      const { applyTourDraftToUser } = await import("@/lib/tour-draft-apply.server");
-      const token = decodeURIComponent(draftToken);
-      const draft = await readTourDraftByToken(token);
+      const token = draftToken ? decodeURIComponent(draftToken) : null;
       const email = user.email?.trim().toLowerCase() ?? "";
+      const draft = (token ? await readTourDraftByToken(token) : null) ?? (email ? await readTourDraft(email) : null);
       if (draft) {
+        const { applyTourDraftToUser } = await import("@/lib/tour-draft-apply.server");
         result = await applyTourDraftToUser(user.id, draft);
+        // Keep the e-mail copy only while the member still has to pick a name.
         if (result === "handle_taken" && email) await upsertTourDraft(email, draft);
         else if (email) await deleteTourDraft(email);
-        await deleteTourDraftByToken(token);
-      } else {
-        result = "skipped";
+        if (token) await deleteTourDraftByToken(token);
       }
     } catch (err) {
+      result = draftToken ? "handle_taken" : "none";
       console.error("[auth] post-auth draft apply failed", err);
     }
-    if (result === "handle_taken") next = "/onboarding";
+    if (result === "handle_taken") next = "/claim";
     else if (result === "applied") next = "/studio";
   }
 
