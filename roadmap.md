@@ -618,3 +618,13 @@
 - [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
 - [x] Sitemaps nakijken: 155 statische pagina's allemaal 200 en geldig, 11 profielen, geen /u/*; workspaces-sitemap leeg (geen publieke workspaces)
 - [x] Volledige Vitest-suite: 630 testbestanden, 4351 tests geslaagd (2026-11-22); build OK
+
+## Release-verharding (2026-11-22)
+- [x] 0303 bevat geen gebruikersnamen (algemene update); checksums 0302/0303 in Neon = bestanden in db/
+- [x] Dagelijkse opruimtaak + attestation-sweep antwoorden 500 met vaste, PII-vrije foutcode per taak
+- [x] Rondleidingskeuzes uit een andere browser: alleen via eenmalige nonce in precies die inloglink, gebonden aan het e-mailadres, single-use; nooit meer op los e-mailadres
+- [x] /u/-beschikbaarheidscheck: 30 per minuut per lid (Neon, fail-closed), look-alikes/Unicode/spaties geweigerd, zelfde antwoord voor gereserveerd/alias/root
+- [x] Preview-only BETTER_AUTH_SECRET ingesteld
+- [ ] raspy-flower bijwerken met 0302 en 0303 — wacht op: beheerdersverbinding (neondb_owner) voor raspy-flower; de enige Neon-verbinding wijst naar productie
+- [ ] Deploy main naar Vercel + live test /tour met testadres — wacht op: eigenaar (buiten Lovable)
+- [ ] Fase 0–10 masterspec: Fase 0 grotendeels al klaar; plan voorgelegd — wacht op: GO eigenaar voor Fase 1
