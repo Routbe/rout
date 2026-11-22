@@ -10,6 +10,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/lib/i18n";
 import { checkHandleAvailability, suggestHandlesFromEmailAddress } from "@/lib/bootstrap.functions";
 import { claimHandle, getMyHandle, getVerifiedHandleOptions } from "@/lib/claim.functions";
+import { checkAliasHandle, getAliasProfile } from "@/lib/alias-profile.functions";
+import { updateProfileMeta } from "@/lib/profile-draft.functions";
+import { strictHandleIssue } from "@/lib/handle-validation";
+import { normalizeHandleForStorage } from "@/lib/handle-rules";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
 import { digitCount, FREE_HANDLE_MIN_DIGITS, handleLengthMessage } from "@/lib/handle-rules";
@@ -40,6 +44,9 @@ export default function Claim() {
   const [emailSuggestions, setEmailSuggestions] = useState<string[]>([]);
   const [profileCheck, setProfileCheck] = useState<"checking" | "ready" | "error">("checking");
   const [profileAttempt, setProfileAttempt] = useState(0);
+  /** False until identity verification: the member picks a /u/ address instead of a root handle. */
+  const [rootAllowed, setRootAllowed] = useState(true);
+  const [aliasStart, setAliasStart] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -55,6 +62,16 @@ export default function Claim() {
           console.info("[claim:member-check:existing] redirecting to dashboard");
           setCurrent(result.handle);
           nav("/dashboard/routes", { replace: true });
+          return;
+        }
+        if (!result.rootAllowed) {
+          // Root addresses come after identity verification; offer the private /u/ address now.
+          const alias = await withAuthTimeout(getAliasProfile(), "claim:alias", 8_000).catch(() => null);
+          if (!active) return;
+          setRootAllowed(false);
+          setAliasStart(alias?.username ?? result.aliasHandle ?? null);
+          setProfileCheck("ready");
+          console.info("[claim:member-check:alias] alias form enabled");
           return;
         }
         const { data, error } = await withAuthTimeout(
@@ -113,7 +130,7 @@ export default function Claim() {
   // Free tier: derive suggestions from the part before the @ of their e-mail
   // (jona.delplanche@gmail.com → jona.delplanche48) and pre-fill the first one.
   useEffect(() => {
-    if (!user?.email || verified || current) return;
+    if (!user?.email || verified || current || !rootAllowed) return;
     let active = true;
     // Google/GitHub give us a real name — prefer it over the e-mail prefix.
     const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -136,7 +153,7 @@ export default function Claim() {
     return () => {
       active = false;
     };
-  }, [user?.email, user?.user_metadata, verified, current]);
+  }, [user?.email, user?.user_metadata, verified, current, rootAllowed]);
 
   const onSelectOption = (option: string) => {
     setHandle(option);
@@ -268,6 +285,14 @@ export default function Claim() {
     );
   }
 
+  if (user && !rootAllowed) {
+    return (
+      <AppLayout>
+        <AliasClaimForm initial={aliasStart} onDone={() => nav("/studio")} />
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
       <div className="-mx-4 -my-8 flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-5 sm:-mx-6">
@@ -383,5 +408,120 @@ export default function Claim() {
         </div>
       </div>
     </AppLayout>
+  );
+}
+
+type AliasCheck = { checking: boolean; ok: boolean | null; reason?: string };
+
+/**
+ * Members without identity verification choose their private address
+ * (rout.be/u/<name>) here. The name goes into the alias draft, exactly like a
+ * rename in the Studio, and goes live when the profile is published there.
+ */
+function AliasClaimForm({ initial, onDone }: { initial: string | null; onDone: () => void }) {
+  const { t } = useI18n();
+  const [value, setValue] = useState(initial ?? "");
+  const [check, setCheck] = useState<AliasCheck>({ checking: false, ok: initial ? true : null });
+  const [saving, setSaving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const normalized = normalizeHandleForStorage(value);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const onChange = (next: string) => {
+    setValue(next);
+    window.clearTimeout(timer.current);
+    const name = normalizeHandleForStorage(next);
+    if (!name) return setCheck({ checking: false, ok: null });
+    const issue = strictHandleIssue(name, { alias: true });
+    if (issue) return setCheck({ checking: false, ok: false, reason: issue });
+    if (initial && name === initial) return setCheck({ checking: false, ok: true });
+    setCheck({ checking: true, ok: null });
+    timer.current = window.setTimeout(async () => {
+      try {
+        const res = await checkAliasHandle({ data: { handle: name } });
+        setCheck({ checking: false, ok: res.ok, reason: res.ok ? undefined : t("claim.alias.taken") });
+      } catch {
+        setCheck({ checking: false, ok: null, reason: t("claim.checkFailed") });
+      }
+    }, 300);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (check.ok !== true || !normalized) return;
+    setSaving(true);
+    try {
+      if (normalized !== initial) {
+        const res = await updateProfileMeta({ data: { space: "alias", username: normalized } });
+        if (!res.ok) throw new Error("alias_save_failed");
+      }
+      notifySuccess(t("claim.alias.saved", { handle: normalized }));
+      onDone();
+    } catch {
+      notifyError(t("claim.alias.failed"), { key: "claim:alias" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="-mx-4 -my-8 flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-5 sm:-mx-6">
+      <div className="w-full max-w-md space-y-8">
+        <div className="text-center">
+          <h1 className="font-display text-3xl leading-tight text-foreground sm:text-4xl">{t("claim.alias.title")}</h1>
+          <p className="mt-3 text-sm text-muted-foreground">{t("claim.alias.subtitle")}</p>
+        </div>
+        <form onSubmit={submit} className="space-y-6">
+          <Label htmlFor="alias-handle" className="sr-only">
+            {t("claim.handleLabel")}
+          </Label>
+          <div className="group flex items-center gap-1 rounded-2xl border border-border/60 bg-card/40 px-5 transition-shadow focus-within:border-border focus-within:ring-4 focus-within:ring-foreground/5">
+            <span className="select-none font-mono text-base text-muted-foreground/60">rout.be/u/</span>
+            <Input
+              id="alias-handle"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={t("claim.placeholder")}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={check.ok === false}
+              aria-describedby="alias-msg"
+              disabled={saving}
+              className="h-16 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 font-mono text-lg shadow-none focus-visible:ring-0"
+            />
+            <span className="flex w-5 shrink-0 items-center justify-center">
+              {check.checking ? (
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+              ) : check.ok === true ? (
+                <Check className="h-4 w-4 text-accent" aria-hidden />
+              ) : check.ok === false ? (
+                <X className="h-4 w-4 text-destructive" aria-hidden />
+              ) : null}
+            </span>
+          </div>
+          <p
+            id="alias-msg"
+            aria-live="polite"
+            className={`text-center text-xs ${check.ok === false ? "text-destructive" : "text-muted-foreground"}`}
+          >
+            {check.checking
+              ? t("claim.checking")
+              : check.ok === true
+                ? t("claim.alias.available", { handle: normalized })
+                : (check.reason ?? t("claim.alias.rule"))}
+          </p>
+          <Button type="submit" className="h-12 w-full rounded-2xl text-base font-medium" disabled={saving || check.ok !== true}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : t("claim.alias.cta")}
+          </Button>
+          <p className="text-center text-xs">
+            <a href="/verify" className="tap-wide text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              {t("claim.alias.verify")}
+            </a>
+          </p>
+        </form>
+      </div>
+    </div>
   );
 }
