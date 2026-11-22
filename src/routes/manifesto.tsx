@@ -1,9 +1,11 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import Page from "@/components/imported-pages/Manifesto";
 
 export const Route = createFileRoute("/manifesto")({
   head: () => ({
+    links: [canonicalLink("/manifesto")],
     meta: [...pathCardMeta("/manifesto", "nl"), 
       { title: "Manifesto | ROUT" },
       {

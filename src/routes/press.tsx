@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pageMeta } from "@/lib/page-cards";
 import { getRequestLocale } from "@/lib/locale.functions";
 import { createFileRoute } from "@tanstack/react-router";
@@ -10,6 +11,7 @@ const DESCRIPTION =
 export const Route = createFileRoute("/press")({
   loader: () => getRequestLocale().catch(() => ({ locale: "en" as const })),
   head: ({ loaderData }) => ({
+    links: [canonicalLink("/press")],
     meta: pageMeta("press", loaderData?.locale),
   }),
   component: Page,

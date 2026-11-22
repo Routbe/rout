@@ -214,6 +214,7 @@ function SelfHosting() {
 
 export const Route = createFileRoute("/self-hosting")({
   head: () => ({
+    links: [canonicalLink("/self-hosting")],
     meta: [...pathCardMeta("/self-hosting", "nl"), 
       { title: "Self-hosting ROUT" },
       {

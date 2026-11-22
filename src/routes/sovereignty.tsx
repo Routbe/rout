@@ -129,6 +129,7 @@ function SovereigntyPage() {
 export const Route = createFileRoute("/sovereignty")({
   loader: () => getRequestLocale().catch(() => ({ locale: "en" as const })),
   head: ({ loaderData }) => ({
+    links: [canonicalLink("/sovereignty")],
     meta: pageMeta("sovereignty", loaderData?.locale),
   }),
   component: SovereigntyPage,

@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { getRequestLocale } from "@/lib/locale.functions";
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/support/donations")({
     ]);
     return { locale: locale.locale, overview };
   },
-  head: ({ loaderData }) => ({ meta: supportMeta("donations", loaderData?.locale) }),
+  head: ({ loaderData }) => ({
+    links: [canonicalLink("/support/donations")], meta: supportMeta("donations", loaderData?.locale) }),
   component: DonationsRoute,
 });
 

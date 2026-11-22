@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
@@ -12,6 +13,7 @@ const DESC = "Hoe ROUT gegevens beschermt: lokale versleuteling, standaard OIDC,
 
 export const Route = createFileRoute("/security")({
   head: () => ({
+    links: [canonicalLink("/security")],
     meta: [...pathCardMeta("/security", "nl"), 
       { title: TITLE },
       { name: "description", content: DESC },

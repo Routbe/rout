@@ -1,3 +1,4 @@
+import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { studioPageParam } from "@/lib/studio-page-param";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/studio")({
     workspace: typeof search["workspace"] === "string" ? (search["workspace"] as string) : undefined,
   }),
   head: () => ({
+    links: [canonicalLink("/studio")],
     meta: [...pathCardMeta("/studio", "nl"), 
       { title: "Studio — creatie & profielhub | ROUT" },
       {
