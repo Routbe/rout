@@ -2381,5 +2381,15 @@
   "image.videoThumb": "Video preview: {{title}}",
   "image.postImage": "Image in post by {{name}}",
   "image.bitmoji": "Bitmoji avatar",
-  "image.linkIcon": "Icon for {{name}}"
+  "image.linkIcon": "Icon for {{name}}",
+  "claim.alias.title": "Choose your address",
+  "claim.alias.subtitle": "You start with a private address at rout.be/u/. You choose your own rout.be address after identity verification.",
+  "claim.alias.rule": "At least 5 characters, 3 letters and 2 digits (e.g. jona50).",
+  "claim.alias.available": "rout.be/u/{{handle}} is available",
+  "claim.alias.taken": "This address is already in use or reserved.",
+  "claim.alias.cta": "Continue to my profile",
+  "claim.alias.current": "Your current address: rout.be/u/{{handle}}",
+  "claim.alias.saved": "rout.be/u/{{handle}} is ready. Publish your profile in the Studio to make it live.",
+  "claim.alias.failed": "Your address could not be saved. Please try again.",
+  "claim.alias.verify": "Want your own rout.be address later? Verify your identity"
 }

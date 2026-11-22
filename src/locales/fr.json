@@ -2381,5 +2381,15 @@
   "image.videoThumb": "Aperçu vidéo : {{title}}",
   "image.postImage": "Image de la publication de {{name}}",
   "image.bitmoji": "Avatar Bitmoji",
-  "image.linkIcon": "Icône de {{name}}"
+  "image.linkIcon": "Icône de {{name}}",
+  "claim.alias.title": "Choisis ton adresse",
+  "claim.alias.subtitle": "Tu commences avec une adresse privée sur rout.be/u/. Ton adresse rout.be se choisit après la vérification d'identité.",
+  "claim.alias.rule": "Au moins 5 caractères, 3 lettres et 2 chiffres (ex. jona50).",
+  "claim.alias.available": "rout.be/u/{{handle}} est disponible",
+  "claim.alias.taken": "Cette adresse est déjà utilisée ou réservée.",
+  "claim.alias.cta": "Continuer vers mon profil",
+  "claim.alias.current": "Ton adresse actuelle : rout.be/u/{{handle}}",
+  "claim.alias.saved": "rout.be/u/{{handle}} est prête. Publie ton profil dans le Studio pour la mettre en ligne.",
+  "claim.alias.failed": "Ton adresse n'a pas pu être enregistrée. Réessaie.",
+  "claim.alias.verify": "Ta propre adresse rout.be plus tard ? Vérifie ton identité"
 }
