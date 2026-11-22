@@ -27,7 +27,7 @@ export function DevModeToggle() {
   // Studio and the tour have their own fixed bottom bar below lg; the switch would cover it.
   // On phones the switch collapses to one small chip so it never covers page content.
   return (
-    <div role="group" aria-label="Weergave wisselen" className={cn("fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[100] flex items-center gap-1 rounded-full border-2 border-primary bg-background p-1 text-sm font-medium shadow-xl", (path.startsWith("/studio") || path.startsWith("/tour")) && "hidden lg:flex")}>
+    <div role="group" aria-label="Weergave wisselen" className={cn("fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[100] flex items-center gap-1 rounded-full border-2 border-primary bg-background p-1 text-sm font-medium shadow-xl", path.startsWith("/studio") && "hidden lg:flex", path.startsWith("/tour") && "hidden")}>
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="min-h-11 rounded-full px-3 text-xs uppercase tracking-wide text-muted-foreground sm:hidden">
         {open ? "×" : active === "public" ? "Publiek" : "Admin"}
       </button>
