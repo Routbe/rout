@@ -1,1 +1,2 @@
 - The /tour style step offers only ROUT_PRESETS, mapped to theme/card/prefs by tourDesign() in src/lib/tour-draft.ts for both the preview and the applied draft. Why: the tour must never promise a colour or button the Studio cannot show.
+- A tour draft reaches an account only through this browser's HttpOnly cookie or the single-use nonce inside the exact sign-in link (src/lib/tour-draft-link.ts, bound to the recipient e-mail); never by e-mail alone, and every copy is deleted before use. Why: requesting a link for someone else's address must not plant choices on their account.

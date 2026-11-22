@@ -81,3 +81,4 @@
 
 ## Database egress
 - Public pollers (health probe, now-playing, custom presence) answer from a short per-isolate memo before touching Neon, the root profile page reuses its loader row instead of refetching, and src/test/setup.ts removes every database URL before tests run. Why: Neon network transfer is billed and repeated small reads from open tabs and previews dominated it.
+- The daily cron answers 500 when any task fails, with only fixed per-task codes in body and log (src/lib/cron/cleanup-report.ts). Why: a missed purge must be visible to monitoring without leaking data.
