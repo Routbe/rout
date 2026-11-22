@@ -89,7 +89,7 @@ export const Route = createFileRoute("/data-deletion")({
       {
         name: "description",
         content:
-          "How to disconnect linked services, revoke OAuth access and permanently delete your ROUT account and data.",
+          "How to disconnect linked services, revoke OAuth access and permanently delete your ROUT account and data, step by step and without contacting us.",
       },
       { property: "og:title", content: "Data deletion instructions — ROUT" },
       {

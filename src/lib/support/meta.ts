@@ -9,10 +9,10 @@ const META: Record<"donations" | "partners", Record<Locale, { title: string; des
     de: { title: "ROUT unterstützen · Spenden", description: "Unterstütze ROUT ohne Tracker: gebührenfreie Überweisung oder Karte über Stripe, mit einem öffentlichen, signierten Register aller Beiträge." },
   },
   partners: {
-    nl: { title: "ROUT · Partners en infrastructuur", description: "Wie ROUT steunt en welke Europese diensten we gebruiken, met de DNSSEC-status van elk domein." },
-    en: { title: "ROUT · Partners and infrastructure", description: "Who supports ROUT and which services we use, with the DNSSEC status of each domain." },
-    fr: { title: "ROUT · Partenaires et infrastructure", description: "Qui soutient ROUT et quels services nous utilisons, avec le statut DNSSEC de chaque domaine." },
-    de: { title: "ROUT · Partner und Infrastruktur", description: "Wer ROUT unterstützt und welche Dienste wir nutzen, mit dem DNSSEC-Status jeder Domain." },
+    nl: { title: "ROUT · Partners en infrastructuur", description: "Wie ROUT steunt en welke Europese diensten en infrastructuur we gebruiken, met de actuele DNSSEC-status van elk domein dat we beheren." },
+    en: { title: "ROUT · Partners and infrastructure", description: "Who supports ROUT and which European services and infrastructure we use, with the current DNSSEC status of every domain we operate." },
+    fr: { title: "ROUT · Partenaires et infrastructure", description: "Qui soutient ROUT et quels services et infrastructures européens nous utilisons, avec le statut DNSSEC actuel de chaque domaine géré." },
+    de: { title: "ROUT · Partner und Infrastruktur", description: "Wer ROUT unterstützt und welche europäischen Dienste und Infrastruktur wir nutzen, mit dem aktuellen DNSSEC-Status jeder betriebenen Domain." },
   },
 };
 

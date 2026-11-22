@@ -25,13 +25,13 @@ export const Route = createFileRoute("/studio")({
       {
         name: "description",
         content:
-          "De ROUT-werkplaats: ontwerp dynamische QR-codes en bouw je soevereine link-in-bio profielhub.",
+          "De ROUT-werkplaats: ontwerp dynamische QR-codes, bouw je soevereine link-in-bio profielhub en beheer alles op één plek, zonder trackers.",
       },
       { property: "og:title", content: "Studio — creatie & profielhub | ROUT" },
       {
         property: "og:description",
         content:
-          "De ROUT-werkplaats: ontwerp dynamische QR-codes en bouw je soevereine link-in-bio profielhub.",
+          "De ROUT-werkplaats: ontwerp dynamische QR-codes, bouw je soevereine link-in-bio profielhub en beheer alles op één plek, zonder trackers.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

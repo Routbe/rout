@@ -5,7 +5,7 @@ import { PressFileGrid, PressSubpage, type PressFile } from "@/components/press/
 import { useI18n } from "@/lib/i18n";
 
 const TITLE = "Deelafbeeldingen | ROUT perskit";
-const DESCRIPTION = "De officiële deelkaarten (1200×630) die ROUT toont op WhatsApp, LinkedIn, Slack en X, per pagina en per taal.";
+const DESCRIPTION = "De officiële deelkaarten (1200×630) die ROUT toont op WhatsApp, LinkedIn, Slack en X, per pagina en per taal, klaar om te bekijken en te gebruiken.";
 
 const PAGES = [["home", "Startpagina"], ["about", "Over ROUT"], ["explore", "Ontdekken"], ["press", "Perskit"], ["sovereignty", "Soevereiniteit"], ["privacy", "Privacy"]] as const;
 const FILES: PressFile[] = PAGES.map(([key, name]) => ({ name, size: "1200 × 630", ratio: "1.905", use: `Deelkaart voor de pagina ${name}. Ook beschikbaar in het Engels, Frans en Duits.`, href: `/brand/og/${key}-nl.png` }));
