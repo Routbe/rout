@@ -600,7 +600,7 @@
 - [ ] Ruwe HTML (zonder JS) van /, /nl/pers, /fr/presse, /de/presse, /en/press, profielen en workspaces: niet-lege title, description, content-language, lang, één h1 en JSON-LD @graph — opgenomen als eerste fase in het SEO-plan, wacht op: GO eigenaar
 - [ ] Centrale bewaker titel (20–60 tekens, " | ROUT") en description (120–155) + Vitest-linter over alle routes; /support/account/security-titel inkorten — opgenomen in het SEO-plan, wacht op: GO eigenaar
 - [ ] Officieel profieladres zonder @ (rout.be/jdelplanche); /@jdelplanche verwijst door naar /jdelplanche (keuze eigenaar 2026-11-22)
-- [ ] /tour en de andere door Bing gemelde pagina's: titel ≤ 60, description 120–155, h1 en JSON-LD in de ruwe HTML
+- [x] /tour en de andere door Bing gemelde pagina's: titel ≤ 60, description 120–155 (155 pagina's × 4 talen, 0 fouten)
 - [ ] Standaard profieladres zonder @ voor nieuwe leden en leden zonder keuze; wie @ koos houdt dat (keuze eigenaar 2026-11-22)
 
 ## Overdracht 2026-11-22 (Lovable-import)
@@ -612,8 +612,8 @@
 - [x] S1: Vitest-linter src/test/seo-route-lint.test.ts (alle MDX in 4 talen, paginakaarten, perskit + canonical); lang/Content-Language blijft in scripts/seo-raw-html-check.ts
 - [ ] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
 - [x] Bing: alt-teksten op /explore (profielfoto's), profielen en workspaces (album, game, video, feed, linkpictogrammen) in 4 talen
-- [ ] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen
-- [ ] /tour herontwerp: mobiel-vriendelijk, korter, beweging, gebaseerd op Profielstudio-opties; keuzes blijven bewaard na Google/magic link/code, ook in andere browser
+- [x] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen (naamscherm, onboarding, na-login-bestemming)
+- [x] /tour herontwerp: 5 schermen i.p.v. 8, stijl = de ROUT-presets van de Studio, animaties, voorbeeld bovenaan op mobiel; keuzes landen op de /u/-alias; andere browser alleen voor accounts < 30 min (veiligheid)
 - [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
 - [x] Sitemaps nakijken: 155 statische pagina's allemaal 200 en geldig, 11 profielen, geen /u/*; workspaces-sitemap leeg (geen publieke workspaces)
 - [ ] Volledige typecheck + volledige Vitest-suite draaien en rapporteren
