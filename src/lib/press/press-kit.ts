@@ -42,8 +42,8 @@ const ORIGIN_NAME = "Jona Zeno Delplanche / delplanche.cloud";
 
 export const PRESS_COPY: Record<PressLocale, Copy> = {
   nl: {
-    title: "Pers & media | ROUT",
-    description: "Perskit van ROUT: samenvatting, feitenblad, waarom ROUT en perscontact press@rout.be (Brussel).",
+    title: "Pers & media: perskit en contact | ROUT",
+    description: "Perskit van ROUT: samenvatting, feitenblad, waarom ROUT bestaat, beeldmateriaal en richtlijnen, plus perscontact press@rout.be in Brussel.",
     h1: "Pers & media",
     summaryTitle: "In drie zinnen",
     summary: [
@@ -77,8 +77,8 @@ export const PRESS_COPY: Record<PressLocale, Copy> = {
     otherLanguages: "Andere talen",
   },
   fr: {
-    title: "Presse & médias | ROUT",
-    description: "Kit presse de ROUT : résumé, fiche d'information, pourquoi ROUT et contact presse press@rout.be (Bruxelles).",
+    title: "Presse & médias : kit et contact | ROUT",
+    description: "Kit presse de ROUT : résumé, fiche d'information, pourquoi ROUT existe, visuels et consignes, avec le contact presse press@rout.be à Bruxelles.",
     h1: "Presse & médias",
     summaryTitle: "En trois phrases",
     summary: [
@@ -112,8 +112,8 @@ export const PRESS_COPY: Record<PressLocale, Copy> = {
     otherLanguages: "Autres langues",
   },
   de: {
-    title: "Presse & Medien | ROUT",
-    description: "Pressemappe von ROUT: Kurzfassung, Faktenblatt, warum ROUT und Pressekontakt press@rout.be (Brüssel).",
+    title: "Presse & Medien: Pressemappe | ROUT",
+    description: "Pressemappe von ROUT: Kurzfassung, Faktenblatt, warum es ROUT gibt, Bildmaterial und Richtlinien, dazu der Pressekontakt press@rout.be in Brüssel.",
     h1: "Presse & Medien",
     summaryTitle: "In drei Sätzen",
     summary: [
@@ -147,8 +147,8 @@ export const PRESS_COPY: Record<PressLocale, Copy> = {
     otherLanguages: "Andere Sprachen",
   },
   en: {
-    title: "Press & media | ROUT",
-    description: "ROUT press kit: summary, fact sheet, why ROUT and press contact press@rout.be (Brussels).",
+    title: "Press & media: press kit and contact | ROUT",
+    description: "ROUT press kit: summary, fact sheet, why ROUT exists, media downloads and guidelines, plus the press contact press@rout.be in Brussels.",
     h1: "Press & media",
     summaryTitle: "In three sentences",
     summary: [

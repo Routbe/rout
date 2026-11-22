@@ -46,10 +46,10 @@ export const PAGE_CARDS: Record<PageKey, PageCard> = {
     image: "explore.jpg",
     themeColor: "#41DB97",
     text: {
-      nl: { title: "Ontdek — Echte profielen, echte mensen | ROUT", description: "Ontdek geverifieerde profielen van echte mensen en organisaties op ROUT. Alleen wie zelf kiest voor zichtbaarheid verschijnt hier, zonder algoritme.", alt: "Collage van kleurrijke ROUT-profielen" },
-      en: { title: "Explore — Real profiles, real people | ROUT", description: "Discover verified profiles of real people and organisations on ROUT. Only those who choose to be visible appear here, with no ranking algorithm.", alt: "Collage of colourful ROUT profiles" },
-      fr: { title: "Découvrir — De vrais profils, de vraies personnes | ROUT", description: "Découvrez des profils vérifiés de vraies personnes et organisations sur ROUT. Seuls ceux qui choisissent d'être visibles apparaissent, sans algorithme.", alt: "Collage de profils ROUT colorés" },
-      de: { title: "Entdecken — Echte Profile, echte Menschen | ROUT", description: "Entdecke verifizierte Profile echter Menschen und Organisationen auf ROUT. Hier erscheint nur, wer sichtbar sein will, ganz ohne Ranking-Algorithmus.", alt: "Collage bunter ROUT-Profile" },
+      nl: { title: "Ontdek — Echte profielen, echte mensen | ROUT", description: "Ontdek publieke profielen van echte mensen en organisaties op ROUT, met zichtbare verificatie. Zonder trackers en zonder advertenties tussen de profielen.", alt: "Collage van kleurrijke ROUT-profielen" },
+      en: { title: "Explore — Real profiles, real people | ROUT", description: "Discover public profiles of real people and organisations on ROUT, with visible verification. No trackers and no advertising between the profiles.", alt: "Collage of colourful ROUT profiles" },
+      fr: { title: "Découvrir — De vrais profils, de vraies personnes | ROUT", description: "Découvrez les profils publics de vraies personnes et organisations sur ROUT, avec une vérification visible. Sans traqueurs ni publicité entre les profils.", alt: "Collage de profils ROUT colorés" },
+      de: { title: "Entdecken — Echte Profile, echte Menschen | ROUT", description: "Entdecke öffentliche Profile echter Menschen und Organisationen auf ROUT, mit sichtbarer Verifizierung. Ohne Tracker und ohne Werbung dazwischen.", alt: "Collage bunter ROUT-Profile" },
     },
   },
   privacy: {
@@ -68,10 +68,10 @@ export const PAGE_CARDS: Record<PageKey, PageCard> = {
     image: "press.jpg",
     themeColor: "#131211",
     text: {
-      nl: { title: "Pers & merkkit | ROUT", description: "Perskit van ROUT: logo's, merkkleuren, feitenblad en beeldmateriaal om vrij te gebruiken in artikels, plus het perscontact in Brussel voor vragen.", alt: "ROUT-konijn op donker, licht en transparant" },
-      en: { title: "Press & brand kit | ROUT", description: "ROUT press kit: logos, brand colours, fact sheet and images free to use in articles, plus the Brussels press contact for interviews and questions.", alt: "ROUT rabbit on dark, light and transparent" },
-      fr: { title: "Presse & kit de marque | ROUT", description: "Kit presse de ROUT : logos, couleurs, fiche d'information et visuels libres d'usage pour vos articles, ainsi que le contact presse à Bruxelles.", alt: "Lapin ROUT sur fond sombre, clair et transparent" },
-      de: { title: "Presse & Markenkit | ROUT", description: "Pressemappe von ROUT: Logos, Markenfarben, Faktenblatt und Bildmaterial zur freien Nutzung in Artikeln, dazu der Pressekontakt in Brüssel.", alt: "ROUT-Hase auf dunkel, hell und transparent" },
+      nl: { title: "Pers & merkkit | ROUT", description: "Perskit van ROUT: samenvatting in drie zinnen, feitenblad, beeldmateriaal en richtlijnen, plus het perscontact press@rout.be in Brussel voor vragen.", alt: "ROUT-konijn op donker, licht en transparant" },
+      en: { title: "Press & brand kit | ROUT", description: "ROUT press kit: a three-sentence summary, fact sheet, media downloads and guidelines, plus the press contact press@rout.be in Brussels for questions.", alt: "ROUT rabbit on dark, light and transparent" },
+      fr: { title: "Presse & kit de marque | ROUT", description: "Kit presse de ROUT : résumé en trois phrases, fiche d'information, visuels et consignes, avec le contact presse press@rout.be à Bruxelles.", alt: "Lapin ROUT sur fond sombre, clair et transparent" },
+      de: { title: "Presse & Markenkit | ROUT", description: "Pressemappe von ROUT: Kurzfassung in drei Sätzen, Faktenblatt, Bildmaterial und Richtlinien, dazu der Pressekontakt press@rout.be in Brüssel.", alt: "ROUT-Hase auf dunkel, hell und transparent" },
     },
   },
   contact: {
@@ -79,10 +79,10 @@ export const PAGE_CARDS: Record<PageKey, PageCard> = {
     image: "contact.jpg",
     themeColor: "#F2725A",
     text: {
-      nl: { title: "Contact — Laten we praten | ROUT", description: "Neem contact op met ROUT voor support, pers, partnerschappen of een beveiligingsmelding. Een mens leest je bericht en antwoordt zo snel mogelijk.", alt: "Envelop met tekstballon" },
-      en: { title: "Contact — Let's talk | ROUT", description: "Contact ROUT for support, press, partnerships or a security report. A real person reads your message and gets back to you as soon as possible.", alt: "Envelope with a speech bubble" },
-      fr: { title: "Contact — Parlons-en | ROUT", description: "Contactez ROUT pour le support, la presse, un partenariat ou un signalement de sécurité. Une vraie personne lit votre message et vous répond vite.", alt: "Enveloppe avec une bulle" },
-      de: { title: "Kontakt — Lass uns reden | ROUT", description: "Kontaktiere ROUT für Support, Presse, Partnerschaften oder eine Sicherheitsmeldung. Ein echter Mensch liest deine Nachricht und antwortet schnell.", alt: "Briefumschlag mit Sprechblase" },
+      nl: { title: "Contact — Laten we praten | ROUT", description: "Vragen, bugs, eigen infrastructuur of samenwerkingen: neem contact op met ROUT voor support, pers of een beveiligingsmelding. We lezen elk bericht.", alt: "Envelop met tekstballon" },
+      en: { title: "Contact — Let's talk | ROUT", description: "Questions, bugs, your own infrastructure or partnerships: contact ROUT for support, press or a security report. We read every single message.", alt: "Envelope with a speech bubble" },
+      fr: { title: "Contact — Parlons-en | ROUT", description: "Questions, bugs, votre propre infrastructure ou partenariats : contactez ROUT pour le support, la presse ou la sécurité. Nous lisons chaque message.", alt: "Enveloppe avec une bulle" },
+      de: { title: "Kontakt — Lass uns reden | ROUT", description: "Fragen, Bugs, eigene Infrastruktur oder Partnerschaften: Kontaktiere ROUT für Support, Presse oder eine Sicherheitsmeldung. Wir lesen jede Nachricht.", alt: "Briefumschlag mit Sprechblase" },
     },
   },
   terms: {
