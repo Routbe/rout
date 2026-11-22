@@ -18,7 +18,7 @@ type Summary = Awaited<ReturnType<typeof getMyDonations>>;
  */
 export function DonationPanel({
   handle,
-  urlStyle = "u_at",
+  urlStyle = DEFAULT_URL_STYLE,
   verified = true,
 }: {
   handle: string | null;

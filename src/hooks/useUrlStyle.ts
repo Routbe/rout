@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/useAuth";
 import { getUrlStyle, saveUrlStyle } from "@/lib/url-style.functions";
-import { DEFAULT_URL_STYLE, isUrlStyle, type UrlStyle } from "@/lib/profile-url";
+import { DEFAULT_URL_STYLE, storedUrlStyle, type UrlStyle } from "@/lib/profile-url";
 
 /**
  * The member's preferred display shape for their profile URL. Purely cosmetic:
@@ -26,7 +26,7 @@ export function useUrlStyle() {
       try {
         const { urlStyle } = await getUrlStyleFn();
         if (!alive) return;
-        setStyle(isUrlStyle(urlStyle) ? urlStyle : DEFAULT_URL_STYLE);
+        setStyle(storedUrlStyle(urlStyle));
       } catch {
         // Failed reads fall back to the default style instead of crashing.
       } finally {

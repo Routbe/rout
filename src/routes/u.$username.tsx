@@ -100,9 +100,9 @@ export const Route = createFileRoute("/u/$username")({
       // Eén hoofd-URL per identiteit: de niet-gekozen vorm (met/zonder @)
       // stuurt permanent door naar de gekozen hoofd-URL binnen /u/.
       const rawStyle = row["owner_url_style"];
-      const style = isUrlStyle(rawStyle) ? rawStyle : DEFAULT_URL_STYLE;
+      const style = storedUrlStyle(rawStyle);
       const target = aliasRedirectFor(params.username, style);
-      if (target) throw redirect({ href: target, statusCode: 301 });
+      if (target) throw redirect({ href: target, statusCode: 308 });
     }
     if (!row) {
       // /u/ is for people only: a workspace address typed with /u/ goes to /w/.
@@ -119,7 +119,7 @@ export const Route = createFileRoute("/u/$username")({
     if (!profile) return { meta: socialMeta(locale), links: canonicalLinks(`/u/${slug}`) };
     // Canonical link wijst naar de gekozen hoofd-URL (met of zonder @).
     const rawStyle = profile["owner_url_style"];
-    const style = isUrlStyle(rawStyle) ? rawStyle : DEFAULT_URL_STYLE;
+    const style = storedUrlStyle(rawStyle);
     const canonicalPath = `/u/${urlStyleHasAt(style) ? "@" : ""}${slug}`;
     return {
       links: [...canonicalLinks(canonicalPath), ...fediverseHeadLinks(profile["fediverse"] as FediverseIdentity | null, profile["social_links"])],
