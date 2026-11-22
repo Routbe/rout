@@ -2391,5 +2391,10 @@
   "claim.alias.current": "Je huidige adres: rout.be/u/{{handle}}",
   "claim.alias.saved": "rout.be/u/{{handle}} staat klaar. Publiceer je profiel in de Studio om het live te zetten.",
   "claim.alias.failed": "Je adres kon niet worden bewaard. Probeer het opnieuw.",
-  "claim.alias.verify": "Later je eigen rout.be-adres? Verifieer je identiteit"
+  "claim.alias.verify": "Later je eigen rout.be-adres? Verifieer je identiteit",
+  "tour.steps.style": "Stijl",
+  "tour.style.title": "Kies je stijl",
+  "tour.style.body": "Eén klik zet kleuren, knoppen en lettertype — dezelfde ROUT-stijlen als in de Studio.",
+  "tour.style.later": "Alles fijn afstellen kan later in de Studio.",
+  "tour.nav.progress": "Stap {{current}} van {{total}}"
 }

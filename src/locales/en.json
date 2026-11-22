@@ -2391,5 +2391,10 @@
   "claim.alias.current": "Your current address: rout.be/u/{{handle}}",
   "claim.alias.saved": "rout.be/u/{{handle}} is ready. Publish your profile in the Studio to make it live.",
   "claim.alias.failed": "Your address could not be saved. Please try again.",
-  "claim.alias.verify": "Want your own rout.be address later? Verify your identity"
+  "claim.alias.verify": "Want your own rout.be address later? Verify your identity",
+  "tour.steps.style": "Style",
+  "tour.style.title": "Pick your style",
+  "tour.style.body": "One tap sets colours, buttons and font — the same ROUT styles as in the Studio.",
+  "tour.style.later": "You can fine-tune everything later in the Studio.",
+  "tour.nav.progress": "Step {{current}} of {{total}}"
 }

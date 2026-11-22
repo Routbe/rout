@@ -16,6 +16,8 @@ export function TourProfileStep({
   onHandle,
   onDisplayName,
   onBio,
+  avatarUrl,
+  onAvatarUrl,
 }: {
   handle: string;
   displayName: string;
@@ -25,6 +27,8 @@ export function TourProfileStep({
   onHandle: (value: string) => void;
   onDisplayName: (value: string) => void;
   onBio: (value: string) => void;
+  avatarUrl: string;
+  onAvatarUrl: (value: string) => void;
 }) {
   const { t } = useI18n();
 
@@ -69,14 +73,36 @@ export function TourProfileStep({
       </div>
 
 
+      <div className="flex items-end gap-4">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-lg font-semibold">
+          {avatarUrl.trim() ? (
+            <img src={avatarUrl.trim()} alt={t("tour.avatar.title")} className="h-full w-full object-cover" />
+          ) : (
+            (displayName.trim()[0] ?? "R").toUpperCase()
+          )}
+        </span>
+        <div className="min-w-0 flex-1 space-y-2">
+          <Label htmlFor="tour-name">{t("tour.profile.nameLabel")}</Label>
+          <Input
+            id="tour-name"
+            value={displayName}
+            onChange={(e) => onDisplayName(e.target.value)}
+            placeholder={t("tour.profile.namePlaceholder")}
+          />
+        </div>
+      </div>
+
       <div className="space-y-2">
-        <Label htmlFor="tour-name">{t("tour.profile.nameLabel")}</Label>
+        <Label htmlFor="tour-avatar">{t("tour.avatar.urlLabel")}</Label>
         <Input
-          id="tour-name"
-          value={displayName}
-          onChange={(e) => onDisplayName(e.target.value)}
-          placeholder={t("tour.profile.namePlaceholder")}
+          id="tour-avatar"
+          value={avatarUrl}
+          onChange={(e) => onAvatarUrl(e.target.value)}
+          placeholder={t("tour.avatar.placeholder")}
+          spellCheck={false}
+          inputMode="url"
         />
+        <p className="text-xs text-muted-foreground">{t("tour.avatar.body")}</p>
       </div>
 
       <div className="space-y-2">
