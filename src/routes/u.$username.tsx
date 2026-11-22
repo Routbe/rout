@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createFileRoute, redirect, useParams } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useParams } from "@tanstack/react-router";
 import { getPublicWorkspace, resolveMigratedHandle } from "@/lib/workspace-public.functions";
 import { Loader2 } from "lucide-react";
 import { ProfileLookupError, ProfileMissing, ProfileView } from "@/components/profile/ProfileView";
@@ -90,10 +90,13 @@ export const Route = createFileRoute("/u/$username")({
     const migrated = await resolveMigratedHandle({ data: { handle, space: "alias" } }).catch(() => null);
     if (migrated) throw redirect({ to: "/w/$slug", params: { slug: migrated }, statusCode: 302 });
     let row: Row = null;
+    // A failed lookup is not "missing": only a successful empty answer becomes a 404.
+    let lookupFailed = false;
     try {
       row = (await getPublicAliasProfileByHandle({ data: { handle } })) as Row;
     } catch {
       row = null;
+      lookupFailed = true;
     }
     if (row) {
       // Eén hoofd-URL per identiteit: de niet-gekozen vorm (met/zonder @)
@@ -107,6 +110,8 @@ export const Route = createFileRoute("/u/$username")({
       // /u/ is for people only: a workspace address typed with /u/ goes to /w/.
       const ws = await getPublicWorkspace({ data: { slug: handle } }).catch(() => null);
       if (ws) throw redirect({ to: "/w/$slug", params: { slug: ws.slug }, statusCode: 301 });
+      // No such free page: a real HTTP 404 (never a soft 404 with status 200).
+      if (!lookupFailed) throw notFound({ data: { handle, free: true } });
     }
     return { handle, locale, profile: row };
   },
