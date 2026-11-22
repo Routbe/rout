@@ -163,7 +163,7 @@ export default function Tour() {
     // Laatste versie meteen opslaan, daarna token + bestemming in HttpOnly-cookies.
     writeLocalTourDraft(draft);
     await saveTourDraftToken({ data: { token: draft.token, draft } }).catch(() => null);
-    await beginAuthIntent({ data: { draftToken: draft.token, next: "/onboarding" } }).catch(() => null);
+    await beginAuthIntent({ data: { draftToken: draft.token, next: "/claim" } }).catch(() => null);
     nav("/auth");
   }, [draft, nav]);
 
