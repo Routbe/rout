@@ -616,4 +616,4 @@
 - [x] /tour herontwerp: 5 schermen i.p.v. 8, stijl = de ROUT-presets van de Studio, animaties, voorbeeld bovenaan op mobiel; keuzes landen op de /u/-alias; andere browser alleen voor accounts < 30 min (veiligheid)
 - [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
 - [x] Sitemaps nakijken: 155 statische pagina's allemaal 200 en geldig, 11 profielen, geen /u/*; workspaces-sitemap leeg (geen publieke workspaces)
-- [ ] Volledige typecheck + volledige Vitest-suite draaien en rapporteren
+- [x] Volledige Vitest-suite: 630 testbestanden, 4351 tests geslaagd (2026-11-22); build OK

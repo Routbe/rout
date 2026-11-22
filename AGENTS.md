@@ -146,4 +146,7 @@ use the editor.
 <!-- AGENT-MEMORY:BEGIN -->
 ## One-file migration rollout
 - A GO for a single migration is applied with scripts/migration-rollout.ts --apply: the exact db/ file text travels as one parameter, runs only if its SHA-256 equals the file checksum and its predecessor is recorded, and is recorded with the definer guard in the same transaction (dry run: src/test/migration-rollout.test.ts). Why: a retyped or hand-split file must never diverge from db/.
+## Tour and first address
+- The /tour style step offers only ROUT_PRESETS, mapped to theme/card/prefs by tourDesign() in src/lib/tour-draft.ts for both the preview and the applied draft. Why: the tour must never promise a colour or button the Studio cannot show.
+- Members without identity verification pick their /u/ alias on /claim (alias draft via updateProfileMeta, published from the Studio); onboarding and post-login treat the alias as their handle. Why: root handles require KYC, so a root-only name screen dead-ends every new member.
 <!-- AGENT-MEMORY:END -->
