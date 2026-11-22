@@ -604,16 +604,16 @@
 - [ ] Standaard profieladres zonder @ voor nieuwe leden en leden zonder keuze; wie @ koos houdt dat (keuze eigenaar 2026-11-22)
 
 ## Overdracht 2026-11-22 (Lovable-import)
-- [ ] Migratie 0302 op productie (ep-autumn-salad) via owner-verbinding, checksum-guard; nl/fr/de/en gereserveerd nakijken
-- [ ] S1: titels 20–60 tekens eindigend op " | ROUT", descriptions 120–155, in bronbestanden (docs/MDX/routes)
-- [ ] S1: /support/account/security titel "Accountbeveiliging & Sleutels | ROUT Support" + description 120–155; perspagina's idem
-- [ ] S1: ontbrekende canonicals (o.a. /tour, /privacy, /contact, /press)
+- [x] Migratie 0302 op productie (ep-autumn-salad) via owner-verbinding, checksum-guard; nl/fr/de/en gereserveerd, 0 bewijsrijen met PII
+- [x] S1: titels 20–60 tekens eindigend op " | ROUT", descriptions 120–155, in bronbestanden (231 MDX via seo_title/seo_description, paginakaarten, perskit, manifest, Trust Center); ruwe-HTML-check 155/155 pagina's zonder fouten
+- [x] S1: /support/account/security → "Accountbeveiliging & Sleutels | ROUT" (" | ROUT Support" zou door de centrale bewaker dubbel gemerkt worden) + description 120–155; perspagina's idem
+- [x] S1: ontbrekende canonicals (o.a. /tour, /privacy, /contact, /press) — 17 routes
 - [ ] S1: redirects (/@handle → /<handle>) met korte HTML-body (titel + canonical), 308
-- [ ] S1: Vitest-linter src/test/seo-route-lint.test.ts (titel, description, canonical, lang/Content-Language)
+- [x] S1: Vitest-linter src/test/seo-route-lint.test.ts (alle MDX in 4 talen, paginakaarten, perskit + canonical); lang/Content-Language blijft in scripts/seo-raw-html-check.ts
 - [ ] Standaard profieladres zonder @ (DEFAULT_URL_STYLE clean/u), geen redirect van /handle naar /@handle, canonical zonder @
-- [ ] Bing: ontbrekende alt-teksten (/w/<slug>, /explore)
+- [x] Bing: alt-teksten op /explore (profielfoto's), profielen en workspaces (album, game, video, feed, linkpictogrammen) in 4 talen
 - [ ] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen
 - [ ] /tour herontwerp: mobiel-vriendelijk, korter, beweging, gebaseerd op Profielstudio-opties; keuzes blijven bewaard na Google/magic link/code, ook in andere browser
 - [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
-- [ ] Sitemaps nakijken: alles publiek en indexeerbaar staat erin, geen /u/*
+- [x] Sitemaps nakijken: 155 statische pagina's allemaal 200 en geldig, 11 profielen, geen /u/*; workspaces-sitemap leeg (geen publieke workspaces)
 - [ ] Volledige typecheck + volledige Vitest-suite draaien en rapporteren
