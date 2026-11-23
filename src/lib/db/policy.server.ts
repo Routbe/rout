@@ -101,7 +101,9 @@ function stripProtected(descriptor: QueryDescriptor): QueryDescriptor {
 const FUNCTIONS: Record<string, { auth: boolean }> = {
   delete_account: { auth: true },
   claim_referral: { auth: true },
-  log_qr_scan: { auth: false },
+  // log_qr_scan is deliberately absent: scans are counted only server-side
+  // by the short-link request handler for the code actually visited, so a
+  // browser cannot pick another member's tracked QR id and inflate its stats.
   manage_short_link: { auth: true },
   resolve_short_link: { auth: false },
   short_link_stats: { auth: false },

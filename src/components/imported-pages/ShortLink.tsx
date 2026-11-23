@@ -2,19 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "@/lib/router-compat";
 import { Loader2 } from "lucide-react";
 import { db } from "@/lib/db/client";
-import { parseAgent } from "@/lib/user-agent";
 import { useI18n } from "@/lib/i18n";
 
 type Status = "resolving" | "not_found" | "disabled" | "expired" | "suspended" | "error";
 
 type ResolveShortLinkRow = { id: string; status: string; target_url: string | null };
-
-function device(): string {
-  const ua = navigator.userAgent.toLowerCase();
-  if (/ipad|tablet|kindle|playbook|silk/.test(ua)) return "tablet";
-  if (/mobi|iphone|android|phone|ipod|blackberry|opera mini/.test(ua)) return "mobile";
-  return "desktop";
-}
 
 /**
  * Public resolver for both QR redirects and short links (`/s/:slug`).
@@ -65,18 +57,8 @@ export function ShortLinkResolver({ slug: raw }: { slug: string }) {
         return;
       }
 
-      // Count the visit, but never let logging delay the redirect.
-      void (db as unknown as { rpc: (fn: string, args: unknown) => Promise<unknown> }).rpc(
-        "log_qr_scan",
-        {
-          _tracked_qr_id: row.id,
-          _device: device(),
-          _country: null,
-          _browser: parseAgent(navigator.userAgent).browser,
-          _os: parseAgent(navigator.userAgent).os,
-        },
-      );
-
+      // The visit is counted by the server-side request handler of this
+      // route; the browser never records scans for a caller-chosen QR id.
       window.location.replace(row.target_url);
     })();
 
