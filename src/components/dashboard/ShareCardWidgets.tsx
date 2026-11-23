@@ -4,8 +4,9 @@ import { storyFile, supportsStoryShare } from "@/lib/qa/native-share";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { CalendarDays, Check, Copy, Globe, HandCoins, Heart, MessageCircleQuestion, Radio, Share2, Wallet, ArrowUpRight, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CalendarDays, Check, Copy, Globe, HandCoins, MessageCircleQuestion, Plus, Share2, Wallet, ArrowUpRight, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
+import { getBookingStudio } from "@/lib/booking-engine/booking.functions";
 import { getMyCardSecurity } from "@/lib/wallet/wallet.functions";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router-compat";
@@ -19,16 +20,15 @@ import { snapchatAttachUrl, whatsappTextUrl } from "@/lib/share-links";
 export const SHARE_TARGETS = [
   { id: "hub", path: "", icon: Globe },
   { id: "ask", path: "/ask", icon: MessageCircleQuestion },
-  { id: "donate", path: "/donate", icon: Heart },
   { id: "tip", path: "/tip", icon: HandCoins },
   { id: "booking", path: "/booking", icon: CalendarDays },
-  { id: "live", path: "/live", icon: Radio },
 ] as const;
 export type ShareTargetId = (typeof SHARE_TARGETS)[number]["id"];
 
-export function shareTargetUrl(origin: string, handle: string, id: ShareTargetId): string {
+export function shareTargetUrl(origin: string, handle: string, id: ShareTargetId, eventTypeId?: string | null): string {
   const target = SHARE_TARGETS.find((t) => t.id === id) ?? SHARE_TARGETS[0];
-  return `${origin.replace(/\/$/, "")}/${encodeURIComponent(handle)}${target.path}`;
+  const query = id === "booking" && eventTypeId ? `?event=${encodeURIComponent(eventTypeId)}` : "";
+  return `${origin.replace(/\/$/, "")}/${encodeURIComponent(handle)}${target.path}${query}`;
 }
 
 type Platform = "snapchat" | "instagram" | "whatsapp" | "more";
@@ -43,7 +43,24 @@ export function ShareWidget({ handle }: { handle: string | null | undefined }) {
   const [file, setFile] = useState<File | null>(null);
   const [guide, setGuide] = useState<Platform | null>(null);
   const [step, setStep] = useState(0);
-  const url = handle && typeof window !== "undefined" ? shareTargetUrl(window.location.origin, handle, selected) : "";
+  const [eventTypes, setEventTypes] = useState<{ id: string; title: string }[] | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const loadStudio = useServerFn(getBookingStudio);
+  useEffect(() => {
+    if (selected !== "booking" || eventTypes !== null) return;
+    let on = true;
+    loadStudio()
+      .then((r) => {
+        if (!on) return;
+        const list = r.ready ? r.eventTypes.map((e) => ({ id: e.id, title: e.title })) : [];
+        setEventTypes(list);
+        setEventId((cur) => cur ?? list[0]?.id ?? null);
+      })
+      .catch(() => { if (on) setEventTypes([]); });
+    return () => { on = false; };
+  }, [selected, eventTypes, loadStudio]);
+  const bookingBlocked = selected === "booking" && (eventTypes === null || eventTypes.length === 0);
+  const url = handle && typeof window !== "undefined" && !bookingBlocked ? shareTargetUrl(window.location.origin, handle, selected, eventId) : "";
 
   // Render the story image ahead of time so the OS share stays inside the user's tap.
   useEffect(() => {
@@ -168,15 +185,37 @@ export function ShareWidget({ handle }: { handle: string | null | undefined }) {
               );
             })}
           </div>
-          <div className="flex items-center gap-2 rounded-lg bg-muted/50 py-1 pl-3 pr-1">
+          {selected === "booking" && (
+            <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+              <p className="text-sm font-medium">{t("shareWidget.bookingPick", { defaultValue: "Welke afspraak wil je delen?" })}</p>
+              {eventTypes === null ? (
+                <p className="text-xs text-muted-foreground">{t("shareWidget.bookingLoading", { defaultValue: "Afspraken laden…" })}</p>
+              ) : eventTypes.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t("shareWidget.bookingNone", { defaultValue: "Je hebt nog geen afspraaktype. Maak er eerst een aan." })}</p>
+              ) : (
+                <div role="radiogroup" aria-label={t("shareWidget.bookingPick", { defaultValue: "Welke afspraak wil je delen?" })} className="flex flex-col gap-1.5">
+                  {eventTypes.map((e) => (
+                    <button key={e.id} type="button" role="radio" aria-checked={e.id === eventId} onClick={() => setEventId(e.id)}
+                      className={cn("min-h-11 rounded-lg border px-3 text-left text-sm", e.id === eventId ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground/40")}>
+                      {e.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button asChild variant="outline" size="sm" className="min-h-11">
+                <Link to="/studio" search={{ page: "booking" }}><Plus className="h-4 w-4" aria-hidden />{t("shareWidget.bookingCreate", { defaultValue: "Nieuwe afspraak aanmaken" })}</Link>
+              </Button>
+            </div>
+          )}
+          {url && <div className="flex items-center gap-2 rounded-lg bg-muted/50 py-1 pl-3 pr-1">
             <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" title={url}>{url.replace(/^https?:\/\//, "")}</p>
             <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" onClick={() => void copyLink()} aria-label={t("shareWidget.copy")}>
               {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
             </Button>
-          </div>
+          </div>}
           <div className="grid grid-cols-4 gap-2" aria-label={t("shareWidget.shareTo")}>
             {PLATFORMS.map((p) => (
-              <button key={p} type="button" data-tactile="" onClick={() => pick(p)} disabled={(p === "instagram" || p === "more") && !file}
+              <button key={p} type="button" data-tactile="" onClick={() => pick(p)} disabled={!url || ((p === "instagram" || p === "more") && !file)}
                 className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-background/40 px-1 py-2 text-xs transition-colors hover:border-foreground/40 disabled:opacity-50">
                 {p === "more"
                   ? <span className="grid size-9 place-items-center rounded-[28%] bg-foreground text-background" aria-hidden><Share2 className="h-[18px] w-[18px]" /></span>
