@@ -203,7 +203,7 @@ export function ShareWidget({ handle }: { handle: string | null | undefined }) {
                 </div>
               )}
               <Button asChild variant="outline" size="sm" className="min-h-11">
-                <Link to="/studio" search={{ page: "booking" }}><Plus className="h-4 w-4" aria-hidden />{t("shareWidget.bookingCreate", { defaultValue: "Nieuwe afspraak aanmaken" })}</Link>
+                <Link to="/studio?page=booking"><Plus className="h-4 w-4" aria-hidden />{t("shareWidget.bookingCreate", { defaultValue: "Nieuwe afspraak aanmaken" })}</Link>
               </Button>
             </div>
           )}
