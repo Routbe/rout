@@ -634,3 +634,6 @@
 - [x] Zero-JS: rawHtmlIssues eist <main> + ≥ 200 tekens tekst zonder scripts; crawl van 155 sitemap-pagina's × NL/EN/FR/DE: 0 problemen
 - [x] Redirects: body met <title> + canonical = Location, gecontroleerd in crawl (/@jdelplanche 308 ok)
 - [ ] Fase 2 (wacht op GO): onbekend /u/-adres geeft 200 zonder inhoud (soft-404); trailing slash geeft 307 i.p.v. 308; /nl, /fr, /de, /en zonder pad geven 404; http→https en www→apex lopen via Vercel zelf (body daar niet in onze code)
+
+- [x] Fase 2: edge-redirects (www/http/slash 308), X-Robots-Tag, securityheaders, echte 404, robots.txt sluit /u/ /admin/ /auth/ /api/ uit (getest).
+- [ ] Fase 2 rest: agenda-sitemap-pad, trackingparameters strippen, rel="me" alleen geverifieerd.
