@@ -95,3 +95,10 @@ describe("member profile write allowlist", () => {
     expect(query).toHaveBeenCalledWith(expect.stringContaining("public.rout_has_role"), [memberId]);
   });
 });
+describe("browser function allowlist", () => {
+  it("refuses log_qr_scan from the browser, signed in or not", async () => {
+    const { authorizeRpc } = await import("./policy.server");
+    expect(authorizeRpc("log_qr_scan", null).ok).toBe(false);
+    expect(authorizeRpc("log_qr_scan", memberId).ok).toBe(false);
+  });
+});
