@@ -36,7 +36,11 @@ export const getPublicWorkspace = createServerFn({ method: "GET" })
     // De publiek/privé-schakelaar van de Studio geldt ook voor de openbare route.
     const studio = studioRaw && workspaceStudioIsPublic(studioRaw) ? studioRaw : null;
     const { relMeHrefs } = await import("./relme-links");
-    const relRows = (await sql`select * from public.rout_public_workspace_relme(${data.slug})`.catch(() => [])) as { platform: string; username: string }[];
+    // rel="me" vouches for an account: only proven rows (db/0304); none before 0304 exists.
+    const { hasSchemaFeature } = await import("./schema-features.server");
+    const relRows = (await hasSchemaFeature("0304")
+      ? await sql`select * from public.rout_public_workspace_relme_verified(${data.slug})`.catch(() => [])
+      : []) as { platform: string; username: string }[];
     return {
       relMe: relMeHrefs(relRows),
       name: r.name, slug: r.slug, avatarUrl: r.avatar_url, description: r.description, domain: r.domain,
