@@ -31,10 +31,33 @@ function requestProto(request: Request, url: URL): string {
   return forwarded || url.protocol.replace(/:$/, "");
 }
 
+/** Click and campaign identifiers that never change what a page shows. */
+const TRACKING_EXACT = new Set([
+  "fbclid", "gclid", "gbraid", "wbraid", "dclid", "msclkid", "yclid", "twclid", "ttclid",
+  "li_fat_id", "igshid", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "mkt_tok", "srsltid",
+]);
+export function isTrackingParam(name: string): boolean {
+  const n = name.toLowerCase();
+  return n.startsWith("utm_") || TRACKING_EXACT.has(n);
+}
+
+/** Paths whose query is never rewritten (protocol endpoints, signed links, tap URLs). */
+const KEEP_QUERY_PREFIXES = ["/api", "/_serverFn", "/.well-known", "/oauth", "/auth", "/secure", "/f", "/t", "/s", "/v", "/kaart"];
+
+/** The query without tracking parameters, order of the rest kept; null when nothing changes. */
+export function strippedSearch(url: URL): string | null {
+  if (!url.search) return null;
+  const kept = [...url.searchParams].filter(([k]) => !isTrackingParam(k));
+  if (kept.length === [...url.searchParams].length) return null;
+  const qs = new URLSearchParams(kept).toString();
+  return qs ? `?${qs}` : "";
+}
+
 /**
  * Where a page request must permanently go instead (308), or null.
  * - www.rout.be and http://rout.be go to https://rout.be (same path and query);
- * - a trailing slash is removed (except on "/", API, server functions and .well-known).
+ * - a trailing slash is removed (except on "/", API, server functions and .well-known);
+ * - tracking parameters (utm_*, fbclid, gclid, ...) are removed from page addresses.
  * Only GET/HEAD page requests; other hosts (previews, custom domains) keep their origin.
  */
 export function originRedirect(request: Request): string | null {
@@ -59,12 +82,19 @@ export function originRedirect(request: Request): string | null {
     path = path.replace(/\/+$/, "") || "/";
     changed = true;
   }
+  let search = url.search;
+  const keepQuery = KEEP_QUERY_PREFIXES.some((p) => underPrefix(url.pathname, p)) || DEV_PREFIXES.some((p) => url.pathname.startsWith(p));
+  const stripped = keepQuery ? null : strippedSearch(url);
+  if (stripped !== null) {
+    search = stripped;
+    changed = true;
+  }
   const production = host === CANONICAL_HOST || host === `www.${CANONICAL_HOST}`;
   if (production && (host !== CANONICAL_HOST || proto !== "https")) {
-    return `https://${CANONICAL_HOST}${path}${url.search}`;
+    return `https://${CANONICAL_HOST}${path}${search}`;
   }
   if (!changed) return null;
-  return `${proto}://${host}${path}${url.search}`;
+  return `${proto}://${host}${path}${search}`;
 }
 
 /** HSTS preload stays off until the owner confirmed every *.rout.be host serves HTTPS. */
