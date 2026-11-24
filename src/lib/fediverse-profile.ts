@@ -20,11 +20,14 @@ export const mastodonProfileSchema = z.string().trim().max(200).transform((raw, 
 
 export type FediverseIdentity = { url: string; verified: boolean };
 export function fediverseHeadLinks(identity: FediverseIdentity | null | undefined, social?: unknown) {
-  const parsed = mastodonProfileSchema.safeParse(identity?.url);
-  const out = parsed.success && parsed.data ? [{ rel: "me", href: parsed.data }] : [];
-  // Verified GitHub accounts also get rel="me" (IndieWeb / Mastodon chains).
+  // rel="me" vouches for an account, so only proven ones are linked: the Mastodon
+  // back-link proof (verified, at most 24 h old) and social rows checked server-side.
+  const parsed = identity?.verified === true ? mastodonProfileSchema.safeParse(identity.url) : null;
+  const out = parsed?.success && parsed.data ? [{ rel: "me", href: parsed.data }] : [];
   const github = Array.isArray(social)
-    ? relMeHrefs(social.filter((s): s is RelMeSource => !!s && typeof s === "object" && (s as RelMeSource).platform === "github" && typeof (s as RelMeSource).username === "string"))
+    ? relMeHrefs(social.filter((s): s is RelMeSource => !!s && typeof s === "object"
+      && (s as RelMeSource).platform === "github" && typeof (s as RelMeSource).username === "string"
+      && (s as { isVerified?: unknown }).isVerified === true))
     : [];
   return [...out, ...github.map((href) => ({ rel: "me", href }))];
 }

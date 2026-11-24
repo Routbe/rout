@@ -30,6 +30,8 @@ const MARKERS = {
   "0298": "public.rout_claim_verified_root_handle(text,boolean,boolean)",
   /** db-pending/0299_handle_namespace_contract.sql (root policy + alias cooldown guards) */
   "0299": "public.rout_enforce_alias_rename_cooldown()",
+  /** db/0304_workspace_relme_verified.sql (workspace rel="me" only for proven accounts) */
+  "0304": "public.rout_public_workspace_relme_verified(text)",
 } as const;
 export type SchemaFeature = keyof typeof MARKERS;
 

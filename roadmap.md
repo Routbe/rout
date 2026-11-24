@@ -636,4 +636,5 @@
 - [ ] Fase 2 (wacht op GO): onbekend /u/-adres geeft 200 zonder inhoud (soft-404); trailing slash geeft 307 i.p.v. 308; /nl, /fr, /de, /en zonder pad geven 404; http→https en www→apex lopen via Vercel zelf (body daar niet in onze code)
 
 - [x] Fase 2: edge-redirects (www/http/slash 308), X-Robots-Tag, securityheaders, echte 404, robots.txt sluit /u/ /admin/ /auth/ /api/ uit (getest).
-- [ ] Fase 2 rest: agenda-sitemap-pad, trackingparameters strippen, rel="me" alleen geverifieerd.
+- [x] Fase 2 rest: agenda-sitemap wijst naar /<handle>/booking (nooit /u/), canonical op boekings- en agendapagina; trackingparameters (utm_*, fbclid, gclid, …) via 308 weg op pagina-adressen; rel="me" alleen voor bewezen Mastodon/GitHub; public/robots.txt verwijderd (overschreef de echte robots.txt met "Allow: /").
+- [ ] Migratie 0304 (werkruimte-rel="me" alleen bewezen accounts) op productie — wacht op: GO eigenaar; tot dan tonen werkruimtes geen rel="me".

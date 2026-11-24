@@ -25,13 +25,14 @@ export const Route = createFileRoute("/u/$username_/agenda")({
       { property: "og:type", content: "website" },
       ...(loaderData ? shareCardMeta(loaderData.handle.replace(/^@/, ""), "booking", "nl", "root") : [{ name: "twitter:card", content: "summary" }]),
     ],
-    links: loaderData ? canonicalLinks(`/u/${loaderData.handle.replace(/^@/, "")}/agenda`) : [],
+    // The root booking page is the indexed address; /u/ is never indexed.
+    links: loaderData ? canonicalLinks(`/${loaderData.handle.replace(/^@/, "").toLowerCase()}/booking`) : [],
     scripts: loaderData
       ? jsonLdScript({
           "@context": "https://schema.org",
           "@type": "Service",
           name: loaderData.title || `Agenda van @${loaderData.handle}`,
-          url: `https://rout.be/u/${loaderData.handle.replace(/^@/, "")}/agenda`,
+          url: `https://rout.be/${loaderData.handle.replace(/^@/, "").toLowerCase()}/booking`,
           provider: { "@type": "Person", alternateName: `@${loaderData.handle.replace(/^@/, "")}`, url: `https://rout.be/u/${loaderData.handle.replace(/^@/, "")}` },
         })
       : [],

@@ -83,7 +83,11 @@ export async function workspaceEntries(): Promise<SitemapEntry[]> {
   });
 }
 
-/** Linked, active agendas of verified public members. Sovereign /a/ pages are stealth and never listed. */
+/**
+ * Linked, active agendas of verified public members, listed at their root booking page
+ * (/<handle>/booking). /u/ addresses are never listed: robots.txt and X-Robots-Tag keep
+ * them out of search. Sovereign /a/ pages are stealth and never listed.
+ */
 export async function calendarEntries(): Promise<SitemapEntry[]> {
   const { sql } = await import("@/lib/neon");
   const rows = await readSitemapPages((after, limit) => sql.query(`
@@ -93,8 +97,10 @@ export async function calendarEntries(): Promise<SitemapEntry[]> {
       and ${PUBLIC_MEMBER_PREDICATE} and p.username > $1
       and exists (select 1 from public.booking_event_types t where t.user_id = p.id and t.is_active)
     group by p.username order by p.username limit $2`, [after, limit]), "username");
-  return rows.map((r) => ({ path: `/u/${String(r["username"]).toLowerCase()}/agenda`, lastmod: day(r["updated_at"]), changefreq: "weekly", priority: 0.6 }));
+  return rows.map((r) => ({ path: calendarSitemapPath(String(r["username"])), lastmod: day(r["updated_at"]), changefreq: "weekly", priority: 0.6 }));
 }
+
+export const calendarSitemapPath = (username: string): string => `/${username.toLowerCase()}/booking`;
 
 export async function subSitemapXml(origin: string, kind: SubSitemap): Promise<string> {
   const entries = kind === "static" ? staticEntries()

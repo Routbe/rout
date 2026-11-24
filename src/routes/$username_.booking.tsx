@@ -5,6 +5,7 @@ import { validBookingStart } from "@/lib/booking-engine/selection";
 import BookPublic from "@/components/imported-pages/BookPublic";
 import { shareCardMeta } from "@/lib/og-action-card";
 import { loadBookingInitial } from "@/lib/booking-engine/booking-initial";
+import { canonicalLinks } from "@/lib/social-meta";
 
 export const Route = createFileRoute("/$username_/booking")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/$username_/booking")({
   loader: async ({ params, deps }) => {
     const event = await getNextBookingSlots({ data: { handle: params.username.replace(/^@/, ""), eventTypeId: deps.event ?? null } });
     if (!event) throw notFound();
-    return { eventTypeId: event.eventTypeId, title: event.title, initial: await loadBookingInitial(event.eventTypeId) };
+    return { eventTypeId: event.eventTypeId, title: event.title, requestedEvent: deps.event ?? null, initial: await loadBookingInitial(event.eventTypeId) };
   },
   head: ({ loaderData, params }) => ({ meta: [
     { title: `${loaderData?.title ?? "Afspraak boeken"} | ROUT` },
@@ -24,7 +25,11 @@ export const Route = createFileRoute("/$username_/booking")({
     { property: "og:description", content: "Kies een beschikbaar tijdstip en boek je afspraak rechtstreeks via ROUT." },
     { property: "og:type", content: "website" },
     ...shareCardMeta(params.username.replace(/^@/, ""), "booking", "nl"),
-  ] }),
+  ],
+  // One address per booking page: without @, and ?event only when a specific type was shared.
+  links: loaderData
+    ? canonicalLinks(`/${params.username.replace(/^@/, "").toLowerCase()}/booking${loaderData.requestedEvent ? `?event=${loaderData.requestedEvent}` : ""}`)
+    : [] }),
   component: BookingRoute,
 });
 
