@@ -637,4 +637,5 @@
 
 - [x] Fase 2: edge-redirects (www/http/slash 308), X-Robots-Tag, securityheaders, echte 404, robots.txt sluit /u/ /admin/ /auth/ /api/ uit (getest).
 - [x] Fase 2 rest: agenda-sitemap wijst naar /<handle>/booking (nooit /u/), canonical op boekings- en agendapagina; trackingparameters (utm_*, fbclid, gclid, …) via 308 weg op pagina-adressen; rel="me" alleen voor bewezen Mastodon/GitHub; public/robots.txt verwijderd (overschreef de echte robots.txt met "Allow: /").
-- [ ] Migratie 0304 (werkruimte-rel="me" alleen bewezen accounts) op productie — wacht op: GO eigenaar; tot dan tonen werkruimtes geen rel="me".
+- [x] Migratie 0304 op raspy-flower (2026-11-25, checksum-guard, 1eb10514…c09199f); voorbeeld toont werkruimte-rel="me" weer voor bewezen accounts.
+- [ ] Migratie 0304 op productie (ep-autumn-salad), GO eigenaar gegeven 2026-11-24 — wacht op: Neon-verbinding met eigenaarsrol van productie (de enige zichtbare verbinding is raspy-flower); tot dan tonen werkruimtes op productie geen rel="me".
