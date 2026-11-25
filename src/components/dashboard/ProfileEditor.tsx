@@ -22,6 +22,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { SocialPlatformIcon } from "@/lib/social-icons";
 import { ProfileBasicInfoAccordion } from "@/components/studio/ProfileBasicInfoAccordion";
 import { ProfileHeaderPreview } from "@/components/dashboard/editor/ProfileHeaderPreview";
+import { MobileStudioStage } from "@/components/dashboard/editor/MobileStudioStage";
 import { ProfileContentAccordion } from "@/components/studio/ProfileContentAccordion";
 import { ManualInvoicePanel } from "@/components/dashboard/ManualInvoicePanel";
 import { BillingHistoryPanel } from "@/components/dashboard/BillingHistoryPanel";
@@ -1252,10 +1253,15 @@ export function ProfileEditor({ variant = "verified", pageMode = "profile", onPa
       <>
       {/* RIJ 2 — hoofdnavigatie van de studio */}
       <SpatialChoice<StudioTab> role="tablist" label="Studio" value={tab} onChange={setTab}
-        className="sticky top-14 z-30 w-full flex-nowrap overflow-x-auto"
+        className="sticky top-14 z-30 hidden w-full flex-nowrap overflow-x-auto lg:flex"
         options={visibleTabs.map(({ id }) => ({ value: id, title: t(`studio.tab.${id}`), label: <><StudioSectionIcon kind={id === "links" ? "content" : id} className="size-4 text-current" />{t(`studio.tab.${id}`)}</> }))} />
 
-      <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      {/* Telefoon: het voorbeeld blijft in beeld, de studio-onderdelen staan als compacte knoppen ernaast. */}
+      <MobileStudioStage<StudioTab> previewDraft={previewDraft} free={previewFree} publicPath={isWorkspace ? publicPath : undefined}
+        tab={tab} onTabChange={setTab} onExpand={() => { setPreviewNonce((n) => n + 1); setPreviewOpen(true); }}
+        tabs={visibleTabs.map(({ id }) => ({ id, icon: id === "links" ? "content" as const : id, label: t(`studio.tab.${id}`) }))} />
+
+      <div className="mt-4 grid grid-cols-1 items-start gap-8 lg:mt-6 lg:grid-cols-12">
         <div className="min-w-0 space-y-6 lg:col-span-7">
           {tab === "links" && (
             // Leaving a link title or URL field saves straight away.
