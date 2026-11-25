@@ -35,6 +35,7 @@ export function MobileStudioStage<T extends string>({ previewDraft, free, public
     if (!open || !el) return;
     const update = () => { if (el.clientWidth > 0) setScale(el.clientWidth / PHONE_VIEWPORT); };
     update();
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
