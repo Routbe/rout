@@ -5,7 +5,7 @@ import { DEFAULT_DISPLAY_PREFS } from "@/lib/profile-display";
 import type { ProfileRecord } from "@/lib/profile";
 
 const profile = { id: "x", username: "marijke", display_name: "Marijke Peeters", tagline: "Fotograaf in Gent", avatar_url: null, theme: "light", card_style: "default",
-  blocks: [{ id: "1", kind: "link", title: "Mijn website", url: "https://example.com" }, { id: "2", kind: "link", title: "Portfolio", url: "https://example.org" }],
+  blocks: [{ id: "1", kind: "link", label: "Mijn website", value: "https://example.com" }, { id: "2", kind: "link", label: "Portfolio", value: "https://example.org" }, { id: "3", kind: "link", label: "Nieuwsbrief", value: "https://example.net" }],
   verified: false, status: "active", display_prefs: DEFAULT_DISPLAY_PREFS } as unknown as ProfileRecord;
 
 export const Route = createFileRoute("/dev/stage-check")({ component: Page });
