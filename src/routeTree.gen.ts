@@ -144,6 +144,7 @@ import { Route as DevGraduatedConsentRouteImport } from './routes/dev.graduated-
 import { Route as DevIdentityRouteImport } from './routes/dev.identity'
 import { Route as DevIdentityOidcRouteImport } from './routes/dev.identity-oidc'
 import { Route as DevMaterialLabRouteImport } from './routes/dev.material-lab'
+import { Route as DevStageCheckRouteImport } from './routes/dev.stage-check'
 import { Route as DevWebhooksRouteImport } from './routes/dev.webhooks'
 import { Route as DeveloperAiMcpRouteImport } from './routes/developer.ai-mcp'
 import { Route as DeveloperCredentialsRouteImport } from './routes/developer.credentials'
@@ -1172,6 +1173,11 @@ const DevIdentityOidcRoute = DevIdentityOidcRouteImport.update({
 const DevMaterialLabRoute = DevMaterialLabRouteImport.update({
   id: '/material-lab',
   path: '/material-lab',
+  getParentRoute: () => DevRoute,
+} as any)
+const DevStageCheckRoute = DevStageCheckRouteImport.update({
+  id: '/stage-check',
+  path: '/stage-check',
   getParentRoute: () => DevRoute,
 } as any)
 const DevWebhooksRoute = DevWebhooksRouteImport.update({
@@ -3166,6 +3172,7 @@ export interface FileRoutesByFullPath {
   '/dev/identity': typeof DevIdentityRoute
   '/dev/identity-oidc': typeof DevIdentityOidcRoute
   '/dev/material-lab': typeof DevMaterialLabRoute
+  '/dev/stage-check': typeof DevStageCheckRoute
   '/dev/webhooks': typeof DevWebhooksRoute
   '/developer/ai-mcp': typeof DeveloperAiMcpRoute
   '/developer/credentials': typeof DeveloperCredentialsRoute
@@ -3634,6 +3641,7 @@ export interface FileRoutesByTo {
   '/dev/identity': typeof DevIdentityRoute
   '/dev/identity-oidc': typeof DevIdentityOidcRoute
   '/dev/material-lab': typeof DevMaterialLabRoute
+  '/dev/stage-check': typeof DevStageCheckRoute
   '/dev/webhooks': typeof DevWebhooksRoute
   '/developer/ai-mcp': typeof DeveloperAiMcpRoute
   '/developer/credentials': typeof DeveloperCredentialsRoute
@@ -4115,6 +4123,7 @@ export interface FileRoutesById {
   '/dev/identity': typeof DevIdentityRoute
   '/dev/identity-oidc': typeof DevIdentityOidcRoute
   '/dev/material-lab': typeof DevMaterialLabRoute
+  '/dev/stage-check': typeof DevStageCheckRoute
   '/dev/webhooks': typeof DevWebhooksRoute
   '/developer/ai-mcp': typeof DeveloperAiMcpRoute
   '/developer/credentials': typeof DeveloperCredentialsRoute
@@ -4599,6 +4608,7 @@ export interface FileRouteTypes {
     | '/dev/identity'
     | '/dev/identity-oidc'
     | '/dev/material-lab'
+    | '/dev/stage-check'
     | '/dev/webhooks'
     | '/developer/ai-mcp'
     | '/developer/credentials'
@@ -5067,6 +5077,7 @@ export interface FileRouteTypes {
     | '/dev/identity'
     | '/dev/identity-oidc'
     | '/dev/material-lab'
+    | '/dev/stage-check'
     | '/dev/webhooks'
     | '/developer/ai-mcp'
     | '/developer/credentials'
@@ -5547,6 +5558,7 @@ export interface FileRouteTypes {
     | '/dev/identity'
     | '/dev/identity-oidc'
     | '/dev/material-lab'
+    | '/dev/stage-check'
     | '/dev/webhooks'
     | '/developer/ai-mcp'
     | '/developer/credentials'
@@ -7122,6 +7134,13 @@ declare module '@tanstack/react-router' {
       path: '/material-lab'
       fullPath: '/dev/material-lab'
       preLoaderRoute: typeof DevMaterialLabRouteImport
+      parentRoute: typeof DevRoute
+    }
+    '/dev/stage-check': {
+      id: '/dev/stage-check'
+      path: '/stage-check'
+      fullPath: '/dev/stage-check'
+      preLoaderRoute: typeof DevStageCheckRouteImport
       parentRoute: typeof DevRoute
     }
     '/dev/webhooks': {
@@ -9863,6 +9882,7 @@ interface DevRouteChildren {
   DevIdentityRoute: typeof DevIdentityRoute
   DevIdentityOidcRoute: typeof DevIdentityOidcRoute
   DevMaterialLabRoute: typeof DevMaterialLabRoute
+  DevStageCheckRoute: typeof DevStageCheckRoute
   DevWebhooksRoute: typeof DevWebhooksRoute
   DevIndexRoute: typeof DevIndexRoute
 }
@@ -9880,6 +9900,7 @@ const DevRouteChildren: DevRouteChildren = {
   DevIdentityRoute: DevIdentityRoute,
   DevIdentityOidcRoute: DevIdentityOidcRoute,
   DevMaterialLabRoute: DevMaterialLabRoute,
+  DevStageCheckRoute: DevStageCheckRoute,
   DevWebhooksRoute: DevWebhooksRoute,
   DevIndexRoute: DevIndexRoute,
 }
