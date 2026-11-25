@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, Maximize2 } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { StudioSectionIcon, type StudioSymbol } from "@/components/studio/StudioSectionIcon";
@@ -26,7 +26,7 @@ interface MobileStudioStageProps<T extends string> {
  * pinned preview aside and the horizontal tab row.
  */
 export function MobileStudioStage<T extends string>({ previewDraft, free, publicPath, tabs, tab, onTabChange, onExpand }: MobileStudioStageProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useI18n();
   const [open, setOpen] = useState(true);
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
