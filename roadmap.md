@@ -615,7 +615,7 @@
 - [x] Bing: alt-teksten op /explore (profielfoto's), profielen en workspaces (album, game, video, feed, linkpictogrammen) in 4 talen
 - [x] Niet-geverifieerde leden: geen root-handle-vraag vóór verificatie; wel direct /u/<naam> kiezen (naamscherm, onboarding, na-login-bestemming)
 - [x] /tour herontwerp: 5 schermen i.p.v. 8, stijl = de ROUT-presets van de Studio, animaties, voorbeeld bovenaan op mobiel; keuzes landen op de /u/-alias; andere browser alleen voor accounts < 30 min (veiligheid)
-- [ ] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
+- [x] Mobiel profielbeheer: voorbeeld blijft zichtbaar, bewerken via compacte knoppen aan de zijkant
 - [x] Sitemaps nakijken: 155 statische pagina's allemaal 200 en geldig, 11 profielen, geen /u/*; workspaces-sitemap leeg (geen publieke workspaces)
 - [x] Volledige Vitest-suite: 630 testbestanden, 4351 tests geslaagd (2026-11-22); build OK
 
