@@ -1,0 +1,30 @@
+name: Idea or improvement
+description: Propose something new or a better way of doing something.
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem does this solve?
+      description: Describe the situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of ROUT
+      options: [Profiles, Studio, QR Studio, Bookings, Cards and passes, Sign-in and security, Workspaces, Developers and API, Documentation, Other]
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: The idea needs no tracking and no extra personal data on the server.
