@@ -12,6 +12,8 @@ European infrastructure for digital identity, physical access, communication and
 Privacy by design. Passkeys and cryptographic cards connect your digital and physical worlds.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e.svg)](LICENSE)
+[![CI](https://github.com/Routbe/main/actions/workflows/ci.yml/badge.svg)](https://github.com/Routbe/main/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Routbe/main/actions/workflows/codeql.yml/badge.svg)](https://github.com/Routbe/main/actions/workflows/codeql.yml)
 ![TanStack Start](https://img.shields.io/badge/TanStack%20Start-1.168-111827)
 ![React](https://img.shields.io/badge/React-19-149eca)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
@@ -28,6 +30,21 @@ Privacy by design. Passkeys and cryptographic cards connect your digital and phy
 [Contributing](#-contributing)
 
 </div>
+
+<table>
+  <tr>
+    <td width="74%"><img src="docs/screenshots/home-desktop.webp" alt="ROUT home page on a desktop screen" /></td>
+    <td width="26%"><img src="docs/screenshots/home-mobile.webp" alt="ROUT home page on a phone" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/profiles-desktop.webp" alt="ROUT Profiles product page on a desktop screen" /></td>
+    <td><img src="docs/screenshots/profiles-mobile.webp" alt="ROUT Profiles product page on a phone" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/qr-studio-desktop.webp" alt="ROUT QR Studio product page on a desktop screen" /></td>
+    <td><img src="docs/screenshots/qr-studio-mobile.webp" alt="ROUT QR Studio product page on a phone" /></td>
+  </tr>
+</table>
 
 ---
 
@@ -159,7 +176,7 @@ All of this runs on European infrastructure (Neon Postgres in `eu-central-1`, Sc
 | Route files (pages, API, `.well-known`, sitemaps) | **~415** |
 | Server & domain modules in `src/lib` | **~1,070** |
 | UI components in `src/components` | **~520** |
-| Test files (unit, rule, Postgres-backed) | **~370** |
+| Test files (unit, rule, Postgres-backed) | **~640** |
 | SQL migrations in `db/` | **~200** |
 | Tables in the `public` schema | **~195** |
 | UI languages | **4** (Dutch, English, French, German) |
@@ -618,7 +635,7 @@ bunx tsgo --noEmit               # type check
 bun run lint
 ```
 
-- **~370 test files** cover pure rules (`*-rules.test.ts`), server modules, React components and routing.
+- **~640 test files** cover pure rules (`*-rules.test.ts`), server modules, React components and routing.
 - **Postgres-backed tests** (`*-postgres.test.ts`) run real SQL, including RLS and atomic merges, against **PGlite**, an in-process Postgres. No external database is needed.
 - The browser test environment uses jsdom and `fake-indexeddb`, set up in `src/test/setup.ts`.
 - `src/test/server-fn-auth-guard.test.ts` fails for unguarded server functions; `book-sealed.test.ts` proves the database never receives a guest name, e-mail or note; `bun run verify:rls` runs the Z3 policy proof.
@@ -675,6 +692,8 @@ These items are referenced in the code or docs but not yet present in the reposi
 ---
 
 ## 🤝 Contributing
+
+The full guide is in [`CONTRIBUTING.md`](CONTRIBUTING.md); security reports follow [`.github/SECURITY.md`](.github/SECURITY.md).
 
 1. **Read the design notes first:** root `AGENTS.md` plus the `AGENTS.md` in the folder you touch. They record each decision and why it was made.
 2. Keep business rules **pure** in `*-rules.ts` and cover each rule with a focused test.
