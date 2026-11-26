@@ -8,6 +8,7 @@ import type { ProfileRecord } from "@/lib/profile";
 
 /** Virtual phone viewport the profile is laid out in before it is scaled to the stage. */
 const PHONE_VIEWPORT = 390;
+const STAGE_OPEN_KEY = "rout.studio.mobileStage.open";
 
 interface MobileStudioStageProps<T extends string> {
   previewDraft: ProfileRecord;
@@ -27,7 +28,15 @@ interface MobileStudioStageProps<T extends string> {
  */
 export function MobileStudioStage<T extends string>({ previewDraft, free, publicPath, tabs, tab, onTabChange, onExpand }: MobileStudioStageProps<T>) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(true);
+  // Starts as the slim button row; the member's own choice is kept on this device.
+  const [open, setOpenState] = useState(false);
+  useEffect(() => {
+    try { if (window.localStorage.getItem(STAGE_OPEN_KEY) === "1") setOpenState(true); } catch { /* storage unavailable */ }
+  }, []);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    try { window.localStorage.setItem(STAGE_OPEN_KEY, next ? "1" : "0"); } catch { /* storage unavailable */ }
+  };
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   useEffect(() => {
@@ -54,7 +63,7 @@ export function MobileStudioStage<T extends string>({ previewDraft, free, public
   };
 
   const toggle = (
-    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
       aria-label={t(open ? "studio.stage.hide" : "studio.stage.show")} title={t(open ? "studio.stage.hide" : "studio.stage.show")}
       className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
       {open ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
@@ -62,7 +71,7 @@ export function MobileStudioStage<T extends string>({ previewDraft, free, public
   );
 
   return (
-    <div className={cn("sticky top-14 z-30 flex gap-2 rounded-2xl border border-border bg-background/90 p-2 shadow-sm backdrop-blur-lg lg:hidden", open ? "items-stretch" : "items-center")}>
+    <div className={cn("sticky top-2 z-30 flex gap-1.5 rounded-2xl border border-border bg-background/90 p-1.5 shadow-sm backdrop-blur-lg lg:hidden", open ? "items-stretch" : "items-center")}>
       {open && (
         <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background" data-interface-artwork>
           <div ref={frameRef} className="preview-noscroll absolute inset-0 overflow-y-auto overflow-x-hidden text-foreground">
@@ -77,7 +86,7 @@ export function MobileStudioStage<T extends string>({ previewDraft, free, public
         </div>
       )}
       <div role="tablist" aria-label="Studio" aria-orientation={open ? "vertical" : "horizontal"}
-        className={cn("flex min-w-0 gap-1", open ? "shrink-0 flex-col" : "flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}>
+        className={cn("flex min-w-0 gap-1", open ? "shrink-0 flex-col justify-between" : "flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}>
         {tabs.map(({ id, icon, label }, index) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} aria-label={label} title={label}
             tabIndex={tab === id ? 0 : -1} onClick={() => onTabChange(id)} onKeyDown={(event) => onKey(event, index)}
