@@ -639,3 +639,5 @@
 - [x] Fase 2 rest: agenda-sitemap wijst naar /<handle>/booking (nooit /u/), canonical op boekings- en agendapagina; trackingparameters (utm_*, fbclid, gclid, …) via 308 weg op pagina-adressen; rel="me" alleen voor bewezen Mastodon/GitHub; public/robots.txt verwijderd (overschreef de echte robots.txt met "Allow: /").
 - [x] Migratie 0304 op raspy-flower (2026-11-25, checksum-guard, 1eb10514…c09199f); voorbeeld toont werkruimte-rel="me" weer voor bewezen accounts.
 - [x] Migratie 0304 op productie (ep-autumn-salad, 2026-11-25, checksum-guard, 1eb10514…c09199f); functie is SECURITY DEFINER met vaste search_path, alleen rout_app mag uitvoeren. Werkruimte-rel="me" verschijnt zodra de code met schemaniveau 0304 live staat.
+
+- [ ] Vercel: `build:vercel` faalt met exit 1 (gemeld 26/11 12:36) — oorzaak zoeken en oplossen
