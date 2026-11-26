@@ -640,4 +640,8 @@
 - [x] Migratie 0304 op raspy-flower (2026-11-25, checksum-guard, 1eb10514…c09199f); voorbeeld toont werkruimte-rel="me" weer voor bewezen accounts.
 - [x] Migratie 0304 op productie (ep-autumn-salad, 2026-11-25, checksum-guard, 1eb10514…c09199f); functie is SECURITY DEFINER met vaste search_path, alleen rout_app mag uitvoeren. Werkruimte-rel="me" verschijnt zodra de code met schemaniveau 0304 live staat.
 
-- [ ] Vercel: `build:vercel` faalt met exit 1 (gemeld 26/11 12:36) — oorzaak zoeken en oplossen
+- [ ] Vercel: `build:vercel` faalt met exit 1 (gemeld 26/11 12:36). Hier slaagt dezelfde build; zonder `DATABASE_URL` stopt de controle vooraf met exit 1. Wacht op de regels boven de foutmelding uit het Vercel-logboek.
+- [ ] GitHub `Routbe/main` kreeg sinds 22/11 geen nieuwe code; het werk van daarna staat alleen in Lovable. Eigenaar moet de koppeling/push nakijken.
+- [x] Studio-balk op telefoon: standaard ingeklapt, keuze onthouden, bovenaan vastgezet.
+- [x] GitHub-bestanden: meldformulieren, PR-sjabloon, SECURITY/SUPPORT/CODE_OF_CONDUCT/CONTRIBUTING, CI, CodeQL, dependency review, Dependabot, release-indeling, README-schermafbeeldingen (docs/screenshots).
+- [ ] GitHub-instellingen (beschrijving, onderwerpen, privé veiligheidsmeldingen, Custom properties, CODEOWNERS, branchbescherming): geblokkeerd, organisatie Routbe laat de Lovable-koppeling niet toe (OAuth App access restrictions).
