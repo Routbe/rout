@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem (private)
+    url: https://github.com/Routbe/main/security/advisories/new
+    about: Never open a public issue for a vulnerability. This form reaches the maintainers only.
+  - name: Help with your ROUT account
+    url: https://rout.be/support
+    about: Questions about your own profile, card or sign-in are answered through support, not here.

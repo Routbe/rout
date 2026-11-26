@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in ROUT does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. Leave out personal data, passwords, recovery codes and sign-in links.
+        A security problem belongs in a private advisory, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Page or address
+      placeholder: https://rout.be/tour
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options: [Phone, Tablet, Computer]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Samsung Internet 27, Safari 18, Firefox 133 ...
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language of the site
+      options: [Nederlands, English, Français, Deutsch]
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. Blur anything private first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I searched the existing issues.
+          required: true
