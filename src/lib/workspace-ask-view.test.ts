@@ -27,3 +27,12 @@ describe("workspace ask page rules", () => {
     expect(wsAskSendErrorKey("pow_invalid")).toBe("wsAsk.error.send");
   });
 });
+
+describe("structured data with member text", () => {
+  it("never lets a question close the script tag", async () => {
+    const { jsonLdScript } = await import("./social-meta");
+    const out = jsonLdScript({ name: "</script><script>alert(1)</script>" })[0]!.children;
+    expect(out).not.toContain("<");
+    expect(JSON.parse(out)).toEqual({ name: "</script><script>alert(1)</script>" });
+  });
+});
