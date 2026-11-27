@@ -2067,7 +2067,6 @@
   "wsAsk.link": "Stel een anonieme vraag",
   "wsAsk.title": "Anonieme vraag aan {{name}}",
   "wsAsk.titleNone": "Anonieme vraag",
-  "wsAsk.metaTitle": "Anonieme vraag aan {{name}} | ROUT",
   "wsAsk.metaDescription": "Stel {{name}} anoniem een vraag. Je vraag wordt in je eigen browser versleuteld; alleen de beheerders kunnen ze lezen, ROUT niet.",
   "wsAsk.lead": "Je vraag wordt in je eigen browser versleuteld. Alleen de beheerders van deze werkruimte kunnen ze lezen; ROUT niet.",
   "wsAsk.off": "Vragen stellen is hier op dit moment niet mogelijk.",

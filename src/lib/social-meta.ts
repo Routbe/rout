@@ -134,9 +134,9 @@ export function canonicalLinks(path: string) {
   return [{ rel: "canonical", href: `https://rout.be${clean.replace(/\/+$/, "") || "/"}` }];
 }
 
-/** JSON-LD-script voor een route `head()`. */
+/** JSON-LD-script voor een route `head()`; "<" is escaped so member text can never close the script tag. */
 export function jsonLdScript(data: Record<string, unknown>) {
-  return [{ type: "application/ld+json", children: JSON.stringify(data) }];
+  return [{ type: "application/ld+json", children: JSON.stringify(data).replace(/</g, "\\u003c") }];
 }
 
 /** Gestructureerde data voor een publiek ledenprofiel. */

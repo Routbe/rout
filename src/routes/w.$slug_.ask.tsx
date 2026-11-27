@@ -3,13 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getWsAskPage } from "@/lib/workspace-ask.functions";
 import { WorkspaceAskPage } from "@/components/workspace/WorkspaceAskPage";
 import { canonicalLinks, jsonLdScript } from "@/lib/social-meta";
-import { fitTitle } from "@/lib/seo/title-width";
+import { fitTitle } from "@/lib/seo/metadata-guard";
 
 export const Route = createFileRoute("/w/$slug_/ask")({
   loader: ({ params }) => getWsAskPage({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const name = loaderData?.key?.name ?? params.slug;
-    const title = fitTitle(i18next.t("wsAsk.metaTitle", { name }));
+    const title = fitTitle(i18next.t("wsAsk.title", { name }));
     const description = i18next.t("wsAsk.metaDescription", { name });
     const faq = loaderData?.faq ?? [];
     // Nothing to read and nothing to ask: keep the empty page out of search results.

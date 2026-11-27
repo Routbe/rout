@@ -1,7 +1,8 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { HandHeart } from "lucide-react";
+import { HandHeart, MessageCircleQuestion } from "lucide-react";
 import { getPublicWorkspace } from "@/lib/workspace-public.functions";
 import { getPublicWsSupport } from "@/lib/workspace-support.functions";
+import { getWsAskPage } from "@/lib/workspace-ask.functions";
 import { getPublicWorkspaceTrust } from "@/lib/org-attestation/attestation.functions";
 import { WorkspaceTrustBadge, type PublicTrust } from "@/components/workspace/WorkspaceTrustBadge";
 import { useI18n } from "@/lib/i18n";
@@ -12,15 +13,17 @@ import { jsonLdScript } from "@/lib/social-meta";
 
 export const Route = createFileRoute("/w/$slug")({
   loader: async ({ params }) => {
-    const [ws, support, trust] = await Promise.all([
+    const [ws, support, ask, trust] = await Promise.all([
       getPublicWorkspace({ data: { slug: params.slug } }),
       getPublicWsSupport({ data: { slug: params.slug } }).catch(() => null),
+      getWsAskPage({ data: { slug: params.slug } }).catch(() => null),
       // Absent until db/0300 is live: the badge then simply does not render.
       getPublicWorkspaceTrust({ data: { slug: params.slug } }).catch(() => null) as Promise<PublicTrust>,
     ]);
     if (!ws) throw notFound();
     // The support link appears only while the workspace's own page is active and eligible.
-    return { ...ws, supportAvailable: Boolean(support), trust: trust ?? null };
+    // The question link appears while questions are open or published answers exist.
+    return { ...ws, supportAvailable: Boolean(support), askAvailable: Boolean(ask?.key) || (ask?.faq.length ?? 0) > 0, trust: trust ?? null };
   },
   head: ({ loaderData }) => {
     const title = loaderData ? `${loaderData.name} op ROUT` : "Workspace niet gevonden — ROUT";
@@ -69,12 +72,19 @@ function WorkspacePage() {
     <main className="min-h-screen bg-background">
       <ProfileView profile={workspaceProfileRecord(ws.slug, payload)} free={!ws.domainVerified} publicPath={workspacePublicPath(ws.slug, { name: ws.domain, verified: ws.domainVerified })} />
       <div className="px-4"><WorkspaceTrustBadge trust={ws.trust} /></div>
-      {ws.supportAvailable && (
-        <div className="flex justify-center px-4 pb-12">
-          <Link to="/w/$slug/support" params={{ slug: ws.slug }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40">
-            <HandHeart className="h-4 w-4" aria-hidden /> {t("wsSupport.link")}
-          </Link>
-        </div>
+      {(ws.supportAvailable || ws.askAvailable) && (
+        <nav className="flex flex-wrap justify-center gap-3 px-4 pb-12">
+          {ws.askAvailable && (
+            <Link to="/w/$slug/ask" params={{ slug: ws.slug }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40">
+              <MessageCircleQuestion className="h-4 w-4" aria-hidden /> {t("wsAsk.link")}
+            </Link>
+          )}
+          {ws.supportAvailable && (
+            <Link to="/w/$slug/support" params={{ slug: ws.slug }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40">
+              <HandHeart className="h-4 w-4" aria-hidden /> {t("wsSupport.link")}
+            </Link>
+          )}
+        </nav>
       )}
     </main>
   );

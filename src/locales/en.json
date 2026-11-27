@@ -2067,7 +2067,6 @@
   "wsAsk.link": "Ask an anonymous question",
   "wsAsk.title": "Anonymous question for {{name}}",
   "wsAsk.titleNone": "Anonymous question",
-  "wsAsk.metaTitle": "Ask {{name}} anonymously | ROUT",
   "wsAsk.metaDescription": "Ask {{name}} a question anonymously. It is encrypted in your own browser; only the workspace managers can read it, ROUT cannot.",
   "wsAsk.lead": "Your question is encrypted in your own browser. Only the managers of this workspace can read it; ROUT cannot.",
   "wsAsk.off": "Asking questions is not possible here right now.",

@@ -2067,7 +2067,6 @@
   "wsAsk.link": "Poser une question anonyme",
   "wsAsk.title": "Question anonyme à {{name}}",
   "wsAsk.titleNone": "Question anonyme",
-  "wsAsk.metaTitle": "Question anonyme à {{name}} | ROUT",
   "wsAsk.metaDescription": "Posez une question anonyme à {{name}}. Elle est chiffrée dans votre navigateur ; seuls les gestionnaires peuvent la lire, pas ROUT.",
   "wsAsk.lead": "Votre question est chiffrée dans votre propre navigateur. Seuls les gestionnaires de cet espace peuvent la lire ; ROUT ne le peut pas.",
   "wsAsk.off": "Il n’est pas possible de poser une question ici pour le moment.",
