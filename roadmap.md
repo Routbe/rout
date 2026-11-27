@@ -645,3 +645,9 @@
 - [x] Studio-balk op telefoon: standaard ingeklapt, keuze onthouden, bovenaan vastgezet.
 - [x] GitHub-bestanden: meldformulieren, PR-sjabloon, SECURITY/SUPPORT/CODE_OF_CONDUCT/CONTRIBUTING, CI, CodeQL, dependency review, Dependabot, release-indeling, README-schermafbeeldingen (docs/screenshots).
 - [ ] GitHub-instellingen (beschrijving, onderwerpen, privé veiligheidsmeldingen, Custom properties, CODEOWNERS, branchbescherming): geblokkeerd, organisatie Routbe laat de Lovable-koppeling niet toe (OAuth App access restrictions).
+
+## Vervolg 2026-11-27 (eigenaar: "werk aan alles, alles perfect")
+- [x] rout.be meldt schema 0304 (health, 2026-11-27 08:16 UTC); /@jdelplanche → /jdelplanche 308 live
+- [x] IndexNow: 165 sitemap-adressen van rout.be aangemeld (HTTP 200, 2026-11-27)
+- [ ] /w/<slug>/ask afwerken: nl/en/fr/de, vormgeving als de steunpagina, link op /w/<slug> wanneer vragen aan staan, canonical, tests
+- [ ] Daarna: openstaande punten zonder externe blokkade één voor één (verouderde roadmap-regels eerst nakijken en afvinken)

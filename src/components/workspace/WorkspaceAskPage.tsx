@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Check, Copy, Loader2, LockKeyhole, MessageCircleQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { enclave } from "@/lib/crypto-enclave/client";
 import { workspaceTokenHash } from "@/lib/crypto-enclave/workspace-seal";
 import { b64uDecode, b64uEncode } from "@/lib/booking-engine/sealed-booking";
+import { useI18n } from "@/lib/i18n";
 import { getWsAnswer, getWsAskPage, submitWsQuestion } from "@/lib/workspace-ask.functions";
+import { WS_ASK_MAX_LENGTH, wsAskCanSend, wsAskSendErrorKey, wsAskStatusKey, wsAskTokenFromHash } from "@/lib/workspace-ask-view";
 
 type Props = { data: Awaited<ReturnType<typeof getWsAskPage>>; slug: string };
 type View =
@@ -13,11 +17,9 @@ type View =
   | { kind: "sending" }
   | { kind: "waiting"; status: string }
   | { kind: "answered"; question: string; answer: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; retry: boolean };
 
-const TOKEN_RE = /(?:^|&)token=([A-Za-z0-9_-]{43})(?:&|$)/;
-
-async function sha256B64u(token: string): Promise<string> {
+async function tokenHashOf(token: string): Promise<string> {
   const raw = b64uDecode(token);
   if (!raw) throw new Error("invalid");
   try {
@@ -27,45 +29,57 @@ async function sha256B64u(token: string): Promise<string> {
   }
 }
 
+/** Public anonymous question page of a workspace: sealed in the crypto worker, answer read via the fragment token. */
 export function WorkspaceAskPage({ data, slug }: Props) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const [view, setView] = useState<View>({ kind: "form" });
   const [token, setToken] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const submit = useServerFn(submitWsQuestion);
   const fetchAnswer = useServerFn(getWsAnswer);
 
   useEffect(() => {
-    const m = TOKEN_RE.exec(window.location.hash.slice(1));
-    if (m?.[1]) setToken(m[1]);
+    setToken(wsAskTokenFromHash(window.location.hash));
   }, []);
 
   useEffect(() => {
     if (!token) return;
     let stop = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const done = (v: View) => {
+      if (timer) clearInterval(timer);
+      setView(v);
+    };
     const poll = async () => {
       try {
-        const r = await fetchAnswer({ data: { tokenHash: await sha256B64u(token) } });
+        const r = await fetchAnswer({ data: { tokenHash: await tokenHashOf(token) } });
         if (stop) return;
-        if (!r.ok) return setView({ kind: "error", message: "Deze link is ongeldig of verlopen." });
+        if (!r.ok) return done({ kind: "error", message: t("wsAsk.error.link"), retry: false });
         if (r.status === "answered" && r.envelope) {
           const env = b64uDecode(r.envelope);
-          if (!env) return setView({ kind: "error", message: "Het antwoord kon niet worden gelezen." });
+          if (!env) return done({ kind: "error", message: t("wsAsk.error.read"), retry: false });
           const opened = await enclave.workspaceAsk.openAnswer(token, env);
-          return setView({ kind: "answered", ...opened });
+          if (stop) return;
+          return done({ kind: "answered", ...opened });
         }
         setView({ kind: "waiting", status: r.status });
+        if (r.status !== "open" && timer) clearInterval(timer);
       } catch {
-        if (!stop) setView({ kind: "error", message: "Er ging iets mis bij het ophalen van je antwoord." });
+        if (!stop) setView({ kind: "error", message: t("wsAsk.error.fetch"), retry: false });
       }
     };
     void poll();
-    const t = setInterval(poll, 30_000);
-    return () => { stop = true; clearInterval(t); };
+    timer = setInterval(poll, 30_000);
+    return () => { stop = true; if (timer) clearInterval(timer); };
+    // t is stable per locale; a language switch must not restart polling.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, fetchAnswer]);
 
   const key = data.key;
+  const name = key?.name ?? slug;
   const send = async () => {
-    if (!key || !text.trim()) return;
+    if (!key || !wsAskCanSend(text)) return;
     setView({ kind: "sending" });
     try {
       const pk = b64uDecode(key.publicKey);
@@ -78,74 +92,126 @@ export function WorkspaceAskPage({ data, slug }: Props) {
           tokenHash: b64uEncode(s.tokenHash), pow: s.pow,
         },
       });
-      if (!r.ok) {
-        const msg = r.reason === "rate_limited" ? "Er zijn net te veel vragen gesteld. Probeer het later opnieuw."
-          : "Je vraag kon niet worden verstuurd. Probeer het opnieuw.";
-        return setView({ kind: "error", message: msg });
-      }
+      if (!r.ok) return setView({ kind: "error", message: t(wsAskSendErrorKey(r.reason)), retry: true });
       window.history.replaceState(null, "", `#token=${s.token}`);
       setText("");
       setToken(s.token);
       setView({ kind: "waiting", status: "open" });
     } catch {
-      setView({ kind: "error", message: "Je vraag kon niet worden versleuteld of verstuurd." });
+      setView({ kind: "error", message: t("wsAsk.error.seal"), retry: true });
     }
   };
 
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(window.location.href).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  const askAnother = () => {
+    window.history.replaceState(null, "", window.location.pathname);
+    setToken(null);
+    setView({ kind: "form" });
+  };
+
+  const showForm = Boolean(key) && !token && (view.kind === "form" || view.kind === "sending");
+  const used = text.trim().length;
+
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12 text-foreground">
-      <h1 className="text-3xl font-semibold">Anonieme vraag{key ? ` aan ${key.name}` : ""}</h1>
-      <p className="mt-2 text-muted-foreground">
-        Je vraag wordt in je eigen browser versleuteld. Alleen de beheerders kunnen ze lezen; ROUT niet.
-      </p>
+    <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:py-16">
+      <div className="mx-auto w-full max-w-xl space-y-6">
+        <Link to="/w/$slug" params={{ slug }} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" aria-hidden /> {t("wsAsk.back", { name })}
+        </Link>
 
-      <section className="mt-8 rounded-lg border border-border bg-card p-5">
-        {!key && !token && <p>Vragen stellen is hier op dit moment niet mogelijk.</p>}
-        {key && (view.kind === "form" || view.kind === "sending") && !token && (
-          <div className="space-y-3">
-            <Textarea value={text} maxLength={2000} rows={6} onChange={(e) => setText(e.target.value)}
-              placeholder="Typ je vraag…" aria-label="Je vraag" />
-            <Button onClick={send} disabled={view.kind === "sending" || !text.trim()}>
-              {view.kind === "sending" ? "Versleutelen en versturen…" : "Anoniem versturen"}
+        <header className="space-y-3">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-card">
+            <MessageCircleQuestion className="h-6 w-6" aria-hidden />
+          </span>
+          <h1 className="font-display text-3xl tracking-tight">{key ? t("wsAsk.title", { name }) : t("wsAsk.titleNone")}</h1>
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> <span>{t("wsAsk.lead")}</span>
+          </p>
+        </header>
+
+        <section className="rounded-3xl border border-border bg-card p-5 sm:p-6" aria-live="polite">
+          {!key && !token && <p className="text-sm text-muted-foreground">{t("wsAsk.off")}</p>}
+
+          {showForm && (
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+              <Textarea
+                value={text} maxLength={WS_ASK_MAX_LENGTH} rows={6} onChange={(e) => setText(e.target.value)}
+                placeholder={t("wsAsk.placeholder")} aria-label={t("wsAsk.label")} disabled={view.kind === "sending"}
+                className="min-h-36 resize-y text-base"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button type="submit" className="min-h-11" disabled={view.kind === "sending" || !wsAskCanSend(text)}>
+                  {view.kind === "sending" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  {view.kind === "sending" ? t("wsAsk.sending") : t("wsAsk.send")}
+                </Button>
+                <span className="text-xs tabular-nums text-muted-foreground">{t("wsAsk.count", { used, max: WS_ASK_MAX_LENGTH })}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("wsAsk.noAccount")}</p>
+            </form>
+          )}
+
+          {view.kind === "waiting" && (
+            <div className="space-y-4">
+              <p className="font-medium">{t(wsAskStatusKey(view.status))}</p>
+              {view.status === "open" && (
+                <>
+                  <p className="text-sm text-muted-foreground">{t("wsAsk.keepLink")}</p>
+                  <Button type="button" variant="outline" className="min-h-11" onClick={copyLink}>
+                    {copied ? <Check className="mr-2 h-4 w-4" aria-hidden /> : <Copy className="mr-2 h-4 w-4" aria-hidden />}
+                    {copied ? t("wsAsk.copied") : t("wsAsk.copyLink")}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
+          {view.kind === "answered" && (
+            <dl className="space-y-4">
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("wsAsk.yourQuestion")}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words">{view.question}</dd>
+              </div>
+              <div className="rounded-2xl border border-border bg-background p-4">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("wsAsk.answer")}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words">{view.answer}</dd>
+              </div>
+            </dl>
+          )}
+
+          {view.kind === "error" && (
+            <div className="space-y-3">
+              <p role="alert" className="text-sm text-destructive">{view.message}</p>
+              {view.retry && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setView({ kind: "form" })}>{t("wsAsk.retry")}</Button>
+              )}
+            </div>
+          )}
+
+          {token && key && view.kind !== "sending" && (
+            <Button type="button" variant="ghost" className="mt-4 min-h-11 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground" onClick={askAnother}>
+              {t("wsAsk.another")}
             </Button>
-          </div>
-        )}
-        {view.kind === "waiting" && (
-          <div className="space-y-2">
-            <p className="font-medium">
-              {view.status === "declined" ? "Deze vraag werd niet beantwoord."
-                : view.status === "published" ? "Je vraag werd openbaar beantwoord in de veelgestelde vragen hieronder."
-                : "Je vraag is ontvangen. Wachten op antwoord…"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Bewaar de link in je adresbalk: alleen daarmee kun je het antwoord later lezen.
-            </p>
-          </div>
-        )}
-        {view.kind === "answered" && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Jouw vraag</p>
-            <p className="whitespace-pre-wrap">{view.question}</p>
-            <p className="text-sm text-muted-foreground">Antwoord</p>
-            <p className="whitespace-pre-wrap">{view.answer}</p>
-          </div>
-        )}
-        {view.kind === "error" && <p className="text-destructive">{view.message}</p>}
-      </section>
-
-      {data.faq.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-xl font-semibold">Veelgestelde vragen</h2>
-          <ul className="mt-4 space-y-4">
-            {data.faq.map((f) => (
-              <li key={f.id} className="rounded-lg border border-border p-4">
-                <p className="font-medium whitespace-pre-wrap">{f.question}</p>
-                <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{f.answer}</p>
-              </li>
-            ))}
-          </ul>
+          )}
         </section>
-      )}
+
+        {data.faq.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="font-display text-xl tracking-tight">{t("wsAsk.faq")}</h2>
+            <ul className="space-y-3">
+              {data.faq.map((f) => (
+                <li key={f.id} className="rounded-2xl border border-border bg-card p-4">
+                  <h3 className="whitespace-pre-wrap break-words font-medium">{f.question}</h3>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{f.answer}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </main>
   );
 }
