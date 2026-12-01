@@ -15,6 +15,18 @@ describe('rel="me" only for proven accounts', () => {
     ];
     expect(fediverseHeadLinks(null, social)).toEqual([{ rel: "me", href: "https://github.com/proven" }]);
   });
+
+  it("never turns arbitrary URLs, redirects or typed Mastodon rows into identity proofs", () => {
+    const social = [
+      { platform: "mastodon", username: "@typed@mastodon.social", isVerified: true },
+      { platform: "github", username: "https://evil.example/redirect", isVerified: true },
+      { platform: "website", username: "proven", isVerified: true },
+      { platform: "github", username: "string-is-not-proof", isVerified: "true" },
+    ];
+    expect(fediverseHeadLinks(null, social)).toEqual([]);
+    expect(fediverseHeadLinks({ url: "https://rout.be/@spoof", verified: true })).toEqual([]);
+    expect(fediverseHeadLinks({ url: "https://mastodon.social/@a?next=https://evil.example", verified: true })).toEqual([]);
+  });
 });
 
 describe("calendar sitemap", () => {

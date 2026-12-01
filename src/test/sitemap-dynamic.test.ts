@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/neon", () => ({ sql: { query } }));
-import { calendarEntries, profileEntries, readSitemapPages, sitemapResponse, SITEMAP_PAGE_SIZE } from "@/lib/sitemap-index.server";
+import { calendarEntries, calendarSitemapPath, profileEntries, readSitemapPages, sitemapResponse, SITEMAP_PAGE_SIZE } from "@/lib/sitemap-index.server";
+import { buildSitemapXml } from "@/lib/sitemap";
 
 beforeEach(() => { query.mockReset(); });
 
@@ -36,6 +37,31 @@ describe("sitemap pagination and privacy", () => {
     expect(calendarSql).toContain("c.mode = 'linked'");
     expect(calendarSql).toContain("public.booking_event_types");
     expect(calendarSql).toContain("t.is_active");
+  });
+
+  it("publishes only root booking URLs and never correlates alias data", async () => {
+    query.mockResolvedValueOnce([{
+      username: "JDelplanche",
+      updated_at: "2026-11-01T12:00:00Z",
+      alias_handle: "geheim",
+      alias_path: "/u/geheim",
+    }]);
+    const entries = await calendarEntries();
+    expect(entries).toEqual([{ path: "/jdelplanche/booking", lastmod: "2026-11-01", changefreq: "weekly", priority: 0.6 }]);
+    const xml = buildSitemapXml("https://rout.be", entries);
+    expect(xml).toContain("<loc>https://rout.be/jdelplanche/booking</loc>");
+    expect(xml).not.toContain("/u/");
+    expect(xml).not.toContain("geheim");
+    const calendarSql = String(query.mock.calls[0]?.[0]);
+    expect(calendarSql).not.toContain("alias_profiles");
+    expect(calendarSql).not.toContain("handle_registry");
+  });
+
+  it("rejects namespace paths and malformed handles instead of publishing them", () => {
+    expect(calendarSitemapPath("u_jona")).toBe("/u_jona/booking");
+    for (const invalid of ["/u/geheim", "u/geheim", "@jona", "../jona", "a", "jona..x"]) {
+      expect(() => calendarSitemapPath(invalid)).toThrow("Invalid root booking handle");
+    }
   });
 
   it("returns retryable non-cacheable failure when the public data query fails", async () => {

@@ -170,7 +170,7 @@ export function donateJsonLd(input: { handle: string; url: string }) {
     "@context": "https://schema.org",
     "@type": "DonateAction",
     name: `Steun @${input.handle}`,
-    url: input.url,
-    recipient: { "@type": "Person", alternateName: `@${input.handle}`, url: input.url },
+    url: withoutTrackingParams(input.url),
+    recipient: { "@type": "Person", alternateName: `@${input.handle}`, url: withoutTrackingParams(input.url) },
   });
 }
