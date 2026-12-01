@@ -7,8 +7,10 @@ export const mastodonProfileSchema = z.string().trim().max(200).transform((raw, 
   const handle = /^@?([a-zA-Z0-9_.-]+)@([a-zA-Z0-9.-]+)$/.exec(raw);
   try {
     const url = new URL(handle ? `https://${handle[2]}/@${handle[1]}` : raw);
-    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash ||
-      !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(url.hostname) ||
+    const hostname = url.hostname.toLowerCase();
+    const firstParty = ["rout.be", "rout.link"].some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash || firstParty ||
+      !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(hostname) ||
       !/^\/@[a-zA-Z0-9_.-]+\/?$/.test(url.pathname)) throw new Error();
     url.pathname = url.pathname.replace(/\/$/, "");
     return url.href;
