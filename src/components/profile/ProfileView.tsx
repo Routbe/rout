@@ -8,6 +8,7 @@ import { LocaleDropdown } from "@/components/LocaleDropdown";
 import { profileSurface } from "@/lib/profile-surface";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
 import { mastodonAvatarSrc } from "@/lib/mastodon-avatar";
+import { mastodonProfileRel, socialProfileRel } from "@/lib/fediverse-profile";
 import { socialHandleKey } from "@/lib/social-block-rules";
 import { useTranslation } from "react-i18next";
 import { ProfileYouTubeCard } from "@/components/profile/YouTubeCard";
@@ -347,7 +348,7 @@ export function ProfileView({
             <a
               href={link.url}
               target="_blank"
-              rel="me noopener noreferrer"
+              rel={socialProfileRel(link)}
               title={PLATFORM_LABEL[link.platform]}
               className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-80"
             >
@@ -623,7 +624,7 @@ export function ProfileView({
             </nav>
           );
         })()}
-        {profile.fediverse && <a href={profile.fediverse.url} rel="me noopener noreferrer" target="_blank" className="mt-2 inline-flex max-w-full items-center gap-1.5 text-sm text-foreground">
+        {profile.fediverse && <a href={profile.fediverse.url} rel={mastodonProfileRel(profile.fediverse)} target="_blank" className="mt-2 inline-flex max-w-full items-center gap-1.5 text-sm text-foreground">
           <span className="truncate">Mastodon</span>
           {profile.fediverse.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label="Mastodon-eigendom geverifieerd" />}
         </a>}

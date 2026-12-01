@@ -34,6 +34,21 @@ export function fediverseHeadLinks(identity: FediverseIdentity | null | undefine
   return [...out, ...github.map((href) => ({ rel: "me", href }))];
 }
 
+const SAFE_EXTERNAL_REL = "noopener noreferrer";
+const PROVEN_EXTERNAL_REL = `me ${SAFE_EXTERNAL_REL}`;
+
+/** Visible social links carry rel="me" only for server-proven Mastodon/GitHub rows. */
+export function socialProfileRel(link: { platform: string; isVerified?: unknown }): string {
+  return link.isVerified === true && (link.platform === "mastodon" || link.platform === "github")
+    ? PROVEN_EXTERNAL_REL
+    : SAFE_EXTERNAL_REL;
+}
+
+/** The visible Mastodon link follows exactly the same validation as the head link. */
+export function mastodonProfileRel(identity: FediverseIdentity | null | undefined): string {
+  return fediverseHeadLinks(identity).length > 0 ? PROVEN_EXTERNAL_REL : SAFE_EXTERNAL_REL;
+}
+
 /** Parse real anchors/links, excluding comments, scripts, and lookalike URLs. */
 export function hasReciprocalLink(html: string, expected: string[], base: string): boolean {
   const canonical = (raw: string) => {
