@@ -103,7 +103,7 @@ export function profileSocialMeta(input: {
   const image =
     input.ogImageUrl?.trim() ||
     `https://rout.be${profilePreviewPath(input.handle, input.space)}`;
-  const url = input.url?.trim() || `https://rout.be/${input.handle}`;
+  const url = withoutTrackingParams(input.url?.trim() || `https://rout.be/${input.handle}`);
   return [
     { title },
     { name: "description", content: description },
@@ -129,10 +129,12 @@ export function profileSocialMeta(input: {
   ];
 }
 
-/** Canonieke URL voor een publieke route (altijd absoluut, zonder query). */
+/** Canonical public URL; functional query parameters survive, trackers never do. */
 export function canonicalLinks(path: string) {
-  const clean = path.startsWith("/") ? path : `/${path}`;
-  return [{ rel: "canonical", href: `https://rout.be${clean.replace(/\/+$/, "") || "/"}` }];
+  const clean = withoutTrackingParams(path.startsWith("/") ? path : `/${path}`);
+  const url = new URL(clean, "https://rout.be");
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  return [{ rel: "canonical", href: url.href }];
 }
 
 /** JSON-LD-script voor een route `head()`; "<" is escaped so member text can never close the script tag. */
@@ -155,7 +157,7 @@ export function profileJsonLd(input: {
       "@type": "Person",
       name: input.displayName?.trim() || `@${input.handle}`,
       alternateName: `@${input.handle}`,
-      url: input.url,
+      url: withoutTrackingParams(input.url),
       ...(input.bio ? { description: input.bio.slice(0, 300) } : {}),
       ...(input.avatarUrl?.startsWith("http") ? { image: input.avatarUrl } : {}),
     },

@@ -34,27 +34,8 @@ function requestProto(request: Request, url: URL): string {
   return forwarded || url.protocol.replace(/:$/, "");
 }
 
-/** Click and campaign identifiers that never change what a page shows. */
-const TRACKING_EXACT = new Set([
-  "fbclid", "gclid", "gbraid", "wbraid", "dclid", "msclkid", "yclid", "twclid", "ttclid",
-  "li_fat_id", "igshid", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "mkt_tok", "srsltid",
-]);
-export function isTrackingParam(name: string): boolean {
-  const n = name.toLowerCase();
-  return n.startsWith("utm_") || TRACKING_EXACT.has(n);
-}
-
 /** Paths whose query is never rewritten (protocol endpoints, signed links, tap URLs). */
-const KEEP_QUERY_PREFIXES = ["/api", "/_serverFn", "/.well-known", "/oauth", "/auth", "/secure", "/f", "/t", "/s", "/v", "/kaart"];
-
-/** The query without tracking parameters, order of the rest kept; null when nothing changes. */
-export function strippedSearch(url: URL): string | null {
-  if (!url.search) return null;
-  const kept = [...url.searchParams].filter(([k]) => !isTrackingParam(k));
-  if (kept.length === [...url.searchParams].length) return null;
-  const qs = new URLSearchParams(kept).toString();
-  return qs ? `?${qs}` : "";
-}
+const KEEP_QUERY_PREFIXES = ["/api", "/_serverFn", "/.well-known", "/oauth", "/secure", "/f", "/t", "/s", "/v", "/kaart"];
 
 /**
  * Where a page request must permanently go instead (308), or null.
