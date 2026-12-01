@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fediverseHeadLinks } from "@/lib/fediverse-profile";
+import { fediverseHeadLinks, mastodonProfileRel, socialProfileRel } from "@/lib/fediverse-profile";
 import { calendarSitemapPath } from "@/lib/sitemap-index.server";
 
 describe('rel="me" only for proven accounts', () => {
@@ -14,6 +14,28 @@ describe('rel="me" only for proven accounts', () => {
       { platform: "github", username: "legacy" },
     ];
     expect(fediverseHeadLinks(null, social)).toEqual([{ rel: "me", href: "https://github.com/proven" }]);
+  });
+
+  it("uses the same verified-only rule for visible external profile links", () => {
+    expect(socialProfileRel({ platform: "github", isVerified: true })).toBe("me noopener noreferrer");
+    expect(socialProfileRel({ platform: "mastodon", isVerified: true })).toBe("me noopener noreferrer");
+    expect(socialProfileRel({ platform: "github", isVerified: false })).toBe("noopener noreferrer");
+    expect(socialProfileRel({ platform: "instagram", isVerified: true })).toBe("noopener noreferrer");
+    expect(mastodonProfileRel({ url: "https://mastodon.social/@a", verified: true })).toBe("me noopener noreferrer");
+    expect(mastodonProfileRel({ url: "https://mastodon.social/@a", verified: false })).toBe("noopener noreferrer");
+    expect(mastodonProfileRel({ url: "https://rout.be/@spoof", verified: true })).toBe("noopener noreferrer");
+  });
+
+  it("never turns arbitrary URLs, redirects or typed Mastodon rows into identity proofs", () => {
+    const social = [
+      { platform: "mastodon", username: "@typed@mastodon.social", isVerified: true },
+      { platform: "github", username: "https://evil.example/redirect", isVerified: true },
+      { platform: "website", username: "proven", isVerified: true },
+      { platform: "github", username: "string-is-not-proof", isVerified: "true" },
+    ];
+    expect(fediverseHeadLinks(null, social)).toEqual([]);
+    expect(fediverseHeadLinks({ url: "https://rout.be/@spoof", verified: true })).toEqual([]);
+    expect(fediverseHeadLinks({ url: "https://mastodon.social/@a?next=https://evil.example", verified: true })).toEqual([]);
   });
 });
 

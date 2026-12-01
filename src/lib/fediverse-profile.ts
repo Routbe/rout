@@ -7,8 +7,10 @@ export const mastodonProfileSchema = z.string().trim().max(200).transform((raw, 
   const handle = /^@?([a-zA-Z0-9_.-]+)@([a-zA-Z0-9.-]+)$/.exec(raw);
   try {
     const url = new URL(handle ? `https://${handle[2]}/@${handle[1]}` : raw);
-    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash ||
-      !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(url.hostname) ||
+    const hostname = url.hostname.toLowerCase();
+    const firstParty = ["rout.be", "rout.link"].some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash || firstParty ||
+      !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(hostname) ||
       !/^\/@[a-zA-Z0-9_.-]+\/?$/.test(url.pathname)) throw new Error();
     url.pathname = url.pathname.replace(/\/$/, "");
     return url.href;
@@ -30,6 +32,21 @@ export function fediverseHeadLinks(identity: FediverseIdentity | null | undefine
       && (s as { isVerified?: unknown }).isVerified === true))
     : [];
   return [...out, ...github.map((href) => ({ rel: "me", href }))];
+}
+
+const SAFE_EXTERNAL_REL = "noopener noreferrer";
+const PROVEN_EXTERNAL_REL = `me ${SAFE_EXTERNAL_REL}`;
+
+/** Visible social links carry rel="me" only for server-proven Mastodon/GitHub rows. */
+export function socialProfileRel(link: { platform: string; isVerified?: unknown }): string {
+  return link.isVerified === true && (link.platform === "mastodon" || link.platform === "github")
+    ? PROVEN_EXTERNAL_REL
+    : SAFE_EXTERNAL_REL;
+}
+
+/** The visible Mastodon link follows exactly the same validation as the head link. */
+export function mastodonProfileRel(identity: FediverseIdentity | null | undefined): string {
+  return fediverseHeadLinks(identity).length > 0 ? PROVEN_EXTERNAL_REL : SAFE_EXTERNAL_REL;
 }
 
 /** Parse real anchors/links, excluding comments, scripts, and lookalike URLs. */

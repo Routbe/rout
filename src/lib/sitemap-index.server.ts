@@ -100,7 +100,17 @@ export async function calendarEntries(): Promise<SitemapEntry[]> {
   return rows.map((r) => ({ path: calendarSitemapPath(String(r["username"])), lastmod: day(r["updated_at"]), changefreq: "weekly", priority: 0.6 }));
 }
 
-export const calendarSitemapPath = (username: string): string => `/${username.toLowerCase()}/booking`;
+const ROOT_BOOKING_HANDLE = /^[a-z0-9][a-z0-9._-]{1,62}[a-z0-9]$/;
+const INVALID_HANDLE_PAIRS = /(\.\.|\.-|\._|-\.|_\.)/;
+
+/** Only a database root handle can become an indexed booking URL; never a path or alias. */
+export const calendarSitemapPath = (username: string): string => {
+  const handle = username.toLowerCase();
+  if (!ROOT_BOOKING_HANDLE.test(handle) || INVALID_HANDLE_PAIRS.test(handle)) {
+    throw new Error("Invalid root booking handle");
+  }
+  return `/${handle}/booking`;
+};
 
 export async function subSitemapXml(origin: string, kind: SubSitemap): Promise<string> {
   const entries = kind === "static" ? staticEntries()
