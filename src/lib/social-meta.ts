@@ -1,5 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 import { profilePreviewPath } from "@/lib/profile-preview";
+import { withoutTrackingParams } from "@/lib/seo/tracking-params";
 
 /**
  * Multilingual social preview cards.

@@ -1,3 +1,5 @@
+import { withoutTrackingParams } from "@/lib/seo/tracking-params";
+
 /**
  * Canonical production paths for the ROUT brand.
  *
