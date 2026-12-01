@@ -637,6 +637,10 @@
 
 - [x] Fase 2: edge-redirects (www/http/slash 308), X-Robots-Tag, securityheaders, echte 404, robots.txt sluit /u/ /admin/ /auth/ /api/ uit (getest).
 - [x] Fase 2 rest: agenda-sitemap wijst naar /<handle>/booking (nooit /u/), canonical op boekings- en agendapagina; trackingparameters (utm_*, fbclid, gclid, …) via 308 weg op pagina-adressen; rel="me" alleen voor bewezen Mastodon/GitHub; public/robots.txt verwijderd (overschreef de echte robots.txt met "Allow: /").
+  - [x] Agenda-privacy (2026-12-01): alleen geldige roothandles in de sitemap, geen alias- of handle-registrykoppeling; gemengde naamruimtes, XML en ongeldige paden getest.
+  - [x] Verified-only rel="me" (2026-12-01): metadata én zichtbare links volgen dezelfde verificatie; eigen ROUT-domeinen, query-redirects, onbewezen accounts en andere platforms geweigerd.
+  - [x] Trackingvrije URL's (2026-12-01): gedeelde filter voor 308's, canonicals, Open Graph en JSON-LD; `ref` alleen op `/`, `/about` en `/signup`, `tl` en boekingsparameters behouden; echte server-308's gecontroleerd.
+  - [x] Eindcontrole: 639 testbestanden, 4.418 tests groen (10 overgeslagen), typecontrole en productiebuild geslaagd.
 - [x] Migratie 0304 op raspy-flower (2026-11-25, checksum-guard, 1eb10514…c09199f); voorbeeld toont werkruimte-rel="me" weer voor bewezen accounts.
 - [x] Migratie 0304 op productie (ep-autumn-salad, 2026-11-25, checksum-guard, 1eb10514…c09199f); functie is SECURITY DEFINER met vaste search_path, alleen rout_app mag uitvoeren. Werkruimte-rel="me" verschijnt zodra de code met schemaniveau 0304 live staat.
 
