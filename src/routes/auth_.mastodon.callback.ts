@@ -22,7 +22,9 @@ export const Route = createFileRoute("/auth_/mastodon/callback")({
         const fail = (message: string) => {
           console.warn("[auth] mastodon callback failed", { message });
           const code = /denied/i.test(message) ? "access_denied" : "provider_rejected";
-          return new Response(null, { status: 303, headers: { location: `/auth/sign-in?error=${code}` } });
+          const headers = new Headers({ location: `/auth/sign-in?error=${code}`, "cache-control": "no-store" });
+          headers.append("set-cookie", clearMastodonBrowserBindingCookie());
+          return new Response(null, { status: 303, headers });
         };
 
         if (failure || !code || !state) {

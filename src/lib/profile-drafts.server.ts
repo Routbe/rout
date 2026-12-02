@@ -148,6 +148,7 @@ export async function patchProfileDraft(
   space: ProfileSpace,
   patch: { fields?: Record<string, unknown>; prefs?: Record<string, unknown>; dropPrefs?: string[] },
 ): Promise<DraftMeta> {
+  await assertProfileSpaceWritable(userId, space);
   const rows = (await sql.query(
     `select * from public.patch_profile_draft($1::uuid, $2::text, $3::jsonb, $4::jsonb, array(select jsonb_array_elements_text($5::jsonb)))`,
     [userId, space, JSON.stringify(patch.fields ?? {}), JSON.stringify(patch.prefs ?? {}), JSON.stringify(patch.dropPrefs ?? [])],

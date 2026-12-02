@@ -288,7 +288,7 @@ export async function buildMastodonAuthorizeUrl(input: {
     state,
   });
   mastodonLog("info", "authorize_url_built", { instance });
-  return { url: `https://${instance}/oauth/authorize?${params.toString()}`, instance, cid };
+  return { url: `https://${instance}/oauth/authorize?${params.toString()}`, instance, cid, browserBinding };
 }
 
 type Account = { id: string; username: string; displayName: string; avatar: string | null; url: string };
