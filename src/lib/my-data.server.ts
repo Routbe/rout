@@ -20,6 +20,19 @@ const safe = async (run: () => Promise<Row[]>): Promise<Row[]> => {
   }
 };
 
+/** Personal QR links plus workspace links only while membership still exists. */
+export const TRACKED_QR_EXPORT_QUERY = `
+  select q.* from public.tracked_qrs q
+   where q.user_id = $1::uuid
+     and (
+       q.workspace_id is null
+       or exists (
+         select 1 from public.workspace_members m
+          where m.workspace_id = q.workspace_id and m.user_id = $2::uuid
+       )
+     )
+`;
+
 export async function exportMyData(userId: string) {
   const [profile, saved, tracked, badges, links, socials, aliases, domains] = await Promise.all([
     safe(async () => {

@@ -39,18 +39,18 @@ export const Route = createFileRoute("/api_/public/gallery-media")({
               "x-content-type-options": "nosniff",
             } });
           }
-          const rows = (await sql.query(
-            `select content_type, data from public.gallery_objects where path = $1`,
-            [path],
-          )) as { content_type: string; data: string }[];
-          const row = rows[0];
+          const { currentUser } = await import("@/lib/auth/session.server");
+          const user = await currentUser().catch(() => null);
+          const { readGalleryMedia } = await import("@/lib/gallery-media-access.server");
+          const row = await readGalleryMedia(path, user?.id ?? null);
           if (!row) return new Response("Not found", { status: 404 });
 
           const binary = Buffer.from(row.data, "base64");
           return new Response(binary, {
             headers: {
               "content-type": row.content_type || "image/jpeg",
-              "cache-control": "public, max-age=86400, immutable",
+              "cache-control": row.owner_read ? "private, no-store" : "public, max-age=86400, immutable",
+              "x-content-type-options": "nosniff",
             },
           });
         } catch {

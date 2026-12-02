@@ -1,6 +1,7 @@
 import { sql, withDbContext } from "@/lib/neon";
 import { guestView } from "./public.server";
 import { isSealedGuestEmail } from "./sealed-booking";
+import { canReadBookingAsHost } from "./details-access";
 
 /** Sealed bookings (Fase 1) carry placeholders, never the guest's details: report them as absent. */
 const guestOf = (name: unknown, email: unknown) => (isSealedGuestEmail(email) ? { guest_name: null, guest_email: null } : { guest_name: name, guest_email: email });

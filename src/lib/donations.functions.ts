@@ -28,9 +28,12 @@ export const startDonationCheckout = createServerFn({ method: "POST" })
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const { assertPaymentAttemptAllowed } = await import("./payment-attempt-limit.server");
+    await assertPaymentAttemptAllowed(request, `donation:${data.handle.trim().replace(/^@+/, "").toLowerCase()}`);
     const { trustedCheckoutOrigin } = await import("./verification.server");
     const { startDonation } = await import("./donations.server");
-    const origin = trustedCheckoutOrigin(getRequest(), data.origin);
+    const origin = trustedCheckoutOrigin(request, data.origin);
     return startDonation({
       handle: data.handle,
       amountCents: data.amountCents,
