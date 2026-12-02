@@ -29,7 +29,7 @@ export function galleryMediaReferenced(blocks: unknown, path: string): boolean {
 
 /**
  * Bytes leave the private store only for their owner or while the exact media
- * URL is present in the currently published blocks of a public root profile.
+ * URL is present in the currently published blocks of a public root or alias profile.
  * Drafts, removed blocks and private profiles never make an object public.
  */
 export const GALLERY_MEDIA_QUERY = `
