@@ -24,11 +24,13 @@ beforeAll(async () => {
       id uuid primary key, verified boolean, is_banned boolean, is_suspended boolean,
       status text, display_prefs jsonb, blocks jsonb
     );
+    create table public.alias_profiles(user_id uuid, enabled boolean, display_prefs jsonb, blocks jsonb);
     insert into public.gallery_objects values
       ('${privatePath}', '${owner}', 'image/webp', 'cHJpdmF0ZQ=='),
       ('${publishedPath}', '${owner}', 'image/webp', 'cHVibGlj'),
       ('${removedPath}', '${owner}', 'image/webp', 'cmVtb3ZlZA=='),
-      ('${hiddenPath}', '${other}', 'image/webp', 'aGlkZGVu');
+      ('${hiddenPath}', '${other}', 'image/webp', 'aGlkZGVu'),
+      ('${aliasPath}', '${other}', 'image/webp', 'YWxpYXM=');
     insert into public.profiles values
       ('${owner}', true, false, false, 'active', '{"publicProfile":true}',
        '{"blocks":[{"kind":"social_grid","value":"{\\"items\\":[{\\"mediaUrl\\":\\"/api/public/gallery-media?path=${owner}%2Fgallery-published.webp\\"}]}"}]}'),
