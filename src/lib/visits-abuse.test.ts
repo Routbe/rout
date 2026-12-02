@@ -40,6 +40,23 @@ describe("public analytics abuse resistance", () => {
     );
   });
 
+  it("uses the same daily bucket when a visitor changes their user agent", async () => {
+    mocks.hitRateLimit.mockResolvedValue({ ok: true });
+    await recordVisit({ handle: "anna", space: "root", ip: "203.0.113.1", userAgent: "browser-one" });
+    await recordVisit({ handle: "anna", space: "root", ip: "203.0.113.1", userAgent: "browser-two" });
+    const subjects = mocks.hitRateLimit.mock.calls.map((call) => call[1]);
+    expect(subjects).toHaveLength(2);
+    expect(subjects[0]).toBe(subjects[1]);
+  });
+
+  it("refuses invented block ids instead of creating arbitrary click series", async () => {
+    mocks.hitRateLimit.mockResolvedValue({ ok: true });
+    mocks.sql.mockResolvedValueOnce([{ blocks: [{ id: "real-block", kind: "link" }] }]);
+    await expect(recordLinkClick({ handle: "anna", blockId: "invented", space: "root", ip: "203.0.113.1", userAgent: "browser" }))
+      .resolves.toEqual({ recorded: false });
+    expect(mocks.sql).toHaveBeenCalledTimes(1);
+  });
+
   it("fails closed without writing when the shared dedupe refuses", async () => {
     mocks.hitRateLimit.mockResolvedValue({ ok: false });
     await expect(recordVisit({ handle: "anna", space: "root", userAgent: "browser" })).resolves.toEqual({ recorded: false });

@@ -326,6 +326,7 @@ export async function recordLinkClick(input: {
   }
   const visitorHash = await dailyVisitorHash(salt, input.ip ?? "");
   if (!(await analyticsEventAllowed("click", visitorHash, `${handle}:${blockId}`))) return { recorded: false };
+  if (!(await publishedLinkBlockExists(handle, input.space, blockId))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${blockId}`;
   const now = Date.now();
   const seen = recentClicks.get(key);
