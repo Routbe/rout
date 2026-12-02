@@ -657,10 +657,12 @@
 - [ ] Daarna: openstaande punten zonder externe blokkade één voor één (verouderde roadmap-regels eerst nakijken en afvinken)
 
 ## Geselecteerde securityfixes (2026-12-02)
-- [ ] Alleen beheerders krijgen mail-/databasediagnostiek; onbevoegden krijgen 401/403
-- [ ] Doorverwijzingen negeren onbetrouwbare forwarded host/protocol headers
-- [ ] Alle externe korte links tonen de vertrekbevestiging; identiteitsniveaus sturen geen redirect meer
-- [ ] Mastodon-callback is via een HttpOnly-browsercookie aan de eigen auth-aanvraag gebonden
-- [ ] Alleen bevoegde leden schrijven/publiceren geverifieerde profielconcepten; testapps eisen bevestigd e-mailadres
-- [ ] Werkruimte-uploadmachtigingen krijgen een kort venster; gefedereerde fetches gebruiken overal de SSRF-guard
-- [ ] Gerichte regressietests, typecontrole en bevindingenstatus bijwerken; geen andere bevindingen behandelen
+- [x] Alleen beheerders krijgen mail-/databasediagnostiek; onbevoegden krijgen 401/403
+- [x] Doorverwijzingen negeren onbetrouwbare forwarded host/protocol headers
+- [x] Alle externe korte links tonen de vertrekbevestiging; identiteitsniveaus sturen geen redirect meer
+- [x] Mastodon-callback is via een HttpOnly-browsercookie aan de eigen auth-aanvraag gebonden
+- [x] Alleen bevoegde leden schrijven/publiceren geverifieerde profielconcepten; testapps eisen bevestigd e-mailadres
+- [x] Werkruimte-uploadlinks verlopen na 30 s; gefedereerde fetches gebruiken overal de SSRF-guard
+- [x] Bezoeken en linkklikken: gedeelde fail-closed deduplicatie per bezoeker/doel/dag, zonder IP-opslag
+- [x] Publieke fooi-checkouts: eenmalige ALTCHA plus gedeelde limieten per bezoeker en maker
+- [ ] Volledige suite en bevindingenstatus bijwerken; geen andere bevindingen behandelen
