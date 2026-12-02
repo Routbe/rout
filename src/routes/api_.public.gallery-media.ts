@@ -49,7 +49,7 @@ export const Route = createFileRoute("/api_/public/gallery-media")({
           return new Response(binary, {
             headers: {
               "content-type": row.content_type || "image/jpeg",
-              "cache-control": row.owner_read ? "private, no-store" : "public, max-age=86400, immutable",
+              "cache-control": "private, no-store",
               "x-content-type-options": "nosniff",
             },
           });

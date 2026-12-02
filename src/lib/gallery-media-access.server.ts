@@ -63,7 +63,8 @@ export async function readGalleryMedia(path: string, userId: string | null): Pro
   const rows = await withDbContext({ userId, workspaceId: null }, () =>
     sql.query(GALLERY_MEDIA_QUERY, [path, userId]),
   ) as GalleryMediaCandidate[];
-  const row = rows[0];
-  if (!row || (!row.owner_read && !galleryMediaReferenced(row.blocks, path))) return null;
+  const row = rows.find((candidate) => candidate.owner_read) ??
+    rows.find((candidate) => galleryMediaReferenced(candidate.blocks, path));
+  if (!row) return null;
   return { content_type: row.content_type, data: row.data, owner_read: row.owner_read };
 }
