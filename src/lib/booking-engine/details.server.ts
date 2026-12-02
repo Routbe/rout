@@ -1,6 +1,7 @@
 import { sql, withDbContext } from "@/lib/neon";
 import { guestView } from "./public.server";
 import { isSealedGuestEmail } from "./sealed-booking";
+import { canReadBookingAsHost } from "./details-access";
 
 /** Sealed bookings (Fase 1) carry placeholders, never the guest's details: report them as absent. */
 const guestOf = (name: unknown, email: unknown) => (isSealedGuestEmail(email) ? { guest_name: null, guest_email: null } : { guest_name: name, guest_email: email });
@@ -15,12 +16,19 @@ export async function readBookingDetails(id: string, token: string | null, userI
     const rows = (await withDbContext({ userId, workspaceId: null }, () => sql.query(`select b.id, b.status, b.start_utc, b.end_utc, b.guest_name, b.guest_email, b.guest_note,
       b.host_user_id, b.workspace_id, t.title, t.location_value,
       coalesce(w.name,p.display_name) as host_name,
-      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid and m.role in ('owner','admin')) as workspace_admin
+      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid and m.role in ('owner','admin')) as workspace_admin,
+      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid) as workspace_member
       from public.bookings b join public.booking_event_types t on t.id=b.event_type_id
       left join public.workspaces w on w.id=b.workspace_id left join public.profiles p on p.id=b.host_user_id
       where b.id=$1::uuid limit 1`, [id, userId]))) as Record<string, unknown>[];
     const b = rows[0];
-    const host = Boolean(b && (b["workspace_id"] ? b["workspace_admin"] === true || b["host_user_id"] === userId : b["host_user_id"] === userId));
+    const host = b ? canReadBookingAsHost({
+      userId,
+      hostUserId: b["host_user_id"],
+      workspaceId: b["workspace_id"],
+      workspaceAdmin: b["workspace_admin"],
+      workspaceMember: b["workspace_member"],
+    }) : false;
     if (b && host) {
       return { forbidden: false as const, id: b["id"], status: b["status"], start_at: b["start_utc"], end_at: b["end_utc"],
         host_name: b["host_name"] ?? null, ...guestOf(b["guest_name"], b["guest_email"]),

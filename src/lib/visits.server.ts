@@ -28,9 +28,11 @@ export function visitHashSalt(env: Record<string, string | undefined> = process.
   return salt.length >= 32 ? salt : null;
 }
 
-async function dailyVisitorHash(salt: string, ip: string, userAgent: string): Promise<string> {
+async function dailyVisitorHash(salt: string, ip: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
-  const data = new TextEncoder().encode(`${salt}:${day}:${ip}:${userAgent}`);
+  // User agents are caller-controlled: including them would let one visitor
+  // mint unlimited buckets merely by changing a header.
+  const data = new TextEncoder().encode(`${salt}:${day}:${ip}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)]
     .slice(0, 16)
@@ -78,7 +80,7 @@ export async function recordVisit(input: RecordVisitInput): Promise<{ recorded: 
     console.warn("[visits] CONTACT_HASH_SALT missing or shorter than 32 characters; visit not recorded.");
     return { recorded: false };
   }
-  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "");
   if (!(await analyticsEventAllowed("visit", visitorHash, `${handle}:${input.space}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${input.space}`;
   const now = Date.now();
@@ -272,6 +274,36 @@ export async function readVisitStats(
 const recentClicks = new Map<string, number>();
 const CLICK_DEDUPE_MS = 10_000;
 
+/** Only blocks in the currently public profile may accumulate click statistics. */
+async function publishedLinkBlockExists(handle: string, space: VisitSpace, blockId: string): Promise<boolean> {
+  const rows = (space === "root"
+    ? await sql`
+      select p.blocks from public.profiles p
+       where lower(p.username) = ${handle}
+         and coalesce(p.verified, false) = true
+         and coalesce(p.is_banned, false) = false
+         and coalesce(p.is_suspended, false) = false
+         and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
+         and coalesce((p.display_prefs->>'publicProfile')::boolean, true)
+       limit 1
+    `
+    : await sql`
+      select a.blocks from public.alias_profiles a
+      join public.profiles p on p.id = a.user_id
+       where lower(a.handle) = ${handle} and a.enabled = true
+         and coalesce(p.is_banned, false) = false
+         and coalesce(p.is_suspended, false) = false
+         and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
+         and coalesce((a.display_prefs->>'publicProfile')::boolean, true)
+       limit 1
+    `) as Row[];
+  return rows.some((row) => {
+    const blocks = row["blocks"];
+    return Array.isArray(blocks) && blocks.some((block) =>
+      Boolean(block && typeof block === "object" && (block as Row)["id"] === blockId));
+  });
+}
+
 export async function recordLinkClick(input: {
   handle: string;
   blockId: string;
@@ -292,8 +324,9 @@ export async function recordLinkClick(input: {
     console.warn("[visits] CONTACT_HASH_SALT missing or shorter than 32 characters; click not recorded.");
     return { recorded: false };
   }
-  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "");
   if (!(await analyticsEventAllowed("click", visitorHash, `${handle}:${blockId}`))) return { recorded: false };
+  if (!(await publishedLinkBlockExists(handle, input.space, blockId))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${blockId}`;
   const now = Date.now();
   const seen = recentClicks.get(key);

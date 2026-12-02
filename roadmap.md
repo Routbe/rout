@@ -667,3 +667,12 @@
 - [x] Publieke fooi-checkouts: eenmalige ALTCHA plus gedeelde limieten per bezoeker en maker
 - [x] Bevindingenstatus: 14 fixes en 12 niet-toepasselijke, reeds afgeschermde productfuncties; geen andere bevindingen behandeld
 - [x] Volledige schone eindsuite: 646 testbestanden geslaagd, 4.437 tests geslaagd, 10 tests overgeslagen (2026-12-02)
+
+## Geselecteerde securityfixes, tweede reeks (2026-12-02)
+- [x] Alleen actueel gepubliceerde galerijmedia zonder sessie; privémedia alleen voor de eigenaar; geen publieke cache
+- [x] Verwijderde boekingshosts verliezen toegang tot gastgegevens
+- [x] Publieke donatiecheckouts krijgen dezelfde eenmalige bevestiging en misbruiklimieten als fooien
+- [x] Verwijderde werkruimteleden exporteren geen werkruimte-QR-links meer
+- [x] Eerdere fooi- en analytielimieten versterkt: geen X-forwarded-for/User-Agent-omzeiling en geen verzonnen blok-ID's
+- [x] Schone volledige suite: 650 testbestanden en 4.454 tests geslaagd, 10 overgeslagen; typecontrole en build groen
+- [x] Uitsluitend de zeven gekozen bevindingen als opgelost geregistreerd; geen andere bevindingen behandeld
