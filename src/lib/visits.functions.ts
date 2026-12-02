@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { requireAuth } from "@/lib/auth/middleware";
 import type { VisitSpace, VisitStats } from "@/lib/visits.server";
+import { analyticsClientIp } from "@/lib/visits-request";
 
 /**
  * RPC-laag voor het bezoekerspaneel.

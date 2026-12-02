@@ -5,6 +5,7 @@ vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
 vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: mocks.hitRateLimit }));
 
 import { ANALYTICS_DEDUPE_WINDOW_SEC, recordLinkClick, recordVisit } from "./visits.server";
+import { analyticsClientIp } from "./visits-request";
 
 describe("public analytics abuse resistance", () => {
   beforeEach(() => {
