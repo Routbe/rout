@@ -1,0 +1,16 @@
+.git
+node_modules
+dist
+.output
+.vercel
+.lovable
+.oj-cache
+.env
+.env.*
+*.tsbuildinfo
+secrets
+worker
+db
+db-pending
+db-archive
+docs/screenshots
