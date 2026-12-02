@@ -12,10 +12,8 @@ const removedPath = `${owner}/gallery-removed.webp`;
 const hiddenPath = `${other}/gallery-hidden.webp`;
 
 async function readable(path: string, userId: string | null) {
-  const encoded = `/api/public/gallery-media?path=${encodeURIComponent(path)}`;
-  const plain = `/api/public/gallery-media?path=${path}`;
-  const result = await db.query(GALLERY_MEDIA_QUERY, [path, userId, encoded, plain]);
-  return result.rows;
+  const result = await db.query<{ owner_read: boolean; blocks: unknown }>(GALLERY_MEDIA_QUERY, [path, userId]);
+  return result.rows.filter((row) => row.owner_read || galleryMediaReferenced(row.blocks, path));
 }
 
 beforeAll(async () => {

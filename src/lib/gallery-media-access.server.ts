@@ -33,35 +33,26 @@ export function galleryMediaReferenced(blocks: unknown, path: string): boolean {
  * Drafts, removed blocks and private profiles never make an object public.
  */
 export const GALLERY_MEDIA_QUERY = `
-  select g.content_type, g.data,
+  select g.content_type, g.data, p.blocks,
     coalesce(g.user_id = $2::uuid, false) as owner_read
     from public.gallery_objects g
+    left join public.profiles p
+      on p.id = g.user_id
+     and coalesce(p.verified, false) = true
+     and coalesce(p.is_banned, false) = false
+     and coalesce(p.is_suspended, false) = false
+     and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
+     and coalesce((p.display_prefs->>'publicProfile')::boolean, true)
    where g.path = $1
-     and (
-       ($2::uuid is not null and g.user_id = $2::uuid)
-       or exists (
-         select 1 from public.profiles p
-          where p.id = g.user_id
-            and coalesce(p.verified, false) = true
-            and coalesce(p.is_banned, false) = false
-            and coalesce(p.is_suspended, false) = false
-            and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
-            and coalesce((p.display_prefs->>'publicProfile')::boolean, true)
-            and jsonb_path_exists(
-              p.blocks,
-              'strict $.** ? (@.type() == "string" && (@ == $encoded || @ == $plain))',
-              jsonb_build_object('encoded', $3::text, 'plain', $4::text)
-            )
-       )
-     )
+     and (($2::uuid is not null and g.user_id = $2::uuid) or p.id is not null)
    limit 1
 `;
 
 export async function readGalleryMedia(path: string, userId: string | null): Promise<GalleryMediaObject | null> {
-  const encodedUrl = `/api/public/gallery-media?path=${encodeURIComponent(path)}`;
-  const plainUrl = `/api/public/gallery-media?path=${path}`;
   const rows = await withDbContext({ userId, workspaceId: null }, () =>
-    sql.query(GALLERY_MEDIA_QUERY, [path, userId, encodedUrl, plainUrl]),
-  ) as GalleryMediaObject[];
-  return rows[0] ?? null;
+    sql.query(GALLERY_MEDIA_QUERY, [path, userId]),
+  ) as GalleryMediaCandidate[];
+  const row = rows[0];
+  if (!row || (!row.owner_read && !galleryMediaReferenced(row.blocks, path))) return null;
+  return { content_type: row.content_type, data: row.data, owner_read: row.owner_read };
 }
