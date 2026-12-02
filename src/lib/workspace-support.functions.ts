@@ -82,8 +82,11 @@ export const startWsSupportTip = createServerFn({ method: "POST" })
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const { assertPaymentAttemptAllowed } = await import("./payment-attempt-limit.server");
+    await assertPaymentAttemptAllowed(request, `workspace-tip:${data.slug.trim().toLowerCase()}`);
     const { trustedCheckoutOrigin } = await import("./verification.server");
-    const origin = trustedCheckoutOrigin(getRequest(), data.origin);
+    const origin = trustedCheckoutOrigin(request, data.origin);
     const { startWsSupportPayment } = await import("./workspace-support.server");
     return startWsSupportPayment({ slug: data.slug.toLowerCase(), amountCents: data.amountCents, method: data.method, origin });
   });

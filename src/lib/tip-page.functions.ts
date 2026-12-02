@@ -97,8 +97,11 @@ export const startTipPayment = createServerFn({ method: "POST" })
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const { assertPaymentAttemptAllowed } = await import("./payment-attempt-limit.server");
+    await assertPaymentAttemptAllowed(request, `tip:${data.handle.trim().toLowerCase()}`);
     const { trustedCheckoutOrigin } = await import("./verification.server");
-    const origin = trustedCheckoutOrigin(getRequest(), data.origin);
+    const origin = trustedCheckoutOrigin(request, data.origin);
     const { startPspTip } = await import("./tip-page.server");
     return startPspTip({ handle: data.handle, amountCents: data.amountCents, method: data.method, origin });
   });
