@@ -45,10 +45,7 @@ export async function exportMyData(userId: string) {
         sql`select * from public.saved_qrs where user_id = ${userId}` as unknown as Promise<Row[]>,
     ),
     safe(
-      () =>
-        sql`select * from public.tracked_qrs where user_id = ${userId}` as unknown as Promise<
-          Row[]
-        >,
+      () => sql.query(TRACKED_QR_EXPORT_QUERY, [userId, userId]),
     ),
     safe(
       () =>

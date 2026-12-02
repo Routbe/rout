@@ -16,7 +16,8 @@ export async function readBookingDetails(id: string, token: string | null, userI
     const rows = (await withDbContext({ userId, workspaceId: null }, () => sql.query(`select b.id, b.status, b.start_utc, b.end_utc, b.guest_name, b.guest_email, b.guest_note,
       b.host_user_id, b.workspace_id, t.title, t.location_value,
       coalesce(w.name,p.display_name) as host_name,
-      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid and m.role in ('owner','admin')) as workspace_admin
+      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid and m.role in ('owner','admin')) as workspace_admin,
+      exists(select 1 from public.workspace_members m where m.workspace_id=b.workspace_id and m.user_id=$2::uuid) as workspace_member
       from public.bookings b join public.booking_event_types t on t.id=b.event_type_id
       left join public.workspaces w on w.id=b.workspace_id left join public.profiles p on p.id=b.host_user_id
       where b.id=$1::uuid limit 1`, [id, userId]))) as Record<string, unknown>[];
