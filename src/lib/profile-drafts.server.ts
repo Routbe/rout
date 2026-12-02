@@ -163,6 +163,7 @@ export async function publishProfileDraft(
   space: ProfileSpace,
   expectedRevision: number,
 ): Promise<DraftMeta> {
+  await assertProfileSpaceWritable(userId, space);
   try {
     const rows = (await sql.query(
       `select * from public.publish_profile_draft($1::uuid, $2::text, $3::bigint)`,

@@ -404,11 +404,16 @@ async function mintNeonSession(instance: string, account: Account) {
 export async function completeMastodonCallback(input: {
   code: string;
   state: string;
+  browserBinding: string;
   cid?: string;
 }) {
   const startedAt = Date.now();
   setMastodonCorrelationId(normalizeCorrelationId(input.cid));
   const state = await openState(input.state);
+  const { mastodonBrowserBindingMatches } = await import("./mastodon-browser-binding");
+  if (!mastodonBrowserBindingMatches(state.browserBinding, input.browserBinding)) {
+    throw new MastodonAuthError("state_invalid", "This sign-in request belongs to a different browser. Start again.");
+  }
   // The sealed state carries the id minted in step 1 — prefer it so both legs
   // of the OAuth round-trip appear under one correlation id.
   const cid = setMastodonCorrelationId(

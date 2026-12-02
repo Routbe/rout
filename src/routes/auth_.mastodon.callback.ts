@@ -33,15 +33,19 @@ export const Route = createFileRoute("/auth_/mastodon/callback")({
 
         try {
           const { completeMastodonCallback } = await import("@/lib/mastodon-auth.server");
-          const result = await completeMastodonCallback({ code, state });
+          const browserBinding = mastodonBrowserBindingFromRequest(request);
+          const result = await completeMastodonCallback({ code, state, browserBinding });
           const linked = await maybeLinkToCurrentUser(request, "mastodon", result.subject, result.handle);
           if (linked) {
             const h = new Headers({ location: linked, "cache-control": "no-store" });
+            h.append("set-cookie", clearMastodonBrowserBindingCookie());
             h.append("set-cookie", clearLinkIntent());
             return new Response(null, { status: 303, headers: h });
           }
           const { federatedSignInResponse } = await import("@/lib/auth/fediverse-session.server");
-          return federatedSignInResponse(request, "mastodon", result.subject);
+          const response = await federatedSignInResponse(request, "mastodon", result.subject);
+          response.headers.append("set-cookie", clearMastodonBrowserBindingCookie());
+          return response;
         } catch (error) {
           const message =
             error instanceof Error ? error.message : "Aanmelden via Mastodon mislukte.";
