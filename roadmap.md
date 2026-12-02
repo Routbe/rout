@@ -674,4 +674,5 @@
 - [x] Publieke donatiecheckouts krijgen dezelfde eenmalige bevestiging en misbruiklimieten als fooien
 - [x] Verwijderde werkruimteleden exporteren geen werkruimte-QR-links meer
 - [x] Eerdere fooi- en analytielimieten versterkt: geen X-forwarded-for/User-Agent-omzeiling en geen verzonnen blok-ID's
-- [ ] Schone volledige suite afronden; daarna uitsluitend de zeven gekozen bevindingen bijwerken
+- [x] Schone volledige suite: 650 testbestanden en 4.454 tests geslaagd, 10 overgeslagen; typecontrole en build groen
+- [x] Uitsluitend de zeven gekozen bevindingen als opgelost geregistreerd; geen andere bevindingen behandeld
