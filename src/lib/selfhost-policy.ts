@@ -1,0 +1,28 @@
+/** Strict ASCII DNS names only: no URL, port, wildcard, address or normalization tricks. */
+export function tlsDomain(raw: string | null): string | null {
+  if (!raw || raw.length > 253 || raw !== raw.trim()) return null;
+  const domain = raw.toLowerCase();
+  const labels = domain.split(".");
+  if (labels.length < 2 || !/[a-z]/.test(labels.at(-1) ?? "")) return null;
+  if (labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) return null;
+  if (domain === "localhost" || domain.endsWith(".localhost") || domain.endsWith(".local") || domain.endsWith(".internal")) return null;
+  return domain;
+}
+
+export function selfhostConfigIssues(env: Record<string, string | undefined>): string[] {
+  const issues: string[] = [];
+  for (const key of ["CRON_SECRET", "BETTER_AUTH_SECRET"]) {
+    if ((env[key]?.length ?? 0) < 32) issues.push(`${key}_invalid`);
+  }
+  if (!/^[a-fA-F0-9]{64}$/.test(env["ROUT_EVIDENCE_KEK"] ?? "")) issues.push("ROUT_EVIDENCE_KEK_invalid");
+  if (env["CRON_SECRET"] && env["CRON_SECRET"] === env["BETTER_AUTH_SECRET"]) issues.push("secrets_not_independent");
+  try {
+    const origin = new URL(env["PUBLIC_ORIGIN"] ?? "");
+    if (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) issues.push("PUBLIC_ORIGIN_invalid");
+  } catch { issues.push("PUBLIC_ORIGIN_invalid"); }
+  try {
+    const db = new URL(env["DATABASE_URL"] ?? "");
+    if (!["postgres:", "postgresql:"].includes(db.protocol) || decodeURIComponent(db.username) !== "rout_app") issues.push("DATABASE_URL_role_invalid");
+  } catch { issues.push("DATABASE_URL_invalid"); }
+  return issues;
+}
