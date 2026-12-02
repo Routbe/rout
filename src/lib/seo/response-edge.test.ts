@@ -33,6 +33,8 @@ describe("response edge", () => {
   it("does not let forwarded host change an approved production redirect", () => {
     expect(originRedirect(req("https://rout.be/pricing/?a=1", { "x-forwarded-host": "attacker.example" })))
       .toBe("https://rout.be/pricing?a=1");
+    expect(originRedirect(req("https://rout.be/pricing/?a=1", { "x-forwarded-host": "attacker.rout.be" })))
+      .toBe("https://rout.be/pricing?a=1");
   });
   it("HSTS preload stays off by default", () => {
     const r = withEdgeHeaders(req("https://rout.be/pricing"), new Response("x"));
