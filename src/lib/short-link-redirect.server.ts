@@ -87,7 +87,10 @@ export async function resolveShortLink(
   const cached = await Promise.resolve(linkCache.get(code)).catch(() => null);
   if (cached) {
     logScan(cached.id, request);
-    return { status: "ok", targetUrl: cached.targetUrl, id: cached.id };
+    // Cache entries may predate this deployment; never revive a direct external redirect.
+    const destination = await safeExternalRedirect(cached.targetUrl, false);
+    if (!destination) return { status: "error" };
+    return { status: "ok", targetUrl: destination, id: cached.id };
   }
 
   let row: ResolveShortLinkRow | undefined;

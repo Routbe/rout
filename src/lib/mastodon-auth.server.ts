@@ -166,6 +166,8 @@ type StatePayload = {
   exp: number;
   /** Correlation id of this sign-in attempt, so step 2 logs share step 1's id. */
   cid?: string;
+  /** Random value mirrored only in this browser's HttpOnly state cookie. */
+  browserBinding: string;
 };
 
 async function sealState(payload: StatePayload): Promise<string> {

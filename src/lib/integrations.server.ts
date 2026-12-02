@@ -47,7 +47,6 @@ export type PublicIntegration = MyIntegration & { status: IntegrationStatus | nu
 const STATUS_TTL_MS = 10 * 60 * 1000;
 /** Chess cards show live status, so they refresh more often. */
 const CHESS_TTL_MS = 2 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 6000;
 
 function toMine(r: Row): MyIntegration {
   return {

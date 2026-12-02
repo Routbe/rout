@@ -3,6 +3,7 @@ import { notifyRootProfilePublished } from "@/lib/indexnow/indexnow.server";
 import type { AliasProfileInput } from "@/lib/alias-profile.server";
 import type { StudioProfileInput } from "@/lib/studio-profile.server";
 import type { ProfileQrStyle } from "@/lib/profile-qr";
+import { verifiedTabUnlocked } from "@/lib/studio-access";
 
 export type ProfileSpace = "verified" | "alias";
 export type ProfileDraftPayload = StudioProfileInput | AliasProfileInput;
