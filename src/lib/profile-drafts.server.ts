@@ -29,6 +29,21 @@ export type DraftMeta = {
 
 type Row = Record<string, unknown>;
 
+/** The server applies the same eligibility rule as the verified Studio tab. */
+async function assertProfileSpaceWritable(userId: string, space: ProfileSpace): Promise<void> {
+  if (space === "alias") return;
+  const rows = (await sql`
+    select verified, status, is_paid from public.profiles where id = ${userId} limit 1
+  `) as Row[];
+  const row = rows[0];
+  const allowed = verifiedTabUnlocked({
+    verified: row?.["verified"] === true,
+    status: typeof row?.["status"] === "string" ? row["status"] : null,
+    isPaid: row?.["is_paid"] === true,
+  });
+  if (!allowed) throw new Error("verified_profile_required");
+}
+
 function rowMeta(row: Row): DraftMeta {
   const draftRevision = Number(row["revision"] ?? 0);
   const publishedRevision = Number(row["published_revision"] ?? 0);

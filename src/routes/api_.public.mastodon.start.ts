@@ -26,12 +26,14 @@ async function redirectToInstance(
 
   try {
     const { buildMastodonAuthorizeUrl } = await import("@/lib/mastodon-auth.server");
-    const { url: authorizeUrl } = await buildMastodonAuthorizeUrl({
+    const { url: authorizeUrl, browserBinding } = await buildMastodonAuthorizeUrl({
       instance: input.instance,
       origin,
       next: input.next,
     });
-    const headers = new Headers({ location: authorizeUrl });
+    const { mastodonBrowserBindingCookie } = await import("@/lib/mastodon-browser-binding");
+    const headers = new Headers({ location: authorizeUrl, "cache-control": "no-store" });
+    headers.append("set-cookie", mastodonBrowserBindingCookie(browserBinding));
     headers.append("set-cookie", linkIntentCookie(input.link));
     return new Response(null, { status, headers });
   } catch (error) {

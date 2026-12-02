@@ -108,50 +108,26 @@ export async function resolveShortLink(
   }
 
   // A self-paused (frozen) owner pauses every redirect they own; the link keeps
-  // working the moment they sign back in.
-  let trustedOwner = false;
+  // working the moment they sign back in. No identity or verification fields are
+  // read: they must never become observable through the redirect destination.
   try {
     const ownerRows = (await sql.query(
-      `select p.status, coalesce(p.verified, false) as verified, p.created_at,
-              coalesce(vi.tier_1_real_human, false) as tier1, coalesce(vi.tier_2_legal_identity, false) as tier2
+      `select p.status
          from public.tracked_qrs q
          join public.profiles p on p.id = q.user_id
-         left join public.verified_identities vi on vi.user_id = q.user_id
         where q.id = $1 limit 1`,
       [row.id],
-    )) as { status: string | null; verified: boolean; created_at: string | null; tier1: boolean; tier2: boolean }[];
-    const owner = ownerRows[0];
-    if (owner?.status === "frozen") return { status: "paused" };
-    let emailVerified = false;
-    try {
-      const em = (await sql.query(
-        `select coalesce(a."emailVerified", false) as ev from public.tracked_qrs q
-           join public.users u on u.id = q.user_id
-           join neon_auth."user" a on a.id = u.auth_user_id
-          where q.id = $1 limit 1`,
-        [row.id],
-      )) as { ev: boolean }[];
-      emailVerified = em[0]?.ev === true;
-    } catch {
-      // Unknown email status counts as unconfirmed (warning page shown).
-    }
-    trustedOwner = owner
-      ? isTrustedLinkOwner({
-          tier1RealHuman: owner.tier1 === true,
-          tier2LegalIdentity: owner.tier2 === true,
-          verified: owner.verified === true,
-          emailVerified,
-          accountCreatedAt: owner.created_at ? new Date(owner.created_at) : null,
-        })
-      : false;
+    )) as { status: string | null }[];
+    if (ownerRows[0]?.status === "frozen") return { status: "paused" };
   } catch {
     // A failing owner lookup must never break a healthy redirect.
   }
 
   logScan(row.id, request);
 
-  // Trusted owners (tier 1/2, verified, or confirmed email older than 7 days) redirect directly; other links show the /go "you are leaving ROUT" page.
-  const destination = await safeExternalRedirect(row.target_url, trustedOwner);
+  // Every external short link shows the same leaving confirmation. Verification
+  // status neither skips that page nor changes the response in any other way.
+  const destination = await safeExternalRedirect(row.target_url, false);
   if (!destination) return { status: "error" };
   await Promise.resolve(linkCache.set(code, { id: row.id, targetUrl: destination })).catch(() => undefined);
   return { status: "ok", targetUrl: destination, id: row.id };

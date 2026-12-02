@@ -257,7 +257,7 @@ export async function buildMastodonAuthorizeUrl(input: {
   origin: string;
   next?: string;
   cid?: string;
-}): Promise<{ url: string; instance: string; cid: string }> {
+}): Promise<{ url: string; instance: string; cid: string; browserBinding: string }> {
   const cid = setMastodonCorrelationId(normalizeCorrelationId(input.cid));
   mastodonLog("info", "start_login", { instance: input.instance });
   const instance = normalizeInstance(input.instance);
