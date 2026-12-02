@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { selfhostConfigIssues } from "../src/lib/selfhost-policy";
+import { CODE_SCHEMA_LEVEL } from "../src/lib/schema-version";
 
 export type RoleFacts = {
   login: string; active: string; superuser: boolean; bypass: boolean;
@@ -40,13 +41,13 @@ export async function verifySelfhost(env: Record<string, string | undefined>, co
         redirect: "manual", signal: AbortSignal.timeout(15_000), cache: "no-store",
       });
       const body = await response.json() as { status?: unknown; schema?: unknown };
-      if (response.status !== 200 || body.status !== "operational" || body.schema !== "0304") issues.push("health_failed");
+      if (response.status !== 200 || body.status !== "operational" || body.schema !== CODE_SCHEMA_LEVEL) issues.push("health_failed");
     } catch { issues.push("https_health_failed"); }
   }
   return issues;
 }
 
-if (import.meta.main) {
+if ((import.meta as ImportMeta & { main?: boolean }).main) {
   const issues = await verifySelfhost(process.env, process.argv.includes("--config-only"));
   for (const issue of issues) console.error(issue);
   if (!issues.length) console.log("selfhost_verified");

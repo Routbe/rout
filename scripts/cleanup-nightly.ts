@@ -16,7 +16,7 @@ export async function runNightly(env: Record<string, string | undefined>, send: 
   } catch { return 1; }
 }
 
-if (import.meta.main) {
+if ((import.meta as ImportMeta & { main?: boolean }).main) {
   process.exitCode = await runNightly(process.env);
   console.log(process.exitCode === 0 ? "cleanup_ok" : "cleanup_failed");
 }

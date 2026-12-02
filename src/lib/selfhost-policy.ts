@@ -14,7 +14,8 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
   for (const key of ["CRON_SECRET", "BETTER_AUTH_SECRET"]) {
     if ((env[key]?.length ?? 0) < 32) issues.push(`${key}_invalid`);
   }
-  if (!/^[a-fA-F0-9]{64}$/.test(env["ROUT_EVIDENCE_KEK"] ?? "")) issues.push("ROUT_EVIDENCE_KEK_invalid");
+  // Match evidence-vault's contract: do not force rotation of an existing key.
+  if (!/^[A-Za-z0-9]{40,512}$/.test(env["ROUT_EVIDENCE_KEK"] ?? "")) issues.push("ROUT_EVIDENCE_KEK_invalid");
   if (env["CRON_SECRET"] && env["CRON_SECRET"] === env["BETTER_AUTH_SECRET"]) issues.push("secrets_not_independent");
   try {
     const origin = new URL(env["PUBLIC_ORIGIN"] ?? "");

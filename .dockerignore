@@ -9,6 +9,7 @@ dist
 .env.*
 *.tsbuildinfo
 secrets
+selfhost-data
 worker
 db
 db-pending

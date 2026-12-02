@@ -3,9 +3,15 @@
     email {$ACME_EMAIL}
     http_port 8080
     https_port 8443
+    auto_https disable_redirects
     on_demand_tls {
         ask http://app:3000/api/internal/tls-allow
     }
+}
+
+http:// {
+    # Public ports stay 80/443, never the container's 8443.
+    redir https://{host}{uri} permanent
 }
 
 (rout_proxy) {

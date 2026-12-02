@@ -13,7 +13,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
 COPY --from=builder --chown=bun:bun /app/dist ./dist
 COPY --from=builder --chown=bun:bun /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
-COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts ./src/lib/selfhost-policy.ts
+COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts ./src/lib/
 # postgres has no runtime dependencies; needed by the independent pre-flight only.
 COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
 USER bun
