@@ -673,4 +673,5 @@
 - [x] Verwijderde boekingshosts verliezen toegang tot gastgegevens
 - [x] Publieke donatiecheckouts krijgen dezelfde eenmalige bevestiging en misbruiklimieten als fooien
 - [x] Verwijderde werkruimteleden exporteren geen werkruimte-QR-links meer
-- [ ] Eerdere fooi- en analytielimieten opnieuw controleren; daarna uitsluitend de zeven gekozen bevindingen bijwerken
+- [x] Eerdere fooi- en analytielimieten versterkt: geen X-forwarded-for/User-Agent-omzeiling en geen verzonnen blok-ID's
+- [ ] Schone volledige suite afronden; daarna uitsluitend de zeven gekozen bevindingen bijwerken
