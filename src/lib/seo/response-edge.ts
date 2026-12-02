@@ -28,8 +28,9 @@ function requestHost(request: Request, url: URL): string {
   const direct = url.host.toLowerCase();
   const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim().toLowerCase();
   // Forwarded host is proxy metadata, not a destination chosen by the caller.
-  // Accept it only for our approved application hosts or when it repeats the URL host.
-  return forwarded && (forwarded === direct || isApprovedHost(forwarded)) ? forwarded : direct;
+  // Only the canonical production aliases may differ from the URL host.
+  const allowed = forwarded === direct || forwarded === CANONICAL_HOST || forwarded === `www.${CANONICAL_HOST}`;
+  return forwarded && allowed ? forwarded : direct;
 }
 
 function requestProto(request: Request, url: URL): string {
