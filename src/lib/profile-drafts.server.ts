@@ -96,6 +96,7 @@ export async function readOrCreateProfileDraft(
  * Bumping its revision refuses any already-open editor's stale full-prefs write. */
 export async function savePublishedProfileQr(userId: string, style: ProfileQrStyle): Promise<void> {
   const encoded = JSON.stringify(style);
+  const verifiedWritable = await assertProfileSpaceWritable(userId, "verified").then(() => true, () => false);
   const results = await sql.transaction([
     sql`update public.profiles
       set display_prefs = jsonb_set(coalesce(display_prefs, '{}'::jsonb), '{qrSettings}', ${encoded}::jsonb, true)
