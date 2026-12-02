@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { clearLinkIntent, maybeLinkToCurrentUser } from "@/lib/link-intent";
+import {
+  clearMastodonBrowserBindingCookie,
+  mastodonBrowserBindingFromRequest,
+} from "@/lib/mastodon-browser-binding";
 
 /**
  * Stap 2 van de Mastodon-login. De instance stuurt het lid hier terug met een
@@ -18,7 +22,9 @@ export const Route = createFileRoute("/auth_/mastodon/callback")({
         const fail = (message: string) => {
           console.warn("[auth] mastodon callback failed", { message });
           const code = /denied/i.test(message) ? "access_denied" : "provider_rejected";
-          return new Response(null, { status: 303, headers: { location: `/auth/sign-in?error=${code}` } });
+          const headers = new Headers({ location: `/auth/sign-in?error=${code}`, "cache-control": "no-store" });
+          headers.append("set-cookie", clearMastodonBrowserBindingCookie());
+          return new Response(null, { status: 303, headers });
         };
 
         if (failure || !code || !state) {
@@ -27,15 +33,19 @@ export const Route = createFileRoute("/auth_/mastodon/callback")({
 
         try {
           const { completeMastodonCallback } = await import("@/lib/mastodon-auth.server");
-          const result = await completeMastodonCallback({ code, state });
+          const browserBinding = mastodonBrowserBindingFromRequest(request);
+          const result = await completeMastodonCallback({ code, state, browserBinding });
           const linked = await maybeLinkToCurrentUser(request, "mastodon", result.subject, result.handle);
           if (linked) {
             const h = new Headers({ location: linked, "cache-control": "no-store" });
+            h.append("set-cookie", clearMastodonBrowserBindingCookie());
             h.append("set-cookie", clearLinkIntent());
             return new Response(null, { status: 303, headers: h });
           }
           const { federatedSignInResponse } = await import("@/lib/auth/fediverse-session.server");
-          return federatedSignInResponse(request, "mastodon", result.subject);
+          const response = await federatedSignInResponse(request, "mastodon", result.subject);
+          response.headers.append("set-cookie", clearMastodonBrowserBindingCookie());
+          return response;
         } catch (error) {
           const message =
             error instanceof Error ? error.message : "Aanmelden via Mastodon mislukte.";

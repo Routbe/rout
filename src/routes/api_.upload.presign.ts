@@ -41,7 +41,8 @@ export const Route = createFileRoute("/api_/upload/presign")({
 
         const prefix = scope.type === "user" ? `u/${user.id}` : `w/${scope.id}`;
         const key = `${prefix}/drafts/${crypto.randomUUID()}.${extFor(contentType) === "bin" ? contentType.split("/")[1] : extFor(contentType)}`;
-        const url = await presignedPutUrl("client", key, contentType);
+        const { uploadUrlTtlSeconds } = await import("@/lib/storage/upload-rules");
+        const url = await presignedPutUrl("client", key, contentType, uploadUrlTtlSeconds(scope.type));
         return Response.json({ url, key, method: "PUT", headers: { "content-type": contentType } });
       },
     },

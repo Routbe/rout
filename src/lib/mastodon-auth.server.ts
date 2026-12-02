@@ -166,6 +166,8 @@ type StatePayload = {
   exp: number;
   /** Correlation id of this sign-in attempt, so step 2 logs share step 1's id. */
   cid?: string;
+  /** Random value mirrored only in this browser's HttpOnly state cookie. */
+  browserBinding: string;
 };
 
 async function sealState(payload: StatePayload): Promise<string> {
@@ -255,7 +257,7 @@ export async function buildMastodonAuthorizeUrl(input: {
   origin: string;
   next?: string;
   cid?: string;
-}): Promise<{ url: string; instance: string; cid: string }> {
+}): Promise<{ url: string; instance: string; cid: string; browserBinding: string }> {
   const cid = setMastodonCorrelationId(normalizeCorrelationId(input.cid));
   mastodonLog("info", "start_login", { instance: input.instance });
   const instance = normalizeInstance(input.instance);
@@ -267,6 +269,7 @@ export async function buildMastodonAuthorizeUrl(input: {
   }
   const redirectUri = `${input.origin.replace(/\/$/, "")}/auth/mastodon/callback`;
   const { clientId, clientSecret } = await registerApp(instance, redirectUri);
+  const browserBinding = crypto.randomUUID();
   const state = await sealState({
     instance,
     clientId,
@@ -275,6 +278,7 @@ export async function buildMastodonAuthorizeUrl(input: {
     next: safePath(input.next),
     exp: Date.now() + STATE_TTL_MS,
     cid,
+    browserBinding,
   });
   const params = new URLSearchParams({
     client_id: clientId,
@@ -284,7 +288,7 @@ export async function buildMastodonAuthorizeUrl(input: {
     state,
   });
   mastodonLog("info", "authorize_url_built", { instance });
-  return { url: `https://${instance}/oauth/authorize?${params.toString()}`, instance, cid };
+  return { url: `https://${instance}/oauth/authorize?${params.toString()}`, instance, cid, browserBinding };
 }
 
 type Account = { id: string; username: string; displayName: string; avatar: string | null; url: string };
@@ -400,11 +404,16 @@ async function mintNeonSession(instance: string, account: Account) {
 export async function completeMastodonCallback(input: {
   code: string;
   state: string;
+  browserBinding: string;
   cid?: string;
 }) {
   const startedAt = Date.now();
   setMastodonCorrelationId(normalizeCorrelationId(input.cid));
   const state = await openState(input.state);
+  const { mastodonBrowserBindingMatches } = await import("./mastodon-browser-binding");
+  if (!mastodonBrowserBindingMatches(state.browserBinding, input.browserBinding)) {
+    throw new MastodonAuthError("state_invalid", "This sign-in request belongs to a different browser. Start again.");
+  }
   // The sealed state carries the id minted in step 1 — prefer it so both legs
   // of the OAuth round-trip appear under one correlation id.
   const cid = setMastodonCorrelationId(

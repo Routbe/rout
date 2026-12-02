@@ -92,7 +92,8 @@ export async function ssoHandles(userId: string): Promise<Record<string, string>
 
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown | null> {
   try {
-    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "rout.be", ...headers }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const { guardedOutboundFetch } = await import("./security/ssrf-guard.server");
+    const res = await guardedOutboundFetch(url, { headers: { accept: "application/json", "user-agent": "rout.be", ...headers } });
     return res.ok ? await res.json() : null;
   } catch {
     return null;

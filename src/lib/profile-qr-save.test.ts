@@ -24,8 +24,8 @@ describe("standalone profile QR save", () => {
       expect(call.values).toContain(JSON.stringify(style));
     }
     expect(state.calls[1]?.query).toContain("revision = revision + 1");
-    // Root and alias drafts both get the QR, and the alias profile shows it too.
-    expect(state.calls[1]?.query).not.toContain("space = 'verified'");
+    // Root drafts require eligibility in SQL; alias drafts and profiles still get the QR.
+    expect(state.calls[1]?.query).toContain("space <> 'verified' or exists");
     expect(state.calls[2]?.query).toContain("alias_profiles");
     expect(state.calls[1]?.query).toContain("published_revision = case when published_revision = revision");
   });

@@ -3,6 +3,7 @@ import { notifyRootProfilePublished } from "@/lib/indexnow/indexnow.server";
 import type { AliasProfileInput } from "@/lib/alias-profile.server";
 import type { StudioProfileInput } from "@/lib/studio-profile.server";
 import type { ProfileQrStyle } from "@/lib/profile-qr";
+import { verifiedTabUnlocked } from "@/lib/studio-access";
 
 export type ProfileSpace = "verified" | "alias";
 export type ProfileDraftPayload = StudioProfileInput | AliasProfileInput;
@@ -27,6 +28,21 @@ export type DraftMeta = {
 };
 
 type Row = Record<string, unknown>;
+
+/** The server applies the same eligibility rule as the verified Studio tab. */
+async function assertProfileSpaceWritable(userId: string, space: ProfileSpace): Promise<void> {
+  if (space === "alias") return;
+  const rows = (await sql`
+    select verified, status, is_paid from public.profiles where id = ${userId} limit 1
+  `) as Row[];
+  const row = rows[0];
+  const allowed = verifiedTabUnlocked({
+    verified: row?.["verified"] === true,
+    status: typeof row?.["status"] === "string" ? row["status"] : null,
+    isPaid: row?.["is_paid"] === true,
+  });
+  if (!allowed) throw new Error("verified_profile_required");
+}
 
 function rowMeta(row: Row): DraftMeta {
   const draftRevision = Number(row["revision"] ?? 0);
@@ -90,7 +106,10 @@ export async function savePublishedProfileQr(userId: string, style: ProfileQrSty
           revision = revision + 1,
           published_revision = case when published_revision = revision then revision + 1 else published_revision end,
           updated_at = now()
-      where user_id = ${userId}`,
+      where user_id = ${userId} and (space <> 'verified' or exists (
+        select 1 from public.profiles p
+         where p.id = ${userId} and p.verified and (p.status = 'active' or p.is_paid)
+      ))`,
     // Alias profiles (/u/handle) keep their own display_prefs; the profile QR applies to both.
     sql`update public.alias_profiles
       set display_prefs = jsonb_set(coalesce(display_prefs, '{}'::jsonb), '{qrSettings}', ${encoded}::jsonb, true),
@@ -106,6 +125,7 @@ export async function saveProfileDraft(
   payload: ProfileDraftPayload,
   expectedRevision: number,
 ): Promise<DraftMeta> {
+  await assertProfileSpaceWritable(userId, space);
   try {
     const rows = (await sql.query(
       `select * from public.save_profile_draft($1::uuid, $2::text, $3::jsonb, $4::bigint)`,
@@ -131,6 +151,7 @@ export async function patchProfileDraft(
   space: ProfileSpace,
   patch: { fields?: Record<string, unknown>; prefs?: Record<string, unknown>; dropPrefs?: string[] },
 ): Promise<DraftMeta> {
+  await assertProfileSpaceWritable(userId, space);
   const rows = (await sql.query(
     `select * from public.patch_profile_draft($1::uuid, $2::text, $3::jsonb, $4::jsonb, array(select jsonb_array_elements_text($5::jsonb)))`,
     [userId, space, JSON.stringify(patch.fields ?? {}), JSON.stringify(patch.prefs ?? {}), JSON.stringify(patch.dropPrefs ?? [])],
@@ -145,6 +166,7 @@ export async function publishProfileDraft(
   space: ProfileSpace,
   expectedRevision: number,
 ): Promise<DraftMeta> {
+  await assertProfileSpaceWritable(userId, space);
   try {
     const rows = (await sql.query(
       `select * from public.publish_profile_draft($1::uuid, $2::text, $3::bigint)`,

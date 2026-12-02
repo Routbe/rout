@@ -25,13 +25,18 @@ export function robotsTagFor(pathname: string, status: number): string | null {
 const DEV_PREFIXES = ["/@vite", "/@fs", "/@id", "/@react-refresh", "/@oj-start", "/@tanstack-start", "/node_modules/", "/src/"];
 
 function requestHost(request: Request, url: URL): string {
-  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  return (forwarded || url.host).toLowerCase();
+  const direct = url.host.toLowerCase();
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim().toLowerCase();
+  // Forwarded host is proxy metadata, not a destination chosen by the caller.
+  // Only the canonical production aliases may differ from the URL host.
+  const allowed = forwarded === direct || forwarded === CANONICAL_HOST || forwarded === `www.${CANONICAL_HOST}`;
+  return forwarded && allowed ? forwarded : direct;
 }
 
 function requestProto(request: Request, url: URL): string {
+  const direct = url.protocol.replace(/:$/, "");
   const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-  return forwarded || url.protocol.replace(/:$/, "");
+  return forwarded === "http" || forwarded === "https" ? forwarded : direct;
 }
 
 /** Paths whose query is never rewritten (protocol endpoints, signed links, tap URLs). */

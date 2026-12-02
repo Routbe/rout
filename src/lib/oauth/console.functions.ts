@@ -431,7 +431,7 @@ export const describeAuthorizeRequest = createServerFn({ method: "POST" })
     }
     const { client, scopes, stepUp } = checked;
     const { hasConsent, userMayUseClient, isVerifiedApp } = await import("./provider.server");
-    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email }))) {
+    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       const error = "Deze app is nog in testfase. Enkel uitgenodigde testgebruikers kunnen inloggen.";
       return { ok: false, error, redirectTo: errorRedirect(data.redirectUri, data.state, "access_denied", error) };
     }
@@ -535,7 +535,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
         }),
       };
     }
-    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email }))) {
+    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       return {
         redirectTo: redirectWith(data.redirectUri, data.state, {
           error: "access_denied",
@@ -629,7 +629,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       if (!matches) return fail("login_required", "De actieve sessie hoort bij een ander account.");
     }
     const { hasConsent, userMayUseClient, issueAuthorizationCode } = await import("./provider.server");
-    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email }))) {
+    if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       return fail("access_denied", "Deze app is in testfase en dit account is geen testgebruiker.");
     }
     if (stepUp) return fail("interaction_required", "Deze aanvraag vereist een extra verificatiestap.");

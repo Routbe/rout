@@ -52,14 +52,13 @@ export const getSocialFeed = createServerFn({ method: "GET" })
         if (published.platform !== "mastodon" || published.handle.toLowerCase() !== data.handle.toLowerCase()) return { posts: [] };
         const parts = splitMastodonHandle(published.handle);
         if (!parts) return { posts: [] };
-        const { isPublicHost } = await import("./open-web-rules");
-        if (!isPublicHost(parts.instance)) return { posts: [] };
+        const { guardedOutboundFetch } = await import("./security/ssrf-guard.server");
         const base = `https://${parts.instance}/api/v1`;
-        const look = await fetch(`${base}/accounts/lookup?acct=${encodeURIComponent(parts.user)}`, { signal: AbortSignal.timeout(6000), redirect: "error" });
+        const look = await guardedOutboundFetch(`${base}/accounts/lookup?acct=${encodeURIComponent(parts.user)}`);
         if (!look.ok) return { posts: [] };
         const acct = (await look.json()) as { id?: string };
         if (!acct.id || !/^\w+$/.test(acct.id)) return { posts: [] };
-        const res = await fetch(`${base}/accounts/${acct.id}/statuses?limit=${data.count}&exclude_replies=true&exclude_reblogs=true`, { signal: AbortSignal.timeout(6000), redirect: "error" });
+        const res = await guardedOutboundFetch(`${base}/accounts/${acct.id}/statuses?limit=${data.count}&exclude_replies=true&exclude_reblogs=true`);
         if (!res.ok) return { posts: [] };
         const list = (await res.json()) as { id: string; content?: string; url?: string; created_at?: string; sensitive?: boolean; media_attachments?: { type?: string; preview_url?: string }[] }[];
         posts = list.map((s) => ({

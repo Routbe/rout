@@ -45,9 +45,23 @@ function deviceFrom(userAgent: string): string {
   return "desktop";
 }
 
+/** Public analytics count at most one event per visitor, target and UTC day. */
+export const ANALYTICS_DEDUPE_WINDOW_SEC = 86_400;
+
 /** Kortstondige de-duplicatie: één bezoek per bezoeker/handle per 30 minuten. */
 const DEDUPE_MS = 30 * 60 * 1000;
 const recent = new Map<string, number>();
+
+async function analyticsEventAllowed(kind: "visit" | "click", visitorHash: string, target: string): Promise<boolean> {
+  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const result = await hitRateLimit(
+    `profile-${kind}`,
+    `${visitorHash}:${target}`,
+    { limit: 1, windowSec: ANALYTICS_DEDUPE_WINDOW_SEC },
+    { failClosed: true },
+  );
+  return result.ok;
+}
 
 export async function recordVisit(input: RecordVisitInput): Promise<{ recorded: boolean }> {
   const handle = input.handle.trim().replace(/^@/, "").toLowerCase();
@@ -65,6 +79,7 @@ export async function recordVisit(input: RecordVisitInput): Promise<{ recorded: 
     return { recorded: false };
   }
   const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  if (!(await analyticsEventAllowed("visit", visitorHash, `${handle}:${input.space}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${input.space}`;
   const now = Date.now();
   const seen = recent.get(key);
@@ -278,6 +293,7 @@ export async function recordLinkClick(input: {
     return { recorded: false };
   }
   const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  if (!(await analyticsEventAllowed("click", visitorHash, `${handle}:${blockId}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${blockId}`;
   const now = Date.now();
   const seen = recentClicks.get(key);
