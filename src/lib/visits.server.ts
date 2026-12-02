@@ -274,6 +274,36 @@ export async function readVisitStats(
 const recentClicks = new Map<string, number>();
 const CLICK_DEDUPE_MS = 10_000;
 
+/** Only blocks in the currently public profile may accumulate click statistics. */
+async function publishedLinkBlockExists(handle: string, space: VisitSpace, blockId: string): Promise<boolean> {
+  const rows = (space === "root"
+    ? await sql`
+      select p.blocks from public.profiles p
+       where lower(p.username) = ${handle}
+         and coalesce(p.verified, false) = true
+         and coalesce(p.is_banned, false) = false
+         and coalesce(p.is_suspended, false) = false
+         and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
+         and coalesce((p.display_prefs->>'publicProfile')::boolean, true)
+       limit 1
+    `
+    : await sql`
+      select a.blocks from public.alias_profiles a
+      join public.profiles p on p.id = a.user_id
+       where lower(a.handle) = ${handle} and a.enabled = true
+         and coalesce(p.is_banned, false) = false
+         and coalesce(p.is_suspended, false) = false
+         and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
+         and coalesce((a.display_prefs->>'publicProfile')::boolean, true)
+       limit 1
+    `) as Row[];
+  return rows.some((row) => {
+    const blocks = row["blocks"];
+    return Array.isArray(blocks) && blocks.some((block) =>
+      Boolean(block && typeof block === "object" && (block as Row)["id"] === blockId));
+  });
+}
+
 export async function recordLinkClick(input: {
   handle: string;
   blockId: string;
