@@ -118,16 +118,17 @@ function parseCompact(value: string): number | null {
 }
 
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, {
+  const { guardedOutboundFetch } = await import("./security/ssrf-guard.server");
+  const response = await guardedOutboundFetch(url, {
     headers: { "user-agent": UA, accept: "text/html,application/json" },
-    redirect: "follow",
   });
   if (!response.ok) throw new Error(`fetch_failed_${response.status}`);
   return response.text();
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
+  const { guardedOutboundFetch } = await import("./security/ssrf-guard.server");
+  const response = await guardedOutboundFetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
   if (!response.ok) throw new Error(`fetch_failed_${response.status}`);
   return (await response.json()) as T;
 }

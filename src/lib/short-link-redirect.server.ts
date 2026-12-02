@@ -1,5 +1,4 @@
-import { isTrustedLinkOwner } from "@/lib/short-link-trust";
-import { redirectDestination } from "@/lib/security/redirect-target";
+import { publicShortLinkDestination } from "@/lib/security/redirect-target";
 import { safeExternalRedirect } from "@/lib/security/safe-redirect.server";
 /**
  * Edge-side short-link resolution.

@@ -22,3 +22,8 @@ export function redirectDestination(raw: string, trustedOwner = false, ownDomain
   if (trustedOwner || ["rout.be", "rout.dlp.li", ...ownDomains].includes(host)) return target;
   return `/leaving?target=${encodeURIComponent(target)}`;
 }
+
+/** Public short links never bypass the leaving confirmation, whatever the owner status. */
+export function publicShortLinkDestination(raw: string, ownDomains: string[] = []): string | null {
+  return redirectDestination(raw, false, ownDomains);
+}

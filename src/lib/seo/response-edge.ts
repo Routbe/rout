@@ -3,6 +3,7 @@
  * origin normalisation (308), X-Robots-Tag, and the general security headers.
  */
 import { securityHeaders, isSecureDocumentPath } from "@/lib/security-headers";
+import { isApprovedHost } from "@/lib/app-url";
 import { strippedSearch } from "./tracking-params";
 
 export { isTrackingParam } from "./tracking-params";

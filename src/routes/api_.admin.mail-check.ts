@@ -1,13 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+async function adminDenied(): Promise<Response | null> {
+  const { currentUser } = await import("@/lib/auth/session.server");
+  const user = await currentUser().catch(() => null);
+  if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
+  try {
+    const { assertAdminRole } = await import("@/lib/admin.server");
+    await assertAdminRole(user.id);
+    return null;
+  } catch {
+    return Response.json({ error: "forbidden" }, { status: 403, headers: { "cache-control": "no-store" } });
+  }
+}
+
 /**
  * Admin mail diagnostic. GET returns only booleans (no secrets, no addresses).
  * POST sends one test mail to the configured owner addresses only, rate-limited.
+ * Both methods require the same verified admin session.
  */
 export const Route = createFileRoute("/api_/admin/mail-check")({
   server: {
     handlers: {
       GET: async () => {
+        const denied = await adminDenied();
+        if (denied) return denied;
         const { hasDatabase, sql } = await import("@/lib/neon");
         const { isMailConfigured } = await import("@/emails/send.server");
         const { appMode } = await import("@/lib/app-mode");

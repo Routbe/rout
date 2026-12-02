@@ -427,13 +427,14 @@ export const SYSTEM_CLIENT_IDS = new Set(["rout_native_self"]);
 /** Testing-modus: enkel eigenaar en testgebruikers (e-mail of handle) mogen inloggen. */
 export async function userMayUseClient(
   client: OAuthClient,
-  user: { id: string; email: string },
+  user: { id: string; email: string; emailConfirmedAt: string | null },
 ): Promise<boolean> {
   if (client.publishingStatus === "production") return true;
   if (SYSTEM_CLIENT_IDS.has(client.clientId)) return true;
-  // One database decision for the signed-in member (db/0228): platform login,
-  // owner, workspace developer, or listed test user (account e-mail or handle).
-  void user;
+  // A self-chosen address or handle is only an invitation matcher after the
+  // account's mailbox was confirmed. This check uses the bridged session,
+  // before the broader database eligibility decision.
+  if (!user.emailConfirmedAt) return false;
   const rows = (await sql`select public.rout_oauth_user_may_use(${client.clientId}) as ok`) as Row[];
   return rows[0]?.["ok"] === true;
 }
