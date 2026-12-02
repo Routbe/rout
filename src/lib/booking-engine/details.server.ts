@@ -22,7 +22,13 @@ export async function readBookingDetails(id: string, token: string | null, userI
       left join public.workspaces w on w.id=b.workspace_id left join public.profiles p on p.id=b.host_user_id
       where b.id=$1::uuid limit 1`, [id, userId]))) as Record<string, unknown>[];
     const b = rows[0];
-    const host = Boolean(b && (b["workspace_id"] ? b["workspace_admin"] === true || b["host_user_id"] === userId : b["host_user_id"] === userId));
+    const host = b ? canReadBookingAsHost({
+      userId,
+      hostUserId: b["host_user_id"],
+      workspaceId: b["workspace_id"],
+      workspaceAdmin: b["workspace_admin"],
+      workspaceMember: b["workspace_member"],
+    }) : false;
     if (b && host) {
       return { forbidden: false as const, id: b["id"], status: b["status"], start_at: b["start_utc"], end_at: b["end_utc"],
         host_name: b["host_name"] ?? null, ...guestOf(b["guest_name"], b["guest_email"]),
