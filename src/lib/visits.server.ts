@@ -79,6 +79,7 @@ export async function recordVisit(input: RecordVisitInput): Promise<{ recorded: 
     return { recorded: false };
   }
   const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  if (!(await analyticsEventAllowed("visit", visitorHash, `${handle}:${input.space}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${input.space}`;
   const now = Date.now();
   const seen = recent.get(key);
