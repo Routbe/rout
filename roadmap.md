@@ -665,4 +665,5 @@
 - [x] Werkruimte-uploadlinks verlopen na 30 s; gefedereerde fetches gebruiken overal de SSRF-guard
 - [x] Bezoeken en linkklikken: gedeelde fail-closed deduplicatie per bezoeker/doel/dag, zonder IP-opslag
 - [x] Publieke fooi-checkouts: eenmalige ALTCHA plus gedeelde limieten per bezoeker en maker
-- [ ] Volledige suite en bevindingenstatus bijwerken; geen andere bevindingen behandelen
+- [x] Bevindingenstatus: 14 fixes en 12 niet-toepasselijke, reeds afgeschermde productfuncties; geen andere bevindingen behandeld
+- [ ] Volledige schone eindsuite afwachten
