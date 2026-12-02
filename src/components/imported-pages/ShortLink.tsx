@@ -3,6 +3,7 @@ import { useParams, Link } from "@/lib/router-compat";
 import { Loader2 } from "lucide-react";
 import { db } from "@/lib/db/client";
 import { useI18n } from "@/lib/i18n";
+import { publicShortLinkDestination } from "@/lib/security/redirect-target";
 
 type Status = "resolving" | "not_found" | "disabled" | "expired" | "suspended" | "error";
 
