@@ -28,9 +28,11 @@ export function visitHashSalt(env: Record<string, string | undefined> = process.
   return salt.length >= 32 ? salt : null;
 }
 
-async function dailyVisitorHash(salt: string, ip: string, userAgent: string): Promise<string> {
+async function dailyVisitorHash(salt: string, ip: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
-  const data = new TextEncoder().encode(`${salt}:${day}:${ip}:${userAgent}`);
+  // User agents are caller-controlled: including them would let one visitor
+  // mint unlimited buckets merely by changing a header.
+  const data = new TextEncoder().encode(`${salt}:${day}:${ip}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)]
     .slice(0, 16)

@@ -28,7 +28,9 @@ describe("public analytics abuse resistance", () => {
 
   it("allows at most one link click per visitor and block per day", async () => {
     mocks.hitRateLimit.mockResolvedValue({ ok: true });
-    mocks.sql.mockResolvedValue([{ recorded: true }]);
+    mocks.sql
+      .mockResolvedValueOnce([{ blocks: [{ id: "block-1", kind: "link" }] }])
+      .mockResolvedValueOnce([{ recorded: true }]);
     await recordLinkClick({ handle: "anna", blockId: "block-1", space: "root", ip: "203.0.113.1", userAgent: "browser" });
     expect(mocks.hitRateLimit).toHaveBeenCalledWith(
       "profile-click",
