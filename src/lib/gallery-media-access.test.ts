@@ -36,6 +36,9 @@ beforeAll(async () => {
        '{"blocks":[{"kind":"social_grid","value":"{\\"items\\":[{\\"mediaUrl\\":\\"/api/public/gallery-media?path=${owner}%2Fgallery-published.webp\\"}]}"}]}'),
       ('${other}', true, false, false, 'active', '{"publicProfile":false}',
        '[{"mediaUrl":"/api/public/gallery-media?path=${other}%2Fgallery-hidden.webp"}]');
+    insert into public.alias_profiles values
+      ('${other}', true, '{"publicProfile":true}',
+       '[{"mediaUrl":"/api/public/gallery-media?path=${other}%2Fgallery-alias.webp"}]');
   `);
 }, 30000);
 
