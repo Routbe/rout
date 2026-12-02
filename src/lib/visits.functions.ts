@@ -24,7 +24,7 @@ export const recordProfileVisit = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const { recordVisit } = await import("./visits.server");
-      const ip = getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-real-ip") ?? null;
+      const ip = analyticsClientIp(getRequestHeader);
       return await recordVisit({
         handle: data.handle,
         space: data.space === "root" ? "root" : "alias",
@@ -64,7 +64,7 @@ export const recordLinkClickFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const { recordLinkClick } = await import("./visits.server");
-      const ip = getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-real-ip") ?? null;
+      const ip = analyticsClientIp(getRequestHeader);
       return await recordLinkClick({ ...data, ip, userAgent: getRequestHeader("user-agent") ?? null });
     } catch {
       return { recorded: false };

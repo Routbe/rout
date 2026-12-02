@@ -8,6 +8,13 @@ import { ANALYTICS_DEDUPE_WINDOW_SEC, recordLinkClick, recordVisit } from "./vis
 import { analyticsClientIp } from "./visits-request";
 
 describe("public analytics abuse resistance", () => {
+  it("ignores caller-supplied forwarded addresses", () => {
+    const headers = new Headers({ "x-forwarded-for": "203.0.113.99" });
+    expect(analyticsClientIp((name) => headers.get(name))).toBeNull();
+    headers.set("x-real-ip", "203.0.113.10");
+    expect(analyticsClientIp((name) => headers.get(name))).toBe("203.0.113.10");
+  });
+
   beforeEach(() => {
     process.env["CONTACT_HASH_SALT"] = "x".repeat(32);
     mocks.sql.mockReset();
