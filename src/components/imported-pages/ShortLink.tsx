@@ -60,7 +60,13 @@ export function ShortLinkResolver({ slug: raw }: { slug: string }) {
 
       // The visit is counted by the server-side request handler of this
       // route; the browser never records scans for a caller-chosen QR id.
-      window.location.replace(row.target_url);
+      // The fallback follows the same leaving-confirmation rule as the edge.
+      const destination = publicShortLinkDestination(row.target_url);
+      if (!destination) {
+        setStatus("error");
+        return;
+      }
+      window.location.replace(destination);
     })();
 
     return () => {
