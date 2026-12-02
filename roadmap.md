@@ -676,3 +676,11 @@
 - [x] Eerdere fooi- en analytielimieten versterkt: geen X-forwarded-for/User-Agent-omzeiling en geen verzonnen blok-ID's
 - [x] Schone volledige suite: 650 testbestanden en 4.454 tests geslaagd, 10 overgeslagen; typecontrole en build groen
 - [x] Uitsluitend de zeven gekozen bevindingen als opgelost geregistreerd; geen andere bevindingen behandeld
+
+## Fase 5 — zelfstandige hosting (2026-12-02)
+- [ ] Optionele Node-serveruitvoer toevoegen zonder de automatische Vercel- of previewuitrol te wijzigen.
+- [ ] Zelfstandige opruim-CLI met foutstatus en tests.
+- [ ] Gesloten TLS-toelating voor exact geverifieerde werkruimtedomeinen en Caddy-configuratie.
+- [ ] Rootless containeropzet met PostgreSQL en vluchtige Valkey; geen automatische gegevensmigratie.
+- [ ] Voorafcontrole van HTTPS, geheimen, databaseverbinding/rol en gezondheid; documentatie en regressietests.
+- [ ] Volledige testsuite en actuele previewbouw controleren; containerpraktijktest indien Docker beschikbaar is.

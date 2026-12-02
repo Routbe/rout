@@ -1,0 +1,83 @@
+name: rout
+services:
+  app:
+    build: .
+    image: rout-selfhost:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:size=64m,mode=1777]
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?HTTPS origin required}
+      DATABASE_URL: ${DATABASE_URL:?rout_app TLS connection required}
+      CRON_SECRET: ${CRON_SECRET:?required}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
+      ROUT_EVIDENCE_KEK: ${ROUT_EVIDENCE_KEK:?required}
+      ROUT_VAULT_KEK: ${ROUT_VAULT_KEK:?preserve existing vault key}
+      ROUT_SUBJECT_MASTER_KEY: ${ROUT_SUBJECT_MASTER_KEY:?preserve existing subject key}
+    networks: [private, outbound]
+    # No published app port: only Caddy may reach internal handlers.
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["80:8080", "443:8443", "443:8443/udp"]
+    environment:
+      PRIMARY_DOMAIN: ${PRIMARY_DOMAIN:?required}
+      ACME_EMAIL: ${ACME_EMAIL:?required}
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./selfhost-data/caddy:/data
+      - ./selfhost-data/caddy-config:/config
+    tmpfs: [/tmp:size=16m,mode=1777]
+    networks: [private, outbound]
+    depends_on:
+      app: {condition: service_healthy}
+
+  postgres:
+    # Optional: existing Neon remains unchanged until an explicitly reviewed restore.
+    profiles: [local-db]
+    image: postgres:18.1-alpine
+    user: "70:70"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_owner_password]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/run/tls/server.crt, -c, ssl_key_file=/run/tls/server.key, -c, ssl_min_protocol_version=TLSv1.3]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./secrets/postgres-tls:/run/tls:ro
+    tmpfs: [/var/run/postgresql:uid=70,gid=70,mode=0770, /tmp:size=32m,mode=1777]
+    networks: [private]
+
+  valkey:
+    image: valkey/valkey:8.1.4-alpine
+    user: "999:999"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [valkey-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    tmpfs: [/data:size=144m,uid=999,gid=999,mode=0700, /tmp:size=8m,mode=1777]
+    networks: [private]
+    # Not used for authoritative security counters; those remain in PostgreSQL.
+
+networks:
+  private: {internal: true}
+  outbound: {}
+volumes:
+  postgres-data: {}
+secrets:
+  postgres_owner_password:
+    file: ./secrets/postgres_owner_password

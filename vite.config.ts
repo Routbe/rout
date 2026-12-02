@@ -63,6 +63,10 @@ const docsCatalogPlugin: Plugin = {
 };
 
 export default defineConfig({
+  // Opt-in only: normal Vercel auto-detection and the managed preview stay untouched.
+  ...(process.env["ROUT_SELFHOST_BUILD"] === "true"
+    ? { nitro: { preset: "node-server", output: { dir: "dist" } } }
+    : {}),
   tanstackStart: {
     importProtection: {
       behavior: "error",

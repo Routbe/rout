@@ -54,6 +54,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Caddy's private ask endpoint must not cross page-origin redirects or site auth.
+      // Disabled unless the self-host operator explicitly enables it; never returns rows.
+      if (new URL(request.url).pathname === "/api/internal/tls-allow") {
+        if (request.method !== "GET") return new Response(null, { status: 405 });
+        const { handleTlsAllow } = await import("./lib/tls-allow.server");
+        return handleTlsAllow(request);
+      }
       // One origin, no trailing slashes: a permanent 308 before any rendering (SEO S2).
       const target = originRedirect(request);
       if (target) {
