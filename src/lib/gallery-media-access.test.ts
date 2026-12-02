@@ -61,6 +61,11 @@ describe("gallery media publication boundary", () => {
     expect(await readable(hiddenPath, null)).toHaveLength(0);
   });
 
+  it("keeps exact media on an enabled public alias available without opening other photos", async () => {
+    expect(await readable(aliasPath, null)).toHaveLength(1);
+    expect(await readable(hiddenPath, null)).toHaveLength(0);
+  });
+
   it("keeps private media available to its owner only", async () => {
     expect(await readable(privatePath, owner)).toHaveLength(1);
     expect(await readable(privatePath, other)).toHaveLength(0);
