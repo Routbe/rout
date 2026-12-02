@@ -33,7 +33,7 @@ export function galleryMediaReferenced(blocks: unknown, path: string): boolean {
  * Drafts, removed blocks and private profiles never make an object public.
  */
 export const GALLERY_MEDIA_QUERY = `
-  select g.content_type, g.data, p.blocks,
+  select g.content_type, g.data, jsonb_build_array(p.blocks, a.blocks) as blocks,
     coalesce(g.user_id = $2::uuid, false) as owner_read
     from public.gallery_objects g
     left join public.profiles p
@@ -43,8 +43,19 @@ export const GALLERY_MEDIA_QUERY = `
      and coalesce(p.is_suspended, false) = false
      and coalesce(p.status, 'active') not in ('frozen', 'banned', 'suspended')
      and coalesce((p.display_prefs->>'publicProfile')::boolean, true)
+    left join public.alias_profiles a
+      on a.user_id = g.user_id
+     and a.enabled = true
+     and coalesce((a.display_prefs->>'publicProfile')::boolean, true)
+     and exists (
+       select 1 from public.profiles ap
+        where ap.id = a.user_id
+          and coalesce(ap.is_banned, false) = false
+          and coalesce(ap.is_suspended, false) = false
+          and coalesce(ap.status, 'active') not in ('frozen', 'banned', 'suspended')
+     )
    where g.path = $1
-     and (($2::uuid is not null and g.user_id = $2::uuid) or p.id is not null)
+     and (($2::uuid is not null and g.user_id = $2::uuid) or p.id is not null or a.user_id is not null)
    limit 1
 `;
 

@@ -10,6 +10,7 @@ const privatePath = `${owner}/gallery-private.webp`;
 const publishedPath = `${owner}/gallery-published.webp`;
 const removedPath = `${owner}/gallery-removed.webp`;
 const hiddenPath = `${other}/gallery-hidden.webp`;
+const aliasPath = `${other}/gallery-alias.webp`;
 
 async function readable(path: string, userId: string | null) {
   const result = await db.query<{ owner_read: boolean; blocks: unknown }>(GALLERY_MEDIA_QUERY, [path, userId]);
