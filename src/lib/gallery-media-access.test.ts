@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GALLERY_MEDIA_QUERY } from "./gallery-media-access.server";
+import { GALLERY_MEDIA_QUERY, galleryMediaReferenced } from "./gallery-media-access.server";
 
 const db = new PGlite();
 const owner = "11111111-1111-4111-8111-111111111111";

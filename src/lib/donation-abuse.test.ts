@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://rout.be/u/anna/donate") }));
+vi.mock("@/lib/auth/middleware", () => ({ requireAuth: {} }));
 vi.mock("@/lib/altcha.server", () => ({ assertHuman: mocks.assertHuman }));
 vi.mock("@/lib/payment-attempt-limit.server", () => ({ assertPaymentAttemptAllowed: mocks.assertPaymentAttemptAllowed }));
 vi.mock("@/lib/verification.server", () => ({ trustedCheckoutOrigin: () => "https://rout.be" }));

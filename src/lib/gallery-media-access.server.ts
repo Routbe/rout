@@ -1,10 +1,31 @@
 import { sql, withDbContext } from "@/lib/neon";
+import { localGridMediaPath } from "@/lib/omni-media";
 
 export type GalleryMediaObject = {
   content_type: string;
   data: string;
   owner_read: boolean;
 };
+
+type GalleryMediaCandidate = GalleryMediaObject & { blocks: unknown };
+
+/** Finds exact gallery URLs in block JSON, including JSON encoded in block values. */
+export function galleryMediaReferenced(blocks: unknown, path: string): boolean {
+  let budget = 5000;
+  const visit = (value: unknown, depth: number): boolean => {
+    if (depth > 20 || budget-- <= 0) return false;
+    if (typeof value === "string") {
+      if (localGridMediaPath(value) === path) return true;
+      const trimmed = value.trim();
+      if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
+      try { return visit(JSON.parse(trimmed), depth + 1); } catch { return false; }
+    }
+    if (Array.isArray(value)) return value.some((item) => visit(item, depth + 1));
+    if (value && typeof value === "object") return Object.values(value).some((item) => visit(item, depth + 1));
+    return false;
+  };
+  return visit(blocks, 0);
+}
 
 /**
  * Bytes leave the private store only for their owner or while the exact media
