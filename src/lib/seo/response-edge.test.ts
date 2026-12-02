@@ -15,6 +15,14 @@ describe("response edge", () => {
     expect(originRedirect(req("https://rout.be/api/x/"))).toBeNull();
     expect(originRedirect(req("https://rout.be/pricing"))).toBeNull();
   });
+  it("ignores an untrusted forwarded host during normalization", () => {
+    expect(originRedirect(req("https://rout.be/pricing/?utm_source=x", { "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" })))
+      .toBe("https://rout.be/pricing");
+  });
+  it("accepts only http or https forwarded protocols", () => {
+    expect(originRedirect(req("https://rout.be/pricing/", { "x-forwarded-proto": "javascript" })))
+      .toBe("https://rout.be/pricing");
+  });
   it("noindex for private prefixes and 404", () => {
     expect(robotsTagFor("/u/abc", 200)).toBe("noindex, nofollow");
     expect(robotsTagFor("/admin", 200)).toBe("noindex, nofollow");

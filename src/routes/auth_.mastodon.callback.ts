@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { clearLinkIntent, maybeLinkToCurrentUser } from "@/lib/link-intent";
+import {
+  clearMastodonBrowserBindingCookie,
+  mastodonBrowserBindingFromRequest,
+} from "@/lib/mastodon-browser-binding";
 
 /**
  * Stap 2 van de Mastodon-login. De instance stuurt het lid hier terug met een

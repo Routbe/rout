@@ -269,6 +269,7 @@ export async function buildMastodonAuthorizeUrl(input: {
   }
   const redirectUri = `${input.origin.replace(/\/$/, "")}/auth/mastodon/callback`;
   const { clientId, clientSecret } = await registerApp(instance, redirectUri);
+  const browserBinding = crypto.randomUUID();
   const state = await sealState({
     instance,
     clientId,
@@ -277,6 +278,7 @@ export async function buildMastodonAuthorizeUrl(input: {
     next: safePath(input.next),
     exp: Date.now() + STATE_TTL_MS,
     cid,
+    browserBinding,
   });
   const params = new URLSearchParams({
     client_id: clientId,

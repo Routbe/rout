@@ -148,8 +148,8 @@ function logScan(id: string, request: Request): void {
     );
 }
 
-export function shortLinkDestination(target: string, trustedOwner: boolean): string {
-  return redirectDestination(target, trustedOwner) ?? "/";
+export function shortLinkDestination(target: string, _trustedOwner: boolean): string {
+  return publicShortLinkDestination(target) ?? "/";
 }
 
 /** Sober, multilingual "this link is paused" page (HTTP 200, never cached). */
