@@ -655,3 +655,12 @@
 - [x] IndexNow: 165 sitemap-adressen van rout.be aangemeld (HTTP 200, 2026-11-27)
 - [ ] /w/<slug>/ask afwerken: nl/en/fr/de, vormgeving als de steunpagina, link op /w/<slug> wanneer vragen aan staan, canonical, tests
 - [ ] Daarna: openstaande punten zonder externe blokkade één voor één (verouderde roadmap-regels eerst nakijken en afvinken)
+
+## Geselecteerde securityfixes (2026-12-02)
+- [ ] Alleen beheerders krijgen mail-/databasediagnostiek; onbevoegden krijgen 401/403
+- [ ] Doorverwijzingen negeren onbetrouwbare forwarded host/protocol headers
+- [ ] Alle externe korte links tonen de vertrekbevestiging; identiteitsniveaus sturen geen redirect meer
+- [ ] Mastodon-callback is via een HttpOnly-browsercookie aan de eigen auth-aanvraag gebonden
+- [ ] Alleen bevoegde leden schrijven/publiceren geverifieerde profielconcepten; testapps eisen bevestigd e-mailadres
+- [ ] Werkruimte-uploadmachtigingen krijgen een kort venster; gefedereerde fetches gebruiken overal de SSRF-guard
+- [ ] Gerichte regressietests, typecontrole en bevindingenstatus bijwerken; geen andere bevindingen behandelen
