@@ -80,7 +80,7 @@ export async function recordVisit(input: RecordVisitInput): Promise<{ recorded: 
     console.warn("[visits] CONTACT_HASH_SALT missing or shorter than 32 characters; visit not recorded.");
     return { recorded: false };
   }
-  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "");
   if (!(await analyticsEventAllowed("visit", visitorHash, `${handle}:${input.space}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${input.space}`;
   const now = Date.now();
@@ -294,7 +294,7 @@ export async function recordLinkClick(input: {
     console.warn("[visits] CONTACT_HASH_SALT missing or shorter than 32 characters; click not recorded.");
     return { recorded: false };
   }
-  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "", userAgent);
+  const visitorHash = await dailyVisitorHash(salt, input.ip ?? "");
   if (!(await analyticsEventAllowed("click", visitorHash, `${handle}:${blockId}`))) return { recorded: false };
   const key = `${visitorHash}:${handle}:${blockId}`;
   const now = Date.now();
