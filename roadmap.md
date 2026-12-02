@@ -666,4 +666,4 @@
 - [x] Bezoeken en linkklikken: gedeelde fail-closed deduplicatie per bezoeker/doel/dag, zonder IP-opslag
 - [x] Publieke fooi-checkouts: eenmalige ALTCHA plus gedeelde limieten per bezoeker en maker
 - [x] Bevindingenstatus: 14 fixes en 12 niet-toepasselijke, reeds afgeschermde productfuncties; geen andere bevindingen behandeld
-- [ ] Volledige schone eindsuite afwachten
+- [x] Volledige schone eindsuite: 646 testbestanden geslaagd, 4.437 tests geslaagd, 10 tests overgeslagen (2026-12-02)
