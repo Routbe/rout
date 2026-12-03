@@ -678,9 +678,9 @@
 - [x] Uitsluitend de zeven gekozen bevindingen als opgelost geregistreerd; geen andere bevindingen behandeld
 
 ## Fase 5 — zelfstandige hosting (2026-12-02)
-- [ ] Optionele Node-serveruitvoer toevoegen zonder de automatische Vercel- of previewuitrol te wijzigen.
-- [ ] Zelfstandige opruim-CLI met foutstatus en tests.
-- [ ] Gesloten TLS-toelating voor exact geverifieerde werkruimtedomeinen en Caddy-configuratie.
-- [ ] Rootless containeropzet met PostgreSQL en vluchtige Valkey; geen automatische gegevensmigratie.
-- [ ] Voorafcontrole van HTTPS, geheimen, databaseverbinding/rol en gezondheid; documentatie en regressietests.
+- [x] Optionele Node-serveruitvoer geconfigureerd zonder de automatische Vercel- of previewuitrol te wijzigen; containeruitvoer nog te verifiëren.
+- [x] Zelfstandige opruim-CLI met foutstatus en tests.
+- [x] Gesloten TLS-toelating voor exact geverifieerde werkruimtedomeinen; Caddy-configuratie toegevoegd, certificaatuitgifte nog te verifiëren.
+- [x] Niet-root containeropzet met PostgreSQL en vluchtige Valkey toegevoegd; geen automatische gegevensmigratie; praktijkacceptatie nog open.
+- [x] Voorafcontrole van HTTPS, geheimen, databaseverbinding/rol en gezondheid; documentatie en regressietests; ook kluis- en subject-sleutels verplicht vóór opstart.
 - [ ] Volledige testsuite en actuele previewbouw controleren; containerpraktijktest indien Docker beschikbaar is.
