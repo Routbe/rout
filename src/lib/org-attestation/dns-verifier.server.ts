@@ -26,7 +26,9 @@ export async function checkDnsTxt(domain: string, workspaceId: string, nonce: st
       const url = `${base}?name=${encodeURIComponent(txtRecordName(domain))}&type=TXT&do=1`;
       const res = await fetchImpl(url, { headers: { accept: "application/dns-json" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!res.ok) { lastError = `doh_http_${res.status}`; continue; }
-      return interpretDoh((await res.json()) as DohResponse, want);
+      const proof = interpretDoh((await res.json()) as DohResponse, want);
+      if (proof.status !== "error") return proof;
+      lastError = proof.reason;
     } catch (e) {
       lastError = e instanceof Error ? e.name : "doh_failed";
     }
