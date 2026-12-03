@@ -16,6 +16,8 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
   }
   // Match evidence-vault's contract: do not force rotation of an existing key.
   if (!/^[A-Za-z0-9]{40,512}$/.test(env["ROUT_EVIDENCE_KEK"] ?? "")) issues.push("ROUT_EVIDENCE_KEK_invalid");
+  if (!env["ROUT_VAULT_KEK"]?.trim()) issues.push("ROUT_VAULT_KEK_invalid");
+  if ((env["ROUT_SUBJECT_MASTER_KEY"]?.length ?? 0) < 32) issues.push("ROUT_SUBJECT_MASTER_KEY_invalid");
   if (env["CRON_SECRET"] && env["CRON_SECRET"] === env["BETTER_AUTH_SECRET"]) issues.push("secrets_not_independent");
   try {
     const origin = new URL(env["PUBLIC_ORIGIN"] ?? "");
@@ -26,4 +28,11 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
     if (!["postgres:", "postgresql:"].includes(db.protocol) || decodeURIComponent(db.username) !== "rout_app") issues.push("DATABASE_URL_role_invalid");
   } catch { issues.push("DATABASE_URL_invalid"); }
   return issues;
+}
+
+/** Only the expected operational release can pass the public health pre-flight. */
+export function selfhostHealthValid(status: number, body: unknown, schema: string): boolean {
+  if (status !== 200 || !body || typeof body !== "object") return false;
+  return "status" in body && body.status === "operational" &&
+    "schema" in body && body.schema === schema;
 }

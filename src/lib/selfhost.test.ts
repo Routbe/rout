@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { tlsDomain, selfhostConfigIssues } from "./selfhost-policy";
+import { tlsDomain, selfhostConfigIssues, selfhostHealthValid } from "./selfhost-policy";
 import { tlsAllowResponse } from "./tls-allow.server";
 import { safeRuntimeRole } from "../../scripts/verify-selfhost";
 import { runNightly } from "../../scripts/cleanup-nightly";
@@ -9,6 +9,7 @@ const request = (domain: string) => new Request(`http://app:3000/api/internal/tl
 const valid = {
   PUBLIC_ORIGIN: "https://rout.be", DATABASE_URL: "postgres://rout_app:example@database/rout",
   CRON_SECRET: "c".repeat(48), BETTER_AUTH_SECRET: "b".repeat(48), ROUT_EVIDENCE_KEK: "a".repeat(64),
+  ROUT_VAULT_KEK: "v".repeat(48), ROUT_SUBJECT_MASTER_KEY: "s".repeat(48),
 };
 
 describe("self-host certificate authorization", () => {
@@ -44,7 +45,7 @@ describe("self-host certificate authorization", () => {
 
 describe("self-host startup checks", () => {
   it("accepts independent secrets, HTTPS and a rout_app login", () => expect(selfhostConfigIssues(valid)).toEqual([]));
-  it.each(["CRON_SECRET", "BETTER_AUTH_SECRET", "ROUT_EVIDENCE_KEK"])("refuses missing %s", (key) => {
+  it.each(["CRON_SECRET", "BETTER_AUTH_SECRET", "ROUT_EVIDENCE_KEK", "ROUT_VAULT_KEK", "ROUT_SUBJECT_MASTER_KEY"])("refuses missing %s", (key) => {
     expect(selfhostConfigIssues({ ...valid, [key]: "" })).toContain(`${key}_invalid`);
   });
   it("keeps existing valid evidence key formats", () => expect(selfhostConfigIssues({ ...valid, ROUT_EVIDENCE_KEK: "Z".repeat(48) })).toEqual([]));
@@ -56,6 +57,15 @@ describe("self-host startup checks", () => {
   it.each(["superuser", "bypass", "owns_tables", "owner_membership"])("refuses live %s privilege", (key) => expect(safeRuntimeRole({ ...safe, [key]: true })).toBe(false));
   it("refuses a switched-down owner session", () => expect(safeRuntimeRole({ ...safe, login: "neondb_owner" })).toBe(false));
   it("refuses a non-TLS database session", () => expect(safeRuntimeRole({ ...safe, tls: false })).toBe(false));
+  it("refuses a too-short subject key before connecting", () => expect(selfhostConfigIssues({ ...valid, ROUT_SUBJECT_MASTER_KEY: "s".repeat(31) })).toContain("ROUT_SUBJECT_MASTER_KEY_invalid"));
+  it("accepts only the expected operational health release", () => {
+    expect(selfhostHealthValid(200, { status: "operational", schema: "0304" }, "0304")).toBe(true);
+    expect(selfhostHealthValid(200, { status: "operational", schema: "0303" }, "0304")).toBe(false);
+    expect(selfhostHealthValid(200, { status: "degraded", schema: "0304" }, "0304")).toBe(false);
+    expect(selfhostHealthValid(500, { status: "operational", schema: "0304" }, "0304")).toBe(false);
+    expect(selfhostHealthValid(302, { status: "operational", schema: "0304" }, "0304")).toBe(false);
+    expect(selfhostHealthValid(200, null, "0304")).toBe(false);
+  });
 });
 
 describe("independent nightly scheduler CLI", () => {

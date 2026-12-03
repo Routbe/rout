@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { selfhostConfigIssues } from "../src/lib/selfhost-policy";
+import { selfhostConfigIssues, selfhostHealthValid } from "../src/lib/selfhost-policy";
 import { CODE_SCHEMA_LEVEL } from "../src/lib/schema-version";
 
 export type RoleFacts = {
@@ -40,8 +40,8 @@ export async function verifySelfhost(env: Record<string, string | undefined>, co
       const response = await fetch(new URL("/api/public/health", env["PUBLIC_ORIGIN"]), {
         redirect: "manual", signal: AbortSignal.timeout(15_000), cache: "no-store",
       });
-      const body = await response.json() as { status?: unknown; schema?: unknown };
-      if (response.status !== 200 || body.status !== "operational" || body.schema !== CODE_SCHEMA_LEVEL) issues.push("health_failed");
+      const body: unknown = await response.json();
+      if (!selfhostHealthValid(response.status, body, CODE_SCHEMA_LEVEL)) issues.push("health_failed");
     } catch { issues.push("https_health_failed"); }
   }
   return issues;
