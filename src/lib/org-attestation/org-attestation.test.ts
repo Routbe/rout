@@ -22,11 +22,11 @@ describe("layer 1 proofs", () => {
   it("accepts a DNS answer only when DNSSEC-validated (AD flag)", () => {
     const answer = { Status: 0, Answer: [{ type: 16, data: `"${WS}:${NONCE}"` }] };
     expect(interpretDoh({ ...answer, AD: true }, expectedProof(WS, NONCE)).status).toBe("present");
-    expect(interpretDoh({ ...answer, AD: false }, expectedProof(WS, NONCE))).toEqual({ status: "absent", reason: "dnssec_required" });
+    expect(interpretDoh({ ...answer, AD: false }, expectedProof(WS, NONCE))).toEqual({ status: "error", reason: "dnssec_required" });
   });
   it("never reports a resolver failure as an absent record", () => {
     expect(interpretDoh({ Status: 2 }, "x").status).toBe("error");
-    expect(interpretDoh({ Status: 3 }, "x").status).toBe("absent");
+    expect(interpretDoh({ Status: 3, AD: true }, "x").status).toBe("absent");
   });
   it("reads the well-known proof", () => {
     expect(interpretWellKnown(JSON.stringify({ rout: `${WS}:${NONCE}` }), expectedProof(WS, NONCE)).status).toBe("present");

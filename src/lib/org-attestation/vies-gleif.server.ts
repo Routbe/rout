@@ -5,6 +5,7 @@
  */
 import { evidenceDigest, normalizeLei, normalizeVat, organisationNullifier } from "./proofs";
 import type { RegisterKind } from "./proofs";
+import { z } from "zod";
 
 export type RegisterResult =
   | { ok: true; kind: RegisterKind; country: string; name: string | null; nullifier: Uint8Array; evidence: Uint8Array }
@@ -12,21 +13,29 @@ export type RegisterResult =
 
 type Fetch = typeof fetch;
 const TIMEOUT_MS = 10000;
+const viesResponse = z.object({
+  isValid: z.boolean().optional(), valid: z.boolean().optional(),
+  name: z.string().nullable().optional(), requestDate: z.string().optional(), userError: z.string().optional(),
+}).refine((b) => b.isValid !== undefined || b.valid !== undefined)
+  .refine((b) => b.isValid === undefined || b.valid === undefined || b.isValid === b.valid);
 
 export async function checkVat(raw: string, pepper: string, fetchImpl: Fetch = fetch): Promise<RegisterResult> {
   const vat = normalizeVat(raw);
   if (!vat) return { ok: false, reason: "invalid_number" };
-  let body: { isValid?: boolean; valid?: boolean; name?: string; requestDate?: string; userError?: string };
+  let body: z.infer<typeof viesResponse>;
   try {
     const res = await fetchImpl(`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/${vat.country}/vat/${vat.number}`, {
       headers: { accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) return { ok: false, reason: "register_unavailable" };
-    body = await res.json();
+    const parsed = viesResponse.safeParse(await res.json());
+    if (!parsed.success) return { ok: false, reason: "register_unavailable" };
+    body = parsed.data;
   } catch {
     return { ok: false, reason: "register_unavailable" };
   }
   if (body.userError && body.userError !== "VALID" && body.userError !== "INVALID") return { ok: false, reason: "register_unavailable" };
+  if ((body.userError === "INVALID" && (body.isValid ?? body.valid) === true) || (body.userError === "VALID" && (body.isValid ?? body.valid) === false)) return { ok: false, reason: "register_unavailable" };
   if (!(body.isValid ?? body.valid)) return { ok: false, reason: "not_found" };
   const name = cleanName(body.name);
   const id = `${vat.country}${vat.number}`;
