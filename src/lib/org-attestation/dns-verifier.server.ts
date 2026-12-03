@@ -36,11 +36,14 @@ export async function checkDnsTxt(domain: string, workspaceId: string, nonce: st
 
 /** Exported for tests. NXDOMAIN (3) is a definite absence; SERVFAIL etc. are lookup errors. */
 export function interpretDoh(body: DohResponse, want: string): ProofResult {
-  if (body.Status === 3) return { status: "absent", reason: "nxdomain" };
+  if (!body || typeof body !== "object" || !Number.isInteger(body.Status)) return { status: "error", reason: "invalid_dns_response" };
+  if (body.Status === 3) return body.AD === true ? { status: "absent", reason: "nxdomain" } : { status: "error", reason: "dnssec_required" };
   if (body.Status !== 0) return { status: "error", reason: `dns_status_${body.Status}` };
+  // Unauthenticated negative answers must not revoke a previously valid seal either.
+  if (body.AD !== true) return { status: "error", reason: "dnssec_required" };
+  if (body.Answer !== undefined && (!Array.isArray(body.Answer) || body.Answer.some((a) => !a || typeof a.type !== "number" || typeof a.data !== "string"))) return { status: "error", reason: "invalid_dns_response" };
   const values = (body.Answer ?? []).filter((a) => a.type === 16).map((a) => unquoteTxt(a.data).trim().toLowerCase());
   if (!values.includes(want)) return { status: "absent", reason: values.length ? "value_mismatch" : "no_record" };
-  if (body.AD !== true) return { status: "absent", reason: "dnssec_required" };
   return { status: "present" };
 }
 

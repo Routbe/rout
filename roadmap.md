@@ -687,3 +687,10 @@
   - [x] Controle 2026-12-03: 651 testbestanden, 4.499 tests geslaagd, 10 overgeslagen; 54 gerichte hosting-/cron-/auth-guardtests groen; actuele previewbouw groen.
   - [x] HTTP-proef: TLS-toelating uitgeschakeld geeft 403; health geeft 200, operational, 0304; opruiming zonder ingestelde CRON_SECRET geeft 503 en voert niets uit.
   - [ ] Zelfstandige productie-uitvoer, containerstart en echte Caddy-certificaatuitgifte: niet geverifieerd; Docker ontbreekt hier en de doelhost heeft nog geen ingerichte runtimegeheimen.
+
+## Fase 3 — vertrouwenszegels (GO 2026-12-03)
+- [ ] DNSSEC: ook negatieve antwoorden moeten gevalideerd zijn; onbetrouwbare antwoorden mogen bestaande zegels niet laten vervallen.
+- [ ] Registercontrole: ongeldige of tegenstrijdige registerantwoorden fail-closed behandelen; regressietests.
+- [ ] Bestaande REV2-bewijsopslag, beheerrechten en mandaattests opnieuw controleren.
+- [ ] Gerichte en volledige tests uitvoeren; geen productiemigraties of nieuwe gekwalificeerde eIDAS-claims.
+- [ ] Echte ingelogde aanvraag/goedkeuring: vereist ingerichte bewijs-, identiteits- en ondertekengeheimen en bevoegde testaccounts.
