@@ -6,6 +6,11 @@ const NONCE = "0123456789abcdef0123456789abcdef";
 const allowed = async (url: string) => new URL(url);
 
 describe("well-known proof outbound boundary", () => {
+  it.each(["localhost", "metadata.internal", "example.be@127.0.0.1"])("the real guard refuses %s before fetching", async (domain) => {
+    const send = vi.fn<typeof fetch>();
+    expect((await checkWellKnown(domain, WS, NONCE, send)).status).toBe("error");
+    expect(send).not.toHaveBeenCalled();
+  });
   it("refuses a restricted destination before fetching and keeps existing seals unchanged", async () => {
     const send = vi.fn<typeof fetch>();
     const deny = vi.fn(async () => { throw new Error("restricted_destination"); });
