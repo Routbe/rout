@@ -21,7 +21,7 @@ describe("trust orchestration boundaries", () => {
     mocks.query.mockImplementation(async (sql, args) => {
       expect(sql).toContain("rout_trust_evidence_submit");
       expect(bytes.every((b) => b === 0)).toBe(true);
-      const ciphertext = args[8];
+      const ciphertext = args[7];
       expect(ciphertext).toBeInstanceOf(Uint8Array);
       if (!(ciphertext instanceof Uint8Array)) throw new Error("Expected sealed bytes");
       expect(new TextDecoder().decode(ciphertext.subarray(0, 4))).toBe("REV2");
