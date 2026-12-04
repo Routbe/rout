@@ -19,6 +19,23 @@ const viesResponse = z.object({
 }).refine((b) => b.isValid !== undefined || b.valid !== undefined)
   .refine((b) => b.isValid === undefined || b.valid === undefined || b.isValid === b.valid);
 
+// A successful lookup must describe the requested entity, not merely an active entity.
+const gleifResponse = z.object({
+  data: z.object({
+    id: z.string(),
+    type: z.literal("lei-records"),
+    attributes: z.object({
+      lei: z.string(),
+      entity: z.object({
+        legalName: z.object({ name: z.string() }),
+        legalAddress: z.object({ country: z.string().regex(/^[A-Z]{2}$/) }),
+        status: z.string(),
+      }),
+      registration: z.object({ status: z.string(), nextRenewalDate: z.string().optional() }),
+    }),
+  }),
+});
+
 export async function checkVat(raw: string, pepper: string, fetchImpl: Fetch = fetch): Promise<RegisterResult> {
   const vat = normalizeVat(raw);
   if (!vat) return { ok: false, reason: "invalid_number" };
@@ -49,28 +66,30 @@ export async function checkVat(raw: string, pepper: string, fetchImpl: Fetch = f
 export async function checkLei(raw: string, pepper: string, fetchImpl: Fetch = fetch): Promise<RegisterResult> {
   const lei = normalizeLei(raw);
   if (!lei) return { ok: false, reason: "invalid_number" };
-  let body: { data?: { attributes?: { entity?: { legalName?: { name?: string }; legalAddress?: { country?: string }; status?: string }; registration?: { status?: string; nextRenewalDate?: string } } } };
+  let body: z.infer<typeof gleifResponse>;
   try {
     const res = await fetchImpl(`https://api.gleif.org/api/v1/lei-records/${lei}`, {
       headers: { accept: "application/vnd.api+json" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 404) return { ok: false, reason: "not_found" };
     if (!res.ok) return { ok: false, reason: "register_unavailable" };
-    body = await res.json();
+    const parsed = gleifResponse.safeParse(await res.json());
+    if (!parsed.success) return { ok: false, reason: "register_unavailable" };
+    body = parsed.data;
   } catch {
     return { ok: false, reason: "register_unavailable" };
   }
-  const a = body.data?.attributes;
-  const country = a?.entity?.legalAddress?.country?.toUpperCase() ?? "";
-  if (!a || !/^[A-Z]{2}$/.test(country)) return { ok: false, reason: "not_found" };
-  if (a.entity?.status !== "ACTIVE" || !["ISSUED", "PENDING_TRANSFER", "PENDING_ARCHIVAL"].includes(a.registration?.status ?? "")) {
+  const a = body.data.attributes;
+  if (body.data.id !== lei || a.lei !== lei) return { ok: false, reason: "register_unavailable" };
+  const country = a.entity.legalAddress.country;
+  if (a.entity.status !== "ACTIVE" || !["ISSUED", "PENDING_TRANSFER", "PENDING_ARCHIVAL"].includes(a.registration.status)) {
     return { ok: false, reason: "inactive" };
   }
-  const name = cleanName(a.entity?.legalName?.name);
+  const name = cleanName(a.entity.legalName.name);
   return {
     ok: true, kind: "lei_gleif", country, name,
     nullifier: organisationNullifier("lei_gleif", lei, pepper),
-    evidence: evidenceDigest("rout.org.gleif.v1", [lei, a.registration?.status ?? "", name ?? "", a.registration?.nextRenewalDate ?? ""]),
+    evidence: evidenceDigest("rout.org.gleif.v1", [lei, a.registration.status, name ?? "", a.registration.nextRenewalDate ?? ""]),
   };
 }
 

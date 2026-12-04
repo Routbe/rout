@@ -81,7 +81,10 @@ describe("evidence vault", () => {
   });
   it("refuses a tampered ciphertext or a wrong digest", () => {
     const { sealed, sha256 } = sealEvidence(WS, REVIEW, pdf(), KEK);
-    const bad = sealed.slice(); bad[bad.length - 1]! ^= 1;
+    const bad = sealed.slice();
+    const last = bad[bad.length - 1];
+    if (last === undefined) throw new Error("Expected nonempty envelope");
+    bad[bad.length - 1] = last ^ 1;
     expect(() => openEvidence(WS, REVIEW, bad, sha256, KEK)).toThrow(EvidenceVaultError);
     expect(() => openEvidence(WS, REVIEW, sealed, new Uint8Array(32), KEK)).toThrow(EvidenceVaultError);
   });
@@ -97,8 +100,9 @@ describe("evidence vault", () => {
     expect(() => openEvidence(WS, REVIEW, sealed, sha256, { ROUT_EVIDENCE_KEK: next })).toThrow(EvidenceVaultError);
   });
   it("uses a fresh 96-bit nonce per file", () => {
-    const a = sealEvidence(WS, REVIEW, pdf(), KEK).sealed.subarray(4, 16);
-    const b = sealEvidence(WS, REVIEW, pdf(), KEK).sealed.subarray(4, 16);
+    // REV2 starts with magic (4), key id (8), then the wrapping nonce (12).
+    const a = sealEvidence(WS, REVIEW, pdf(), KEK).sealed.subarray(12, 24);
+    const b = sealEvidence(WS, REVIEW, pdf(), KEK).sealed.subarray(12, 24);
     expect(a).toHaveLength(12);
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(false);
   });
