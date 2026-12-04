@@ -689,8 +689,10 @@
   - [ ] Zelfstandige productie-uitvoer, containerstart en echte Caddy-certificaatuitgifte: niet geverifieerd; Docker ontbreekt hier en de doelhost heeft nog geen ingerichte runtimegeheimen.
 
 ## Fase 3 — vertrouwenszegels (GO 2026-12-03)
-- [ ] DNSSEC: ook negatieve antwoorden moeten gevalideerd zijn; onbetrouwbare antwoorden mogen bestaande zegels niet laten vervallen.
-- [ ] Registercontrole: ongeldige of tegenstrijdige registerantwoorden fail-closed behandelen; regressietests.
-- [ ] Bestaande REV2-bewijsopslag, beheerrechten en mandaattests opnieuw controleren.
-- [ ] Gerichte en volledige tests uitvoeren; geen productiemigraties of nieuwe gekwalificeerde eIDAS-claims.
+- [x] DNSSEC: negatieve antwoorden vereisen validatie; resolverfouten veranderen geen zegel. Orchestratietest bewijst dat geen negatieve rapportage wordt geschreven.
+- [x] Registercontrole: VIES weigert tegenstrijdige antwoorden; GLEIF valideert antwoordvorm en bindt record-id én LEI aan de aanvraag; regressietests voor fouten en actieve/inactieve records.
+- [x] Domeinbewijs ophalen: gedeelde uitgaande adrescontrole, interne bestemmingen en redirects geweigerd; streaminglimiet 4.096 bytes. DNS-rebinding vereist aanvullende netwerk-egressbeperkingen op de doelhost.
+- [x] REV2-bewijsopslag, beheerrechten en mandaattests gecontroleerd; invoerbytes vóór opslag gewist, ook bij opslagfout; gebroken auditketen blokkeert beheerdersbesluit; nonce-test meet de juiste REV2-offset.
+- [x] Controle 2026-12-04: volledige suite 654 testbestanden / 4.541 tests geslaagd, 10 overgeslagen; gerichte trust-, database-, cron- en auth-guardcontroles groen; actuele previewbouw groen. Geen productiemigraties of nieuwe gekwalificeerde eIDAS-claims.
 - [ ] Echte ingelogde aanvraag/goedkeuring: vereist ingerichte bewijs-, identiteits- en ondertekengeheimen en bevoegde testaccounts.
+  - Acceptatiescenario en verificatiegrenzen staan in docs/TRUST-SEALS-VERIFICATIE.md; geen bruikbare testsessie beschikbaar via de sessietool voor de eigen authenticatie van ROUT.
