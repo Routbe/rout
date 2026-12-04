@@ -7,6 +7,7 @@
  * resolver outage cannot lapse a seal.
  */
 import { expectedProof, txtRecordName, unquoteTxt } from "./proofs";
+import { validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
 
 export type ProofResult = { status: "present" } | { status: "absent"; reason: string } | { status: "error"; reason: string };
 
@@ -49,15 +50,37 @@ export function interpretDoh(body: DohResponse, want: string): ProofResult {
   return { status: "present" };
 }
 
-export async function checkWellKnown(domain: string, workspaceId: string, nonce: string, fetchImpl: Fetch = fetch): Promise<ProofResult> {
+export async function checkWellKnown(domain: string, workspaceId: string, nonce: string, fetchImpl: Fetch = fetch, validate: typeof validateOutboundUrl = validateOutboundUrl): Promise<ProofResult> {
   try {
-    const res = await fetchImpl(`https://${domain}/.well-known/rout.json`, { redirect: "manual", headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
+    const url = await validate(`https://${domain}/.well-known/rout.json`, signal);
+    const res = await fetchImpl(url.toString(), { redirect: "manual", headers: { accept: "application/json" }, signal });
     if (res.status >= 300 && res.status < 400) return { status: "absent", reason: "redirect_refused" };
     if (res.status === 404 || res.status === 410) return { status: "absent", reason: "not_found" };
     if (!res.ok) return { status: "error", reason: `http_${res.status}` };
-    const text = await res.text();
-    if (text.length > 4096) return { status: "absent", reason: "too_large" };
-    return interpretWellKnown(text, expectedProof(workspaceId, nonce));
+    if (Number(res.headers.get("content-length")) > 4096) {
+      await res.body?.cancel();
+      return { status: "absent", reason: "too_large" };
+    }
+    const reader = res.body?.getReader();
+    if (!reader) return { status: "absent", reason: "invalid_json" };
+    const bytes = new Uint8Array(4096);
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (size + value.byteLength > bytes.length) {
+          await reader.cancel();
+          return { status: "absent", reason: "too_large" };
+        }
+        bytes.set(value, size);
+        size += value.byteLength;
+      }
+      return interpretWellKnown(new TextDecoder().decode(bytes.subarray(0, size)), expectedProof(workspaceId, nonce));
+    } finally {
+      reader.releaseLock();
+    }
   } catch (e) {
     return { status: "error", reason: e instanceof Error ? e.name : "fetch_failed" };
   }
