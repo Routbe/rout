@@ -35,6 +35,7 @@ import { eventAad, identityAad, loadIdentity, saveIdentity } from "@/lib/protoco
 import type { EnclaveErrorCode, EnclaveOp, EnclaveOps } from "./protocol";
 import { EnclaveFailure, fail } from "./enclave-failure";
 import { beginOperation, endOperation } from "./operation-control";
+import { projectCalendar } from "./calendar-bitmap";
 import { passwordHandlers, type PasswordOp } from "./password-enclave";
 import { ENVELOPE_MAX_BYTES, ENVELOPE_MAX_PLAINTEXT, generateRecipientKeys, keyId, openEnvelope, PUBLIC_KEY_BYTES, publicKeyOf, sealEnvelope, type RecipientKeys } from "./pqc-envelope";
 import {
@@ -591,6 +592,7 @@ type Handlers = { [K in EnclaveOp]: (args: EnclaveOps[K]["req"]) => Promise<Encl
 type CoreHandlers = Omit<Handlers, PasswordOp>;
 
 const coreHandlers: CoreHandlers = {
+  "calendar.project": projectCalendar,
   async "vault.prepare"({ secret }) {
     if (!isEphemeralSecret(secret)) fail("invalid_input");
     const base = await vaultHkdfBase(secret); // wipes the decoded secret bytes

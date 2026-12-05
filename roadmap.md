@@ -689,6 +689,7 @@
   - [ ] Zelfstandige productie-uitvoer, containerstart en echte Caddy-certificaatuitgifte: niet geverifieerd; Docker ontbreekt hier en de doelhost heeft nog geen ingerichte runtimegeheimen.
 
 ## Fase 3 — vertrouwenszegels (GO 2026-12-03)
+<!-- Agendawerk staat afzonderlijk hieronder; bestaande hosting- en trustacceptatie blijft open. -->
 - [x] DNSSEC: negatieve antwoorden vereisen validatie; resolverfouten veranderen geen zegel. Orchestratietest bewijst dat geen negatieve rapportage wordt geschreven.
 - [x] Registercontrole: VIES weigert tegenstrijdige antwoorden; GLEIF valideert antwoordvorm en bindt record-id én LEI aan de aanvraag; regressietests voor fouten en actieve/inactieve records.
 - [x] Domeinbewijs ophalen: gedeelde uitgaande adrescontrole, interne bestemmingen en redirects geweigerd; streaminglimiet 4.096 bytes. DNS-rebinding vereist aanvullende netwerk-egressbeperkingen op de doelhost.
@@ -696,3 +697,10 @@
 - [x] Controle 2026-12-04: volledige suite 654 testbestanden / 4.541 tests geslaagd, 10 overgeslagen; gerichte trust-, database-, cron- en auth-guardcontroles groen; actuele previewbouw groen. Geen productiemigraties of nieuwe gekwalificeerde eIDAS-claims.
 - [ ] Echte ingelogde aanvraag/goedkeuring: vereist ingerichte bewijs-, identiteits- en ondertekengeheimen en bevoegde testaccounts.
   - Acceptatiescenario en verificatiegrenzen staan in docs/TRUST-SEALS-VERIFICATIE.md; geen bruikbare testsessie beschikbaar via de sessietool voor de eigen authenticatie van ROUT.
+
+## Privacygericht agendafundament (GO 2026-12-05)
+- [ ] Vaste Wasm-geheugenarena en conservatieve UTC-bitmaskerprojectie, zonder afspraakinhoud; compatibel met bestaand contract (1 = vrij).
+- [ ] Reproduceerbare compilatie, SHA-384-controle, wissen bij succes/fout en regressie-/eigenschapstests.
+- [ ] Typed crypto-werkerbewerking voor projectie; geen uitvoering op de UI-thread.
+- [ ] Google/Microsoft-toestemming en providerophalen: geblokkeerd tot passend toestemmings-/vertrouwensmodel en providerconfiguratie zijn vastgesteld; geen serverblindheid claimen voor een server/gateway die tokens kan openen.
+- [ ] Ondertekende snapshots, replay-/versheidscontrole en fail-closed boekingsintegratie; geen productieopslag of migratie in deze fundamentstap.
