@@ -23,6 +23,11 @@ export type SealedForUser = { encrypted: SealedBlob; keyId: string };
 export type LedgerDraft = { keyId: string; publicKey: JsonWebKey; recoveryCode: string; envelopes: PrivateEnvelope[] };
 
 export interface EnclaveOps {
+  /** Fixed 32-day external-calendar constraint; 1 = free, not working hours. Input transferred/wiped. */
+  "calendar.project": {
+    req: { intervals: Uint8Array; windowStartMs: number; complete: boolean };
+    res: { windowStartMs: number; freeMask: Uint8Array };
+  };
   /** Import the ephemeral secret (then wipe it), derive the claim proof and keep the vault key. */
   "vault.prepare": { req: { secret: string }; res: { handle: string; claimProof: string } };
   /** Decrypt + validate; retained configuration is immediately re-sealed inside the worker. */

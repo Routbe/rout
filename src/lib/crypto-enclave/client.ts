@@ -150,6 +150,11 @@ const moved = (...list: (Uint8Array | undefined)[]): Transferable[] => list.filt
 
 /** Typed façade. Uint8Array arguments are transferred: the caller's copy becomes empty. */
 export const enclave = {
+  calendar: {
+    /** Fixed interval buffer is transferred, never copied onto another UI buffer. */
+    project: (intervals: Uint8Array, windowStartMs: number, complete: boolean) =>
+      callEnclave("calendar.project", { intervals, windowStartMs, complete }, moved(intervals)),
+  },
   vault: {
     prepare: (secret: string) => callEnclave("vault.prepare", { secret }),
     decrypt: (handle: string, vaultId: string, blob: string, expiresAt: string): Promise<VaultSummary> =>
