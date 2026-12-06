@@ -5,7 +5,7 @@ vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
 vi.mock("./payments/verification-payment-store.server", () => ({ getPayment: mocks.get, claimPaid: mocks.claim, setPaymentStatus: mocks.status }));
 import { finalizeCardPayment } from "./verification.server";
 const opts = { userId: "member", paymentId: "payment", intentId: "pi_paid" };
-const record = { id: "payment", user_id: "member", status: "open", provider: "stripe", provider_ref: "pi_paid", amount_cents: 399, currency: "EUR" };
+const record = { id: "payment", user_id: "member", status: "open", provider: "stripe", provider_ref: "pi_paid", amount_cents: 399, donation_cents: 0, currency: "EUR" };
 const paid = { status: "succeeded", metadata: { payment_id: "payment", user_id: "member" }, amount_received: 399, currency: "eur" };
 describe("server-confirmed verification payment binding", () => {
   beforeEach(() => {
@@ -42,5 +42,16 @@ describe("server-confirmed verification payment binding", () => {
   it("activates only a matching provider-confirmed amount and identity", async () => {
     expect(await finalizeCardPayment(opts)).toMatchObject({ ok: true, status: "succeeded" });
     expect(mocks.claim).toHaveBeenCalledWith("payment", "pi_paid");
+  });
+  it.each(["one_time", "monthly", "yearly"])("includes the initial %s contribution in the required collected amount", async (plan) => {
+    mocks.get.mockResolvedValue({ ...record, donation_plan: plan, donation_cents: 100 });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...paid, amount_received: 499 })));
+    expect(await finalizeCardPayment(opts)).toMatchObject({ ok: true });
+    expect(mocks.claim).toHaveBeenCalledWith("payment", "pi_paid");
+  });
+  it("refuses a base-only payment when a contribution was included", async () => {
+    mocks.get.mockResolvedValue({ ...record, donation_cents: 100 });
+    expect(await finalizeCardPayment(opts)).toMatchObject({ ok: false, reason: "not_paid" });
+    expect(mocks.claim).not.toHaveBeenCalled();
   });
 });

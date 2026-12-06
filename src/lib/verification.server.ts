@@ -455,7 +455,11 @@ export async function finalizeCardPayment(opts: {
   }
 
   if (intent.status === "succeeded") {
-    if (intent.amountReceived !== row.amount_cents || intent.currency !== row.currency.toLowerCase()) {
+    // The stored base price excludes the contribution; createPaymentIntent
+    // collects both and applies Stripe's 50-cent minimum.
+    const total = row.amount_cents + row.donation_cents;
+    if (!Number.isSafeInteger(total) || total < 0 || intent.amountReceived !== Math.max(50, total) ||
+        intent.currency !== row.currency.toLowerCase()) {
       return { ok: false, reason: "not_paid" };
     }
     await activateVerification(opts.paymentId, opts.intentId);
