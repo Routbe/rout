@@ -80,6 +80,10 @@
 - The runtime database is a Postgres login in the `DATABASE_URL` secret; the Lovable Neon connector gateway is never used for app queries. Why: `src/lib/neon.ts` switches to `rout_app` and sets `rout.current_user_id` inside one transaction, which the gateway's one-statement-per-request HTTP cannot do.
 
 ## Database egress
+- Public short-link resolution always reads current link and pause state, never a process-local destination cache. Why: revocation must take effect across instances.
+- Public alias publication is checked inside readPublicAliasProfile before enrichment, including wallet/agent callers. Why: page-only redaction misses secondary public surfaces.
+- Bluesky identity writes and public DID reads require current assertBlueskyAccess eligibility; clearing remains allowed. Why: alternate settings paths and old rows must not bypass access.
+- Card payment finalization binds Stripe metadata, attached intent, provider, received amount and currency to the member's payment. Why: a succeeded but unrelated intent is not payment proof.
 - Public pollers (health probe, now-playing, custom presence) answer from a short per-isolate memo before touching Neon, the root profile page reuses its loader row instead of refetching, and src/test/setup.ts removes every database URL before tests run. Why: Neon network transfer is billed and repeated small reads from open tabs and previews dominated it.
 - The daily cron answers 500 when any task fails, with only fixed per-task codes in body and log (src/lib/cron/cleanup-report.ts). Why: a missed purge must be visible to monitoring without leaking data.
 - Title width is measured only by src/lib/seo/title-width.ts (fixed Arial 20 px advance table, max 580 px), shared by fitTitle, the source linter and the raw-HTML crawler. Why: the check must be deterministic and identical at build time and in the crawl.
