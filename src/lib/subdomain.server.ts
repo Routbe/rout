@@ -61,6 +61,7 @@ export function subdomainFromHost(host: string | null): SubdomainMatch | null {
 export const subdomainToHandle = (sub: string) => sub.replace(/\./g, "-");
 
 type SubProfile = {
+  id: string;
   username: string | null;
   subdomain_alias: string | null;
   verified: boolean | null;
@@ -78,7 +79,7 @@ type Row = Record<string, unknown>;
 export async function lookupSubdomainProfile(sub: string): Promise<SubProfile | null> {
   const handle = subdomainToHandle(sub);
   const rows = (await sql`
-    select username, subdomain_alias, verified, subdomain_enabled, subdomain_tier,
+    select id, username, subdomain_alias, verified, subdomain_enabled, subdomain_tier,
            root_subdomain_status, redirect_target, bluesky_did, bluesky_handle
       from public.profiles
      where lower(username) = ${handle} or lower(subdomain_alias) = ${handle}
@@ -107,6 +108,10 @@ export async function handleAtprotoDidRequest(request: Request): Promise<Respons
   let profile: SubProfile | null = null;
   try {
     profile = await lookupSubdomainProfile(match.label);
+    if (profile) {
+      const { assertBlueskyAccess } = await import("./entitlement.server");
+      await assertBlueskyAccess(profile.id);
+    }
   } catch {
     profile = null;
   }
