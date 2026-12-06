@@ -17,7 +17,6 @@ import { safeExternalRedirect } from "@/lib/security/safe-redirect.server";
 import { sql } from "@/lib/neon";
 import { parseAgent } from "@/lib/user-agent";
 import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
-import { linkCache } from "@/lib/edge-link-cache";
 
 export type ResolveStatus =
   "ok" | "not_found" | "disabled" | "expired" | "suspended" | "paused" | "error";
@@ -83,16 +82,8 @@ export async function resolveShortLink(
     throw error;
   }
 
-  // Edge cache hit: skip every database lookup except the fire-and-forget counter.
-  const cached = await Promise.resolve(linkCache.get(code)).catch(() => null);
-  if (cached) {
-    logScan(cached.id, request);
-    // Cache entries may predate this deployment; never revive a direct external redirect.
-    const destination = await safeExternalRedirect(cached.targetUrl, false);
-    if (!destination) return { status: "error" };
-    return { status: "ok", targetUrl: destination, id: cached.id };
-  }
-
+  // Always consult current state: a process-local cache cannot revoke links
+  // across instances when the owner disables, expires or pauses one.
   let row: ResolveShortLinkRow | undefined;
   try {
     const rows = (await sql.query(`select * from public.resolve_short_link($1)`, [
@@ -120,7 +111,7 @@ export async function resolveShortLink(
     )) as { status: string | null }[];
     if (ownerRows[0]?.status === "frozen") return { status: "paused" };
   } catch {
-    // A failing owner lookup must never break a healthy redirect.
+    return { status: "error" };
   }
 
   logScan(row.id, request);
@@ -129,7 +120,6 @@ export async function resolveShortLink(
   // status neither skips that page nor changes the response in any other way.
   const destination = await safeExternalRedirect(row.target_url, false);
   if (!destination) return { status: "error" };
-  await Promise.resolve(linkCache.set(code, { id: row.id, targetUrl: destination })).catch(() => undefined);
   return { status: "ok", targetUrl: destination, id: row.id };
 }
 

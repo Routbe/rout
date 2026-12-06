@@ -42,7 +42,7 @@ export type StoredGiftRecipient = {
  * stored message; browser-supplied address and text are ignored then.
  */
 export function resendTarget(stored: StoredGiftRecipient | null, input: GiftIssueInput): GiftIssueInput {
-  if (!stored?.recipientEmail) return input;
+  if (!stored?.recipientEmail) throw new Error("gift_recipient_unavailable");
   return {
     ...input,
     recipientEmail: stored.recipientEmail,

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api_/wallet/render/$cardId/hero.png")({
         if (!/^[a-z0-9._-]{1,100}$/.test(handle)) return new Response("Invalid card", { status: 400 });
         const { generateWalletPayload, walletOrigin } = await import("@/lib/wallet/wallet-payload.server");
         const card = await generateWalletPayload(handle, { space: alias ? "alias" : "root" });
-        if (!card) return new Response("Not found", { status: 404, headers: { "cache-control": "public, max-age=60" } });
+        if (!card) return new Response("Not found", { status: 404, headers: { "cache-control": "private, no-store" } });
         const { walletHeroSvg } = await import("@/lib/wallet/wallet-art");
         const { svgToPng } = await import("@/lib/og-render.server");
         const svg = walletHeroSvg({
@@ -23,9 +23,9 @@ export const Route = createFileRoute("/api_/wallet/render/$cardId/hero.png")({
           bg: card.hexBackgroundColor, accent: card.accentHex ?? "#41db97", fg: card.hexForegroundColor, space: card.space,
         });
         const png = await svgToPng(svg, walletOrigin(), card.hexBackgroundColor, 3096);
-        // walletHeroUrl versions this URL (?v=) by design, so the bytes behind a URL never change.
-        const { WALLET_IMAGE_HEADERS } = await import("@/lib/wallet/wallet-image-headers");
-        return new Response(png as BodyInit, { headers: WALLET_IMAGE_HEADERS });
+        // A versioned design does not freeze the member's publication consent.
+        const { WALLET_PROFILE_IMAGE_HEADERS } = await import("@/lib/wallet/wallet-image-headers");
+        return new Response(png as BodyInit, { headers: WALLET_PROFILE_IMAGE_HEADERS });
       },
     },
   },

@@ -704,3 +704,13 @@
 - [ ] Typed crypto-werkerbewerking voor projectie; geen uitvoering op de UI-thread.
 - [ ] Google/Microsoft-toestemming en providerophalen: geblokkeerd tot passend toestemmings-/vertrouwensmodel en providerconfiguratie zijn vastgesteld; geen serverblindheid claimen voor een server/gateway die tokens kan openen.
 - [ ] Ondertekende snapshots, replay-/versheidscontrole en fail-closed boekingsintegratie; geen productieopslag of migratie in deze fundamentstap.
+
+## Geselecteerde beveiligingscontrole (2026-12-06)
+- [x] Kaartprivacy centraal gecontroleerd, persoonlijke walletafbeeldingen zonder publieke cache; QR-status iedere aanvraag opnieuw gelezen; cadeauherverzending zonder opgeslagen ontvanger geweigerd; Bluesky-rechten op schrijf- en publicatiepaden; betaalbewijs aan eigenaar/bedrag/valuta/intent gebonden; ondertekende bestandslinks nooit langer dan de deeltermijn.
+- [x] Publieke maker-/werkruimtefooien en donaties: bestaande botcontrole en limieten getest; legitieme gastbetaling blijft beschikbaar.
+- [x] Herstelverzoekblokkering en uitgaande DNS-binding beoordeeld; geen van die vier meldingen als opgelost registreren zonder bewezen oplossing.
+- [ ] Herstelverzoeken: e-mailbezit bevestigen vóór opslag; wacht op toestemming voor wijziging van de bestaande herstelprocedure.
+- [ ] Externe identiteitscontrole (drie meldingen, twee leesketens): DNS-gepinde verbinding of afgeschermde uitgaande proxy vereist; managed hosting ondersteunt hier geen arbitraire IP-binding. Geen beperkende Fediverse-allowlist ingevoerd zonder toestemming.
+- [x] Negen geselecteerde meldingen als opgelost geregistreerd (zes nieuwe reparaties, drie bestaande checkoutcontroles bevestigd); vier geselecteerde meldingen blijven actief, geen overige meldingen aangepast of genegeerd.
+- [x] 52 gerichte beveiligingsscenario's groen; bestaande herstel- en uitgaande-adrescontroles ook groen; actuele bouwcontrole geslaagd.
+- [ ] Lopende volledige regressiesuite afronden; laatste wallet-cache- en echte ondertekenaartests zijn afzonderlijk op de definitieve code geslaagd.

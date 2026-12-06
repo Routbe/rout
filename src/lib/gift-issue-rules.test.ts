@@ -23,4 +23,9 @@ describe("admin gift e-mails", () => {
   it("caps gift e-mails at 20 per administrator per hour", () => {
     expect(GIFT_MAIL_RULE).toEqual({ limit: 20, windowSec: 3600 });
   });
+  it("refuses a resend without a stored recipient instead of using submitted text", () => {
+    expect(() => resendTarget(null, typed)).toThrow("gift_recipient_unavailable");
+    expect(() => resendTarget({ recipientEmail: null, recipientName: null, message: null }, typed))
+      .toThrow("gift_recipient_unavailable");
+  });
 });

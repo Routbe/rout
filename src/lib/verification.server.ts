@@ -332,6 +332,9 @@ export async function reusePaymentIntent(opts: {
 export async function readPaymentIntent(intentId: string): Promise<{
   status: string;
   paymentId: string | null;
+  userId: string | null;
+  amountReceived: number | null;
+  currency: string | null;
   /** Foutcode van de bank (bv. `card_declined`, `authentication_required`). */
   errorCode: string | null;
   errorMessage: string | null;
@@ -347,6 +350,8 @@ export async function readPaymentIntent(intentId: string): Promise<{
   );
   const json = (await res.json()) as {
     status?: string;
+    amount_received?: number;
+    currency?: string;
     metadata?: Record<string, string>;
     last_payment_error?: { code?: string; message?: string; decline_code?: string };
     error?: { message?: string };
@@ -355,6 +360,9 @@ export async function readPaymentIntent(intentId: string): Promise<{
   return {
     status: json.status,
     paymentId: json.metadata?.["payment_id"] ?? null,
+    userId: json.metadata?.["user_id"] ?? null,
+    amountReceived: Number.isSafeInteger(json.amount_received) ? json.amount_received! : null,
+    currency: typeof json.currency === "string" ? json.currency.toLowerCase() : null,
     errorCode: json.last_payment_error?.code ?? null,
     errorMessage: json.last_payment_error?.message ?? null,
     declineCode: json.last_payment_error?.decline_code ?? null,
@@ -441,11 +449,19 @@ export async function finalizeCardPayment(opts: {
     });
     return { ok: false, reason: "stripe_unavailable" };
   }
-  if (intent.paymentId && intent.paymentId !== opts.paymentId) {
+  if (intent.paymentId !== opts.paymentId || intent.userId !== opts.userId || row.provider !== "stripe" ||
+      (row.provider_ref !== null && row.provider_ref !== opts.intentId)) {
     return { ok: false, reason: "not_found" };
   }
 
   if (intent.status === "succeeded") {
+    // The stored base price excludes the contribution; createPaymentIntent
+    // collects both and applies Stripe's 50-cent minimum.
+    const total = row.amount_cents + row.donation_cents;
+    if (!Number.isSafeInteger(total) || total < 0 || intent.amountReceived !== Math.max(50, total) ||
+        intent.currency !== row.currency.toLowerCase()) {
+      return { ok: false, reason: "not_paid" };
+    }
     await activateVerification(opts.paymentId, opts.intentId);
     return { ok: true, status: "succeeded", paymentId: opts.paymentId };
   }
