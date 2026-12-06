@@ -704,3 +704,9 @@
 - [ ] Typed crypto-werkerbewerking voor projectie; geen uitvoering op de UI-thread.
 - [ ] Google/Microsoft-toestemming en providerophalen: geblokkeerd tot passend toestemmings-/vertrouwensmodel en providerconfiguratie zijn vastgesteld; geen serverblindheid claimen voor een server/gateway die tokens kan openen.
 - [ ] Ondertekende snapshots, replay-/versheidscontrole en fail-closed boekingsintegratie; geen productieopslag of migratie in deze fundamentstap.
+
+## Geselecteerde beveiligingscontrole (2026-12-06)
+- [ ] Kaartprivacy, actuele QR-status, opgeslagen cadeauontvanger, Bluesky-rechten, betaalbewijsbinding en bestandsverval herstellen en testen.
+- [ ] Publieke fooien/donaties toetsen zonder de bedoelde gastbetaling weg te nemen.
+- [ ] Herstelverzoekblokkering en uitgaande DNS-binding beoordelen; niet als opgelost registreren zonder bewezen oplossing.
+- [ ] Gerichte tests, volledige regressiesuite, bouwcontrole en uitsluitend geselecteerde meldingen bijwerken.

@@ -56,8 +56,20 @@ export async function resolveSharedFile(id: string): Promise<{ url: string } | {
     where id = ${id} limit 1`) as Row[];
   const row = rows[0];
   if (!row) return null;
-  if (new Date(row["expires_at"] as string).getTime() <= Date.now()) return { expired: true };
-  return { url: await presignedGetUrl("client", String(row["bucket_key"]), 300) };
+  const expiresAt = new Date(row["expires_at"] as string).getTime();
+  // Whole seconds, rounded down; never grant five more minutes past expiry.
+  const ttl = Math.min(300, Math.floor((expiresAt - Date.now()) / 1000));
+  if (!Number.isFinite(ttl) || ttl < 1) return { expired: true };
+  const url = await presignedGetUrl("client", String(row["bucket_key"]), ttl);
+  // Signing may have waited on IO; check the actual signed lifetime too.
+  const signed = new URL(url);
+  const stamp = signed.searchParams.get("X-Amz-Date") ?? "";
+  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(stamp);
+  const seconds = Number(signed.searchParams.get("X-Amz-Expires"));
+  const signedAt = match ? Date.parse(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`) : NaN;
+  if (!Number.isFinite(signedAt) || !Number.isInteger(seconds) || seconds < 1 ||
+      signedAt + seconds * 1000 > expiresAt || Date.now() >= expiresAt) return { expired: true };
+  return { url };
 }
 
 /** Removes expired files from Scaleway first, then from the table. */

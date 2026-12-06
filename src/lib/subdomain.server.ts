@@ -246,6 +246,10 @@ export async function writeSubdomainSettings(
   userId: string,
   input: { enabled: boolean; target: "rout_profile" | "bluesky"; did: string | null },
 ) {
+  if (input.target === "bluesky" || input.did?.trim()) {
+    const { assertBlueskyAccess } = await import("./entitlement.server");
+    await assertBlueskyAccess(userId);
+  }
   await sql`
     update public.profiles
        set subdomain_enabled = ${input.enabled},
@@ -258,6 +262,8 @@ export async function writeSubdomainSettings(
 
 /** Persists the resolved Bluesky handle + DID from wizard step 1. */
 export async function writeBlueskyIdentity(userId: string, handle: string, did: string) {
+  const { assertBlueskyAccess } = await import("./entitlement.server");
+  await assertBlueskyAccess(userId);
   await sql`
     update public.profiles
        set bluesky_handle = ${handle},

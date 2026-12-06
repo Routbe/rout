@@ -187,6 +187,10 @@ export async function readPublicAliasProfile(rawHandle: string) {
   `) as Row[];
   const row = rows[0];
   if (!row) return null;
+  // Enforce publication at the shared read boundary, not only the page renderer:
+  // wallet images and agent outputs use this same lookup.
+  const { parseDisplayPrefs } = await import("./profile-display");
+  if (!parseDisplayPrefs(row["display_prefs"]).publicProfile) return null;
   const { readFediverseProfile } = await import("./fediverse-profile.server");
   const fediverse = await readFediverseProfile(String(row["id"])).catch(() => null);
   // Visitors have no member context, so the owner's attestation is read through db/0282.

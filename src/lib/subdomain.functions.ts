@@ -93,6 +93,8 @@ export const linkBlueskyHandle = createServerFn({ method: "POST" })
     z.object({ handle: z.string().trim().min(3).max(253) }).parse(data),
   )
   .handler(async ({ data, context }) => {
+    const { assertBlueskyAccess } = await import("./entitlement.server");
+    await assertBlueskyAccess(context.userId);
     const handle = data.handle.replace(/\s+/g, "").replace(/^@+/, "").toLowerCase();
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(handle)) {
       return { ok: false as const, error: "Dat lijkt geen geldige Bluesky-handle." };
