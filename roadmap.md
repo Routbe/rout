@@ -711,4 +711,6 @@
 - [x] Herstelverzoekblokkering en uitgaande DNS-binding beoordeeld; geen van die vier meldingen als opgelost registreren zonder bewezen oplossing.
 - [ ] Herstelverzoeken: e-mailbezit bevestigen vóór opslag; wacht op toestemming voor wijziging van de bestaande herstelprocedure.
 - [ ] Externe identiteitscontrole (drie meldingen, twee leesketens): DNS-gepinde verbinding of afgeschermde uitgaande proxy vereist; managed hosting ondersteunt hier geen arbitraire IP-binding. Geen beperkende Fediverse-allowlist ingevoerd zonder toestemming.
-- [ ] Gerichte tests, volledige regressiesuite, bouwcontrole en uitsluitend geselecteerde meldingen bijwerken.
+- [x] Negen geselecteerde meldingen als opgelost geregistreerd (zes nieuwe reparaties, drie bestaande checkoutcontroles bevestigd); vier geselecteerde meldingen blijven actief, geen overige meldingen aangepast of genegeerd.
+- [x] 52 gerichte beveiligingsscenario's groen; bestaande herstel- en uitgaande-adrescontroles ook groen; actuele bouwcontrole geslaagd.
+- [ ] Lopende volledige regressiesuite afronden; laatste wallet-cache- en echte ondertekenaartests zijn afzonderlijk op de definitieve code geslaagd.
