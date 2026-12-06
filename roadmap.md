@@ -713,4 +713,4 @@
 - [ ] Externe identiteitscontrole (drie meldingen, twee leesketens): DNS-gepinde verbinding of afgeschermde uitgaande proxy vereist; managed hosting ondersteunt hier geen arbitraire IP-binding. Geen beperkende Fediverse-allowlist ingevoerd zonder toestemming.
 - [x] Negen geselecteerde meldingen als opgelost geregistreerd (zes nieuwe reparaties, drie bestaande checkoutcontroles bevestigd); vier geselecteerde meldingen blijven actief, geen overige meldingen aangepast of genegeerd.
 - [x] 52 gerichte beveiligingsscenario's groen; bestaande herstel- en uitgaande-adrescontroles ook groen; actuele bouwcontrole geslaagd.
-- [ ] Lopende volledige regressiesuite afronden; laatste wallet-cache- en echte ondertekenaartests zijn afzonderlijk op de definitieve code geslaagd.
+- [x] Volledige regressiesuite: 662 testbestanden / 4.603 tests geslaagd, 10 tests overgeslagen (2026-12-06); laatste wallet-cache- en echte ondertekenaartests ook afzonderlijk op de definitieve code geslaagd.
