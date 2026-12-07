@@ -90,6 +90,8 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
   const [step, setStep] = useState<SignInStep>("choose");
   const [mailCode, setMailCode] = useState("");
   const [recoveryFiled, setRecoveryFiled] = useState(false);
+  const [recoveryConfirmation, setRecoveryConfirmation] = useState<{ email: string; challenge: string } | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
   const [consented, setConsented] = useState(false);
   // `?onboard=social`: a new Google/GitHub/GitLab member in pending_passkey_setup (set by the address read below).
@@ -346,12 +348,34 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
         toast.error(result.error.message || t("auth.ui.toast.failed"));
         return;
       }
-      setRecoveryFiled(true);
+      const challenge = result.data?.["challenge"];
+      if (typeof challenge !== "string") { toast.error(t("auth.ui.toast.failed")); return; }
+      setRecoveryConfirmation({ email: address, challenge });
+      setRecoveryCode("");
     } catch (err) {
       toast.error(errorMessage(err, t("auth.ui.toast.failed")));
     } finally {
       setLoading(false);
     }
+  };
+
+  const confirmRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recoveryConfirmation) return;
+    setLoading(true);
+    try {
+      const result = await withAltcha(recoveryConfirmation.email, (proof) => postJson("/api/auth-passkey/recovery", {
+        action: "confirm", ...recoveryConfirmation, code: recoveryCode,
+      }, proof));
+      if (result.error) {
+        toast.error(t(result.error.code === "confirmation_invalid" ? "auth.ui.code.invalid" : "auth.ui.toast.failed"));
+        return;
+      }
+      setRecoveryFiled(true);
+      setRecoveryConfirmation(null);
+      setRecoveryCode("");
+    } catch { toast.error(t("auth.ui.toast.failed")); }
+    finally { setLoading(false); }
   };
 
   const bindRecoveryPasskey = async () => {
@@ -742,6 +766,19 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
                 <p className="text-sm text-muted-foreground">{t("auth.pk.recoveryFiled")}</p>
                 {linkButton("signin", t("auth.pk.haveAccount"), Fingerprint)}
               </div>
+            ) : recoveryConfirmation ? (
+              <form onSubmit={confirmRecovery} className="space-y-3.5" data-testid="auth-recovery-confirmation">
+                <p className="text-sm text-muted-foreground">{t("auth.pk.recoveryConfirmIntro")}</p>
+                <p className="break-all text-sm">{recoveryConfirmation.email}</p>
+                <Label htmlFor="auth-recovery-code">{t("auth.ui.code.label")}</Label>
+                <Input id="auth-recovery-code" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
+                <Button type="submit" className="h-11 w-full" disabled={loading || recoveryCode.length !== 6}>
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("auth.pk.recoveryConfirmCta")}
+                </Button>
+                <Button type="button" variant="ghost" className="h-11 w-full" disabled={loading} onClick={() => { setRecoveryConfirmation(null); setRecoveryCode(""); }}>
+                  {t("auth.pk.recoveryRestart")}
+                </Button>
+              </form>
             ) : (
               <form onSubmit={fileRecovery} className="space-y-3.5">
                 <Link to="/recovery" className="flex items-start gap-2 rounded-xl border border-border bg-card/60 p-3 text-sm hover:bg-muted/60">
