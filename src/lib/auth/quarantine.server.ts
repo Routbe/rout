@@ -46,9 +46,14 @@ function assertAdminContext(adminUserId: string) {
   if (currentDbUserId() !== adminUserId) throw Object.assign(new Error("Forbidden"), { statusCode: 403 });
 }
 
-/** Files a recovery request. Always resolves the same way (no account enumeration). */
-export async function fileRecoveryRequest(email: string, note: string | null): Promise<void> {
-  await sql`select public.rout_recovery_request_file(${email}, ${note})`;
+/** No caller-supplied note or address may reach filing without mailbox proof. */
+export async function fileRecoveryRequest(email: string, challenge: string, code: string): Promise<boolean> {
+  const { consumeRecoveryConfirmation } = await import("./recovery-email.server");
+  const confirmed = await consumeRecoveryConfirmation(email, challenge, code);
+  if (!confirmed) return false;
+  await sql`select public.rout_recovery_request_file(${confirmed.email}, ${confirmed.note})`;
+  // Same result for absent, passkey-enabled and quarantined accounts.
+  return true;
 }
 
 export type RecoveryRequestRow = {
