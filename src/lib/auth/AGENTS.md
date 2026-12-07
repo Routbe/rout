@@ -9,3 +9,6 @@
 
 ## Auth card tabs and Conditional UI
 - The /login and /register tabs swap the address with History.prototype.replaceState (src/lib/auth/auth-tab-url.ts) and the conditional passkey request runs under one AbortController that is aborted before every explicit ceremony (src/lib/auth/conditional-passkey.ts). Why: TanStack patches window.history.replaceState into a navigation that remounts the card, and browsers allow only one WebAuthn request at a time.
+
+## Recovery mailbox proof
+- Recovery filing consumes a domain-separated, request-and-mailbox-bound OTP before calling rout_recovery_request_file; its immutable email/note come from the confirmation store, with database-clock expiry and single-use enforcement. Why: a typed email alone must never occupy another member's recovery queue; administrator identity verification remains mandatory.

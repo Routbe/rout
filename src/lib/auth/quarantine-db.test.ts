@@ -26,6 +26,8 @@ const AUTH_LOCKED = "10000000-0000-4000-8000-0000000000c1";
 const AUTH_SAFE = "10000000-0000-4000-8000-0000000000c2";
 
 let db: PGlite;
+const mail = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock("@/emails/send.server", () => ({ sendMail: mail.send }));
 const ctx = new AsyncLocalStorage<{ userId: string }>();
 
 vi.mock("@/lib/neon", () => {
@@ -48,6 +50,19 @@ vi.mock("@/lib/neon", () => {
 
 const as = <T>(userId: string, fn: () => Promise<T>) => ctx.run({ userId }, fn);
 const q = await import("./quarantine.server");
+const confirmation = await import("./recovery-email.server");
+async function issued(email: string, note: string | null = null) {
+  mail.send.mockResolvedValue({ sent: true });
+  const challenge = await confirmation.issueRecoveryConfirmation(email, note, new Request("https://rout.be/auth/recovery"));
+  const sent = mail.send.mock.calls.at(-1)?.[0] as { text: string };
+  const code = /\n\n([0-9]{6})\n\n/.exec(sent.text)?.[1];
+  if (!code) throw new Error("test_code_missing");
+  return { challenge, code };
+}
+async function verifiedFile(email: string, note: string | null) {
+  const { challenge, code } = await issued(email, note);
+  return q.fileRecoveryRequest(email, challenge, code);
+}
 
 beforeAll(async () => {
   const { btree_gist } = await import("@electric-sql/pglite/contrib/btree_gist");
@@ -86,11 +101,11 @@ describe("recovery app code after the 0264 contract", () => {
   });
 
   it("filing stores a request only for an account without a passkey and never throws", async () => {
-    await q.fileRecoveryRequest("nobody@example.test", null);
-    await q.fileRecoveryRequest("safe@example.test", "lost phone");
-    await q.fileRecoveryRequest("not-an-email", null);
-    await q.fileRecoveryRequest("  LOCKED@example.test ", "lost phone");
-    await q.fileRecoveryRequest("locked@example.test", "again");
+    await verifiedFile("nobody@example.test", null);
+    await verifiedFile("safe@example.test", "lost phone");
+    expect(await q.fileRecoveryRequest("not-an-email", "", "")).toBe(false);
+    await verifiedFile("  LOCKED@example.test ", "lost phone");
+    await verifiedFile("locked@example.test", "again");
     const rows = (await db.query<{ email: string; status: string }>("select email, status from public.auth_recovery_requests")).rows;
     expect(rows).toEqual([{ email: "locked@example.test", status: "pending" }]);
   });
@@ -125,9 +140,66 @@ describe("recovery app code after the 0264 contract", () => {
 
   it("an admin can deny a pending request", async () => {
     await db.query("delete from public.auth_recovery_requests");
-    await q.fileRecoveryRequest("locked@example.test", null);
+    await verifiedFile("locked@example.test", null);
     const [row] = await as(ADMIN, () => q.listRecoveryRequests(ADMIN));
     expect(await as(ADMIN, () => q.denyRecoveryRequest(row!.id, ADMIN, "could not verify"))).toBe(true);
     expect(await as(ADMIN, () => q.denyRecoveryRequest(row!.id, ADMIN, "again"))).toBe(false);
+  });
+});
+
+describe("mailbox confirmation before recovery filing", () => {
+  it("issuing a challenge never files or crowds out a recovery request", async () => {
+    await db.query("delete from public.auth_recovery_requests");
+    await issued("locked@example.test", "unconfirmed text");
+    expect((await db.query("select * from public.auth_recovery_requests")).rows).toEqual([]);
+  });
+  it("requires the exact challenge and mailbox, preserves the original note and refuses replay", async () => {
+    const { challenge, code } = await issued("locked@example.test", "original note");
+    expect(await q.fileRecoveryRequest("someone@example.test", challenge, code)).toBe(false);
+    expect(await q.fileRecoveryRequest("locked@example.test", "", code)).toBe(false);
+    expect((await db.query("select * from public.auth_recovery_requests")).rows).toEqual([]);
+    expect(await q.fileRecoveryRequest("LOCKED@example.test", challenge, code)).toBe(true);
+    expect(await q.fileRecoveryRequest("locked@example.test", challenge, code)).toBe(false);
+    expect((await db.query("select email, note, status from public.auth_recovery_requests")).rows).toEqual([
+      { email: "locked@example.test", note: "original note", status: "pending" },
+    ]);
+  });
+  it("expires after ten minutes on the database clock without filing", async () => {
+    await db.query("delete from public.auth_recovery_requests");
+    const { challenge, code } = await issued("locked@example.test");
+    const key = await q.sha256Hex(`quarantine-recovery-v1:locked@example.test:${challenge}`);
+    const lifetime = (await db.query<{ seconds: number }>("select extract(epoch from expires_at - now())::int as seconds from public.login_codes where email_hash = $1", [key])).rows[0]?.seconds;
+    expect(lifetime).toBeGreaterThan(590);
+    expect(lifetime).toBeLessThanOrEqual(600);
+    await db.query("update public.login_codes set expires_at = now() where email_hash = $1", [key]);
+    expect(await q.fileRecoveryRequest("locked@example.test", challenge, code)).toBe(false);
+    expect((await db.query("select * from public.auth_recovery_requests")).rows).toEqual([]);
+  });
+  it("burns the challenge after five wrong codes", async () => {
+    const { challenge, code } = await issued("locked@example.test");
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) expect(await q.fileRecoveryRequest("locked@example.test", challenge, wrong)).toBe(false);
+    expect(await q.fileRecoveryRequest("locked@example.test", challenge, code)).toBe(false);
+    expect((await db.query("select * from public.auth_recovery_requests")).rows).toEqual([]);
+  });
+  it("does not allow one request's code to confirm another request", async () => {
+    const first = await issued("locked@example.test");
+    const second = await issued("locked@example.test");
+    // The OTP can coincidentally match, so deterministically replace the second digest.
+    const secondKey = await q.sha256Hex(`quarantine-recovery-v1:locked@example.test:${second.challenge}`);
+    const distinct = first.code === "000000" ? "111111" : "000000";
+    await db.query("update public.login_codes set code_hash = $1 where email_hash = $2", [await q.sha256Hex(`${secondKey}:${distinct}`), secondKey]);
+    expect(await q.fileRecoveryRequest("locked@example.test", second.challenge, first.code)).toBe(false);
+  });
+  it("returns the same successful result for verified unknown and passkey-enabled mailboxes", async () => {
+    expect(await verifiedFile("nobody@example.test", null)).toBe(true);
+    expect(await verifiedFile("safe@example.test", null)).toBe(true);
+    expect((await db.query("select * from public.auth_recovery_requests")).rows).toEqual([]);
+  });
+  it("a login-code key cannot substitute for a recovery challenge", async () => {
+    const challenge = "A".repeat(43);
+    const loginKey = await q.sha256Hex("locked@example.test");
+    await db.query("select public.rout_stateless_otp_issue('login_code', $1, $2, 'https://rout.be/login', 600)", [loginKey, await q.sha256Hex(`${loginKey}:123456`)]);
+    expect(await q.fileRecoveryRequest("locked@example.test", challenge, "123456")).toBe(false);
   });
 });
