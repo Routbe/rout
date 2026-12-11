@@ -43,5 +43,5 @@ export function rootRedirectTarget(input: {
 
 export function isCustomDomainHost(host: string): boolean {
   const clean = host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
-  return Boolean(clean) && !/(^|\.)(rout\.be|rout\.app|lovable\.app|lovableproject\.com|localhost)$/.test(clean) && !/^[\d.]+$/.test(clean);
+  return Boolean(clean) && !/(^|\.)(rout\.be|rout\.app|localhost)$/.test(clean) && !/^[\d.]+$/.test(clean);
 }

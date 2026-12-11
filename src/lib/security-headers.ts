@@ -1,15 +1,11 @@
 /** Pure security-header rules (applied in src/start.ts, covered by tests). */
 
-const EDITOR_ANCESTORS = " https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com";
+/** Only rout.be may frame the app. */
+export const FRAME_ANCESTORS = "frame-ancestors 'self' https://rout.be https://*.rout.be";
 
-/** Only rout.be may frame the app; the Lovable editor only in development builds and on preview hosts. */
-export const FRAME_ANCESTORS =
-  "frame-ancestors 'self' https://rout.be https://*.rout.be" +
-  ((typeof process !== "undefined" && process.env?.["NODE_ENV"] === "development") ? EDITOR_ANCESTORS : "");
-
-/** frame-ancestors for a request: production hosts never allow the editor to frame them. */
-export function frameAncestors(preview: boolean): string {
-  return FRAME_ANCESTORS.includes("lovable.dev") || !preview ? FRAME_ANCESTORS : `${FRAME_ANCESTORS}${EDITOR_ANCESTORS}`;
+/** frame-ancestors for a request. The preview flag no longer widens framing. */
+export function frameAncestors(_preview: boolean): string {
+  return FRAME_ANCESTORS;
 }
 
 /** Public OIDC endpoints — the only paths that may answer cross-origin. */
