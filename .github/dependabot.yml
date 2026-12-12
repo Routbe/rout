@@ -27,3 +27,15 @@ updates:
     schedule:
       interval: monthly
     labels: [dependencies, crypto]
+  - package-ecosystem: bun
+    directory: /worker
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies, worker]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
