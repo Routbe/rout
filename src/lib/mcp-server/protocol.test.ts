@@ -5,6 +5,7 @@ describe("ROUT MCP protocol", () => {
   it("lists the OAuth tools and the account-less sandbox tools", () => {
     expect(listTools().map((t) => t.name)).toEqual([
       "rout_read_profile", "rout_generate_qr", "rout_create_draft", "rout_provision_workspace",
+      "rout_create_workspace", "rout_sandbox_rotate_claim",
       "rout_sandbox_challenge", "rout_sandbox_register", "rout_pow_challenge",
       "rout_sandbox_create_workspace", "rout_sandbox_design_profile", "rout_sandbox_set_login_apps", "rout_sandbox_status",
     ]);
@@ -15,6 +16,17 @@ describe("ROUT MCP protocol", () => {
     const parts = sandboxRequestParts(t, { sandbox_key: "rsk_x", pow_challenge: "c", pow_solution: "s", name: "Acme", slug: "acme" });
     expect(parts.headers).toEqual({ authorization: "Bearer rsk_x", "x-rout-pow-challenge": "c", "x-rout-pow-solution": "s" });
     expect(parts.body).toEqual({ name: "Acme", slug: "acme" });
+  });
+  it("the anonymous one-shot needs no proof-of-work and moves the idempotency key into a header", () => {
+    const t = findTool("rout_create_workspace")!;
+    expect(t.scope).toBeNull();
+    expect(t.inputSchema["required"]).toEqual(["agent_name", "name"]);
+    const parts = sandboxRequestParts(t, { agent_name: "Claude", name: "Bakery", idempotency_key: "123e4567-e89b-12d3-a456-426614174000" });
+    expect(parts.path).toBe("/api/v1/agent/workspace/create");
+    expect(parts.headers).toEqual({ "idempotency-key": "123e4567-e89b-12d3-a456-426614174000" });
+    expect(parts.body).toEqual({ agent_name: "Claude", name: "Bakery" });
+    const rotate = findTool("rout_sandbox_rotate_claim")!;
+    expect(sandboxRequestParts(rotate, { sandbox_key: "rsk_x" }).path).toBe("/api/agent/sandbox/claim/rotate");
   });
   it("pow challenge scope goes in the query string", () => {
     expect(sandboxRequestParts(findTool("rout_pow_challenge")!, { scope: "workspace" }).path).toBe("/api/v1/pow/challenge?scope=workspace");

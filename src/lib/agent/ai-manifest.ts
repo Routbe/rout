@@ -102,7 +102,7 @@ export function aiManifest(origin: string) {
       info: { title: "ROUT zero-knowledge vault API", version: "1.0.0" },
       servers: [{ url: origin }],
       components: {
-        securitySchemes: { sandbox_key: { type: "http", scheme: "bearer", bearerFormat: "rsk_<64 hex>", description: "From POST /api/agent/sandbox (proof-of-work, no account)." } },
+        securitySchemes: { sandbox_key: { type: "http", scheme: "bearer", bearerFormat: "rsk_<64 hex>", description: "From POST /api/v1/agent/workspace/create (no account, no proof-of-work) or the optional proof-of-work lane POST /api/agent/sandbox." } },
         schemas: { Diagnostic: DIAGNOSTIC_SCHEMA, DiagnosticError: errorBody },
       },
       paths: {

@@ -479,6 +479,7 @@ import { Route as AuthenticatedStudioWWorkspaceSlugFeatureRouteImport } from './
 import { Route as AuthenticatedStudioWWorkspaceSlugHubRouteImport } from './routes/_authenticated/studio_.w.$workspaceSlug.hub'
 import { Route as AuthenticatedStudioWWorkspaceSlugSettingsRouteImport } from './routes/_authenticated/studio_.w.$workspaceSlug.settings'
 import { Route as AuthenticatedStudioWWorkspaceSlugStudioRouteImport } from './routes/_authenticated/studio_.w.$workspaceSlug.studio'
+import { Route as ApiAgentSandboxClaimRotateRouteImport } from './routes/api_.agent.sandbox_.claim.rotate'
 import { Route as ApiPublicBookingsIdActionRouteImport } from './routes/api_.public.bookings.$id.$action'
 import { Route as ApiPublicIntegrationsMastodonAvatarRouteImport } from './routes/api_.public.integrations.mastodon.avatar'
 import { Route as ApiV1AgentDeveloperAppsRouteImport } from './routes/api_.v1.agent.developer.apps'
@@ -2972,6 +2973,12 @@ const AuthenticatedStudioWWorkspaceSlugStudioRoute =
     path: '/studio/w/$workspaceSlug/studio',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiAgentSandboxClaimRotateRoute =
+  ApiAgentSandboxClaimRotateRouteImport.update({
+    id: '/api_/agent/sandbox_/claim/rotate',
+    path: '/api/agent/sandbox/claim/rotate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBookingsIdActionRoute =
   ApiPublicBookingsIdActionRouteImport.update({
     id: '/api_/public/bookings/$id/$action',
@@ -3511,6 +3518,7 @@ export interface FileRoutesByFullPath {
   '/studio/w/$workspaceSlug/hub': typeof AuthenticatedStudioWWorkspaceSlugHubRoute
   '/studio/w/$workspaceSlug/settings': typeof AuthenticatedStudioWWorkspaceSlugSettingsRoute
   '/studio/w/$workspaceSlug/studio': typeof AuthenticatedStudioWWorkspaceSlugStudioRoute
+  '/api/agent/sandbox/claim/rotate': typeof ApiAgentSandboxClaimRotateRoute
   '/api/public/bookings/$id/$action': typeof ApiPublicBookingsIdActionRoute
   '/api/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
@@ -3977,6 +3985,7 @@ export interface FileRoutesByTo {
   '/studio/w/$workspaceSlug/hub': typeof AuthenticatedStudioWWorkspaceSlugHubRoute
   '/studio/w/$workspaceSlug/settings': typeof AuthenticatedStudioWWorkspaceSlugSettingsRoute
   '/studio/w/$workspaceSlug/studio': typeof AuthenticatedStudioWWorkspaceSlugStudioRoute
+  '/api/agent/sandbox/claim/rotate': typeof ApiAgentSandboxClaimRotateRoute
   '/api/public/bookings/$id/$action': typeof ApiPublicBookingsIdActionRoute
   '/api/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
@@ -4462,6 +4471,7 @@ export interface FileRoutesById {
   '/_authenticated/studio_/w/$workspaceSlug/hub': typeof AuthenticatedStudioWWorkspaceSlugHubRoute
   '/_authenticated/studio_/w/$workspaceSlug/settings': typeof AuthenticatedStudioWWorkspaceSlugSettingsRoute
   '/_authenticated/studio_/w/$workspaceSlug/studio': typeof AuthenticatedStudioWWorkspaceSlugStudioRoute
+  '/api_/agent/sandbox_/claim/rotate': typeof ApiAgentSandboxClaimRotateRoute
   '/api_/public/bookings/$id/$action': typeof ApiPublicBookingsIdActionRoute
   '/api_/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api_/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
@@ -4947,6 +4957,7 @@ export interface FileRouteTypes {
     | '/studio/w/$workspaceSlug/hub'
     | '/studio/w/$workspaceSlug/settings'
     | '/studio/w/$workspaceSlug/studio'
+    | '/api/agent/sandbox/claim/rotate'
     | '/api/public/bookings/$id/$action'
     | '/api/public/integrations/mastodon/avatar'
     | '/api/v1/agent/developer/apps'
@@ -5413,6 +5424,7 @@ export interface FileRouteTypes {
     | '/studio/w/$workspaceSlug/hub'
     | '/studio/w/$workspaceSlug/settings'
     | '/studio/w/$workspaceSlug/studio'
+    | '/api/agent/sandbox/claim/rotate'
     | '/api/public/bookings/$id/$action'
     | '/api/public/integrations/mastodon/avatar'
     | '/api/v1/agent/developer/apps'
@@ -5897,6 +5909,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio_/w/$workspaceSlug/hub'
     | '/_authenticated/studio_/w/$workspaceSlug/settings'
     | '/_authenticated/studio_/w/$workspaceSlug/studio'
+    | '/api_/agent/sandbox_/claim/rotate'
     | '/api_/public/bookings/$id/$action'
     | '/api_/public/integrations/mastodon/avatar'
     | '/api_/v1/agent/developer/apps'
@@ -6178,6 +6191,7 @@ export interface RootRouteChildren {
   ApiWalletKindIdRoute: typeof ApiWalletKindIdRoute
   ApiWalletRenderHeroDotpngRoute: typeof ApiWalletRenderHeroDotpngRoute
   ApiWalletRenderPremiumLogoDotpngRoute: typeof ApiWalletRenderPremiumLogoDotpngRoute
+  ApiAgentSandboxClaimRotateRoute: typeof ApiAgentSandboxClaimRotateRoute
   ApiPublicBookingsIdActionRoute: typeof ApiPublicBookingsIdActionRoute
   ApiV1AgentDeveloperAppsRoute: typeof ApiV1AgentDeveloperAppsRoute
   ApiV1AgentWorkspaceCreateRoute: typeof ApiV1AgentWorkspaceCreateRoute
@@ -9483,6 +9497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioWWorkspaceSlugStudioRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api_/agent/sandbox_/claim/rotate': {
+      id: '/api_/agent/sandbox_/claim/rotate'
+      path: '/api/agent/sandbox/claim/rotate'
+      fullPath: '/api/agent/sandbox/claim/rotate'
+      preLoaderRoute: typeof ApiAgentSandboxClaimRotateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/bookings/$id/$action': {
       id: '/api_/public/bookings/$id/$action'
       path: '/api/public/bookings/$id/$action'
@@ -10477,6 +10498,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWalletKindIdRoute: ApiWalletKindIdRoute,
   ApiWalletRenderHeroDotpngRoute: ApiWalletRenderHeroDotpngRoute,
   ApiWalletRenderPremiumLogoDotpngRoute: ApiWalletRenderPremiumLogoDotpngRoute,
+  ApiAgentSandboxClaimRotateRoute: ApiAgentSandboxClaimRotateRoute,
   ApiPublicBookingsIdActionRoute: ApiPublicBookingsIdActionRoute,
   ApiV1AgentDeveloperAppsRoute: ApiV1AgentDeveloperAppsRoute,
   ApiV1AgentWorkspaceCreateRoute: ApiV1AgentWorkspaceCreateRoute,

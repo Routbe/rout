@@ -114,6 +114,24 @@ export async function openDraft(env: Envelope, dk: Uint8Array): Promise<Record<s
   }
 }
 
+/**
+ * Claim rotation: same data key and draft ciphertext, but the token and code
+ * wraps are re-sealed under fresh secrets. The old claim link/code can no
+ * longer unwrap anything once the rotated envelope and hashes land together
+ * (db/0314 rout_agent_sandbox_rotate_claim). The sandbox-key wrap is kept.
+ */
+export async function rewrapClaimSecrets(
+  env: Envelope,
+  dk: Uint8Array,
+  secrets: { token: string; code: string },
+): Promise<Envelope> {
+  const wraps = { ...env.wraps };
+  for (const p of ["token", "code"] as const) {
+    wraps[p] = await encrypt(await kek(secrets[p], p, env.sid), dk, aad(env.sid, `dk:${p}`));
+  }
+  return { ...env, wraps };
+}
+
 /** Same data key and wraps, new nonce and ciphertext. */
 export async function resealDraft(env: Envelope, dk: Uint8Array, draft: unknown): Promise<Envelope> {
   const body = await encrypt(await dkKey(dk), te.encode(JSON.stringify(draft)), aad(env.sid, "draft"));

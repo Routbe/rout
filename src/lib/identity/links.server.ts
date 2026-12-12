@@ -1,3 +1,4 @@
+import { trustedClientIp } from "@/lib/client-ip";
 import { sql } from "@/lib/neon";
 import { createRevokeToken, verifyRevokeToken } from "./link-token";
 
@@ -73,7 +74,7 @@ function eventSql(linkId: string, authId: string, event: EventName, actor: Actor
 
 async function clientHashes(request?: Request | null) {
   if (!request) return { ip: null, ua: null };
-  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = trustedClientIp(request.headers);
   const ua = request.headers.get("user-agent");
   return { ip: ip ? hex(await sha(`ip:${ip}`)) : null, ua: ua ? hex(await sha(`ua:${ua}`)) : null };
 }
