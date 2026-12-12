@@ -3,7 +3,7 @@
  * except the database and structured stdout.
  */
 import { sql, runBatch } from "@/lib/neon";
-import { checkpointMessage, hmacSha256Hex, sha256Hex } from "@/lib/audit-chain";
+import { checkpointMessage, hmacSha256Hex, sha256Hex, signCheckpointEd25519 } from "@/lib/audit-chain";
 
 export interface SecurityEvent {
   eventType: string;
@@ -46,10 +46,28 @@ export async function recordSecurityEvent(e: SecurityEvent): Promise<void> {
   }
 }
 
-/** Signs the chain head for `day` (UTC, YYYY-MM-DD), stores it and prints it to stdout. */
+/**
+ * Signs the chain head for `day` (UTC, YYYY-MM-DD), stores it, anchors it
+ * externally when configured, and prints it to stdout (M2).
+ *
+ * Signing: Ed25519 (ROUT_AUDIT_SIGNING_PRIVATE_KEY, PKCS#8 base64/PEM) is
+ * preferred — verifiable by anyone with the public key, so an external
+ * anchor can detect a rewritten chain. Without it the legacy HMAC
+ * (ROUT_AUDIT_SIGNING_SECRET) is used and marked as such.
+ *
+ * Anchoring: when ROUT_AUDIT_ANCHOR_URL is set, the signed checkpoint is
+ * POSTed there (Bearer ROUT_AUDIT_ANCHOR_TOKEN when set) and a failed
+ * anchor fails the checkpoint run, so the cron retries instead of
+ * silently leaving the day unanchored. The anchor target must be
+ * append-only storage outside this database (object storage with lock,
+ * a transparency log, another provider) — see the PR description.
+ */
 export async function createDailyCheckpoint(day: string) {
+  const privateKey = process.env["ROUT_AUDIT_SIGNING_PRIVATE_KEY"];
   const secret = process.env["ROUT_AUDIT_SIGNING_SECRET"];
-  if (!secret) throw new Error("ROUT_AUDIT_SIGNING_SECRET missing");
+  if (!privateKey && !secret) {
+    throw new Error("ROUT_AUDIT_SIGNING_PRIVATE_KEY or ROUT_AUDIT_SIGNING_SECRET missing");
+  }
   const rows = (await sql`
     select id, current_hash, n from public.rout_audit_head(${day}::date)`) as { id: string; current_hash: string; n: string }[];
   const head = rows[0];
@@ -59,13 +77,61 @@ export async function createDailyCheckpoint(day: string) {
     lastHash: head?.current_hash ?? (await sha256Hex("empty")),
     rowCount: head ? Number(head.n) : 0,
   };
-  const signature = await hmacSha256Hex(secret, checkpointMessage(cp));
-  await sql`
-    insert into public.security_audit_checkpoints (day, last_id, last_hash, row_count, signature)
-    values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature})
-    on conflict (day) do nothing`;
-  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature }));
-  return { ...cp, signature };
+  const message = checkpointMessage(cp);
+  let signature: string;
+  let signatureAlg: string;
+  let publicKey: string | null = null;
+  if (privateKey) {
+    const signed = await signCheckpointEd25519(privateKey, message);
+    signature = signed.signature;
+    publicKey = signed.publicKey;
+    signatureAlg = "ed25519";
+  } else {
+    signature = await hmacSha256Hex(secret as string, message);
+    signatureAlg = "hmac-sha256";
+  }
+  try {
+    await sql`
+      insert into public.security_audit_checkpoints (day, last_id, last_hash, row_count, signature, signature_alg, public_key)
+      values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey})
+      on conflict (day) do nothing`;
+  } catch (err) {
+    // Pre-0308 database: store the checkpoint in the legacy shape rather
+    // than losing the day; the anchor below still carries the full proof.
+    if (!/signature_alg|public_key/.test(err instanceof Error ? err.message : "")) throw err;
+    await sql`
+      insert into public.security_audit_checkpoints (day, last_id, last_hash, row_count, signature)
+      values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature})
+      on conflict (day) do nothing`;
+  }
+  const anchored = await anchorCheckpoint({ ...cp, signature, signatureAlg, publicKey });
+  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature, signatureAlg, publicKey, anchored }));
+  return { ...cp, signature, signatureAlg, publicKey, anchored };
+}
+
+/** POSTs the signed checkpoint to the external anchor; throws on failure. */
+async function anchorCheckpoint(cp: {
+  day: string; lastId: number; lastHash: string; rowCount: number;
+  signature: string; signatureAlg: string; publicKey: string | null;
+}): Promise<boolean> {
+  const url = process.env["ROUT_AUDIT_ANCHOR_URL"];
+  if (!url) return false;
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {
+    throw new Error("ROUT_AUDIT_ANCHOR_URL must be https");
+  }
+  const token = process.env["ROUT_AUDIT_ANCHOR_TOKEN"];
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ type: "rout.audit.checkpoint", ...cp }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`audit anchor rejected checkpoint (${res.status})`);
+  return true;
 }
 
 /** Removes rows older than the retention window; checkpoints are kept forever. */

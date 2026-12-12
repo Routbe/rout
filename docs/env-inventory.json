@@ -2573,6 +2573,45 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_AUDIT_ANCHOR_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_ANCHOR_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_SIGNING_PRIVATE_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_AUDIT_SIGNING_SECRET",
    "class": "optional-secret",
    "owner": "rout-core",

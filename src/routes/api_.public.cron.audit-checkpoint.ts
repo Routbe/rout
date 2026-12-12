@@ -5,8 +5,8 @@ async function handle(request: Request) {
   const { cronGuard } = await import("@/lib/cron-auth");
   const denied = await cronGuard(request);
   if (denied) return denied;
-  if (!process.env["ROUT_AUDIT_SIGNING_SECRET"]) {
-    return new Response("ROUT_AUDIT_SIGNING_SECRET missing", { status: 503 });
+  if (!process.env["ROUT_AUDIT_SIGNING_PRIVATE_KEY"] && !process.env["ROUT_AUDIT_SIGNING_SECRET"]) {
+    return new Response("audit signing key missing", { status: 503 });
   }
 
   const { createDailyCheckpoint, purgeExpiredAuditRows } = await import("@/lib/audit-log.server");

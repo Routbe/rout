@@ -2002,6 +2002,8 @@ export interface PublicSecurityAuditCheckpointsRow {
   "row_count": string;
   "signature": string;
   "created_at": string | Date;
+  "signature_alg": string;
+  "public_key": string | null;
 }
 
 export interface PublicSecurityAuditLogsRow {
@@ -2015,6 +2017,7 @@ export interface PublicSecurityAuditLogsRow {
   "prev_hash": string;
   "current_hash": string;
   "created_at": string | Date;
+  "hash_version": number;
 }
 
 export interface PublicSecurityCodesRow {
