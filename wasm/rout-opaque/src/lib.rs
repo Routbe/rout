@@ -21,7 +21,9 @@ use core::slice;
 mod sss;
 
 use argon2::{Algorithm, Argon2, Block, Params, Version};
-use generic_array::{ArrayLength, GenericArray};
+// Ksf::hash is typed in opaque-ke's generic-array 0.14; use its re-export
+// instead of a direct generic-array pin that cannot move ahead of opaque-ke.
+use opaque_ke::generic_array::{ArrayLength, GenericArray};
 use opaque_ke::errors::InternalError;
 use opaque_ke::ksf::Ksf;
 use opaque_ke::{
@@ -31,7 +33,11 @@ use opaque_ke::{
     RegistrationUpload, Ristretto255, ServerLogin, ServerLoginParameters, ServerRegistration,
     ServerSetup, TripleDh,
 };
-use rand_core::{CryptoRng, Error as RandError, RngCore};
+// HostRng implements both rand_core 0.10 (this module's own trait) and
+// opaque-ke's re-exported rand 0.8 / rand_core 0.6 traits, which is what
+// opaque-ke's API bounds require until opaque-ke moves to rand_core 0.10.
+use opaque_ke::rand::{CryptoRng as OpaqueCryptoRng, RngCore as OpaqueRngCore};
+use rand_core::{CryptoRng, TryCryptoRng, TryRng};
 
 // ------------------------------------------------------------------ host
 
@@ -65,28 +71,56 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 struct HostRng;
-impl RngCore for HostRng {
-    fn next_u32(&mut self) -> u32 {
-        let mut b = [0u8; 4];
-        self.fill_bytes(&mut b);
-        u32::from_le_bytes(b)
-    }
-    fn next_u64(&mut self) -> u64 {
-        let mut b = [0u8; 8];
-        self.fill_bytes(&mut b);
-        u64::from_le_bytes(b)
-    }
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+impl HostRng {
+    fn fill(&mut self, dest: &mut [u8]) {
         if !dest.is_empty() {
             unsafe { rout_random(dest.as_mut_ptr(), dest.len()) }
         }
     }
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RandError> {
-        self.fill_bytes(dest);
+}
+impl OpaqueRngCore for HostRng {
+    fn next_u32(&mut self) -> u32 {
+        let mut b = [0u8; 4];
+        self.fill(&mut b);
+        u32::from_le_bytes(b)
+    }
+    fn next_u64(&mut self) -> u64 {
+        let mut b = [0u8; 8];
+        self.fill(&mut b);
+        u64::from_le_bytes(b)
+    }
+    fn fill_bytes(&mut self, dest: &mut [u8]) {
+        self.fill(dest)
+    }
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), opaque_ke::rand::Error> {
+        self.fill(dest);
         Ok(())
     }
 }
-impl CryptoRng for HostRng {}
+impl OpaqueCryptoRng for HostRng {}
+impl TryRng for HostRng {
+    type Error = core::convert::Infallible;
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        let mut b = [0u8; 4];
+        self.fill(&mut b);
+        Ok(u32::from_le_bytes(b))
+    }
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        let mut b = [0u8; 8];
+        self.fill(&mut b);
+        Ok(u64::from_le_bytes(b))
+    }
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
+        self.fill(dest);
+        Ok(())
+    }
+}
+impl TryCryptoRng for HostRng {}
+// rand_core 0.10 blanket impls provide Rng + CryptoRng from the above.
+const _: fn() = || {
+    fn assert_crypto_rng<T: CryptoRng>() {}
+    assert_crypto_rng::<HostRng>();
+};
 
 // ------------------------------------------------------------------ KSF
 
@@ -145,7 +179,7 @@ impl Ksf for RoutArgon2id {
 pub struct Suite;
 impl CipherSuite for Suite {
     type OprfCs = Ristretto255;
-    type KeyExchange = TripleDh<Ristretto255, sha2::Sha512>;
+    type KeyExchange = TripleDh<Ristretto255, sha2_suite::Sha512>;
     type Ksf = RoutArgon2id;
 }
 
@@ -469,7 +503,7 @@ pub unsafe extern "C" fn rout_sss_split(
         let commits = output(out_commits, n * sss::COMMIT_LEN).ok_or(E_ARGS)?;
         let mut random = [0u8; sss::MAX_SECRET * (sss::MAX_SHARES - 1)];
         let need = (k - 1) * secret_len;
-        HostRng.fill_bytes(&mut random[..need]);
+        HostRng.fill(&mut random[..need]);
         let ok = sss::split(secret, k, n, ctx, &mut random[..need], shares, commits);
         zeroize::Zeroize::zeroize(&mut random[..]);
         if ok { Ok(()) } else { Err(E_ARGS) }
