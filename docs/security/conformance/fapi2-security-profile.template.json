@@ -1,0 +1,27 @@
+{
+  "_comment": "OIDF suite template, placeholders only. Never commit real keys/secrets. See README.md.",
+  "alias": "rout-fapi2-staging",
+  "description": "ROUT FAPI 2.0 Security Profile (Final) - private_key_jwt + DPoP + OIDC",
+  "plan": "fapi2-security-profile-final-test-plan",
+  "variant": {
+    "client_auth_type": "private_key_jwt",
+    "sender_constrain": "dpop",
+    "openid": "openid_connect",
+    "fapi_profile": "plain_fapi",
+    "authorization_request_type": "simple",
+    "grant_management": "disabled"
+  },
+  "server": { "discoveryUrl": "https://eu-staging.rout.be/.well-known/openid-configuration" },
+  "client": {
+    "client_id": "<test client 1>",
+    "scope": "openid profile email",
+    "redirect_uri": "https://www.certification.openid.net/test/a/rout-fapi2-staging/callback",
+    "jwks": { "keys": ["<client 1 public JWK>"] }
+  },
+  "client2": {
+    "client_id": "<test client 2, different keys>",
+    "scope": "openid profile email",
+    "redirect_uri": "https://www.certification.openid.net/test/a/rout-fapi2-staging/callback",
+    "jwks": { "keys": ["<client 2 public JWK>"] }
+  }
+}
