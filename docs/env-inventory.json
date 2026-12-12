@@ -1295,26 +1295,22 @@
   },
   {
    "name": "FALLBACK_MAIL_API_KEY",
-   "class": "optional-secret",
+   "class": "dead-remove",
    "owner": "rout-app",
    "rotation": "provider-rotate",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/send.server.ts"
-   ],
+   "inCode": false,
+   "codeFiles": [],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
    "name": "FALLBACK_MAIL_API_URL",
-   "class": "optional-config",
+   "class": "dead-remove",
    "owner": "rout-app",
    "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/send.server.ts"
-   ],
+   "inCode": false,
+   "codeFiles": [],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
