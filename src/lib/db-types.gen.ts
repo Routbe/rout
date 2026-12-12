@@ -813,6 +813,7 @@ export interface PublicCustomDomainsRow {
   "updated_at": string | Date;
   "root_redirect_type": PublicRootRedirectKind;
   "root_redirect_url": string | null;
+  "failing_since": string | Date | null;
 }
 
 export interface PublicDiditMonthlyUsageRow {
