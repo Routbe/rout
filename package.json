@@ -137,7 +137,7 @@
     "react-i18next": "^17.0.11",
     "react-jsx-parser": "^2.4.1",
     "react-resizable-panels": "^4.27.2",
-    "recharts": "^2.15.4",
+    "recharts": "^3.11.3",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
     "remark-mdx-frontmatter": "^6.0.0",
