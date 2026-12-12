@@ -1,14 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/safe-fetch.server", () => ({
-  assertPublicHost: vi.fn(async (host: string) => {
+  resolvePublicHost: vi.fn(async (host: string) => {
     // Simuleer DNS: bekende publieke host ok, privé/loopback geblokkeerd.
-    if (host === "mastodon.social" || host === "example.org") return true;
-    return false;
+    if (host === "mastodon.social" || host === "example.org")
+      return [{ address: "93.184.216.34", family: 4 }];
+    return null;
   }),
 }));
 
-import { SsrfBlockedError, validateOutboundUrl } from "./ssrf-guard.server";
+import {
+  SsrfBlockedError,
+  validateOutboundUrl,
+  validateOutboundUrlWithAddresses,
+} from "./ssrf-guard.server";
 
 describe("validateOutboundUrl", () => {
   it("blokkeert http://localhost keihard", async () => {
@@ -50,6 +55,17 @@ describe("validateOutboundUrl", () => {
     const url = await validateOutboundUrl("https://mastodon.social/api/v1/apps");
     expect(url.hostname).toBe("mastodon.social");
     expect(url.protocol).toBe("https:");
+  });
+
+  it("returns the validated addresses for IP pinning", async () => {
+    const { url, addresses } = await validateOutboundUrlWithAddresses(
+      "https://example.org/meta.json",
+    );
+    expect(url.hostname).toBe("example.org");
+    expect(addresses).toEqual([{ address: "93.184.216.34", family: 4 }]);
+    await expect(
+      validateOutboundUrlWithAddresses("https://internal.corp/meta.json"),
+    ).rejects.toBeInstanceOf(SsrfBlockedError);
   });
 
   it("geeft een duidelijke fout bij ongeldige URLs", async () => {

@@ -74,7 +74,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: "rout_generate_qr",
     title: "Generate a QR code or short link",
-    description: "Creates a tracked QR code or short link for the signed-in member, within their plan limits. Requires the assets:write scope.",
+    description: "Creates a tracked QR code or short link for the signed-in member, within their plan limits. Requires the assets:write scope (QR codes and short links only; workspace provisioning is workspace:create).",
     scope: "assets:write",
     agentPath: "/api/agent/links",
     inputSchema: obj({

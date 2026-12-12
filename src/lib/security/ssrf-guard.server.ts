@@ -6,11 +6,11 @@
  * - alleen https:// (blokkeert http, file, gopher, ftp, ...)
  * - geldig publiek domeinformaat
  * - DNS-resolutie met blokkade van loopback, privé-, link-local- en
- *   cloud-metadata-adressen (via safe-fetch's assertPublicHost)
+ *   cloud-metadata-adressen (via safe-fetch's resolvePublicHost)
  *
  * `guardedOutboundFetch` voegt daar een strikte 5s-timeout aan toe.
  */
-import { assertPublicHost } from "@/lib/safe-fetch.server";
+import { resolvePublicHost, type ResolvedAddress } from "@/lib/safe-fetch.server";
 
 export const OUTBOUND_TIMEOUT_MS = 5000;
 
@@ -22,13 +22,27 @@ export class SsrfBlockedError extends Error {
   }
 }
 
-const DOMAIN_RE = /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
+const DOMAIN_RE =
+  /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
 
 /**
  * Valideert een uitgaande URL. Gooit `SsrfBlockedError` bij elke afwijking.
  * Retourneert de genormaliseerde URL bij succes.
  */
 export async function validateOutboundUrl(targetUrl: string, signal?: AbortSignal): Promise<URL> {
+  return (await validateOutboundUrlWithAddresses(targetUrl, signal)).url;
+}
+
+/**
+ * Same boundary as validateOutboundUrl, but also returns the validated
+ * address set. A caller that connects to one of these addresses instead
+ * of resolving the hostname again (IP pinning) closes the DNS-rebinding
+ * TOCTOU between this check and the connect.
+ */
+export async function validateOutboundUrlWithAddresses(
+  targetUrl: string,
+  signal?: AbortSignal,
+): Promise<{ url: URL; addresses: ResolvedAddress[] }> {
   let url: URL;
   try {
     url = new URL(targetUrl);
@@ -38,18 +52,19 @@ export async function validateOutboundUrl(targetUrl: string, signal?: AbortSigna
   if (url.protocol !== "https:" || url.username || url.password) {
     throw new SsrfBlockedError("Only https:// URLs are allowed");
   }
-  const host = url.hostname.toLowerCase();
-  // Domeinformaat (letterlijk IP wordt apart via assertPublicHost gecheckt).
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  // Domeinformaat (letterlijk IP wordt apart via resolvePublicHost gecheckt).
   if (!/^\d+\.\d+\.\d+\.\d+$/.test(host) && !host.includes(":") && !DOMAIN_RE.test(host)) {
     throw new SsrfBlockedError("Invalid host name");
   }
   if (url.port && url.port !== "443") {
     throw new SsrfBlockedError("Non-standard ports are not allowed");
   }
-  if (!(await assertPublicHost(host, signal))) {
+  const addresses = await resolvePublicHost(host, signal);
+  if (!addresses) {
     throw new SsrfBlockedError("Invalid or restricted host");
   }
-  return url;
+  return { url, addresses };
 }
 
 /**

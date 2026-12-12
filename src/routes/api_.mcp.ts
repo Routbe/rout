@@ -39,17 +39,21 @@ function forwardedIpHeaders(request: Request): Record<string, string> {
 
 type Handler = (ctx: { request: Request }) => Promise<Response>;
 
-async function agentHandler(path: string): Promise<Handler | null> {
-  const mod =
-    path === "/api/agent/links"
-      ? await import("./api_.agent.links")
-      : path === "/api/agent/profile/draft"
-        ? await import("./api_.agent.profile.draft")
-        : path === "/api/agent/workspaces"
-          ? await import("./api_.agent.workspaces")
-          : null;
-  const server = (mod?.Route.options as { server?: { handlers?: { POST?: Handler } } } | undefined)?.server;
-  return server?.handlers?.POST ?? null;
+/**
+ * OAuth write tools delegate to the agent handlers with the MCP resource
+ * stated here, server-side: the token must be bound to /api/mcp
+ * (RFC 8707). The same handlers serve /api/agent/* directly with
+ * "/api/agent"; no client header can select the expected audience.
+ */
+async function agentHandler(
+  path: string,
+): Promise<((request: Request, resourcePath: "/api/mcp") => Promise<Response>) | null> {
+  if (path === "/api/agent/links") return (await import("./api_.agent.links")).handleAgentLinks;
+  if (path === "/api/agent/profile/draft")
+    return (await import("./api_.agent.profile.draft")).handleAgentProfileDraft;
+  if (path === "/api/agent/workspaces")
+    return (await import("./api_.agent.workspaces")).handleAgentWorkspaces;
+  return null;
 }
 
 const SANDBOX_ROUTES: Record<string, () => Promise<{ Route: { options: unknown } }>> = {
@@ -75,7 +79,6 @@ async function callSandbox(tool: McpTool, args: Record<string, unknown>, request
     headers: {
       "content-type": "application/json",
       ...forwardedIpHeaders(request),
-      "x-rout-via": "mcp",
       ...headers,
     },
     body: spec.method === "GET" ? undefined : JSON.stringify(body),
@@ -120,7 +123,7 @@ async function handle(msg: JsonRpcRequest, request: Request) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: MCP_SERVER_INFO,
         instructions:
-          "ROUT (rout.be): link-in-bio profile hubs, social links for website footers, dynamic QR/short links and Login with ROUT for developers. No account? Build a whole workspace yourself in one call: rout_create_workspace (no proof-of-work; send an idempotency_key UUID per logical operation so retries replay the same claim) → rout_sandbox_design_profile (links, socials) → optional rout_sandbox_set_login_apps. Nothing is public before your human claims it. Give them the claim code: they sign in at rout.be and enter it under workspace settings → Claim. Lost or leaked claim pair? rout_sandbox_rotate_claim mints a fresh one and kills the old. The rout_sandbox_challenge/register tools remain as an optional proof-of-work lane with a higher quota. OAuth tools (rout_generate_qr, rout_create_draft, rout_provision_workspace) need a ROUT OAuth token and never publish; when a tool returns human_action_required, show its action_url.",
+          "ROUT (rout.be): link-in-bio profile hubs, social links for website footers, dynamic QR/short links and Login with ROUT for developers. No account? Build a whole workspace yourself in one call: rout_create_workspace (no proof-of-work; send an idempotency_key UUID per logical operation so retries replay the same claim) → rout_sandbox_design_profile (links, socials) → optional rout_sandbox_set_login_apps. Nothing is public before your human claims it. Give them the claim code: they sign in at rout.be and enter it under workspace settings → Claim. Lost or leaked claim pair? rout_sandbox_rotate_claim mints a fresh one and kills the old. The rout_sandbox_challenge/register tools remain as an optional proof-of-work lane with a higher quota. OAuth tools need a ROUT OAuth token bound to resource https://rout.be/api/mcp and never publish: rout_generate_qr needs assets:write (QR codes and short links only, not workspace provisioning), rout_create_draft needs profile:draft or workspace:draft, and rout_provision_workspace needs workspace:create. When a tool returns human_action_required, show its action_url.",
       });
     case "ping":
       return rpcResult(id, {});
@@ -143,11 +146,10 @@ async function handle(msg: JsonRpcRequest, request: Request) {
           "content-type": "application/json",
           authorization: request.headers.get("authorization") ?? "",
           ...forwardedIpHeaders(request),
-          "x-rout-via": "mcp",
         },
         body: JSON.stringify(args),
       });
-      const res = await handler({ request: inner });
+      const res = await handler(inner, "/api/mcp");
       const body = await res.json().catch(() => ({}));
       return rpcResult(id, toolResultFromAgent(res.status, body));
     }

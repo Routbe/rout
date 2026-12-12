@@ -19,6 +19,7 @@ export const DYNAMIC_CLIENT_SCOPES: readonly string[] = [
 ];
 
 /** The two protected resources an agent token can be bound to (RFC 8707). */
+export type AgentResourcePath = "/api/mcp" | "/api/agent";
 export function agentResources(issuer: string): string[] {
   const iss = issuer.replace(/\/+$/, "");
   return [`${iss}/api/mcp`, `${iss}/api/agent`];
@@ -81,7 +82,7 @@ export function audienceAllows(audiences: readonly string[], expectedResource: s
 }
 
 /** RFC 9728 protected-resource metadata for one resource path. */
-export function protectedResourceMetadata(origin: string, resourcePath: "/api/mcp" | "/api/agent") {
+export function protectedResourceMetadata(origin: string, resourcePath: AgentResourcePath) {
   const iss = origin.replace(/\/+$/, "");
   return {
     resource: `${iss}${resourcePath}`,
@@ -93,10 +94,14 @@ export function protectedResourceMetadata(origin: string, resourcePath: "/api/mc
 }
 
 /** RFC 9728 §5.1 challenge: point clients at the PRM document, not OIDC discovery. */
-export function wwwAuthenticate(origin: string, scope?: string): string {
+export function wwwAuthenticate(
+  origin: string,
+  scope?: string,
+  resourcePath: AgentResourcePath = "/api/mcp",
+): string {
   const iss = origin.replace(/\/+$/, "");
   const parts = [
-    `Bearer resource_metadata="${iss}/.well-known/oauth-protected-resource/api/mcp"`,
+    `Bearer resource_metadata="${iss}/.well-known/oauth-protected-resource${resourcePath}"`,
     `error="invalid_token"`,
   ];
   if (scope) parts.push(`scope="${scope}"`);
