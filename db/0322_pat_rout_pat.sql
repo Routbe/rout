@@ -40,7 +40,11 @@ update public.api_keys
        key_prefix = 'rout_sk_revoked'
  where key_id is null;
 
-create unique index if not exists api_keys_key_id_key
+-- Tenant-scoped uniqueness: a bare unique key_id would be a cross-tenant
+-- existence oracle (formal-rls); lookup by key_id + secret hash stays exact.
+create unique index if not exists api_keys_user_key_id_key
+  on public.api_keys (user_id, key_id) where key_id is not null;
+create index if not exists api_keys_key_id_idx
   on public.api_keys (key_id) where key_id is not null;
 
 do $mig_guard$
