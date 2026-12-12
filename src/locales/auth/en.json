@@ -418,5 +418,9 @@
   "auth.card.registerDescription": "Create your ROUT account with a passkey: no password, no tracking.",
   "auth.card.passkeyHeroSignup": "Register instantly with Passkey",
   "auth.card.signupHeroHint": "Fill in your e-mail, name and date of birth below. Your passkey is created right away with Face ID, Touch ID or your device PIN.",
-  "auth.card.modeLabel": "Sign in or create an account"
+  "auth.card.modeLabel": "Sign in or create an account",
+  "auth.scope.agentWorkspaceCreate": "Prepare a staging workspace for you to claim — nothing goes public before your claim",
+  "auth.scope.agentWorkspaceDraft": "Edit workspace drafts — you always publish yourself",
+  "auth.consent.selfReported": "This app registered itself: its name and logo are self-reported and not verified by ROUT. Check that you really want to connect this app.",
+  "auth.scope.offlineAccess": "Stay connected without asking again — you can revoke this any time in your account"
 }

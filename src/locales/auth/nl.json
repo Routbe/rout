@@ -418,5 +418,9 @@
   "auth.card.registerDescription": "Maak je ROUT-account aan met een passkey: geen wachtwoord, geen tracking.",
   "auth.card.passkeyHeroSignup": "Direct registreren met Passkey",
   "auth.card.signupHeroHint": "Vul hieronder je e-mail, naam en geboortedatum in. Je passkey wordt meteen aangemaakt met Face ID, Touch ID of je toestelcode.",
-  "auth.card.modeLabel": "Inloggen of account aanmaken"
+  "auth.card.modeLabel": "Inloggen of account aanmaken",
+  "auth.scope.agentWorkspaceCreate": "Een staging-workspace voor je klaarzetten die jij daarna claimt — niets wordt publiek vóór je claim",
+  "auth.scope.agentWorkspaceDraft": "Workspace-ontwerpen bewerken — publiceren doe je altijd zelf",
+  "auth.consent.selfReported": "Deze app heeft zichzelf geregistreerd: naam en logo zijn door de app zelf opgegeven en niet door ROUT geverifieerd. Controleer dat je deze app echt wilt verbinden.",
+  "auth.scope.offlineAccess": "Verbonden blijven zonder opnieuw toestemming te vragen — intrekken kan altijd in je account"
 }

@@ -25,6 +25,13 @@ export const Route = createFileRoute("/.well-known/rout-agent.json")({
             ],
           },
           mcp: `${o}/.well-known/mcp.json`,
+          member_oauth: {
+            note: "Agents acting for an existing member use OAuth + PKCE instead of the sandbox lane. Access tokens live at most one hour and are bound to exactly one resource (RFC 8707); a token for one resource is refused on the other. assets:write is QR codes and short links only — workspace provisioning needs workspace:create and workspace drafts need workspace:draft.",
+            connect: `${o}/connect`,
+            discovery: `${o}/.well-known/oauth-protected-resource`,
+            resources: [`${o}/api/mcp`, `${o}/api/agent`],
+            scopes: (await import("@/lib/agent/agent-scopes")).AGENT_SCOPE_DESCRIPTIONS,
+          },
           auth: "Bearer sandbox key (rsk_…) from the one-shot create; never send e-mail addresses or personal data.",
           pow_lane_steps: [
             { step: 1, method: "GET", url: `${o}/api/agent/sandbox`, returns: "challenge, difficulty_bits" },

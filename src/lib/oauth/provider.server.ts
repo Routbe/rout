@@ -76,6 +76,8 @@ export type OAuthClient = {
   /** Stille herkenning via `prompt=none`. */
   accountDiscoveryEnabled: boolean;
   subjectType: "public" | "pairwise";
+  /** How the client was registered: console, CIMD metadata URL, or DCR fallback (db/0319). */
+  registrationKind: "console" | "cimd" | "dcr";
   sectorId: string | null;
   postLogoutRedirectUris: string[];
 };
@@ -154,6 +156,10 @@ function toClient(row: Row): OAuthClient {
     allowedIps: (row["allowed_ips"] as string[] | null) ?? [],
     accountDiscoveryEnabled: Boolean(row["account_discovery_enabled"]),
     subjectType: row["subject_type"] === "pairwise" ? "pairwise" : "public",
+    registrationKind:
+      row["registration_kind"] === "cimd" || row["registration_kind"] === "dcr"
+        ? row["registration_kind"]
+        : "console",
     sectorId: typeof row["sector_id"] === "string" ? row["sector_id"] : null,
     postLogoutRedirectUris: (row["post_logout_redirect_uris"] as string[] | null) ?? [],
   };
@@ -544,6 +550,8 @@ export async function issueAuthorizationCode(input: {
   nonce?: string | null;
   acr?: string | null;
   richIdentity?: boolean;
+  /** RFC 8707 resource indicator, bound to the code (db/0319). */
+  resource?: string | null;
   /** Blind Hash Matching: sealed into the code itself, never stored in a column. */
   disclosure?: import("./blind-hash").BhmIdentity | null;
 }): Promise<string> {
@@ -555,9 +563,9 @@ export async function issueAuthorizationCode(input: {
   const hash = await sha256Base64Url(code);
   // The database binds the code to the signed-in member and re-checks the app and
   // its registered redirect URI (db/0228); input.userId must be that member.
-  const rows = (await sql`select public.rout_oauth_code_issue(${hash}, ${input.clientId}, ${input.redirectUri},
+  const rows = (await sql`select public.rout_oauth_code_issue_v2(${hash}, ${input.clientId}, ${input.redirectUri},
       ${input.scopes}, ${input.codeChallenge}, ${input.nonce ?? null}, ${input.acr ?? null},
-      ${Boolean(input.richIdentity)}, ${Math.round(CODE_TTL_MS / 1000)}) as ok`) as Row[];
+      ${Boolean(input.richIdentity)}, ${Math.round(CODE_TTL_MS / 1000)}, ${input.resource ?? null}) as ok`) as Row[];
   if (rows[0]?.["ok"] !== true) throw new OAuthError("invalid_request", "Deze app of redirect-URI is niet (meer) geldig.");
   return code;
 }
@@ -584,7 +592,7 @@ export async function grantedScopesOf(userId: string, clientId: string): Promise
  */
 async function consumeCode(code: string, clientId: string, redirectUri: string, codeVerifier: string | null) {
   const hash = await sha256Base64Url(code);
-  const rows = (await sql`select * from public.rout_oauth_code_consume(${hash}, ${clientId}, ${redirectUri}, ${codeVerifier})`) as Row[];
+  const rows = (await sql`select * from public.rout_oauth_code_consume_v2(${hash}, ${clientId}, ${redirectUri}, ${codeVerifier})`) as Row[];
   const row = rows[0];
   switch (row?.["result"]) {
     case "ok":
@@ -629,6 +637,8 @@ export async function exchangeAuthorizationCode(input: {
   redirectUri: string;
   codeVerifier: string | null;
   clientIp?: string | null;
+  /** RFC 8707: when repeated at the token endpoint it must match the code. */
+  resource?: string | null;
 }) {
   const client = await getClientByClientId(input.clientId);
   if (!client || client.status !== "active") {
@@ -654,6 +664,10 @@ export async function exchangeAuthorizationCode(input: {
   if (row["has_pkce"] !== true && (client.requirePkce || !secretVerified)) {
     // Zonder PKCE enkel voor vertrouwelijke apps die PKCE expliciet uitzetten.
     throw new OAuthError("invalid_grant", "PKCE is verplicht voor deze app.");
+  }
+  const codeResource = typeof row["resource"] === "string" ? row["resource"] : null;
+  if (input.resource && input.resource !== codeResource) {
+    throw new OAuthError("invalid_target", "De resource komt niet overeen met de autorisatieaanvraag.");
   }
   const userId = String(row["user_id"]);
   // Everything below acts for this member: their profile claims, subject and
@@ -723,7 +737,8 @@ async function issueTokensForCode(
   const accessToken = await signJwt({
     iss: issuer(),
     sub: subject,
-    aud: input.clientId,
+    // RFC 8707: agent tokens are bound to their resource next to the client.
+    aud: typeof row["resource"] === "string" && row["resource"] ? [input.clientId, row["resource"]] : input.clientId,
     scope: scopes.join(" "),
     iat: now,
     exp: now + ttl,
@@ -736,8 +751,8 @@ async function issueTokensForCode(
   if (scopes.includes("offline_access") && await hasConsent(userId, client.clientId, ["offline_access"])) {
     refreshToken = randomToken(48);
     familyId = crypto.randomUUID();
-    await sql`insert into public.oauth_refresh_tokens(family_id,token_hash,client_id,user_id,scopes,expires_at,subject,auth_time,acr)
-      values(${familyId},${await sha256Base64Url(refreshToken)},${client.clientId},${userId},${scopes},now()+interval '30 days',${subject},${row["auth_time"] ?? null},${row["acr"] ?? null})`;
+    await sql`insert into public.oauth_refresh_tokens(family_id,token_hash,client_id,user_id,scopes,expires_at,subject,auth_time,acr,resource)
+      values(${familyId},${await sha256Base64Url(refreshToken)},${client.clientId},${userId},${scopes},now()+interval '30 days',${subject},${row["auth_time"] ?? null},${row["acr"] ?? null},${typeof row["resource"] === "string" ? row["resource"] : null})`;
   }
   await sql`insert into public.oauth_access_tokens(token_hash,client_id,user_id,subject,scopes,family_id,expires_at)
     values(${await sha256Base64Url(accessToken)},${client.clientId},${userId},${subject},${scopes},${familyId},${new Date((now+ttl)*1000).toISOString()})`;
@@ -900,7 +915,7 @@ export async function isVerifiedDeveloper(userId: string): Promise<boolean> {
 /** Verifieert een door ROUT uitgegeven access-token en geeft sub + scopes terug. */
 export async function verifyAccessToken(
   token: string,
-): Promise<{ sub: string; userId: string; scopes: string[]; clientId: string | null; acr: string | null }> {
+): Promise<{ sub: string; userId: string; scopes: string[]; clientId: string | null; acr: string | null; audiences: string[] }> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new OAuthError("invalid_token", "Ongeldig token.");
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
@@ -935,15 +950,21 @@ export async function verifyAccessToken(
     throw new OAuthError("invalid_token", "Ongeldig token.");
   }
   if (!validAccessClaims(payload, issuer(), Math.floor(Date.now()/1000))) throw new OAuthError("invalid_token", "Ongeldige access-tokenclaims.");
-  // Bearer checks run without a member context: the database decides (db/0228).
-  const rows = await sql`select public.rout_oauth_access_token_check(${await sha256Base64Url(token)}, ${String(payload["sub"])}, ${String(payload["aud"])}) as user_id`;
+  // RFC 8707: aud may be [client_id, resource]; the client is the entry
+  // that is not one of ROUT's agent resources.
+  const { audiencesOf, isAgentResource } = await import("./agent-lane");
+  const audiences = audiencesOf(payload["aud"]);
+  const clientId = audiences.find((a) => !isAgentResource(a, issuer())) ?? null;
+  if (!clientId) throw new OAuthError("invalid_token", "Token heeft geen client-audience.");
+  const rows = await sql`select public.rout_oauth_access_token_check(${await sha256Base64Url(token)}, ${String(payload["sub"])}, ${clientId}) as user_id`;
   const userId = rows[0]?.["user_id"];
   if (typeof userId !== "string") throw new OAuthError("invalid_token", "Token is ingetrokken.");
   return {
     sub: String(payload["sub"]), userId,
     scopes: String(payload["scope"]).split(" ").filter(Boolean),
-    clientId: String(payload["aud"]),
+    clientId,
     acr: typeof payload["acr"] === "string" ? payload["acr"] : null,
+    audiences,
   };
 }
 

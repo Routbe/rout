@@ -49,6 +49,9 @@ export const MERGE_TABLES: Readonly<Record<string, MergeTableRule>> = {
   supporter_credentials: r("skip"),
   // EUDI wallet (0294): short-lived offers and verification requests, and wallet credentials whose
   // status index reads as revoked once the row is gone.
+  // Agent budgets (0319): short-lived counters per member+client; the
+  // secondary's counters die with the account, the primary keeps its own.
+  agent_budget_usage: r("drop"),
   oid4vci_offers: r("drop"),
   oid4vp_requests: r("drop"),
   wallet_credentials: r("drop"),

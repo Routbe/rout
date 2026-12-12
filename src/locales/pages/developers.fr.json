@@ -17,7 +17,7 @@
   "pages.developers.mcp.read": "JSON-LD public d'un profil, alias ou espace de travail",
   "pages.developers.mcp.qr": "code QR ou lien court (<c>assets:write</c>)",
   "pages.developers.mcp.draft": "préparer un brouillon Studio (<c>profile:draft</c>)",
-  "pages.developers.mcp.ws": "espace de travail de test de 48 heures avec lien de réclamation (<c>assets:write</c>)",
+  "pages.developers.mcp.ws": "espace de travail de test de 48 heures avec lien de réclamation (<c>workspace:create</c>)",
   "pages.developers.start.1": "Crée une app dans la <l>Developer Console</l> : nom, site web et adresses de retour.",
   "pages.developers.start.2": "Conserve le <c>client_id</c> et le <c>client_secret</c> affiché une seule fois sur ton serveur.",
   "pages.developers.start.3": "Pointe ta bibliothèque OIDC vers l'adresse de découverte ci-dessous.",
