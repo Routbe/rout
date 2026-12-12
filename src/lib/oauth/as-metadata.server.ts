@@ -29,6 +29,12 @@ export async function authorizationServerMetadata(): Promise<Response> {
       introspection_endpoint: `${iss}/api/public/oauth/introspect`,
       end_session_endpoint: ep.endSessionUrl,
       authorization_response_iss_parameter_supported: true,
+      // RFC 9126 PAR: offered to confidential clients; not yet required
+      // for every client (public CIMD/agent clients cannot push), so the
+      // honest global value stays false until a per-client FAPI profile
+      // enforces it.
+      pushed_authorization_request_endpoint: `${iss}/api/public/oauth/par`,
+      require_pushed_authorization_requests: false,
       prompt_values_supported: ["none", "login", "consent"],
       acr_values_supported: ["urn:rout:acr:passkey"],
       id_token_signing_alg_values_supported: ["ES256"],
