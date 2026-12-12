@@ -40,7 +40,9 @@ describe("db/0312 PUBLIC execute revoke", () => {
              count(*)::int as total
         from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
        where p.prosecdef and ns.nspname in ('public', 'vault_enclave')`)).rows[0]!;
-    expect(r.total).toBe(560);
+    // 560 definers at 0312; later migrations add their own (0314: +5), so
+    // the invariant is the zero below, not a frozen census.
+    expect(r.total).toBeGreaterThanOrEqual(560);
     expect(r.n).toBe(0);
   });
 
