@@ -102,3 +102,24 @@ export async function findForwardingToken(token: string): Promise<{ id: string; 
   const rows = (await sql`select id, forwarding_email, forwarding_email_token_expires_at from public.profiles where forwarding_email_token = ${token} limit 1`) as { id: string; forwarding_email: string | null; forwarding_email_token_expires_at: string | null }[];
   return rows[0] ?? null;
 }
+
+/**
+ * Atomically consumes a forwarding confirmation token: only the request that
+ * still sees this exact token hash, unexpired, wins and marks the address
+ * verified. A replay (or a concurrent second click) matches no row. Lives
+ * here because the WHERE clause reads the private token columns, which no
+ * other module may touch (src/test/private-profile-columns.test.ts).
+ */
+export async function consumeForwardingToken(profileId: string, tokenHash: string): Promise<boolean> {
+  const rows = (await sql`
+    update public.profiles
+       set forwarding_email_verified = true,
+           forwarding_email_token = null,
+           forwarding_email_token_expires_at = null
+     where id = ${profileId}
+       and forwarding_email_token = ${tokenHash}
+       and forwarding_email_token_expires_at > now()
+    returning id
+  `) as { id: string }[];
+  return Boolean(rows[0]);
+}
