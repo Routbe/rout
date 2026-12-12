@@ -204,6 +204,7 @@ import { Route as KaartTokenRouteImport } from './routes/kaart.$token'
 import { Route as NlSplatRouteImport } from './routes/nl.$'
 import { Route as NlPersRouteImport } from './routes/nl.pers'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as OauthDeviceRouteImport } from './routes/oauth.device'
 import { Route as OauthEndSessionRouteImport } from './routes/oauth.end-session'
 import { Route as PressPreviewsRouteImport } from './routes/press_.previews'
 import { Route as PressWalletRouteImport } from './routes/press_.wallet'
@@ -427,6 +428,7 @@ import { Route as ApiPublicIngestOmniRouteImport } from './routes/api_.public.in
 import { Route as ApiPublicLastfmHandleRouteImport } from './routes/api_.public.lastfm.$handle'
 import { Route as ApiPublicMastodonServersRouteImport } from './routes/api_.public.mastodon.servers'
 import { Route as ApiPublicMastodonStartRouteImport } from './routes/api_.public.mastodon.start'
+import { Route as ApiPublicOauthDevice_authorizationRouteImport } from './routes/api_.public.oauth.device_authorization'
 import { Route as ApiPublicOauthIntrospectRouteImport } from './routes/api_.public.oauth.introspect'
 import { Route as ApiPublicOauthPictureRouteImport } from './routes/api_.public.oauth.picture'
 import { Route as ApiPublicOauthRegisterRouteImport } from './routes/api_.public.oauth.register'
@@ -1482,6 +1484,11 @@ const NlPersRoute = NlPersRouteImport.update({
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthDeviceRoute = OauthDeviceRouteImport.update({
+  id: '/oauth/device',
+  path: '/oauth/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthEndSessionRoute = OauthEndSessionRouteImport.update({
@@ -2690,6 +2697,12 @@ const ApiPublicMastodonStartRoute = ApiPublicMastodonStartRouteImport.update({
   path: '/api/public/mastodon/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOauthDevice_authorizationRoute =
+  ApiPublicOauthDevice_authorizationRouteImport.update({
+    id: '/api_/public/oauth/device_authorization',
+    path: '/api/public/oauth/device_authorization',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOauthIntrospectRoute =
   ApiPublicOauthIntrospectRouteImport.update({
     id: '/api_/public/oauth/introspect',
@@ -3270,6 +3283,7 @@ export interface FileRoutesByFullPath {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press/previews': typeof PressPreviewsRoute
   '/press/wallet': typeof PressWalletRoute
@@ -3500,6 +3514,7 @@ export interface FileRoutesByFullPath {
   '/api/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
@@ -3745,6 +3760,7 @@ export interface FileRoutesByTo {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press/previews': typeof PressPreviewsRoute
   '/press/wallet': typeof PressWalletRoute
@@ -3972,6 +3988,7 @@ export interface FileRoutesByTo {
   '/api/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
@@ -4233,6 +4250,7 @@ export interface FileRoutesById {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press_/previews': typeof PressPreviewsRoute
   '/press_/wallet': typeof PressWalletRoute
@@ -4463,6 +4481,7 @@ export interface FileRoutesById {
   '/api_/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api_/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api_/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api_/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api_/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api_/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api_/public/oauth/register': typeof ApiPublicOauthRegisterRoute
@@ -4724,6 +4743,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press/previews'
     | '/press/wallet'
@@ -4954,6 +4974,7 @@ export interface FileRouteTypes {
     | '/api/public/lastfm/$handle'
     | '/api/public/mastodon/servers'
     | '/api/public/mastodon/start'
+    | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
@@ -5199,6 +5220,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press/previews'
     | '/press/wallet'
@@ -5426,6 +5448,7 @@ export interface FileRouteTypes {
     | '/api/public/lastfm/$handle'
     | '/api/public/mastodon/servers'
     | '/api/public/mastodon/start'
+    | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
@@ -5686,6 +5709,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press_/previews'
     | '/press_/wallet'
@@ -5916,6 +5940,7 @@ export interface FileRouteTypes {
     | '/api_/public/lastfm/$handle'
     | '/api_/public/mastodon/servers'
     | '/api_/public/mastodon/start'
+    | '/api_/public/oauth/device_authorization'
     | '/api_/public/oauth/introspect'
     | '/api_/public/oauth/picture'
     | '/api_/public/oauth/register'
@@ -6104,6 +6129,7 @@ export interface RootRouteChildren {
   NlSplatRoute: typeof NlSplatRoute
   NlPersRoute: typeof NlPersRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OauthDeviceRoute: typeof OauthDeviceRoute
   OauthEndSessionRoute: typeof OauthEndSessionRoute
   PressPreviewsRoute: typeof PressPreviewsRoute
   PressWalletRoute: typeof PressWalletRoute
@@ -6220,6 +6246,7 @@ export interface RootRouteChildren {
   ApiPublicLastfmHandleRoute: typeof ApiPublicLastfmHandleRoute
   ApiPublicMastodonServersRoute: typeof ApiPublicMastodonServersRoute
   ApiPublicMastodonStartRoute: typeof ApiPublicMastodonStartRoute
+  ApiPublicOauthDevice_authorizationRoute: typeof ApiPublicOauthDevice_authorizationRoute
   ApiPublicOauthIntrospectRoute: typeof ApiPublicOauthIntrospectRoute
   ApiPublicOauthPictureRoute: typeof ApiPublicOauthPictureRoute
   ApiPublicOauthRegisterRoute: typeof ApiPublicOauthRegisterRoute
@@ -7636,6 +7663,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/authorize'
       fullPath: '/oauth/authorize'
       preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/device': {
+      id: '/oauth/device'
+      path: '/oauth/device'
+      fullPath: '/oauth/device'
+      preLoaderRoute: typeof OauthDeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/end-session': {
@@ -9199,6 +9233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMastodonStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/oauth/device_authorization': {
+      id: '/api_/public/oauth/device_authorization'
+      path: '/api/public/oauth/device_authorization'
+      fullPath: '/api/public/oauth/device_authorization'
+      preLoaderRoute: typeof ApiPublicOauthDevice_authorizationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/oauth/introspect': {
       id: '/api_/public/oauth/introspect'
       path: '/api/public/oauth/introspect'
@@ -10480,6 +10521,7 @@ const rootRouteChildren: RootRouteChildren = {
   NlSplatRoute: NlSplatRoute,
   NlPersRoute: NlPersRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OauthDeviceRoute: OauthDeviceRoute,
   OauthEndSessionRoute: OauthEndSessionRoute,
   PressPreviewsRoute: PressPreviewsRoute,
   PressWalletRoute: PressWalletRoute,
@@ -10598,6 +10640,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLastfmHandleRoute: ApiPublicLastfmHandleRoute,
   ApiPublicMastodonServersRoute: ApiPublicMastodonServersRoute,
   ApiPublicMastodonStartRoute: ApiPublicMastodonStartRoute,
+  ApiPublicOauthDevice_authorizationRoute:
+    ApiPublicOauthDevice_authorizationRoute,
   ApiPublicOauthIntrospectRoute: ApiPublicOauthIntrospectRoute,
   ApiPublicOauthPictureRoute: ApiPublicOauthPictureRoute,
   ApiPublicOauthRegisterRoute: ApiPublicOauthRegisterRoute,

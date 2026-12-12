@@ -41,3 +41,30 @@ export function dpopFailure(result: Extract<SandboxDpopResult, { ok: false }>): 
   res.headers.set("www-authenticate", `DPoP error="invalid_dpop_proof", algs="${SANDBOX_DPOP_ALGS.join(" ")}"`);
   return res;
 }
+
+/**
+ * DPoP proof check for OAuth agent tokens (RFC 9449, phase 3). Same
+ * verifier and replay store as the sandbox lane; `extraPaths` covers
+ * the MCP hop, where the proof is addressed to /api/mcp but verified
+ * inside the /api/agent/* handler the MCP server dispatched to.
+ */
+export async function oauthDpop(
+  request: Request,
+  accessToken?: string,
+  extraPaths: string[] = [],
+): Promise<SandboxDpopResult> {
+  const { publicOrigin } = await import("./agent-auth.server");
+  const origin = publicOrigin(request);
+  const htus = [
+    ...candidateHtus(request.url, origin),
+    ...extraPaths.map((path) => `${origin}${path}`),
+  ];
+  return verifySandboxDpop({
+    header: request.headers.get("dpop"),
+    method: request.method,
+    htus: [...new Set(htus)],
+    now: Date.now(),
+    replay,
+    accessToken,
+  });
+}

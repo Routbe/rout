@@ -13,9 +13,12 @@ export async function readTokenRequest(request: Request) {
   for (const key of new Set(form.keys())) if (form.getAll(key).length !== 1) throw new OAuthError("invalid_request", "Dubbele parameters.");
   let clientId = form.get("client_id");
   let clientSecret = form.get("client_secret");
+  const clientAssertion = form.get("client_assertion");
+  const clientAssertionType = form.get("client_assertion_type");
+  if (clientAssertion && clientSecret) throw new OAuthError("invalid_client", "Dubbele client-authenticatie.");
   const authorization = request.headers.get("authorization");
   if (authorization) {
-    if (!/^Basic /i.test(authorization) || clientSecret) throw new OAuthError("invalid_client", "Dubbele of ongeldige client-authenticatie.");
+    if (!/^Basic /i.test(authorization) || clientSecret || clientAssertion) throw new OAuthError("invalid_client", "Dubbele of ongeldige client-authenticatie.");
     try {
       const decoded = atob(authorization.slice(6));
       const index = decoded.indexOf(":");
@@ -26,11 +29,11 @@ export async function readTokenRequest(request: Request) {
       clientSecret = decodeURIComponent(decoded.slice(index+1));
     } catch { throw new OAuthError("invalid_client", "Ongeldige client-authenticatie."); }
   }
-  const id = z.string().min(1).max(120).parse(clientId);
+  const id = z.string().min(1).max(500).parse(clientId);
   const token = z.string().min(1).max(32768).parse(form.get("token"));
   if (clientSecret && clientSecret.length>2048) throw new OAuthError("invalid_client", "Ongeldige client-authenticatie.");
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
-  return { clientId: id, clientSecret, token, ip };
+  return { clientId: id, clientSecret, clientAssertion, clientAssertionType, token, ip };
 }
 
 export function tokenFailure(error: unknown) {

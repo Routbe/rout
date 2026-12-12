@@ -131,9 +131,10 @@ export async function registerDynamicClient(
   const rows = (await withDbContext(
     { userId: null, workspaceId: null },
     () =>
-      sql`select public.rout_oauth_client_register_dynamic(${kind}, ${client.clientId}, ${client.name},
+      sql`select public.rout_oauth_client_register_dynamic_v2(${kind}, ${client.clientId}, ${client.name},
       ${client.logoUrl}, ${client.homepageUrl}, ${client.redirectUris}, ${client.scopes},
-      ${kind === "cimd" ? client.clientId : null}) as ok`,
+      ${kind === "cimd" ? client.clientId : null}, ${client.tokenEndpointAuthMethod},
+      ${client.jwks ? JSON.stringify(client.jwks) : null}::jsonb) as ok`,
   )) as Array<{ ok: boolean }>;
   return rows[0]?.ok === true;
 }

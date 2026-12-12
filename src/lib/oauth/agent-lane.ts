@@ -5,6 +5,7 @@
  * Fetching, caching and persistence live in cimd.server.ts / db/0319.
  */
 import { AGENT_SCOPES, isAgentScope } from "@/lib/agent/agent-scopes";
+import { validateClientJwks, type ClientJwk } from "./device-flow";
 
 /**
  * Scopes a dynamically registered client (CIMD or DCR) may ever hold:
@@ -112,6 +113,10 @@ export type DynamicClient = {
   homepageUrl: string | null;
   redirectUris: string[];
   scopes: string[];
+  /** Phase 3: public PKCE client, or private_key_jwt with inline keys. */
+  tokenEndpointAuthMethod: "none" | "private_key_jwt";
+  jwks: { keys: ClientJwk[] } | null;
+  grantTypes: string[];
 };
 
 export type DynamicClientDecision =
@@ -153,6 +158,7 @@ function validateDynamicClient(input: {
   grantTypes: unknown;
   responseTypes: unknown;
   tokenEndpointAuthMethod: unknown;
+  jwks?: unknown;
 }): DynamicClientDecision {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 80)
@@ -172,23 +178,38 @@ function validateDynamicClient(input: {
   }
   const redirectUris = [...new Set(input.redirectUris as string[])];
   const grantTypes = Array.isArray(input.grantTypes) ? input.grantTypes : ["authorization_code"];
-  if (!grantTypes.every((g) => g === "authorization_code" || g === "refresh_token")) {
+  const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+  if (
+    !grantTypes.every(
+      (g) => g === "authorization_code" || g === "refresh_token" || g === DEVICE_GRANT,
+    )
+  ) {
     return {
       ok: false,
-      error: "grant_types may only contain authorization_code and refresh_token",
+      error: "grant_types may only contain authorization_code, refresh_token and the device_code grant",
     };
   }
   const responseTypes = Array.isArray(input.responseTypes) ? input.responseTypes : ["code"];
   if (!responseTypes.every((r) => r === "code")) {
     return { ok: false, error: "response_types may only contain code" };
   }
-  // Public clients only: no secret is issued or accepted on this path.
+  // No secret is ever issued on this path: public PKCE client, or
+  // private_key_jwt with inline public keys (phase 3). jwks_uri is not
+  // fetched — a client that cannot inline keys stays public.
   const authMethod = input.tokenEndpointAuthMethod ?? "none";
-  if (authMethod !== "none") {
+  if (authMethod !== "none" && authMethod !== "private_key_jwt") {
     return {
       ok: false,
-      error: "token_endpoint_auth_method must be none (public client, PKCE required)",
+      error: "token_endpoint_auth_method must be none (public client, PKCE required) or private_key_jwt with inline jwks",
     };
+  }
+  let jwks: DynamicClient["jwks"] = null;
+  if (authMethod === "private_key_jwt") {
+    const checked = validateClientJwks(input.jwks);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    jwks = checked.jwks;
+  } else if (input.jwks !== undefined && input.jwks !== null) {
+    return { ok: false, error: "jwks is only accepted with token_endpoint_auth_method private_key_jwt" };
   }
   const requested =
     typeof input.scopes === "string"
@@ -214,6 +235,9 @@ function validateDynamicClient(input: {
       homepageUrl: cleanHttpsUrl(input.homepageUrl),
       redirectUris,
       scopes,
+      tokenEndpointAuthMethod: authMethod,
+      jwks,
+      grantTypes: grantTypes as string[],
     },
   };
 }
@@ -241,6 +265,7 @@ export function parseCimdDocument(doc: unknown, clientIdUrl: string): DynamicCli
     grantTypes: d["grant_types"],
     responseTypes: d["response_types"],
     tokenEndpointAuthMethod: d["token_endpoint_auth_method"],
+    jwks: d["jwks"],
   });
 }
 
@@ -260,6 +285,7 @@ export function validateDcrRequest(body: unknown, newClientId: string): DynamicC
     grantTypes: d["grant_types"],
     responseTypes: d["response_types"],
     tokenEndpointAuthMethod: d["token_endpoint_auth_method"],
+    jwks: d["jwks"],
   });
 }
 
