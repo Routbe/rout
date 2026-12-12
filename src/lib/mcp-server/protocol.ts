@@ -15,7 +15,7 @@ export type McpTool = {
   title: string;
   description: string;
   /** Agent scope the token must carry; null = public read. */
-  scope: "assets:write" | "profile:draft" | null;
+  scope: "assets:write" | "profile:draft" | "workspace:create" | "workspace:draft" | null;
   /** Existing agent handler the call is delegated to (write tools). */
   agentPath: "/api/agent/links" | "/api/agent/profile/draft" | "/api/agent/workspaces" | null;
   inputSchema: Record<string, unknown>;
@@ -103,8 +103,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: "rout_provision_workspace",
     title: "Provision a 24-hour staging workspace",
-    description: "Creates an unowned staging workspace and returns a single-use claim URL for the human. No e-mail is sent; unclaimed workspaces are deleted after 24 hours. Requires the assets:write scope.",
-    scope: "assets:write",
+    description: "Creates an unowned staging workspace and returns a single-use claim URL for the human. No e-mail is sent; unclaimed workspaces are deleted after 24 hours. Requires the workspace:create scope.",
+    scope: "workspace:create",
     agentPath: "/api/agent/workspaces",
     inputSchema: obj({
       name: { type: "string", minLength: 1, maxLength: 120 },

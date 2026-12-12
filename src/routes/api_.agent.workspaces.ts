@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { agentProvisionInput, claimUrl, provisionFailure } from "@/lib/agent/agent-claims";
 
 /**
- * POST /api/agent/workspaces — scope `assets:write`.
+ * POST /api/agent/workspaces — scope `workspace:create` (6B phase 2 split;
+ * `assets:write` no longer provisions workspaces). Server-side budgets:
+ * workspace_create per day + mutation per hour (db/0319).
  * Creates an unowned staging workspace for an AI agent. Zero e-mail: the body
  * schema rejects any address field; ROUT never mails about agent workspaces.
  * The answer carries the claim token exactly once — the agent delivers the
@@ -14,8 +16,13 @@ export const Route = createFileRoute("/api_/agent/workspaces")({
     handlers: {
       POST: async ({ request }) => {
         const { authenticateAgent, publicOrigin } = await import("@/lib/agent/agent-auth.server");
-        const agent = await authenticateAgent(request, "assets:write");
+        const agent = await authenticateAgent(request, "workspace:create");
         if (agent instanceof Response) return agent;
+        const { consumeAgentBudget } = await import("@/lib/agent/budget.server");
+        const budgetRefusal =
+          (await consumeAgentBudget(agent.userId, agent.clientId, "workspace_create")) ??
+          (await consumeAgentBudget(agent.userId, agent.clientId, "mutation"));
+        if (budgetRefusal) return budgetRefusal;
         const { agentError, agentOk } = await import("@/lib/agent/responses");
         const rawBody: unknown = await request.json().catch(() => null);
         const parsed = agentProvisionInput.safeParse(rawBody);

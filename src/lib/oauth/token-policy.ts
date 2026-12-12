@@ -1,7 +1,9 @@
 export function validAccessClaims(payload: Record<string, unknown>, expectedIssuer: string, nowSeconds: number): boolean {
   return payload["iss"] === expectedIssuer && payload["token_use"] === "access"
     && typeof payload["sub"] === "string" && payload["sub"].length > 0
-    && typeof payload["aud"] === "string" && payload["aud"].length > 0
+    && ((typeof payload["aud"] === "string" && payload["aud"].length > 0)
+      || (Array.isArray(payload["aud"]) && payload["aud"].length > 0
+        && payload["aud"].every((a) => typeof a === "string" && a.length > 0)))
     && typeof payload["scope"] === "string"
     && typeof payload["exp"] === "number" && Number.isFinite(payload["exp"]) && payload["exp"] > nowSeconds
     && typeof payload["iat"] === "number" && Number.isFinite(payload["iat"]) && payload["iat"] <= nowSeconds;

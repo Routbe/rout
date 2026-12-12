@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 /**
- * POST /api/agent/profile/draft — scope `profile:draft`.
+ * POST /api/agent/profile/draft — scope `profile:draft` or `workspace:draft`.
  * The agent prepares a draft on one canvas (private alias or verified
  * profile). It is merged section by section like a Studio edit; publishing
  * live always stays a human action, so the answer is `human_action_required`
@@ -22,8 +22,11 @@ export const Route = createFileRoute("/api_/agent/profile/draft")({
     handlers: {
       POST: async ({ request }) => {
         const { authenticateAgent, humanActionLink } = await import("@/lib/agent/agent-auth.server");
-        const agent = await authenticateAgent(request, "profile:draft");
+        const agent = await authenticateAgent(request, ["profile:draft", "workspace:draft"]);
         if (agent instanceof Response) return agent;
+        const { consumeAgentBudget } = await import("@/lib/agent/budget.server");
+        const budgetRefusal = await consumeAgentBudget(agent.userId, agent.clientId, "mutation");
+        if (budgetRefusal) return budgetRefusal;
         const { agentError, humanActionRequired } = await import("@/lib/agent/responses");
         const rawBody: unknown = await request.json().catch(() => null);
         const parsed = bodySchema.safeParse(rawBody);

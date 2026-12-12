@@ -237,6 +237,14 @@ export interface PublicAgentAuditLogsRow {
   "created_at": string | Date;
 }
 
+export interface PublicAgentBudgetUsageRow {
+  "user_id": string;
+  "client_id": string;
+  "kind": string;
+  "window_start": string | Date;
+  "used": number;
+}
+
 export interface PublicAgentIdempotencyKeysRow {
   "scope_hash": string;
   "key_hash": string;
@@ -1249,6 +1257,15 @@ export interface PublicOauthAuthCodesRow {
   "acr": string | null;
   "rich_identity": boolean;
   "auth_time": string | Date | null;
+  "resource": string | null;
+}
+
+export interface PublicOauthClientMetadataCacheRow {
+  "url": string;
+  "doc": JsonValue | null;
+  "negative": boolean;
+  "fetched_at": string | Date;
+  "expires_at": string | Date;
 }
 
 export interface PublicOauthClientTestUsersRow {
@@ -1307,6 +1324,8 @@ export interface PublicOauthClientsRow {
   "backchannel_webhook_secret_sealed": string | null;
   "backchannel_webhook_secret_iv": string | null;
   "agent_webhook_url": string | null;
+  "registration_kind": string;
+  "client_metadata_url": string | null;
 }
 
 export interface PublicOauthConsentsRow {
@@ -1362,6 +1381,7 @@ export interface PublicOauthRefreshTokensRow {
   "auth_time": string | Date | null;
   "acr": string | null;
   "created_at": string | Date;
+  "resource": string | null;
 }
 
 export interface PublicOauthSigningKeysRow {
@@ -3020,6 +3040,7 @@ export interface DbTables {
   "public.admin_owner_emails": PublicAdminOwnerEmailsRow;
   "public.admin_permissions": PublicAdminPermissionsRow;
   "public.agent_audit_logs": PublicAgentAuditLogsRow;
+  "public.agent_budget_usage": PublicAgentBudgetUsageRow;
   "public.agent_idempotency_keys": PublicAgentIdempotencyKeysRow;
   "public.agent_sandboxes": PublicAgentSandboxesRow;
   "public.agent_workspace_claims": PublicAgentWorkspaceClaimsRow;
@@ -3106,6 +3127,7 @@ export interface DbTables {
   "public.notifications": PublicNotificationsRow;
   "public.oauth_access_tokens": PublicOauthAccessTokensRow;
   "public.oauth_auth_codes": PublicOauthAuthCodesRow;
+  "public.oauth_client_metadata_cache": PublicOauthClientMetadataCacheRow;
   "public.oauth_client_test_users": PublicOauthClientTestUsersRow;
   "public.oauth_client_verification_requests": PublicOauthClientVerificationRequestsRow;
   "public.oauth_clients": PublicOauthClientsRow;

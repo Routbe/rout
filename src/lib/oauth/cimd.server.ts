@@ -1,0 +1,139 @@
+/**
+ * Client ID Metadata Documents (CIMD) — the primary client identification
+ * for MCP/agent clients (blueprint §3.2). The client_id is an https URL;
+ * ROUT fetches the JSON document, validates it against class-1 policy and
+ * registers/refreshes the client row (db/0319). DCR is only the fallback.
+ *
+ * SSRF defence is the design, not a detail: https only, no credentials,
+ * DNS answers checked for private/loopback/link-local space before every
+ * hop (validateOutboundUrl), at most 2 redirects each revalidated, 5 s
+ * timeout, 64 KiB size cap, JSON content-type required, no credentials
+ * sent, positive cache 1 h and negative cache 5 min against fetch
+ * amplification, plus a per-host fetch rate limit. Residual: the DNS
+ * check and the fetch resolve separately (rebinding TOCTOU); egress
+ * controls land with the Phase 5 infrastructure.
+ */
+import { isCimdClientId, parseCimdDocument, type DynamicClient } from "./agent-lane";
+
+const MAX_DOC_BYTES = 64 * 1024;
+const POSITIVE_TTL_S = 3600;
+const NEGATIVE_TTL_S = 300;
+
+async function cacheGet(
+  url: string,
+): Promise<{ doc: unknown; negative: boolean; fresh: boolean } | null> {
+  const { sql, withDbContext } = await import("@/lib/neon");
+  const rows = (await withDbContext(
+    { userId: null, workspaceId: null },
+    () => sql`select doc, negative, fresh from public.rout_oauth_cimd_cache_get(${url})`,
+  )) as Array<{ doc: unknown; negative: boolean; fresh: boolean }>;
+  return rows[0] ?? null;
+}
+
+async function cachePut(url: string, doc: unknown, negative: boolean): Promise<void> {
+  const { sql, withDbContext } = await import("@/lib/neon");
+  await withDbContext(
+    { userId: null, workspaceId: null },
+    () =>
+      sql`select public.rout_oauth_cimd_cache_put(${url}, ${doc === null ? null : JSON.stringify(doc)}::jsonb,
+      ${negative}, ${negative ? NEGATIVE_TTL_S : POSITIVE_TTL_S})`,
+  ).catch(() => undefined);
+}
+
+/** Fetch one metadata document with the full SSRF boundary. Null = refused. */
+export async function fetchCimdDocument(clientIdUrl: string): Promise<unknown | null> {
+  const { validateOutboundUrl } = await import("@/lib/security/ssrf-guard.server");
+  let current: URL;
+  try {
+    current = await validateOutboundUrl(clientIdUrl);
+  } catch {
+    return null;
+  }
+  for (let hop = 0; hop <= 2; hop++) {
+    let res: Response;
+    try {
+      res = await fetch(current.toString(), {
+        method: "GET",
+        redirect: "manual",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      return null;
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc || hop === 2) return null;
+      try {
+        current = await validateOutboundUrl(new URL(loc, current).toString());
+      } catch {
+        return null;
+      }
+      continue;
+    }
+    if (!res.ok) return null;
+    const type = res.headers.get("content-type") ?? "";
+    if (!/(^|\/)json\b/.test(type)) return null;
+    const declared = Number(res.headers.get("content-length") ?? "0");
+    if (declared > MAX_DOC_BYTES) return null;
+    const text = await res.text().catch(() => "");
+    if (!text || text.length > MAX_DOC_BYTES) return null;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolve a CIMD client_id to a registered client, fetching and caching
+ * the metadata document when needed. Returns null when the document is
+ * unreachable, invalid or rate-limited; the authorize flow then answers
+ * invalid_client without ever redirecting to an unvalidated URI.
+ */
+export async function resolveCimdClient(clientId: string): Promise<DynamicClient | null> {
+  if (!isCimdClientId(clientId)) return null;
+  const cached = await cacheGet(clientId).catch(() => null);
+  if (cached?.fresh) {
+    if (cached.negative) return null;
+    const parsed = parseCimdDocument(cached.doc, clientId);
+    return parsed.ok ? parsed.client : null;
+  }
+  // Fetch-amplification brake: at most a few cold fetches per host.
+  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const host = new URL(clientId).hostname;
+  const rl = await hitRateLimit(
+    "cimd-fetch",
+    host,
+    { limit: 10, windowSec: 3600 },
+    { failClosed: true },
+  ).catch(() => ({ ok: false, retryAfter: 60 }));
+  if (!rl.ok) return null;
+
+  const doc = await fetchCimdDocument(clientId);
+  const parsed = doc === null ? null : parseCimdDocument(doc, clientId);
+  if (!parsed?.ok) {
+    await cachePut(clientId, null, true);
+    return null;
+  }
+  await cachePut(clientId, doc, false);
+  return parsed.client;
+}
+
+/** Persist a validated dynamic client (CIMD refresh or DCR registration). */
+export async function registerDynamicClient(
+  kind: "cimd" | "dcr",
+  client: DynamicClient,
+): Promise<boolean> {
+  const { sql, withDbContext } = await import("@/lib/neon");
+  const rows = (await withDbContext(
+    { userId: null, workspaceId: null },
+    () =>
+      sql`select public.rout_oauth_client_register_dynamic(${kind}, ${client.clientId}, ${client.name},
+      ${client.logoUrl}, ${client.homepageUrl}, ${client.redirectUris}, ${client.scopes},
+      ${kind === "cimd" ? client.clientId : null}) as ok`,
+  )) as Array<{ ok: boolean }>;
+  return rows[0]?.ok === true;
+}

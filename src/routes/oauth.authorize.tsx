@@ -39,6 +39,7 @@ type Search = {
   max_age?: string;
   acr_values?: string;
   login_hint?: string;
+  resource?: string;
 };
 
 export const Route = createFileRoute("/oauth/authorize")({
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/oauth/authorize")({
         : undefined,
     acr_values: typeof search["acr_values"] === "string" ? search["acr_values"] : undefined,
     login_hint: typeof search["login_hint"] === "string" ? search["login_hint"] : undefined,
+    resource: typeof search["resource"] === "string" ? search["resource"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -86,6 +88,7 @@ export const Route = createFileRoute("/oauth/authorize")({
 
 const SCOPE_TEXT: Record<string, { icon: typeof User; text: string }> = {
   openid: { icon: KeyRound, text: "auth.scope.openid" },
+  offline_access: { icon: KeyRound, text: "auth.scope.offlineAccess" },
   profile: { icon: User, text: "auth.scope.profile" },
   email: { icon: Mail, text: "auth.scope.email" },
   linked_accounts: {
@@ -99,6 +102,8 @@ const SCOPE_TEXT: Record<string, { icon: typeof User; text: string }> = {
   "identity:legal_name": { icon: IdCard, text: "auth.scope.legalName" },
   "identity:national_id": { icon: Lock, text: "auth.scope.nationalId" },
   "assets:write": { icon: QrCode, text: "auth.scope.agentAssets" },
+  "workspace:create": { icon: Bot, text: "auth.scope.agentWorkspaceCreate" },
+  "workspace:draft": { icon: PenLine, text: "auth.scope.agentWorkspaceDraft" },
   "profile:draft": { icon: PenLine, text: "auth.scope.agentDraft" },
   "identity:read_public": { icon: Bot, text: "auth.scope.agentIdentity" },
   sybil_proof: { icon: Fingerprint, text: "auth.scope.sybilProof" },
@@ -167,6 +172,7 @@ function AuthorizePage() {
     maxAge: search.max_age ?? null,
     acrValues: search.acr_values ?? null,
     loginHint: search.login_hint ?? null,
+    resource: search.resource ?? null,
   };
 
   // The authorization request a step-up proof is bound to (server re-derives the id).
@@ -634,6 +640,14 @@ function AuthorizePage() {
           {t("auth.consent.deny")}
         </Button>
 
+        {prompt.app?.selfReported && (
+          <p className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+            {t("auth.consent.selfReported", {
+              defaultValue:
+                "Deze app heeft zichzelf geregistreerd: naam en logo zijn door de app zelf opgegeven en niet door ROUT geverifieerd. Controleer dat je deze app echt wilt verbinden.",
+            })}
+          </p>
+        )}
         <p className="mt-4 text-center text-xs text-muted-foreground">
           {prompt.app?.privacyUrl && (
             <a href={prompt.app.privacyUrl} className="underline" rel="noreferrer noopener">
