@@ -91,7 +91,8 @@ describe("db/0298 registry structure", () => {
       "select handle_normalized as h from public.handle_registry where namespace = 'system_reserved' order by 1",
     )).rows.map((r) => r.h);
     // db/0302 adds the language prefixes nl/fr/de/en on top of the 0298 seed;
-    // db/0305 adds the system mail names (audit H3).
+    // db/0305 adds the system mail names (audit H3); db/0310 adds the mail
+    // reporting names dmarc/tlsrpt/tls-rpt/mta-sts/bimi.
     expect(rows).toEqual(
       [...new Set([...SYSTEM_ROUTE_SLUGS, ...PROTECTED_PUBLIC_SLUGS, ...MAIL_SYSTEM_SLUGS, ...SYSTEM_SLUGS, "nl", "fr", "de", "en"])].sort(),
     );
