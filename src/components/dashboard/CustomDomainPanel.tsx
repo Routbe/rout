@@ -20,6 +20,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending: "Bezig",
   pointing: "TXT gevonden",
   verified: "Geslaagd",
+  grace: "DNS-controle mislukt · offline",
   error: "Fout",
 };
 

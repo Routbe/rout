@@ -1,7 +1,9 @@
 // @vitest-environment node
 /**
- * db/0284: the booking ledger. Replays db/ up to 0283 on PGlite, inserts a
- * pre-existing booking, applies 0284 with the definer guard, and checks:
+ * db/0284: the booking ledger. Replays db/ in order on PGlite, inserts a
+ * pre-existing booking just before 0284, applies 0284 with the definer
+ * guard, then the remaining migrations (0309 moves the system ledger
+ * definers to rout_system), and checks:
  *   - rout_app has no direct rights on the ledger tables;
  *   - BLAKE3 in SQL equals @noble/hashes byte for byte, and
  *     detail_commit = BLAKE3(ciphertext || salt) with no plaintext input;
@@ -80,6 +82,21 @@ async function asApp<T>(caller: string | null, query: string, params: unknown[] 
   await db.exec("begin");
   try {
     await db.exec("set local role rout_app");
+    await db.query("select set_config('rout.current_user_id', $1, true)", [caller ?? ""]);
+    const r = await db.query<T>(query, params);
+    await db.exec("commit");
+    return r.rows;
+  } catch (e) {
+    await db.exec("rollback");
+    throw e;
+  }
+}
+
+/** System ledger definers run as rout_system since db/0309, caller context kept. */
+async function asSystem<T>(caller: string | null, query: string, params: unknown[] = []): Promise<T[]> {
+  await db.exec("begin");
+  try {
+    await db.exec("set local role rout_system");
     await db.query("select set_config('rout.current_user_id', $1, true)", [caller ?? ""]);
     const r = await db.query<T>(query, params);
     await db.exec("commit");
@@ -280,18 +297,21 @@ beforeAll(async () => {
   const { pgcrypto } = await import("@electric-sql/pglite/contrib/pgcrypto");
   db = new PGlite({ extensions: { pgcrypto, btree_gist } });
   for (const step of planMigrations(listMigrationFiles(DB_DIR), new Set())) {
-    // 0284 itself runs after PRE exists, so the import of existing bookings is exercised.
-    if (step.action === "run" && step.file !== LEDGER_FILE) {
+    if (step.action !== "run") continue;
+    if (step.file === LEDGER_FILE) {
+      // PRE exists before 0284 runs, so the import of existing bookings is
+      // exercised; later migrations (e.g. 0309) then see the ledger objects.
+      await db.exec(`
+        insert into public.users (id, email) values ('${HOST}', 'host@example.test'), ('${OTHER}', 'other@example.test'),
+          ('${MA}', 'ma@example.test'), ('${MB}', 'mb@example.test');
+        insert into public.booking_event_types (id, user_id, slug, title, duration_minutes, minimum_notice_hours)
+          values ('${ET}', '${HOST}', 'intro', 'Intro', 30, 0);`);
+      await insertBooking(PRE, 8);
+      await db.exec(`begin;\n${LEDGER_SQL}\n;\n${migrationDefinerGuardSql(LEDGER_FILE)};commit;`);
+    } else {
       await db.exec(`begin;\n${readFileSync(join(DB_DIR, step.file), "utf8")}\n;commit;`);
     }
   }
-  await db.exec(`
-    insert into public.users (id, email) values ('${HOST}', 'host@example.test'), ('${OTHER}', 'other@example.test'),
-      ('${MA}', 'ma@example.test'), ('${MB}', 'mb@example.test');
-    insert into public.booking_event_types (id, user_id, slug, title, duration_minutes, minimum_notice_hours)
-      values ('${ET}', '${HOST}', 'intro', 'Intro', 30, 0);`);
-  await insertBooking(PRE, 8);
-  await db.exec(`begin;\n${LEDGER_SQL}\n;\n${migrationDefinerGuardSql(LEDGER_FILE)};commit;`);
 }, 300_000);
 
 afterAll(async () => {
@@ -394,7 +414,7 @@ describe("0284 booking ledger (PGlite isolation)", () => {
   it("never lets a host read another host's chain", async () => {
     expect(await entries(OTHER)).toEqual([]);
     expect(await asApp(null, "select * from public.rout_booking_ledger_entries(0, 1000)")).toEqual([]);
-    await expect(asApp(null, "select * from public.rout_booking_ledger_verify()")).rejects.toThrow(/forbidden/);
+    await expect(asSystem(null, "select * from public.rout_booking_ledger_verify()")).rejects.toThrow(/forbidden/);
   });
 
   it("chains every entry_hash as SHA-256(prev_hash || preimage), matching ledger.ts", async () => {
@@ -410,10 +430,10 @@ describe("0284 booking ledger (PGlite isolation)", () => {
     const v = verifyLedger(HOST, rows, [], new Map());
     expect(v.broken).toBeNull();
     expect(v.entries).toBe(rows.length);
-    const db1 = await asApp<{ ok: boolean; entries: string; head_hash: string }>(HOST, "select * from public.rout_booking_ledger_verify()");
+    const db1 = await asSystem<{ ok: boolean; entries: string; head_hash: string }>(HOST, "select * from public.rout_booking_ledger_verify()");
     expect(db1[0]!.ok).toBe(true);
     expect(db1[0]!.head_hash).toBe(v.headHash);
-    expect(await asApp(HOST, "select * from public.rout_booking_ledger_drift()")).toEqual([]);
+    expect(await asSystem(HOST, "select * from public.rout_booking_ledger_drift()")).toEqual([]);
   });
 
   it("detects a tampered preimage in the TypeScript verifier", async () => {
@@ -428,14 +448,14 @@ describe("0284 booking ledger (PGlite isolation)", () => {
     const keyId = ledgerKeyId(pk);
     const rows = await entries();
     for (const r of rows) {
-      const ok = await asApp<{ ok: boolean }>(HOST, "select public.rout_booking_ledger_attest($1, $2, $3) as ok", [r.host_seq, keyId, signEntry(sk, r.entry_hash)]);
+      const ok = await asSystem<{ ok: boolean }>(HOST, "select public.rout_booking_ledger_attest($1, $2, $3) as ok", [r.host_seq, keyId, signEntry(sk, r.entry_hash)]);
       expect(ok[0]!.ok).toBe(true);
     }
-    const att = await asApp<{ host_seq: string; key_id: string; signature: string }>(HOST, "select * from public.rout_booking_ledger_attestations(0, 1000)");
+    const att = await asSystem<{ host_seq: string; key_id: string; signature: string }>(HOST, "select * from public.rout_booking_ledger_attestations(0, 1000)");
     const v = verifyLedger(HOST, rows, att, new Map([[keyId, pk]]));
     expect(v).toMatchObject({ ok: true, unsigned: [], forged: [] });
     // Another host cannot sign this host's events.
-    const other = await asApp<{ ok: boolean }>(OTHER, "select public.rout_booking_ledger_attest(1, $1, $2) as ok", [keyId, "0".repeat(128)]);
+    const other = await asSystem<{ ok: boolean }>(OTHER, "select public.rout_booking_ledger_attest(1, $1, $2) as ok", [keyId, "0".repeat(128)]);
     expect(other[0]!.ok).toBe(false);
   });
 
@@ -456,8 +476,8 @@ describe("0284 booking ledger (PGlite isolation)", () => {
     expect(sealedCommit).not.toBe(hex(blake3(b64uDecode(ENV_BK)!)));
     expect(sealedCommit).not.toBe(hex(detailCommit(b64uDecode(ENV_BK)!, new Uint8Array(randomBytes(32)))));
     expect(verifyLedger(HOST, rows, [], new Map()).broken).toBeNull();
-    expect((await asApp<{ ok: boolean }>(HOST, "select * from public.rout_booking_ledger_verify()"))[0]!.ok).toBe(true);
-    expect(await asApp(HOST, "select * from public.rout_booking_ledger_drift()")).toEqual([]);
+    expect((await asSystem<{ ok: boolean }>(HOST, "select * from public.rout_booking_ledger_verify()"))[0]!.ok).toBe(true);
+    expect(await asSystem(HOST, "select * from public.rout_booking_ledger_drift()")).toEqual([]);
   });
 
   it(`model-checks every sequence of up to ${MC_DEPTH} operations, rollbacks included, against the reference model`, async () => {

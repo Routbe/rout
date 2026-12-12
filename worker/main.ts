@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { CLAIM_JOB, COMPLETE_JOB, FAIL_JOB, HEARTBEAT_JOB, RECOVER_ZOMBIES } from "./queue";
 import { prepare, removeObject, storage, upload, type ClaimedJob } from "./media";
 import { EventHub } from "./events";
+import { databaseTlsOptions } from "../src/lib/db-tls";
 
 const url = process.env.OMNI_DATABASE_URL;
 const secret = process.env.OMNI_REALTIME_SECRET;
@@ -14,8 +15,13 @@ const eventEndpoint = new URL(eventsUrl);
 if (appOrigin.protocol !== "https:" || appOrigin.origin !== origin || eventEndpoint.protocol !== "https:" || eventEndpoint.pathname !== "/events") throw new Error("invalid_worker_origins");
 // This is a separate VPS process, NOT the webapp's Neon HTTP connector.
 // Use unpooled PostgreSQL. The connector cannot provide a TCP LISTEN session.
-const db = postgres(url, { max: 3, ssl: "require", connection: { application_name: "rout-omni-worker" } });
-const listener = postgres(url, { max: 1, ssl: "require", connection: { application_name: "rout-omni-listener" } });
+// Same TLS gate as the web runtime: ssl "require" while DATABASE_TLS_* is
+// unset, verify-full against the internal CA (plus optional mTLS client
+// certificate) once DATABASE_TLS_CA_PEM is configured; invalid or partial
+// configuration throws here, before any socket opens. See src/lib/db-tls.ts.
+const ssl = databaseTlsOptions(process.env, url);
+const db = postgres(url, { max: 3, ssl, connection: { application_name: "rout-omni-worker" } });
+const listener = postgres(url, { max: 1, ssl, connection: { application_name: "rout-omni-listener" } });
 storage();
 const role = await db`select r.rolsuper,r.rolbypassrls,pg_has_role(current_user,'rout_omni_worker','member') as member,
  exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
