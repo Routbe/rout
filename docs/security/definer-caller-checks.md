@@ -78,3 +78,29 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | `vault_enclave.retrieve_sdm_for_recovery` | already-token | tap-data + lockout na 3 failures; CMAC-verificatie in app |
 | `vault_enclave.revoke_member_cards` | already-caller | caller_user_id, alleen eigen kaarten/intents |
 | `vault_enclave.store_pake_signup_registration` | already-caller | caller = verse identiteit (<15 min, geen passkey/profiel) |
+
+## 0317 — workspace/admin + booking/agent/jobs (klasse J/K)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_telegram_contact_forget` | guard-sys | bot-webhook/systeem of admin; caller context-loos gemaakt |
+| `public.rout_telegram_contact_remember` | guard-sys | bot-webhook/systeem of admin; caller context-loos gemaakt |
+| `public.rout_trust_domain_report` | guard-sys | attestatie-cron/systeem of admin; caller context-loos gemaakt |
+| `public.delete_account` | already-caller | auth.uid() verplicht, alleen eigen rijen |
+| `public.rout_agent_audit_mark_reverted` | already-caller | workspace owner/admin via rout_workspace_role |
+| `public.rout_alias_job_enqueue` | guard-self | zelf/systeem/admin |
+| `public.rout_alias_job_finish` | guard-owner | job-eigenaar/systeem/admin (cron context-loos) |
+| `public.rout_alias_job_requeue_user` | guard-self | zelf/systeem/admin |
+| `public.rout_availability_enqueue` | guard-self | zelf/systeem/admin; cross-host enqueue in app context-loos gemaakt |
+| `public.rout_availability_retry` | guard-self | zelf/systeem/admin (cron) |
+| `public.rout_booking_release_hold` | guard-owner | host/systeem/admin; gast-pad context-loos, cron-sweep via 0313 |
+| `public.rout_booking_request_resolve` | guard-owner | profiel-eigenaar/systeem/admin; token-route context-loos |
+| `public.rout_booking_set_checkout` | guard-owner | host/systeem/admin; gast-checkout context-loos, sessie-formaat + alleen als leeg |
+| `public.rout_forwarding_send_check` | guard-self | zelf/systeem/admin; limieten in body |
+| `public.rout_identity_label_put` | already-caller | rout_identity_account_visible: admin of eigen account, geen context = false |
+| `public.rout_identity_records_purge` | already-token | rout_purge_due: purge-context + vervaldatum in DB |
+| `public.rout_merge_ticket_bind` | guard-self | secondary zelf/systeem/admin; ticket-venster in body |
+| `public.rout_onboarding_drafts_purge` | already-token | rout_purge_due: purge-context + vervaldatum in DB |
+| `public.rout_profile_field_key_register` | bootstrap-bound | alleen als ring leeg is, conflict=noop, audit; verse deploy bootstrap |
+| `public.rout_webhook_delivery_enqueue` | guard-self | eigenaar/systeem/admin |
+| `public.rout_webhook_delivery_result` | guard-owner-join | endpoint-eigenaar/systeem/admin (delivery-cron context-loos) |

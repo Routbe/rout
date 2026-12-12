@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { decryptText, encryptText } from "@/lib/phone/phone-crypto";
 
 const secret = () => process.env["PHONE_ENCRYPTION_KEY"] ?? "";
@@ -20,7 +20,7 @@ export async function telegramSend(botToken: string, chatId: number, text: strin
 
 export async function rememberContact(chatId: number, phone: string) {
   const enc = await encryptText(phone, secret());
-  await sql`select public.rout_telegram_contact_remember(${chatId}, ${enc})`;
+  await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_telegram_contact_remember(${chatId}, ${enc})`);
 }
 
 export async function contactFor(chatId: number): Promise<string | null> {
@@ -29,5 +29,5 @@ export async function contactFor(chatId: number): Promise<string | null> {
 }
 
 export async function forgetContact(chatId: number) {
-  await sql`select public.rout_telegram_contact_forget(${chatId})`;
+  await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_telegram_contact_forget(${chatId})`);
 }
