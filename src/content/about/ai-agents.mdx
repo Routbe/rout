@@ -4,7 +4,7 @@ description: "Hoe een AI-agent zonder account een volledige ROUT workspace bouwt
 seo_title: "Workspaces gebouwd door AI-agents | ROUT"
 seo_description: "Een AI-agent bouwt zonder account een volledige ROUT-workspace voor je klaar. Lees hoe dat werkt en hoe jij die workspace daarna veilig claimt."
 category: "about"
-last_updated: "2026-11-04"
+last_updated: "2026-12-12"
 ai_ready: true
 ---
 
@@ -18,7 +18,7 @@ Een AI-agent kan voor jou een volledige ROUT workspace opzetten — met profiel-
 - Een profiel ontwerpen in de Studio: naam, slogan, thema, kaartstijl, blokken en weergave-instellingen.
 - Tot drie login-apps klaarzetten, met hun terugkeer-adressen.
 
-Zolang niemand de workspace claimt, is er niets publiek: geen profiel, geen werkende login-app, geen e-mail. Na 48 uur wordt een ongeclaimde workspace volledig verwijderd.
+Zolang niemand de workspace claimt, is er niets publiek: geen profiel, geen werkende login-app, geen e-mail. Na 24 uur wordt een ongeclaimde workspace volledig verwijderd.
 
 ## Zo claim je
 
@@ -38,4 +38,4 @@ De AI geeft je een **claim-link**, een **QR-code** of een **claimcode** (`ROUT-X
 
 ## Voor AI-agents
 
-Machine-leesbare stappen staan in [/.well-known/rout-agent.json](/.well-known/rout-agent.json) en [llms.txt](/llms.txt). Kort: `GET /api/agent/sandbox` → los de rekenpuzzel op → `POST /api/agent/sandbox` → `POST /api/agent/sandbox/workspace` → `PATCH /api/agent/sandbox/profile` → `PUT /api/agent/sandbox/apps` → geef de claim-link, QR-code of code aan je mens.
+Machine-leesbare stappen staan in [/.well-known/rout-agent.json](/.well-known/rout-agent.json) en [llms.txt](/llms.txt). Kort: `POST /api/v1/agent/workspace/create` met een `Idempotency-Key`-header (geen account, geen rekenpuzzel; de workspace blijft in quarantaine tot de claim) → `PATCH /api/v1/agent/workspace/{id}/studio` → `PUT /api/v1/agent/developer/apps` → geef de claim-link, QR-code of code aan je mens. Een verloren of gelekt claimpaar roteer je met `POST /api/agent/sandbox/claim/rotate`.

@@ -237,16 +237,31 @@ export interface PublicAgentAuditLogsRow {
   "created_at": string | Date;
 }
 
+export interface PublicAgentIdempotencyKeysRow {
+  "scope_hash": string;
+  "key_hash": string;
+  "request_hash": string;
+  "status": string;
+  "sandbox_id": string | null;
+  "workspace_id": string | null;
+  "slug": string | null;
+  "created_at": string | Date;
+  "completed_at": string | Date | null;
+  "expires_at": string | Date;
+}
+
 export interface PublicAgentSandboxesRow {
   "id": string;
   "key_hash": string;
-  "pow_hash": string;
+  "pow_hash": string | null;
   "ip_bucket": string;
   "agent_name": string;
   "workspace_id": string | null;
   "created_at": string | Date;
   "expires_at": string | Date;
   "revoked_at": string | Date | null;
+  "lane": string;
+  "egress_bucket": string;
 }
 
 export interface PublicAgentWorkspaceClaimsRow {
@@ -262,6 +277,7 @@ export interface PublicAgentWorkspaceClaimsRow {
   "code_hash": string | null;
   "sandbox_id": string | null;
   "pending_apps": JsonValue;
+  "claim_rotations": number;
 }
 
 export interface PublicAliasProfilesRow {
@@ -3004,6 +3020,7 @@ export interface DbTables {
   "public.admin_owner_emails": PublicAdminOwnerEmailsRow;
   "public.admin_permissions": PublicAdminPermissionsRow;
   "public.agent_audit_logs": PublicAgentAuditLogsRow;
+  "public.agent_idempotency_keys": PublicAgentIdempotencyKeysRow;
   "public.agent_sandboxes": PublicAgentSandboxesRow;
   "public.agent_workspace_claims": PublicAgentWorkspaceClaimsRow;
   "public.alias_profiles": PublicAliasProfilesRow;
