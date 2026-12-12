@@ -1260,6 +1260,12 @@ export interface PublicOauthAuthCodesRow {
   "resource": string | null;
 }
 
+export interface PublicOauthClientAssertionJtiRow {
+  "client_id": string;
+  "jti_hash": string;
+  "expires_at": string | Date;
+}
+
 export interface PublicOauthClientMetadataCacheRow {
   "url": string;
   "doc": JsonValue | null;
@@ -1326,6 +1332,8 @@ export interface PublicOauthClientsRow {
   "agent_webhook_url": string | null;
   "registration_kind": string;
   "client_metadata_url": string | null;
+  "token_endpoint_auth_method": string;
+  "jwks": JsonValue | null;
 }
 
 export interface PublicOauthConsentsRow {
@@ -1343,6 +1351,23 @@ export interface PublicOauthDebugEventsRow {
   "outcome": string;
   "error_code": string | null;
   "detail": JsonValue;
+  "created_at": string | Date;
+}
+
+export interface PublicOauthDeviceAuthorizationsRow {
+  "id": string;
+  "device_code_hash": string;
+  "user_code_hash": string;
+  "client_id": string;
+  "scopes": Array<string>;
+  "resource": string | null;
+  "status": string;
+  "user_id": string | null;
+  "auth_time": string | Date | null;
+  "interval_seconds": number;
+  "last_poll_at": string | Date | null;
+  "poll_count": number;
+  "expires_at": string | Date;
   "created_at": string | Date;
 }
 
@@ -1382,6 +1407,7 @@ export interface PublicOauthRefreshTokensRow {
   "acr": string | null;
   "created_at": string | Date;
   "resource": string | null;
+  "dpop_jkt": string | null;
 }
 
 export interface PublicOauthSigningKeysRow {
@@ -3127,12 +3153,14 @@ export interface DbTables {
   "public.notifications": PublicNotificationsRow;
   "public.oauth_access_tokens": PublicOauthAccessTokensRow;
   "public.oauth_auth_codes": PublicOauthAuthCodesRow;
+  "public.oauth_client_assertion_jti": PublicOauthClientAssertionJtiRow;
   "public.oauth_client_metadata_cache": PublicOauthClientMetadataCacheRow;
   "public.oauth_client_test_users": PublicOauthClientTestUsersRow;
   "public.oauth_client_verification_requests": PublicOauthClientVerificationRequestsRow;
   "public.oauth_clients": PublicOauthClientsRow;
   "public.oauth_consents": PublicOauthConsentsRow;
   "public.oauth_debug_events": PublicOauthDebugEventsRow;
+  "public.oauth_device_authorizations": PublicOauthDeviceAuthorizationsRow;
   "public.oauth_email_deliveries": PublicOauthEmailDeliveriesRow;
   "public.oauth_email_forwarding_rules": PublicOauthEmailForwardingRulesRow;
   "public.oauth_refresh_tokens": PublicOauthRefreshTokensRow;

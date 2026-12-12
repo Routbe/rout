@@ -145,6 +145,7 @@ async function handle(msg: JsonRpcRequest, request: Request) {
         headers: {
           "content-type": "application/json",
           authorization: request.headers.get("authorization") ?? "",
+          ...(request.headers.get("dpop") ? { dpop: request.headers.get("dpop")! } : {}),
           ...forwardedIpHeaders(request),
         },
         body: JSON.stringify(args),
@@ -171,10 +172,10 @@ export const Route = createFileRoute("/api_/mcp")({
 
         // Write calls without any bearer token: refuse at the HTTP level so MCP clients start OAuth.
         const needsAuth = batch.some((m) => isRpcRequest(m) && m.method === "tools/call" && findTool(m.params?.["name"])?.scope);
-        if (needsAuth && !/^Bearer\s+\S+/i.test(request.headers.get("authorization") ?? "")) {
+        if (needsAuth && !/^(?:Bearer|DPoP)\s+\S+/i.test(request.headers.get("authorization") ?? "")) {
           const { publicOrigin } = await import("@/lib/agent/agent-auth.server");
           return json(
-            { error: "invalid_token", message: "Send a ROUT OAuth access token with agent scopes as `Authorization: Bearer <token>`." },
+            { error: "invalid_token", message: "Send a ROUT OAuth access token with agent scopes as `Authorization: Bearer <token>` (or `DPoP <token>` plus a fresh DPoP proof for DPoP-bound tokens)." },
             401,
             {
               "www-authenticate": (await import("@/lib/oauth/agent-lane")).wwwAuthenticate(

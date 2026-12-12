@@ -422,5 +422,17 @@
   "auth.scope.agentWorkspaceCreate": "Prepare a staging workspace for you to claim — nothing goes public before your claim",
   "auth.scope.agentWorkspaceDraft": "Edit workspace drafts — you always publish yourself",
   "auth.consent.selfReported": "This app registered itself: its name and logo are self-reported and not verified by ROUT. Check that you really want to connect this app.",
-  "auth.scope.offlineAccess": "Stay connected without asking again — you can revoke this any time in your account"
+  "auth.scope.offlineAccess": "Stay connected without asking again — you can revoke this any time in your account",
+  "auth.device.title": "Connect a device",
+  "auth.device.warning": "Only continue if you started this yourself on your device just now. Never enter a code that someone sent you — approving gives that person access to your account.",
+  "auth.device.loading": "Loading",
+  "auth.device.signInFirst": "Sign in first, then enter the code your device shows.",
+  "auth.device.codeLabel": "Code on your device",
+  "auth.device.continue": "Continue",
+  "auth.device.invalid": "That code is unknown, expired or already used. Check the code on your device and try again.",
+  "auth.device.approved": "Device connected",
+  "auth.device.denied": "Request denied",
+  "auth.device.doneHint": "You can close this page and return to your device.",
+  "auth.device.expires": "This request expires at",
+  "auth.device.startedByMe": "I started this myself on my device just now."
 }

@@ -13,7 +13,10 @@ export type UserInfoDeps = {
     scopes: string[];
     clientId: string | null;
     acr: string | null;
+    dpopJkt?: string | null;
   }>;
+  /** RFC 9449 proof check (htm/htu/iat/jti/ath) for cnf.jkt-bound tokens. Absent = bound tokens refused. */
+  verifyDpop?: (request: Request, accessToken: string) => Promise<{ ok: boolean; jkt?: string }>;
   generateUserInfoResponse: (
     userId: string,
     clientId: string,
@@ -28,7 +31,8 @@ const HEADERS = { "access-control-allow-origin": "*", "cache-control": "no-store
 
 export async function handleUserInfo(request: Request, deps: UserInfoDeps): Promise<Response> {
   const auth = request.headers.get("authorization") ?? "";
-  if (!auth.toLowerCase().startsWith("bearer ") || !auth.slice(7).trim()) {
+  const presented = /^(?:Bearer|DPoP)\s+(.+)$/i.exec(auth)?.[1]?.trim();
+  if (!presented) {
     return Response.json(
       { error: "invalid_token", error_description: "Bearer-token ontbreekt." },
       { status: 401, headers: { ...HEADERS, "www-authenticate": 'Bearer error="invalid_token"' } },
@@ -37,7 +41,7 @@ export async function handleUserInfo(request: Request, deps: UserInfoDeps): Prom
 
   let identity: Awaited<ReturnType<UserInfoDeps["verifyAccessToken"]>>;
   try {
-    identity = await deps.verifyAccessToken(auth.slice(7).trim());
+    identity = await deps.verifyAccessToken(presented);
   } catch (error) {
     if (deps.isOAuthError(error)) {
       // Eigen, vaste meldingen (bv. "Token is ingetrokken.") zijn veilig om te tonen.
@@ -51,6 +55,18 @@ export async function handleUserInfo(request: Request, deps: UserInfoDeps): Prom
       { error: "temporarily_unavailable", error_description: GENERIC_TEMPORARY_ERROR },
       { status: 503, headers: HEADERS },
     );
+  }
+
+  // RFC 9449: a cnf.jkt-bound token never works as a plain Bearer here
+  // either; it needs a fresh proof from the bound key (ath included).
+  if (identity.dpopJkt) {
+    const proof = deps.verifyDpop ? await deps.verifyDpop(request, presented).catch(() => null) : null;
+    if (!proof?.ok || proof.jkt !== identity.dpopJkt) {
+      return Response.json(
+        { error: "invalid_token", error_description: "Dit token is DPoP-gebonden; stuur een verse DPoP-proof van dezelfde sleutel." },
+        { status: 401, headers: { ...HEADERS, "www-authenticate": 'DPoP error="invalid_dpop_proof", algs="ES256 Ed25519"' } },
+      );
+    }
   }
 
   try {

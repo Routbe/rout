@@ -78,6 +78,10 @@ export type OAuthClient = {
   subjectType: "public" | "pairwise";
   /** How the client was registered: console, CIMD metadata URL, or DCR fallback (db/0319). */
   registrationKind: "console" | "cimd" | "dcr";
+  /** Phase 3: how this client authenticates at the token endpoint. */
+  tokenEndpointAuthMethod: "none" | "client_secret_post" | "client_secret_basic" | "private_key_jwt";
+  /** Registered public keys for private_key_jwt (never private members). */
+  jwks: { keys: import("./device-flow").ClientJwk[] } | null;
   sectorId: string | null;
   postLogoutRedirectUris: string[];
 };
@@ -161,6 +165,16 @@ function toClient(row: Row): OAuthClient {
         ? row["registration_kind"]
         : "console",
     sectorId: typeof row["sector_id"] === "string" ? row["sector_id"] : null,
+    tokenEndpointAuthMethod:
+      row["token_endpoint_auth_method"] === "private_key_jwt" ||
+      row["token_endpoint_auth_method"] === "client_secret_basic" ||
+      row["token_endpoint_auth_method"] === "client_secret_post"
+        ? row["token_endpoint_auth_method"]
+        : "none",
+    jwks:
+      row["jwks"] && typeof row["jwks"] === "object"
+        ? (row["jwks"] as { keys: import("./device-flow").ClientJwk[] })
+        : null,
     postLogoutRedirectUris: (row["post_logout_redirect_uris"] as string[] | null) ?? [],
   };
 }
@@ -634,28 +648,25 @@ export async function exchangeAuthorizationCode(input: {
   code: string;
   clientId: string;
   clientSecret?: string | null;
+  /** RFC 7523 private_key_jwt assertion (phase 3). */
+  clientAssertion?: string | null;
+  clientAssertionType?: string | null;
   redirectUri: string;
   codeVerifier: string | null;
   clientIp?: string | null;
   /** RFC 8707: when repeated at the token endpoint it must match the code. */
   resource?: string | null;
+  /** RFC 9449: thumbprint of the DPoP key presented at the token endpoint. */
+  dpopJkt?: string | null;
 }) {
-  const client = await getClientByClientId(input.clientId);
-  if (!client || client.status !== "active") {
-    throw new OAuthError("invalid_client", "Onbekende app.");
-  }
-  if (!ipAllowed(client, input.clientIp ?? null)) {
-    throw new OAuthError("invalid_client", "Dit IP-adres mag geen tokens ophalen voor deze app.");
-  }
-  const secretHash = await clientSecretHash(input.clientId);
-  let secretVerified = false;
-  if (secretHash) {
-    const ok = input.clientSecret
-      ? await verifyClientSecret(input.clientSecret, secretHash, await secretPepper())
-      : false;
-    if (!ok) throw new OAuthError("invalid_client", "Clientsecret klopt niet.");
-    secretVerified = true;
-  }
+  const client = await authenticateTokenClient({
+    clientId: input.clientId,
+    clientSecret: input.clientSecret ?? null,
+    clientAssertion: input.clientAssertion ?? null,
+    clientAssertionType: input.clientAssertionType ?? null,
+    ip: input.clientIp ?? null,
+  });
+  const secretVerified = client.tokenEndpointAuthMethod !== "none";
 
   const row = await consumeCode(input.code, input.clientId, input.redirectUri, input.codeVerifier);
   if (!redirectUrisMatch(String(row["redirect_uri"]), input.redirectUri)) {
@@ -676,7 +687,7 @@ export async function exchangeAuthorizationCode(input: {
 }
 
 async function issueTokensForCode(
-  input: { code: string; clientId: string },
+  input: { code: string; clientId: string; dpopJkt?: string | null },
   client: OAuthClient,
   row: Row,
   userId: string,
@@ -744,6 +755,9 @@ async function issueTokensForCode(
     exp: now + ttl,
     token_use: "access",
     jti: randomToken(16),
+    // RFC 9449 sender-constraining: the resource server demands a fresh
+    // proof from this key on every call (agent-auth.server.ts).
+    ...(input.dpopJkt ? { cnf: { jkt: input.dpopJkt } } : {}),
     ...(row["acr"] ? { acr: String(row["acr"]) } : {}),
   });
   let refreshToken: string | undefined;
@@ -751,8 +765,8 @@ async function issueTokensForCode(
   if (scopes.includes("offline_access") && await hasConsent(userId, client.clientId, ["offline_access"])) {
     refreshToken = randomToken(48);
     familyId = crypto.randomUUID();
-    await sql`insert into public.oauth_refresh_tokens(family_id,token_hash,client_id,user_id,scopes,expires_at,subject,auth_time,acr,resource)
-      values(${familyId},${await sha256Base64Url(refreshToken)},${client.clientId},${userId},${scopes},now()+interval '30 days',${subject},${row["auth_time"] ?? null},${row["acr"] ?? null},${typeof row["resource"] === "string" ? row["resource"] : null})`;
+    await sql`insert into public.oauth_refresh_tokens(family_id,token_hash,client_id,user_id,scopes,expires_at,subject,auth_time,acr,resource,dpop_jkt)
+      values(${familyId},${await sha256Base64Url(refreshToken)},${client.clientId},${userId},${scopes},now()+interval '30 days',${subject},${row["auth_time"] ?? null},${row["acr"] ?? null},${typeof row["resource"] === "string" ? row["resource"] : null},${input.dpopJkt ?? null})`;
   }
   await sql`insert into public.oauth_access_tokens(token_hash,client_id,user_id,subject,scopes,family_id,expires_at)
     values(${await sha256Base64Url(accessToken)},${client.clientId},${userId},${subject},${scopes},${familyId},${new Date((now+ttl)*1000).toISOString()})`;
@@ -761,11 +775,44 @@ async function issueTokensForCode(
   return {
     access_token: accessToken,
     id_token: idToken,
-    token_type: "Bearer",
+    token_type: input.dpopJkt ? "DPoP" : "Bearer",
     expires_in: ttl,
     scope: scopes.join(" "),
     ...(refreshToken ? { refresh_token: refreshToken } : {}),
   };
+}
+
+/**
+ * Device-flow grant (RFC 8628, phase 3): same minting path as an
+ * authorization code — minor firewall, agent TTL cap, subject vault,
+ * consent-gated refresh, DPoP cnf — with the approval moment as
+ * auth_time and no redirect/nonce/rich-identity.
+ */
+export async function issueTokensForDeviceGrant(input: {
+  client: OAuthClient;
+  userId: string;
+  scopes: string[];
+  resource: string | null;
+  authTime: string | null;
+  dpopJkt?: string | null;
+}) {
+  const row: Row = {
+    scopes: input.scopes,
+    resource: input.resource,
+    auth_time: input.authTime,
+    acr: null,
+    nonce: null,
+    rich_identity: false,
+    redirect_uri: input.client.redirectUris[0] ?? null,
+  };
+  return withDbContext({ userId: input.userId, workspaceId: null }, () =>
+    issueTokensForCode(
+      { code: "", clientId: input.client.clientId, dpopJkt: input.dpopJkt ?? null },
+      input.client,
+      row,
+      input.userId,
+    ),
+  );
 }
 
 /** Claims volgens de toegestane scopes; `sub` komt altijd uit de subject-vault, nooit het interne id. */
@@ -915,7 +962,7 @@ export async function isVerifiedDeveloper(userId: string): Promise<boolean> {
 /** Verifieert een door ROUT uitgegeven access-token en geeft sub + scopes terug. */
 export async function verifyAccessToken(
   token: string,
-): Promise<{ sub: string; userId: string; scopes: string[]; clientId: string | null; acr: string | null; audiences: string[] }> {
+): Promise<{ sub: string; userId: string; scopes: string[]; clientId: string | null; acr: string | null; audiences: string[]; dpopJkt: string | null }> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new OAuthError("invalid_token", "Ongeldig token.");
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
@@ -965,6 +1012,11 @@ export async function verifyAccessToken(
     clientId,
     acr: typeof payload["acr"] === "string" ? payload["acr"] : null,
     audiences,
+    dpopJkt:
+      payload["cnf"] && typeof payload["cnf"] === "object" &&
+      typeof (payload["cnf"] as Record<string, unknown>)["jkt"] === "string"
+        ? String((payload["cnf"] as Record<string, unknown>)["jkt"])
+        : null,
   };
 }
 
@@ -1157,10 +1209,17 @@ export async function finishPasskeyStepUp(
 }
 
 /** Scoped subject for a token. Never the internal account id (see subject-vault.server.ts). */
-export async function subjectFor(client: OAuthClient, userId: string, redirectUri: string): Promise<{ sub: string; previousSub: string | null }> {
-  if (client.subjectType === "pairwise") {
-    const sector = redirectSector(redirectUri);
+export async function subjectFor(client: OAuthClient, userId: string, redirectUri: string | null): Promise<{ sub: string; previousSub: string | null }> {
+  if (client.subjectType === "pairwise" && client.registrationKind === "console") {
+    // Console apps: the sector is the one registered redirect host.
+    // Dynamic (CIMD/DCR) clients lock their sector at registration
+    // (db/0320: metadata host / client_id) and device grants have no
+    // redirect at all, so there is no redirect sector to compare.
+    const sector = redirectUri ? redirectSector(redirectUri) : null;
     if (!client.sectorId || client.sectorId !== sector) throw new OAuthError("invalid_client", "Pairwise sector klopt niet.");
+  }
+  if (client.subjectType === "pairwise" && !client.sectorId) {
+    throw new OAuthError("invalid_client", "Pairwise sector ontbreekt.");
   }
   const { resolveScopedSubject } = await import("./subject-vault.server");
   try {
@@ -1171,11 +1230,66 @@ export async function subjectFor(client: OAuthClient, userId: string, redirectUr
   }
 }
 
-export async function authenticateOAuthClient(clientId: string, clientSecret: string | null, ip: string | null, confidential = false) {
-  const client = await getClientByClientId(clientId);
-  if (!client || client.status !== "active" || !ipAllowed(client, ip)) throw new OAuthError("invalid_client", "Ongeldige client.");
-  const hash = await clientSecretHash(clientId);
-  if (confidential && typeof hash !== "string") throw new OAuthError("invalid_client", "Vertrouwelijke client vereist.");
-  if (typeof hash === "string" && (!clientSecret || !(await verifyClientSecret(clientSecret, hash, await secretPepper())))) throw new OAuthError("invalid_client", "Ongeldige client.");
+/**
+ * Token-endpoint client authentication (phase 3): exactly one method,
+ * the one the client registered — client_secret (post/basic) for console
+ * apps, private_key_jwt (RFC 7523, replay-claimed jti) for dynamic
+ * clients that registered keys, or none for public PKCE clients. A
+ * secret presented to a private_key_jwt client (or an assertion to a
+ * secret client) is refused, never silently ignored.
+ */
+export async function authenticateTokenClient(input: {
+  clientId: string;
+  clientSecret?: string | null;
+  clientAssertion?: string | null;
+  clientAssertionType?: string | null;
+  ip: string | null;
+  confidential?: boolean;
+}): Promise<OAuthClient> {
+  const client = await getClientByClientId(input.clientId);
+  if (!client || client.status !== "active" || !ipAllowed(client, input.ip)) {
+    throw new OAuthError("invalid_client", "Ongeldige client.");
+  }
+  const method = client.tokenEndpointAuthMethod;
+  if (input.confidential && method === "none") {
+    throw new OAuthError("invalid_client", "Vertrouwelijke client vereist.");
+  }
+  if (method === "private_key_jwt") {
+    if (input.clientSecret) throw new OAuthError("invalid_client", "Gebruik slechts één client-authenticatiemethode.");
+    if (input.clientAssertionType !== "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" || !input.clientAssertion) {
+      throw new OAuthError("invalid_client", "private_key_jwt client_assertion vereist.");
+    }
+    const { verifyClientAssertion } = await import("./device-flow");
+    const decision = verifyClientAssertion({
+      assertion: input.clientAssertion,
+      clientId: input.clientId,
+      issuer: issuer(),
+      tokenEndpoint: `${issuer()}/api/public/oauth/token`,
+      jwks: client.jwks,
+      nowSeconds: Math.floor(Date.now() / 1000),
+    });
+    if (!decision.ok) throw new OAuthError("invalid_client", decision.error);
+    const jtiHash = await sha256Base64Url(decision.jti);
+    const jtiTtl = Math.max(60, decision.expiresAt - Math.floor(Date.now() / 1000) + 60);
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+      sql`select public.rout_oauth_assertion_jti_claim(${input.clientId}, ${jtiHash}, ${jtiTtl}) as ok`,
+    )) as Row[];
+    if (rows[0]?.["ok"] !== true) throw new OAuthError("invalid_client", "client_assertion jti is al gebruikt.");
+    return client;
+  }
+  if (input.clientAssertion) {
+    throw new OAuthError("invalid_client", "Deze client gebruikt geen private_key_jwt.");
+  }
+  const hash = await clientSecretHash(input.clientId);
+  if (typeof hash === "string" && (!input.clientSecret || !(await verifyClientSecret(input.clientSecret, hash, await secretPepper())))) {
+    throw new OAuthError("invalid_client", "Ongeldige client.");
+  }
+  if (method !== "none" && typeof hash !== "string") {
+    throw new OAuthError("invalid_client", "Ongeldige client.");
+  }
   return client;
+}
+
+export async function authenticateOAuthClient(clientId: string, clientSecret: string | null, ip: string | null, confidential = false) {
+  return authenticateTokenClient({ clientId, clientSecret, ip, confidential });
 }

@@ -422,5 +422,17 @@
   "auth.scope.agentWorkspaceCreate": "Préparer un espace de travail de staging que vous revendiquerez — rien ne devient public avant votre revendication",
   "auth.scope.agentWorkspaceDraft": "Modifier des brouillons d'espace de travail — vous publiez toujours vous-même",
   "auth.consent.selfReported": "Cette application s'est enregistrée elle-même : son nom et son logo sont auto-déclarés et non vérifiés par ROUT. Vérifiez que vous voulez vraiment connecter cette application.",
-  "auth.scope.offlineAccess": "Rester connecté sans redemander — révocable à tout moment dans votre compte"
+  "auth.scope.offlineAccess": "Rester connecté sans redemander — révocable à tout moment dans votre compte",
+  "auth.device.title": "Connecter un appareil",
+  "auth.device.warning": "Ne continuez que si vous avez lancé ceci vous-même sur votre appareil à l'instant. N'entrez jamais un code que quelqu'un vous a envoyé — approuver donne à cette personne accès à votre compte.",
+  "auth.device.loading": "Chargement",
+  "auth.device.signInFirst": "Connectez-vous d'abord, puis saisissez le code affiché par votre appareil.",
+  "auth.device.codeLabel": "Code sur votre appareil",
+  "auth.device.continue": "Continuer",
+  "auth.device.invalid": "Ce code est inconnu, expiré ou déjà utilisé. Vérifiez le code sur votre appareil et réessayez.",
+  "auth.device.approved": "Appareil connecté",
+  "auth.device.denied": "Demande refusée",
+  "auth.device.doneHint": "Vous pouvez fermer cette page et revenir à votre appareil.",
+  "auth.device.expires": "Cette demande expire à",
+  "auth.device.startedByMe": "Je viens de lancer ceci moi-même sur mon appareil."
 }

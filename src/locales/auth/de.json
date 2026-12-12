@@ -422,5 +422,17 @@
   "auth.scope.agentWorkspaceCreate": "Einen Staging-Workspace für dich vorbereiten, den du danach beanspruchst — nichts wird vor deinem Claim öffentlich",
   "auth.scope.agentWorkspaceDraft": "Workspace-Entwürfe bearbeiten — veröffentlichen tust du immer selbst",
   "auth.consent.selfReported": "Diese App hat sich selbst registriert: Name und Logo sind selbst angegeben und nicht von ROUT verifiziert. Prüfe, ob du diese App wirklich verbinden willst.",
-  "auth.scope.offlineAccess": "Verbunden bleiben, ohne erneut zu fragen — jederzeit in deinem Konto widerrufbar"
+  "auth.scope.offlineAccess": "Verbunden bleiben, ohne erneut zu fragen — jederzeit in deinem Konto widerrufbar",
+  "auth.device.title": "Gerät verbinden",
+  "auth.device.warning": "Fahren Sie nur fort, wenn Sie dies gerade selbst auf Ihrem Gerät gestartet haben. Geben Sie niemals einen Code ein, den Ihnen jemand geschickt hat — eine Freigabe gibt dieser Person Zugriff auf Ihr Konto.",
+  "auth.device.loading": "Laden",
+  "auth.device.signInFirst": "Melden Sie sich zuerst an und geben Sie dann den Code ein, den Ihr Gerät zeigt.",
+  "auth.device.codeLabel": "Code auf Ihrem Gerät",
+  "auth.device.continue": "Weiter",
+  "auth.device.invalid": "Dieser Code ist unbekannt, abgelaufen oder bereits verwendet. Prüfen Sie den Code auf Ihrem Gerät und versuchen Sie es erneut.",
+  "auth.device.approved": "Gerät verbunden",
+  "auth.device.denied": "Anfrage abgelehnt",
+  "auth.device.doneHint": "Sie können diese Seite schließen und zu Ihrem Gerät zurückkehren.",
+  "auth.device.expires": "Diese Anfrage läuft ab um",
+  "auth.device.startedByMe": "Ich habe dies gerade selbst auf meinem Gerät gestartet."
 }
