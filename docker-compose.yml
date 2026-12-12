@@ -16,6 +16,13 @@ services:
       ROUT_EVIDENCE_KEK: ${ROUT_EVIDENCE_KEK:?required}
       ROUT_VAULT_KEK: ${ROUT_VAULT_KEK:?preserve existing vault key}
       ROUT_SUBJECT_MASTER_KEY: ${ROUT_SUBJECT_MASTER_KEY:?preserve existing subject key}
+      # Optional internal-CA database TLS (verify-full + mTLS). Empty keeps
+      # today's ssl "require" behaviour; see docs/SELFHOST.md. PEM values in
+      # the env file use literal \n escapes on one line.
+      DATABASE_TLS_CA_PEM: ${DATABASE_TLS_CA_PEM:-}
+      DATABASE_TLS_CERT_PEM: ${DATABASE_TLS_CERT_PEM:-}
+      DATABASE_TLS_KEY_PEM: ${DATABASE_TLS_KEY_PEM:-}
+      DATABASE_TLS_SERVERNAME: ${DATABASE_TLS_SERVERNAME:-}
     networks: [private, outbound]
     # No published app port: only Caddy may reach internal handlers.
 

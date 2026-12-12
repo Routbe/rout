@@ -23,6 +23,16 @@ Deze optionele opzet verandert de automatische Vercel-uitrol niet. De gewone bou
 
 `/api/internal/tls-allow?domain=…` werkt uitsluitend met `SELFHOST_ENABLED=true`; anders altijd 403. Een geldig domein wordt via de bestaande beperkte databasefunctie opgezocht en alleen toegelaten zolang de exacte werkruimte-domeinkoppeling geverifieerd is. Geen wildcards, subdomein-overerving, IP-adressen, URL's of positieve cache. Databasefouten geven 403. Dit controleert opgeslagen verificatiestatus, niet telkens opnieuw DNS-eigendom.
 
+## Database-TLS met eigen interne CA
+
+Zolang geen enkele `DATABASE_TLS_*`-instelling is gezet, verandert er niets: de app, de Omni-worker en de beheerscripts verbinden met `ssl: "require"` (TLS verplicht, zoals nu tegen Neon). Zodra `DATABASE_TLS_CA_PEM` is gezet, geldt voor diezelfde verbindingen verify-full tegen de eigen interne CA: het servercertificaat moet door die CA zijn uitgegeven én passen bij de host in `DATABASE_URL` (of bij `DATABASE_TLS_SERVERNAME` als de verbindingshost een intern alias of PgBouncer-naam is die niet in het certificaat staat). Er is geen terugval: een gedeeltelijke, ongeldige of verlopen configuratie, een clientcertificaat zonder sleutel (of omgekeerd), of een `sslmode` in `DATABASE_URL` die niet `verify-full` is, weigert de verbinding vóór er een socket opengaat. Zet `sslmode=verify-full` in de URL of laat `sslmode` weg; `sslcert`/`sslkey`/`sslrootcert` in de URL zijn naast deze instellingen niet toegestaan.
+
+- `DATABASE_TLS_CA_PEM` — PEM-bundel van de interne CA (één of meer CA-certificaten; een bundel maakt CA-rotatie met overlap mogelijk). Geen geheim, wel integriteitskritiek: alleen via de geheime runtime-configuratie (SOPS/tmpfs), nooit in git.
+- `DATABASE_TLS_CERT_PEM` + `DATABASE_TLS_KEY_PEM` — optioneel mTLS-clientcertificaat en bijhorende onversleutelde private key; samen zetten of allebei leeg laten, en alleen samen met de CA. De key is een geheim en volgt dezelfde levering als `DATABASE_URL`. Aan PostgreSQL-kant hoort hier `clientcert=verify-full` in `pg_hba.conf` bij, anders wordt het certificaat alleen aangeboden en niet afgedwongen.
+- `DATABASE_TLS_SERVERNAME` — optionele exacte DNS-naam waartegen het servercertificaat wordt geverifieerd als die afwijkt van de host in `DATABASE_URL`; geen wildcard, poort of IP-adres.
+- In een env-bestand staan PEM-waarden op één regel met letterlijke `\n`-escapes. `docker-compose.yml` geeft de vier namen leeg door zolang ze niet zijn gezet, zodat de gate uit blijft. De Omni-worker leest dezelfde namen uit zijn eigen omgeving.
+- `bun scripts/verify-selfhost.ts` controleert met dezelfde instellingen: zonder interne CA eist het verify-full tegen de publieke roots, met `DATABASE_TLS_CA_PEM` tegen de interne CA; een ongeldige combinatie geeft een vaste `database_tls_*`-foutcode en verbindt niet zwakker.
+
 Caddy vraagt dit uitsluitend via het interne netwerk en blokkeert publieke toegang tot `/api/internal/*`. Het hoofddomein heeft een expliciete Caddy-site; andere certificaten vallen onder de allowlist. Een al uitgegeven certificaat wordt door loskoppelen niet ingetrokken: het endpoint voorkomt nieuwe uitgifte/vernieuwing. Certificaten en verkeer op eigen domeinen moeten bij acceptatie op de doelhost worden getest.
 
 ## Nachtelijke opruiming zonder Vercel Cron

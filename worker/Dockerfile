@@ -6,7 +6,7 @@ COPY worker/package.json worker/bun.lock ./worker/
 RUN bun install --cwd worker --frozen-lockfile
 RUN ln -s /app/worker/node_modules /app/node_modules
 COPY worker/main.ts worker/queue.ts worker/media.ts worker/fetch.ts worker/events.ts worker/render.ts ./worker/
-COPY src/lib/omni-ingest.ts src/lib/omni-realtime.ts ./src/lib/
+COPY src/lib/omni-ingest.ts src/lib/omni-realtime.ts src/lib/db-tls.ts ./src/lib/
 USER bun
 ENV HOST=0.0.0.0
 ENV CHROMIUM_PATH=/usr/bin/chromium
