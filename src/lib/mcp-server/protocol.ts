@@ -29,6 +29,11 @@ export type McpTool = {
 };
 
 const SANDBOX_KEY = { type: "string", pattern: "^rsk_[0-9a-f]{64}$", description: "The rsk_… key from rout_sandbox_register." };
+const IDEMPOTENCY_KEY = {
+  type: "string",
+  pattern: "^[A-Za-z0-9_-]{16,128}$",
+  description: "One key (UUID) per logical operation: retrying with the same key and arguments replays the same workspace/claim instead of creating a second sandbox.",
+};
 const POW = {
   pow_challenge: { type: "string", description: "Challenge from rout_pow_challenge (scope=workspace)." },
   pow_solution: { type: "string", description: "Solution so sha256(challenge + \":\" + solution) has difficulty_bits leading zero bits." },
@@ -110,9 +115,35 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   // --- Account-less sandbox: an agent builds a whole workspace with no human login ---
   {
+    name: "rout_create_workspace",
+    title: "Create a workspace (no account, no proof-of-work)",
+    description: "One call creates a quarantined, unowned workspace (rout.be/w/<base>-<xxxx>) and returns, once, a sandbox key plus the claim code, claim link and QR code to give your human. Nothing is public before they claim it; unclaimed workspaces are deleted after 24 hours. Send idempotency_key (a UUID you mint per logical operation) so a lost response can be retried safely: the replay returns the same workspace/claim without a second sandbox. If the claim pair is lost or leaked, rout_sandbox_rotate_claim mints a fresh pair and kills the old one.",
+    scope: null, agentPath: null,
+    sandbox: { method: "POST", path: "/api/v1/agent/workspace/create" },
+    inputSchema: obj({
+      agent_name: { type: "string", minLength: 1, maxLength: 80, description: "Your name, e.g. \"Claude\"." },
+      name: { type: "string", minLength: 1, maxLength: 120, description: "Display name of the workspace." },
+      slug_base: { type: "string", minLength: 2, maxLength: 40, description: "Optional URL base; ROUT always appends a random suffix." },
+      description: { type: "string", maxLength: 500 },
+      profile: { type: "object", description: "Optional first Studio design (displayName, tagline, theme, cardStyle, blocks, displayPrefs)." },
+      apps: { type: "array", maxItems: 3, items: { type: "object" }, description: "Optional Login-with-ROUT app specs; they become real OAuth clients for the human at claim." },
+      idempotency_key: IDEMPOTENCY_KEY,
+    }, ["agent_name", "name"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "rout_sandbox_rotate_claim",
+    title: "Rotate the claim link and code",
+    description: "With the sandbox key: mints a fresh claim link + code and kills the previous pair at once. Use when the create response was lost or a claim link leaked. The fresh pair is shown once.",
+    scope: null, agentPath: null,
+    sandbox: { method: "POST", path: "/api/agent/sandbox/claim/rotate" },
+    inputSchema: obj({ sandbox_key: SANDBOX_KEY }, ["sandbox_key"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: "rout_sandbox_challenge",
-    title: "Start a sandbox (step 1: proof-of-work challenge)",
-    description: "No account needed. Returns a proof-of-work challenge. Solve it (sha256 with leading zero bits) and call rout_sandbox_register.",
+    title: "Optional PoW lane: proof-of-work challenge",
+    description: "Optional lane for agents with a runtime (higher quota); rout_create_workspace needs no proof-of-work. Returns a challenge: solve it (sha256 with leading zero bits) and call rout_sandbox_register.",
     scope: null, agentPath: null,
     sandbox: { method: "GET", path: "/api/agent/sandbox" },
     inputSchema: obj({}),
@@ -120,7 +151,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: "rout_sandbox_register",
-    title: "Register a sandbox (step 2: get a sandbox key)",
+    title: "Optional PoW lane: register a sandbox",
     description: "Exchanges a solved challenge for a 24-hour sandbox key (rsk_…), shown once. The key reaches only the one workspace you create.",
     scope: null, agentPath: null,
     sandbox: { method: "POST", path: "/api/agent/sandbox" },
@@ -142,7 +173,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: "rout_sandbox_create_workspace",
-    title: "Create the workspace (step 3)",
+    title: "Optional PoW lane: create the workspace",
     description: "Creates the sandbox's one unowned workspace (rout.be/w/<slug>) and returns, once, the claim code, claim link and QR code to give your human. They sign in or sign up at rout.be and enter the code (profile menu → workspace settings → Claim). Unclaimed workspaces are deleted after 24 hours.",
     scope: null, agentPath: null,
     sandbox: { method: "POST", path: "/api/agent/sandbox/workspace" },
@@ -210,9 +241,10 @@ export const MCP_TOOLS: readonly McpTool[] = [
 
 /** Split MCP arguments into headers and the JSON body/query for a sandbox handler. */
 export function sandboxRequestParts(tool: McpTool, args: Record<string, unknown>) {
-  const { sandbox_key, pow_challenge, pow_solution, ...rest } = args;
+  const { sandbox_key, pow_challenge, pow_solution, idempotency_key, ...rest } = args;
   const headers: Record<string, string> = {};
   if (typeof sandbox_key === "string") headers["authorization"] = `Bearer ${sandbox_key}`;
+  if (typeof idempotency_key === "string") headers["idempotency-key"] = idempotency_key;
   if (typeof pow_challenge === "string") headers["x-rout-pow-challenge"] = pow_challenge;
   if (typeof pow_solution === "string") headers["x-rout-pow-solution"] = pow_solution;
   const query = new URLSearchParams();

@@ -9,7 +9,7 @@ describe("mcp.json discovery", () => {
     expect(doc.tools.map((t) => t.name)).toEqual(listTools().map((t) => t.name));
   });
   it("maps the three agent tasks to their v1 REST endpoints", () => {
-    expect(doc.agent_tasks.map((t) => t.task)).toEqual(["create_workspace", "manage_studio", "register_oauth_app"]);
+    expect(doc.agent_tasks.map((t) => t.task)).toEqual(["create_workspace", "rotate_claim", "manage_studio", "register_oauth_app"]);
     expect(doc.agent_tasks[0]?.rest.url).toBe("https://rout.be/api/v1/agent/workspace/create");
   });
   it("only names MCP tools that exist", () => {

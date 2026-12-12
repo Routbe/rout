@@ -15,12 +15,13 @@ export function mcpDiscovery(origin: string) {
     protocol_version: MCP_PROTOCOL_VERSION,
     endpoint: { url: `${origin}/api/mcp`, transport: "streamable-http" },
     authentication: {
-      sandbox: "None for tools/list; account-less tools use a proof-of-work and a sandbox key (rsk_…).",
+      sandbox: "None for tools/list; rout_create_workspace needs no account and no proof-of-work (send idempotency_key per logical operation) and returns a sandbox key (rsk_…) plus a claim pair. The proof-of-work tools remain as an optional lane with a higher quota.",
       member: `OAuth 2.1 + PKCE via ${origin}/connect for tools that act for a ROUT member.`,
     },
     tools: listTools().map(({ name, title, description }) => ({ name, title, description })),
     agent_tasks: [
-      { task: "create_workspace", rest: { method: "POST", url: `${origin}${AGENT_V1.create}` }, mcp_tools: ["rout_pow_challenge", "rout_sandbox_register", "rout_sandbox_create_workspace"] },
+      { task: "create_workspace", rest: { method: "POST", url: `${origin}${AGENT_V1.create}`, headers: "Idempotency-Key: <uuid> (one per logical operation; retries replay the same claim)" }, mcp_tools: ["rout_create_workspace"] },
+      { task: "rotate_claim", rest: { method: "POST", url: `${origin}/api/agent/sandbox/claim/rotate`, auth: "Bearer rsk_…" }, mcp_tools: ["rout_sandbox_rotate_claim"] },
       { task: "manage_studio", rest: { methods: ["GET", "PATCH"], url: `${origin}${AGENT_V1.studioTemplate}` }, mcp_tools: ["rout_sandbox_design_profile", "rout_sandbox_status"] },
       { task: "register_oauth_app", rest: { methods: ["GET", "PUT"], url: `${origin}${AGENT_V1.apps}` }, mcp_tools: ["rout_sandbox_set_login_apps"] },
     ],
