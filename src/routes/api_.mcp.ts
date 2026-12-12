@@ -58,6 +58,8 @@ const SANDBOX_ROUTES: Record<string, () => Promise<{ Route: { options: unknown }
   "/api/agent/sandbox/profile": () => import("./api_.agent.sandbox_.profile"),
   "/api/agent/sandbox/apps": () => import("./api_.agent.sandbox_.apps"),
   "/api/v1/pow/challenge": () => import("./api_.v1.pow.challenge"),
+  "/api/v1/agent/workspace/create": () => import("./api_.v1.agent.workspace.create"),
+  "/api/agent/sandbox/claim/rotate": () => import("./api_.agent.sandbox_.claim.rotate"),
 };
 
 async function callSandbox(tool: McpTool, args: Record<string, unknown>, request: Request) {
@@ -118,7 +120,7 @@ async function handle(msg: JsonRpcRequest, request: Request) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: MCP_SERVER_INFO,
         instructions:
-          "ROUT (rout.be): link-in-bio profile hubs, social links for website footers, dynamic QR/short links and Login with ROUT for developers. No account? Build a whole workspace yourself: rout_sandbox_challenge → solve → rout_sandbox_register → rout_pow_challenge(scope=workspace) → rout_sandbox_create_workspace → rout_sandbox_design_profile (links, socials) → optional rout_sandbox_set_login_apps. Give your human the claim code: they sign in at rout.be and enter it under workspace settings → Claim. OAuth tools (rout_generate_qr, rout_create_draft, rout_provision_workspace) need a ROUT OAuth token and never publish; when a tool returns human_action_required, show its action_url.",
+          "ROUT (rout.be): link-in-bio profile hubs, social links for website footers, dynamic QR/short links and Login with ROUT for developers. No account? Build a whole workspace yourself in one call: rout_create_workspace (no proof-of-work; send an idempotency_key UUID per logical operation so retries replay the same claim) → rout_sandbox_design_profile (links, socials) → optional rout_sandbox_set_login_apps. Nothing is public before your human claims it. Give them the claim code: they sign in at rout.be and enter it under workspace settings → Claim. Lost or leaked claim pair? rout_sandbox_rotate_claim mints a fresh one and kills the old. The rout_sandbox_challenge/register tools remain as an optional proof-of-work lane with a higher quota. OAuth tools (rout_generate_qr, rout_create_draft, rout_provision_workspace) need a ROUT OAuth token and never publish; when a tool returns human_action_required, show its action_url.",
       });
     case "ping":
       return rpcResult(id, {});
