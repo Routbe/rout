@@ -18,7 +18,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { applyPending, applyReleased, replayDb } from "../../scripts/formal-rls/replay";
-import { PROTECTED_PUBLIC_SLUGS, SYSTEM_ROUTE_SLUGS, RESERVED_SLUGS } from "@/lib/reserved-slugs";
+import { MAIL_SYSTEM_SLUGS, PROTECTED_PUBLIC_SLUGS, SYSTEM_ROUTE_SLUGS, SYSTEM_SLUGS, RESERVED_SLUGS } from "@/lib/reserved-slugs";
 import { universalNullifier } from "@/lib/kyc/nullifier";
 
 const PEPPER = "p".repeat(48);
@@ -90,8 +90,11 @@ describe("db/0298 registry structure", () => {
     const rows = (await db.query<{ h: string }>(
       "select handle_normalized as h from public.handle_registry where namespace = 'system_reserved' order by 1",
     )).rows.map((r) => r.h);
-    // db/0302 adds the language prefixes nl/fr/de/en on top of the 0298 seed.
-    expect(rows).toEqual([...SYSTEM_ROUTE_SLUGS, ...PROTECTED_PUBLIC_SLUGS, "nl", "fr", "de", "en"].sort());
+    // db/0302 adds the language prefixes nl/fr/de/en on top of the 0298 seed;
+    // db/0305 adds the system mail names (audit H3).
+    expect(rows).toEqual(
+      [...new Set([...SYSTEM_ROUTE_SLUGS, ...PROTECTED_PUBLIC_SLUGS, ...MAIL_SYSTEM_SLUGS, ...SYSTEM_SLUGS, "nl", "fr", "de", "en"])].sort(),
+    );
     for (const h of rows) expect(RESERVED_SLUGS.has(h)).toBe(true);
   });
 
