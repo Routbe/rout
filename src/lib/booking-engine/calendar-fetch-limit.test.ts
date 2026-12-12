@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const state = { hits: 0, fail: false };
 vi.mock("@/lib/neon", () => ({
+  withDbContext: (_ctx: unknown, fn: () => unknown) => fn(),
   sql: vi.fn(async () => {
     if (state.fail) throw new Error("unavailable");
     state.hits += 1;
