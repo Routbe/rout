@@ -3630,6 +3630,7 @@
       ],
       "indexes": [
         "CREATE INDEX api_keys_key_id_idx ON public.api_keys USING btree (key_id) WHERE (key_id IS NOT NULL)",
+        "CREATE INDEX api_keys_rotated_from_idx ON public.api_keys USING btree (rotated_from) WHERE (rotated_from IS NOT NULL)",
         "CREATE INDEX api_keys_user_id_idx ON public.api_keys USING btree (user_id)",
         "CREATE INDEX api_keys_workspace_idx ON public.api_keys USING btree (workspace_id) WHERE (workspace_id IS NOT NULL)",
         "CREATE UNIQUE INDEX api_keys_user_key_id_key ON public.api_keys USING btree (user_id, key_id) WHERE (key_id IS NOT NULL)"
