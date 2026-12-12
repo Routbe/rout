@@ -5,6 +5,7 @@ import {
   openApps,
   openDraft,
   resealDraft,
+  rewrapClaimSecrets,
   sealApps,
   sealedEnvelope,
   unwrapDataKey,
@@ -52,6 +53,19 @@ describe("unclaimed agent designs are encrypted at rest", () => {
     expect(next.wraps).toEqual(env.wraps);
     const opened = await openDraft(next, await unwrapDataKey(next, "code", secrets.code));
     expect(opened).toEqual({ ...draft, tagline: "Sourdough", displayPrefs: { accentColor: "#ff6600", buttonShape: "icon" } });
+  });
+
+  it("claim rotation re-wraps token and code: old secrets die, new ones and the key open", async () => {
+    const env = await createEnvelope(draft, secrets, sid);
+    const dk = await unwrapDataKey(env, "key", secrets.key);
+    const fresh = { token: "d".repeat(64), code: "ROUT123456789ABCDEFGHJKMNPQ" };
+    const rotated = await rewrapClaimSecrets(env, dk, fresh);
+    await expect(unwrapDataKey(rotated, "token", secrets.token)).rejects.toThrow("seal_secret_mismatch");
+    await expect(unwrapDataKey(rotated, "code", secrets.code)).rejects.toThrow("seal_secret_mismatch");
+    expect(await openDraft(rotated, await unwrapDataKey(rotated, "token", fresh.token))).toEqual(draft);
+    expect(await openDraft(rotated, await unwrapDataKey(rotated, "code", fresh.code))).toEqual(draft);
+    expect(await openDraft(rotated, await unwrapDataKey(rotated, "key", secrets.key))).toEqual(draft);
+    expect(rotated.ct).toBe(env.ct);
   });
 
   it("login-app specs are sealed too; legacy plaintext passes through", async () => {

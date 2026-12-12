@@ -2266,6 +2266,130 @@
     },
     {
       "schema": "public",
+      "name": "agent_idempotency_keys",
+      "columns": [
+        {
+          "name": "scope_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "key_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "request_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'in_progress'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "sandbox_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "(now() + '24:00:00'::interval)",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "agent_idempotency_key_hash",
+          "kind": "c",
+          "def": "CHECK ((key_hash ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "agent_idempotency_keys_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (scope_hash, key_hash)"
+        },
+        {
+          "name": "agent_idempotency_keys_sandbox_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (sandbox_id) REFERENCES agent_sandboxes(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "agent_idempotency_request_hash",
+          "kind": "c",
+          "def": "CHECK ((request_hash ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "agent_idempotency_scope_hash",
+          "kind": "c",
+          "def": "CHECK ((scope_hash ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "agent_idempotency_status",
+          "kind": "c",
+          "def": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'completed'::text])))"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "agent_sandboxes",
       "columns": [
         {
@@ -2287,7 +2411,7 @@
         {
           "name": "pow_hash",
           "type": "text",
-          "notNull": true,
+          "notNull": false,
           "default": null,
           "identity": null,
           "generated": null
@@ -2339,6 +2463,22 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "lane",
+          "type": "text",
+          "notNull": true,
+          "default": "'pow'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "egress_bucket",
+          "type": "text",
+          "notNull": true,
+          "default": "'unknown'::text",
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -2346,6 +2486,11 @@
           "name": "agent_sandboxes_24h",
           "kind": "c",
           "def": "CHECK ((expires_at = (created_at + '24:00:00'::interval)))"
+        },
+        {
+          "name": "agent_sandboxes_egress_bucket",
+          "kind": "c",
+          "def": "CHECK ((egress_bucket = ANY (ARRAY['unknown'::text, 'provider'::text])))"
         },
         {
           "name": "agent_sandboxes_key_hash",
@@ -2356,6 +2501,16 @@
           "name": "agent_sandboxes_key_hash_key",
           "kind": "u",
           "def": "UNIQUE (key_hash)"
+        },
+        {
+          "name": "agent_sandboxes_lane",
+          "kind": "c",
+          "def": "CHECK ((lane = ANY (ARRAY['anonymous'::text, 'pow'::text])))"
+        },
+        {
+          "name": "agent_sandboxes_lane_pow",
+          "kind": "c",
+          "def": "CHECK (((lane = 'pow'::text) = (pow_hash IS NOT NULL)))"
         },
         {
           "name": "agent_sandboxes_name",
@@ -2389,7 +2544,9 @@
         }
       ],
       "indexes": [
-        "CREATE INDEX agent_sandboxes_ip_idx ON public.agent_sandboxes USING btree (ip_bucket, created_at)"
+        "CREATE INDEX agent_sandboxes_ip_idx ON public.agent_sandboxes USING btree (ip_bucket, created_at)",
+        "CREATE INDEX agent_sandboxes_unclaimed_bucket_idx ON public.agent_sandboxes USING btree (ip_bucket, egress_bucket, expires_at) WHERE (revoked_at IS NULL)",
+        "CREATE INDEX agent_sandboxes_unclaimed_lane_idx ON public.agent_sandboxes USING btree (lane, expires_at) WHERE (revoked_at IS NULL)"
       ],
       "triggers": [],
       "rls": true,
@@ -2496,6 +2653,14 @@
           "default": "'[]'::jsonb",
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "claim_rotations",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -2553,6 +2718,11 @@
           "name": "agent_workspace_claims_revoke_order",
           "kind": "c",
           "def": "CHECK (((bot_revoked_at IS NULL) OR (claimed_at IS NOT NULL)))"
+        },
+        {
+          "name": "agent_workspace_claims_rotations",
+          "kind": "c",
+          "def": "CHECK ((claim_rotations >= 0))"
         },
         {
           "name": "agent_workspace_claims_sandbox_id_fkey",
@@ -36456,6 +36626,24 @@
     },
     {
       "schema": "public",
+      "name": "rout_agent_idempotency_claim",
+      "args": "p_scope_hash text, p_key_hash text, p_request_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_idempotency_claim(p_scope_hash text, p_key_hash text, p_request_hash text)\n RETURNS TABLE(state text, sandbox_id uuid, workspace_id uuid, slug text, expires_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_row public.agent_idempotency_keys%rowtype;\nbegin\n  -- An expired record (its sandbox lived its 24 h) no longer replays.\n  delete from public.agent_idempotency_keys k\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash\n     and k.expires_at <= pg_catalog.now();\n  insert into public.agent_idempotency_keys (scope_hash, key_hash, request_hash)\n  values (p_scope_hash, p_key_hash, p_request_hash)\n  on conflict (scope_hash, key_hash) do nothing\n  returning * into v_row;\n  if found then\n    return query select 'claimed'::text, null::uuid, null::uuid, null::text, v_row.expires_at;\n    return;\n  end if;\n  select * into v_row from public.agent_idempotency_keys k\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash\n   for update;\n  if not found then\n    -- Lost a race with the expiry delete above; the caller retries.\n    return query select 'in_progress'::text, null::uuid, null::uuid, null::text, null::timestamptz;\n    return;\n  end if;\n  if v_row.request_hash <> p_request_hash then\n    return query select 'conflict'::text, null::uuid, null::uuid, null::text, v_row.expires_at;\n    return;\n  end if;\n  if v_row.status = 'completed' then\n    return query select 'completed'::text, v_row.sandbox_id, v_row.workspace_id, v_row.slug, v_row.expires_at;\n    return;\n  end if;\n  -- In progress: a live lease makes concurrent retries wait (409); a stale\n  -- lease means the first attempt died, so the same request takes over.\n  if v_row.created_at > pg_catalog.now() - interval '5 minutes' then\n    return query select 'in_progress'::text, null::uuid, null::uuid, null::text, v_row.expires_at;\n    return;\n  end if;\n  update public.agent_idempotency_keys k\n     set created_at = pg_catalog.now(), expires_at = pg_catalog.now() + interval '24 hours'\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash\n   returning * into v_row;\n  return query select 'claimed'::text, null::uuid, null::uuid, null::text, v_row.expires_at;\nend; $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_idempotency_complete",
+      "args": "p_scope_hash text, p_key_hash text, p_sandbox_id uuid, p_workspace_id uuid, p_slug text, p_expires_at timestamp with time zone",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_idempotency_complete(p_scope_hash text, p_key_hash text, p_sandbox_id uuid, p_workspace_id uuid, p_slug text, p_expires_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.agent_idempotency_keys k\n     set status = 'completed', sandbox_id = p_sandbox_id, workspace_id = p_workspace_id,\n         slug = p_slug, expires_at = p_expires_at, completed_at = pg_catalog.now()\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash and k.status = 'in_progress';\n  return found;\nend; $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_idempotency_release",
+      "args": "p_scope_hash text, p_key_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_idempotency_release(p_scope_hash text, p_key_hash text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  delete from public.agent_idempotency_keys k\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash and k.status = 'in_progress';\n  return found;\nend; $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_agent_provision_workspace",
       "args": "p_client_id text, p_name text, p_slug text, p_description text, p_token_hash text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_agent_provision_workspace(p_client_id text, p_name text, p_slug text, p_description text, p_token_hash text)\n RETURNS TABLE(workspace_id uuid, slug text, expires_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_uid uuid := public.rout_current_user_id();\n  v_open integer;\n  v_ws uuid;\n  v_now timestamptz := now();\nbegin\n  if v_uid is null then raise exception 'not_authenticated'; end if;\n  perform pg_advisory_xact_lock(hashtext('agent_provision:' || v_uid::text));\n  select count(*) into v_open from public.agent_workspace_claims c\n   where c.requested_by = v_uid and c.claimed_at is null and c.expires_at > v_now;\n  if v_open >= 3 then raise exception 'agent_quota_reached'; end if;\n  if exists (select 1 from public.workspaces w where w.slug = lower(p_slug)) then\n    raise exception 'slug_taken';\n  end if;\n  insert into public.workspaces (name, slug, description, plan)\n  values (p_name, lower(p_slug), nullif(p_description, ''), 'free')\n  returning id into v_ws;\n  insert into public.agent_workspace_claims (workspace_id, client_id, requested_by, token_hash, created_at, expires_at)\n  values (v_ws, p_client_id, v_uid, p_token_hash, v_now, v_now + interval '24 hours');\n  return query select v_ws, lower(p_slug), v_now + interval '24 hours';\nend;\n$function$"
@@ -36483,6 +36671,18 @@
       "name": "rout_agent_sandbox_register",
       "args": "p_key_hash text, p_pow_hash text, p_ip_bucket text, p_agent_name text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_agent_sandbox_register(p_key_hash text, p_pow_hash text, p_ip_bucket text, p_agent_name text)\n RETURNS TABLE(sandbox_id uuid, expires_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_now timestamptz := now(); v_id uuid; v_count integer;\nbegin\n  perform pg_advisory_xact_lock(hashtext('agent_sandbox_ip:' || p_ip_bucket));\n  select count(*) into v_count from public.agent_sandboxes s\n   where s.ip_bucket = p_ip_bucket and s.created_at > v_now - interval '24 hours';\n  if v_count >= 5 then raise exception 'sandbox_quota_reached'; end if;\n  if exists (select 1 from public.agent_sandboxes s where s.pow_hash = p_pow_hash) then\n    raise exception 'challenge_used';\n  end if;\n  insert into public.agent_sandboxes (key_hash, pow_hash, ip_bucket, agent_name, created_at, expires_at)\n  values (p_key_hash, p_pow_hash, p_ip_bucket, p_agent_name, v_now, v_now + interval '24 hours')\n  returning id into v_id;\n  return query select v_id, v_now + interval '24 hours';\nend; $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_sandbox_register_v2",
+      "args": "p_key_hash text, p_pow_hash text, p_network_bucket text, p_egress_bucket text, p_lane text, p_agent_name text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_sandbox_register_v2(p_key_hash text, p_pow_hash text, p_network_bucket text, p_egress_bucket text, p_lane text, p_agent_name text)\n RETURNS TABLE(sandbox_id uuid, expires_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_now timestamptz := pg_catalog.now();\n  v_id uuid;\n  v_count integer;\n  v_global integer;\n  v_quota integer;\nbegin\n  if p_lane not in ('anonymous', 'pow') then raise exception 'validation: lane'; end if;\n  if p_egress_bucket not in ('unknown', 'provider') then raise exception 'validation: egress_bucket'; end if;\n  if (p_lane = 'pow') <> (p_pow_hash is not null) then raise exception 'validation: pow_hash'; end if;\n  -- Ceilings mirror UNCLAIMED_SANDBOX_QUOTA / GLOBAL_UNCLAIMED_SANDBOX_CAP\n  -- in src/lib/agent/agent-protocol.ts; a contract test pins both sides.\n  v_quota := case\n    when p_lane = 'pow' and p_egress_bucket = 'provider' then 100\n    when p_lane = 'pow' then 10\n    when p_egress_bucket = 'provider' then 50\n    else 5\n  end;\n  -- Lock order is always global, then bucket: no deadlock between doors.\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('agent_sandbox_global'));\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('agent_sandbox_net:' || p_network_bucket || ':' || p_egress_bucket));\n  if p_lane = 'anonymous' then\n    select pg_catalog.count(*) into v_global from public.agent_sandboxes s\n     where s.lane = 'anonymous' and s.revoked_at is null and s.expires_at > v_now;\n    if v_global >= 500 then raise exception 'sandbox_quota_reached_global'; end if;\n  end if;\n  -- Both lanes count together against the caller's ceiling, so the lanes\n  -- cannot be stacked; claimed (revoked) and expired rows free their slot.\n  select pg_catalog.count(*) into v_count from public.agent_sandboxes s\n   where s.ip_bucket = p_network_bucket and s.egress_bucket = p_egress_bucket\n     and s.revoked_at is null and s.expires_at > v_now;\n  if v_count >= v_quota then raise exception 'sandbox_quota_reached'; end if;\n  if p_pow_hash is not null and exists (select 1 from public.agent_sandboxes s where s.pow_hash = p_pow_hash) then\n    raise exception 'challenge_used';\n  end if;\n  insert into public.agent_sandboxes (key_hash, pow_hash, ip_bucket, egress_bucket, lane, agent_name, created_at, expires_at)\n  values (p_key_hash, p_pow_hash, p_network_bucket, p_egress_bucket, p_lane, p_agent_name, v_now, v_now + interval '24 hours')\n  returning id into v_id;\n  return query select v_id, v_now + interval '24 hours';\nend; $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_sandbox_rotate_claim",
+      "args": "p_key_hash text, p_token_hash text, p_code_hash text, p_draft jsonb",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_sandbox_rotate_claim(p_key_hash text, p_token_hash text, p_code_hash text, p_draft jsonb)\n RETURNS TABLE(workspace_id uuid, slug text, expires_at timestamp with time zone, rotations integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_s public.agent_sandboxes%rowtype; v_slug text; v_rotations integer;\nbegin\n  select * into v_s from public.agent_sandboxes s\n   where s.key_hash = p_key_hash and s.revoked_at is null and s.expires_at > pg_catalog.now()\n   for update;\n  if not found or v_s.workspace_id is null then raise exception 'sandbox_invalid'; end if;\n  update public.agent_workspace_claims c\n     set token_hash = p_token_hash, code_hash = p_code_hash,\n         claim_rotations = c.claim_rotations + 1\n   where c.workspace_id = v_s.workspace_id and c.claimed_at is null\n     and c.expires_at > pg_catalog.now()\n   returning c.claim_rotations into v_rotations;\n  if not found then raise exception 'sandbox_claimed'; end if;\n  if p_draft is not null then\n    if pg_catalog.jsonb_typeof(p_draft) <> 'object' then raise exception 'validation: draft must be an object'; end if;\n    update public.workspace_profile_drafts d set payload = p_draft, updated_at = pg_catalog.now()\n     where d.workspace_id = v_s.workspace_id;\n  end if;\n  select w.slug into v_slug from public.workspaces w where w.id = v_s.workspace_id;\n  return query select v_s.workspace_id, v_slug, v_s.expires_at, v_rotations;\nend; $function$"
     },
     {
       "schema": "public",
@@ -38048,7 +38248,7 @@
       "schema": "public",
       "name": "rout_public_workspace",
       "args": "p_slug text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_public_workspace(p_slug text)\n RETURNS TABLE(name text, slug text, avatar_url text, description text, domain text, profile_handle text, public_profile jsonb)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select w.name, w.slug, w.avatar_url, w.description,\n         case when w.domain_verified_at is not null then w.domain end,\n         (select p.username from public.profiles p\n           where p.workspace_id = w.id and coalesce((p.display_prefs->>'publicProfile')::boolean, true)\n           order by p.created_at limit 1),\n         case when coalesce((w.public_profile->>'published')::boolean, false) then w.public_profile else '{}'::jsonb end\n  from public.workspaces w where w.slug = lower(p_slug) limit 1 $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_public_workspace(p_slug text)\n RETURNS TABLE(name text, slug text, avatar_url text, description text, domain text, profile_handle text, public_profile jsonb)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select w.name, w.slug, w.avatar_url, w.description,\n         case when w.domain_verified_at is not null then w.domain end,\n         (select p.username from public.profiles p\n           where p.workspace_id = w.id and coalesce((p.display_prefs->>'publicProfile')::boolean, true)\n           order by p.created_at limit 1),\n         case when coalesce((w.public_profile->>'published')::boolean, false) then w.public_profile else '{}'::jsonb end\n  from public.workspaces w\n where w.slug = pg_catalog.lower(p_slug)\n   and not exists (select 1 from public.agent_workspace_claims c\n                    where c.workspace_id = w.id and c.claimed_at is null)\n limit 1 $function$"
     },
     {
       "schema": "public",
@@ -38066,7 +38266,7 @@
       "schema": "public",
       "name": "rout_public_workspace_trust",
       "args": "p_slug text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_public_workspace_trust(p_slug text)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  with w as (select x.* from public.workspaces x where x.slug = pg_catalog.lower(p_slug) limit 1),\n  dom as (select a.* from public.workspace_trust_attestations a, w\n           where a.workspace_id = w.id and a.layer = 'domain' and a.status = 'active' and a.domain = w.domain\n             and (a.expires_at is null or a.expires_at > now())),\n  ent as (select a.* from public.workspace_trust_attestations a, w\n           where a.workspace_id = w.id and a.layer = 'entity' and a.status = 'active' and a.expires_at > now()),\n  man as (select m.* from public.workspace_mandates m, w, ent\n           where m.workspace_id = w.id and m.attestation_id = ent.id and m.expires_at > now()\n             and public.rout_user_has_legal_identity(m.holder_user_id)\n             and exists (select 1 from public.workspace_members wm where wm.workspace_id = w.id and wm.user_id = m.holder_user_id\n                          and wm.role::text in ('owner', 'admin'))\n             and (m.level = 'proven' or exists (select 1 from dom where dom.kind = 'dns_txt')))\n  select pg_catalog.jsonb_build_object(\n    'entityType', case when w.entity_type = 'INDIVIDUAL_CREATOR'\n          and exists (select 1 from public.agent_sandboxes s where s.workspace_id = w.id and s.revoked_at is null)\n          and not exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.role::text = 'owner')\n         then 'AUTONOMOUS_AGENT' else w.entity_type end,\n    'domain', (select pg_catalog.jsonb_build_object('name', dom.domain, 'kind', dom.kind, 'verifiedAt', dom.verified_at,\n                 'lastCheckedAt', dom.last_checked_at) from dom),\n    'entity', (select pg_catalog.jsonb_build_object('kind', ent.kind, 'country', ent.country, 'publicName', ent.public_name,\n                 'verifiedAt', ent.verified_at, 'expiresAt', ent.expires_at) from ent),\n    'mandate', (select pg_catalog.jsonb_build_object('level', m.level, 'activatedAt', m.activated_at, 'expiresAt', m.expires_at)\n                  from man m where m.status = 'active' order by (m.level = 'proven') desc, m.activated_at desc limit 1),\n    'mandateFrozen', exists (select 1 from man m where m.status = 'frozen'),\n    'ownerSovereign', exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.role::text = 'owner'\n                               and public.rout_user_has_legal_identity(m.user_id)))\n  from w\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_public_workspace_trust(p_slug text)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  with w as (select x.* from public.workspaces x\n              where x.slug = pg_catalog.lower(p_slug)\n                and not exists (select 1 from public.agent_workspace_claims c\n                                 where c.workspace_id = x.id and c.claimed_at is null)\n              limit 1),\n  dom as (select a.* from public.workspace_trust_attestations a, w\n           where a.workspace_id = w.id and a.layer = 'domain' and a.status = 'active' and a.domain = w.domain\n             and (a.expires_at is null or a.expires_at > pg_catalog.now())),\n  ent as (select a.* from public.workspace_trust_attestations a, w\n           where a.workspace_id = w.id and a.layer = 'entity' and a.status = 'active' and a.expires_at > pg_catalog.now()),\n  man as (select m.* from public.workspace_mandates m, w, ent\n           where m.workspace_id = w.id and m.attestation_id = ent.id and m.expires_at > pg_catalog.now()\n             and public.rout_user_has_legal_identity(m.holder_user_id)\n             and exists (select 1 from public.workspace_members wm where wm.workspace_id = w.id and wm.user_id = m.holder_user_id\n                          and wm.role::text in ('owner', 'admin'))\n             and (m.level = 'proven' or exists (select 1 from dom where dom.kind = 'dns_txt')))\n  select pg_catalog.jsonb_build_object(\n    'entityType', case when w.entity_type = 'INDIVIDUAL_CREATOR'\n          and exists (select 1 from public.agent_sandboxes s where s.workspace_id = w.id and s.revoked_at is null)\n          and not exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.role::text = 'owner')\n         then 'AUTONOMOUS_AGENT' else w.entity_type end,\n    'domain', (select pg_catalog.jsonb_build_object('name', dom.domain, 'kind', dom.kind, 'verifiedAt', dom.verified_at,\n                 'lastCheckedAt', dom.last_checked_at) from dom),\n    'entity', (select pg_catalog.jsonb_build_object('kind', ent.kind, 'country', ent.country, 'publicName', ent.public_name,\n                 'verifiedAt', ent.verified_at, 'expiresAt', ent.expires_at) from ent),\n    'mandate', (select pg_catalog.jsonb_build_object('level', m.level, 'activatedAt', m.activated_at, 'expiresAt', m.expires_at)\n                  from man m where m.status = 'active' order by (m.level = 'proven') desc, m.activated_at desc limit 1),\n    'mandateFrozen', exists (select 1 from man m where m.status = 'frozen'),\n    'ownerSovereign', exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.role::text = 'owner'\n                               and public.rout_user_has_legal_identity(m.user_id)))\n  from w\n$function$"
     },
     {
       "schema": "public",

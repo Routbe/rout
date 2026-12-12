@@ -2556,6 +2556,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_AGENT_PROVIDER_EGRESS_CIDRS",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/agent/agent-sandbox.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_API_KEY",
    "class": "optional-secret",
    "owner": "rout-core",

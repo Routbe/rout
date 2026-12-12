@@ -34,24 +34,111 @@ export async function issueChallenge() {
   return { ...(await issuePowChallenge("sandbox")), send_as: { body: { challenge: "<challenge>", solution: "<solution>" } } };
 }
 
+export type SandboxLane = "anonymous" | "pow";
+
+/** Egress bucket of a request: recognised provider ranges from the operator's CIDR list, else strict. */
+export async function egressBucketFor(ip: string) {
+  const { classifyEgress, parseCidrList } = await import("./egress-bucket");
+  return classifyEgress(ip, parseCidrList(process.env["ROUT_AGENT_PROVIDER_EGRESS_CIDRS"]));
+}
+
+/** Keyed network bucket identity shared by quota and idempotency scope (db/0314). */
+export async function networkBucketFor(ip: string): Promise<string> {
+  const { agentNetworkKey } = await import("@/lib/qa/privacy-keys.server");
+  return agentNetworkKey(ip);
+}
+
 /**
- * `jkt` = RFC 7638 thumbprint of the agent's DPoP key when it registered with a
- * proof: the key is then stored as SHA-256(key + "." + jkt) and only opens with
- * a matching proof (sandbox-dpop.ts).
+ * Register a sandbox in the anonymous quarantine lane (no proof-of-work) or
+ * the optional PoW lane (higher quota). `jkt` = RFC 7638 thumbprint of the
+ * agent's DPoP key when it registered with a proof: the key is then stored
+ * as SHA-256(key + "." + jkt) and only opens with a matching proof
+ * (sandbox-dpop.ts). Quota counts live unclaimed sandboxes per network
+ * bucket in the database (db/0314); this module only hashes secrets.
  */
-export async function registerSandbox(input: { challenge: string; solution: string; agentName: string; ip: string; jkt?: string }) {
-  const { verifyPow } = await import("@/lib/pow/pow");
-  const check = await verifyPow(powSecret(), "sandbox", input.challenge, input.solution, Math.floor(Date.now() / 1000));
-  if (!check.ok) throw new Error(`challenge_${check.reason}`);
+export async function registerSandbox(input: {
+  lane: SandboxLane;
+  challenge?: string;
+  solution?: string;
+  agentName: string;
+  ip: string;
+  jkt?: string;
+}) {
+  let powHash: string | null = null;
+  if (input.lane === "pow") {
+    const { verifyPow } = await import("@/lib/pow/pow");
+    const check = await verifyPow(powSecret(), "sandbox", input.challenge ?? "", input.solution ?? "", Math.floor(Date.now() / 1000));
+    if (!check.ok) throw new Error(`challenge_${check.reason}`);
+    powHash = await sha256Hex(input.challenge ?? "");
+  }
   const key = generateSandboxKey(rnd);
-  const { rateLimitKey } = await import("@/lib/qa/privacy-keys.server");
-  const ipBucket = await rateLimitKey("agent-sandbox", input.ip);
+  const [networkBucket, egressBucket] = await Promise.all([networkBucketFor(input.ip), egressBucketFor(input.ip)]);
   const keyHash = await sha256Hex(input.jkt ? boundKeyHashInput(key, input.jkt) : key);
-  const rows = (await sql`select sandbox_id, expires_at from public.rout_agent_sandbox_register(
-      ${keyHash}, ${await sha256Hex(input.challenge)}, ${ipBucket}, ${input.agentName})`) as Array<{ sandbox_id: string; expires_at: string }>;
+  const rows = (await sql`select sandbox_id, expires_at from public.rout_agent_sandbox_register_v2(
+      ${keyHash}, ${powHash}, ${networkBucket}, ${egressBucket}, ${input.lane}, ${input.agentName})`) as Array<{ sandbox_id: string; expires_at: string }>;
   const row = rows[0];
   if (!row) throw new Error("register_failed");
-  return { sandboxKey: key, keyHash, sandboxId: row.sandbox_id, expiresAt: row.expires_at, tokenType: input.jkt ? ("DPoP" as const) : ("Bearer" as const) };
+  return {
+    sandboxKey: key,
+    keyHash,
+    sandboxId: row.sandbox_id,
+    expiresAt: row.expires_at,
+    tokenType: input.jkt ? ("DPoP" as const) : ("Bearer" as const),
+    lane: input.lane,
+    egressBucket,
+  };
+}
+
+export type IdempotencyClaim =
+  | { state: "claimed" }
+  | { state: "completed"; sandboxId: string | null; workspaceId: string | null; slug: string | null; expiresAt: string }
+  | { state: "conflict" }
+  | { state: "in_progress" };
+
+/**
+ * Atomically claim an Idempotency-Key for one logical operation (db/0314).
+ * Only hashes reach the database; the scope binds the key to this actor
+ * bucket so another network's key never collides or replays.
+ */
+export async function claimIdempotency(input: {
+  actorBucket: string;
+  key: string;
+  operation: string;
+  body: unknown;
+}): Promise<{ claim: IdempotencyClaim; scopeHash: string; keyHash: string }> {
+  const { idempotencyKeyInput, idempotencyRequestInput, idempotencyScopeInput } = await import("./idempotency");
+  const [scopeHash, keyHash, requestHash] = await Promise.all([
+    sha256Hex(idempotencyScopeInput(input.actorBucket)),
+    sha256Hex(idempotencyKeyInput(input.key)),
+    sha256Hex(idempotencyRequestInput(input.operation, input.body)),
+  ]);
+  const rows = (await sql`select state, sandbox_id, workspace_id, slug, expires_at
+      from public.rout_agent_idempotency_claim(${scopeHash}, ${keyHash}, ${requestHash})`) as Array<{
+    state: string; sandbox_id: string | null; workspace_id: string | null; slug: string | null; expires_at: string | null;
+  }>;
+  const row = rows[0];
+  if (!row) throw new Error("idempotency_failed");
+  const claim: IdempotencyClaim =
+    row.state === "completed"
+      ? { state: "completed", sandboxId: row.sandbox_id, workspaceId: row.workspace_id, slug: row.slug, expiresAt: row.expires_at ?? "" }
+      : row.state === "conflict"
+        ? { state: "conflict" }
+        : row.state === "in_progress"
+          ? { state: "in_progress" }
+          : { state: "claimed" };
+  return { claim, scopeHash, keyHash };
+}
+
+export async function completeIdempotency(scopeHash: string, keyHash: string, result: {
+  sandboxId: string; workspaceId: string | null; slug: string | null; expiresAt: string;
+}): Promise<void> {
+  await sql`select public.rout_agent_idempotency_complete(
+    ${scopeHash}, ${keyHash}, ${result.sandboxId}, ${result.workspaceId}, ${result.slug}, ${result.expiresAt}::timestamptz) as done`;
+}
+
+/** Release a claim whose operation never created anything, so a retry may proceed. */
+export async function releaseIdempotency(scopeHash: string, keyHash: string): Promise<void> {
+  await sql`select public.rout_agent_idempotency_release(${scopeHash}, ${keyHash}) as released`;
 }
 
 export type SandboxContext = {
@@ -190,6 +277,38 @@ export async function readSandboxState(ctx: SandboxContext) {
     revision: state.revision,
     apps: await openApps(state.apps, dk, env?.sid ?? null),
   }));
+}
+
+/**
+ * Rotate the claim link + code for the sandbox key holder. The sealed draft
+ * is re-wrapped under the fresh pair and the database swaps hashes and
+ * envelope in one transaction (db/0314), so the old link and code die at
+ * once — a lost create response or a leaked claim link is recoverable
+ * without ever storing a secret. Repeatable: a lost rotation response is
+ * recovered by rotating again, each time killing the previous pair.
+ */
+export async function rotateClaim(ctx: SandboxContext) {
+  if (!ctx.workspaceId) throw new Error("sandbox_invalid");
+  const state = await rawSandboxState(ctx);
+  if (!state) throw new Error("sandbox_invalid");
+  const token = generateClaimToken(rnd);
+  const code = generateClaimCode(rnd);
+  const { rewrapClaimSecrets, SEAL_MARKER } = await import("./agent-draft-seal");
+  const draft = await withDataKey(ctx, state.draft, async (dk, env) =>
+    dk && env
+      ? { [SEAL_MARKER]: await rewrapClaimSecrets(env, dk, { token, code: normalizeClaimCode(code)! }) }
+      : null,
+  );
+  const rows = (await sql`select workspace_id, slug, expires_at, rotations
+      from public.rout_agent_sandbox_rotate_claim(
+        ${ctx.keyHash}, ${await hashClaimToken(token)},
+        ${await sha256Hex(claimCodeHashInput(normalizeClaimCode(code)!))},
+        ${draft ? JSON.stringify(draft) : null}::jsonb)`) as Array<{
+    workspace_id: string; slug: string; expires_at: string; rotations: number;
+  }>;
+  const row = rows[0];
+  if (!row) throw new Error("sandbox_invalid");
+  return { workspaceId: row.workspace_id, slug: row.slug, expiresAt: row.expires_at, rotations: Number(row.rotations), claimToken: token, claimCode: code };
 }
 
 /** QR code (SVG) for the claim link, drawn by ROUT itself. */

@@ -4,16 +4,32 @@ import { POW_BITS, POW_CHALLENGE_HEADER, POW_CHALLENGE_TTL_S, POW_SOLUTION_HEADE
  * The one canonical definition of ROUT's account-less agent protocol. Pure and
  * browser-safe. Every machine-readable manifest (rout-agent.json,
  * ai-manifest.json, MCP descriptions, error messages) is built from these
- * values, and contract tests pin them to the database functions (db/0213) and
+ * values, and contract tests pin them to the database functions (db/0314) and
  * to the static llms.txt / about pages, so no two documents can disagree.
  */
 
-export const AGENT_PROTOCOL_VERSION = "2026-11-20";
+export const AGENT_PROTOCOL_VERSION = "2026-12-12";
 
 /** Sandbox keys, unclaimed workspaces and claim links all expire together (db/0213 CHECK constraints). */
 export const SANDBOX_TTL_HOURS = 24;
-/** rout_agent_sandbox_register refuses the sixth sandbox per network within 24 hours. */
-export const SANDBOXES_PER_NETWORK_PER_DAY = 5;
+/**
+ * Quota counts live, unclaimed sandboxes per network bucket (db/0314), not
+ * creation attempts: claiming or expiring frees the slot at once. The
+ * anonymous one-shot needs no proof-of-work — quarantine is the security —
+ * while the optional PoW lane (proof of runtime) earns a higher quota.
+ * Recognised AI-provider egress (shared by many humans) gets a roomier
+ * bucket than an unknown network. A global ceiling bounds total quarantine
+ * rows regardless of bucket.
+ */
+export const UNCLAIMED_SANDBOX_QUOTA = {
+  anonymous: { unknown: 5, provider: 50 },
+  pow: { unknown: 10, provider: 100 },
+} as const;
+export const GLOBAL_UNCLAIMED_SANDBOX_CAP = 500;
+/** Velocity guard per network per hour, separate from the unclaimed quota. */
+export const SANDBOX_VELOCITY_PER_HOUR = { unknown: 10, provider: 120 } as const;
+/** @deprecated Use UNCLAIMED_SANDBOX_QUOTA; kept for manifest readers of the old shape. */
+export const SANDBOXES_PER_NETWORK_PER_DAY = UNCLAIMED_SANDBOX_QUOTA.anonymous.unknown;
 export const WORKSPACES_PER_SANDBOX = 1;
 export const MAX_SANDBOX_APPS = 3;
 export const SANDBOX_DPOP_ALGS = ["ES256", "Ed25519"] as const;
@@ -21,6 +37,10 @@ export const SANDBOX_DPOP_ALGS = ["ES256", "Ed25519"] as const;
 export function sandboxLimits() {
   return {
     sandbox_ttl_hours: SANDBOX_TTL_HOURS,
+    quota_counts: "live unclaimed sandboxes per network bucket; claiming or expiring frees the slot",
+    unclaimed_sandbox_quota: UNCLAIMED_SANDBOX_QUOTA,
+    global_unclaimed_sandbox_cap: GLOBAL_UNCLAIMED_SANDBOX_CAP,
+    velocity_per_network_per_hour: SANDBOX_VELOCITY_PER_HOUR,
     sandboxes_per_network_per_day: SANDBOXES_PER_NETWORK_PER_DAY,
     workspaces_per_sandbox: WORKSPACES_PER_SANDBOX,
     apps_per_workspace: MAX_SANDBOX_APPS,
@@ -76,9 +96,11 @@ export function sandboxDpopSpec(origin: string) {
 export const SANDBOX_LIFECYCLE = {
   states: ["challenged", "sandbox_active", "workspace_staged", "claimed", "expired_and_purged"],
   transitions: [
-    { from: "none", to: "challenged", by: "GET /api/agent/sandbox (HMAC-signed proof-of-work challenge, scope sandbox)" },
+    { from: "none", to: "workspace_staged", by: "POST /api/v1/agent/workspace/create without proof-of-work (anonymous quarantine lane; send Idempotency-Key) or with a scope=sandbox proof (optional PoW lane, higher quota)" },
+    { from: "none", to: "challenged", by: "GET /api/agent/sandbox (HMAC-signed proof-of-work challenge, scope sandbox; optional lane)" },
     { from: "challenged", to: "sandbox_active", by: "POST /api/agent/sandbox with a valid solution (each challenge registers at most one sandbox)" },
     { from: "sandbox_active", to: "workspace_staged", by: "POST /api/agent/sandbox/workspace with a fresh scope=workspace proof-of-work" },
+    { from: "workspace_staged", to: "workspace_staged", by: "POST /api/agent/sandbox/claim/rotate with the sandbox key: old claim link and code die at once, a fresh pair is shown once" },
     { from: "workspace_staged", to: "claimed", by: "a signed-in human opens the claim link or enters the claim code" },
     { from: "sandbox_active|workspace_staged", to: "expired_and_purged", by: `expires ${SANDBOX_TTL_HOURS} hours after registration; deleted by the next registration or the purge job` },
   ],
@@ -86,7 +108,9 @@ export const SANDBOX_LIFECYCLE = {
     { id: "claim_once", rule: "A workspace binds exactly one owner: the claim row is locked (SELECT … FOR UPDATE) and a second claim raises claim_used." },
     { id: "agent_key_dies_at_claim", rule: "After the claim the sandbox key resolves to nothing: every later agent call answers invalid_token." },
     { id: "time_decay", rule: `Nothing is claimable or editable after ${SANDBOX_TTL_HOURS} hours; database CHECK constraints pin expires_at = created_at + ${SANDBOX_TTL_HOURS} h.` },
-    { id: "nothing_public_before_claim", rule: "Drafts and login-app specs are sealed (AES-256-GCM) until claim; no profile, login app or e-mail exists before a human owns it." },
+    { id: "nothing_public_before_claim", rule: "Drafts and login-app specs are sealed (AES-256-GCM) until claim, the slug always carries a random suffix, and the public workspace read returns nothing while a claim is unclaimed; no profile, login app or e-mail exists before a human owns it." },
     { id: "secrets_hashed", rule: "Sandbox keys, claim tokens and claim codes are stored only as SHA-256 hashes." },
+    { id: "idempotent_create", rule: "Same Idempotency-Key + same body replays the same workspace/claim without a second sandbox or quota charge and without re-showing secrets; same key + different body is refused (422)." },
+    { id: "quota_on_unclaimed", rule: "Quota counts live unclaimed sandboxes per network bucket (unknown vs recognised provider egress; PoW lane higher); claiming or expiring frees the slot." },
   ],
 } as const;
