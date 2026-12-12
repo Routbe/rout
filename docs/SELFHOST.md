@@ -23,6 +23,16 @@ Deze optionele opzet verandert de automatische Vercel-uitrol niet. De gewone bou
 
 `/api/internal/tls-allow?domain=…` werkt uitsluitend met `SELFHOST_ENABLED=true`; anders altijd 403. Een geldig domein wordt via de bestaande beperkte databasefunctie opgezocht en alleen toegelaten zolang de exacte werkruimte-domeinkoppeling geverifieerd is. Geen wildcards, subdomein-overerving, IP-adressen, URL's of positieve cache. Databasefouten geven 403. Dit controleert opgeslagen verificatiestatus, niet telkens opnieuw DNS-eigendom.
 
+## Database-TLS met eigen interne CA
+
+Zolang geen enkele `DATABASE_TLS_*`-instelling is gezet, verandert er niets: de app, de Omni-worker en de beheerscripts verbinden met `ssl: "require"` (TLS verplicht, zoals nu tegen Neon). Zodra `DATABASE_TLS_CA_PEM` is gezet, geldt voor diezelfde verbindingen verify-full tegen de eigen interne CA: het servercertificaat moet door die CA zijn uitgegeven én passen bij de host in `DATABASE_URL` (of bij `DATABASE_TLS_SERVERNAME` als de verbindingshost een intern alias of PgBouncer-naam is die niet in het certificaat staat). Er is geen terugval: een gedeeltelijke, ongeldige of verlopen configuratie, een clientcertificaat zonder sleutel (of omgekeerd), of een `sslmode` in `DATABASE_URL` die niet `verify-full` is, weigert de verbinding vóór er een socket opengaat. Zet `sslmode=verify-full` in de URL of laat `sslmode` weg; `sslcert`/`sslkey`/`sslrootcert` in de URL zijn naast deze instellingen niet toegestaan.
+
+- `DATABASE_TLS_CA_PEM` — PEM-bundel van de interne CA (één of meer CA-certificaten; een bundel maakt CA-rotatie met overlap mogelijk). Geen geheim, wel integriteitskritiek: alleen via de geheime runtime-configuratie (SOPS/tmpfs), nooit in git.
+- `DATABASE_TLS_CERT_PEM` + `DATABASE_TLS_KEY_PEM` — optioneel mTLS-clientcertificaat en bijhorende onversleutelde private key; samen zetten of allebei leeg laten, en alleen samen met de CA. De key is een geheim en volgt dezelfde levering als `DATABASE_URL`. Aan PostgreSQL-kant hoort hier `clientcert=verify-full` in `pg_hba.conf` bij, anders wordt het certificaat alleen aangeboden en niet afgedwongen.
+- `DATABASE_TLS_SERVERNAME` — optionele exacte DNS-naam waartegen het servercertificaat wordt geverifieerd als die afwijkt van de host in `DATABASE_URL`; geen wildcard, poort of IP-adres.
+- In een env-bestand staan PEM-waarden op één regel met letterlijke `\n`-escapes. `docker-compose.yml` geeft de vier namen leeg door zolang ze niet zijn gezet, zodat de gate uit blijft. De Omni-worker leest dezelfde namen uit zijn eigen omgeving.
+- `bun scripts/verify-selfhost.ts` controleert met dezelfde instellingen: zonder interne CA eist het verify-full tegen de publieke roots, met `DATABASE_TLS_CA_PEM` tegen de interne CA; een ongeldige combinatie geeft een vaste `database_tls_*`-foutcode en verbindt niet zwakker.
+
 Caddy vraagt dit uitsluitend via het interne netwerk en blokkeert publieke toegang tot `/api/internal/*`. Het hoofddomein heeft een expliciete Caddy-site; andere certificaten vallen onder de allowlist. Een al uitgegeven certificaat wordt door loskoppelen niet ingetrokken: het endpoint voorkomt nieuwe uitgifte/vernieuwing. Certificaten en verkeer op eigen domeinen moeten bij acceptatie op de doelhost worden getest.
 
 ## Nachtelijke opruiming zonder Vercel Cron
@@ -38,6 +48,20 @@ De zelfstandige CLI gebruikt de bestaande geauthenticeerde HTTP-opruimtaak op he
 ## Optionele lokale PostgreSQL
 
 Activeer alleen na een expliciet restoreplan het profiel `local-db`. Lever een ownerwachtwoord in `secrets/postgres_owner_password` en een geldig servercertificaat/sleutel in `secrets/postgres-tls/` (sleutel alleen leesbaar voor uid 70). Gebruik voor de app een afzonderlijke `rout_app`-login en een vertrouwde CA; sla certificaatcontrole nooit over. De applicatie blijft TLS afdwingen. Dit document voert geen rol-, schema- of datamigratie uit. Bewaar alle geheimen buiten git.
+
+## Omni-worker en Bun-versie
+
+Bun is overal op exact **1.3.3** gepind: app- en worker-Dockerfile (digest-gepind), CI (`bun-version`), `packageManager` en `engines` in beide `package.json`-bestanden. Reden: 1.3.3 is de versie waarmee de self-host build en de kalender-Wasm-reproduceerbaarheid bewezen zijn; de worker draaide op een afwijkende 1.4.4 en CI zweefde op latest. Upgraden gebeurt bewust in één PR die alle pins tegelijk verhoogt, nooit per onderdeel.
+
+De Omni-worker is een opt-in compose-profiel en draait op precies één node tot failover bewezen is:
+
+```sh
+docker compose --env-file /veilig/pad/runtime.env --profile worker up -d omni-worker
+```
+
+Vereiste worker-env (alleen deze, geen app-secrets zoals KEK's of `BETTER_AUTH_SECRET`): `OMNI_DATABASE_URL` met een directe, ongepoolde login die alleen lid is van `rout_omni_worker` (LISTEN/NOTIFY kan niet door PgBouncer), `OMNI_REALTIME_SECRET`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL` (eindigt op `/events`, alleen op het hoofddomein via Caddy met buffering uit) en de Scaleway-clientbucket-sleutels. Optioneel: `OMNI_RENDER_HOSTS`, `SCALEWAY_REGION`, `SCALEWAY_ENDPOINT`. De container draait read-only, zonder capabilities, met `no-new-privileges`, een strikt seccomp-profiel (`worker/seccomp.json`), resource-limieten en een healthcheck op `/health`; er is geen gepubliceerde poort.
+
+Chromium-render bewijzen op staging vóór productie: zet `OMNI_RENDER_HOSTS` op de exacte allowlist en draai als niet-root in de worker-container `CHROMIUM_PATH=/usr/bin/chromium bun test worker/render.test.ts`. Die test rendert een SPA met de echte sandbox-browser en bewijst dat private-network subrequests geblokkeerd blijven. Faalt de sandbox op de host, dan blijft render uit; nooit `--no-sandbox` toevoegen.
 
 ## Verificatiegrens
 

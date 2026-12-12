@@ -114,6 +114,7 @@ export interface NeonAuthSessionRow {
   "userId": string;
   "impersonatedBy": string | null;
   "activeOrganizationId": string | null;
+  "absolute_expires_at": string | Date | null;
 }
 
 export interface NeonAuthTwoFactorRow {

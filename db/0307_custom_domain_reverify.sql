@@ -1,4 +1,4 @@
--- 0306: periodic custom-domain re-verification (M5).
+-- 0307: periodic custom-domain re-verification (M5).
 --
 -- Verified custom domains were never re-checked: an expired/transferred
 -- domain kept resolving to the old profile (and kept passing TLS-allow)

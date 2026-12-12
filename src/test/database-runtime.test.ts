@@ -43,3 +43,28 @@ it("runs serializable batches with the isolation level on BEGIN", async () => {
   expect(mocks.begin.mock.calls[0]?.[0]).toBe("isolation level serializable");
   expect(mocks.batch).toHaveBeenCalledTimes(1);
 });
+
+it("uses verify-full against the internal CA only once DATABASE_TLS_CA_PEM is configured", async () => {
+  const { TEST_CA_PEM } = await import("./db-tls-fixture");
+  vi.stubEnv("DATABASE_URL", "postgresql://runtime:secret@postgres.rout.internal/db");
+  vi.stubEnv("DATABASE_TLS_CA_PEM", TEST_CA_PEM);
+  fakeDriver();
+  const result = await runBatch([{ query: "select true as ok", params: [] }]);
+  expect(mocks.postgres).toHaveBeenCalledWith(
+    "postgresql://runtime:secret@postgres.rout.internal/db",
+    expect.objectContaining({
+      ssl: { ca: TEST_CA_PEM, rejectUnauthorized: true },
+    }),
+  );
+  expect(result[0]?.rows).toEqual([{ ok: true }]);
+});
+
+it("refuses an invalid internal CA before the driver is ever called", async () => {
+  vi.stubEnv("DATABASE_URL", "postgresql://runtime:secret@postgres.rout.internal/db");
+  vi.stubEnv("DATABASE_TLS_CA_PEM", "not a pem");
+  fakeDriver();
+  await expect(runBatch([{ query: "select true as ok", params: [] }])).rejects.toThrow(
+    /database_tls_ca_invalid/,
+  );
+  expect(mocks.postgres).not.toHaveBeenCalled();
+});

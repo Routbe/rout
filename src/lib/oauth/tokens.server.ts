@@ -20,7 +20,8 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
   const scopes = resolved.scopes;
   // Agent grants are ephemeral: at most one hour per access token.
   const { agentTokenTtl } = await import("@/lib/agent/agent-scopes");
-  const ttl = agentTokenTtl(client.accessTokenTtl, scopes);
+  const { clampTokenTtl, idTokenTtl } = await import("./token-ttl");
+  const ttl = agentTokenTtl(clampTokenTtl(client.accessTokenTtl), scopes);
   // Re-derive the subject: rows from before the vault may hold a legacy value (even a raw id).
   const { resolveScopedSubject } = await import("./subject-vault.server");
   const subject = (await resolveScopedSubject(client, String(row["user_id"]))).sub;
@@ -31,7 +32,7 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
     const { handleReservationClaim } = await import("./handle-reservation.server");
     claims[HANDLE_RESERVATION_CLAIM] = await handleReservationClaim(String(row["user_id"]), client.clientId, subject);
   }
-  const idToken = await signJwt({ iss: issuer(), sub: subject, aud: client.clientId, iat: now, exp: now+ttl, token_use: "id",
+  const idToken = await signJwt({ iss: issuer(), sub: subject, aud: client.clientId, iat: now, exp: now+idTokenTtl(ttl), token_use: "id",
     ...(row["auth_time"] ? { auth_time: Math.floor(new Date(String(row["auth_time"])).getTime()/1000) } : {}), ...(row["acr"] ? { acr: row["acr"] } : {}), ...claims });
   // The family lock and status check are repeated when persisting the access token.
   const batch = await sql.transaction([
