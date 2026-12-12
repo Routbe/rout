@@ -34,7 +34,7 @@ update neon_auth.session
  where "expiresAt" > absolute_expires_at;
 
 create or replace function public.rout_session_absolute_cap() returns trigger
-language plpgsql set search_path = pg_catalog as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
   if tg_op = 'INSERT' then
     -- Never trust a supplied value: the cap is derived from creation time.
