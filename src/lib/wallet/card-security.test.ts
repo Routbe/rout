@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ query: vi.fn(), token: vi.fn(), card: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: { query: mocks.query } }));
+vi.mock("@/lib/neon", () => ({ sql: { query: mocks.query }, withDbContext: (_ctx: unknown, fn: () => unknown) => fn() }));
 vi.mock("./card-liveness.server", () => ({ livenessKey: async () => new Uint8Array(32) }));
 vi.mock("./card-token", () => ({ verifySecureToken: mocks.token }));
 vi.mock("./wallet-payload.server", () => ({ generateWalletPayload: mocks.card }));
