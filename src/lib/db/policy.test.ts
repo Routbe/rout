@@ -102,3 +102,42 @@ describe("browser function allowlist", () => {
     expect(authorizeRpc("log_qr_scan", memberId).ok).toBe(false);
   });
 });
+
+describe("error leakage (M7/L9)", () => {
+  const apiKeys = (columns: string): QueryDescriptor => ({
+    ...emptyDescriptor("api_keys"), action: "select", columns,
+    filters: [{ op: "eq", column: "user_id", value: memberId }],
+  });
+
+  it("expands api_keys * without key_hash", async () => {
+    query.mockResolvedValue([]);
+    const result = await executeDescriptor(apiKeys("*"));
+    expect(result.error).toBeNull();
+    const text = String(query.mock.calls.at(-1)?.[0]);
+    expect(text).not.toContain("key_hash");
+    expect(text).toContain('"api_keys"."key_prefix"');
+    expect(text).not.toContain('"api_keys".*');
+  });
+
+  it("refuses an explicit key_hash select with a generic error", async () => {
+    const result = await executeDescriptor(apiKeys("id, key_hash"));
+    expect(result.status).toBe(400);
+    expect(result.error?.message).not.toContain("key_hash");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("refuses key_hash as a filter (guessing oracle)", async () => {
+    const d = apiKeys("id");
+    d.filters = [{ op: "eq", column: "key_hash", value: "guess" }];
+    const result = await executeDescriptor(d);
+    expect(result.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("never returns raw database error messages", async () => {
+    query.mockRejectedValue(new Error('duplicate key value violates unique constraint "api_keys_pkey"'));
+    const result = await executeDescriptor(apiKeys("id"));
+    expect(result.error?.message).not.toContain("constraint");
+    expect(result.error?.message).not.toContain("api_keys");
+  });
+});
