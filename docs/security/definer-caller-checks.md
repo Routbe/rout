@@ -1,0 +1,142 @@
+# SECURITY DEFINER caller-checks — vervolg op de inventaris (S1)
+
+Basis: `definer-inventory.md` (560 definers op main `44c2a906`), na 0311
+(systeem-only revoke), 0312 (PUBLIC-revoke) en 0313 (11 cron-definers).
+Resterend schrijvend zonder caller-check/token-binding volgens de
+inventaris: 86 (H 11 + I 34 + J 2 + K 39). Bij body-inspectie bleek een
+deel al gebonden via helpers die de inventaris-regex miste
+(`vault_enclave.caller_user_id`, `auth.uid`, `rout_workspace_role`,
+`rout_identity_account_visible`, tap-/state-/sessie-digests,
+`rout_purge_due`). Die functies zijn niet herschreven; hun binding wordt
+per domein in een test op de marker in de body gepind.
+
+Guard-semantiek voor de nieuw bewaakte functies (zelfde patroon als
+0313): geen `rout.current_user_id`-context = systeem-pad (cron, webhook,
+provider-callback; in de app al geauthenticeerd); context aanwezig =
+alleen zelf/eigenaar/admin, anders `42501`. Callers die legitiem vanuit
+een sessie een systeem-actie starten maken hun context expliciet leeg
+(`withDbContext({ userId: null, workspaceId: null })`).
+
+Restrisico: een context-loze `rout_app`-compromittering kan bewaakte
+functies nog aanroepen. Dat sluit pas de rol-splitsing: systeem-definers
+naar `rout_system`-grants en `rout_app`-EXECUTE intrekken (vervolg op
+0309/0311), zodra `ROUT_DB_ROLE_SPLIT` in productie aan staat.
+Publiek-begrensde functies zijn anoniem by design; hun binding is de
+cap/validatie in de body plus app-rate-limiting, geen caller-check.
+
+## 0315 — geld/ledger (klasse H)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.claim_referral` | already-caller | auth.uid() is de invitee; alleen eigen profiel |
+| `public.rout_booking_confirm_paid` | already-token | stripe_checkout_session_id moet matchen, status pending_payment |
+| `public.rout_entitlement_grant_early_verified` | guard-self | alleen zelf/systeem/admin; verified-check in body |
+| `public.rout_gift_card_mark_delivered` | guard-owner | koper/systeem/admin, alleen vanuit paid |
+| `public.rout_referral_claim` | guard-self | invitee is de caller (of systeem/admin), 24u-venster in body |
+| `public.rout_referral_mark_verified` | guard-self | invitee zelf/systeem/admin |
+| `public.rout_sepa_review_queue` | guard-sys | bank-webhook/systeem of admin; caller context-loos gemaakt |
+| `public.rout_vp_claim_paid` | guard-owner | eigenaar/systeem/admin (webhook-pad context-loos) |
+| `public.rout_vp_end_donation` | guard-owner | eigenaar/systeem/admin |
+| `public.rout_vp_mark` | guard-owner | eigenaar/systeem/admin |
+| `public.rout_vp_request_complete` | already-token | state moet matchen, pending + niet verlopen |
+
+## 0316 — auth/sessie (klasse I)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_card_token_use` | public-bound | nonce-formaat + 60s-venster, single-use insert, audit |
+| `public.rout_hw_consume_challenge` | already-token | nonce_hash van uitgegeven challenge (30s) voor deze hardware |
+| `public.rout_hw_issue_challenge` | public-bound | alleen actieve kaart, hash-formaat, 30s TTL, conflict=noop |
+| `public.rout_hw_record_scan` | guard-owner-join | kaarteigenaar/systeem/admin |
+| `public.rout_oauth_debug_log` | guard-sys | systeem/admin; caller context-loos gemaakt (fire-and-forget) |
+| `public.rout_oauth_signing_key_retire_legacy` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_oauth_signing_key_rotate` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_oauth_signing_keys_wipe` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_recovery_request_file` | public-bound | uniform antwoord, alleen account zonder passkey, conflict=noop |
+| `public.signin_guard_record` | public-bound | browser-RPC op identity-hash; success-clear is restrisico (zie PR-body) |
+| `vault_enclave.auth_pow_issue` | public-bound | purpose-allowlist, scope-digest, adaptieve bits + caps in body |
+| `vault_enclave.begin_card_step_up` | already-caller | caller_user_id + eigen actieve kaart |
+| `vault_enclave.claim_card_step_up` | already-caller | caller_user_id + intent-digest van eigen intent |
+| `vault_enclave.complete_card_step_up` | already-caller | caller_user_id + eigen open intent + tap-grant |
+| `vault_enclave.confirm_sdm_recovery` | already-token | tap_digest (picc||cmac) + counter strikt stijgend + 60s |
+| `vault_enclave.confirm_sdm_tap` | already-token | tap_digest (picc||cmac) + counter strikt stijgend + 60s |
+| `vault_enclave.consume_sdm_tap` | already-caller | grant-digest single-use; owned purposes eisen caller=eigenaar |
+| `vault_enclave.mark_sdm_batch_exported` | already-caller | caller moet admin-member zijn |
+| `vault_enclave.pake_login_begin` | public-bound | lookup-digest, max 5 open per lookup, 60s TTL |
+| `vault_enclave.pake_login_claim` | already-token | handshake-uuid als capability, single-claim, 60s |
+| `vault_enclave.pake_login_granted` | already-token | handshake-uuid + claimed-state binnen 30s |
+| `vault_enclave.record_passkey_attestation` | already-caller | caller + eigen verse passkey (<10 min) |
+| `vault_enclave.recovery_v4_abort` | already-caller | caller_user_id + eigen pending ceremonie + idempotency |
+| `vault_enclave.recovery_v4_confirm_card` | already-caller | caller_user_id + eigen ceremonie + tap-grant |
+| `vault_enclave.recovery_v4_report_compromise` | already-caller | caller_user_id, alleen eigen vault |
+| `vault_enclave.register_pake_setup` | already-caller | caller + envelop verzegeld naar actieve server-key, conflict=noop |
+| `vault_enclave.register_sdm_batch` | already-caller | admin-caller + eigen sdm-token |
+| `vault_enclave.register_sdm_card` | already-caller | caller + eigen sdm-token |
+| `vault_enclave.register_sdm_fleet_key` | already-caller | admin-caller + eigen sdm-token |
+| `vault_enclave.register_sdm_station` | already-caller | admin-caller |
+| `vault_enclave.retire_sdm_station` | already-caller | admin-caller |
+| `vault_enclave.retrieve_sdm_for_recovery` | already-token | tap-data + lockout na 3 failures; CMAC-verificatie in app |
+| `vault_enclave.revoke_member_cards` | already-caller | caller_user_id, alleen eigen kaarten/intents |
+| `vault_enclave.store_pake_signup_registration` | already-caller | caller = verse identiteit (<15 min, geen passkey/profiel) |
+
+## 0317 — workspace/admin + booking/agent/jobs (klasse J/K)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_telegram_contact_forget` | guard-sys | bot-webhook/systeem of admin; caller context-loos gemaakt |
+| `public.rout_telegram_contact_remember` | guard-sys | bot-webhook/systeem of admin; caller context-loos gemaakt |
+| `public.rout_trust_domain_report` | guard-sys | attestatie-cron/systeem of admin; caller context-loos gemaakt |
+| `public.delete_account` | already-caller | auth.uid() verplicht, alleen eigen rijen |
+| `public.rout_agent_audit_mark_reverted` | already-caller | workspace owner/admin via rout_workspace_role |
+| `public.rout_alias_job_enqueue` | guard-self | zelf/systeem/admin |
+| `public.rout_alias_job_finish` | guard-owner | job-eigenaar/systeem/admin (cron context-loos) |
+| `public.rout_alias_job_requeue_user` | guard-self | zelf/systeem/admin |
+| `public.rout_availability_enqueue` | guard-self | zelf/systeem/admin; cross-host enqueue in app context-loos gemaakt |
+| `public.rout_availability_retry` | guard-self | zelf/systeem/admin (cron) |
+| `public.rout_booking_release_hold` | guard-owner | host/systeem/admin; gast-pad context-loos, cron-sweep via 0313 |
+| `public.rout_booking_request_resolve` | guard-owner | profiel-eigenaar/systeem/admin; token-route context-loos |
+| `public.rout_booking_set_checkout` | guard-owner | host/systeem/admin; gast-checkout context-loos, sessie-formaat + alleen als leeg |
+| `public.rout_forwarding_send_check` | guard-self | zelf/systeem/admin; limieten in body |
+| `public.rout_identity_label_put` | already-caller | rout_identity_account_visible: admin of eigen account, geen context = false |
+| `public.rout_identity_records_purge` | already-token | rout_purge_due: purge-context + vervaldatum in DB |
+| `public.rout_merge_ticket_bind` | guard-self | secondary zelf/systeem/admin; ticket-venster in body |
+| `public.rout_onboarding_drafts_purge` | already-token | rout_purge_due: purge-context + vervaldatum in DB |
+| `public.rout_profile_field_key_register` | bootstrap-bound | alleen als ring leeg is, conflict=noop, audit; verse deploy bootstrap |
+| `public.rout_webhook_delivery_enqueue` | guard-self | eigenaar/systeem/admin |
+| `public.rout_webhook_delivery_result` | guard-owner-join | endpoint-eigenaar/systeem/admin (delivery-cron context-loos) |
+
+## 0318 — publiek/systeem overig (klasse K)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.log_qr_scan` | public-bound | cap 60 scans/minuut per QR, velden afgekapt |
+| `public.rout_contact_submission_finish` | public-bound | alleen pending inzending <1u, status-allowlist; geen eigenaarskolom |
+| `public.rout_didit_usage_bump` | guard-sys | systeem/admin; callers context-loos gemaakt (provider-callback) |
+| `public.rout_didit_usage_release` | guard-sys | systeem/admin; callers context-loos gemaakt |
+| `public.rout_lead_capture_insert` | public-bound | alleen profiel met zichtbaar contactformulier, lengte-caps |
+| `public.rout_onboarding_draft_drop` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin |
+| `public.rout_onboarding_draft_put` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin |
+| `public.rout_poll_vote` | public-bound | voter_key-hash, uniek per poll+voter, optie-range |
+| `public.rout_protocol_dpop_spend` | public-bound | jkt+jti uit DPoP-proof, single-use ledger, TTL-cap 5 min |
+| `public.rout_purge_expired_ephemeral_vaults` | guard-sys | cron/systeem of admin |
+| `public.rout_rate_limit_check_and_increment` | public-bound | bucket-naam uit app, venster-range; telt alleen op |
+| `public.rout_security_event_write` | guard-self | zelf/systeem/admin; p_user null alleen systeem/admin |
+| `public.rout_subscriber_sync_result` | guard-owner | eigenaar/systeem/admin (sync context-loos) |
+| `public.rout_weather_cache_lease` | guard-sys | systeem/admin; caller context-loos gemaakt |
+| `public.rout_weather_cache_store` | guard-sys | systeem/admin; caller context-loos gemaakt |
+| `public.rout_webhook_event_claim` | guard-sys | Stripe-webhook/systeem of admin |
+| `public.rout_webhook_event_finish` | guard-sys | Stripe-webhook/systeem of admin |
+| `public.rout_webhook_event_record` | guard-sys | systeem/admin; callers context-loos gemaakt |
+| `public.submit_public_feedback` | public-bound | alleen publiek formulier, rating/comment-validatie in body |
+| `vault_enclave.register_server_key` | bootstrap-bound | caller verplicht, alleen als geen actieve key, conflict=noop, audit |
+
+## Stand na 0318
+
+Alle 86 schrijvende definers uit H/I/J/K zijn nu geclassificeerd:
+40 nieuw bewaakt (0315–0318), 31 al caller/token-gebonden,
+13 publiek-begrensd, 2 bootstrap-once. Resterend uit de inventaris:
+klasse G (122 read-only zonder caller-check) — alleen aanpakken waar een
+read meer lekt dan publiek bedoeld is; klasse C (19 bewust rout_app-entry)
+eerst bedraden of eigen check verifiëren. Bekende restrisico's:
+context-loze `rout_app`-compromittering (rol-splitsing), en
+`signin_guard_record` als browser-RPC (record-pad server-side verplaatsen).
