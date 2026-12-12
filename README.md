@@ -4,6 +4,9 @@
 
 # ROUT
 
+> [!NOTE]
+> **Repository history.** The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
+
 ### Sovereign Digital Identity OS
 
 **Your digital identity. Under your control.**
