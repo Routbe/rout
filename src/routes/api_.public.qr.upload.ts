@@ -1,5 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+/** Validation messages from createSharedFile that are safe to show verbatim. */
+const SAFE_UPLOAD_MESSAGES = new Set([
+  "Bestanden delen is nog niet ingesteld.",
+  "Het bestand is leeg.",
+  "Maximaal 5 MB per bestand.",
+  "Enkel JPG, PNG, WebP, GIF, PDF of MP3.",
+]);
+
 /**
  * Upload for "share a file via QR". Requires a logged-in ROUT session (same-origin
  * cookie). Stores the file privately in the Scaleway client bucket with an
@@ -41,9 +49,17 @@ export const Route = createFileRoute("/api_/public/qr/upload")({
           const origin = new URL(request.url).origin;
           return Response.json({ url: `${origin}/f/${id}`, expiresAt });
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Upload mislukt.";
-          console.error("[qr-upload]", message);
-          return Response.json({ error: message }, { status: 400 });
+          // Only the known validation messages from createSharedFile may reach
+          // the client (L9); anything else (storage/provider errors) is logged
+          // server-side and answered generically.
+          const raw = error instanceof Error ? error.message : "";
+          const { logServerError, GENERIC_TEMPORARY_ERROR } = await import("@/lib/security/safe-errors");
+          logServerError("qr-upload", error);
+          const safe =
+            SAFE_UPLOAD_MESSAGES.has(raw) || /^Je hebt al \d+ actieve gedeelde bestanden\.$/.test(raw)
+              ? raw
+              : GENERIC_TEMPORARY_ERROR;
+          return Response.json({ error: safe }, { status: 400 });
         }
       },
     },
