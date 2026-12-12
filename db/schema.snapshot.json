@@ -8509,6 +8509,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "failing_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -8534,6 +8542,7 @@
         }
       ],
       "indexes": [
+        "CREATE INDEX custom_domains_reverify_idx ON public.custom_domains USING btree (last_checked_at NULLS FIRST) WHERE (status = ANY (ARRAY['verified'::text, 'grace'::text]))",
         "CREATE INDEX custom_domains_user_id_idx ON public.custom_domains USING btree (user_id)"
       ],
       "triggers": [
