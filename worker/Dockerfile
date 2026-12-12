@@ -7,7 +7,7 @@ WORKDIR /app
 COPY worker/package.json worker/bun.lock ./worker/
 RUN bun install --cwd worker --frozen-lockfile --ignore-scripts
 RUN ln -s /app/worker/node_modules /app/node_modules
-COPY worker/main.ts worker/queue.ts worker/media.ts worker/fetch.ts worker/events.ts worker/render.ts worker/render-hosts.ts ./worker/
+COPY worker/main.ts worker/queue.ts worker/media.ts worker/fetch.ts worker/events.ts worker/render.ts worker/render-hosts.ts worker/child-env.ts ./worker/
 COPY src/lib/omni-ingest.ts src/lib/omni-realtime.ts ./src/lib/
 USER bun
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8090 CHROMIUM_PATH=/usr/bin/chromium
