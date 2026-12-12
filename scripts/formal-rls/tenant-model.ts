@@ -104,7 +104,7 @@ export const ORACLE_REVIEW: Readonly<Record<string, "secret" | "public" | "inter
   "user_sessions(token_hash)": "secret", "workspace_transfers(token_hash)": "secret", "verified_identities(identity_nullifier)": "secret",
   "verified_identities(national_id_nullifier)": "secret", "verified_identities(provider,provider_sub_nullifier)": "secret",
   "avatar_objects(path)": "secret", "gallery_objects(path)": "secret",
-  "api_keys(key_id)": "public", "alias_profiles(lower(handle))": "public", "card_designs(serial)": "public", "card_freezes(serial)": "public", "custom_badges(slug)": "public",
+  "alias_profiles(lower(handle))": "public", "card_designs(serial)": "public", "card_freezes(serial)": "public", "custom_badges(slug)": "public",
   "custom_domains(domain)": "public", "domain_claims(domain)": "public", "domain_claims(handle)": "public", "email_aliases(alias)": "public",
   "oauth_email_forwarding_rules(alias_local)": "public", "platform_feature_switches(feature)": "public", "profiles(username)": "public",
   "profiles(lower(subdomain_alias))": "public", "profiles(lower(username))": "public", "public_activity(source,external_ref)": "public",
