@@ -23,6 +23,7 @@ import {
   startPasskeyStepUpFn,
   finishPasskeyStepUpFn,
   silentAuthorize,
+  resolveJarAuthorizeRequest,
   type AuthorizePrompt,
 } from "@/lib/oauth/console.functions";
 
@@ -40,6 +41,8 @@ type Search = {
   acr_values?: string;
   login_hint?: string;
   resource?: string;
+  /** RFC 9101 signed request object JWT. */
+  request?: string;
 };
 
 export const Route = createFileRoute("/oauth/authorize")({
@@ -65,6 +68,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     acr_values: typeof search["acr_values"] === "string" ? search["acr_values"] : undefined,
     login_hint: typeof search["login_hint"] === "string" ? search["login_hint"] : undefined,
     resource: typeof search["resource"] === "string" ? search["resource"] : undefined,
+    request: typeof search["request"] === "string" ? search["request"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -142,7 +146,15 @@ function AuthorizePage() {
   const sendCode = useServerFn(sendStepUpCode);
   const verifyCode = useServerFn(verifyStepUp);
   const silent = useServerFn(silentAuthorize);
-  const isSilent = (search.prompt ?? "").split(" ").includes("none");
+  const resolveJar = useServerFn(resolveJarAuthorizeRequest);
+  // RFC 9101: parameters (incl. prompt) come from the signed object.
+  const [jar, setJar] = useState<null | {
+    redirectUri: string; scope: string; state: string | null; nonce: string | null;
+    codeChallenge: string; codeChallengeMethod: string; prompt: string | null;
+    maxAge: string | null; acrValues: string | null; resource: string | null;
+  }>(null);
+  const jarPending = Boolean(search.request) && !jar;
+  const isSilent = ((jar?.prompt ?? search.prompt) ?? "").split(" ").includes("none");
   const [prompt, setPrompt] = useState<AuthorizePrompt | null>(null);
   const [busy, setBusy] = useState(false);
   const [richOptIn, setRichOptIn] = useState(false);
@@ -162,17 +174,18 @@ function AuthorizePage() {
 
   const payload = {
     clientId: search.client_id ?? "",
-    redirectUri: search.redirect_uri ?? "",
-    scope: search.scope ?? "openid",
-    state: search.state ?? null,
-    nonce: search.nonce ?? null,
-    codeChallenge: search.code_challenge ?? "",
-    codeChallengeMethod: search.code_challenge_method ?? "",
-    prompt: search.prompt ?? null,
-    maxAge: search.max_age ?? null,
-    acrValues: search.acr_values ?? null,
+    redirectUri: jar?.redirectUri ?? search.redirect_uri ?? "",
+    scope: jar?.scope ?? search.scope ?? "openid",
+    state: jar?.state ?? search.state ?? null,
+    nonce: jar?.nonce ?? search.nonce ?? null,
+    codeChallenge: jar?.codeChallenge ?? search.code_challenge ?? "",
+    codeChallengeMethod: jar?.codeChallengeMethod ?? search.code_challenge_method ?? "",
+    prompt: jar?.prompt ?? search.prompt ?? null,
+    maxAge: jar?.maxAge ?? search.max_age ?? null,
+    acrValues: jar?.acrValues ?? search.acr_values ?? null,
     loginHint: search.login_hint ?? null,
-    resource: search.resource ?? null,
+    resource: jar?.resource ?? search.resource ?? null,
+    requestObject: search.request ?? null,
   };
 
   // The authorization request a step-up proof is bound to (server re-derives the id).
@@ -209,7 +222,18 @@ function AuthorizePage() {
   // Niet ingelogd? Eerst aanmelden, daarna terug naar exact dit scherm.
   // prompt=none: never show a screen — redirect back with a code or an OIDC error.
   useEffect(() => {
-    if (!isSilent || loading) return;
+    if (!search.request || jar) return;
+    resolveJar({ data: { clientId: search.client_id ?? "", requestObject: search.request } })
+      .then((r) => {
+        if (r.ok) setJar(r.params);
+        else setPrompt({ ok: false, error: r.error });
+      })
+      .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.request, search.client_id]);
+
+  useEffect(() => {
+    if (!isSilent || loading || jarPending) return;
     if (!payload.clientId || !payload.redirectUri) {
       setPrompt({ ok: false, error: t("auth.consent.missing") });
       return;
@@ -221,16 +245,16 @@ function AuthorizePage() {
       })
       .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSilent, loading]);
+  }, [isSilent, loading, jarPending, jar]);
 
   useEffect(() => {
-    if (isSilent || loading || user) return;
+    if (isSilent || loading || user || jarPending) return;
     const next = `${window.location.pathname}${window.location.search}`;
     window.location.href = `/auth/sign-in?next=${encodeURIComponent(next)}`;
   }, [loading, user]);
 
   useEffect(() => {
-    if (!user || isSilent) return;
+    if (!user || isSilent || jarPending) return;
     if (search.response_type && search.response_type !== "code") {
       setPrompt({ ok: false, error: t("auth.consent.codeFlow") });
       return;
@@ -243,7 +267,7 @@ function AuthorizePage() {
       .then(setPrompt)
       .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, search.client_id, search.redirect_uri, search.scope, search.code_challenge]);
+  }, [user, search.client_id, search.redirect_uri, search.scope, search.code_challenge, jar]);
 
   useEffect(() => {
     const key = `rout.bhm.${search.client_id ?? ""}`;

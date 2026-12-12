@@ -310,6 +310,8 @@ const authorizeSchema = z.object({
   loginHint: z.string().max(200).nullable().optional(),
   /** RFC 8707 resource indicator; required for agent scopes (6B phase 2). */
   resource: z.string().max(300).nullable().optional(),
+  /** RFC 9101 signed request object JWT; claims win over browser parameters. */
+  requestObject: z.string().max(16384).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -433,10 +435,56 @@ async function checkRequest(data: AuthorizeInput) {
 
 import { redirectWith, errorRedirect } from "./authorize-redirect";
 
+/**
+ * RFC 9101: a signed request object replaces the browser parameters.
+ * Verified fresh on every step (describe/decide/silent) against the
+ * client's registered keys; replay inside the <=10-minute exp window is
+ * bounded by the one-time authorization code + PKCE, as in RFC 9101.
+ */
+async function applyRequestObject<T extends AuthorizeInput>(data: T): Promise<T | null> {
+  if (!data.requestObject) return data;
+  const { getClientByClientId, issuer } = await import("./provider.server");
+  const client = await getClientByClientId(data.clientId);
+  if (!client || client.status !== "active") return null;
+  const { verifyRequestObject } = await import("./jar");
+  const decision = verifyRequestObject({
+    requestObject: data.requestObject,
+    clientId: data.clientId,
+    issuer: issuer(),
+    jwks: client.jwks,
+    nowSeconds: Math.floor(Date.now() / 1000),
+  });
+  if (!decision.ok) return null;
+  return { ...data, ...decision.params };
+}
+
+/** Consent screen bootstrap for JAR: resolve the request object to display params. */
+export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
+  .middleware([optionalAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ clientId: z.string().min(4).max(500), requestObject: z.string().min(10).max(16384) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { getClientByClientId, issuer } = await import("./provider.server");
+    const client = await getClientByClientId(data.clientId);
+    if (!client || client.status !== "active")
+      return { ok: false as const, error: "Deze app is onbekend bij ROUT." };
+    const { verifyRequestObject } = await import("./jar");
+    const decision = verifyRequestObject({
+      requestObject: data.requestObject, clientId: data.clientId, issuer: issuer(),
+      jwks: client.jwks, nowSeconds: Math.floor(Date.now() / 1000),
+    });
+    if (!decision.ok) return { ok: false as const, error: decision.error };
+    const { loginHint: _loginHint, ...params } = decision.params;
+    return { ok: true as const, params };
+  });
+
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
-  .handler(async ({ data, context }): Promise<AuthorizePrompt> => {
+  .handler(async ({ data: rawData, context }): Promise<AuthorizePrompt> => {
+    const data = await applyRequestObject(rawData);
+    if (!data) return { ok: false, error: "Het signed request object is ongeldig of verlopen." };
     const checked = await checkRequest(data);
     if ("error" in checked) {
       const { getOwnedRedirectMismatch } = await import("./owner-redirect.server");
@@ -526,13 +574,17 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       matchedIdentity: z.object({ kind: z.string().max(20), value: z.string().min(1).max(320) }).optional(),
     }).parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ redirectTo: string } | { error: string }> => {
+  .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
+    let data = rawData;
     {
       const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
       const { RATE_RULES } = await import("@/lib/rate-limit-rules");
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
+    const effective = await applyRequestObject(data);
+    if (!effective) return { error: "Het signed request object is ongeldig of verlopen." };
+    data = effective;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
@@ -631,7 +683,9 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
 export const silentAuthorize = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
-  .handler(async ({ data, context }): Promise<{ redirectTo: string } | { error: string }> => {
+  .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
+    const data = await applyRequestObject(rawData);
+    if (!data) return { error: "Het signed request object is ongeldig of verlopen." };
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;
