@@ -5,7 +5,7 @@
  * but the payer name differs from the account holder. Nothing is activated
  * until an admin approves the row.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 
 export type SepaReviewStatus = "open" | "approved" | "rejected";
 
@@ -50,11 +50,12 @@ export interface QueueInput {
 export async function queueSepaReview(input: QueueInput): Promise<string | null> {
   try {
     // Bank webhooks carry no member session: the queue is written by a narrow function (db/0234).
-    const rows = (await sql`
+    // db/0315 refuses a member context, so clear any ambient session explicitly.
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
       select public.rout_sepa_review_queue(${input.paymentId}::uuid, ${input.userId}::uuid,
         ${input.reason ?? "name_mismatch"}, ${input.reference}, ${input.amountCents}::int, ${input.expectedCents}::int,
         ${input.payerName}, ${input.holderName}, ${input.matchScore}::numeric, ${input.notes ?? null}) as id
-    `) as Array<{ id: string | null }>;
+    `)) as Array<{ id: string | null }>;
     return rows[0]?.id ?? null;
   } catch (error) {
     console.error("[sepa-review] queue insert failed", error);
