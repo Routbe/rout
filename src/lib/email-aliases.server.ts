@@ -59,8 +59,11 @@ async function syncAlias(
     });
     if (res.status === 409) {
       // Never blindly overwrite an existing provider alias (audit H3):
-      // PUT only with a provable email_aliases row for this same
+      // PUT only with a provable ACTIVE email_aliases row for this same
       // user/handle/domain, or when it already forwards to this inbox.
+      // A pending/failed row proves nothing: saveAliasDomains inserts one
+      // even when this sync conflicts, so counting it would let a second
+      // save "earn" ownership and overwrite someone else's alias (G1).
       const existing = await fetch(`${base}/${encodeURIComponent(handle)}`, { headers }).catch(
         () => null,
       );
@@ -74,6 +77,7 @@ async function syncAlias(
       const owned = (await sql`
         select 1 from public.email_aliases
          where user_id = ${ownerUserId} and handle = ${handle} and domain = ${domain}
+           and status = 'active'
          limit 1
       `) as Row[];
       if (owned.length === 0) {

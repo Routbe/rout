@@ -51,7 +51,8 @@ function authHeaders(key: string) {
 /**
  * Creates the alias on ImprovMX. On 409 the existing alias is NEVER blindly
  * overwritten (audit H3): a PUT happens only when ownership is provable —
- * an email_aliases row for this same user/handle/domain — or when the
+ * an ACTIVE email_aliases row for this same user/handle/domain (a
+ * pending/failed row can be self-created by a conflicting save, G1) — or when the
  * existing alias already forwards to exactly this destination. Anything
  * else fails closed as alias_conflict for manual review, so a claimed
  * system name can never hijack an existing mailbox.
@@ -91,6 +92,7 @@ export async function createAlias(
       const rows = (await sql`
         select 1 from public.email_aliases
          where user_id = ${ownerUserId} and handle = ${alias} and domain = ${IMPROVMX_DOMAIN}
+           and status = 'active'
          limit 1
       `) as Row[];
       owned = rows.length > 0;

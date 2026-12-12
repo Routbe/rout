@@ -1,8 +1,50 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Stateful in-memory stand-in for the rows these flows touch. The ownership
+// select honours a `status = 'active'` filter exactly like Postgres would, so
+// the G1 double-save test fails if that filter ever disappears again.
+const db = vi.hoisted(() => ({
+  aliases: [] as { user_id: string; handle: string; domain: string; forward_to: string; status: string; sync_error: string | null }[],
+}));
+
 vi.mock("@/lib/neon", () => ({
-  sql: Object.assign(async () => [], { unsafe: (s: string) => s }),
+  sql: Object.assign(
+    async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const q = strings.join("?");
+      if (q.includes("from public.profiles")) {
+        return [{ username: "jan", verified: true, is_early_believer: false, is_paid: false, forwarding_email_verified: true }];
+      }
+      if (q.includes("insert into public.email_aliases")) {
+        const [user_id, handle, domain, forward_to, status, sync_error] = values as string[];
+        const row = { user_id, handle, domain, forward_to, status, sync_error };
+        const i = db.aliases.findIndex((r) => r.user_id === user_id && r.domain === domain);
+        if (i >= 0) db.aliases[i] = row;
+        else db.aliases.push(row);
+        return [];
+      }
+      if (q.includes("select 1 from public.email_aliases")) {
+        const [userId, handle, domain] = values as string[];
+        const activeOnly = q.includes("status = 'active'");
+        return db.aliases.filter(
+          (r) =>
+            r.user_id === userId &&
+            r.handle === handle &&
+            r.domain === domain &&
+            (!activeOnly || r.status === "active"),
+        );
+      }
+      if (q.includes("from public.email_aliases")) {
+        return db.aliases.filter((r) => r.user_id === values[0]);
+      }
+      return [];
+    },
+    { unsafe: (s: string) => s },
+  ),
+}));
+
+vi.mock("@/lib/profile-private.server", () => ({
+  readMyPrivateProfile: async () => ({ forwarding_email: "attacker@example.com" }),
 }));
 
 import { isReservedSlug, MAIL_SYSTEM_SLUGS } from "./reserved-slugs";
@@ -11,12 +53,14 @@ import { isApprovedHost } from "./app-url";
 import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";
 import { hashForwardingToken } from "./forwarding.server";
 import { createAlias } from "./alias.server";
+import { saveAliasDomains } from "./email-aliases.server";
 
 const TOKEN = "a".repeat(40);
 
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env["IMPROVMX_API_KEY"];
+  db.aliases.length = 0;
 });
 
 describe("H3 reserved system mail names", () => {
@@ -152,6 +196,51 @@ describe("H3 alias provisioning never blindly overwrites on 409", () => {
       }),
     );
     const result = await createAlias("jan", "jan@example.com");
+    expect(result).toEqual({ ok: false, reason: "alias_conflict" });
+    expect(methods).not.toContain("PUT");
+  });
+
+  it("G1: saving twice cannot earn ownership of an existing alias", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const methods: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        methods.push(init?.method ?? "GET");
+        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
+        if ((init?.method ?? "GET") === "PUT") return Response.json({ success: true });
+        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
+      }),
+    );
+    // First save hits the 409 and stores a failed row; the second save must
+    // not treat that self-created row as ownership proof and overwrite.
+    await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
+    expect(db.aliases.every((r) => r.status === "failed")).toBe(true);
+    const second = await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
+    expect(methods).not.toContain("PUT");
+    expect(second.ok && second.state.aliases.every((a) => a.status === "failed")).toBe(true);
+  });
+
+  it("G1: a pending row is not ownership proof in createAlias either", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    db.aliases.push({
+      user_id: "user-1",
+      handle: "jan",
+      domain: "rout.be",
+      forward_to: "attacker@example.com",
+      status: "pending",
+      sync_error: null,
+    });
+    const methods: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        methods.push(init?.method ?? "GET");
+        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
+        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
+      }),
+    );
+    const result = await createAlias("jan", "attacker@example.com", "user-1");
     expect(result).toEqual({ ok: false, reason: "alias_conflict" });
     expect(methods).not.toContain("PUT");
   });
