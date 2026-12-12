@@ -19,7 +19,7 @@ export async function authenticateAgent(
   if (limited) return agentError(429, "rate_limited", "Too many agent requests. Retry after the Retry-After interval.");
 
   const header = request.headers.get("authorization") ?? "";
-  const token = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
+  const token = /^(?:Bearer|DPoP)\s+(.+)$/i.exec(header)?.[1]?.trim();
   if (!token) {
     const { wwwAuthenticate } = await import("@/lib/oauth/agent-lane");
     const res = agentError(401, "invalid_token", "Send a ROUT OAuth access token as `Authorization: Bearer <token>`.");
@@ -53,6 +53,18 @@ export async function authenticateAgent(
     );
     res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" ")));
     return res;
+  }
+  // RFC 9449: a cnf.jkt-bound token is useless without a fresh proof
+  // from that key (htm/htu/ath checked, jti single-use). Bearer-only
+  // presentation of a bound token is refused, never downgraded.
+  if (verified.dpopJkt) {
+    const { oauthDpop } = await import("./sandbox-dpop.server");
+    const proof = await oauthDpop(request, token, ["/api/mcp"]);
+    if (!proof.ok || proof.jkt !== verified.dpopJkt) {
+      const res = agentError(401, "invalid_token", "This token is DPoP-bound. Send a fresh DPoP proof from the bound key (ath = SHA-256 of the access token).");
+      res.headers.set("www-authenticate", 'DPoP error="invalid_dpop_proof", algs="ES256 Ed25519"');
+      return res;
+    }
   }
   if (!verified.clientId || !requiredScopes.some((s) => verified.scopes.includes(s))) {
     return agentError(403, "insufficient_scope", `This token lacks the \`${requiredScopes.join("` or `")}\` scope.`, {

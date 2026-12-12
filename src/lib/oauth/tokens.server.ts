@@ -1,16 +1,23 @@
 import { sql, withDbContext } from "@/lib/neon";
-import { authenticateOAuthClient, OAuthError, issuer, sha256Base64Url, signJwt, verifyAccessToken, identityClaims } from "./provider.server";
+import { authenticateTokenClient, OAuthError, issuer, sha256Base64Url, signJwt, verifyAccessToken, identityClaims } from "./provider.server";
 
-export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; ip: string | null; requestedScope?: string | null; resource?: string | null }) {
-  const client = await authenticateOAuthClient(input.clientId, input.clientSecret, input.ip);
+export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; clientAssertion?: string | null; clientAssertionType?: string | null; ip: string | null; requestedScope?: string | null; resource?: string | null; dpopJkt?: string | null }) {
+  const client = await authenticateTokenClient({ clientId: input.clientId, clientSecret: input.clientSecret, clientAssertion: input.clientAssertion ?? null, clientAssertionType: input.clientAssertionType ?? null, ip: input.ip });
   const next = crypto.randomUUID() + crypto.randomUUID();
-  const rows = await sql`select * from public.rotate_oauth_refresh_v2(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
+  const rows = await sql`select * from public.rotate_oauth_refresh_v3(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
   const row = rows[0];
   if (!row || row["result"] !== "ok") throw new OAuthError("invalid_grant", "Refresh token is ongeldig of hergebruikt.");
   // RFC 8707: a resource repeated at refresh must match the bound one.
   if (input.resource && input.resource !== (typeof row["resource"] === "string" ? row["resource"] : null)) {
     throw new OAuthError("invalid_target", "De resource komt niet overeen met de oorspronkelijke grant.");
   }
+  // RFC 9449: a DPoP-bound grant refreshes only with a proof from the
+  // same key; an unbound grant may become bound at this refresh.
+  const boundJkt = typeof row["dpop_jkt"] === "string" ? row["dpop_jkt"] : null;
+  if (boundJkt && input.dpopJkt !== boundJkt) {
+    throw new OAuthError("invalid_grant", "Deze grant is DPoP-gebonden; stuur een proof van dezelfde sleutel.");
+  }
+  const dpopJkt = boundJkt ?? input.dpopJkt ?? null;
   // The rest acts for this member (owner-scoped claims and tokens); the token
   // endpoint itself has no session.
   return withDbContext({ userId: String(row["user_id"]), workspaceId: null }, async () => {
@@ -29,7 +36,7 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
   // Re-derive the subject: rows from before the vault may hold a legacy value (even a raw id).
   const { resolveScopedSubject } = await import("./subject-vault.server");
   const subject = (await resolveScopedSubject(client, String(row["user_id"]))).sub;
-  const token = await signJwt({ iss: issuer(), sub: subject, aud: typeof row["resource"] === "string" && row["resource"] ? [client.clientId, row["resource"]] : client.clientId, iat: now, exp: now+ttl, scope: scopes.join(" "), token_use: "access", jti: crypto.randomUUID() });
+  const token = await signJwt({ iss: issuer(), sub: subject, aud: typeof row["resource"] === "string" && row["resource"] ? [client.clientId, row["resource"]] : client.clientId, iat: now, exp: now+ttl, scope: scopes.join(" "), token_use: "access", jti: crypto.randomUUID(), ...(dpopJkt ? { cnf: { jkt: dpopJkt } } : {}) });
   const claims = await identityClaims(String(row["user_id"]), scopes, { handleSync: client.handleSyncEnabled, clientId: client.clientId });
   const { HANDLE_RESERVATION_CLAIM, HANDLE_RESERVATION_SCOPE } = await import("./handle-reservation");
   if (scopes.includes(HANDLE_RESERVATION_SCOPE)) {
@@ -47,7 +54,11 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
       returning token_hash`,
   ]);
   if (!batch[1]?.length) throw new OAuthError("invalid_grant", "Refreshfamilie is ingetrokken.");
-  return { access_token: token, id_token: idToken, refresh_token: next, token_type: "Bearer", expires_in: ttl, scope: scopes.join(" ") };
+  if (dpopJkt && !boundJkt) {
+    await sql`update public.oauth_refresh_tokens set dpop_jkt = ${dpopJkt}
+      where token_hash = ${await sha256Base64Url(next)} and client_id = ${client.clientId}`;
+  }
+  return { access_token: token, id_token: idToken, refresh_token: next, token_type: dpopJkt ? "DPoP" : "Bearer", expires_in: ttl, scope: scopes.join(" ") };
   });
 }
 
@@ -65,7 +76,7 @@ export async function introspectOAuthToken(token: string, clientId: string) {
     const rows = await sql`select * from public.rout_oauth_access_token_introspect(${await sha256Base64Url(token)}, ${clientId})`;
     const row = rows[0];
     if (!row) return { active: false };
-    return { active: true, client_id: clientId, sub: verified.sub, scope: verified.scopes.join(" "), token_type: "Bearer", iss: issuer(),
+    return { active: true, client_id: clientId, sub: verified.sub, scope: verified.scopes.join(" "), token_type: verified.dpopJkt ? "DPoP" : "Bearer", ...(verified.dpopJkt ? { cnf: { jkt: verified.dpopJkt } } : {}), iss: issuer(),
       exp: Math.floor(new Date(String(row["expires_at"])).getTime()/1000), iat: Math.floor(new Date(String(row["created_at"])).getTime()/1000) };
   } catch {
     const rows = await sql`select * from public.rout_oauth_refresh_token_introspect(${await sha256Base64Url(token)}, ${clientId})`;

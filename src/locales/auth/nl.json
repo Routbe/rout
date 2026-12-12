@@ -422,5 +422,17 @@
   "auth.scope.agentWorkspaceCreate": "Een staging-workspace voor je klaarzetten die jij daarna claimt — niets wordt publiek vóór je claim",
   "auth.scope.agentWorkspaceDraft": "Workspace-ontwerpen bewerken — publiceren doe je altijd zelf",
   "auth.consent.selfReported": "Deze app heeft zichzelf geregistreerd: naam en logo zijn door de app zelf opgegeven en niet door ROUT geverifieerd. Controleer dat je deze app echt wilt verbinden.",
-  "auth.scope.offlineAccess": "Verbonden blijven zonder opnieuw toestemming te vragen — intrekken kan altijd in je account"
+  "auth.scope.offlineAccess": "Verbonden blijven zonder opnieuw toestemming te vragen — intrekken kan altijd in je account",
+  "auth.device.title": "Apparaat verbinden",
+  "auth.device.warning": "Ga alleen verder als je dit net zelf op je apparaat hebt gestart. Voer nooit een code in die iemand je stuurde — goedkeuren geeft die persoon toegang tot je account.",
+  "auth.device.loading": "Laden",
+  "auth.device.signInFirst": "Meld je eerst aan en voer daarna de code in die je apparaat toont.",
+  "auth.device.codeLabel": "Code op je apparaat",
+  "auth.device.continue": "Verder",
+  "auth.device.invalid": "Die code is onbekend, verlopen of al gebruikt. Controleer de code op je apparaat en probeer opnieuw.",
+  "auth.device.approved": "Apparaat verbonden",
+  "auth.device.denied": "Aanvraag geweigerd",
+  "auth.device.doneHint": "Je kunt deze pagina sluiten en terugkeren naar je apparaat.",
+  "auth.device.expires": "Deze aanvraag verloopt om",
+  "auth.device.startedByMe": "Ik heb dit net zelf op mijn apparaat gestart."
 }

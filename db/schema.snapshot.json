@@ -13240,6 +13240,59 @@
     },
     {
       "schema": "public",
+      "name": "oauth_client_assertion_jti",
+      "columns": [
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "jti_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_client_assertion_jti_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "oauth_client_assertion_jti_jti_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(jti_hash) >= 20) AND (char_length(jti_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_client_assertion_jti_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (client_id, jti_hash)"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "oauth_client_metadata_cache",
       "columns": [
         {
@@ -13758,6 +13811,22 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "token_endpoint_auth_method",
+          "type": "text",
+          "notNull": true,
+          "default": "'none'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "jwks",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -13782,6 +13851,11 @@
           "def": "CHECK (((client_metadata_url IS NULL) OR (char_length(client_metadata_url) <= 500)))"
         },
         {
+          "name": "oauth_clients_jwks_check",
+          "kind": "c",
+          "def": "CHECK (((jwks IS NULL) OR (octet_length((jwks)::text) <= 16384)))"
+        },
+        {
           "name": "oauth_clients_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (id)"
@@ -13795,6 +13869,11 @@
           "name": "oauth_clients_subject_type_check",
           "kind": "c",
           "def": "CHECK ((subject_type = ANY (ARRAY['public'::text, 'pairwise'::text])))"
+        },
+        {
+          "name": "oauth_clients_token_endpoint_auth_method_check",
+          "kind": "c",
+          "def": "CHECK ((token_endpoint_auth_method = ANY (ARRAY['none'::text, 'client_secret_post'::text, 'client_secret_basic'::text, 'private_key_jwt'::text])))"
         },
         {
           "name": "oauth_clients_workspace_id_fkey",
@@ -14071,6 +14150,190 @@
       ],
       "indexes": [
         "CREATE INDEX oauth_debug_events_client_created_idx ON public.oauth_debug_events USING btree (client_id, created_at DESC)"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "oauth_device_authorizations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "device_code_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_code_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "scopes",
+          "type": "text[]",
+          "notNull": true,
+          "default": "'{}'::text[]",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'pending'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "auth_time",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "interval_seconds",
+          "type": "integer",
+          "notNull": true,
+          "default": "5",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_poll_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "poll_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_device_authorizations_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "oauth_device_authorizations_device_code_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(device_code_hash) >= 20) AND (char_length(device_code_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_device_authorizations_device_code_hash_key",
+          "kind": "u",
+          "def": "UNIQUE (device_code_hash)"
+        },
+        {
+          "name": "oauth_device_authorizations_interval_seconds_check",
+          "kind": "c",
+          "def": "CHECK (((interval_seconds >= 1) AND (interval_seconds <= 120)))"
+        },
+        {
+          "name": "oauth_device_authorizations_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "oauth_device_authorizations_poll_count_check",
+          "kind": "c",
+          "def": "CHECK ((poll_count >= 0))"
+        },
+        {
+          "name": "oauth_device_authorizations_resource_check",
+          "kind": "c",
+          "def": "CHECK (((resource IS NULL) OR (char_length(resource) <= 300)))"
+        },
+        {
+          "name": "oauth_device_authorizations_status_check",
+          "kind": "c",
+          "def": "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'denied'::text, 'consumed'::text])))"
+        },
+        {
+          "name": "oauth_device_authorizations_user_code_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(user_code_hash) >= 20) AND (char_length(user_code_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_device_authorizations_user_code_hash_key",
+          "kind": "u",
+          "def": "UNIQUE (user_code_hash)"
+        },
+        {
+          "name": "oauth_device_authorizations_user_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX oauth_device_authorizations_expiry_idx ON public.oauth_device_authorizations USING btree (expires_at)",
+        "CREATE INDEX oauth_device_authorizations_user_idx ON public.oauth_device_authorizations USING btree (user_id)"
       ],
       "triggers": [],
       "rls": true,
@@ -14453,6 +14716,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "dpop_jkt",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -14460,6 +14731,11 @@
           "name": "oauth_refresh_tokens_client_id_fkey",
           "kind": "f",
           "def": "FOREIGN KEY (client_id) REFERENCES oauth_clients(client_id) ON DELETE CASCADE"
+        },
+        {
+          "name": "oauth_refresh_tokens_dpop_jkt_check",
+          "kind": "c",
+          "def": "CHECK (((dpop_jkt IS NULL) OR ((char_length(dpop_jkt) >= 20) AND (char_length(dpop_jkt) <= 100))))"
         },
         {
           "name": "oauth_refresh_tokens_pkey",
@@ -36717,6 +36993,12 @@
     },
     {
       "schema": "public",
+      "name": "rotate_oauth_refresh_v3",
+      "args": "old_hash text, target_client text, new_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rotate_oauth_refresh_v3(old_hash text, target_client text, new_hash text)\n RETURNS TABLE(result text, user_id uuid, subject text, scopes text[], family_id uuid, auth_time timestamp with time zone, acr text, resource text, dpop_jkt text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare old public.oauth_refresh_tokens%rowtype;\nbegin\n  select * into old from public.oauth_refresh_tokens t where t.token_hash = old_hash and t.client_id = target_client for update;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], null::uuid, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(old.family_id::text, 0));\n  if old.used_at is not null then\n    update public.oauth_refresh_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    update public.oauth_access_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    return query select 'reuse'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  if old.revoked_at is not null or old.expires_at <= now()\n    or exists (select 1 from public.oauth_refresh_tokens t where t.family_id = old.family_id and t.revoked_at is not null)\n    or not exists (select 1 from public.oauth_consents c where c.user_id = old.user_id and c.client_id = target_client and c.revoked_at is null and 'offline_access' = any (c.scopes))\n    or not exists (select 1 from public.users u where u.id = old.user_id and not u.is_disabled and u.account_status = 'active')\n    or not exists (select 1 from public.oauth_clients c where c.client_id = target_client and c.status = 'active') then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  update public.oauth_refresh_tokens t set used_at = now() where t.id = old.id;\n  insert into public.oauth_refresh_tokens (family_id, token_hash, client_id, user_id, scopes, expires_at, subject, auth_time, acr, resource, dpop_jkt)\n  values (old.family_id, new_hash, old.client_id, old.user_id, old.scopes,\n          old.expires_at, old.subject, old.auth_time, old.acr, old.resource, old.dpop_jkt);\n  return query select 'ok'::text, old.user_id, old.subject, old.scopes, old.family_id, old.auth_time, old.acr, old.resource, old.dpop_jkt;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_accept_workspace_invites",
       "args": "p_email text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_accept_workspace_invites(p_email text)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare uid uuid := public.rout_current_user_id(); n integer := 0;\nbegin\n  if uid is null then return 0; end if;\n  with inv as (\n    update public.workspace_invites set status = 'accepted'\n    where status = 'pending'\n      and (invited_user_id = uid or (coalesce(p_email, '') <> '' and invited_user_id is null and lower(email) = lower(p_email)))\n    returning workspace_id, role\n  )\n  insert into public.workspace_members (workspace_id, user_id, role)\n  select distinct on (workspace_id) workspace_id, uid, role from inv\n  on conflict do nothing;\n  get diagnostics n = row_count;\n  return n;\nend $function$"
@@ -37887,6 +38169,12 @@
     },
     {
       "schema": "public",
+      "name": "rout_oauth_assertion_jti_claim",
+      "args": "p_client text, p_jti_hash text, p_ttl_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_rows integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_assertion_jti_claim: system or admin only' using errcode = '42501';\n  end if;\n  if p_client is null or pg_catalog.length(p_client) > 500\n     or p_jti_hash is null or pg_catalog.length(p_jti_hash) not between 20 and 100 then\n    return false;\n  end if;\n  insert into public.oauth_client_assertion_jti (client_id, jti_hash, expires_at)\n  values (p_client, p_jti_hash,\n          now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 300), 60), 900)))\n  on conflict do nothing;\n  get diagnostics v_rows = row_count;\n  delete from public.oauth_client_assertion_jti j\n   where j.ctid in (select j2.ctid from public.oauth_client_assertion_jti j2\n                     where j2.expires_at < now() limit 200);\n  return v_rows = 1;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_oauth_b64url_sha256",
       "args": "p text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_b64url_sha256(p text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select pg_catalog.translate(pg_catalog.rtrim(pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p, 'UTF8')), 'base64'), '='), '+/', '-_')\n$function$"
@@ -37932,6 +38220,12 @@
       "name": "rout_oauth_client_register_dynamic",
       "args": "p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_client_register_dynamic(p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_scopes text[];\n  v_uri text;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_client_register_dynamic: system or admin only' using errcode = '42501';\n  end if;\n  if p_kind not in ('cimd', 'dcr') then return false; end if;\n  if p_client_id is null or pg_catalog.length(p_client_id) not between 8 and 500 then return false; end if;\n  if p_kind = 'cimd' and (p_metadata_url is distinct from p_client_id\n      or p_client_id not like 'https://%') then return false; end if;\n  if p_name is null or pg_catalog.length(pg_catalog.btrim(p_name)) not between 1 and 80 then return false; end if;\n  if p_redirect_uris is null or pg_catalog.cardinality(p_redirect_uris) not between 1 and 10 then return false; end if;\n  foreach v_uri in array p_redirect_uris loop\n    if v_uri !~ '^https://[^[:space:]#]+$'\n       and v_uri !~ '^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^[:space:]#]*)?$' then\n      return false;\n    end if;\n  end loop;\n  select pg_catalog.array_agg(distinct s) into v_scopes\n    from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n   where s in ('openid', 'offline_access', 'workspace:draft', 'workspace:create', 'profile:draft',\n               'assets:write', 'identity:read_public');\n  if v_scopes is null or pg_catalog.cardinality(v_scopes) <> pg_catalog.cardinality(coalesce(p_scopes, '{}')) then\n    return false;\n  end if;\n  if not ('openid' = any (v_scopes)) then v_scopes := pg_catalog.array_prepend('openid', v_scopes); end if;\n  insert into public.oauth_clients\n    (owner_user_id, workspace_id, client_id, secret_hash, name, logo_url,\n     homepage_url, redirect_uris, scopes, status, publishing_status,\n     require_pkce, subject_type, registration_kind, client_metadata_url)\n  values (null, null, p_client_id, null, pg_catalog.btrim(p_name), p_logo_url,\n          p_homepage_url, p_redirect_uris, v_scopes, 'active', 'production',\n          true, 'pairwise', p_kind, p_metadata_url)\n  on conflict (client_id) do update\n    set name = excluded.name, logo_url = excluded.logo_url,\n        homepage_url = excluded.homepage_url,\n        redirect_uris = excluded.redirect_uris, scopes = excluded.scopes,\n        updated_at = now()\n    where public.oauth_clients.registration_kind = excluded.registration_kind\n      and public.oauth_clients.client_metadata_url is not distinct from excluded.client_metadata_url;\n  return found;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_client_register_dynamic_v2",
+      "args": "p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text, p_auth_method text, p_jwks jsonb",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_client_register_dynamic_v2(p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text, p_auth_method text, p_jwks jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_scopes text[];\n  v_uri text;\n  v_sector text;\n  v_key jsonb;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_client_register_dynamic_v2: system or admin only' using errcode = '42501';\n  end if;\n  if p_kind not in ('cimd', 'dcr') then return false; end if;\n  if p_client_id is null or pg_catalog.length(p_client_id) not between 8 and 500 then return false; end if;\n  if p_kind = 'cimd' and (p_metadata_url is distinct from p_client_id\n      or p_client_id not like 'https://%') then return false; end if;\n  if p_name is null or pg_catalog.length(pg_catalog.btrim(p_name)) not between 1 and 80 then return false; end if;\n  if p_redirect_uris is null or pg_catalog.cardinality(p_redirect_uris) not between 1 and 10 then return false; end if;\n  foreach v_uri in array p_redirect_uris loop\n    if v_uri !~ '^https://[^[:space:]#]+$'\n       and v_uri !~ '^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^[:space:]#]*)?$' then\n      return false;\n    end if;\n  end loop;\n  select pg_catalog.array_agg(distinct s) into v_scopes\n    from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n   where s in ('openid', 'offline_access', 'workspace:draft', 'workspace:create', 'profile:draft',\n               'assets:write', 'identity:read_public');\n  if v_scopes is null or pg_catalog.cardinality(v_scopes) <> pg_catalog.cardinality(coalesce(p_scopes, '{}')) then\n    return false;\n  end if;\n  if not ('openid' = any (v_scopes)) then v_scopes := pg_catalog.array_prepend('openid', v_scopes); end if;\n  -- Client auth: public (none, PKCE) or private_key_jwt with inline public\n  -- keys only. The database repeats the app-side shape checks so an app\n  -- bug cannot register a private key or an unknown method.\n  if coalesce(p_auth_method, 'none') not in ('none', 'private_key_jwt') then return false; end if;\n  if coalesce(p_auth_method, 'none') = 'private_key_jwt' then\n    if p_jwks is null or pg_catalog.jsonb_typeof(p_jwks -> 'keys') <> 'array'\n       or pg_catalog.jsonb_array_length(p_jwks -> 'keys') not between 1 and 5\n       or pg_catalog.octet_length(p_jwks::text) > 16384 then\n      return false;\n    end if;\n    for v_key in select pg_catalog.jsonb_array_elements(p_jwks -> 'keys') loop\n      if v_key ? 'd' then return false; end if;\n      if not ((v_key ->> 'kty' = 'EC' and v_key ->> 'crv' = 'P-256'\n               and pg_catalog.length(coalesce(v_key ->> 'x', '')) = 43\n               and pg_catalog.length(coalesce(v_key ->> 'y', '')) = 43)\n           or (v_key ->> 'kty' = 'OKP' and v_key ->> 'crv' = 'Ed25519'\n               and pg_catalog.length(coalesce(v_key ->> 'x', '')) = 43)) then\n        return false;\n      end if;\n    end loop;\n  elsif p_jwks is not null then\n    return false;\n  end if;\n  v_sector := case when p_kind = 'cimd'\n    then pg_catalog.split_part(pg_catalog.split_part(p_metadata_url, '://', 2), '/', 1)\n    else p_client_id end;\n  insert into public.oauth_clients\n    (owner_user_id, workspace_id, client_id, secret_hash, name, logo_url,\n     homepage_url, redirect_uris, scopes, status, publishing_status,\n     require_pkce, subject_type, registration_kind, client_metadata_url,\n     token_endpoint_auth_method, jwks, sector_id)\n  values (null, null, p_client_id, null, pg_catalog.btrim(p_name), p_logo_url,\n          p_homepage_url, p_redirect_uris, v_scopes, 'active', 'production',\n          true, 'pairwise', p_kind, p_metadata_url,\n          coalesce(p_auth_method, 'none'), p_jwks, v_sector)\n  on conflict (client_id) do update\n    set name = excluded.name, logo_url = excluded.logo_url,\n        homepage_url = excluded.homepage_url,\n        redirect_uris = excluded.redirect_uris, scopes = excluded.scopes,\n        token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n        jwks = excluded.jwks,\n        sector_id = coalesce(public.oauth_clients.sector_id, excluded.sector_id),\n        updated_at = now()\n    where public.oauth_clients.registration_kind = excluded.registration_kind\n      and public.oauth_clients.client_metadata_url is not distinct from excluded.client_metadata_url;\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -37998,6 +38292,30 @@
       "name": "rout_oauth_debug_log",
       "args": "p_client text, p_endpoint text, p_outcome text, p_error text, p_detail jsonb",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_debug_log(p_client text, p_endpoint text, p_outcome text, p_error text, p_detail jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_endpoint not in ('authorize', 'token', 'userinfo') or p_outcome not in ('success', 'error')\n     or p_client is null or pg_catalog.length(p_client) > 100\n     or pg_catalog.octet_length(coalesce(p_detail, '{}'::jsonb)::text) > 4000\n     or not exists (select 1 from public.oauth_clients c where c.client_id = p_client) then\n    return;\n  end if;\n  insert into public.oauth_debug_events (client_id, endpoint, outcome, error_code, detail)\n  values (p_client, p_endpoint, p_outcome, left(p_error, 100), coalesce(p_detail, '{}'::jsonb));\n  if pg_catalog.random() < 0.02 then\n    delete from public.oauth_debug_events e where e.created_at < now() - interval '7 days';\n  end if;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_create",
+      "args": "p_device_hash text, p_user_hash text, p_client text, p_scopes text[], p_resource text, p_ttl_seconds integer, p_interval_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_create(p_device_hash text, p_user_hash text, p_client text, p_scopes text[], p_resource text, p_ttl_seconds integer, p_interval_seconds integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_device_create: system or admin only' using errcode = '42501';\n  end if;\n  if p_device_hash is null or pg_catalog.length(p_device_hash) not between 20 and 100\n     or p_user_hash is null or pg_catalog.length(p_user_hash) not between 20 and 100 then\n    return false;\n  end if;\n  -- Class-1 agent scopes only, re-checked in the database.\n  if exists (select 1 from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n              where s not in ('openid', 'offline_access', 'workspace:draft', 'workspace:create',\n                              'profile:draft', 'assets:write', 'identity:read_public')) then\n    return false;\n  end if;\n  if not exists (select 1 from public.oauth_clients c\n                  where c.client_id = p_client and c.status = 'active'\n                    and coalesce(p_scopes, '{}') <@ c.scopes) then\n    return false;\n  end if;\n  insert into public.oauth_device_authorizations\n    (device_code_hash, user_code_hash, client_id, scopes, resource,\n     interval_seconds, expires_at)\n  values (p_device_hash, p_user_hash, p_client, coalesce(p_scopes, '{}'), p_resource,\n          least(greatest(coalesce(p_interval_seconds, 5), 1), 120),\n          now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 600), 60), 900)));\n  -- Bounded cleanup: expired rows never accumulate unboundedly.\n  delete from public.oauth_device_authorizations d\n   where d.ctid in (select d2.ctid from public.oauth_device_authorizations d2\n                     where d2.expires_at < now() - interval '1 day' limit 200);\n  return true;\nexception when unique_violation then\n  return false;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_decide",
+      "args": "p_user_hash text, p_approve boolean",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_decide(p_user_hash text, p_approve boolean)\n RETURNS TABLE(result text, client_id text, scopes text[])\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_user uuid := public.rout_current_user_id();\n  r public.oauth_device_authorizations%rowtype;\nbegin\n  if v_user is null then\n    raise exception 'rout_oauth_device_decide: member context required' using errcode = '42501';\n  end if;\n  update public.oauth_device_authorizations d\n     set status = case when p_approve then 'approved' else 'denied' end,\n         user_id = case when p_approve then v_user else null end,\n         auth_time = case when p_approve then now() else null end\n   where d.user_code_hash = p_user_hash and d.status = 'pending' and d.expires_at > now()\n  returning d.* into r;\n  if not found then\n    return query select 'invalid'::text, null::text, null::text[];\n    return;\n  end if;\n  return query select r.status, r.client_id, r.scopes;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_lookup",
+      "args": "p_user_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_lookup(p_user_hash text)\n RETURNS TABLE(client_id text, scopes text[], resource text, status text, expires_at timestamp with time zone, created_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is null then\n    raise exception 'rout_oauth_device_lookup: member context required' using errcode = '42501';\n  end if;\n  return query\n    select d.client_id, d.scopes, d.resource, d.status, d.expires_at, d.created_at\n      from public.oauth_device_authorizations d\n     where d.user_code_hash = p_user_hash and d.expires_at > now();\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_poll",
+      "args": "p_device_hash text, p_client text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_poll(p_device_hash text, p_client text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], resource text, auth_time timestamp with time zone, interval_seconds integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  r public.oauth_device_authorizations%rowtype;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_device_poll: system or admin only' using errcode = '42501';\n  end if;\n  select * into r from public.oauth_device_authorizations d\n   where d.device_code_hash = p_device_hash for update;\n  if not found or r.client_id is distinct from p_client then\n    return query select 'invalid_grant'::text, null::uuid, null::text[], null::text, null::timestamptz, 5;\n    return;\n  end if;\n  if r.expires_at <= now() then\n    return query select 'expired_token'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.status = 'denied' then\n    return query select 'access_denied'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.status = 'consumed' then\n    return query select 'invalid_grant'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.last_poll_at is not null\n     and r.last_poll_at + pg_catalog.make_interval(secs => r.interval_seconds) > now() then\n    update public.oauth_device_authorizations d\n       set interval_seconds = least(d.interval_seconds + 5, 120),\n           last_poll_at = now(), poll_count = d.poll_count + 1\n     where d.id = r.id\n    returning d.interval_seconds into r.interval_seconds;\n    return query select 'slow_down'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  update public.oauth_device_authorizations d\n     set last_poll_at = now(), poll_count = d.poll_count + 1,\n         status = case when d.status = 'approved' then 'consumed' else d.status end\n   where d.id = r.id;\n  if r.status = 'approved' then\n    return query select 'ok'::text, r.user_id, r.scopes, r.resource, r.auth_time, r.interval_seconds;\n    return;\n  end if;\n  return query select 'authorization_pending'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\nend $function$"
     },
     {
       "schema": "public",

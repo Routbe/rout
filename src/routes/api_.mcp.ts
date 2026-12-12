@@ -142,6 +142,7 @@ async function handle(msg: JsonRpcRequest, request: Request) {
         headers: {
           "content-type": "application/json",
           authorization: request.headers.get("authorization") ?? "",
+          ...(request.headers.get("dpop") ? { dpop: request.headers.get("dpop")! } : {}),
           ...forwardedIpHeaders(request),
           "x-rout-via": "mcp",
         },

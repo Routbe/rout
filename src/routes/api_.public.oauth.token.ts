@@ -36,6 +36,39 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
           return fail("invalid_request", "De aanvraag kon niet gelezen worden.");
         }
 
+        // RFC 9449: a DPoP proof at the token endpoint sender-constrains
+        // the minted tokens (cnf.jkt). An invalid proof fails the grant.
+        let dpopJkt: string | null = null;
+        if (request.headers.get("dpop")) {
+          const { oauthDpop } = await import("@/lib/agent/sandbox-dpop.server");
+          const proof = await oauthDpop(request);
+          if (!proof.ok) return fail("invalid_dpop_proof", "De DPoP-proof is ongeldig, verlopen of hergebruikt.");
+          dpopJkt = proof.jkt;
+        }
+        const clientAssertion = form.get("client_assertion");
+        const clientAssertionType = form.get("client_assertion_type");
+
+        if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:device_code") {
+          const deviceCode = form.get("device_code");
+          const deviceClientId = form.get("client_id");
+          if (!deviceCode || !deviceClientId) return fail("invalid_request", "Verplichte velden ontbreken.");
+          try {
+            const { exchangeDeviceCode } = await import("@/lib/oauth/device-flow.server");
+            const tokens = await exchangeDeviceCode({
+              deviceCode,
+              clientId: deviceClientId,
+              clientSecret: form.get("client_secret"),
+              clientAssertion,
+              clientAssertionType,
+              ip: clientIp(request) === "unknown" ? null : clientIp(request),
+              dpopJkt,
+            });
+            return Response.json(tokens, { headers: { ...cors, "cache-control": "no-store", pragma: "no-cache" } });
+          } catch (error) {
+            const anyError = error as { code?: string; message?: string };
+            return fail(anyError.code ?? "invalid_grant", anyError.message ?? "Device-grant mislukt.", anyError.code === "invalid_client" ? 401 : 400);
+          }
+        }
         if (form.get("grant_type") === "refresh_token") {
           const { readTokenRequest, tokenFailure } = await import("@/lib/oauth/token-request.server");
           const normalized = new URLSearchParams(form);
@@ -45,7 +78,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             const { exchangeRefreshToken } = await import("@/lib/oauth/tokens.server");
             const scope = form.get("scope");
             if (scope && scope.length > 500) return fail("invalid_request", "Scope-parameter te lang.");
-            return Response.json(await exchangeRefreshToken({ ...input, requestedScope: scope, resource: form.get("resource") }),{ headers: { ...cors,"cache-control":"no-store",pragma:"no-cache" } });
+            return Response.json(await exchangeRefreshToken({ ...input, requestedScope: scope, resource: form.get("resource"), dpopJkt }),{ headers: { ...cors,"cache-control":"no-store",pragma:"no-cache" } });
           } catch(error) { return tokenFailure(error); }
         }
         if (form.get("grant_type") === "client_credentials") {
@@ -62,10 +95,10 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
               return fail("invalid_client", "Ongeldige client-authenticatie.", 401);
             }
           }
-          if (!id || !secret) return fail("invalid_client", "Client-authenticatie vereist.", 401);
+          if (!id || (!secret && !clientAssertion)) return fail("invalid_client", "Client-authenticatie vereist.", 401);
           try {
-            const { authenticateOAuthClient, issuer, signJwt } = await import("@/lib/oauth/provider.server");
-            const client = await authenticateOAuthClient(id, secret, clientIp(request), true);
+            const { authenticateTokenClient, issuer, signJwt } = await import("@/lib/oauth/provider.server");
+            const client = await authenticateTokenClient({ clientId: id, clientSecret: secret, clientAssertion, clientAssertionType, ip: clientIp(request), confidential: true });
             const { m2mClaims, m2mScopes, M2M_TOKEN_TTL_SEC } = await import("@/lib/oauth/m2m-rules");
             const scopes = m2mScopes(form.get("scope"), client.scopes);
             if (!scopes) return fail("invalid_scope", "Deze scopes zijn niet toegestaan voor machine-toegang.");
@@ -81,7 +114,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
           }
         }
         if (form.get("grant_type") !== "authorization_code") {
-          return fail("unsupported_grant_type", "Ondersteund: authorization_code, refresh_token, client_credentials.");
+          return fail("unsupported_grant_type", "Ondersteund: authorization_code, refresh_token, client_credentials, device_code.");
         }
         const code = form.get("code");
         const redirectUri = form.get("redirect_uri");
@@ -115,6 +148,9 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             clientSecret,
             redirectUri,
             codeVerifier: codeVerifier || null,
+            clientAssertion,
+            clientAssertionType,
+            dpopJkt,
             resource: form.get("resource"),
             clientIp:
               request.headers.get("cf-connecting-ip") ??
