@@ -362,7 +362,7 @@ it("daily maintenance expires abuse links, deletes old quarantine, and heals tru
     await db.query("update public.profile_questions set abuse_key_until = now() - interval '1 minute'");
     await db.query("insert into public.profile_questions(owner_id, body, is_quarantined, quarantine_reason, created_at) values($1,'void',true,'local_mute', now() - interval '31 days')", [R]);
     await db.query("insert into public.qa_guest_trust(sender_key, trust_score, updated_at) values($1, 60, now() - interval '8 days')", [ABUSE_A]);
-    await as(R);
+    await as(null); // cron/system context: db/0313 gates maintenance to system or admin
     await db.query("select public.rout_qa_maintenance()");
     await db.exec("reset role");
     expect((await db.query("select 1 from public.profile_questions where abuse_key is not null")).rows).toHaveLength(0);
