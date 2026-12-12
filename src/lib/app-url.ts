@@ -15,17 +15,19 @@
 
 import { APP_DOMAINS, normalizeHost, PRIMARY_DOMAIN } from "@/lib/app-domains";
 
-/** Hosts waarop we auth-callbacks vertrouwen. */
+/**
+ * Hosts waarop we auth-callbacks vertrouwen — exact, nooit via suffix.
+ * Gebruikerssubdomeinen (`[handle].rout.be`, `[alias].u.rout.be`) dragen
+ * user-content en zijn bewust géén vertrouwde auth-origin.
+ */
 const APPROVED_HOSTS: readonly string[] = [
   ...APP_DOMAINS,
-  // Explicit: the bare apex (https://rout.be, no www) is a production host —
-  // isApprovedHost already matches it via APP_DOMAINS, but keep it on the list
-  // by name so the split deployment (rout.be public / rout.dlp.li admin)
-  // stays obvious when APP_DOMAINS changes.
-  "rout.be",
   "www.rout.be",
+  "www.dlp.li",
   "app.dlp.li",
+  "rout.dlp.li",
   "maximilien.brussels",
+  "www.maximilien.brussels",
 ];
 
 const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "0.0.0.0"];
@@ -45,12 +47,12 @@ function isLocal(host: string): boolean {
   return LOCAL_HOSTS.includes(normalizeHost(host));
 }
 
-/** Staat deze host op de goedgekeurde lijst (incl. subdomeinen)? */
+/** Staat deze host exact op de goedgekeurde lijst (geen subdomein-wildcard)? */
 export function isApprovedHost(host: string | null | undefined): boolean {
   const clean = normalizeHost(host);
   if (!clean) return false;
   if (isLocal(clean)) return true;
-  return APPROVED_HOSTS.some((approved) => clean === approved || clean.endsWith(`.${approved}`));
+  return APPROVED_HOSTS.includes(clean);
 }
 
 function sanitize(value: string | undefined | null): string | null {

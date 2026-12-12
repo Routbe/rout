@@ -412,15 +412,16 @@ export function createRoutAuth(request?: Request) {
     plugins: plugins as never,
     trustedOrigins: [
       canonicalAppUrl(),
-      // Both schemes, apex + wildcards: logins must work on https://rout.be
-      // (bare apex, no www) AND http://rout.be without an origin mismatch.
-      ...APP_DOMAINS.flatMap((d) => [`https://${d}`, `https://*.${d}`, `http://${d}`, `http://*.${d}`]),
-      "http://localhost:8080",
-      "http://localhost:*",
-      "http://127.0.0.1:*",
-      // Both split deployments (rout.be public, rout.dlp.li admin) + configured base.
-      "https://rout.dlp.li",
+      // Exact first-party https hosts only. No http, no subdomain wildcards:
+      // user subdomains carry user content and must never be a trusted
+      // auth origin (clickjacking / same-site CSRF chain, audit H4).
+      ...APP_DOMAINS.map((d) => `https://${d}`),
       "https://www.rout.be",
+      "https://www.dlp.li",
+      "https://app.dlp.li",
+      "https://rout.dlp.li",
+      "http://localhost:8080",
+      "http://127.0.0.1:8080",
       ...[configuredAuthOrigin(process.env)].flatMap((u) => {
         try {
           return u ? [new URL(/^https?:\/\//.test(u.trim()) ? u.trim() : `https://${u.trim()}`).origin] : [];

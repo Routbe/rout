@@ -415,6 +415,7 @@ import { Route as ApiPublicCronSecureshieldBillingRouteImport } from './routes/a
 import { Route as ApiPublicCronSunsetScrubberRouteImport } from './routes/api_.public.cron.sunset-scrubber'
 import { Route as ApiPublicCronSyncFollowersRouteImport } from './routes/api_.public.cron.sync-followers'
 import { Route as ApiPublicCronSyncSocialsRouteImport } from './routes/api_.public.cron.sync-socials'
+import { Route as ApiPublicEmailConfirmForwardRouteImport } from './routes/api_.public.email.confirm-forward'
 import { Route as ApiPublicIdentityDiditWebhookRouteImport } from './routes/api_.public.identity.didit-webhook'
 import { Route as ApiPublicIdentityWCallbackRouteImport } from './routes/api_.public.identity.w-callback'
 import { Route as ApiPublicIngestGridRouteImport } from './routes/api_.public.ingest.grid'
@@ -2615,6 +2616,12 @@ const ApiPublicCronSyncSocialsRoute =
     path: '/api/public/cron/sync-socials',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailConfirmForwardRoute =
+  ApiPublicEmailConfirmForwardRouteImport.update({
+    id: '/api_/public/email/confirm-forward',
+    path: '/api/public/email/confirm-forward',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIdentityDiditWebhookRoute =
   ApiPublicIdentityDiditWebhookRouteImport.update({
     id: '/api_/public/identity/didit-webhook',
@@ -3440,6 +3447,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/sunset-scrubber': typeof ApiPublicCronSunsetScrubberRoute
   '/api/public/cron/sync-followers': typeof ApiPublicCronSyncFollowersRoute
   '/api/public/cron/sync-socials': typeof ApiPublicCronSyncSocialsRoute
+  '/api/public/email/confirm-forward': typeof ApiPublicEmailConfirmForwardRoute
   '/api/public/identity/didit-webhook': typeof ApiPublicIdentityDiditWebhookRoute
   '/api/public/identity/w-callback': typeof ApiPublicIdentityWCallbackRoute
   '/api/public/ingest/grid': typeof ApiPublicIngestGridRoute
@@ -3905,6 +3913,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/sunset-scrubber': typeof ApiPublicCronSunsetScrubberRoute
   '/api/public/cron/sync-followers': typeof ApiPublicCronSyncFollowersRoute
   '/api/public/cron/sync-socials': typeof ApiPublicCronSyncSocialsRoute
+  '/api/public/email/confirm-forward': typeof ApiPublicEmailConfirmForwardRoute
   '/api/public/identity/didit-webhook': typeof ApiPublicIdentityDiditWebhookRoute
   '/api/public/identity/w-callback': typeof ApiPublicIdentityWCallbackRoute
   '/api/public/ingest/grid': typeof ApiPublicIngestGridRoute
@@ -4389,6 +4398,7 @@ export interface FileRoutesById {
   '/api_/public/cron/sunset-scrubber': typeof ApiPublicCronSunsetScrubberRoute
   '/api_/public/cron/sync-followers': typeof ApiPublicCronSyncFollowersRoute
   '/api_/public/cron/sync-socials': typeof ApiPublicCronSyncSocialsRoute
+  '/api_/public/email/confirm-forward': typeof ApiPublicEmailConfirmForwardRoute
   '/api_/public/identity/didit-webhook': typeof ApiPublicIdentityDiditWebhookRoute
   '/api_/public/identity/w-callback': typeof ApiPublicIdentityWCallbackRoute
   '/api_/public/ingest/grid': typeof ApiPublicIngestGridRoute
@@ -4873,6 +4883,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/sunset-scrubber'
     | '/api/public/cron/sync-followers'
     | '/api/public/cron/sync-socials'
+    | '/api/public/email/confirm-forward'
     | '/api/public/identity/didit-webhook'
     | '/api/public/identity/w-callback'
     | '/api/public/ingest/grid'
@@ -5338,6 +5349,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/sunset-scrubber'
     | '/api/public/cron/sync-followers'
     | '/api/public/cron/sync-socials'
+    | '/api/public/email/confirm-forward'
     | '/api/public/identity/didit-webhook'
     | '/api/public/identity/w-callback'
     | '/api/public/ingest/grid'
@@ -5821,6 +5833,7 @@ export interface FileRouteTypes {
     | '/api_/public/cron/sunset-scrubber'
     | '/api_/public/cron/sync-followers'
     | '/api_/public/cron/sync-socials'
+    | '/api_/public/email/confirm-forward'
     | '/api_/public/identity/didit-webhook'
     | '/api_/public/identity/w-callback'
     | '/api_/public/ingest/grid'
@@ -6121,6 +6134,7 @@ export interface RootRouteChildren {
   ApiPublicCronSunsetScrubberRoute: typeof ApiPublicCronSunsetScrubberRoute
   ApiPublicCronSyncFollowersRoute: typeof ApiPublicCronSyncFollowersRoute
   ApiPublicCronSyncSocialsRoute: typeof ApiPublicCronSyncSocialsRoute
+  ApiPublicEmailConfirmForwardRoute: typeof ApiPublicEmailConfirmForwardRoute
   ApiPublicIdentityDiditWebhookRoute: typeof ApiPublicIdentityDiditWebhookRoute
   ApiPublicIdentityWCallbackRoute: typeof ApiPublicIdentityWCallbackRoute
   ApiPublicIngestGridRoute: typeof ApiPublicIngestGridRoute
@@ -9021,6 +9035,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronSyncSocialsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/email/confirm-forward': {
+      id: '/api_/public/email/confirm-forward'
+      path: '/api/public/email/confirm-forward'
+      fullPath: '/api/public/email/confirm-forward'
+      preLoaderRoute: typeof ApiPublicEmailConfirmForwardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/identity/didit-webhook': {
       id: '/api_/public/identity/didit-webhook'
       path: '/api/public/identity/didit-webhook'
@@ -10412,6 +10433,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronSunsetScrubberRoute: ApiPublicCronSunsetScrubberRoute,
   ApiPublicCronSyncFollowersRoute: ApiPublicCronSyncFollowersRoute,
   ApiPublicCronSyncSocialsRoute: ApiPublicCronSyncSocialsRoute,
+  ApiPublicEmailConfirmForwardRoute: ApiPublicEmailConfirmForwardRoute,
   ApiPublicIdentityDiditWebhookRoute: ApiPublicIdentityDiditWebhookRoute,
   ApiPublicIdentityWCallbackRoute: ApiPublicIdentityWCallbackRoute,
   ApiPublicIngestGridRoute: ApiPublicIngestGridRoute,

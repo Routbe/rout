@@ -9,6 +9,7 @@
  */
 import { sql } from "@/lib/neon";
 import { APP_DOMAINS, aliasAddress, cleanHandle, type AppDomain } from "./app-domains";
+import { isReservedSlug } from "./reserved-slugs";
 
 type Row = Record<string, unknown>;
 
@@ -38,7 +39,9 @@ async function syncAlias(
   domain: AppDomain,
   handle: string,
   forward: string,
+  ownerUserId: string,
 ): Promise<{ status: "active" | "pending" | "failed"; error: string | null }> {
+  if (isReservedSlug(handle)) return { status: "failed", error: "reserved_alias" };
   const key = improvmxKey();
   if (!key) return { status: "pending", error: null };
 
@@ -55,6 +58,32 @@ async function syncAlias(
       body: JSON.stringify({ alias: handle, forward }),
     });
     if (res.status === 409) {
+      // Never blindly overwrite an existing provider alias (audit H3):
+      // PUT only with a provable ACTIVE email_aliases row for this same
+      // user/handle/domain, or when it already forwards to this inbox.
+      // A pending/failed row proves nothing: saveAliasDomains inserts one
+      // even when this sync conflicts, so counting it would let a second
+      // save "earn" ownership and overwrite someone else's alias (G1).
+      const existing = await fetch(`${base}/${encodeURIComponent(handle)}`, { headers }).catch(
+        () => null,
+      );
+      const existingForward = existing?.ok
+        ? ((await existing.json().catch(() => null)) as { alias?: { forward?: string } } | null)
+            ?.alias?.forward
+        : undefined;
+      if (existingForward && existingForward.toLowerCase() === forward.toLowerCase()) {
+        return { status: "active", error: null };
+      }
+      const owned = (await sql`
+        select 1 from public.email_aliases
+         where user_id = ${ownerUserId} and handle = ${handle} and domain = ${domain}
+           and status = 'active'
+         limit 1
+      `) as Row[];
+      if (owned.length === 0) {
+        console.error("[alias:conflict-manual-review]", handle, domain);
+        return { status: "failed", error: "alias_conflict_manual_review" };
+      }
       res = await fetch(`${base}/${encodeURIComponent(handle)}`, {
         method: "PUT",
         headers,
@@ -173,7 +202,7 @@ export async function saveAliasDomains(userId: string, selected: AppDomain[]): P
   }
 
   for (const domain of wanted) {
-    const sync = await syncAlias(domain, handle, profile.forwardTo!);
+    const sync = await syncAlias(domain, handle, profile.forwardTo!, userId);
     try {
       await sql`
         insert into public.email_aliases (user_id, handle, domain, forward_to, status, sync_error, updated_at)
