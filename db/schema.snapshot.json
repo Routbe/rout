@@ -37783,31 +37783,31 @@
       "schema": "public",
       "name": "rout_card_design",
       "args": "s text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_card_design(s text)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$ select cmf from public.card_designs where serial = s $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_card_design(s text)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_card_design: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect cmf from public.card_designs where serial = s\n  );\nend\n$function$"
     },
     {
       "schema": "public",
       "name": "rout_card_frozen",
       "args": "s text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_card_frozen(s text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$ select exists (select 1 from public.card_freezes where serial = s) $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_card_frozen(s text)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_card_frozen: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect exists (select 1 from public.card_freezes where serial = s)\n  );\nend\n$function$"
     },
     {
       "schema": "public",
       "name": "rout_card_generation",
       "args": "u uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_card_generation(u uuid)\n RETURNS integer\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$ select coalesce((select generation from public.rout_card_generations where user_id = u), 0) $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_card_generation(u uuid)\n RETURNS integer\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and public.rout_current_user_id() is distinct from u and not public.rout_caller_is_admin() then\n    raise exception 'rout_card_generation: caller mismatch' using errcode = '42501';\n  end if;\n  return (\nselect coalesce((select generation from public.rout_card_generations where user_id = u), 0)\n  );\nend\n$function$"
     },
     {
       "schema": "public",
       "name": "rout_card_status_by_hardware",
       "args": "hid uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_card_status_by_hardware(hid uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select case when k.status = 'active' and k.public_key is not null\n    and k.key_alg in ('Ed25519','P-256') and k.card_serial is not null\n    and public.rout_card_status_by_serial(k.card_serial) = 'active'\n    then 'active' else 'frozen' end\n  from public.physical_keys k where k.hardware_id = hid\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_card_status_by_hardware(hid uuid)\n RETURNS text\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_card_status_by_hardware: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect case when k.status = 'active' and k.public_key is not null\n    and k.key_alg in ('Ed25519','P-256') and k.card_serial is not null\n    and public.rout_card_status_by_serial(k.card_serial) = 'active'\n    then 'active' else 'frozen' end\n  from public.physical_keys k where k.hardware_id = hid\n  );\nend\n$function$"
     },
     {
       "schema": "public",
       "name": "rout_card_status_by_serial",
       "args": "s text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_card_status_by_serial(s text)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select case\n    when exists(select 1 from public.card_freezes where serial = s and blocked) then 'blocked'\n    when exists(select 1 from public.card_freezes where serial = s) then 'frozen'\n    when exists(select 1 from public.physical_keys where card_serial = s and status <> 'active') then 'frozen'\n    else 'active' end\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_card_status_by_serial(s text)\n RETURNS text\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_card_status_by_serial: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect case\n    when exists(select 1 from public.card_freezes where serial = s and blocked) then 'blocked'\n    when exists(select 1 from public.card_freezes where serial = s) then 'frozen'\n    when exists(select 1 from public.physical_keys where card_serial = s and status <> 'active') then 'frozen'\n    else 'active' end\n  );\nend\n$function$"
     },
     {
       "schema": "public",
@@ -38503,7 +38503,7 @@
       "schema": "public",
       "name": "rout_onboarding_draft_get",
       "args": "p_key text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_get(p_key text)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select d.draft from public.onboarding_drafts d where public.rout_onboarding_key_ok(p_key) and d.email = p_key limit 1\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_get(p_key text)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and p_key not like 'token:%'\n     and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.users u where u.id = public.rout_current_user_id()\n                       and pg_catalog.lower(coalesce(u.email, '')) = p_key)\n     and not exists (select 1 from public.users u\n                       join neon_auth.\"user\" au on au.id = u.auth_user_id\n                      where u.id = public.rout_current_user_id()\n                        and pg_catalog.lower(au.email) = p_key) then\n    raise exception 'rout_onboarding_draft_get: caller mismatch' using errcode = '42501';\n  end if;\n  return (\nselect d.draft from public.onboarding_drafts d where public.rout_onboarding_key_ok(p_key) and d.email = p_key limit 1\n  );\nend\n$function$"
     },
     {
       "schema": "public",
@@ -38845,7 +38845,7 @@
       "schema": "public",
       "name": "rout_public_owner_is_minor",
       "args": "p_user_id uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_public_owner_is_minor(p_user_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select coalesce(s.g < 18, false)\n    from (select greatest(\n      (select u.age_floor + pg_catalog.date_part('year',\n                pg_catalog.age(current_date::timestamp, u.age_floor_at::timestamp))::integer\n         from public.users u where u.id = p_user_id),\n      (select pg_catalog.max(n.age_floor)::integer from public.verified_identity_nullifiers n\n        where n.user_id = p_user_id)) as g) s\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_public_owner_is_minor(p_user_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_public_owner_is_minor: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect coalesce(s.g < 18, false)\n    from (select greatest(\n      (select u.age_floor + pg_catalog.date_part('year',\n                pg_catalog.age(current_date::timestamp, u.age_floor_at::timestamp))::integer\n         from public.users u where u.id = p_user_id),\n      (select pg_catalog.max(n.age_floor)::integer from public.verified_identity_nullifiers n\n        where n.user_id = p_user_id)) as g) s\n  );\nend\n$function$"
     },
     {
       "schema": "public",
@@ -39565,7 +39565,7 @@
       "schema": "public",
       "name": "rout_user_is_minor",
       "args": "p_user_id uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_user_is_minor(p_user_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select coalesce((select u.age_floor + pg_catalog.date_part('year',\n                     pg_catalog.age(current_date::timestamp, u.age_floor_at::timestamp))::integer < 16\n                     from public.users u where u.id = p_user_id), false)\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_user_is_minor(p_user_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_user_is_minor: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect coalesce((select u.age_floor + pg_catalog.date_part('year',\n                     pg_catalog.age(current_date::timestamp, u.age_floor_at::timestamp))::integer < 16\n                     from public.users u where u.id = p_user_id), false)\n  );\nend\n$function$"
     },
     {
       "schema": "public",
@@ -40429,7 +40429,7 @@
       "schema": "vault_enclave",
       "name": "pake_login_denied",
       "args": "p_id uuid",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_login_denied(p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if exists (select 1 from vault_enclave.pake_handshakes h where h.id = p_id and h.outcome = 'denied') then\n    perform vault_enclave.append_audit(null, 'pake_login', 'denied', 'bad_proof', null);\n  end if;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_login_denied(p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'pake_login_denied: system or admin only' using errcode = '42501';\n  end if;\n\n  if exists (select 1 from vault_enclave.pake_handshakes h where h.id = p_id and h.outcome = 'denied') then\n    perform vault_enclave.append_audit(null, 'pake_login', 'denied', 'bad_proof', null);\n  end if;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
@@ -40447,19 +40447,19 @@
       "schema": "vault_enclave",
       "name": "pake_registered",
       "args": "p_auth_user_id uuid",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_registered(p_auth_user_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select exists (select 1 from vault_enclave.pake_registrations r where r.auth_user_id = p_auth_user_id)\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_registered(p_auth_user_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'pake_registered: system or admin only' using errcode = '42501';\n  end if;\n  return (\nselect exists (select 1 from vault_enclave.pake_registrations r where r.auth_user_id = p_auth_user_id)\n  );\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
       "name": "pake_registration_for_login",
       "args": "p_lookup bytea",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_registration_for_login(p_lookup bytea)\n RETURNS TABLE(credential_id bytea, record bytea, setup_kid bytea)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select r.credential_id, r.record, r.setup_kid from vault_enclave.pake_registrations r where r.lookup_digest = p_lookup\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_registration_for_login(p_lookup bytea)\n RETURNS TABLE(credential_id bytea, record bytea, setup_kid bytea)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'pake_registration_for_login: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect r.credential_id, r.record, r.setup_kid from vault_enclave.pake_registrations r where r.lookup_digest = p_lookup;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
       "name": "pake_setup_active",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_setup_active()\n RETURNS TABLE(kid bytea, envelope bytea)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select s.kid, s.envelope from vault_enclave.pake_setups s where s.retired_at is null\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.pake_setup_active()\n RETURNS TABLE(kid bytea, envelope bytea)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'pake_setup_active: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect s.kid, s.envelope from vault_enclave.pake_setups s where s.retired_at is null;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
@@ -40747,19 +40747,19 @@
       "schema": "vault_enclave",
       "name": "sdm_tap_fleet_keys",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.sdm_tap_fleet_keys()\n RETURNS TABLE(fleet_id uuid, owner_user_id uuid, encrypted_payload bytea)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select f.fleet_id, f.owner_user_id, t.encrypted_payload\n    from vault_enclave.sdm_fleet_keys f\n    join vault_enclave.opaque_tokens t on t.token_ref = f.sdm_ref and t.owner_user_id = f.owner_user_id and t.token_type = 'sdm'\n   where f.retired_at is null\n   order by f.created_at desc\n   limit 4\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.sdm_tap_fleet_keys()\n RETURNS TABLE(fleet_id uuid, owner_user_id uuid, encrypted_payload bytea)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'sdm_tap_fleet_keys: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect f.fleet_id, f.owner_user_id, t.encrypted_payload\n    from vault_enclave.sdm_fleet_keys f\n    join vault_enclave.opaque_tokens t on t.token_ref = f.sdm_ref and t.owner_user_id = f.owner_user_id and t.token_type = 'sdm'\n   where f.retired_at is null\n   order by f.created_at desc\n   limit 4;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
       "name": "server_key_active",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.server_key_active()\n RETURNS TABLE(kid bytea, public_key bytea, wrapped_seed bytea, kek_id bytea)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select k.kid, k.public_key, k.wrapped_seed, k.kek_id from vault_enclave.server_keys k where k.retired_at is null\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.server_key_active()\n RETURNS TABLE(kid bytea, public_key bytea, wrapped_seed bytea, kek_id bytea)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'server_key_active: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect k.kid, k.public_key, k.wrapped_seed, k.kek_id from vault_enclave.server_keys k where k.retired_at is null;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
       "name": "server_key_get",
       "args": "p_kid bytea",
-      "def": "CREATE OR REPLACE FUNCTION vault_enclave.server_key_get(p_kid bytea)\n RETURNS TABLE(kid bytea, public_key bytea, wrapped_seed bytea, kek_id bytea)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select k.kid, k.public_key, k.wrapped_seed, k.kek_id from vault_enclave.server_keys k where k.kid = p_kid\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION vault_enclave.server_key_get(p_kid bytea)\n RETURNS TABLE(kid bytea, public_key bytea, wrapped_seed bytea, kek_id bytea)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'server_key_get: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect k.kid, k.public_key, k.wrapped_seed, k.kek_id from vault_enclave.server_keys k where k.kid = p_kid;\nend\n$function$"
     },
     {
       "schema": "vault_enclave",
