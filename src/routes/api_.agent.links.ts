@@ -20,6 +20,9 @@ export const Route = createFileRoute("/api_/agent/links")({
         const { authenticateAgent, humanActionLink, publicOrigin } = await import("@/lib/agent/agent-auth.server");
         const agent = await authenticateAgent(request, "assets:write");
         if (agent instanceof Response) return agent;
+        const { consumeAgentBudget } = await import("@/lib/agent/budget.server");
+        const budgetRefusal = await consumeAgentBudget(agent.userId, agent.clientId, "mutation");
+        if (budgetRefusal) return budgetRefusal;
         const { agentError, agentOk, paymentRequired } = await import("@/lib/agent/responses");
         const rawBody: unknown = await request.json().catch(() => null);
         const parsed = bodySchema.safeParse(rawBody);

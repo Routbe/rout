@@ -174,7 +174,12 @@ export const Route = createFileRoute("/api_/mcp")({
           return json(
             { error: "invalid_token", message: "Send a ROUT OAuth access token with agent scopes as `Authorization: Bearer <token>`." },
             401,
-            { "www-authenticate": `Bearer realm="rout", resource_metadata="${publicOrigin(request)}/.well-known/openid-configuration"` },
+            {
+              "www-authenticate": (await import("@/lib/oauth/agent-lane")).wwwAuthenticate(
+                publicOrigin(request),
+                "workspace:draft workspace:create profile:draft assets:write identity:read_public",
+              ),
+            },
           );
         }
 

@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             const { exchangeRefreshToken } = await import("@/lib/oauth/tokens.server");
             const scope = form.get("scope");
             if (scope && scope.length > 500) return fail("invalid_request", "Scope-parameter te lang.");
-            return Response.json(await exchangeRefreshToken({ ...input, requestedScope: scope }),{ headers: { ...cors,"cache-control":"no-store",pragma:"no-cache" } });
+            return Response.json(await exchangeRefreshToken({ ...input, requestedScope: scope, resource: form.get("resource") }),{ headers: { ...cors,"cache-control":"no-store",pragma:"no-cache" } });
           } catch(error) { return tokenFailure(error); }
         }
         if (form.get("grant_type") === "client_credentials") {
@@ -115,6 +115,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             clientSecret,
             redirectUri,
             codeVerifier: codeVerifier || null,
+            resource: form.get("resource"),
             clientIp:
               request.headers.get("cf-connecting-ip") ??
               request.headers.get("x-real-ip") ??

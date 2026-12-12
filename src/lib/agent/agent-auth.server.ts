@@ -9,14 +9,23 @@ export type AgentContext = { userId: string; clientId: string; scopes: string[] 
  * active, consent still granted) and carrying the required agent scope.
  * Static API keys and machine tokens never pass: they cannot hold agent scopes.
  */
-export async function authenticateAgent(request: Request, required: AgentScope): Promise<AgentContext | Response> {
+export async function authenticateAgent(
+  request: Request,
+  required: AgentScope | AgentScope[],
+): Promise<AgentContext | Response> {
+  const requiredScopes = Array.isArray(required) ? required : [required];
   const { guardRequest } = await import("@/lib/api-guard.server");
-  const limited = guardRequest(request, `agent:${required}`, 60, 60_000);
+  const limited = guardRequest(request, `agent:${requiredScopes[0]}`, 60, 60_000);
   if (limited) return agentError(429, "rate_limited", "Too many agent requests. Retry after the Retry-After interval.");
 
   const header = request.headers.get("authorization") ?? "";
   const token = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
-  if (!token) return agentError(401, "invalid_token", "Send a ROUT OAuth access token as `Authorization: Bearer <token>`.");
+  if (!token) {
+    const { wwwAuthenticate } = await import("@/lib/oauth/agent-lane");
+    const res = agentError(401, "invalid_token", "Send a ROUT OAuth access token as `Authorization: Bearer <token>`.");
+    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" ")));
+    return res;
+  }
 
   const { verifyAccessToken, OAuthError } = await import("@/lib/oauth/provider.server");
   let verified: Awaited<ReturnType<typeof verifyAccessToken>>;
@@ -29,8 +38,26 @@ export async function authenticateAgent(request: Request, required: AgentScope):
     console.error("[agent-auth]", error);
     return agentError(500, "server_error", "Token verification is temporarily unavailable.");
   }
-  if (!verified.clientId || !verified.scopes.includes(required)) {
-    return agentError(403, "insufficient_scope", `This token lacks the \`${required}\` scope.`, { required_scope: required });
+  // RFC 8707 audience binding: an MCP-bound token never works on the
+  // agent API and vice versa; legacy tokens without a resource audience
+  // are refused (zero active users at the phase-2 cut).
+  const { audienceAllows } = await import("@/lib/oauth/agent-lane");
+  const { issuer } = await import("@/lib/oauth/provider.server");
+  const expectedResource = `${issuer()}${request.headers.get("x-rout-via") === "mcp" ? "/api/mcp" : "/api/agent"}`;
+  if (!audienceAllows(verified.audiences, expectedResource)) {
+    const { wwwAuthenticate } = await import("@/lib/oauth/agent-lane");
+    const res = agentError(
+      401,
+      "invalid_token",
+      `This token is not bound to ${expectedResource}. Request a new token with that resource parameter.`,
+    );
+    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" ")));
+    return res;
+  }
+  if (!verified.clientId || !requiredScopes.some((s) => verified.scopes.includes(s))) {
+    return agentError(403, "insufficient_scope", `This token lacks the \`${requiredScopes.join("` or `")}\` scope.`, {
+      required_scope: requiredScopes[0],
+    });
   }
   return { userId: verified.userId, clientId: verified.clientId, scopes: verified.scopes };
 }

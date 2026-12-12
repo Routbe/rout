@@ -1,12 +1,16 @@
 import { sql, withDbContext } from "@/lib/neon";
 import { authenticateOAuthClient, OAuthError, issuer, sha256Base64Url, signJwt, verifyAccessToken, identityClaims } from "./provider.server";
 
-export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; ip: string | null; requestedScope?: string | null }) {
+export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; ip: string | null; requestedScope?: string | null; resource?: string | null }) {
   const client = await authenticateOAuthClient(input.clientId, input.clientSecret, input.ip);
   const next = crypto.randomUUID() + crypto.randomUUID();
-  const rows = await sql`select * from public.rotate_oauth_refresh(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
+  const rows = await sql`select * from public.rotate_oauth_refresh_v2(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
   const row = rows[0];
   if (!row || row["result"] !== "ok") throw new OAuthError("invalid_grant", "Refresh token is ongeldig of hergebruikt.");
+  // RFC 8707: a resource repeated at refresh must match the bound one.
+  if (input.resource && input.resource !== (typeof row["resource"] === "string" ? row["resource"] : null)) {
+    throw new OAuthError("invalid_target", "De resource komt niet overeen met de oorspronkelijke grant.");
+  }
   // The rest acts for this member (owner-scoped claims and tokens); the token
   // endpoint itself has no session.
   return withDbContext({ userId: String(row["user_id"]), workspaceId: null }, async () => {
@@ -25,7 +29,7 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
   // Re-derive the subject: rows from before the vault may hold a legacy value (even a raw id).
   const { resolveScopedSubject } = await import("./subject-vault.server");
   const subject = (await resolveScopedSubject(client, String(row["user_id"]))).sub;
-  const token = await signJwt({ iss: issuer(), sub: subject, aud: client.clientId, iat: now, exp: now+ttl, scope: scopes.join(" "), token_use: "access", jti: crypto.randomUUID() });
+  const token = await signJwt({ iss: issuer(), sub: subject, aud: typeof row["resource"] === "string" && row["resource"] ? [client.clientId, row["resource"]] : client.clientId, iat: now, exp: now+ttl, scope: scopes.join(" "), token_use: "access", jti: crypto.randomUUID() });
   const claims = await identityClaims(String(row["user_id"]), scopes, { handleSync: client.handleSyncEnabled, clientId: client.clientId });
   const { HANDLE_RESERVATION_CLAIM, HANDLE_RESERVATION_SCOPE } = await import("./handle-reservation");
   if (scopes.includes(HANDLE_RESERVATION_SCOPE)) {
