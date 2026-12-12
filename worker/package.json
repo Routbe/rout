@@ -10,7 +10,7 @@
     "aws4fetch": "^1.0.20",
     "ipaddr.js": "^2.2.0",
     "playwright-core": "^1.64.1",
-    "postgres": "^3.4.8",
+    "postgres": "^4.3.0",
     "sharp": "^0.35.5",
     "zod": "^4.3.6"
   },
