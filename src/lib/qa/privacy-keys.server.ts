@@ -67,3 +67,16 @@ export async function rateLimitKey(name: string, subject: string, nowMs = Date.n
   const d = await crypto.subtle.digest("SHA-256", enc.encode(`${name}:${subject}`));
   return hex(d);
 }
+
+/**
+ * Network bucket for agent sandboxes (db/0314). Unlike rateLimitKey this does
+ * not rotate daily: the unclaimed-quota window and the idempotency scope must
+ * survive midnight for the sandbox's 24-hour life. The stored value is a
+ * keyed hash, the row dies with the sandbox, and without the master secret it
+ * falls back to a plain digest (same degradation as rateLimitKey).
+ */
+export async function agentNetworkKey(ip: string): Promise<string> {
+  if (master()) return keyed("agent-network", ip);
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(`agent-network:${ip}`));
+  return hex(d);
+}

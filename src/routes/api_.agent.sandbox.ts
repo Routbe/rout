@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Account-less entry for AI agents.
+ * Account-less entry for AI agents — the optional proof-of-work lane.
+ * The anonymous one-shot (POST /api/v1/agent/workspace/create, no PoW) is
+ * the main entrance; this two-step door stays for agents with a runtime
+ * and earns a higher unclaimed quota.
  * GET  /api/agent/sandbox → a signed proof-of-work challenge (scope sandbox,
  *      10 min) with ready-to-run solvers.
  * POST /api/agent/sandbox → { challenge, solution, agent_name } → a sandbox key
@@ -32,9 +35,17 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
       },
       POST: async ({ request }) => {
         const { agentError, agentOk } = await import("@/lib/agent/responses");
-        const { guardShared, clientIp } = await import("@/lib/rate-limit-db.server");
-        const limited = await guardShared(request, "agent-sandbox-register", { limit: 5, windowSec: 3600 });
-        if (limited) return limited;
+        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { verifiedEdgeIp } = await import("@/lib/agent/egress-bucket");
+        const { egressBucketFor } = await import("@/lib/agent/agent-sandbox.server");
+        const { SANDBOX_VELOCITY_PER_HOUR } = await import("@/lib/agent/agent-protocol");
+        const ip = verifiedEdgeIp(request.headers);
+        const egressBucket = await egressBucketFor(ip);
+        const velocity = await hitRateLimit("agent-sandbox-register", `${egressBucket}:${ip}`, {
+          limit: SANDBOX_VELOCITY_PER_HOUR[egressBucket],
+          windowSec: 3600,
+        });
+        if (!velocity.ok) return (await import("@/lib/rate-limit-rules")).tooManyRequests(velocity.retryAfter);
         const { sandboxRegisterInput } = await import("@/lib/agent/agent-sandbox");
         const rawBody: unknown = await request.json().catch(() => null);
         const parsed = sandboxRegisterInput.safeParse(rawBody);
@@ -57,13 +68,15 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
         }
         try {
           const { registerSandbox } = await import("@/lib/agent/agent-sandbox.server");
-          const s = await registerSandbox({ challenge: parsed.data.challenge, solution: parsed.data.solution, agentName: parsed.data.agent_name, ip: clientIp(request), jkt });
+          const s = await registerSandbox({ lane: "pow", challenge: parsed.data.challenge, solution: parsed.data.solution, agentName: parsed.data.agent_name, ip, jkt });
           return agentOk(
             {
               sandbox_key: s.sandboxKey,
               token_type: s.tokenType,
               ...(jkt ? { dpop_jkt: jkt } : {}),
               expires_at: s.expiresAt,
+              lane: s.lane,
+              egress_bucket: s.egressBucket,
               next: `POST /api/agent/sandbox/workspace with Authorization: ${s.tokenType} <sandbox_key>${jkt ? " and a fresh DPoP proof (ath = base64url(SHA-256(sandbox_key)))" : ""}`,
               note: jkt
                 ? "Shown once. Bound to your DPoP key: it only works together with a proof signed by that key."
@@ -76,8 +89,8 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
           if (m.startsWith("challenge_")) return agentError(400, "invalid_request", `Proof-of-work rejected (${m.slice(10)}). Fetch a new challenge.`);
           if (m.includes("challenge_used")) return agentError(400, "invalid_request", "This challenge was already used. Fetch a new one.");
           if (m.includes("sandbox_quota_reached")) {
-            const { SANDBOXES_PER_NETWORK_PER_DAY } = await import("@/lib/agent/agent-protocol");
-            return agentError(429, "rate_limited", `Sandbox limit for this network reached (${SANDBOXES_PER_NETWORK_PER_DAY} per 24 h).`);
+            const { UNCLAIMED_SANDBOX_QUOTA } = await import("@/lib/agent/agent-protocol");
+            return agentError(429, "rate_limited", `Unclaimed sandbox limit for this network reached (${UNCLAIMED_SANDBOX_QUOTA.pow[egressBucket]} live unclaimed in the pow lane). Claiming or expiring a workspace frees a slot.`);
           }
           console.error("[agent:sandbox] register failed");
           return agentError(500, "server_error", "The sandbox could not be created right now.");

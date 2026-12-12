@@ -1,3 +1,4 @@
+import { trustedClientIp } from "@/lib/client-ip";
 import { z } from "zod";
 import { OAuthError } from "./provider.server";
 
@@ -29,7 +30,7 @@ export async function readTokenRequest(request: Request) {
   const id = z.string().min(1).max(120).parse(clientId);
   const token = z.string().min(1).max(32768).parse(form.get("token"));
   if (clientSecret && clientSecret.length>2048) throw new OAuthError("invalid_client", "Ongeldige client-authenticatie.");
-  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ip = trustedClientIp(request.headers);
   return { clientId: id, clientSecret, token, ip };
 }
 

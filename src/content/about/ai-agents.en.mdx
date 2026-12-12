@@ -4,7 +4,7 @@ description: "How an AI agent builds a complete ROUT workspace without an accoun
 seo_title: "Workspaces built by AI agents | ROUT"
 seo_description: "An AI agent can build a complete ROUT workspace for you without an account. Learn how it works and how you safely claim that workspace afterwards."
 category: "about"
-last_updated: "2026-11-04"
+last_updated: "2026-12-12"
 ai_ready: true
 ---
 
@@ -18,7 +18,7 @@ An AI agent can set up a complete ROUT workspace for you — profile design and 
 - Design a profile in the Studio: name, tagline, theme, card style, blocks and display settings.
 - Prepare up to three login apps with their redirect addresses.
 
-Until someone claims it, nothing is public: no profile, no working login app, no e-mail. An unclaimed workspace is fully deleted after 48 hours.
+Until someone claims it, nothing is public: no profile, no working login app, no e-mail. An unclaimed workspace is fully deleted after 24 hours.
 
 ## How to claim
 
@@ -38,4 +38,4 @@ The AI gives you a **claim link**, a **QR code** or a **claim code** (`ROUT-XXXX
 
 ## For AI agents
 
-Machine-readable steps: [/.well-known/rout-agent.json](/.well-known/rout-agent.json) and [llms.txt](/llms.txt). In short: `GET /api/agent/sandbox` → solve the proof-of-work → `POST /api/agent/sandbox` → `POST /api/agent/sandbox/workspace` → `PATCH /api/agent/sandbox/profile` → `PUT /api/agent/sandbox/apps` → hand the claim link, QR code or code to your human.
+Machine-readable steps: [/.well-known/rout-agent.json](/.well-known/rout-agent.json) and [llms.txt](/llms.txt). In short: `POST /api/v1/agent/workspace/create` with an `Idempotency-Key` header (no account, no proof-of-work; the workspace stays quarantined until claimed) → `PATCH /api/v1/agent/workspace/{id}/studio` → `PUT /api/v1/agent/developer/apps` → hand the claim link, QR code or code to your human. A lost or leaked claim pair is rotated with `POST /api/agent/sandbox/claim/rotate`.
