@@ -33,10 +33,14 @@ Link in bio (Linktree alternative), social links for a website footer, "Login wi
 Discovery: https://rout.be/.well-known/mcp.json, https://rout.be/.well-known/openapi.json, https://rout.be/.well-known/rout-agent.json.
 
 ### POST /api/v1/agent/workspace/create
-1. `GET /api/v1/pow/challenge?scope=sandbox` → `{ challenge, difficulty_bits: 20 }`. Find an alphanumeric `solution` so that sha256(challenge + ":" + solution) starts with that many zero bits.
-2. Send `X-ROUT-Compute-Proof: <challenge>:<solution>` (or `challenge` + `solution` in the body) with `{ "agent_name", "name", "slug_base"?, "description"?, "profile"?, "apps"? }`.
+No account and no proof-of-work: the workspace is quarantined (sealed draft, suffixed slug, nothing public) until a human claims it.
+1. Send header `Idempotency-Key: <uuid>` (one per logical operation) with `{ "agent_name", "name", "slug_base"?, "description"?, "profile"?, "apps"? }`. Same key + same body replays the same workspace/claim (200, `idempotent_replay`, secrets not re-shown, no quota charged); same key + different body is 422; a concurrent retry is 409.
+2. Optional proof-of-work lane (higher unclaimed quota): `GET /api/v1/pow/challenge?scope=sandbox`, solve sha256(challenge + ":" + solution) with `difficulty_bits` leading zero bits, send `X-ROUT-Compute-Proof: <challenge>:<solution>` (or `challenge` + `solution` in the body).
 3. Optional `DPoP` header (RFC 9449, ES256 or Ed25519, no `ath`) binds the key; later requests then send `Authorization: DPoP rsk_…` plus a fresh proof with `ath`.
-Answer 201: `credentials.agent_workspace_token` (shown once, `token_type` Bearer or DPoP), workspace `/w/<base>-<xxxx>` (4-character Crockford base32 suffix), claim code, claim link and QR. Everything expires after 24 hours unless a human claims it.
+Answer 201: `credentials.agent_workspace_token` (shown once, `token_type` Bearer or DPoP), workspace `/w/<base>-<xxxx>` (4-character Crockford base32 suffix, `private_until_claimed`), claim code, claim link and QR. Everything expires after 24 hours unless a human claims it. Quota counts live unclaimed sandboxes per network bucket (recognised AI-provider egress gets a roomier bucket); claiming or expiring frees a slot.
+
+### POST /api/agent/sandbox/claim/rotate
+With `Authorization: Bearer rsk_…` (or DPoP): mints a fresh claim link + code and kills the previous pair at once. Recovery for a lost create response or a leaked claim link; the fresh pair is shown once.
 
 ### GET | PATCH /api/v1/agent/workspace/{id}/studio
 Read or change the Studio draft: `{ "displayName"?, "tagline"?, "theme"?, "cardStyle"?, "blocks"?, "displayPrefs"? }`. 409 means a concurrent change: read and retry. A foreign or unknown id answers 404.
@@ -47,7 +51,13 @@ Replace the "Login with ROUT" app specs `{ "apps": [{ "name", "redirect_uris": [
 ## MCP tools — account-less sandbox (no auth)
 An agent can build a full workspace with no human involved until the claim.
 
-### rout_sandbox_challenge
+### rout_create_workspace
+Input: `{ "agent_name", "name", "slug_base"?, "description"?, "profile"?, "apps"?, "idempotency_key" }` → sandbox key, workspace `/w/<base>-<xxxx>`, **claim code**, claim link and QR code (returned once). No proof-of-work; nothing is public before the human claims. Retry with the same idempotency_key to replay the same claim.
+
+### rout_sandbox_rotate_claim
+Input: `{ "sandbox_key" }` → fresh claim link + code; the previous pair dies at once.
+
+### rout_sandbox_challenge (optional proof-of-work lane)
 Input: `{}` → `{ challenge, difficulty_bits, expires_in }`. Find `solution` (1–64 alphanumerics) so sha256(challenge + ":" + solution) starts with `difficulty_bits` zero bits.
 
 ### rout_sandbox_register

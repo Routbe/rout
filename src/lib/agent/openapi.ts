@@ -69,24 +69,28 @@ export function agentOpenApi(origin: string) {
     paths: {
       "/api/v1/pow/challenge": {
         get: {
-          summary: "Single-use proof-of-work challenge (use scope=sandbox before workspace/create)",
+          summary: "Single-use proof-of-work challenge (optional lane; workspace/create needs none, a scope=sandbox proof raises its quota)",
           parameters: [{ name: "scope", in: "query", required: true, schema: { enum: ["sandbox", "workspace", "vault"] } }],
           responses: { "200": { description: "challenge, difficulty_bits (20), expires_at; solve sha256(challenge + ':' + solution)" }, "429": { content: json(errorRef) } },
         },
       },
       [AGENT_V1.create]: {
         post: {
-          summary: "Create an unowned workspace in one request (no account); a human claims it within 24 hours",
+          summary: "Create a quarantined unowned workspace in one request (no account, no proof-of-work); nothing is public before a human claims it within 24 hours",
           parameters: [
-            { name: "X-ROUT-Compute-Proof", in: "header", required: false, schema: { type: "string" }, description: "<challenge>:<solution> for a scope=sandbox challenge; or send challenge + solution in the body." },
+            { name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", pattern: "^[A-Za-z0-9_-]{16,128}$" }, description: "One UUID per logical operation. Same key + same body replays the same workspace/claim (200, idempotent_replay, secrets not re-shown, no quota charged); same key + different body is 422; a concurrent retry is 409." },
+            { name: "X-ROUT-Compute-Proof", in: "header", required: false, schema: { type: "string" }, description: "Optional PoW lane: <challenge>:<solution> for a scope=sandbox challenge (or challenge + solution in the body) raises the unclaimed quota. Omit for the anonymous lane." },
             { name: "DPoP", in: "header", required: false, schema: { type: "string" }, description: "Optional RFC 9449 proof (ES256 or Ed25519, no ath); binds the returned key to this key pair." },
           ],
           requestBody: { required: true, content: json({ $ref: "#/components/schemas/AgentWorkspaceCreate" }) },
           responses: {
-            "201": { description: "credentials (agent_workspace_token, token_type Bearer|DPoP), workspace slug /w/<base>-<xxxx>, claim code, claim link and QR" },
+            "201": { description: "credentials (agent_workspace_token, token_type Bearer|DPoP), workspace slug /w/<base>-<xxxx> (private_until_claimed), claim code, claim link and QR" },
+            "200": { description: "Idempotent replay of the same workspace/claim; secrets are shown once and never stored, so they are not replayed — rotate the claim with the sandbox key" },
             "400": { content: json(errorRef) },
-            "401": { description: "Missing, invalid or replayed proof", content: json(errorRef) },
-            "429": { content: json(errorRef) },
+            "401": { description: "Invalid or replayed proof-of-work (only when a proof was sent)", content: json(errorRef) },
+            "409": { description: "Same Idempotency-Key still in progress; retry shortly", content: json(errorRef) },
+            "422": { description: "Idempotency-Key reused with a different body", content: json(errorRef) },
+            "429": { description: "Unclaimed-sandbox quota or velocity limit for this network bucket", content: json(errorRef) },
           },
         },
       },
@@ -115,6 +119,17 @@ export function agentOpenApi(origin: string) {
           security: [{ rout_sandbox: [] }],
           requestBody: { required: true, content: json({ $ref: "#/components/schemas/AgentApps" }) },
           responses: { "200": { description: "apps, activation: at_claim" }, "400": { content: json(errorRef) }, "404": { content: json(errorRef) } },
+        },
+      },
+      "/api/agent/sandbox/claim/rotate": {
+        post: {
+          summary: "Rotate the claim link + code with the sandbox key; the previous pair dies at once",
+          security: [{ rout_sandbox: [] }],
+          responses: {
+            "200": { description: "Fresh claim_url, claim_code and QR (shown once), rotations count" },
+            "401": { content: json(errorRef) },
+            "404": { description: "No live unclaimed workspace for this key", content: json(errorRef) },
+          },
         },
       },
       "/api/agent/identity": {
