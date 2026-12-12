@@ -11,6 +11,8 @@ export type AgentErrorCode =
   | "not_found"
   | "rate_limited"
   | "draft_conflict"
+  | "idempotency_conflict"
+  | "idempotency_in_progress"
   | "server_error";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };

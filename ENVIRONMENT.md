@@ -263,6 +263,7 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `WALLET_ID_SECRET` — Wallet pass id derivation, at least 32 characters; without it no wallet card is issued.
 - `WALLET_ASSET_ORIGIN` — Optional `https://` origin for wallet pass images; defaults to the public site.
 - `POW_SECRET` — Proof-of-work challenge HMAC, at least 32 characters; falls back to `BETTER_AUTH_SECRET`.
+- `ROUT_AGENT_PROVIDER_EGRESS_CIDRS` — Optional comma-separated CIDR list of recognised AI-provider egress ranges (e.g. `203.0.113.0/24,2001:db8::/32`). Anonymous agent sandboxes from those networks get the roomier provider quota/velocity bucket (db/0314, `src/lib/agent/egress-bucket.ts`); unset or invalid entries fail closed to the strict unknown bucket. Not a secret; keep it current with the providers' published ranges.
 - `PUBLIC_REF_SECRET` — Opaque public profile references; without it none are issued or accepted.
 - `REVIEW_LINK_SECRET` — Signs review decision links, at least 32 characters.
 - `AUTH_SECRET` — Alias of `BETTER_AUTH_SECRET`.
