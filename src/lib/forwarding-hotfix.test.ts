@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // select honours a `status = 'active'` filter exactly like Postgres would, so
 // the G1 double-save test fails if that filter ever disappears again.
 const db = vi.hoisted(() => ({
+  tokenConsumed: false,
   aliases: [] as { user_id: string; handle: string; domain: string; forward_to: string; status: string; sync_error: string | null }[],
 }));
 
@@ -45,13 +46,25 @@ vi.mock("@/lib/neon", () => ({
 
 vi.mock("@/lib/profile-private.server", () => ({
   readMyPrivateProfile: async () => ({ forwarding_email: "attacker@example.com" }),
+  findForwardingToken: async () => ({
+    id: "user-1",
+    forwarding_email: "jan@example.com",
+    forwarding_email_token_expires_at: new Date(Date.now() + 60_000).toISOString(),
+  }),
+  // Atomic single-use consume, as in profile-private.server.ts: only the
+  // first caller wins, a replay matches no row.
+  consumeForwardingToken: async () => {
+    if (db.tokenConsumed) return false;
+    db.tokenConsumed = true;
+    return true;
+  },
 }));
 
 import { isReservedSlug, MAIL_SYSTEM_SLUGS } from "./reserved-slugs";
 import { FRAME_ANCESTORS, securityHeaders } from "./security-headers";
 import { isApprovedHost } from "./app-url";
 import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";
-import { hashForwardingToken } from "./forwarding.server";
+import { confirmForwardingToken, hashForwardingToken } from "./forwarding.server";
 import { createAlias } from "./alias.server";
 import { saveAliasDomains } from "./email-aliases.server";
 
@@ -61,6 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env["IMPROVMX_API_KEY"];
   db.aliases.length = 0;
+  db.tokenConsumed = false;
 });
 
 describe("H3 reserved system mail names", () => {
@@ -167,6 +181,11 @@ describe("H2 confirmation route", () => {
       );
     expect((await post()).status).toBe(200);
     expect((await post()).status).toBe(400);
+  });
+
+  it("confirmForwardingToken consumes atomically; replay fails", async () => {
+    expect(await confirmForwardingToken(TOKEN)).toEqual({ ok: true, email: "jan@example.com" });
+    expect(await confirmForwardingToken(TOKEN)).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("POST with a short token never reaches confirmation", async () => {

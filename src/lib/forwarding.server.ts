@@ -193,10 +193,9 @@ export async function confirmForwardingToken(
   value: string,
 ): Promise<{ ok: boolean; reason?: string; email?: string }> {
   if (!value || value.length < 20) return { ok: false, reason: "invalid" };
-  const { sql } = await import("@/lib/neon");
 
   const tokenHash = await hashForwardingToken(value);
-  const { findForwardingToken } = await import("@/lib/profile-private.server");
+  const { consumeForwardingToken, findForwardingToken } = await import("@/lib/profile-private.server");
   const profile = (await findForwardingToken(tokenHash)) as Record<string, unknown> | null;
 
   if (!profile) return { ok: false, reason: "invalid" };
@@ -205,20 +204,12 @@ export async function confirmForwardingToken(
     : 0;
   if (!expires || expires < Date.now()) return { ok: false, reason: "expired" };
 
-  // Atomic single-use consume: only the request that still sees this exact
-  // token hash, unexpired, wins. A replay (or a concurrent second click)
-  // matches no row and fails.
-  const consumed = (await sql`
-    update public.profiles
-       set forwarding_email_verified = true,
-           forwarding_email_token = null,
-           forwarding_email_token_expires_at = null
-     where id = ${profile["id"]}
-       and forwarding_email_token = ${tokenHash}
-       and forwarding_email_token_expires_at > now()
-    returning id
-  `) as Record<string, unknown>[];
-  if (!consumed[0]) return { ok: false, reason: "invalid" };
+  // Atomic single-use consume (in profile-private.server.ts, the only module
+  // allowed to read the private token columns): a replay or a concurrent
+  // second click matches no row and fails.
+  if (!(await consumeForwardingToken(profile["id"] as string, tokenHash))) {
+    return { ok: false, reason: "invalid" };
+  }
 
   try {
     const { provisionAliasForUser } = await import("./alias.server");
