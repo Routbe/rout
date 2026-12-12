@@ -2381,7 +2381,9 @@
           "def": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'completed'::text])))"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "CREATE INDEX agent_idempotency_keys_sandbox_idx ON public.agent_idempotency_keys USING btree (sandbox_id)"
+      ],
       "triggers": [],
       "rls": true,
       "forceRls": false,

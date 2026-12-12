@@ -151,6 +151,8 @@ create table if not exists public.agent_idempotency_keys (
   constraint agent_idempotency_request_hash check (request_hash ~ '^[0-9a-f]{64}$'),
   constraint agent_idempotency_status check (status in ('in_progress', 'completed'))
 );
+create index if not exists agent_idempotency_keys_sandbox_idx
+  on public.agent_idempotency_keys (sandbox_id);
 revoke all on public.agent_idempotency_keys from public, rout_app;
 alter table public.agent_idempotency_keys enable row level security;
 
