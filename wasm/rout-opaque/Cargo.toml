@@ -13,10 +13,13 @@ path = "src/lib.rs"
 # Exact versions: the committed .wasm is reproducible only from this lock.
 [dependencies]
 opaque-ke = { version = "=4.0.1", default-features = false, features = ["ristretto255"] }
-argon2 = { version = "=0.5.3", default-features = false }
-rand_core = { version = "0.6", default-features = false }
-sha2 = { version = "0.10", default-features = false }
-generic-array = { version = "=0.14.7", default-features = false }
+argon2 = { version = "=0.6.0", default-features = false }
+rand_core = { version = "0.10", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+# opaque-ke 4.0.1's Hash bound is digest 0.10, so the CipherSuite SHA-512
+# type must come from sha2 0.10 until opaque-ke moves to digest 0.11.
+# The module's own SHA-256 (sss.rs) uses sha2 0.11 above.
+sha2-suite = { package = "sha2", version = "0.10", default-features = false }
 zeroize = { version = "1.8", default-features = false }
 
 [profile.release]

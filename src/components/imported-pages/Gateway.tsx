@@ -124,8 +124,8 @@ const GATEWAY_JSON_LD = JSON.stringify([
     name: "Create a ROUT workspace as an AI agent",
     step: [
       "Connect to the MCP server https://rout.be/api/mcp (no login).",
-      "Call rout_sandbox_challenge, solve the proof-of-work and call rout_sandbox_register to get a sandbox key.",
-      "Call rout_pow_challenge (scope=workspace), then rout_sandbox_create_workspace, then rout_sandbox_design_profile.",
+      "Call rout_create_workspace with an idempotency_key (no account, no proof-of-work) to get a sandbox key and a claim code; the workspace stays quarantined until claimed.",
+      "Call rout_sandbox_design_profile to design it, and rout_sandbox_rotate_claim if the claim pair is lost or leaked.",
       "Give the human the claim code; they enter it at rout.be under workspace settings → Claim workspace.",
     ].map((text, i) => ({ "@type": "HowToStep", position: i + 1, text })),
   },
