@@ -82,8 +82,11 @@ const appCache = new Map<string, AppCredentials>();
 async function readRegistrationCache(cacheKey: string): Promise<AppCredentials | null> {
   const [instance, redirectUri] = cacheKey.split("|");
   try {
-    const { sql } = await import("./neon");
-    const rows = (await sql`select * from public.rout_mastodon_app_get(${instance}, ${redirectUri})`) as {
+    const { runSystemQuery } = await import("./neon");
+    const rows = (await runSystemQuery(
+      "select * from public.rout_mastodon_app_get($1, $2)",
+      [instance, redirectUri],
+    )) as {
       client_id: string;
       client_secret: string;
     }[];
@@ -97,8 +100,10 @@ async function readRegistrationCache(cacheKey: string): Promise<AppCredentials |
 async function writeRegistrationCache(cacheKey: string, creds: AppCredentials): Promise<void> {
   const [instance, redirectUri] = cacheKey.split("|");
   try {
-    const { sql } = await import("./neon");
-    await sql`select public.rout_mastodon_app_put(${instance}, ${redirectUri}, ${creds.clientId}, ${creds.clientSecret})`;
+    const { runSystemQuery } = await import("./neon");
+    await runSystemQuery("select public.rout_mastodon_app_put($1, $2, $3, $4)", [
+      instance, redirectUri, creds.clientId, creds.clientSecret,
+    ]);
   } catch {
     /* cache miss is fine: the in-memory map still covers this run */
   }
