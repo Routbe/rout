@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 
 /**
  * Live Auth debugger log. Privacy-first: only developer-side facts are kept
@@ -49,7 +49,8 @@ export function logOAuthEvent(
   void (async () => {
     try {
       // Append-only through the database, which also trims old rows (db/0228).
-      await sql`select public.rout_oauth_debug_log(${clientId}, ${endpoint}, ${outcome}, ${errorCode}, ${JSON.stringify(clean(detail))}::jsonb)`;
+      // db/0316 refuses a member context: this is a system log write.
+      await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_debug_log(${clientId}, ${endpoint}, ${outcome}, ${errorCode}, ${JSON.stringify(clean(detail))}::jsonb)`);
     } catch (error) {
       console.warn("[oauth-debug] log failed", (error as Error).message);
     }

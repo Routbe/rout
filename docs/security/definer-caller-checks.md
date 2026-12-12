@@ -39,3 +39,42 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | `public.rout_vp_end_donation` | guard-owner | eigenaar/systeem/admin |
 | `public.rout_vp_mark` | guard-owner | eigenaar/systeem/admin |
 | `public.rout_vp_request_complete` | already-token | state moet matchen, pending + niet verlopen |
+
+## 0316 — auth/sessie (klasse I)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_card_token_use` | public-bound | nonce-formaat + 60s-venster, single-use insert, audit |
+| `public.rout_hw_consume_challenge` | already-token | nonce_hash van uitgegeven challenge (30s) voor deze hardware |
+| `public.rout_hw_issue_challenge` | public-bound | alleen actieve kaart, hash-formaat, 30s TTL, conflict=noop |
+| `public.rout_hw_record_scan` | guard-owner-join | kaarteigenaar/systeem/admin |
+| `public.rout_oauth_debug_log` | guard-sys | systeem/admin; caller context-loos gemaakt (fire-and-forget) |
+| `public.rout_oauth_signing_key_retire_legacy` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_oauth_signing_key_rotate` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_oauth_signing_keys_wipe` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
+| `public.rout_recovery_request_file` | public-bound | uniform antwoord, alleen account zonder passkey, conflict=noop |
+| `public.signin_guard_record` | public-bound | browser-RPC op identity-hash; success-clear is restrisico (zie PR-body) |
+| `vault_enclave.auth_pow_issue` | public-bound | purpose-allowlist, scope-digest, adaptieve bits + caps in body |
+| `vault_enclave.begin_card_step_up` | already-caller | caller_user_id + eigen actieve kaart |
+| `vault_enclave.claim_card_step_up` | already-caller | caller_user_id + intent-digest van eigen intent |
+| `vault_enclave.complete_card_step_up` | already-caller | caller_user_id + eigen open intent + tap-grant |
+| `vault_enclave.confirm_sdm_recovery` | already-token | tap_digest (picc||cmac) + counter strikt stijgend + 60s |
+| `vault_enclave.confirm_sdm_tap` | already-token | tap_digest (picc||cmac) + counter strikt stijgend + 60s |
+| `vault_enclave.consume_sdm_tap` | already-caller | grant-digest single-use; owned purposes eisen caller=eigenaar |
+| `vault_enclave.mark_sdm_batch_exported` | already-caller | caller moet admin-member zijn |
+| `vault_enclave.pake_login_begin` | public-bound | lookup-digest, max 5 open per lookup, 60s TTL |
+| `vault_enclave.pake_login_claim` | already-token | handshake-uuid als capability, single-claim, 60s |
+| `vault_enclave.pake_login_granted` | already-token | handshake-uuid + claimed-state binnen 30s |
+| `vault_enclave.record_passkey_attestation` | already-caller | caller + eigen verse passkey (<10 min) |
+| `vault_enclave.recovery_v4_abort` | already-caller | caller_user_id + eigen pending ceremonie + idempotency |
+| `vault_enclave.recovery_v4_confirm_card` | already-caller | caller_user_id + eigen ceremonie + tap-grant |
+| `vault_enclave.recovery_v4_report_compromise` | already-caller | caller_user_id, alleen eigen vault |
+| `vault_enclave.register_pake_setup` | already-caller | caller + envelop verzegeld naar actieve server-key, conflict=noop |
+| `vault_enclave.register_sdm_batch` | already-caller | admin-caller + eigen sdm-token |
+| `vault_enclave.register_sdm_card` | already-caller | caller + eigen sdm-token |
+| `vault_enclave.register_sdm_fleet_key` | already-caller | admin-caller + eigen sdm-token |
+| `vault_enclave.register_sdm_station` | already-caller | admin-caller |
+| `vault_enclave.retire_sdm_station` | already-caller | admin-caller |
+| `vault_enclave.retrieve_sdm_for_recovery` | already-token | tap-data + lockout na 3 failures; CMAC-verificatie in app |
+| `vault_enclave.revoke_member_cards` | already-caller | caller_user_id, alleen eigen kaarten/intents |
+| `vault_enclave.store_pake_signup_registration` | already-caller | caller = verse identiteit (<15 min, geen passkey/profiel) |
