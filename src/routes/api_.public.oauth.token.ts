@@ -115,11 +115,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             clientSecret,
             redirectUri,
             codeVerifier: codeVerifier || null,
-            clientIp:
-              request.headers.get("cf-connecting-ip") ??
-              request.headers.get("x-real-ip") ??
-              request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-              null,
+            clientIp: (await import("@/lib/client-ip")).trustedClientIp(request.headers),
           });
           logOAuthEvent(clientId, "token", "success", null, detail);
           return Response.json(tokens, {

@@ -22,6 +22,7 @@ http:// {
         # Overwrite visitor-supplied forwarding metadata at the only trusted edge.
         header_up X-Real-IP {remote_host}
         header_up -CF-Connecting-IP
+        header_up -X-Vercel-Forwarded-For
         header_up X-Forwarded-For {remote_host}
         header_up X-Forwarded-Proto {scheme}
         header_up X-Forwarded-Host {host}
@@ -37,6 +38,7 @@ http:// {
             flush_interval -1
             header_up X-Real-IP {remote_host}
             header_up -CF-Connecting-IP
+            header_up -X-Vercel-Forwarded-For
             header_up X-Forwarded-For {remote_host}
             header_up X-Forwarded-Proto {scheme}
             header_up X-Forwarded-Host {host}

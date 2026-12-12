@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/client-ip";
 import { publicShortLinkDestination } from "@/lib/security/redirect-target";
 import { safeExternalRedirect } from "@/lib/security/safe-redirect.server";
 /**
@@ -45,11 +46,7 @@ export function deviceFromAgent(ua: string | null): string {
 
 /** Short, salted digest of the caller IP; lives only inside the rate-limit map. */
 async function callerKey(request: Request): Promise<string> {
-  const ip =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "unknown";
+  const ip = clientIp(request);
   const bytes = new TextEncoder().encode(`${IP_SALT}:${ip}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest).slice(0, 8))
@@ -130,7 +127,7 @@ function logScan(id: string, request: Request): void {
   void sql
     .query(
       `select public.log_qr_scan(_tracked_qr_id => $1, _device => $2, _country => $3, _browser => $4, _os => $5)`,
-      [id, deviceFromAgent(ua), request.headers.get("cf-ipcountry"), agent.browser, agent.os],
+      [id, deviceFromAgent(ua), request.headers.get("x-vercel-ip-country"), agent.browser, agent.os],
     )
     .then(
       () => undefined,

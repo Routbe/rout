@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { clientIpFromHeader } from "@/lib/client-ip";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 import { availabilityRule, caldavCredentials, eventTypeInput, icsFeedCredentials, parseBookingRequest } from "./types";
@@ -36,7 +37,7 @@ export const getPublicSlots = createServerFn({ method: "GET" })
 /** Edge-set client IP first: a visitor can write their own x-forwarded-for. */
 async function visitorIp(): Promise<string> {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
-  return (getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-real-ip") ?? getRequestHeader("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
+  return clientIpFromHeader(getRequestHeader);
 }
 
 const holdSecret = z.string().regex(/^[a-f0-9]{64}$/);

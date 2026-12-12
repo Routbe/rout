@@ -3,6 +3,7 @@
  * Zonder geldig bearer-token: 401. Scope ontbreekt: 403. Interne fout: 503
  * met een generieke melding — de ruwe (database)fout verlaat de server nooit.
  */
+import { trustedClientIp } from "@/lib/client-ip";
 import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/lib/security/safe-errors";
 
 export type UserInfoDeps = {
@@ -53,10 +54,7 @@ export async function handleUserInfo(request: Request, deps: UserInfoDeps): Prom
   }
 
   try {
-    const ip =
-      request.headers.get("cf-connecting-ip") ??
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      null;
+    const ip = trustedClientIp(request.headers);
     const body = await deps.generateUserInfoResponse(identity.userId, identity.clientId ?? "", identity.scopes, {
       sub: identity.sub,
       acr: identity.acr,

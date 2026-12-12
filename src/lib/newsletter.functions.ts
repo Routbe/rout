@@ -1,3 +1,4 @@
+import { trustedClientIp } from "@/lib/client-ip";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -23,7 +24,7 @@ export const subscribeNewsletter = createServerFn({ method: "POST" })
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { subscribeToNewsletter } = await import("./newsletter.server");
-    const ip = getRequestHeader("cf-connecting-ip") ?? (getRequestHeader("x-forwarded-for") ?? "").split(",")[0]?.trim() ?? null;
+    const ip = trustedClientIp({ get: (name) => getRequestHeader(name) ?? null });
     return subscribeToNewsletter({ handle: data.handle, email: data.email, locale: data.locale ?? null, ip });
   });
 

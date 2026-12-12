@@ -1,4 +1,5 @@
 import { sql } from "@/lib/neon";
+import { clientIp } from "@/lib/client-ip";
 import { decideSlidingLimit, type RateRule } from "@/lib/rate-limit-rules";
 
 /**
@@ -47,14 +48,8 @@ export async function peekRateLimit(name: string, subject: string, sinceSec: num
   return Number(rows[0]?.hits ?? 0);
 }
 
-export function clientIp(request: Request): string {
-  return (
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
-}
+/** Edge-verified client IP (trusted-proxy rule in `@/lib/client-ip`). */
+export { clientIp } from "@/lib/client-ip";
 
 /** Shared (all instances) sliding-window guard for public HTTP endpoints; null = allowed. */
 export async function guardShared(request: Request, name: string, rule: RateRule): Promise<Response | null> {
