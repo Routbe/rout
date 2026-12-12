@@ -27,6 +27,9 @@
 
 - Both database transports, Better Auth sessions, and ALTCHA replay checks use the same atomic adapter. Every batch switches to `rout_app`, sets transaction-local caller context, and verifies the role is neither owner, superuser, nor RLS-bypassing. The database must contain the reviewed schema and grant the runtime login permission to use `rout_app`; code never invents missing credentials or bypasses this guard.
 - `MIGRATION_URL` — Owner-level Neon URL for the admin scripts in `scripts/` (migrations, schema snapshot, history and definer checks, RLS audit). Never a runtime credential; never set it on the app server.
+- `DATABASE_TLS_CA_PEM` — Optional PEM bundle of our own internal CA. While unset (with the three names below), every database client (web runtime, Omni worker, admin scripts) keeps today's `ssl: "require"` behaviour and the Neon runtime is unchanged. Once set, those connections become verify-full against this CA: the server certificate must chain to it and match the `DATABASE_URL` host, with no fallback. A partial, invalid or expired setting, or an `sslmode` in `DATABASE_URL` other than `verify-full`, refuses the connection before any socket opens. Not a secret, but integrity-critical: deliver it with the runtime secrets (SOPS/tmpfs), never commit it. Single-line env files use literal `\n` escapes.
+- `DATABASE_TLS_CERT_PEM` / `DATABASE_TLS_KEY_PEM` — Optional mTLS client certificate and its unencrypted private key; set both or neither, and only together with `DATABASE_TLS_CA_PEM`. The key is a secret. PostgreSQL must enforce it with `clientcert=verify-full` in `pg_hba.conf`, otherwise it is merely offered.
+- `DATABASE_TLS_SERVERNAME` — Optional exact DNS name to verify the server certificate against when it differs from the `DATABASE_URL` host (internal alias or PgBouncer name). No wildcard, port or IP address.
 
 ## Release verification
 
@@ -271,7 +274,7 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `SOVEREIGN_AI_API_KEY` with either `INFOMANIAK_AI_PRODUCT_ID` (Infomaniak AI Tools) or `SOVEREIGN_AI_BASE_URL` (any OpenAI-compatible https endpoint); optional `SOVEREIGN_AI_MODEL`, `SOVEREIGN_AI_FALLBACK_MODEL`. Not configured → the rewrite is unavailable; text is never logged.
 
 ## Omni media worker (worker/, separate host)
-- `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app.
+- `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app. The worker additionally reads the shared `DATABASE_TLS_CA_PEM`, `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM` and `DATABASE_TLS_SERVERNAME` names above from its own environment, under the same gate.
 
 Storage names are exactly those in "File storage (Scaleway)" above (`SCALEWAY_DEFAULT_BUCKET`, `SCALEWAY_CLIENT_BUCKET`, `SCALEWAY_INTERNAL_BUCKET`); a variable named `SCALEWAY_BUCKET` is not read by any code. Without client-bucket credentials `/@handle/prekey-bundle.json` answers 503 `storage_unavailable` (no-store); a configured bucket without a published document answers 404 `not_available`.
 

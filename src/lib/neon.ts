@@ -11,6 +11,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { contextStatements, type DbContext } from "@/lib/db-context";
+import { databaseTlsOptions } from "@/lib/db-tls";
 import { GENERIC_TEMPORARY_ERROR } from "@/lib/security/safe-errors";
 
 /**
@@ -62,10 +63,17 @@ end $guard$`;
 
 /** Dates and timestamps stay strings, as the app has always received them. */
 const TEXT_TYPES = [1082, 1083, 1114, 1184, 1266];
-let pool: { url: string; client: postgres.Sql } | null = null;
+let pool: { key: string; client: postgres.Sql } | null = null;
 export const jsonText = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
 function client(connectionString: string): postgres.Sql {
-  if (pool?.url === connectionString) return pool.client;
+  // Resolve TLS first, even on a pool hit: an invalid or partial
+  // DATABASE_TLS_* configuration must fail closed, never reuse a client
+  // that was opened under a weaker policy. Unset names keep ssl "require"
+  // (current Neon behaviour); a configured internal CA means verify-full
+  // with no downgrade path. See src/lib/db-tls.ts.
+  const ssl = databaseTlsOptions(process.env, connectionString);
+  const key = `${connectionString}\0${JSON.stringify(ssl)}`;
+  if (pool?.key === key) return pool.client;
   void pool?.client.end({ timeout: 5 });
   const types: Record<string, unknown> = Object.fromEntries(TEXT_TYPES.map((oid) => [`t${oid}`, {
     to: oid, from: [oid], serialize: (v: unknown) => String(v), parse: (v: string) => v,
@@ -75,7 +83,7 @@ function client(connectionString: string): postgres.Sql {
   // second time into a JSON string. Same result as an untyped (unknown) parameter.
   types.json = { to: 3802, from: [114, 3802], serialize: jsonText, parse: (v: string) => JSON.parse(v) };
   const created = postgres(connectionString, {
-    ssl: "require", // TLS is mandatory whatever the URL says
+    ssl, // TLS is mandatory whatever the URL says; verify-full once a CA is configured
     max: Number(process.env["DATABASE_POOL_MAX"] ?? 10),
     idle_timeout: 30,
     connect_timeout: 15,
@@ -83,7 +91,7 @@ function client(connectionString: string): postgres.Sql {
     onnotice: () => {},
     types: types as never,
   });
-  pool = { url: connectionString, client: created };
+  pool = { key, client: created };
   return created;
 }
 
@@ -150,10 +158,13 @@ export async function runBatch(
   const queries = [...prefix, ...input].map(s => ({ query: s.query, params: normaliseParams(s.params) }));
   const connectionString = process.env["DATABASE_URL"]?.trim();
   if (!connectionString) throw new Error("DATABASE_URL ontbreekt: geen runtime databaseverbinding ingesteld.");
+  // Client creation stays outside the catch below so a database_tls_*
+  // configuration error surfaces as itself instead of a generic temporary
+  // failure that callers might retry against a weaker policy.
+  const db = client(connectionString);
   let json: { results: GatewayResult[] };
   try {
     // The atomic role/context/guard prefix runs first; an owner URL never queries as the owner.
-    const db = client(connectionString);
     const pipelined = async (conn: postgres.Sql | postgres.TransactionSql) => {
       // simple: false keeps every statement on the extended protocol: a simple-protocol
       // query would end the implicit transaction in the middle of the batch.
