@@ -149,7 +149,12 @@ export async function runQuery(
  * rout_app grant once production reports the split active.
  */
 export async function runSystemQuery(query: string, params: unknown[] = []): Promise<Row[]> {
-  const r = await runQuery(query, params, dbRoleSplitEnabled() ? { role: "rout_system" } : {});
+  // A system query never carries a member context (db/0316): the definer
+  // guards read "no context" as the system path and refuse a member
+  // session, so an ambient session must not leak into signing-key or
+  // registration calls that happen to start inside a request.
+  const r = await dbContext.run({ userId: null, workspaceId: null }, () =>
+    runQuery(query, params, dbRoleSplitEnabled() ? { role: "rout_system" } : {}));
   return r.rows;
 }
 
