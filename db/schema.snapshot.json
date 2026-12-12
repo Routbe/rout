@@ -14332,7 +14332,8 @@
         }
       ],
       "indexes": [
-        "CREATE INDEX oauth_device_authorizations_expiry_idx ON public.oauth_device_authorizations USING btree (expires_at)"
+        "CREATE INDEX oauth_device_authorizations_expiry_idx ON public.oauth_device_authorizations USING btree (expires_at)",
+        "CREATE INDEX oauth_device_authorizations_user_idx ON public.oauth_device_authorizations USING btree (user_id)"
       ],
       "triggers": [],
       "rls": true,

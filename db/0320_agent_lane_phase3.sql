@@ -162,6 +162,8 @@ create table if not exists public.oauth_device_authorizations (
 );
 create index if not exists oauth_device_authorizations_expiry_idx
   on public.oauth_device_authorizations (expires_at);
+create index if not exists oauth_device_authorizations_user_idx
+  on public.oauth_device_authorizations (user_id);
 alter table public.oauth_device_authorizations enable row level security;
 revoke all on table public.oauth_device_authorizations from public, rout_app;
 
