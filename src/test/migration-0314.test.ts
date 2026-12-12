@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { replayDb } from "../../scripts/formal-rls/replay";
-import { GLOBAL_UNCLAIMED_SANDBOX_CAP, UNCLAIMED_SANDBOX_QUOTA } from "@/lib/agent/agent-protocol";
+import { GLOBAL_UNCLAIMED_SANDBOX_CAP, MAX_CLAIM_ROTATIONS, UNCLAIMED_SANDBOX_QUOTA } from "@/lib/agent/agent-protocol";
 
 let db: PGlite;
 let seq = 0;
@@ -178,6 +178,28 @@ describe("db/0314 agent lane phase 1", () => {
       )
     ).rows[0]!;
     expect(again.rotations).toBe(2);
+
+    // Bounded per sandbox lifetime: the cap refuses without killing the
+    // last valid pair, so a refused rotation never strands the claim.
+    let lastToken = "";
+    let lastCode = "";
+    for (let n = 3; n <= MAX_CLAIM_ROTATIONS; n++) {
+      lastToken = h();
+      lastCode = h();
+      const r = (
+        await db.query<{ rotations: number }>(
+          "select rotations from public.rout_agent_sandbox_rotate_claim($1, $2, $3, null)", [keyHash, lastToken, lastCode],
+        )
+      ).rows[0]!;
+      expect(r.rotations).toBe(n);
+    }
+    await expect(
+      db.query("select * from public.rout_agent_sandbox_rotate_claim($1, $2, $3, null)", [keyHash, h(), h()]),
+    ).rejects.toThrow(/sandbox_rotation_limit/);
+    const capped = (await db.query<{ token_hash: string; code_hash: string; claim_rotations: number }>(
+      "select token_hash, code_hash, claim_rotations from public.agent_workspace_claims where workspace_id = $1", [ws.workspace_id],
+    )).rows[0]!;
+    expect(capped).toEqual({ token_hash: lastToken, code_hash: lastCode, claim_rotations: MAX_CLAIM_ROTATIONS });
 
     // After a human claims, rotation is refused and the workspace can go public.
     await db.query("update public.agent_workspace_claims set claimed_at = now() where workspace_id = $1", [ws.workspace_id]);

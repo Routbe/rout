@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyEgress, parseCidr, parseCidrList, parseIp } from "./egress-bucket";
+import { classifyEgress, parseCidr, parseCidrList, parseIp, verifiedEdgeIp } from "./egress-bucket";
 
 describe("egress buckets", () => {
   it("recognises provider IPv4 and IPv6 ranges, everything else stays strict", () => {
@@ -10,6 +10,14 @@ describe("egress buckets", () => {
     expect(classifyEgress("2001:db8:abce::1", cidrs)).toBe("unknown");
     expect(classifyEgress("not-an-ip", cidrs)).toBe("unknown");
     expect(classifyEgress("203.0.113.9", [])).toBe("unknown");
+  });
+  it("trusts only the edge-set x-real-ip, never caller-written forwarding headers", () => {
+    const spoofed = new Headers({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "203.0.113.9" });
+    expect(verifiedEdgeIp(spoofed)).toBe("unknown");
+    spoofed.set("x-real-ip", "198.51.100.7");
+    expect(verifiedEdgeIp(spoofed)).toBe("198.51.100.7");
+    expect(verifiedEdgeIp(new Headers({ "x-real-ip": "not-an-ip" }))).toBe("unknown");
+    expect(verifiedEdgeIp(new Headers())).toBe("unknown");
   });
   it("masks host bits and drops invalid entries instead of widening a bucket", () => {
     expect(parseCidr("203.0.113.77/24")?.base).toEqual(new Uint8Array([203, 0, 113, 0]));

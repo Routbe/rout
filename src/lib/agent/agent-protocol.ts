@@ -30,6 +30,8 @@ export const GLOBAL_UNCLAIMED_SANDBOX_CAP = 500;
 export const SANDBOX_VELOCITY_PER_HOUR = { unknown: 10, provider: 120 } as const;
 /** @deprecated Use UNCLAIMED_SANDBOX_QUOTA; kept for manifest readers of the old shape. */
 export const SANDBOXES_PER_NETWORK_PER_DAY = UNCLAIMED_SANDBOX_QUOTA.anonymous.unknown;
+/** Claim link + code rotations per sandbox lifetime (db/0314); repeatable for a lost response, never unbounded. */
+export const MAX_CLAIM_ROTATIONS = 5;
 export const WORKSPACES_PER_SANDBOX = 1;
 export const MAX_SANDBOX_APPS = 3;
 export const SANDBOX_DPOP_ALGS = ["ES256", "Ed25519"] as const;
@@ -43,6 +45,7 @@ export function sandboxLimits() {
     velocity_per_network_per_hour: SANDBOX_VELOCITY_PER_HOUR,
     sandboxes_per_network_per_day: SANDBOXES_PER_NETWORK_PER_DAY,
     workspaces_per_sandbox: WORKSPACES_PER_SANDBOX,
+    max_claim_rotations: MAX_CLAIM_ROTATIONS,
     apps_per_workspace: MAX_SANDBOX_APPS,
   };
 }

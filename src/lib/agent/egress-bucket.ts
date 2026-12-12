@@ -102,6 +102,22 @@ export function ipInCidr(ip: Uint8Array, cidr: Cidr): boolean {
   return (ip[fullBytes]! & mask) === (cidr.base[fullBytes]! & mask);
 }
 
+/**
+ * The only client address the agent lane trusts for egress classification,
+ * quota buckets, velocity and idempotency scope: `x-real-ip`, which both
+ * edges overwrite with the connection's source address (Vercel's edge sets
+ * it; the self-host Caddyfile does `header_up X-Real-IP {remote_host}` and
+ * strips CF-Connecting-IP). `cf-connecting-ip` and `x-forwarded-for` are
+ * deliberately ignored: no Cloudflare sits in front of either deployment,
+ * so a caller can write those headers itself and would otherwise mint a
+ * provider egress bucket (roomier quota) or a fresh network bucket per
+ * request. Missing or malformed falls closed to "unknown" (strict bucket).
+ */
+export function verifiedEdgeIp(headers: { get(name: string): string | null }): string {
+  const v = headers.get("x-real-ip")?.trim() ?? "";
+  return v && parseIp(v) ? v : "unknown";
+}
+
 /** "provider" only when the source IP falls in an operator-configured provider range. */
 export function classifyEgress(ip: string, providerCidrs: readonly Cidr[]): EgressBucket {
   const parsed = parseIp(ip);

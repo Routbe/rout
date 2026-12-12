@@ -15,6 +15,15 @@ export const Route = createFileRoute("/api_/agent/sandbox_/claim/rotate")({
         if (ctx instanceof Response) return ctx;
         const { agentError, agentOk } = await import("@/lib/agent/responses");
         if (!ctx.workspaceId) return agentError(404, "not_found", "This sandbox has no workspace yet, so there is no claim to rotate.");
+        // Per-sandbox velocity on top of the lifetime cap (db/0314): retries
+        // of a lost response stay possible, minting pairs does not scale.
+        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const velocity = await hitRateLimit("agent-sandbox-claim-rotate", ctx.sandboxId, { limit: 10, windowSec: 3600 }, { failClosed: true });
+        if (!velocity.ok) {
+          const res = agentError(429, "rate_limited", "Too many claim rotations for this sandbox. Retry later; the current claim link and code stay valid.");
+          res.headers.set("retry-after", String(velocity.retryAfter));
+          return res;
+        }
         try {
           const rotated = await rotateClaim(ctx);
           const { publicOrigin } = await import("@/lib/agent/agent-auth.server");
@@ -27,6 +36,7 @@ export const Route = createFileRoute("/api_/agent/sandbox_/claim/rotate")({
             slug: rotated.slug,
             expires_at: rotated.expiresAt,
             rotations: rotated.rotations,
+            max_rotations: (await import("@/lib/agent/agent-protocol")).MAX_CLAIM_ROTATIONS,
             claim_url: url,
             claim_code: rotated.claimCode,
             claim_qr_svg: `data:image/svg+xml;base64,${btoa(svg)}`,
@@ -39,6 +49,11 @@ export const Route = createFileRoute("/api_/agent/sandbox_/claim/rotate")({
           });
         } catch (error) {
           const m = (error as Error).message ?? "";
+          if (m.includes("sandbox_rotation_limit")) {
+            console.warn("[agent:sandbox] claim rotation cap reached", { sandbox_id: ctx.sandboxId, workspace_id: ctx.workspaceId });
+            const { MAX_CLAIM_ROTATIONS } = await import("@/lib/agent/agent-protocol");
+            return agentError(429, "rate_limited", `Claim rotation limit reached (${MAX_CLAIM_ROTATIONS} per sandbox). The current claim link and code stay valid until the sandbox expires.`);
+          }
           if (m.includes("sandbox_claimed")) return agentError(400, "invalid_request", "This workspace is already claimed or expired; its claim can no longer rotate.");
           if (m.includes("sandbox_invalid")) return agentError(404, "not_found", "This sandbox has no live unclaimed workspace.");
           console.error("[agent:sandbox] claim rotate failed");

@@ -35,10 +35,11 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
       },
       POST: async ({ request }) => {
         const { agentError, agentOk } = await import("@/lib/agent/responses");
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { verifiedEdgeIp } = await import("@/lib/agent/egress-bucket");
         const { egressBucketFor } = await import("@/lib/agent/agent-sandbox.server");
         const { SANDBOX_VELOCITY_PER_HOUR } = await import("@/lib/agent/agent-protocol");
-        const ip = clientIp(request);
+        const ip = verifiedEdgeIp(request.headers);
         const egressBucket = await egressBucketFor(ip);
         const velocity = await hitRateLimit("agent-sandbox-register", `${egressBucket}:${ip}`, {
           limit: SANDBOX_VELOCITY_PER_HOUR[egressBucket],

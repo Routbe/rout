@@ -308,6 +308,8 @@ export async function rotateClaim(ctx: SandboxContext) {
   }>;
   const row = rows[0];
   if (!row) throw new Error("sandbox_invalid");
+  // Audit trail without secrets: ids and the rotation count only.
+  console.info("[agent:sandbox] claim rotated", { sandbox_id: ctx.sandboxId, workspace_id: row.workspace_id, rotations: Number(row.rotations) });
   return { workspaceId: row.workspace_id, slug: row.slug, expiresAt: row.expires_at, rotations: Number(row.rotations), claimToken: token, claimCode: code };
 }
 

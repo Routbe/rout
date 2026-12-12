@@ -75,7 +75,7 @@ alter table public.agent_workspace_claims
 do $$ begin
   if not exists (select 1 from pg_catalog.pg_constraint where conname = 'agent_workspace_claims_rotations') then
     alter table public.agent_workspace_claims
-      add constraint agent_workspace_claims_rotations check (claim_rotations >= 0);
+      add constraint agent_workspace_claims_rotations check (claim_rotations between 0 and 5);
   end if;
 end $$;
 
@@ -237,6 +237,9 @@ revoke all on function public.rout_agent_idempotency_release(text, text) from pu
 grant execute on function public.rout_agent_idempotency_release(text, text) to rout_app;
 
 -- 4. Claim rotation: old link + code die with the new pair's birth.
+-- Bounded at 5 rotations per sandbox lifetime (MAX_CLAIM_ROTATIONS in
+-- agent-protocol.ts): repeatable enough to recover a lost response, never
+-- an unbounded mint. A refused rotation leaves the previous pair valid.
 -- p_draft is the re-wrapped sealed envelope, or null for a legacy plaintext
 -- draft (hashes still rotate; there is no wrap to replace).
 create or replace function public.rout_agent_sandbox_rotate_claim(
@@ -245,12 +248,18 @@ create or replace function public.rout_agent_sandbox_rotate_claim(
 returns table(workspace_id uuid, slug text, expires_at timestamptz, rotations integer)
 language plpgsql security definer set search_path = pg_catalog, pg_temp
 as $$
-declare v_s public.agent_sandboxes%rowtype; v_slug text; v_rotations integer;
+declare v_s public.agent_sandboxes%rowtype; v_slug text; v_rotations integer; v_current integer;
 begin
   select * into v_s from public.agent_sandboxes s
    where s.key_hash = p_key_hash and s.revoked_at is null and s.expires_at > pg_catalog.now()
    for update;
   if not found or v_s.workspace_id is null then raise exception 'sandbox_invalid'; end if;
+  select c.claim_rotations into v_current from public.agent_workspace_claims c
+   where c.workspace_id = v_s.workspace_id and c.claimed_at is null
+     and c.expires_at > pg_catalog.now()
+   for update;
+  if not found then raise exception 'sandbox_claimed'; end if;
+  if v_current >= 5 then raise exception 'sandbox_rotation_limit'; end if;
   update public.agent_workspace_claims c
      set token_hash = p_token_hash, code_hash = p_code_hash,
          claim_rotations = c.claim_rotations + 1

@@ -48,8 +48,8 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
     jkt = dpop.jkt;
   }
 
-  const { clientIp } = await import("@/lib/rate-limit-db.server");
-  const ip = clientIp(request);
+  const { verifiedEdgeIp } = await import("./egress-bucket");
+  const ip = verifiedEdgeIp(request.headers);
   const sandbox = await import("./agent-sandbox.server");
   const { publicOrigin } = await import("./agent-auth.server");
   const origin = publicOrigin(request);
