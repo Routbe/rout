@@ -29,6 +29,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
       # Env inventory guard: fails when code reads an env var that is not
       # classified in docs/env-inventory.json. No dependencies needed, so it
       # runs before install as a fail-fast step of this required check.
@@ -46,6 +48,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
       - run: bun install --frozen-lockfile
       - run: bun run test -- --maxWorkers=2
 
@@ -58,5 +62,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
       - run: bun install --frozen-lockfile
       - run: bun run build

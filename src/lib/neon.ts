@@ -11,6 +11,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { contextStatements, type DbContext } from "@/lib/db-context";
+import { databaseTlsOptions } from "@/lib/db-tls";
 import { GENERIC_TEMPORARY_ERROR } from "@/lib/security/safe-errors";
 
 /**
@@ -44,12 +45,35 @@ export function databaseTransport(): "direct" | "none" {
   return process.env["DATABASE_URL"]?.trim() ? "direct" : "none";
 }
 
-/** Transaction-scoped switch to the least-privilege role (no-op when already rout_app). */
-export const RUNTIME_ROLE_SWITCH = "set local role rout_app";
+/**
+ * Capability roles a batch may step down to (db/0309). rout_app is the
+ * tenant runtime; rout_auth owns Better Auth's neon_auth access and
+ * rout_system the system SECURITY DEFINER functions. All three are
+ * NOLOGIN; membership belongs to the session login only, never to
+ * rout_app, so injected SQL in a rout_app batch cannot step sideways.
+ */
+export type DbRole = "rout_app" | "rout_auth" | "rout_system";
 
-export const RUNTIME_ROLE_GUARD = `do $guard$
+/**
+ * Expand-phase switch (db/0309): only with ROUT_DB_ROLE_SPLIT=1 do auth
+ * and system batches step to their own role. Default off keeps every
+ * batch on rout_app, so this code is safe to deploy before the migration
+ * and before the session login holds the new memberships. Turn it on
+ * only after 0309 is applied; the guard below then fails closed if the
+ * role switch did not land.
+ */
+export function dbRoleSplitEnabled(): boolean {
+  return process.env["ROUT_DB_ROLE_SPLIT"] === "1";
+}
+
+/** Transaction-scoped switch to a least-privilege role (no-op when already there). */
+export const RUNTIME_ROLE_SWITCH = "set local role rout_app";
+export const roleSwitch = (role: DbRole): string => `set local role ${role}`;
+
+/** Fail-closed check that the batch really runs as `role`, unprivileged and owning nothing. */
+export const roleGuard = (role: DbRole): string => `do $guard$
 begin
-  if current_user <> 'rout_app' or exists (
+  if current_user <> '${role}' or exists (
     select 1 from pg_roles where rolname = current_user and (rolbypassrls or rolsuper)
   ) or exists (
     select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -60,12 +84,21 @@ begin
   end if;
 end $guard$`;
 
+export const RUNTIME_ROLE_GUARD = roleGuard("rout_app");
+
 /** Dates and timestamps stay strings, as the app has always received them. */
 const TEXT_TYPES = [1082, 1083, 1114, 1184, 1266];
-let pool: { url: string; client: postgres.Sql } | null = null;
+let pool: { key: string; client: postgres.Sql } | null = null;
 export const jsonText = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
 function client(connectionString: string): postgres.Sql {
-  if (pool?.url === connectionString) return pool.client;
+  // Resolve TLS first, even on a pool hit: an invalid or partial
+  // DATABASE_TLS_* configuration must fail closed, never reuse a client
+  // that was opened under a weaker policy. Unset names keep ssl "require"
+  // (current Neon behaviour); a configured internal CA means verify-full
+  // with no downgrade path. See src/lib/db-tls.ts.
+  const ssl = databaseTlsOptions(process.env, connectionString);
+  const key = `${connectionString}\0${JSON.stringify(ssl)}`;
+  if (pool?.key === key) return pool.client;
   void pool?.client.end({ timeout: 5 });
   const types: Record<string, unknown> = Object.fromEntries(TEXT_TYPES.map((oid) => [`t${oid}`, {
     to: oid, from: [oid], serialize: (v: unknown) => String(v), parse: (v: string) => v,
@@ -75,7 +108,7 @@ function client(connectionString: string): postgres.Sql {
   // second time into a JSON string. Same result as an untyped (unknown) parameter.
   types.json = { to: 3802, from: [114, 3802], serialize: jsonText, parse: (v: string) => JSON.parse(v) };
   const created = postgres(connectionString, {
-    ssl: "require", // TLS is mandatory whatever the URL says
+    ssl, // TLS is mandatory whatever the URL says; verify-full once a CA is configured
     max: Number(process.env["DATABASE_POOL_MAX"] ?? 10),
     idle_timeout: 30,
     connect_timeout: 15,
@@ -83,7 +116,7 @@ function client(connectionString: string): postgres.Sql {
     onnotice: () => {},
     types: types as never,
   });
-  pool = { url: connectionString, client: created };
+  pool = { key, client: created };
   return created;
 }
 
@@ -99,10 +132,25 @@ function normaliseParams(params: unknown[]): unknown[] {
   });
 }
 
-export async function runQuery(query: string, params: unknown[] = []): Promise<GatewayResult> {
-  const [result] = await runBatch([{ query, params }]);
+export async function runQuery(
+  query: string,
+  params: unknown[] = [],
+  opts: { role?: DbRole } = {},
+): Promise<GatewayResult> {
+  const [result] = await runBatch([{ query, params }], opts);
   if (!result) throw new Error("Neon returned no statement result");
   return result;
+}
+
+/**
+ * One statement against a system SECURITY DEFINER function (signing keys,
+ * mastodon registrations). Runs as rout_system when the role split is on
+ * (db/0309), as rout_app until then; the contract migration revokes the
+ * rout_app grant once production reports the split active.
+ */
+export async function runSystemQuery(query: string, params: unknown[] = []): Promise<Row[]> {
+  const r = await runQuery(query, params, dbRoleSplitEnabled() ? { role: "rout_system" } : {});
+  return r.rows;
 }
 
 /**
@@ -135,25 +183,30 @@ export function bindParam(db: Pick<postgres.Sql, "typed">, value: unknown): unkn
  */
 export async function runBatch(
   input: Statement[],
-  opts: { withContext?: boolean; isolation?: "Serializable" } = {},
+  opts: { withContext?: boolean; isolation?: "Serializable"; role?: DbRole } = {},
 ): Promise<GatewayResult[]> {
+  const role = opts.role ?? "rout_app";
   for (const statement of input) {
     if (TRANSACTION_CONTROL.test(statement.query)) throw new Error("interactive_transactions_unsupported: use one atomic PostgreSQL batch");
   }
   const prefix = [
     // The linked login may be the database owner; every batch steps down to
-    // rout_app so RLS applies. The guard below still fails closed otherwise.
-    { query: RUNTIME_ROLE_SWITCH, params: [] },
+    // its capability role so RLS applies. The guard below still fails
+    // closed otherwise.
+    { query: roleSwitch(role), params: [] },
     ...(opts.withContext === false ? [] : activeContext()),
-    { query: RUNTIME_ROLE_GUARD, params: [] },
+    { query: roleGuard(role), params: [] },
   ];
   const queries = [...prefix, ...input].map(s => ({ query: s.query, params: normaliseParams(s.params) }));
   const connectionString = process.env["DATABASE_URL"]?.trim();
   if (!connectionString) throw new Error("DATABASE_URL ontbreekt: geen runtime databaseverbinding ingesteld.");
+  // Client creation stays outside the catch below so a database_tls_*
+  // configuration error surfaces as itself instead of a generic temporary
+  // failure that callers might retry against a weaker policy.
+  const db = client(connectionString);
   let json: { results: GatewayResult[] };
   try {
     // The atomic role/context/guard prefix runs first; an owner URL never queries as the owner.
-    const db = client(connectionString);
     const pipelined = async (conn: postgres.Sql | postgres.TransactionSql) => {
       // simple: false keeps every statement on the extended protocol: a simple-protocol
       // query would end the implicit transaction in the middle of the batch.
@@ -282,7 +335,9 @@ export class GatewayPool {
     if (TRANSACTION_CONTROL.test(q)) {
       throw new Error("interactive_transactions_unsupported: use a reviewed PostgreSQL function or atomic batch");
     }
-    const r = await runQuery(q, p);
+    // Better Auth touches neon_auth only; with the role split on (db/0309)
+    // it runs as rout_auth, which has no public-schema access at all.
+    const r = await runQuery(q, p, dbRoleSplitEnabled() ? { role: "rout_auth" } : {});
     return { ...r, fields: [] };
   }
   async connect(): Promise<never> {

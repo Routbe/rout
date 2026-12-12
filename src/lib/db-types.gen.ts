@@ -114,6 +114,7 @@ export interface NeonAuthSessionRow {
   "userId": string;
   "impersonatedBy": string | null;
   "activeOrganizationId": string | null;
+  "absolute_expires_at": string | Date | null;
 }
 
 export interface NeonAuthTwoFactorRow {
@@ -813,6 +814,7 @@ export interface PublicCustomDomainsRow {
   "updated_at": string | Date;
   "root_redirect_type": PublicRootRedirectKind;
   "root_redirect_url": string | null;
+  "failing_since": string | Date | null;
 }
 
 export interface PublicDiditMonthlyUsageRow {
@@ -2000,6 +2002,8 @@ export interface PublicSecurityAuditCheckpointsRow {
   "row_count": string;
   "signature": string;
   "created_at": string | Date;
+  "signature_alg": string;
+  "public_key": string | null;
 }
 
 export interface PublicSecurityAuditLogsRow {
@@ -2013,6 +2017,7 @@ export interface PublicSecurityAuditLogsRow {
   "prev_hash": string;
   "current_hash": string;
   "created_at": string | Date;
+  "hash_version": number;
 }
 
 export interface PublicSecurityCodesRow {

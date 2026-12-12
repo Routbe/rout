@@ -5,6 +5,7 @@
  * resolver instead of node:dns (which is not available there).
  */
 import { sql } from "@/lib/neon";
+import { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
 
 type Row = Record<string, unknown>;
 
@@ -16,7 +17,7 @@ interface DohAnswer {
   data: string;
 }
 
-export type DnsAnswer = { records: string[]; dnssec: boolean };
+export type DnsAnswer = { records: string[]; dnssec: boolean; status: number };
 
 /**
  * DNS-over-HTTPS lookup with DNSSEC: `dnssec` is the resolver's AD (authenticated data) bit, set only
@@ -29,7 +30,7 @@ export async function queryWithDnssec(name: string, type: "TXT" | "CNAME" | "A")
   });
   if (!res.ok) throw new Error(`DNS lookup failed (${res.status})`);
   const body = (await res.json()) as { AD?: boolean; Status?: number; Answer?: DohAnswer[] };
-  return { records: dohRecords(body), dnssec: body.AD === true && body.Status === 0 };
+  return { records: dohRecords(body), dnssec: body.AD === true && body.Status === 0, status: body.Status ?? 0 };
 }
 
 /** Records of a DoH JSON answer, quotes stripped. */
@@ -60,12 +61,30 @@ export async function checkDomainDns(
   token: string,
   cnameTarget: string,
   aTarget: string,
+  opts: { strict?: boolean } = {},
 ): Promise<DnsCheck> {
-  const [txtAnswer, cname, a] = await Promise.all([
-    queryWithDnssec(`_rout.${domain}`, "TXT").catch(() => ({ records: [] as string[], dnssec: false })),
-    query(domain, "CNAME").catch(() => [] as string[]),
-    query(domain, "A").catch(() => [] as string[]),
+  // Strict mode (cron re-verification, M5): a resolver failure throws, so
+  // the caller can skip the row instead of mistaking an outage for a
+  // missing record. NXDOMAIN (Status 3) is an authoritative "gone" and
+  // counts as a failed check; SERVFAIL etc. throw.
+  const guard = async <T extends DnsAnswer>(p: Promise<T>): Promise<T> => {
+    const answer = await p;
+    if (opts.strict && answer.status !== 0 && answer.status !== 3) {
+      throw new Error(`DNS resolver status ${answer.status}`);
+    }
+    return answer;
+  };
+  const soft = <T,>(fallback: T) => (err: unknown): T => {
+    if (opts.strict) throw err;
+    return fallback;
+  };
+  const [txtAnswer, cnameAnswer, aAnswer] = await Promise.all([
+    guard(queryWithDnssec(`_rout.${domain}`, "TXT")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
+    guard(queryWithDnssec(domain, "CNAME")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
+    guard(queryWithDnssec(domain, "A")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
   ]);
+  const cname = cnameAnswer.records;
+  const a = aAnswer.records;
 
   const txt = txtAnswer.records;
   const txtMatch = txt.some((v) => v === token || v === `rout-verify=${token}`);
@@ -210,4 +229,62 @@ export async function rootRedirectForHost(host: string) {
 export async function setRootRedirectFor(userId: string, id: string, type: string, url: string | null) {
   await sql`update public.custom_domains set root_redirect_type = ${type}::public.root_redirect_kind,
     root_redirect_url = ${url}, updated_at = now() where id = ${id} and user_id = ${userId}`;
+}
+
+/**
+ * Cron re-verification of verified custom domains (M5), oldest-checked
+ * first. Fail-closed: a domain that no longer proves ownership moves to
+ * `grace` at once (nothing resolves or gets a certificate for `grace`),
+ * recovers automatically if the records return within 7 days, and falls
+ * back to `pending` after that. Resolver outages skip the row untouched
+ * (last_checked_at stays old, so it is retried first next run) — an outage
+ * never counts as proof, and never as failure either.
+ */
+export async function reverifyCustomDomains(limit = 50) {
+  const { nextCustomDomainStatus } = await import("./custom-domain-reverify");
+  const rows = (await sql`
+    select id, domain, verification_token, status, failing_since
+      from public.custom_domains
+     where status in ('verified', 'grace')
+     order by last_checked_at nulls first
+     limit ${limit}`) as Row[];
+  let deactivated = 0;
+  let grace = 0;
+  let skipped = 0;
+  for (const r of rows) {
+    let check: DnsCheck;
+    try {
+      check = await checkDomainDns(
+        String(r["domain"]),
+        String(r["verification_token"]),
+        DOMAIN_CNAME_TARGET,
+        DOMAIN_A_TARGET,
+        { strict: true },
+      );
+    } catch {
+      skipped++;
+      continue;
+    }
+    const ok = check.txtFound && check.cnameFound;
+    const since = r["failing_since"] ? new Date(String(r["failing_since"])).getTime() : null;
+    const next = nextCustomDomainStatus(
+      r["status"] as "verified" | "grace",
+      ok ? "ok" : "failed",
+      since,
+      Date.now(),
+    );
+    if (next.status === "pending") deactivated++;
+    if (next.status === "grace") grace++;
+    const deactivatedNow = next.status === "pending";
+    await sql`
+      update public.custom_domains
+         set status = ${next.status},
+             failing_since = ${next.failingSince ? new Date(next.failingSince).toISOString() : null},
+             verified_at = case when ${deactivatedNow} then null else verified_at end,
+             is_default = case when ${deactivatedNow} then false else is_default end,
+             last_checked_at = now(),
+             updated_at = now()
+       where id = ${String(r["id"])}`;
+  }
+  return { checked: rows.length - skipped, grace, deactivated, skipped };
 }

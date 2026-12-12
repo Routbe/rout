@@ -27,6 +27,9 @@
 
 - Both database transports, Better Auth sessions, and ALTCHA replay checks use the same atomic adapter. Every batch switches to `rout_app`, sets transaction-local caller context, and verifies the role is neither owner, superuser, nor RLS-bypassing. The database must contain the reviewed schema and grant the runtime login permission to use `rout_app`; code never invents missing credentials or bypasses this guard.
 - `MIGRATION_URL` — Owner-level Neon URL for the admin scripts in `scripts/` (migrations, schema snapshot, history and definer checks, RLS audit). Never a runtime credential; never set it on the app server.
+- `DATABASE_TLS_CA_PEM` — Optional PEM bundle of our own internal CA. While unset (with the three names below), every database client (web runtime, Omni worker, admin scripts) keeps today's `ssl: "require"` behaviour and the Neon runtime is unchanged. Once set, those connections become verify-full against this CA: the server certificate must chain to it and match the `DATABASE_URL` host, with no fallback. A partial, invalid or expired setting, or an `sslmode` in `DATABASE_URL` other than `verify-full`, refuses the connection before any socket opens. Not a secret, but integrity-critical: deliver it with the runtime secrets (SOPS/tmpfs), never commit it. Single-line env files use literal `\n` escapes.
+- `DATABASE_TLS_CERT_PEM` / `DATABASE_TLS_KEY_PEM` — Optional mTLS client certificate and its unencrypted private key; set both or neither, and only together with `DATABASE_TLS_CA_PEM`. The key is a secret. PostgreSQL must enforce it with `clientcert=verify-full` in `pg_hba.conf`, otherwise it is merely offered.
+- `DATABASE_TLS_SERVERNAME` — Optional exact DNS name to verify the server certificate against when it differs from the `DATABASE_URL` host (internal alias or PgBouncer name). No wildcard, port or IP address.
 
 ## Release verification
 
@@ -55,6 +58,7 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `BOOKING_HMAC_KEY` — Server-only random secret; hashes external calendar event ids (booking engine).
 - `ADMIN_BOOTSTRAP_TOKEN` — Server-only random secret.
 - `CRON_SECRET` — Required for Vercel's scheduled cleanup; Vercel sends a bearer header. Avoid query-string secrets.
+- `ROUT_DB_ROLE_SPLIT` — Optional, not a secret. Set to `1` only after migration `db/0309` is applied and the `DATABASE_URL` session login is a member of `rout_auth`/`rout_system` (on Neon 0309 grants that to `neondb_owner`). Better Auth batches then run as `rout_auth` and signing-key/mastodon system calls as `rout_system` instead of `rout_app`. Leave unset before 0309; the batch guard fails closed if the role switch cannot land.
 - `TELEGRAM_BOT_TOKEN` — Server-only BotFather token for the phone-verification bot (`/api/public/telegram/webhook`).
 
 ## Sign-in providers (optional; tile shows a notice when missing)
@@ -214,7 +218,9 @@ Public site base URL (e.g. https://rout.be) used for stamp claim links created o
 ## YouTube vault
 Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add redirect URI `https://rout.be/api/public/youtube/callback` in Google Cloud and enable YouTube Data API v3.
 
-- `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`).
+- `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also salts audit IP/UA hashes.
+- `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — preferred over the HMAC secret: Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints asymmetrically (M2). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
+- `ROUT_AUDIT_ANCHOR_URL` / `ROUT_AUDIT_ANCHOR_TOKEN` — optional external append-only anchor: the signed daily checkpoint is POSTed here (https, Bearer token when set) and the checkpoint run fails if anchoring fails. Point this at storage outside the production database (e.g. object storage with Object Lock).
 
 - `STEAM_WEB_API_KEY` — optional; Steam live card. Without it the card stays hidden.
 
@@ -263,16 +269,15 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `BLUESKY_ALLOWED_AUTH_SERVERS` — Optional comma-separated extra https origins for Bluesky sign-in.
 
 ## Mail transport (added 2026-11-15)
-- `MAIL_PROVIDER` — `smtp` (default) or `brevo`.
+- `MAIL_PROVIDER` — `smtp` (default, Infomaniak) or `brevo` (temporary fallback, strictly `@send.rout.be`). `postmark` was removed and fails closed.
 - `SMTP_HOST` (default `mail.infomaniak.com`), `SMTP_PORT` (default 465), `SMTP_USER_AUTH` / `SMTP_PASS_AUTH` (auth mailbox), `SMTP_USER_SYSTEM` / `SMTP_PASS_SYSTEM` (system mailbox).
-- `FALLBACK_MAIL_API_KEY`, `FALLBACK_MAIL_API_URL` — Optional Postmark-compatible fallback (default endpoint api.postmarkapp.com).
 - `ERROR_REPORT_EMAIL` — Recipient of automatic error reports; falls back to `ADMIN_EMAIL`, then the contact address.
 
 ## Ghost Mode rewrite (sovereign AI, added 2026-11-15)
 - `SOVEREIGN_AI_API_KEY` with either `INFOMANIAK_AI_PRODUCT_ID` (Infomaniak AI Tools) or `SOVEREIGN_AI_BASE_URL` (any OpenAI-compatible https endpoint); optional `SOVEREIGN_AI_MODEL`, `SOVEREIGN_AI_FALLBACK_MODEL`. Not configured → the rewrite is unavailable; text is never logged.
 
 ## Omni media worker (worker/, separate host)
-- `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app.
+- `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app. The worker additionally reads the shared `DATABASE_TLS_CA_PEM`, `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM` and `DATABASE_TLS_SERVERNAME` names above from its own environment, under the same gate.
 
 Storage names are exactly those in "File storage (Scaleway)" above (`SCALEWAY_DEFAULT_BUCKET`, `SCALEWAY_CLIENT_BUCKET`, `SCALEWAY_INTERNAL_BUCKET`); a variable named `SCALEWAY_BUCKET` is not read by any code. Without client-bucket credentials `/@handle/prekey-bundle.json` answers 503 `storage_unavailable` (no-store); a configured bucket without a published document answers 404 `not_available`.
 

@@ -100,7 +100,7 @@ describe("H3 reserved system mail names", () => {
     expect(sql).toContain("on conflict do nothing");
   });
 
-  it("reserves the mail reporting names and migration 0308 seeds them", () => {
+  it("reserves the mail reporting names and migration 0310 seeds them", () => {
     // Full mail-system set: the five names added here plus the seven that
     // db/0305 already seeded (auth/system/bounce/bounces/smtp/mx/mail).
     for (const name of [
@@ -110,7 +110,7 @@ describe("H3 reserved system mail names", () => {
       expect(isReservedSlug(name), name).toBe(true);
       expect(isReservedSlug(`@${name.toUpperCase()}`), name).toBe(true);
     }
-    const sql = readFileSync("db/0308_reserve_mail_reporting_handles.sql", "utf8");
+    const sql = readFileSync("db/0310_reserve_mail_reporting_handles.sql", "utf8");
     for (const name of ["dmarc", "tlsrpt", "tls-rpt", "mta-sts", "bimi"]) {
       expect(sql).toContain(`'${name}'`);
     }

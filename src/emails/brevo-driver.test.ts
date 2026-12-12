@@ -36,6 +36,21 @@ describe("brevo driver", () => {
     expect(h["X-Mailin-Track-Clicks"]).toBe("0");
     expect(h["Message-ID"]).toBe("<abc@rout.be>");
   });
+  it("rewrites @rout.be senders to @send.rout.be (Brevo DKIM) and keeps name and Reply-To", () => {
+    const p = buildBrevoPayload(base);
+    expect(p["sender"]).toEqual({ name: "ROUT", email: "auth@send.rout.be" });
+    expect(p["replyTo"]).toEqual({ email: "hallo@rout.be" });
+    const sys = buildBrevoPayload({ ...base, from: { name: "ROUT System", email: "system@rout.be" } });
+    expect(sys["sender"]).toEqual({ name: "ROUT System", email: "system@send.rout.be" });
+  });
+  it("allows an explicit @send.rout.be sender unchanged", () => {
+    const p = buildBrevoPayload({ ...base, from: { name: "ROUT", email: "auth@send.rout.be" } });
+    expect(p["sender"]).toEqual({ name: "ROUT", email: "auth@send.rout.be" });
+  });
+  it("blocks unproven sender domains fail-closed", () => {
+    expect(() => buildBrevoPayload({ ...base, from: { name: "X", email: "auth@example.com" } })).toThrow(/DMARC/);
+    expect(() => buildBrevoPayload({ ...base, from: { name: "X", email: "auth@rout.be.evil.com" } })).toThrow(/DMARC/);
+  });
   it("keeps raw links in html", () => {
     expect(buildBrevoPayload(base)["htmlContent"]).toContain('href="https://rout.be/x"');
   });

@@ -5,8 +5,8 @@ import { requireAuth } from "@/lib/auth/middleware";
 type DomainRow = { [key: string]: string | number | boolean | null };
 
 /** Where a customer's domain must point for links to resolve. */
-export const DOMAIN_CNAME_TARGET = "links.rout.app";
-export const DOMAIN_A_TARGET = "185.158.133.1";
+export { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
+import { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
 
 const domainSchema = z
   .string()

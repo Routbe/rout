@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, expect, it, vi } from "vitest";
-import { GatewayPool, bindParam, jsonText, runBatch, withDbContext } from "@/lib/neon";
+import { GatewayPool, bindParam, dbRoleSplitEnabled, jsonText, roleGuard, roleSwitch, runBatch, runSystemQuery, withDbContext } from "@/lib/neon";
 import { contextStatements } from "@/lib/db-context";
 const { postgresMock } = vi.hoisted(() => ({ postgresMock: vi.fn() }));
 vi.mock("postgres", () => ({ default: postgresMock }));
@@ -69,3 +69,30 @@ it("PostgreSQL rolls back a late failure and clears transaction-local current_us
     expect((await db.query<{uid:string|null}>("select nullif(current_setting('rout.current_user_id',true),'') as uid")).rows[0]?.uid).toBeNull();
   } finally { await db.close(); }
 }, 30000);
+it("role split is opt-in: auth and system batches step to their own role only with ROUT_DB_ROLE_SPLIT=1", async () => {
+  vi.stubEnv("DATABASE_URL", "postgresql://owner:secret@example.test/db");
+  const unsafe = vi.fn(async (_query: string) => Object.assign([{ ok: true }], { count: 1, command: "SELECT" }));
+  const batch = vi.fn(async (parts: Promise<unknown>[]) => Promise.all(parts));
+  const typed = (value: unknown, oid: number) => ({ value, oid });
+  postgresMock.mockReturnValue({ begin: vi.fn(), unsafe, batch, typed, end: vi.fn() });
+
+  expect(dbRoleSplitEnabled()).toBe(false);
+  await new GatewayPool().query("select 1 from neon_auth.session limit 1");
+  expect(unsafe.mock.calls.at(-3)?.[0]).toBe("set local role rout_app");
+
+  vi.stubEnv("ROUT_DB_ROLE_SPLIT", "1");
+  expect(dbRoleSplitEnabled()).toBe(true);
+  await new GatewayPool().query("select 1 from neon_auth.session limit 1");
+  expect(unsafe.mock.calls.at(-3)?.[0]).toBe("set local role rout_auth");
+  expect(unsafe.mock.calls.at(-2)?.[0]).toContain("current_user <> 'rout_auth'");
+
+  await runSystemQuery("select * from public.rout_oauth_signing_keys_list()");
+  expect(unsafe.mock.calls.at(-3)?.[0]).toBe("set local role rout_system");
+  expect(unsafe.mock.calls.at(-2)?.[0]).toContain("current_user <> 'rout_system'");
+
+  // The default tenant batch never leaves rout_app, split or not.
+  await runBatch([{ query: "select true as ok", params: [] }]);
+  expect(unsafe.mock.calls.at(-3)?.[0]).toBe("set local role rout_app");
+  expect(roleSwitch("rout_auth")).toBe("set local role rout_auth");
+  expect(roleGuard("rout_system")).toContain("runtime_role_unsafe");
+});

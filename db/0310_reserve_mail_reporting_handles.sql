@@ -1,4 +1,4 @@
--- 0308: reserve mail reporting names in handle_registry.
+-- 0310: reserve mail reporting names in handle_registry.
 --
 -- Follow-up on 0305 (security audit H3): the mail authentication reporting
 -- names were still claimable. A claimed handle automatically becomes
@@ -19,9 +19,10 @@
 -- namespace) and new claims are refused by the code-side reserved list;
 -- resolving such a legacy claim is a manual operator decision.
 --
--- Numbering: 0306 and 0307 are already claimed by open PRs (#27/#29 and
--- #26), and migration prefixes from 0111 on must be unique
--- (scripts/migration-plan.ts), so this migration takes 0308.
+-- Numbering: 0306-0309 are taken by the session-cap, custom-domain,
+-- audit-chain and db-roles migrations merged before this one, and
+-- migration prefixes from 0111 on must be unique
+-- (scripts/migration-plan.ts), so this migration takes 0310.
 
 insert into public.handle_registry (namespace, handle_normalized, status, user_id, profile_id)
 select 'system_reserved', h, 'RESERVED_HOLD', null, pg_catalog.gen_random_uuid()
