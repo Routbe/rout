@@ -104,3 +104,39 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | `public.rout_profile_field_key_register` | bootstrap-bound | alleen als ring leeg is, conflict=noop, audit; verse deploy bootstrap |
 | `public.rout_webhook_delivery_enqueue` | guard-self | eigenaar/systeem/admin |
 | `public.rout_webhook_delivery_result` | guard-owner-join | endpoint-eigenaar/systeem/admin (delivery-cron context-loos) |
+
+## 0318 — publiek/systeem overig (klasse K)
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.log_qr_scan` | public-bound | cap 60 scans/minuut per QR, velden afgekapt |
+| `public.rout_contact_submission_finish` | public-bound | alleen pending inzending <1u, status-allowlist; geen eigenaarskolom |
+| `public.rout_didit_usage_bump` | guard-sys | systeem/admin; callers context-loos gemaakt (provider-callback) |
+| `public.rout_didit_usage_release` | guard-sys | systeem/admin; callers context-loos gemaakt |
+| `public.rout_lead_capture_insert` | public-bound | alleen profiel met zichtbaar contactformulier, lengte-caps |
+| `public.rout_onboarding_draft_drop` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin |
+| `public.rout_onboarding_draft_put` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin |
+| `public.rout_poll_vote` | public-bound | voter_key-hash, uniek per poll+voter, optie-range |
+| `public.rout_protocol_dpop_spend` | public-bound | jkt+jti uit DPoP-proof, single-use ledger, TTL-cap 5 min |
+| `public.rout_purge_expired_ephemeral_vaults` | guard-sys | cron/systeem of admin |
+| `public.rout_rate_limit_check_and_increment` | public-bound | bucket-naam uit app, venster-range; telt alleen op |
+| `public.rout_security_event_write` | guard-self | zelf/systeem/admin; p_user null alleen systeem/admin |
+| `public.rout_subscriber_sync_result` | guard-owner | eigenaar/systeem/admin (sync context-loos) |
+| `public.rout_weather_cache_lease` | guard-sys | systeem/admin; caller context-loos gemaakt |
+| `public.rout_weather_cache_store` | guard-sys | systeem/admin; caller context-loos gemaakt |
+| `public.rout_webhook_event_claim` | guard-sys | Stripe-webhook/systeem of admin |
+| `public.rout_webhook_event_finish` | guard-sys | Stripe-webhook/systeem of admin |
+| `public.rout_webhook_event_record` | guard-sys | systeem/admin; callers context-loos gemaakt |
+| `public.submit_public_feedback` | public-bound | alleen publiek formulier, rating/comment-validatie in body |
+| `vault_enclave.register_server_key` | bootstrap-bound | caller verplicht, alleen als geen actieve key, conflict=noop, audit |
+
+## Stand na 0318
+
+Alle 86 schrijvende definers uit H/I/J/K zijn nu geclassificeerd:
+40 nieuw bewaakt (0315–0318), 31 al caller/token-gebonden,
+13 publiek-begrensd, 2 bootstrap-once. Resterend uit de inventaris:
+klasse G (122 read-only zonder caller-check) — alleen aanpakken waar een
+read meer lekt dan publiek bedoeld is; klasse C (19 bewust rout_app-entry)
+eerst bedraden of eigen check verifiëren. Bekende restrisico's:
+context-loze `rout_app`-compromittering (rol-splitsing), en
+`signin_guard_record` als browser-RPC (record-pad server-side verplaatsen).

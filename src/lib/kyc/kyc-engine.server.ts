@@ -120,7 +120,7 @@ export async function attestDidit(input: {
    */
   afterAttest?: () => Promise<void>;
 }): Promise<AttestResult> {
-  const { sql } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/lib/neon");
   const id = await import("@/lib/identity/identity.server");
   const { DIDIT_MONTHLY_LIMIT } = await import("@/lib/identity/identity-rules");
   const { hasSchemaFeature } = await import("@/lib/schema-features.server");
@@ -141,12 +141,12 @@ export async function attestDidit(input: {
     return "already_verified";
   }
 
-  const [bumped] = (await sql`select public.rout_didit_usage_bump(${DIDIT_MONTHLY_LIMIT}::int) as ok`) as { ok: boolean }[];
+  const [bumped] = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_bump(${DIDIT_MONTHLY_LIMIT}::int) as ok`)) as { ok: boolean }[]; // system counter, db/0318
   if (bumped?.ok !== true) {
     await id.consumeSession(input.state, "didit");
     return "limit_reached";
   }
-  const release = () => sql`select public.rout_didit_usage_release()`.catch(() => undefined);
+  const release = () => withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_release()`).catch(() => undefined);
 
   try {
     if (await hasSchemaFeature("0288")) {
