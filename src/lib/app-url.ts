@@ -26,8 +26,6 @@ const APPROVED_HOSTS: readonly string[] = [
   "www.rout.be",
   "app.dlp.li",
   "maximilien.brussels",
-  // Lovable preview hosts: development builds only, never production.
-  ...((typeof process !== "undefined" && process.env?.["NODE_ENV"] === "development") ? ["lovable.app", "lovableproject.com"] : []),
 ];
 
 const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "0.0.0.0"];

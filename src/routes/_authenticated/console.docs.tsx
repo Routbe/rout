@@ -37,7 +37,7 @@ const SCOPE_TEXT: Record<PromptScope, string> = {
 };
 
 function ConsoleDocsPage() {
-  const [tool, setTool] = useState<PromptTool>("lovable");
+  const [tool, setTool] = useState<PromptTool>("cursor");
   const [scopes, setScopes] = useState<PromptScope[]>(["sybil_proof"]);
   const [ageMin, setAgeMin] = useState(18);
   const [clientId, setClientId] = useState("");

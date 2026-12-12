@@ -2,7 +2,7 @@
 export const TRUSTED_ORIGINS = ["https://rout.be", "https://rout.dlp.li"] as const;
 
 function isDevOrigin(o: string): boolean {
-  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) || /^https:\/\/[a-z0-9-]+\.lovable\.app$/.test(o);
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 }
 
 /** Returns a same-site relative path or an absolute URL on a trusted origin; otherwise "/". */
