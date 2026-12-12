@@ -41,7 +41,6 @@ export async function isTrustedKycPartner(clientId: string): Promise<boolean> {
 export type Scope = (typeof SUPPORTED_SCOPES)[number];
 
 const CODE_TTL_MS = 60 * 1000;
-const ID_TOKEN_TTL_S = 60 * 60;
 
 export type OAuthClient = {
   id: string;
@@ -83,8 +82,8 @@ export type OAuthClient = {
 
 export type PublishingStatus = "testing" | "production";
 export const MAX_TEST_USERS = 10;
-export const TOKEN_TTL_MIN = 300;
-export const TOKEN_TTL_MAX = 86400;
+export { TOKEN_TTL_MIN, TOKEN_TTL_MAX, TOKEN_TTL_DEFAULT } from "./token-ttl";
+import { TOKEN_TTL_MIN, TOKEN_TTL_MAX, TOKEN_TTL_DEFAULT, clampTokenTtl, idTokenTtl } from "./token-ttl";
 
 export class OAuthError extends Error {
   readonly code: string;
@@ -151,7 +150,7 @@ function toClient(row: Row): OAuthClient {
     legalOwner: (row["legal_owner"] as string | null) ?? null,
     dpoEmail: (row["dpo_email"] as string | null) ?? null,
     requirePkce: row["require_pkce"] === undefined ? true : Boolean(row["require_pkce"]),
-    accessTokenTtl: Number(row["access_token_ttl"] ?? ID_TOKEN_TTL_S) || ID_TOKEN_TTL_S,
+    accessTokenTtl: clampTokenTtl(Number(row["access_token_ttl"] ?? TOKEN_TTL_DEFAULT)),
     allowedIps: (row["allowed_ips"] as string[] | null) ?? [],
     accountDiscoveryEnabled: Boolean(row["account_discovery_enabled"]),
     subjectType: row["subject_type"] === "pairwise" ? "pairwise" : "public",
@@ -676,7 +675,7 @@ async function issueTokensForCode(
   const scopes = applyMinorFirewall((row["scopes"] as string[] | null) ?? [], (await readIdentityOsInput(userId, null)).ageVector);
   // Agent grants are ephemeral: at most one hour, whatever the client asks for.
   const { agentTokenTtl } = await import("@/lib/agent/agent-scopes");
-  const ttl = agentTokenTtl(Math.min(Math.max(client.accessTokenTtl, TOKEN_TTL_MIN), TOKEN_TTL_MAX), scopes);
+  const ttl = agentTokenTtl(clampTokenTtl(client.accessTokenTtl), scopes);
   const claims = await identityClaims(userId, scopes, { handleSync: client.handleSyncEnabled, clientId: client.clientId });
   // Blind Hash Matching: the one identity the member confirmed, id_token only
   // (never in userinfo, introspection or refresh), and only with the scope.
@@ -713,7 +712,7 @@ async function issueTokensForCode(
     ...(scoped.previousSub ? { previous_sub: scoped.previousSub } : {}),
     aud: input.clientId,
     iat: now,
-    exp: now + ttl,
+    exp: now + idTokenTtl(ttl),
     token_use: "id",
     ...(row["auth_time"] ? { auth_time: Math.floor(new Date(String(row["auth_time"])).getTime() / 1000) } : {}),
     ...(row["nonce"] ? { nonce: String(row["nonce"]) } : {}),

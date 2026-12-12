@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db/0306 on an offline replay of db/: deny-by-default default privileges,
+ * db/0309 on an offline replay of db/: deny-by-default default privileges,
  * rout_auth/rout_system capability roles, EXECUTE-revoke for the unwired
  * system definers, and caller-checks on wallet/entitlement/gift/audit.
  * Neon is not touched.
@@ -17,7 +17,7 @@ beforeAll(async () => {
   db = await replayDb();
   await db.exec(`
     insert into public.users (id, email) values
-      ('${SELF}', 'self-0306@example.test'), ('${OTHER}', 'other-0306@example.test')
+      ('${SELF}', 'self-0309@example.test'), ('${OTHER}', 'other-0309@example.test')
     on conflict (id) do nothing;
   `);
 }, 300_000);
@@ -37,29 +37,29 @@ async function asApp<T>(caller: string | null, fn: () => Promise<T>): Promise<T>
   }
 }
 
-describe("db/0306 default privileges are deny-by-default", () => {
+describe("db/0309 default privileges are deny-by-default", () => {
   it("new tables and functions get no rout_app or PUBLIC grants", async () => {
     await db.exec(`
-      create table public.probe_0306 (id int primary key, note text);
-      create function public.probe_0306_fn() returns int language sql as 'select 1';
-      create sequence public.probe_0306_seq;
+      create table public.probe_0309 (id int primary key, note text);
+      create function public.probe_0309_fn() returns int language sql as 'select 1';
+      create sequence public.probe_0309_seq;
     `);
     try {
       const r = await one<{ tbl: boolean; fn: boolean; seq: boolean; pub_fn: boolean }>(`
-        select has_table_privilege('rout_app', 'public.probe_0306', 'select') as tbl,
-               has_function_privilege('rout_app', 'public.probe_0306_fn()', 'execute') as fn,
-               has_sequence_privilege('rout_app', 'public.probe_0306_seq', 'usage') as seq,
+        select has_table_privilege('rout_app', 'public.probe_0309', 'select') as tbl,
+               has_function_privilege('rout_app', 'public.probe_0309_fn()', 'execute') as fn,
+               has_sequence_privilege('rout_app', 'public.probe_0309_seq', 'usage') as seq,
                exists (select 1 from aclexplode((select proacl from pg_proc
-                         where oid = 'public.probe_0306_fn()'::regprocedure)) a
+                         where oid = 'public.probe_0309_fn()'::regprocedure)) a
                         where a.grantee = 0) as pub_fn`);
       expect(r).toEqual({ tbl: false, fn: false, seq: false, pub_fn: false });
     } finally {
-      await db.exec("drop table public.probe_0306; drop function public.probe_0306_fn(); drop sequence public.probe_0306_seq;");
+      await db.exec("drop table public.probe_0309; drop function public.probe_0309_fn(); drop sequence public.probe_0309_seq;");
     }
   });
 });
 
-describe("db/0306 capability roles", () => {
+describe("db/0309 capability roles", () => {
   it("rout_auth and rout_system are nologin, noinherit, nobypassrls", async () => {
     const rows = (await db.query<{ rolname: string; rolcanlogin: boolean; rolinherit: boolean; rolbypassrls: boolean; rolsuper: boolean }>(
       `select rolname, rolcanlogin, rolinherit, rolbypassrls, rolsuper from pg_roles
@@ -129,10 +129,10 @@ describe("db/0306 capability roles", () => {
   });
 });
 
-describe("db/0306 caller-checks", () => {
+describe("db/0309 caller-checks", () => {
   it("wallet_credit/debit refuse a signed-in caller acting on someone else", async () => {
     await asApp(SELF, async () => {
-      await expect(db.query("select public.wallet_credit($1::uuid, 500, 'topup', null, 'probe-0306')", [OTHER]))
+      await expect(db.query("select public.wallet_credit($1::uuid, 500, 'topup', null, 'probe-0309')", [OTHER]))
         .rejects.toThrow(/caller may only credit itself/);
     });
     await db.exec("rollback;").catch(() => undefined);
@@ -146,11 +146,11 @@ describe("db/0306 caller-checks", () => {
   it("wallet_credit still works for the caller itself and without context (webhook)", async () => {
     const own = await asApp(SELF, async () =>
       (await db.query<{ b: number }>(
-        "select public.wallet_credit($1::uuid, 500, 'topup', null, 'probe-0306-own') as b", [SELF])).rows[0]!.b);
+        "select public.wallet_credit($1::uuid, 500, 'topup', null, 'probe-0309-own') as b", [SELF])).rows[0]!.b);
     expect(own).toBeGreaterThanOrEqual(500);
     const system = await asApp(null, async () =>
       (await db.query<{ b: number }>(
-        "select public.wallet_credit($1::uuid, 700, 'topup', null, 'probe-0306-sys') as b", [OTHER])).rows[0]!.b);
+        "select public.wallet_credit($1::uuid, 700, 'topup', null, 'probe-0309-sys') as b", [OTHER])).rows[0]!.b);
     expect(system).toBeGreaterThanOrEqual(700);
   });
 

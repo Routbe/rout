@@ -29,7 +29,22 @@ http:// {
 }
 
 {$PRIMARY_DOMAIN} {
-    import rout_proxy
+    # Omni SSE stream: no buffering, long-lived. Ticket auth is enforced
+    # by the worker; only the primary domain exposes it, never member
+    # subdomains. Requires the omni-worker compose profile on this node.
+    handle /events {
+        reverse_proxy omni-worker:8090 {
+            flush_interval -1
+            header_up X-Real-IP {remote_host}
+            header_up -CF-Connecting-IP
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+    }
+    handle {
+        import rout_proxy
+    }
 }
 
 https:// {

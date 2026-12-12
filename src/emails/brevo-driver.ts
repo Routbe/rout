@@ -1,11 +1,14 @@
 /**
  * Brevo transactional driver (temporary, MAIL_PROVIDER=brevo).
+ * Senders pass the DMARC guard (dmarc-guard.ts): @rout.be is rewritten to
+ * @send.rout.be where Brevo DKIM exists; anything else unproven throws.
  * Pure payload builder enforces the shared rules: unique Message-ID +
  * X-Entity-Ref-ID, no list/marketing headers, raw links (tracking params
  * like Brevo's `tracking`/link wrapping are never requested; open/click
  * tracking must also stay OFF in Brevo > Transactional > Settings).
  */
 import { FORBIDDEN_HEADER } from "./mime";
+import { guardExternalSender } from "./dmarc-guard";
 
 export const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 export const BREVO_TRACKING_OFF = {
@@ -14,10 +17,14 @@ export const BREVO_TRACKING_OFF = {
   "X-Mailin-Track-Clicks": "0",
   "X-Mailin-Tag": "transactional",
 } as const;
-export type MailProvider = "brevo" | "infomaniak";
+/** "postmark" is a removed legacy value: selecting it fails closed, it never sends. */
+export type MailProvider = "brevo" | "infomaniak" | "postmark";
 
 export function mailProvider(): MailProvider {
-  return process.env["MAIL_PROVIDER"]?.trim().toLowerCase() === "brevo" ? "brevo" : "infomaniak";
+  const value = process.env["MAIL_PROVIDER"]?.trim().toLowerCase();
+  if (value === "brevo") return "brevo";
+  if (value === "postmark") return "postmark";
+  return "infomaniak";
 }
 
 export interface BrevoPayloadInput {
@@ -35,6 +42,8 @@ export interface BrevoPayloadInput {
 }
 
 export function buildBrevoPayload(input: BrevoPayloadInput): Record<string, unknown> {
+  const guarded = guardExternalSender(input.from.email);
+  if (!guarded.ok) throw new Error(guarded.error);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.extraHeaders ?? {})) {
     if (!FORBIDDEN_HEADER.test(k) && !/^(message-id|x-entity-ref-id)$/i.test(k)) headers[k] = v;
@@ -45,7 +54,7 @@ export function buildBrevoPayload(input: BrevoPayloadInput): Record<string, unkn
   headers["Message-ID"] = input.messageId;
   headers["X-Entity-Ref-ID"] = input.entityRefId;
   return {
-    sender: input.from,
+    sender: { name: input.from.name, email: guarded.email },
     to: [{ email: input.to }],
     replyTo: input.replyTo,
     subject: input.subject,

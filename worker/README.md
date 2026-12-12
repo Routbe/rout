@@ -22,6 +22,13 @@ VPS/container host; put `/events` behind HTTPS with proxy buffering disabled.
    - `OMNI_EVENTS_URL`: HTTPS daemon URL ending in `/events`.
    - `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY`, `SCALEWAY_CLIENT_BUCKET`.
    - Optional `SCALEWAY_REGION` (`fr-par` default), `SCALEWAY_ENDPOINT`, `PORT`, `HOST`.
+   - Optional internal-CA database TLS, same gate as the web runtime: while
+     `DATABASE_TLS_CA_PEM` (and `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM`,
+     `DATABASE_TLS_SERVERNAME`) are unset, both worker connections keep
+     `ssl: "require"`. Once `DATABASE_TLS_CA_PEM` is set they become
+     verify-full against that CA, with mTLS when the client pair is set; a
+     partial or invalid setting stops the worker at startup instead of
+     downgrading. See `docs/SELFHOST.md`.
      The process binds loopback by default; Docker binds `0.0.0.0` behind your proxy.
    Keep the client bucket private; restrict its keys to `users/`. The worker
    requires PUT/DELETE and the webapp requires GET to the same bucket.
@@ -46,6 +53,22 @@ VPS/container host; put `/events` behind HTTPS with proxy buffering disabled.
   ordinary dispatch and Studio updates are event-driven, not inbox polling.
 - Reconnecting SSE reads the authenticated inbox to catch missed events. The
   ticket expires after five minutes and is renewed through the webapp session.
+- `/events` is hard-capped in the worker (fail closed, `EVENT_LIMITS` in
+  `worker/events.ts`): at most 3 concurrent streams per user and 512
+  concurrent streams globally, plus fixed-window attempt rates of
+  120/minute per client IP, 30/minute per user and 600/minute globally.
+  IP/global attempts are counted before ticket verification, so
+  unauthenticated and preflight floods are throttled too. Rate-limit and
+  per-user-cap rejections are `429` with `Retry-After`; the global cap is
+  `503` with `Retry-After`. A stream ends on disconnect and at the latest
+  when its ticket expires. Client IPs come from the `X-Real-IP` /
+  `X-Forwarded-For` headers Caddy overwrites at the edge; the worker port
+  itself is not published.
+- Child processes that parse untrusted content (ffmpeg, Chromium) receive
+  an environment allowlist only (`worker/child-env.ts`: `PATH`, `LANG`,
+  `LC_ALL`, `TZ`, with `HOME`/`TMPDIR` pinned to `/tmp`). The database URL,
+  realtime secret and storage keys in the worker environment are never
+  inherited by those parsers.
 - Native code performs bounded source fetching, WebP conversion and six-second
   muted WebM previews for directly downloadable MP4/WebM. FFmpeg is killed after
   60 seconds to prevent malformed inputs monopolizing the daemon.

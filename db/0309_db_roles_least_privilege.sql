@@ -1,4 +1,4 @@
--- 0306 — DB-rolscheiding S1/S2 (expand-fase, forward-only).
+-- 0309 — DB-rolscheiding S1/S2 (expand-fase, forward-only).
 --
 -- Achtergrond: security-audit M1/S1/S2 (2026-12-12). Drie delen:
 --
@@ -51,7 +51,7 @@ do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'rout_app'
              and (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication)) then
-    raise exception 'rout_app has elevated attributes; fix the role before applying 0306';
+    raise exception 'rout_app has elevated attributes; fix the role before applying 0309';
   end if;
   if exists (select 1 from pg_class c join pg_roles o on o.oid = c.relowner
              where o.rolname = 'rout_app'

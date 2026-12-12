@@ -11,6 +11,7 @@ vi.mock("@/lib/neon", () => ({
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
     return (await db.query(text, values)).rows;
   },
+  runSystemQuery: async (text: string, values: unknown[] = []) => (await db.query(text, values)).rows,
 }));
 vi.stubEnv("ROUT_PROVIDER_SIGNING_KEK", "test-kek-".padEnd(48, "x"));
 
