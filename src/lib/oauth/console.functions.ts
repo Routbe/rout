@@ -310,6 +310,8 @@ const authorizeSchema = z.object({
   loginHint: z.string().max(200).nullable().optional(),
   /** RFC 8707 resource indicator; required for agent scopes (6B phase 2). */
   resource: z.string().max(300).nullable().optional(),
+  /** JARM response mode: query (default), jwt or query.jwt. */
+  responseMode: z.string().max(20).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -367,6 +369,15 @@ async function profileOf(userId: string) {
  * Shared checks for every authorize step. Fails safe: with an unknown app or
  * wrong redirect URI we never send the user back to the app.
  */
+/** Authorization redirect in plain query mode or JARM (signed JWT). */
+async function authRedirect(data: AuthorizeInput, params: Record<string, string>): Promise<string> {
+  const { authorizationRedirect } = await import("./jarm.server");
+  return authorizationRedirect({
+    redirectUri: data.redirectUri, state: data.state, params,
+    responseMode: data.responseMode, clientId: data.clientId,
+  });
+}
+
 async function checkRequest(data: AuthorizeInput) {
   const { getClientByClientId, redirectAllowed } = await import("./provider.server");
   const { logOAuthEvent } = await import("./debug-events.server");
@@ -377,11 +388,11 @@ async function checkRequest(data: AuthorizeInput) {
     hasPkce: data.codeChallenge.length > 0,
     pkceMethod: data.codeChallengeMethod ?? null,
   };
-  const fail = (code: string, error: string, back?: string, debug?: AuthorizeDebug) => {
+  const fail = async (code: string, error: string, back?: string, debug?: AuthorizeDebug) => {
     logOAuthEvent(data.clientId, "authorize", "error", code, detail);
     return {
       error,
-      ...(back ? { redirectTo: errorRedirect(data.redirectUri, data.state, back, error) } : {}),
+      ...(back ? { redirectTo: await authRedirect(data, { error: back, error_description: error }) } : {}),
       ...(debug ? { debug } : {}),
     } as const;
   };
@@ -393,33 +404,38 @@ async function checkRequest(data: AuthorizeInput) {
     const { resolveCimdClient, registerDynamicClient } = await import("./cimd.server");
     const dynamic = await resolveCimdClient(data.clientId).catch(() => null);
     if (!dynamic || !(await registerDynamicClient("cimd", dynamic).catch(() => false))) {
-      return fail("invalid_client", "Deze app is onbekend bij ROUT.");
+      return await fail("invalid_client", "Deze app is onbekend bij ROUT.");
     }
   }
   const client = await getClientByClientId(data.clientId);
-  if (!client || client.status !== "active") return fail("invalid_client", "Deze app is onbekend bij ROUT.");
+  if (!client || client.status !== "active") return await fail("invalid_client", "Deze app is onbekend bij ROUT.");
   if (!redirectAllowed(client, data.redirectUri)) {
-    return fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
+    return await fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
+  }
+  const { isSupportedResponseMode } = await import("./jarm");
+  if (!isSupportedResponseMode(data.responseMode)) {
+    // Unknown mode: plain error redirect, we cannot sign in a mode we do not speak.
+    return await fail("invalid_request", "Onbekende response_mode.", "invalid_request");
   }
   const { parseOidcPrompt, parseMaxAge } = await import("./token-policy");
   try { parseOidcPrompt(data.prompt); parseMaxAge(data.maxAge); }
-  catch { return fail("invalid_request", "Ongeldige prompt of max_age.", "invalid_request"); }
+  catch { return await fail("invalid_request", "Ongeldige prompt of max_age.", "invalid_request"); }
 
   const hasPkce = data.codeChallenge.length > 0;
   if (hasPkce && (data.codeChallengeMethod !== "S256" || data.codeChallenge.length < 43)) {
-    return fail("invalid_pkce_method", "Deze app moet PKCE met S256 gebruiken.", "invalid_request");
+    return await fail("invalid_pkce_method", "Deze app moet PKCE met S256 gebruiken.", "invalid_request");
   }
   if (!hasPkce && (client.requirePkce || !client.hasSecret)) {
-    return fail("missing_code_challenge", "Deze app moet PKCE (S256) meesturen.", "invalid_request");
+    return await fail("missing_code_challenge", "Deze app moet PKCE (S256) meesturen.", "invalid_request");
   }
   const { validateRequestedScopes } = await import("./scope-rules");
   const validation = validateRequestedScopes(requested, client.scopes);
-  if (!validation.ok) return fail("invalid_scope", `Deze app vraagt een recht dat niet mag: ${validation.unknown}.`, "invalid_scope");
+  if (!validation.ok) return await fail("invalid_scope", `Deze app vraagt een recht dat niet mag: ${validation.unknown}.`, "invalid_scope");
   const scopes = validation.scopes;
   const { validateResource } = await import("./agent-lane");
   const { issuer } = await import("./provider.server");
   const resourceDecision = validateResource(data.resource ?? null, scopes, issuer());
-  if (!resourceDecision.ok) return fail(resourceDecision.error, resourceDecision.description, resourceDecision.error);
+  if (!resourceDecision.ok) return await fail(resourceDecision.error, resourceDecision.description, resourceDecision.error);
   const resource = resourceDecision.resource;
   const stepUp = needsStepUp({
     flowPreference: client.flowPreference,
@@ -431,7 +447,6 @@ async function checkRequest(data: AuthorizeInput) {
   return { client, scopes, stepUp, resource } as const;
 }
 
-import { redirectWith, errorRedirect } from "./authorize-redirect";
 
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
@@ -453,7 +468,7 @@ export const describeAuthorizeRequest = createServerFn({ method: "POST" })
     const { hasConsent, userMayUseClient, isVerifiedApp } = await import("./provider.server");
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       const error = "Deze app is nog in testfase. Enkel uitgenodigde testgebruikers kunnen inloggen.";
-      return { ok: false, error, redirectTo: errorRedirect(data.redirectUri, data.state, "access_denied", error) };
+      return { ok: false, error, redirectTo: await authRedirect(data, { error: "access_denied", error_description: error }) };
     }
     return {
       ok: true,
@@ -550,7 +565,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
 
     if (!data.allow) {
       return {
-        redirectTo: redirectWith(data.redirectUri, data.state, {
+        redirectTo: await authRedirect(data, {
           error: "access_denied",
           error_description: "De gebruiker gaf geen toestemming.",
         }),
@@ -558,7 +573,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
     }
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       return {
-        redirectTo: redirectWith(data.redirectUri, data.state, {
+        redirectTo: await authRedirect(data, {
           error: "access_denied",
           error_description: "Deze app is in testfase en dit account is geen testgebruiker.",
         }),
@@ -620,7 +635,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       });
     }
     const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: await authRedirect(data, { code, iss: issuer() }) };
   });
 
 /**
@@ -635,28 +650,28 @@ export const silentAuthorize = createServerFn({ method: "POST" })
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;
-    const fail = (error: string, description: string) => ({
-      redirectTo: redirectWith(data.redirectUri, data.state, { error, error_description: description }),
+    const fail = async (error: string, description: string) => ({
+      redirectTo: await authRedirect(data, { error, error_description: description }),
     });
 
     if (!client.accountDiscoveryEnabled) {
-      return fail("interaction_required", "Account Auto-Discovery staat uit voor deze app.");
+      return await fail("interaction_required", "Account Auto-Discovery staat uit voor deze app.");
     }
-    if (!context.user || !context.userId) return fail("login_required", "Geen actieve ROUT-sessie.");
+    if (!context.user || !context.userId) return await fail("login_required", "Geen actieve ROUT-sessie.");
     const hint = data.loginHint?.trim().toLowerCase();
     if (hint) {
       const { handle } = await profileOf(context.userId);
       const matches =
         hint === context.user.email.toLowerCase() || hint.replace(/^@/, "") === handle?.toLowerCase();
-      if (!matches) return fail("login_required", "De actieve sessie hoort bij een ander account.");
+      if (!matches) return await fail("login_required", "De actieve sessie hoort bij een ander account.");
     }
     const { hasConsent, userMayUseClient, issueAuthorizationCode } = await import("./provider.server");
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
-      return fail("access_denied", "Deze app is in testfase en dit account is geen testgebruiker.");
+      return await fail("access_denied", "Deze app is in testfase en dit account is geen testgebruiker.");
     }
-    if (stepUp) return fail("interaction_required", "Deze aanvraag vereist een extra verificatiestap.");
+    if (stepUp) return await fail("interaction_required", "Deze aanvraag vereist een extra verificatiestap.");
     if (!(await hasConsent(context.userId, client.clientId, scopes))) {
-      return fail("consent_required", "De gebruiker gaf deze app nog geen toestemming.");
+      return await fail("consent_required", "De gebruiker gaf deze app nog geen toestemming.");
     }
     const code = await issueAuthorizationCode({
       acr: null,
@@ -670,7 +685,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       resource: checked.resource,
     });
     const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: await authRedirect(data, { code, iss: issuer() }) };
   });
 
 /* ------------------------------------------------------------ step-up ---- */

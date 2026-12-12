@@ -40,6 +40,7 @@ type Search = {
   acr_values?: string;
   login_hint?: string;
   resource?: string;
+  response_mode?: string;
 };
 
 export const Route = createFileRoute("/oauth/authorize")({
@@ -65,6 +66,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     acr_values: typeof search["acr_values"] === "string" ? search["acr_values"] : undefined,
     login_hint: typeof search["login_hint"] === "string" ? search["login_hint"] : undefined,
     resource: typeof search["resource"] === "string" ? search["resource"] : undefined,
+    response_mode: typeof search["response_mode"] === "string" ? search["response_mode"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -173,6 +175,7 @@ function AuthorizePage() {
     acrValues: search.acr_values ?? null,
     loginHint: search.login_hint ?? null,
     resource: search.resource ?? null,
+    responseMode: search.response_mode ?? null,
   };
 
   // The authorization request a step-up proof is bound to (server re-derives the id).

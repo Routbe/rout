@@ -631,10 +631,10 @@ async function consumeCode(code: string, clientId: string, redirectUri: string, 
 
 export { publicJwks } from "./keys.server";
 
-export async function signJwt(payload: Record<string, unknown>): Promise<string> {
+export async function signJwt(payload: Record<string, unknown>, typ = "JWT"): Promise<string> {
   const { activeKey } = await import("./keys.server");
   const key = await activeKey();
-  const header = { alg: "ES256", typ: "JWT", kid: key.kid };
+  const header = { alg: "ES256", typ, kid: key.kid };
   const body = `${base64url(enc.encode(JSON.stringify(header)))}.${base64url(enc.encode(JSON.stringify(payload)))}`;
   const signature = new Uint8Array(
     await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key.privateKey, enc.encode(body) as BufferSource),
