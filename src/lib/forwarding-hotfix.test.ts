@@ -1,0 +1,177 @@
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/neon", () => ({
+  sql: Object.assign(async () => [], { unsafe: (s: string) => s }),
+}));
+
+import { isReservedSlug, MAIL_SYSTEM_SLUGS } from "./reserved-slugs";
+import { FRAME_ANCESTORS, securityHeaders } from "./security-headers";
+import { isApprovedHost } from "./app-url";
+import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";
+import { hashForwardingToken } from "./forwarding.server";
+import { createAlias } from "./alias.server";
+
+const TOKEN = "a".repeat(40);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env["IMPROVMX_API_KEY"];
+});
+
+describe("H3 reserved system mail names", () => {
+  it("reserves every system mailbox name", () => {
+    for (const name of [
+      "hallo", "hello", "info", "noreply", "no-reply", "webmaster", "hostmaster",
+      "mailer-daemon", "dmca", "postmaster", "abuse", "security", "support",
+      "admin", "root", "system", "billing", "legal", "privacy", "rout", "api",
+      "www", "mail", "smtp", "imap", "pop", "ftp", "dns", "ssl", "test",
+    ]) {
+      expect(isReservedSlug(name), name).toBe(true);
+      expect(isReservedSlug(`@${name.toUpperCase()}`), name).toBe(true);
+    }
+    expect(MAIL_SYSTEM_SLUGS.length).toBeGreaterThan(30);
+  });
+
+  it("migration 0305 seeds the reserved names into handle_registry", () => {
+    const sql = readFileSync("db/0305_reserve_system_mail_handles.sql", "utf8");
+    for (const name of ["hallo", "info", "noreply", "mailer-daemon", "dmca"]) {
+      expect(sql).toContain(`'${name}'`);
+    }
+    expect(sql).toContain("system_reserved");
+    expect(sql).toContain("on conflict do nothing");
+  });
+});
+
+describe("H4 no wildcard trust for user subdomains", () => {
+  it("frame-ancestors lists exact hosts only", () => {
+    expect(FRAME_ANCESTORS).not.toContain("*");
+    expect(FRAME_ANCESTORS).toContain("https://rout.be");
+    for (const path of ["/", "/auth", "/settings"]) {
+      expect(securityHeaders(true, path)["Content-Security-Policy"]).not.toContain("*.rout.be");
+    }
+  });
+
+  it("approved hosts match exactly, never by suffix", () => {
+    expect(isApprovedHost("rout.be")).toBe(true);
+    expect(isApprovedHost("www.rout.be")).toBe(true);
+    expect(isApprovedHost("rout.dlp.li")).toBe(true);
+    expect(isApprovedHost("jan.rout.be")).toBe(false);
+    expect(isApprovedHost("jan.u.rout.be")).toBe(false);
+    expect(isApprovedHost("evilrout.be")).toBe(false);
+  });
+
+  it("trustedOrigins contains no http or wildcard entries", () => {
+    const src = readFileSync("src/lib/better-auth.server.ts", "utf8");
+    const block = src.slice(src.indexOf("trustedOrigins:"), src.indexOf("advanced:"));
+    expect(block).not.toContain("*.");
+    expect(block).not.toContain("http://${");
+    expect(block).not.toContain("localhost:*");
+  });
+});
+
+describe("H1 confirmation link never returns to the requester", () => {
+  it("no layer returns confirmUrl or deliveryError", () => {
+    for (const file of [
+      "src/lib/forwarding.server.ts",
+      "src/lib/forwarding.functions.ts",
+      "src/components/dashboard/EmailForwardingPanel.tsx",
+    ]) {
+      const src = readFileSync(file, "utf8");
+      expect(src, file).not.toMatch(/confirmUrl\s*[:,}]/);
+      expect(src, file).not.toContain("deliveryError");
+      expect(src, file).not.toContain("Copy confirmation link");
+    }
+  });
+
+  it("tokens are stored only as SHA-256 hashes", async () => {
+    const hash = await hashForwardingToken(TOKEN);
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(hash).not.toContain(TOKEN);
+    expect(await hashForwardingToken(TOKEN)).toBe(hash);
+    const src = readFileSync("src/lib/forwarding.server.ts", "utf8");
+    expect(src).toContain("forwarding_email_token = ${await hashForwardingToken(value)}");
+  });
+});
+
+describe("H2 confirmation route", () => {
+  it("GET renders a POST form and mutates nothing", async () => {
+    const res = confirmForwardGet(
+      new Request(`https://rout.be/api/public/email/confirm-forward?token=${TOKEN}`),
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('method="post"');
+    expect(html).toContain(TOKEN);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("POST confirms once; replay fails", async () => {
+    let consumed = false;
+    const confirm = async (value: string) => {
+      if (value !== TOKEN || consumed) return { ok: false, reason: "invalid" };
+      consumed = true;
+      return { ok: true };
+    };
+    const post = () =>
+      confirmForwardPost(
+        new Request("https://rout.be/api/public/email/confirm-forward", {
+          method: "POST",
+          body: new URLSearchParams({ token: TOKEN }),
+        }),
+        confirm,
+      );
+    expect((await post()).status).toBe(200);
+    expect((await post()).status).toBe(400);
+  });
+
+  it("POST with a short token never reaches confirmation", async () => {
+    const confirm = vi.fn(async () => ({ ok: true }));
+    const res = await confirmForwardPost(
+      new Request("https://rout.be/api/public/email/confirm-forward", {
+        method: "POST",
+        body: new URLSearchParams({ token: "short" }),
+      }),
+      confirm,
+    );
+    expect(res.status).toBe(400);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("H3 alias provisioning never blindly overwrites on 409", () => {
+  it("fails closed without ownership proof and sends no PUT", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const methods: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        methods.push(init?.method ?? "GET");
+        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
+        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
+      }),
+    );
+    const result = await createAlias("jan", "jan@example.com");
+    expect(result).toEqual({ ok: false, reason: "alias_conflict" });
+    expect(methods).not.toContain("PUT");
+  });
+
+  it("refuses reserved system names before any provider call", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createAlias("hallo", "attacker@example.com")).toEqual({
+      ok: false,
+      reason: "reserved_alias",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("L5 fallback requires a confirmed account address", () => {
+  it("alias fallback checks email_confirmed_at", () => {
+    const src = readFileSync("src/lib/alias.server.ts", "utf8");
+    expect(src).toContain("email_confirmed_at");
+    expect(src).toContain("unconfirmed_forward");
+  });
+});

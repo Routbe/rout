@@ -20,6 +20,17 @@ function token(): string {
   return crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 }
 
+/**
+ * Only the SHA-256 of a confirmation token is stored (in the existing
+ * forwarding_email_token text column, so no schema change is needed).
+ * A database read therefore never yields a usable confirmation link, and
+ * lookup hashes the presented token the same way.
+ */
+export async function hashForwardingToken(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function readForwardingState(userId: string): Promise<ForwardingState> {
   const { sql } = await import("@/lib/neon");
   const rows = (await sql`
@@ -54,9 +65,9 @@ function confirmationHtml(url: string): string {
 
 /**
  * Sends the double opt-in link through Brevo — the single mail provider for the
- * whole stack; rout.be carries its SPF/DKIM records. When no key is configured
- * the call reports the reason instead of throwing: the token stays valid and the
- * UI surfaces a copyable fallback link.
+ * whole stack; rout.be carries its SPF/DKIM records. The link goes ONLY to the
+ * destination inbox: it is never returned to the requester, not even when
+ * delivery fails (that would void the double opt-in, audit H1).
  */
 async function sendConfirmationEmail(to: string, url: string): Promise<DeliveryResult> {
   const { sendMail } = await import("@/emails/send.server");
@@ -117,8 +128,6 @@ export async function requestForwardingConfirmation(
   ok: boolean;
   sent: boolean;
   reason?: string;
-  confirmUrl?: string;
-  deliveryError?: string;
 }> {
   const email = rawEmail.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -139,7 +148,7 @@ export async function requestForwardingConfirmation(
       update public.profiles
          set forwarding_email = ${email},
              forwarding_email_verified = false,
-             forwarding_email_token = ${value},
+             forwarding_email_token = ${await hashForwardingToken(value)},
              forwarding_email_token_expires_at = ${new Date(Date.now() + TOKEN_TTL_MS).toISOString()},
              alias_status = 'pending'
        where id = ${userId}
@@ -169,13 +178,14 @@ export async function requestForwardingConfirmation(
   const { canonicalAppUrl } = await import("./app-url");
   const confirmUrl = `${canonicalAppUrl().replace(/\/$/, "")}/api/public/email/confirm-forward?token=${value}`;
   const delivery = await sendConfirmationEmail(email, confirmUrl);
-  return {
-    ok: true,
-    sent: delivery.sent,
-    // On a delivery failure the caller shows the link so the opt-in can still
-    // be completed manually instead of silently stalling.
-    ...(delivery.sent ? {} : { confirmUrl, deliveryError: delivery.error }),
-  };
+  if (!delivery.sent) {
+    // Fail closed: the requester learns only that delivery failed and can
+    // retry. The confirmation link itself never leaves the destination
+    // inbox path (audit H1).
+    console.error("[forwarding:confirmation-delivery-failed]");
+    return { ok: true, sent: false, reason: "delivery_failed" };
+  }
+  return { ok: true, sent: true };
 }
 
 /** Consumes the token, marks the address confirmed and provisions the alias. */
@@ -185,8 +195,9 @@ export async function confirmForwardingToken(
   if (!value || value.length < 20) return { ok: false, reason: "invalid" };
   const { sql } = await import("@/lib/neon");
 
+  const tokenHash = await hashForwardingToken(value);
   const { findForwardingToken } = await import("@/lib/profile-private.server");
-  const profile = (await findForwardingToken(value)) as Record<string, unknown> | null;
+  const profile = (await findForwardingToken(tokenHash)) as Record<string, unknown> | null;
 
   if (!profile) return { ok: false, reason: "invalid" };
   const expires = profile["forwarding_email_token_expires_at"]
@@ -194,13 +205,20 @@ export async function confirmForwardingToken(
     : 0;
   if (!expires || expires < Date.now()) return { ok: false, reason: "expired" };
 
-  await sql`
+  // Atomic single-use consume: only the request that still sees this exact
+  // token hash, unexpired, wins. A replay (or a concurrent second click)
+  // matches no row and fails.
+  const consumed = (await sql`
     update public.profiles
        set forwarding_email_verified = true,
            forwarding_email_token = null,
            forwarding_email_token_expires_at = null
      where id = ${profile["id"]}
-  `;
+       and forwarding_email_token = ${tokenHash}
+       and forwarding_email_token_expires_at > now()
+    returning id
+  `) as Record<string, unknown>[];
+  if (!consumed[0]) return { ok: false, reason: "invalid" };
 
   try {
     const { provisionAliasForUser } = await import("./alias.server");
