@@ -2715,6 +2715,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_DB_ROLE_SPLIT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_E2E_ORIGIN",
    "class": "test-only",
    "owner": "rout-core",

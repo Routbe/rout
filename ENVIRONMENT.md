@@ -58,6 +58,7 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `BOOKING_HMAC_KEY` — Server-only random secret; hashes external calendar event ids (booking engine).
 - `ADMIN_BOOTSTRAP_TOKEN` — Server-only random secret.
 - `CRON_SECRET` — Required for Vercel's scheduled cleanup; Vercel sends a bearer header. Avoid query-string secrets.
+- `ROUT_DB_ROLE_SPLIT` — Optional, not a secret. Set to `1` only after migration `db/0309` is applied and the `DATABASE_URL` session login is a member of `rout_auth`/`rout_system` (on Neon 0309 grants that to `neondb_owner`). Better Auth batches then run as `rout_auth` and signing-key/mastodon system calls as `rout_system` instead of `rout_app`. Leave unset before 0309; the batch guard fails closed if the role switch cannot land.
 - `TELEGRAM_BOT_TOKEN` — Server-only BotFather token for the phone-verification bot (`/api/public/telegram/webhook`).
 
 ## Sign-in providers (optional; tile shows a notice when missing)
