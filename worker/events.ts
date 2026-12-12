@@ -1,4 +1,5 @@
 import { verifyOmniTicket } from "../src/lib/omni-realtime";
+import { clientIp as trustedClientIp } from "../src/lib/client-ip";
 
 /**
  * Hard limits for the public /events SSE endpoint (fail closed).
@@ -47,9 +48,7 @@ type Bucket = { count: number; resetAt: number };
  * minting a fresh bucket per spoofed value.
  */
 function clientIp(request: Request): string {
-  const raw = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0] ?? "";
-  const ip = raw.trim().toLowerCase();
-  return ip.length <= 45 && /^[0-9a-f:.]+$/.test(ip) ? ip : "unknown";
+  return trustedClientIp(request);
 }
 
 export class EventHub {

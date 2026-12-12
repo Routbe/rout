@@ -1,4 +1,5 @@
 // Shared helpers for the public QR API routes. Server-only.
+import { clientIp } from "@/lib/client-ip";
 import { MISSING_SECRET_BODY, isMissingSecretError } from "./api-secrets";
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
@@ -73,12 +74,9 @@ export function csvEscape(v: unknown): string {
   return s;
 }
 
+/** Edge-verified client IP (trusted-proxy rule in `@/lib/client-ip`). */
 export function getClientIp(req: Request): string {
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  if (forwardedFor) return forwardedFor.split(",")[0].trim();
-  return (
-    req.headers.get("cf-connecting-ip")?.trim() || req.headers.get("x-real-ip")?.trim() || "unknown"
-  );
+  return clientIp(req);
 }
 
 /** Public base URL of this app, used to build redirect + file links. */

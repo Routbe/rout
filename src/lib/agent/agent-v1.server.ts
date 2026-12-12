@@ -12,31 +12,33 @@ import type { SandboxContext } from "./agent-sandbox.server";
 const MAX_SLUG_DRAWS = 5;
 
 /**
- * POST /api/v1/agent/workspace/create — one request: proof-of-work (scope
- * sandbox) → sandbox key → unowned workspace /w/<base>-<xxxx> → optional first
- * Studio design and Login-with-ROUT app specs. Optional DPoP header binds the key.
+ * POST /api/v1/agent/workspace/create — one request, no account, no
+ * proof-of-work required (6B phase 1): anonymous quarantine lane → sandbox
+ * key → unowned workspace /w/<base>-<xxxx> → optional first Studio design
+ * and Login-with-ROUT app specs. Nothing is public before a human claims.
+ * Sending a scope=sandbox proof-of-work instead enters the optional PoW
+ * lane with a higher unclaimed quota. Send Idempotency-Key (UUID) per
+ * logical operation: a retry replays the same workspace/claim instead of
+ * creating a second sandbox or burning quota. Optional DPoP binds the key.
  */
 export async function createAgentWorkspace(request: Request): Promise<Response> {
-  const { guardShared, clientIp } = await import("@/lib/rate-limit-db.server");
-  // The same bucket as POST /api/agent/sandbox: two doors, one budget.
-  const limited = await guardShared(request, "agent-sandbox-register", { limit: 5, windowSec: 3600 });
-  if (limited) return limited;
-
   const rawBody: unknown = await request.json().catch(() => null);
   const parsed = agentWorkspaceCreateInput.safeParse(rawBody);
   if (!parsed.success) return agentValidationError(parsed.error, rawBody);
   const input = parsed.data;
 
-  const { slugBaseFrom, suffixedWorkspaceSlug } = await import("@/lib/workspace-slug-suffix");
-  const base = input.slug_base ?? slugBaseFrom(input.name) ?? "workspace";
+  const { parseIdempotencyKey } = await import("./idempotency");
+  const idempotencyKey = parseIdempotencyKey(request.headers.get("idempotency-key"));
+  if (request.headers.get("idempotency-key") && !idempotencyKey) {
+    return agentError(400, "invalid_request", "Idempotency-Key must be 16–128 characters of [A-Za-z0-9_-] (a UUID is ideal), one per logical operation.");
+  }
 
   const proof = readComputeProof(request.headers, input);
-  if (!proof.ok) {
-    const how = "Fetch GET /api/v1/pow/challenge?scope=sandbox, solve it, and send X-ROUT-Compute-Proof: <challenge>:<solution> (or the X-ROUT-PoW-Challenge / X-ROUT-PoW-Solution pair, or challenge + solution in the body — exactly one of these).";
-    const res = agentError(401, "challenge_required", proof.reason === "ambiguous" ? `The proof was sent twice. ${how}` : how);
-    res.headers.set("www-authenticate", 'PoW realm="rout-agent", scope="sandbox", challenge_url="/api/v1/pow/challenge?scope=sandbox"');
-    return res;
+  if (!proof.ok && proof.reason !== "missing") {
+    const how = "Send the proof exactly once (X-ROUT-Compute-Proof: <challenge>:<solution>, the X-ROUT-PoW-Challenge / X-ROUT-PoW-Solution pair, or challenge + solution in the body), or omit it entirely for the anonymous lane.";
+    return agentError(400, "invalid_request", proof.reason === "ambiguous" ? `The proof was sent twice. ${how}` : `The proof is malformed. ${how}`);
   }
+  const lane = proof.ok ? ("pow" as const) : ("anonymous" as const);
 
   let jkt: string | undefined;
   if (request.headers.get("dpop")) {
@@ -46,6 +48,96 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
     jkt = dpop.jkt;
   }
 
+  const { verifiedEdgeIp } = await import("./egress-bucket");
+  const ip = verifiedEdgeIp(request.headers);
+  const sandbox = await import("./agent-sandbox.server");
+  const { publicOrigin } = await import("./agent-auth.server");
+  const origin = publicOrigin(request);
+  const rotateNext = {
+    methods: ["POST"],
+    url: `${origin}/api/agent/sandbox/claim/rotate`,
+    auth: "Authorization: Bearer <agent_workspace_token> (or DPoP rsk_… + fresh DPoP proof)",
+    note: "Rotates the claim link + code; the previous pair dies at once. Use it when a response was lost or a claim link leaked.",
+  };
+
+  // Idempotency first: a replay must not burn velocity or quota, and a
+  // concurrent retry must never create a second sandbox.
+  let idem: { scopeHash: string; keyHash: string } | null = null;
+  if (idempotencyKey) {
+    const [networkBucket, egressBucket] = await Promise.all([sandbox.networkBucketFor(ip), sandbox.egressBucketFor(ip)]);
+    const { challenge: _c, solution: _s, ...fingerprintBody } = input;
+    try {
+      const { claim, scopeHash, keyHash } = await sandbox.claimIdempotency({
+        // Provider egress is a rotating pool: scoping to one egress IP would
+        // break replay for exactly the HTTP-only hosts this lane serves, so
+        // the provider class is the bucket there (the UUID key + body hash
+        // still have to match). Unknown networks scope to their own bucket.
+        actorBucket: egressBucket === "provider" ? "provider" : `unknown:${networkBucket}`,
+        key: idempotencyKey,
+        operation: "POST /api/v1/agent/workspace/create",
+        body: { ...fingerprintBody, lane, dpop_jkt: jkt ?? null },
+      });
+      if (claim.state === "conflict") {
+        return agentError(422, "idempotency_conflict", "This Idempotency-Key was already used with a different request body. Use a new key for a new operation.");
+      }
+      if (claim.state === "in_progress") {
+        const res = agentError(409, "idempotency_in_progress", "The same operation is still in progress. Retry with the same Idempotency-Key shortly.");
+        res.headers.set("retry-after", "5");
+        return res;
+      }
+      if (claim.state === "completed") {
+        // Same claim, no secrets: they are shown once and never stored. The
+        // sandbox-key holder recovers a fresh claim pair via rotation.
+        const { AGENT_PROTOCOL_VERSION } = await import("./agent-protocol");
+        return agentOk({
+          protocol_version: AGENT_PROTOCOL_VERSION,
+          idempotent_replay: true,
+          lane,
+          workspace: claim.workspaceId
+            ? {
+                id: claim.workspaceId,
+                slug: claim.slug,
+                path: `/w/${claim.slug}`,
+                url: `${origin}/w/${claim.slug}`,
+                visibility: "private_until_claimed",
+                expires_at: claim.expiresAt,
+              }
+            : null,
+          claim: {
+            status: claim.workspaceId ? "already_created" : "sandbox_created_workspace_pending",
+            note: "This operation already ran; no second sandbox was created and no quota was charged. Secrets are shown once and never stored, so they are not replayed.",
+            rotate: rotateNext,
+          },
+          ...(claim.workspaceId
+            ? { next: { studio: { methods: ["GET", "PATCH"], url: `${origin}${AGENT_V1.studio(claim.workspaceId)}` }, rotate_claim: rotateNext } }
+            : {}),
+        });
+      }
+      idem = { scopeHash, keyHash };
+    } catch (error) {
+      console.error("[agent:v1] idempotency claim failed", (error as Error).message);
+      return agentError(503, "server_error", "Idempotency storage is unavailable; retry with the same Idempotency-Key.");
+    }
+  }
+  const releaseIdem = async () => {
+    if (idem) await sandbox.releaseIdempotency(idem.scopeHash, idem.keyHash).catch(() => undefined);
+  };
+
+  // Velocity per network bucket, separate from the unclaimed quota in the
+  // database: shared provider egress gets room, unknown networks stay strict.
+  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { SANDBOX_VELOCITY_PER_HOUR, UNCLAIMED_SANDBOX_QUOTA } = await import("./agent-protocol");
+  const egressBucket = await sandbox.egressBucketFor(ip);
+  const velocity = await hitRateLimit("agent-sandbox-register", `${egressBucket}:${ip}`, {
+    limit: SANDBOX_VELOCITY_PER_HOUR[egressBucket],
+    windowSec: 3600,
+  });
+  if (!velocity.ok) {
+    await releaseIdem();
+    const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+    return tooManyRequests(velocity.retryAfter);
+  }
+
   try {
     const { purgeUnclaimedAgentWorkspaces } = await import("./agent-workspaces.server");
     await purgeUnclaimedAgentWorkspaces();
@@ -53,17 +145,26 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
     console.error("[agent:v1] purge", (error as Error).message);
   }
 
-  const sandbox = await import("./agent-sandbox.server");
   let reg: Awaited<ReturnType<typeof sandbox.registerSandbox>>;
   try {
-    reg = await sandbox.registerSandbox({ ...proof.proof, agentName: input.agent_name, ip: clientIp(request), jkt });
+    reg = await sandbox.registerSandbox({
+      lane,
+      ...(proof.ok ? proof.proof : {}),
+      agentName: input.agent_name,
+      ip,
+      jkt,
+    });
   } catch (error) {
+    await releaseIdem();
     const m = (error as Error).message ?? "";
-    if (m.startsWith("challenge_")) return agentError(401, "challenge_required", `Proof-of-work rejected (${m.slice(10)}). Fetch a new challenge (scope=sandbox).`);
-    if (m.includes("challenge_used")) return agentError(401, "challenge_required", "This challenge was already used. Fetch a new one.");
+    if (m.includes("challenge_used")) return agentError(401, "challenge_required", "This challenge was already used. Fetch a new one, or omit the proof for the anonymous lane.");
+    if (m.startsWith("challenge_")) return agentError(401, "challenge_required", `Proof-of-work rejected (${m.slice(10)}). Fetch a new challenge (scope=sandbox), or omit the proof for the anonymous lane.`);
+    if (m.includes("sandbox_quota_reached_global")) {
+      return agentError(429, "rate_limited", "The anonymous quarantine is full right now. Retry later, or use the proof-of-work lane.");
+    }
     if (m.includes("sandbox_quota_reached")) {
-      const { SANDBOXES_PER_NETWORK_PER_DAY } = await import("./agent-protocol");
-      return agentError(429, "rate_limited", `Sandbox limit for this network reached (${SANDBOXES_PER_NETWORK_PER_DAY} per 24 h).`);
+      const quota = UNCLAIMED_SANDBOX_QUOTA[lane][egressBucket];
+      return agentError(429, "rate_limited", `Unclaimed sandbox limit for this network reached (${quota} live unclaimed in the ${lane} lane). Claiming or expiring a workspace frees a slot${lane === "anonymous" ? "; a proof-of-work raises the ceiling" : ""}.`);
     }
     console.error("[agent:v1] register failed");
     return agentError(500, "server_error", "The workspace could not be created right now.");
@@ -77,6 +178,8 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
   };
   let ctx: SandboxContext = { key: reg.sandboxKey, keyHash: reg.keyHash, sandboxId: reg.sandboxId, agentName: input.agent_name, workspaceId: null, slug: null, expiresAt: reg.expiresAt };
 
+  const { slugBaseFrom, suffixedWorkspaceSlug } = await import("@/lib/workspace-slug-suffix");
+  const base = input.slug_base ?? slugBaseFrom(input.name) ?? "workspace";
   let ws: Awaited<ReturnType<typeof sandbox.provisionSandboxWorkspace>> | null = null;
   for (let draw = 1; draw <= MAX_SLUG_DRAWS && !ws; draw++) {
     try {
@@ -84,12 +187,23 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
     } catch (error) {
       if (isSlugCollision((error as Error).message ?? "") && draw < MAX_SLUG_DRAWS) continue;
       console.error("[agent:v1] provision failed");
+      if (idem) {
+        await sandbox
+          .completeIdempotency(idem.scopeHash, idem.keyHash, { sandboxId: reg.sandboxId, workspaceId: null, slug: null, expiresAt: reg.expiresAt })
+          .catch(() => undefined);
+      }
       // The sandbox exists and is the agent's: hand the key back so it can retry without new work.
       return agentError(500, "server_error", "The sandbox was created but the workspace was not. Retry with POST /api/agent/sandbox/workspace using this key.", { credentials });
     }
   }
   if (!ws) return agentError(500, "server_error", "No free workspace address was found.", { credentials });
   ctx = { ...ctx, workspaceId: ws.workspaceId, slug: ws.slug };
+
+  if (idem) {
+    await sandbox
+      .completeIdempotency(idem.scopeHash, idem.keyHash, { sandboxId: reg.sandboxId, workspaceId: ws.workspaceId, slug: ws.slug, expiresAt: ws.expiresAt })
+      .catch((error) => console.error("[agent:v1] idempotency complete failed", (error as Error).message));
+  }
 
   const warnings: string[] = [];
   let revision: number | null = null;
@@ -111,16 +225,19 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
     }
   }
 
-  const { publicOrigin } = await import("./agent-auth.server");
   const { claimUrl } = await import("./agent-claims");
   const { SANDBOX_TTL_HOURS, AGENT_PROTOCOL_VERSION } = await import("./agent-protocol");
-  const origin = publicOrigin(request);
   const url = claimUrl(origin, ws.claimToken);
   const svg = await sandbox.claimQrSvg(url);
   const auth = `Authorization: ${reg.tokenType} <agent_workspace_token>${jkt ? " + a fresh DPoP proof (ath = base64url(SHA-256(token)))" : ""}`;
   return agentOk(
     {
       protocol_version: AGENT_PROTOCOL_VERSION,
+      lane,
+      egress_bucket: egressBucket,
+      idempotency: idempotencyKey
+        ? { key_accepted: true, note: "Retrying with the same Idempotency-Key and body replays this workspace/claim without a second sandbox or quota charge; secrets are not re-shown." }
+        : { key_accepted: false, note: "Send an Idempotency-Key (UUID) per logical operation so a lost response can be replayed safely." },
       workspace: {
         id: ws.workspaceId,
         slug: ws.slug,
@@ -136,16 +253,18 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
         qr_svg: `data:image/svg+xml;base64,${btoa(svg)}`,
         human_steps: [
           "Open the claim link, or:",
-          "In ROUT: Profile → Personal → the gear icon next to “New workspace” → Claim workspace.",
+          "In ROUT: Profile → Personal → the gear icon next to \u201cNew workspace\u201d → Claim workspace.",
           "Scan the QR code or type the claim code, then sign in and confirm.",
         ],
         note: `The claim code is the human's management key: single-use, expires with the sandbox (${SANDBOX_TTL_HOURS} h). Nothing is public until claimed and published by that human.`,
+        rotate: rotateNext,
       },
       studio: { revision, applied: Boolean(input.profile) && revision !== null },
       apps: { specs: appCount, activation: "OAuth clients (client_id + client_secret) are issued to the human who claims, never to the agent." },
       next: {
         studio: { methods: ["GET", "PATCH"], url: `${origin}${AGENT_V1.studio(ws.workspaceId)}`, auth },
         apps: { methods: ["GET", "PUT"], url: `${origin}${AGENT_V1.apps}`, auth },
+        rotate_claim: rotateNext,
       },
       ...(warnings.length ? { warnings } : {}),
     },
