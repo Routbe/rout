@@ -1,5 +1,6 @@
-# Runs the same checks a contributor runs locally: type check, the full test
-# suite (PGlite, no external database or secret needed) and a production build.
+# Runs the same checks a contributor runs locally: env inventory guard,
+# type check, the full test suite (PGlite, no external database or secret
+# needed) and a production build.
 name: CI
 
 on:
@@ -28,6 +29,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+      # Env inventory guard: fails when code reads an env var that is not
+      # classified in docs/env-inventory.json. No dependencies needed, so it
+      # runs before install as a fail-fast step of this required check.
+      - name: Env inventory check
+        run: bun run env:check
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
 

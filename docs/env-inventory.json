@@ -2355,9 +2355,9 @@
   },
   {
    "name": "PROMO_CODES",
-   "class": "optional-config",
+   "class": "optional-secret",
    "owner": "rout-app",
-   "rotation": "recreate-config",
+   "rotation": "generate-new-at-cutover",
    "inCode": true,
    "codeFiles": [
     "src/lib/promo.server.ts"
