@@ -17,7 +17,7 @@
   "pages.developers.mcp.read": "öffentliches JSON-LD eines Profils, Alias oder Workspaces",
   "pages.developers.mcp.qr": "QR-Code oder Kurzlink (<c>assets:write</c>)",
   "pages.developers.mcp.draft": "Studio-Entwurf vorbereiten (<c>profile:draft</c>)",
-  "pages.developers.mcp.ws": "48-Stunden-Staging-Workspace mit Claim-Link (<c>assets:write</c>)",
+  "pages.developers.mcp.ws": "48-Stunden-Staging-Workspace mit Claim-Link (<c>workspace:create</c>)",
   "pages.developers.start.1": "Erstelle eine App in der <l>Developer Console</l>: Name, Website und Weiterleitungsadressen.",
   "pages.developers.start.2": "Speichere die <c>client_id</c> und das nur einmal angezeigte <c>client_secret</c> auf deinem Server.",
   "pages.developers.start.3": "Richte deine OIDC-Bibliothek auf die Discovery-Adresse unten.",

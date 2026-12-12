@@ -8,7 +8,7 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { randomInt, randomUUID } from "node:crypto";
-import { runQuery } from "@/lib/neon";
+import { runQuery, withDbContext } from "@/lib/neon";
 import { identityPepper } from "@/lib/kyc/pepper.server";
 import { checkDnsTxt, checkWellKnown } from "./dns-verifier.server";
 import { checkLei, checkVat } from "./vies-gleif.server";
@@ -290,7 +290,7 @@ export async function attestationSweep(limit = 50) {
     const proof = s.kind === "dns_txt" ? await checkDnsTxt(s.domain, s.workspaceId, s.nonce) : await checkWellKnown(s.domain, s.workspaceId, s.nonce);
     tally.checked++;
     if (proof.status === "error") { tally.skipped++; continue; } // lookup failures never lapse a seal
-    const out = String(await rpc("rout_trust_domain_report", [s.id, proof.status === "present"]));
+    const out = String(await withDbContext({ userId: null, workspaceId: null }, () => rpc("rout_trust_domain_report", [s.id, proof.status === "present"]))); // cron/system check, db/0317
     if (out === "ok") tally.ok++; else if (out === "failing") tally.failing++; else if (out === "lapsed") tally.lapsed++;
   }
   const maintenance = (await rpc("rout_trust_maintenance", [])) as JsonValue;

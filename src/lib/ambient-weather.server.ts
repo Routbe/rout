@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cityFromBadge, WEATHER_STATES, weatherCacheFresh, weatherCitySchema, weatherStateFromCode, type WeatherState } from "./ambient-weather";
 import { weatherQuery } from "./weather-db.server";
+import { withDbContext } from "@/lib/neon";
 import { isEntitledProfile } from "./entitlement-rules";
 
 type Row = Record<string, unknown>;
@@ -61,7 +62,7 @@ export async function cachedCityWeather(city: string): Promise<WeatherState | nu
   const stored = WEATHER_STATES.find((s) => s === row?.state) ?? null;
   if (weatherCacheFresh(typeof row?.checked_at === "string" ? row.checked_at : null)) return stored;
   // Atomic lease prevents concurrent visitors from making the same API calls.
-  const lease = await weatherQuery<Row>("select public.rout_weather_cache_lease($1) as leased", [key]);
+  const lease = await withDbContext({ userId: null, workspaceId: null }, () => weatherQuery<Row>("select public.rout_weather_cache_lease($1) as leased", [key])); // system cache, db/0318
   if (lease[0]?.["leased"] !== true) return stored;
   let state: WeatherState | null = null;
   try {
@@ -84,7 +85,7 @@ export async function cachedCityWeather(city: string): Promise<WeatherState | nu
     console.warn("[ambient-weather] provider unavailable", error instanceof Error ? error.message : "unknown");
   }
   // Fail neutral, never replace an unknown condition with fake sunny weather.
-  await weatherQuery<Row>("select public.rout_weather_cache_store($1, $2) as stored", [key, state]);
+  await withDbContext({ userId: null, workspaceId: null }, () => weatherQuery<Row>("select public.rout_weather_cache_store($1, $2) as stored", [key, state]));
   return state;
 }
 

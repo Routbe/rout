@@ -2266,6 +2266,87 @@
     },
     {
       "schema": "public",
+      "name": "agent_budget_usage",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "used",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "agent_budget_usage_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "agent_budget_usage_kind_check",
+          "kind": "c",
+          "def": "CHECK ((kind ~ '^[a-z_]{1,40}$'::text))"
+        },
+        {
+          "name": "agent_budget_usage_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (user_id, client_id, kind, window_start)"
+        },
+        {
+          "name": "agent_budget_usage_used_check",
+          "kind": "c",
+          "def": "CHECK ((used >= 0))"
+        },
+        {
+          "name": "agent_budget_usage_user_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX agent_budget_usage_user_idx ON public.agent_budget_usage USING btree (user_id)"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "agent_idempotency_keys",
       "columns": [
         {
@@ -13086,6 +13167,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -13093,6 +13182,11 @@
           "name": "oauth_auth_codes_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (code_hash)"
+        },
+        {
+          "name": "oauth_auth_codes_resource_check",
+          "kind": "c",
+          "def": "CHECK (((resource IS NULL) OR (char_length(resource) <= 300)))"
         }
       ],
       "indexes": [],
@@ -13143,6 +13237,123 @@
           ]
         }
       }
+    },
+    {
+      "schema": "public",
+      "name": "oauth_client_assertion_jti",
+      "columns": [
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "jti_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_client_assertion_jti_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "oauth_client_assertion_jti_jti_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(jti_hash) >= 20) AND (char_length(jti_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_client_assertion_jti_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (client_id, jti_hash)"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "oauth_client_metadata_cache",
+      "columns": [
+        {
+          "name": "url",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "doc",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "negative",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_client_metadata_cache_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (url)"
+        },
+        {
+          "name": "oauth_client_metadata_cache_url_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(url) <= 500))"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
     },
     {
       "schema": "public",
@@ -13584,6 +13795,38 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "registration_kind",
+          "type": "text",
+          "notNull": true,
+          "default": "'console'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "client_metadata_url",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "token_endpoint_auth_method",
+          "type": "text",
+          "notNull": true,
+          "default": "'none'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "jwks",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -13603,14 +13846,34 @@
           "def": "UNIQUE (client_id)"
         },
         {
+          "name": "oauth_clients_client_metadata_url_check",
+          "kind": "c",
+          "def": "CHECK (((client_metadata_url IS NULL) OR (char_length(client_metadata_url) <= 500)))"
+        },
+        {
+          "name": "oauth_clients_jwks_check",
+          "kind": "c",
+          "def": "CHECK (((jwks IS NULL) OR (octet_length((jwks)::text) <= 16384)))"
+        },
+        {
           "name": "oauth_clients_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (id)"
         },
         {
+          "name": "oauth_clients_registration_kind_check",
+          "kind": "c",
+          "def": "CHECK ((registration_kind = ANY (ARRAY['console'::text, 'cimd'::text, 'dcr'::text])))"
+        },
+        {
           "name": "oauth_clients_subject_type_check",
           "kind": "c",
           "def": "CHECK ((subject_type = ANY (ARRAY['public'::text, 'pairwise'::text])))"
+        },
+        {
+          "name": "oauth_clients_token_endpoint_auth_method_check",
+          "kind": "c",
+          "def": "CHECK ((token_endpoint_auth_method = ANY (ARRAY['none'::text, 'client_secret_post'::text, 'client_secret_basic'::text, 'private_key_jwt'::text])))"
         },
         {
           "name": "oauth_clients_workspace_id_fkey",
@@ -13887,6 +14150,190 @@
       ],
       "indexes": [
         "CREATE INDEX oauth_debug_events_client_created_idx ON public.oauth_debug_events USING btree (client_id, created_at DESC)"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "oauth_device_authorizations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "device_code_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_code_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "scopes",
+          "type": "text[]",
+          "notNull": true,
+          "default": "'{}'::text[]",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'pending'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "auth_time",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "interval_seconds",
+          "type": "integer",
+          "notNull": true,
+          "default": "5",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_poll_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "poll_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_device_authorizations_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "oauth_device_authorizations_device_code_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(device_code_hash) >= 20) AND (char_length(device_code_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_device_authorizations_device_code_hash_key",
+          "kind": "u",
+          "def": "UNIQUE (device_code_hash)"
+        },
+        {
+          "name": "oauth_device_authorizations_interval_seconds_check",
+          "kind": "c",
+          "def": "CHECK (((interval_seconds >= 1) AND (interval_seconds <= 120)))"
+        },
+        {
+          "name": "oauth_device_authorizations_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "oauth_device_authorizations_poll_count_check",
+          "kind": "c",
+          "def": "CHECK ((poll_count >= 0))"
+        },
+        {
+          "name": "oauth_device_authorizations_resource_check",
+          "kind": "c",
+          "def": "CHECK (((resource IS NULL) OR (char_length(resource) <= 300)))"
+        },
+        {
+          "name": "oauth_device_authorizations_status_check",
+          "kind": "c",
+          "def": "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'denied'::text, 'consumed'::text])))"
+        },
+        {
+          "name": "oauth_device_authorizations_user_code_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(user_code_hash) >= 20) AND (char_length(user_code_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_device_authorizations_user_code_hash_key",
+          "kind": "u",
+          "def": "UNIQUE (user_code_hash)"
+        },
+        {
+          "name": "oauth_device_authorizations_user_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX oauth_device_authorizations_expiry_idx ON public.oauth_device_authorizations USING btree (expires_at)",
+        "CREATE INDEX oauth_device_authorizations_user_idx ON public.oauth_device_authorizations USING btree (user_id)"
       ],
       "triggers": [],
       "rls": true,
@@ -14261,6 +14708,22 @@
           "default": "now()",
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "dpop_jkt",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -14270,9 +14733,19 @@
           "def": "FOREIGN KEY (client_id) REFERENCES oauth_clients(client_id) ON DELETE CASCADE"
         },
         {
+          "name": "oauth_refresh_tokens_dpop_jkt_check",
+          "kind": "c",
+          "def": "CHECK (((dpop_jkt IS NULL) OR ((char_length(dpop_jkt) >= 20) AND (char_length(dpop_jkt) <= 100))))"
+        },
+        {
           "name": "oauth_refresh_tokens_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "oauth_refresh_tokens_resource_check",
+          "kind": "c",
+          "def": "CHECK (((resource IS NULL) OR (char_length(resource) <= 300)))"
         },
         {
           "name": "oauth_refresh_tokens_token_hash_key",
@@ -36514,6 +36987,18 @@
     },
     {
       "schema": "public",
+      "name": "rotate_oauth_refresh_v2",
+      "args": "old_hash text, target_client text, new_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rotate_oauth_refresh_v2(old_hash text, target_client text, new_hash text)\n RETURNS TABLE(result text, user_id uuid, subject text, scopes text[], family_id uuid, auth_time timestamp with time zone, acr text, resource text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare old public.oauth_refresh_tokens%rowtype;\nbegin\n  select * into old from public.oauth_refresh_tokens t where t.token_hash = old_hash and t.client_id = target_client for update;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], null::uuid, null::timestamptz, null::text, null::text;\n    return;\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(old.family_id::text, 0));\n  if old.used_at is not null then\n    update public.oauth_refresh_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    update public.oauth_access_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    return query select 'reuse'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text;\n    return;\n  end if;\n  if old.revoked_at is not null or old.expires_at <= now()\n    or exists (select 1 from public.oauth_refresh_tokens t where t.family_id = old.family_id and t.revoked_at is not null)\n    or not exists (select 1 from public.oauth_consents c where c.user_id = old.user_id and c.client_id = target_client and c.revoked_at is null and 'offline_access' = any (c.scopes))\n    or not exists (select 1 from public.users u where u.id = old.user_id and not u.is_disabled and u.account_status = 'active')\n    or not exists (select 1 from public.oauth_clients c where c.client_id = target_client and c.status = 'active') then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text;\n    return;\n  end if;\n  update public.oauth_refresh_tokens t set used_at = now() where t.id = old.id;\n  insert into public.oauth_refresh_tokens (family_id, token_hash, client_id, user_id, scopes, expires_at, subject, auth_time, acr, resource)\n  values (old.family_id, new_hash, old.client_id, old.user_id, old.scopes,\n          old.expires_at, old.subject, old.auth_time, old.acr, old.resource);\n  return query select 'ok'::text, old.user_id, old.subject, old.scopes, old.family_id, old.auth_time, old.acr, old.resource;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rotate_oauth_refresh_v3",
+      "args": "old_hash text, target_client text, new_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rotate_oauth_refresh_v3(old_hash text, target_client text, new_hash text)\n RETURNS TABLE(result text, user_id uuid, subject text, scopes text[], family_id uuid, auth_time timestamp with time zone, acr text, resource text, dpop_jkt text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare old public.oauth_refresh_tokens%rowtype;\nbegin\n  select * into old from public.oauth_refresh_tokens t where t.token_hash = old_hash and t.client_id = target_client for update;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], null::uuid, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(old.family_id::text, 0));\n  if old.used_at is not null then\n    update public.oauth_refresh_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    update public.oauth_access_tokens t set revoked_at = coalesce(t.revoked_at, now()) where t.family_id = old.family_id;\n    return query select 'reuse'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  if old.revoked_at is not null or old.expires_at <= now()\n    or exists (select 1 from public.oauth_refresh_tokens t where t.family_id = old.family_id and t.revoked_at is not null)\n    or not exists (select 1 from public.oauth_consents c where c.user_id = old.user_id and c.client_id = target_client and c.revoked_at is null and 'offline_access' = any (c.scopes))\n    or not exists (select 1 from public.users u where u.id = old.user_id and not u.is_disabled and u.account_status = 'active')\n    or not exists (select 1 from public.oauth_clients c where c.client_id = target_client and c.status = 'active') then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text;\n    return;\n  end if;\n  update public.oauth_refresh_tokens t set used_at = now() where t.id = old.id;\n  insert into public.oauth_refresh_tokens (family_id, token_hash, client_id, user_id, scopes, expires_at, subject, auth_time, acr, resource, dpop_jkt)\n  values (old.family_id, new_hash, old.client_id, old.user_id, old.scopes,\n          old.expires_at, old.subject, old.auth_time, old.acr, old.resource, old.dpop_jkt);\n  return query select 'ok'::text, old.user_id, old.subject, old.scopes, old.family_id, old.auth_time, old.acr, old.resource, old.dpop_jkt;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_accept_workspace_invites",
       "args": "p_email text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_accept_workspace_invites(p_email text)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare uid uuid := public.rout_current_user_id(); n integer := 0;\nbegin\n  if uid is null then return 0; end if;\n  with inv as (\n    update public.workspace_invites set status = 'accepted'\n    where status = 'pending'\n      and (invited_user_id = uid or (coalesce(p_email, '') <> '' and invited_user_id is null and lower(email) = lower(p_email)))\n    returning workspace_id, role\n  )\n  insert into public.workspace_members (workspace_id, user_id, role)\n  select distinct on (workspace_id) workspace_id, uid, role from inv\n  on conflict do nothing;\n  get diagnostics n = row_count;\n  return n;\nend $function$"
@@ -36622,6 +37107,12 @@
     },
     {
       "schema": "public",
+      "name": "rout_agent_budget_consume",
+      "args": "p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_budget_consume(p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer)\n RETURNS TABLE(allowed boolean, used integer, retry_after integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_start timestamp with time zone;\n  v_used integer;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_agent_budget_consume: caller mismatch' using errcode = '42501';\n  end if;\n  if p_user is null or p_client is null or pg_catalog.length(p_client) > 500\n     or p_kind is null or p_kind !~ '^[a-z_]{1,40}$'\n     or p_limit is null or p_limit not between 1 and 100000\n     or p_window_seconds is null or p_window_seconds not between 60 and 604800 then\n    raise exception 'invalid budget' using errcode = '22023';\n  end if;\n  v_start := pg_catalog.to_timestamp(\n    pg_catalog.floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);\n  insert into public.agent_budget_usage as u (user_id, client_id, kind, window_start, used)\n  values (p_user, p_client, p_kind, v_start, 1)\n  on conflict (user_id, client_id, kind, window_start)\n    do update set used = u.used + 1 where u.used < p_limit\n  returning u.used into v_used;\n  if v_used is null then\n    select u.used into v_used from public.agent_budget_usage u\n     where u.user_id = p_user and u.client_id = p_client and u.kind = p_kind\n       and u.window_start = v_start;\n    return query select false, coalesce(v_used, p_limit),\n      greatest(1, pg_catalog.ceil(extract(epoch from (v_start + pg_catalog.make_interval(secs => p_window_seconds) - now())))::integer);\n    return;\n  end if;\n  return query select true, v_used, 0;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_agent_claim_preview",
       "args": "p_token_hash text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_agent_claim_preview(p_token_hash text)\n RETURNS TABLE(name text, slug text, expires_at timestamp with time zone, claimed boolean, expired boolean, app_name text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select w.name, w.slug, c.expires_at, c.claimed_at is not null, c.expires_at <= now(),\n         coalesce((select o.name from public.oauth_clients o where o.client_id = c.client_id limit 1),\n                  (select s.agent_name from public.agent_sandboxes s where s.id = c.sandbox_id))\n    from public.agent_workspace_claims c\n    join public.workspaces w on w.id = c.workspace_id\n   where public.rout_current_user_id() is not null\n     and (c.token_hash = p_token_hash or c.code_hash = p_token_hash)\n   limit 1\n$function$"
@@ -36702,19 +37193,19 @@
       "schema": "public",
       "name": "rout_alias_job_enqueue",
       "args": "p_user uuid, p_action text, p_payload jsonb, p_max_attempts integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_enqueue(p_user uuid, p_action text, p_payload jsonb, p_max_attempts integer)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_id uuid;\nbegin\n  if p_user is null or p_action not in ('provision', 'rename', 'pause', 'resume', 'delete', 'freeze')\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 4096\n     or p_max_attempts is null or p_max_attempts not between 1 and 10 then\n    raise exception 'invalid alias job' using errcode = '22023';\n  end if;\n  insert into public.alias_sync_jobs (user_id, action, payload, max_attempts)\n  values (p_user, p_action, coalesce(p_payload, '{}'::jsonb), p_max_attempts)\n  returning id into v_id;\n  return v_id;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_enqueue(p_user uuid, p_action text, p_payload jsonb, p_max_attempts integer)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_id uuid;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_alias_job_enqueue: caller mismatch' using errcode = '42501';\n  end if;\n  if p_user is null or p_action not in ('provision', 'rename', 'pause', 'resume', 'delete', 'freeze')\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 4096\n     or p_max_attempts is null or p_max_attempts not between 1 and 10 then\n    raise exception 'invalid alias job' using errcode = '22023';\n  end if;\n  insert into public.alias_sync_jobs (user_id, action, payload, max_attempts)\n  values (p_user, p_action, coalesce(p_payload, '{}'::jsonb), p_max_attempts)\n  returning id into v_id;\n  return v_id;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_alias_job_finish",
       "args": "p_id uuid, p_status text, p_attempts integer, p_error text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_finish(p_id uuid, p_status text, p_attempts integer, p_error text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_status not in ('done', 'failed', 'pending') or p_attempts is null or p_attempts not between 0 and 100\n     or coalesce(pg_catalog.length(p_error), 0) > 2000 then\n    raise exception 'invalid alias job result' using errcode = '22023';\n  end if;\n  update public.alias_sync_jobs j\n     set status = p_status, attempts = p_attempts, last_error = case when p_status = 'done' then null else p_error end,\n         updated_at = pg_catalog.now()\n   where j.id = p_id and j.status = 'pending';\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_finish(p_id uuid, p_status text, p_attempts integer, p_error text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.alias_sync_jobs x where x.id = p_id\n                       and x.user_id = public.rout_current_user_id()) then\n    raise exception 'rout_alias_job_finish: caller mismatch' using errcode = '42501';\n  end if;\n  if p_status not in ('done', 'failed', 'pending') or p_attempts is null or p_attempts not between 0 and 100\n     or coalesce(pg_catalog.length(p_error), 0) > 2000 then\n    raise exception 'invalid alias job result' using errcode = '22023';\n  end if;\n  update public.alias_sync_jobs j\n     set status = p_status, attempts = p_attempts, last_error = case when p_status = 'done' then null else p_error end,\n         updated_at = pg_catalog.now()\n   where j.id = p_id and j.status = 'pending';\n  return found;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_alias_job_requeue_user",
       "args": "p_user uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_requeue_user(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if not exists (select 1 from public.alias_sync_jobs j where j.user_id = p_user and j.status in ('failed', 'pending')) then\n    return false;\n  end if;\n  update public.alias_sync_jobs j set status = 'pending', attempts = 0, last_error = null, updated_at = pg_catalog.now()\n   where j.user_id = p_user and j.status = 'failed';\n  return true;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_alias_job_requeue_user(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_alias_job_requeue_user: caller mismatch' using errcode = '42501';\n  end if;\n  if not exists (select 1 from public.alias_sync_jobs j where j.user_id = p_user and j.status in ('failed', 'pending')) then\n    return false;\n  end if;\n  update public.alias_sync_jobs j set status = 'pending', attempts = 0, last_error = null, updated_at = pg_catalog.now()\n   where j.user_id = p_user and j.status = 'failed';\n  return true;\nend $function$"
     },
     {
       "schema": "public",
@@ -36840,13 +37331,13 @@
       "schema": "public",
       "name": "rout_availability_enqueue",
       "args": "p_user uuid, p_reason text, p_delay_seconds integer, p_replace_reason boolean",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_availability_enqueue(p_user uuid, p_reason text, p_delay_seconds integer DEFAULT 0, p_replace_reason boolean DEFAULT true)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_user is null or p_reason is null or p_reason !~ '^[a-z_]{1,40}$'\n     or p_delay_seconds is null or p_delay_seconds not between 0 and 86400 then\n    raise exception 'invalid availability job' using errcode = '22023';\n  end if;\n  insert into public.availability_jobs (user_id, reason, run_after)\n  values (p_user, p_reason, pg_catalog.now() + pg_catalog.make_interval(secs => p_delay_seconds))\n  on conflict (user_id) do update\n    set reason = case when p_replace_reason then excluded.reason else public.availability_jobs.reason end,\n        run_after = least(public.availability_jobs.run_after, excluded.run_after);\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_availability_enqueue(p_user uuid, p_reason text, p_delay_seconds integer DEFAULT 0, p_replace_reason boolean DEFAULT true)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_availability_enqueue: caller mismatch' using errcode = '42501';\n  end if;\n  if p_user is null or p_reason is null or p_reason !~ '^[a-z_]{1,40}$'\n     or p_delay_seconds is null or p_delay_seconds not between 0 and 86400 then\n    raise exception 'invalid availability job' using errcode = '22023';\n  end if;\n  insert into public.availability_jobs (user_id, reason, run_after)\n  values (p_user, p_reason, pg_catalog.now() + pg_catalog.make_interval(secs => p_delay_seconds))\n  on conflict (user_id) do update\n    set reason = case when p_replace_reason then excluded.reason else public.availability_jobs.reason end,\n        run_after = least(public.availability_jobs.run_after, excluded.run_after);\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_availability_retry",
       "args": "p_user uuid, p_attempts integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_availability_retry(p_user uuid, p_attempts integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_user is null or p_attempts is null or p_attempts < 0 or p_attempts >= 5 then return false; end if;\n  insert into public.availability_jobs (user_id, reason, run_after, attempts)\n  values (p_user, 'retry', pg_catalog.now() + pg_catalog.make_interval(mins => (2 ^ p_attempts)::int), p_attempts + 1)\n  on conflict (user_id) do nothing;\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_availability_retry(p_user uuid, p_attempts integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_availability_retry: caller mismatch' using errcode = '42501';\n  end if;\n  if p_user is null or p_attempts is null or p_attempts < 0 or p_attempts >= 5 then return false; end if;\n  insert into public.availability_jobs (user_id, reason, run_after, attempts)\n  values (p_user, 'retry', pg_catalog.now() + pg_catalog.make_interval(mins => (2 ^ p_attempts)::int), p_attempts + 1)\n  on conflict (user_id) do nothing;\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -37134,7 +37625,7 @@
       "schema": "public",
       "name": "rout_booking_release_hold",
       "args": "p_booking uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_release_hold(p_booking uuid)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n integer;\nbegin\n  with u as (\n    update public.bookings set status = 'cancelled', hold_expires_at = null, updated_at = now()\n    where id = any(public.rout_booking_group_ids(p_booking)) and status in ('held','pending_payment')\n    returning host_user_id),\n  j as (\n    insert into public.availability_jobs (user_id, reason) select distinct host_user_id, 'hold_released' from u\n    on conflict (user_id) do update set run_after = least(public.availability_jobs.run_after, now())\n    returning 1)\n  select count(*) into n from u;\n  return n;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_release_hold(p_booking uuid)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.bookings x where x.id = p_booking\n                       and x.host_user_id = public.rout_current_user_id()) then\n    raise exception 'rout_booking_release_hold: caller mismatch' using errcode = '42501';\n  end if;\n  with u as (\n    update public.bookings set status = 'cancelled', hold_expires_at = null, updated_at = now()\n    where id = any(public.rout_booking_group_ids(p_booking)) and status in ('held','pending_payment')\n    returning host_user_id),\n  j as (\n    insert into public.availability_jobs (user_id, reason) select distinct host_user_id, 'hold_released' from u\n    on conflict (user_id) do update set run_after = least(public.availability_jobs.run_after, now())\n    returning 1)\n  select count(*) into n from u;\n  return n;\nend $function$"
     },
     {
       "schema": "public",
@@ -37146,13 +37637,13 @@
       "schema": "public",
       "name": "rout_booking_request_resolve",
       "args": "p_id uuid, p_action text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_request_resolve(p_id uuid, p_action text)\n RETURNS TABLE(id uuid, profile_id uuid, guest_name text, guest_email text, preferred_date date, preferred_time text, guest_message text, duration_minutes integer, title text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_action not in ('accept', 'decline') then\n    raise exception 'invalid booking action' using errcode = '22023';\n  end if;\n  return query\n    update public.booking_requests r\n       set status = case when p_action = 'accept' then 'accepted' else 'declined' end, updated_at = pg_catalog.now()\n     where r.id = p_id and r.status = 'pending'\n    returning r.id, r.profile_id, r.guest_name, r.guest_email, r.preferred_date, r.preferred_time,\n              r.guest_message, r.duration_minutes, r.title;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_request_resolve(p_id uuid, p_action text)\n RETURNS TABLE(id uuid, profile_id uuid, guest_name text, guest_email text, preferred_date date, preferred_time text, guest_message text, duration_minutes integer, title text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.booking_requests x where x.id = p_id\n                       and x.profile_id = public.rout_current_user_id()) then\n    raise exception 'rout_booking_request_resolve: caller mismatch' using errcode = '42501';\n  end if;\n  if p_action not in ('accept', 'decline') then\n    raise exception 'invalid booking action' using errcode = '22023';\n  end if;\n  return query\n    update public.booking_requests r\n       set status = case when p_action = 'accept' then 'accepted' else 'declined' end, updated_at = pg_catalog.now()\n     where r.id = p_id and r.status = 'pending'\n    returning r.id, r.profile_id, r.guest_name, r.guest_email, r.preferred_date, r.preferred_time,\n              r.guest_message, r.duration_minutes, r.title;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_booking_set_checkout",
       "args": "p_booking uuid, p_session text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_set_checkout(p_booking uuid, p_session text)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  update public.bookings set stripe_checkout_session_id = p_session, updated_at = now()\n  where id = p_booking and status = 'pending_payment' and stripe_checkout_session_id is null\n    and p_session ~ '^cs_[A-Za-z0-9_]{8,250}$'\n  returning true\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_booking_set_checkout(p_booking uuid, p_session text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.bookings x where x.id = p_booking\n                       and x.host_user_id = public.rout_current_user_id()) then\n    raise exception 'rout_booking_set_checkout: caller mismatch' using errcode = '42501';\n  end if;\n  update public.bookings set stripe_checkout_session_id = p_session, updated_at = now()\n  where id = p_booking and status = 'pending_payment' and stripe_checkout_session_id is null\n    and p_session ~ '^cs_[A-Za-z0-9_]{8,250}$';\n  if found then return true; end if;\n  return null;\nend $function$"
     },
     {
       "schema": "public",
@@ -37296,7 +37787,7 @@
       "schema": "public",
       "name": "rout_didit_usage_bump",
       "args": "p_limit integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_didit_usage_bump(p_limit integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare m date := pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC')::date; v int;\nbegin\n  if p_limit is null or p_limit not between 1 and 100000 then raise exception 'invalid limit' using errcode = '22023'; end if;\n  insert into public.didit_monthly_usage as u (month, success_count) values (m, 1)\n  on conflict (month) do update set success_count = u.success_count + 1 where u.success_count < p_limit\n  returning u.success_count into v;\n  return v is not null;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_didit_usage_bump(p_limit integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare m date := pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC')::date; v int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_didit_usage_bump: system or admin only' using errcode = '42501';\n  end if;\n  if p_limit is null or p_limit not between 1 and 100000 then raise exception 'invalid limit' using errcode = '22023'; end if;\n  insert into public.didit_monthly_usage as u (month, success_count) values (m, 1)\n  on conflict (month) do update set success_count = u.success_count + 1 where u.success_count < p_limit\n  returning u.success_count into v;\n  return v is not null;\nend $function$"
     },
     {
       "schema": "public",
@@ -37308,7 +37799,7 @@
       "schema": "public",
       "name": "rout_didit_usage_release",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_didit_usage_release()\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  update public.didit_monthly_usage set success_count = greatest(success_count - 1, 0)\n   where month = pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC')::date\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_didit_usage_release()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_didit_usage_release: system or admin only' using errcode = '42501';\n  end if;\n  update public.didit_monthly_usage set success_count = greatest(success_count - 1, 0)\n   where month = pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC')::date;\nend $function$"
     },
     {
       "schema": "public",
@@ -37338,7 +37829,7 @@
       "schema": "public",
       "name": "rout_entitlement_grant_early_verified",
       "args": "p_user uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_entitlement_grant_early_verified(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if not exists (select 1 from public.profiles p where p.id = p_user and p.verified) then return false; end if;\n  insert into public.entitlement_overrides (scope_type, scope_id, entitlement_key, value, granted_by)\n  values ('user', p_user, 'PRO_FOR_LIFE', 'true', 'early_verified_promo'),\n         ('user', p_user, 'INCLUDED_PLUS_WORKSPACE', '1', 'early_verified_promo')\n  on conflict (scope_type, scope_id, entitlement_key) do nothing;\n  return true;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_entitlement_grant_early_verified(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_entitlement_grant_early_verified: caller mismatch' using errcode = '42501';\n  end if;\n  if not exists (select 1 from public.profiles p where p.id = p_user and p.verified) then return false; end if;\n  insert into public.entitlement_overrides (scope_type, scope_id, entitlement_key, value, granted_by)\n  values ('user', p_user, 'PRO_FOR_LIFE', 'true', 'early_verified_promo'),\n         ('user', p_user, 'INCLUDED_PLUS_WORKSPACE', '1', 'early_verified_promo')\n  on conflict (scope_type, scope_id, entitlement_key) do nothing;\n  return true;\nend $function$"
     },
     {
       "schema": "public",
@@ -37374,7 +37865,7 @@
       "schema": "public",
       "name": "rout_forwarding_send_check",
       "args": "p_user uuid, p_recipient text, p_per_10min integer, p_per_day integer, p_per_recipient_day integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_forwarding_send_check(p_user uuid, p_recipient text, p_per_10min integer, p_per_day integer, p_per_recipient_day integer)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_recipient text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_recipient, ''))); r_recent int; r_daily int; r_rcpt int;\nbegin\n  if p_user is null or pg_catalog.length(v_recipient) not between 3 and 320 or pg_catalog.strpos(v_recipient, '@') = 0\n     or p_per_10min not between 1 and 100 or p_per_day not between 1 and 100 or p_per_recipient_day not between 1 and 100 then\n    raise exception 'invalid forwarding check' using errcode = '22023';\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rout_fwd:' || p_user::text, 0));\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rout_fwd_rcpt:' || v_recipient, 0));\n  select pg_catalog.count(*) filter (where s.sent_at > pg_catalog.now() - interval '10 minutes'),\n         pg_catalog.count(*) filter (where s.sent_at > pg_catalog.now() - interval '1 day')\n    into r_recent, r_daily\n    from public.forwarding_confirmation_sends s where s.user_id = p_user;\n  select pg_catalog.count(*) into r_rcpt from public.forwarding_confirmation_sends s\n   where pg_catalog.lower(s.recipient) = v_recipient and s.sent_at > pg_catalog.now() - interval '1 day';\n  if r_recent >= p_per_10min or r_daily >= p_per_day then return 'rate_limited_user'; end if;\n  if r_rcpt >= p_per_recipient_day then return 'rate_limited_recipient'; end if;\n  insert into public.forwarding_confirmation_sends (user_id, recipient) values (p_user, v_recipient);\n  return null;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_forwarding_send_check(p_user uuid, p_recipient text, p_per_10min integer, p_per_day integer, p_per_recipient_day integer)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_recipient text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_recipient, ''))); r_recent int; r_daily int; r_rcpt int;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_forwarding_send_check: caller mismatch' using errcode = '42501';\n  end if;\n  if p_user is null or pg_catalog.length(v_recipient) not between 3 and 320 or pg_catalog.strpos(v_recipient, '@') = 0\n     or p_per_10min not between 1 and 100 or p_per_day not between 1 and 100 or p_per_recipient_day not between 1 and 100 then\n    raise exception 'invalid forwarding check' using errcode = '22023';\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rout_fwd:' || p_user::text, 0));\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rout_fwd_rcpt:' || v_recipient, 0));\n  select pg_catalog.count(*) filter (where s.sent_at > pg_catalog.now() - interval '10 minutes'),\n         pg_catalog.count(*) filter (where s.sent_at > pg_catalog.now() - interval '1 day')\n    into r_recent, r_daily\n    from public.forwarding_confirmation_sends s where s.user_id = p_user;\n  select pg_catalog.count(*) into r_rcpt from public.forwarding_confirmation_sends s\n   where pg_catalog.lower(s.recipient) = v_recipient and s.sent_at > pg_catalog.now() - interval '1 day';\n  if r_recent >= p_per_10min or r_daily >= p_per_day then return 'rate_limited_user'; end if;\n  if r_rcpt >= p_per_recipient_day then return 'rate_limited_recipient'; end if;\n  insert into public.forwarding_confirmation_sends (user_id, recipient) values (p_user, v_recipient);\n  return null;\nend $function$"
     },
     {
       "schema": "public",
@@ -37398,7 +37889,7 @@
       "schema": "public",
       "name": "rout_gift_card_mark_delivered",
       "args": "p_gift uuid, p_invoice text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_gift_card_mark_delivered(p_gift uuid, p_invoice text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.gift_cards set status = 'delivered', delivered_at = pg_catalog.now(), invoice_number = p_invoice,\n         updated_at = pg_catalog.now()\n   where id = p_gift and status = 'paid';\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_gift_card_mark_delivered(p_gift uuid, p_invoice text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.gift_cards x where x.id = p_gift\n                       and x.purchaser_user_id = public.rout_current_user_id()) then\n    raise exception 'rout_gift_card_mark_delivered: caller mismatch' using errcode = '42501';\n  end if;\n  update public.gift_cards set status = 'delivered', delivered_at = pg_catalog.now(), invoice_number = p_invoice,\n         updated_at = pg_catalog.now()\n   where id = p_gift and status = 'paid';\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -37482,7 +37973,7 @@
       "schema": "public",
       "name": "rout_hw_record_scan",
       "args": "hid uuid, ok boolean",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_hw_record_scan(hid uuid, ok boolean)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.physical_keys set last_scanned_at = now() where hardware_id = hid and ok;\n  insert into public.physical_key_events (hardware_id, user_id, event)\n    select hid, k.user_id, case when ok then 'verified' else 'rejected' end from public.physical_keys k where k.hardware_id = hid;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_hw_record_scan(hid uuid, ok boolean)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.physical_keys k where k.hardware_id = hid and k.user_id = public.rout_current_user_id()) then\n    raise exception 'rout_hw_record_scan: caller mismatch' using errcode = '42501';\n  end if;\n  update public.physical_keys set last_scanned_at = now() where hardware_id = hid and ok;\n  insert into public.physical_key_events (hardware_id, user_id, event)\n    select hid, k.user_id, case when ok then 'verified' else 'rejected' end from public.physical_keys k where k.hardware_id = hid;\nend $function$"
     },
     {
       "schema": "public",
@@ -37614,7 +38105,7 @@
       "schema": "public",
       "name": "rout_merge_ticket_bind",
       "args": "p_ticket uuid, p_secondary uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_merge_ticket_bind(p_ticket uuid, p_secondary uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.account_merge_tickets t set preview_user_id = p_secondary\n   where t.id = p_ticket and t.used_at is null and t.expires_at > pg_catalog.now() and t.primary_user_id <> p_secondary\n     and (t.preview_user_id is null or t.preview_user_id = p_secondary);\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_merge_ticket_bind(p_ticket uuid, p_secondary uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_secondary\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_merge_ticket_bind: caller mismatch' using errcode = '42501';\n  end if;\n  update public.account_merge_tickets t set preview_user_id = p_secondary\n   where t.id = p_ticket and t.used_at is null and t.expires_at > pg_catalog.now() and t.primary_user_id <> p_secondary\n     and (t.preview_user_id is null or t.preview_user_id = p_secondary);\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -37678,6 +38169,12 @@
     },
     {
       "schema": "public",
+      "name": "rout_oauth_assertion_jti_claim",
+      "args": "p_client text, p_jti_hash text, p_ttl_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_rows integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_assertion_jti_claim: system or admin only' using errcode = '42501';\n  end if;\n  if p_client is null or pg_catalog.length(p_client) > 500\n     or p_jti_hash is null or pg_catalog.length(p_jti_hash) not between 20 and 100 then\n    return false;\n  end if;\n  insert into public.oauth_client_assertion_jti (client_id, jti_hash, expires_at)\n  values (p_client, p_jti_hash,\n          now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 300), 60), 900)))\n  on conflict do nothing;\n  get diagnostics v_rows = row_count;\n  delete from public.oauth_client_assertion_jti j\n   where j.ctid in (select j2.ctid from public.oauth_client_assertion_jti j2\n                     where j2.expires_at < now() limit 200);\n  return v_rows = 1;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_oauth_b64url_sha256",
       "args": "p text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_b64url_sha256(p text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select pg_catalog.translate(pg_catalog.rtrim(pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p, 'UTF8')), 'base64'), '='), '+/', '-_')\n$function$"
@@ -37687,6 +38184,18 @@
       "name": "rout_oauth_can_manage",
       "args": "p_client text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_can_manage(p_client text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select public.rout_current_user_id() is not null and exists (\n    select 1 from public.oauth_clients c\n     where c.client_id = p_client\n       and ((c.workspace_id is null and c.owner_user_id = public.rout_current_user_id())\n         or (c.workspace_id is not null and exists (\n               select 1 from public.workspace_members m\n                where m.workspace_id = c.workspace_id and m.user_id = public.rout_current_user_id()\n                  and m.role::text in ('owner', 'admin', 'developer')))))\n$function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_cimd_cache_get",
+      "args": "p_url text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_cimd_cache_get(p_url text)\n RETURNS TABLE(doc jsonb, negative boolean, fresh boolean)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_cimd_cache_get: system or admin only' using errcode = '42501';\n  end if;\n  return query\n    select c.doc, c.negative, c.expires_at > now()\n      from public.oauth_client_metadata_cache c where c.url = p_url;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_cimd_cache_put",
+      "args": "p_url text, p_doc jsonb, p_negative boolean, p_ttl_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_cimd_cache_put(p_url text, p_doc jsonb, p_negative boolean, p_ttl_seconds integer)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_cimd_cache_put: system or admin only' using errcode = '42501';\n  end if;\n  if p_url is null or pg_catalog.length(p_url) > 500 then return; end if;\n  if p_doc is not null and pg_catalog.octet_length(p_doc::text) > 65536 then return; end if;\n  insert into public.oauth_client_metadata_cache (url, doc, negative, fetched_at, expires_at)\n  values (p_url, p_doc, coalesce(p_negative, false), now(),\n          now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 3600), 60), 86400)))\n  on conflict (url) do update\n    set doc = excluded.doc, negative = excluded.negative,\n        fetched_at = excluded.fetched_at, expires_at = excluded.expires_at;\n  -- Bounded cleanup: expired rows never accumulate unboundedly.\n  delete from public.oauth_client_metadata_cache c\n   where c.ctid in (select c2.ctid from public.oauth_client_metadata_cache c2\n                     where c2.expires_at < now() - interval '1 day' limit 200);\nend $function$"
     },
     {
       "schema": "public",
@@ -37708,6 +38217,18 @@
     },
     {
       "schema": "public",
+      "name": "rout_oauth_client_register_dynamic",
+      "args": "p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_client_register_dynamic(p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_scopes text[];\n  v_uri text;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_client_register_dynamic: system or admin only' using errcode = '42501';\n  end if;\n  if p_kind not in ('cimd', 'dcr') then return false; end if;\n  if p_client_id is null or pg_catalog.length(p_client_id) not between 8 and 500 then return false; end if;\n  if p_kind = 'cimd' and (p_metadata_url is distinct from p_client_id\n      or p_client_id not like 'https://%') then return false; end if;\n  if p_name is null or pg_catalog.length(pg_catalog.btrim(p_name)) not between 1 and 80 then return false; end if;\n  if p_redirect_uris is null or pg_catalog.cardinality(p_redirect_uris) not between 1 and 10 then return false; end if;\n  foreach v_uri in array p_redirect_uris loop\n    if v_uri !~ '^https://[^[:space:]#]+$'\n       and v_uri !~ '^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^[:space:]#]*)?$' then\n      return false;\n    end if;\n  end loop;\n  select pg_catalog.array_agg(distinct s) into v_scopes\n    from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n   where s in ('openid', 'offline_access', 'workspace:draft', 'workspace:create', 'profile:draft',\n               'assets:write', 'identity:read_public');\n  if v_scopes is null or pg_catalog.cardinality(v_scopes) <> pg_catalog.cardinality(coalesce(p_scopes, '{}')) then\n    return false;\n  end if;\n  if not ('openid' = any (v_scopes)) then v_scopes := pg_catalog.array_prepend('openid', v_scopes); end if;\n  insert into public.oauth_clients\n    (owner_user_id, workspace_id, client_id, secret_hash, name, logo_url,\n     homepage_url, redirect_uris, scopes, status, publishing_status,\n     require_pkce, subject_type, registration_kind, client_metadata_url)\n  values (null, null, p_client_id, null, pg_catalog.btrim(p_name), p_logo_url,\n          p_homepage_url, p_redirect_uris, v_scopes, 'active', 'production',\n          true, 'pairwise', p_kind, p_metadata_url)\n  on conflict (client_id) do update\n    set name = excluded.name, logo_url = excluded.logo_url,\n        homepage_url = excluded.homepage_url,\n        redirect_uris = excluded.redirect_uris, scopes = excluded.scopes,\n        updated_at = now()\n    where public.oauth_clients.registration_kind = excluded.registration_kind\n      and public.oauth_clients.client_metadata_url is not distinct from excluded.client_metadata_url;\n  return found;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_client_register_dynamic_v2",
+      "args": "p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text, p_auth_method text, p_jwks jsonb",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_client_register_dynamic_v2(p_kind text, p_client_id text, p_name text, p_logo_url text, p_homepage_url text, p_redirect_uris text[], p_scopes text[], p_metadata_url text, p_auth_method text, p_jwks jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_scopes text[];\n  v_uri text;\n  v_sector text;\n  v_key jsonb;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_client_register_dynamic_v2: system or admin only' using errcode = '42501';\n  end if;\n  if p_kind not in ('cimd', 'dcr') then return false; end if;\n  if p_client_id is null or pg_catalog.length(p_client_id) not between 8 and 500 then return false; end if;\n  if p_kind = 'cimd' and (p_metadata_url is distinct from p_client_id\n      or p_client_id not like 'https://%') then return false; end if;\n  if p_name is null or pg_catalog.length(pg_catalog.btrim(p_name)) not between 1 and 80 then return false; end if;\n  if p_redirect_uris is null or pg_catalog.cardinality(p_redirect_uris) not between 1 and 10 then return false; end if;\n  foreach v_uri in array p_redirect_uris loop\n    if v_uri !~ '^https://[^[:space:]#]+$'\n       and v_uri !~ '^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^[:space:]#]*)?$' then\n      return false;\n    end if;\n  end loop;\n  select pg_catalog.array_agg(distinct s) into v_scopes\n    from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n   where s in ('openid', 'offline_access', 'workspace:draft', 'workspace:create', 'profile:draft',\n               'assets:write', 'identity:read_public');\n  if v_scopes is null or pg_catalog.cardinality(v_scopes) <> pg_catalog.cardinality(coalesce(p_scopes, '{}')) then\n    return false;\n  end if;\n  if not ('openid' = any (v_scopes)) then v_scopes := pg_catalog.array_prepend('openid', v_scopes); end if;\n  -- Client auth: public (none, PKCE) or private_key_jwt with inline public\n  -- keys only. The database repeats the app-side shape checks so an app\n  -- bug cannot register a private key or an unknown method.\n  if coalesce(p_auth_method, 'none') not in ('none', 'private_key_jwt') then return false; end if;\n  if coalesce(p_auth_method, 'none') = 'private_key_jwt' then\n    if p_jwks is null or pg_catalog.jsonb_typeof(p_jwks -> 'keys') <> 'array'\n       or pg_catalog.jsonb_array_length(p_jwks -> 'keys') not between 1 and 5\n       or pg_catalog.octet_length(p_jwks::text) > 16384 then\n      return false;\n    end if;\n    for v_key in select pg_catalog.jsonb_array_elements(p_jwks -> 'keys') loop\n      if v_key ? 'd' then return false; end if;\n      if not ((v_key ->> 'kty' = 'EC' and v_key ->> 'crv' = 'P-256'\n               and pg_catalog.length(coalesce(v_key ->> 'x', '')) = 43\n               and pg_catalog.length(coalesce(v_key ->> 'y', '')) = 43)\n           or (v_key ->> 'kty' = 'OKP' and v_key ->> 'crv' = 'Ed25519'\n               and pg_catalog.length(coalesce(v_key ->> 'x', '')) = 43)) then\n        return false;\n      end if;\n    end loop;\n  elsif p_jwks is not null then\n    return false;\n  end if;\n  v_sector := case when p_kind = 'cimd'\n    then pg_catalog.split_part(pg_catalog.split_part(p_metadata_url, '://', 2), '/', 1)\n    else p_client_id end;\n  insert into public.oauth_clients\n    (owner_user_id, workspace_id, client_id, secret_hash, name, logo_url,\n     homepage_url, redirect_uris, scopes, status, publishing_status,\n     require_pkce, subject_type, registration_kind, client_metadata_url,\n     token_endpoint_auth_method, jwks, sector_id)\n  values (null, null, p_client_id, null, pg_catalog.btrim(p_name), p_logo_url,\n          p_homepage_url, p_redirect_uris, v_scopes, 'active', 'production',\n          true, 'pairwise', p_kind, p_metadata_url,\n          coalesce(p_auth_method, 'none'), p_jwks, v_sector)\n  on conflict (client_id) do update\n    set name = excluded.name, logo_url = excluded.logo_url,\n        homepage_url = excluded.homepage_url,\n        redirect_uris = excluded.redirect_uris, scopes = excluded.scopes,\n        token_endpoint_auth_method = excluded.token_endpoint_auth_method,\n        jwks = excluded.jwks,\n        sector_id = coalesce(public.oauth_clients.sector_id, excluded.sector_id),\n        updated_at = now()\n    where public.oauth_clients.registration_kind = excluded.registration_kind\n      and public.oauth_clients.client_metadata_url is not distinct from excluded.client_metadata_url;\n  return found;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_oauth_client_secret_hash",
       "args": "p_client text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_client_secret_hash(p_client text)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select c.secret_hash from public.oauth_clients c where c.client_id = p_client and c.status = 'active' limit 1\n$function$"
@@ -37726,9 +38247,21 @@
     },
     {
       "schema": "public",
+      "name": "rout_oauth_code_consume_v2",
+      "args": "p_code_hash text, p_client text, p_redirect text, p_verifier text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_consume_v2(p_code_hash text, p_client text, p_redirect text, p_verifier text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], nonce text, acr text, auth_time timestamp with time zone, rich_identity boolean, redirect_uri text, has_pkce boolean, resource text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare r public.oauth_auth_codes%rowtype;\nbegin\n  update public.oauth_auth_codes c set consumed_at = now()\n   where c.code_hash = p_code_hash and c.consumed_at is null and c.expires_at > now()\n  returning c.* into r;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.client_id is distinct from p_client then\n    return query select 'client_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.redirect_uri is distinct from p_redirect then\n    return query select 'redirect_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, r.redirect_uri, null::boolean, null::text;\n    return;\n  end if;\n  if coalesce(r.code_challenge, '') <> '' then\n    if coalesce(p_verifier, '') = '' then\n      return query select 'pkce_missing'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n    if public.rout_oauth_b64url_sha256(p_verifier) <> r.code_challenge then\n      return query select 'pkce_failed'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n  end if;\n  return query select 'ok'::text, r.user_id, r.scopes, r.nonce, r.acr, r.auth_time, r.rich_identity, r.redirect_uri,\n    coalesce(r.code_challenge, '') <> '', r.resource;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_oauth_code_issue",
       "args": "p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_issue(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid := public.rout_current_user_id();\nbegin\n  if v_user is null then raise exception 'forbidden' using errcode = '42501'; end if;\n  if p_code_hash is null or pg_catalog.length(p_code_hash) not between 20 and 200 then return false; end if;\n  if not exists (select 1 from public.oauth_clients c where c.client_id = p_client and c.status = 'active'\n                   and p_redirect = any (c.redirect_uris)) then\n    return false;\n  end if;\n  insert into public.oauth_auth_codes (code_hash, client_id, user_id, redirect_uri, scopes, code_challenge,\n    nonce, expires_at, acr, rich_identity)\n  values (p_code_hash, p_client, v_user, p_redirect, coalesce(p_scopes, '{}'), coalesce(p_challenge, ''),\n    p_nonce, now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 60), 1), 600)),\n    p_acr, coalesce(p_rich, false));\n  return true;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_code_issue_v2",
+      "args": "p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_issue_v2(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid := public.rout_current_user_id();\nbegin\n  if v_user is null then raise exception 'forbidden' using errcode = '42501'; end if;\n  if p_code_hash is null or pg_catalog.length(p_code_hash) not between 20 and 200 then return false; end if;\n  if p_resource is not null and pg_catalog.length(p_resource) > 300 then return false; end if;\n  if not exists (select 1 from public.oauth_clients c where c.client_id = p_client and c.status = 'active'\n                   and p_redirect = any (c.redirect_uris)) then\n    return false;\n  end if;\n  insert into public.oauth_auth_codes (code_hash, client_id, user_id, redirect_uri, scopes, code_challenge,\n    nonce, expires_at, acr, rich_identity, resource)\n  values (p_code_hash, p_client, v_user, p_redirect, coalesce(p_scopes, '{}'), coalesce(p_challenge, ''),\n    p_nonce, now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 60), 1), 600)),\n    p_acr, coalesce(p_rich, false), p_resource);\n  return true;\nend $function$"
     },
     {
       "schema": "public",
@@ -37758,7 +38291,31 @@
       "schema": "public",
       "name": "rout_oauth_debug_log",
       "args": "p_client text, p_endpoint text, p_outcome text, p_error text, p_detail jsonb",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_debug_log(p_client text, p_endpoint text, p_outcome text, p_error text, p_detail jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_endpoint not in ('authorize', 'token', 'userinfo') or p_outcome not in ('success', 'error')\n     or p_client is null or pg_catalog.length(p_client) > 100\n     or pg_catalog.octet_length(coalesce(p_detail, '{}'::jsonb)::text) > 4000\n     or not exists (select 1 from public.oauth_clients c where c.client_id = p_client) then\n    return;\n  end if;\n  insert into public.oauth_debug_events (client_id, endpoint, outcome, error_code, detail)\n  values (p_client, p_endpoint, p_outcome, left(p_error, 100), coalesce(p_detail, '{}'::jsonb));\n  if pg_catalog.random() < 0.02 then\n    delete from public.oauth_debug_events e where e.created_at < now() - interval '7 days';\n  end if;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_debug_log(p_client text, p_endpoint text, p_outcome text, p_error text, p_detail jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_debug_log: system or admin only' using errcode = '42501';\n  end if;\n  if p_endpoint not in ('authorize', 'token', 'userinfo') or p_outcome not in ('success', 'error')\n     or p_client is null or pg_catalog.length(p_client) > 100\n     or pg_catalog.octet_length(coalesce(p_detail, '{}'::jsonb)::text) > 4000\n     or not exists (select 1 from public.oauth_clients c where c.client_id = p_client) then\n    return;\n  end if;\n  insert into public.oauth_debug_events (client_id, endpoint, outcome, error_code, detail)\n  values (p_client, p_endpoint, p_outcome, left(p_error, 100), coalesce(p_detail, '{}'::jsonb));\n  if pg_catalog.random() < 0.02 then\n    delete from public.oauth_debug_events e where e.created_at < now() - interval '7 days';\n  end if;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_create",
+      "args": "p_device_hash text, p_user_hash text, p_client text, p_scopes text[], p_resource text, p_ttl_seconds integer, p_interval_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_create(p_device_hash text, p_user_hash text, p_client text, p_scopes text[], p_resource text, p_ttl_seconds integer, p_interval_seconds integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_device_create: system or admin only' using errcode = '42501';\n  end if;\n  if p_device_hash is null or pg_catalog.length(p_device_hash) not between 20 and 100\n     or p_user_hash is null or pg_catalog.length(p_user_hash) not between 20 and 100 then\n    return false;\n  end if;\n  -- Class-1 agent scopes only, re-checked in the database.\n  if exists (select 1 from pg_catalog.unnest(coalesce(p_scopes, '{}')) as s\n              where s not in ('openid', 'offline_access', 'workspace:draft', 'workspace:create',\n                              'profile:draft', 'assets:write', 'identity:read_public')) then\n    return false;\n  end if;\n  if not exists (select 1 from public.oauth_clients c\n                  where c.client_id = p_client and c.status = 'active'\n                    and coalesce(p_scopes, '{}') <@ c.scopes) then\n    return false;\n  end if;\n  insert into public.oauth_device_authorizations\n    (device_code_hash, user_code_hash, client_id, scopes, resource,\n     interval_seconds, expires_at)\n  values (p_device_hash, p_user_hash, p_client, coalesce(p_scopes, '{}'), p_resource,\n          least(greatest(coalesce(p_interval_seconds, 5), 1), 120),\n          now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 600), 60), 900)));\n  -- Bounded cleanup: expired rows never accumulate unboundedly.\n  delete from public.oauth_device_authorizations d\n   where d.ctid in (select d2.ctid from public.oauth_device_authorizations d2\n                     where d2.expires_at < now() - interval '1 day' limit 200);\n  return true;\nexception when unique_violation then\n  return false;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_decide",
+      "args": "p_user_hash text, p_approve boolean",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_decide(p_user_hash text, p_approve boolean)\n RETURNS TABLE(result text, client_id text, scopes text[])\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_user uuid := public.rout_current_user_id();\n  r public.oauth_device_authorizations%rowtype;\nbegin\n  if v_user is null then\n    raise exception 'rout_oauth_device_decide: member context required' using errcode = '42501';\n  end if;\n  update public.oauth_device_authorizations d\n     set status = case when p_approve then 'approved' else 'denied' end,\n         user_id = case when p_approve then v_user else null end,\n         auth_time = case when p_approve then now() else null end\n   where d.user_code_hash = p_user_hash and d.status = 'pending' and d.expires_at > now()\n  returning d.* into r;\n  if not found then\n    return query select 'invalid'::text, null::text, null::text[];\n    return;\n  end if;\n  return query select r.status, r.client_id, r.scopes;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_lookup",
+      "args": "p_user_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_lookup(p_user_hash text)\n RETURNS TABLE(client_id text, scopes text[], resource text, status text, expires_at timestamp with time zone, created_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is null then\n    raise exception 'rout_oauth_device_lookup: member context required' using errcode = '42501';\n  end if;\n  return query\n    select d.client_id, d.scopes, d.resource, d.status, d.expires_at, d.created_at\n      from public.oauth_device_authorizations d\n     where d.user_code_hash = p_user_hash and d.expires_at > now();\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_device_poll",
+      "args": "p_device_hash text, p_client text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_device_poll(p_device_hash text, p_client text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], resource text, auth_time timestamp with time zone, interval_seconds integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  r public.oauth_device_authorizations%rowtype;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_device_poll: system or admin only' using errcode = '42501';\n  end if;\n  select * into r from public.oauth_device_authorizations d\n   where d.device_code_hash = p_device_hash for update;\n  if not found or r.client_id is distinct from p_client then\n    return query select 'invalid_grant'::text, null::uuid, null::text[], null::text, null::timestamptz, 5;\n    return;\n  end if;\n  if r.expires_at <= now() then\n    return query select 'expired_token'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.status = 'denied' then\n    return query select 'access_denied'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.status = 'consumed' then\n    return query select 'invalid_grant'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  if r.last_poll_at is not null\n     and r.last_poll_at + pg_catalog.make_interval(secs => r.interval_seconds) > now() then\n    update public.oauth_device_authorizations d\n       set interval_seconds = least(d.interval_seconds + 5, 120),\n           last_poll_at = now(), poll_count = d.poll_count + 1\n     where d.id = r.id\n    returning d.interval_seconds into r.interval_seconds;\n    return query select 'slow_down'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\n    return;\n  end if;\n  update public.oauth_device_authorizations d\n     set last_poll_at = now(), poll_count = d.poll_count + 1,\n         status = case when d.status = 'approved' then 'consumed' else d.status end\n   where d.id = r.id;\n  if r.status = 'approved' then\n    return query select 'ok'::text, r.user_id, r.scopes, r.resource, r.auth_time, r.interval_seconds;\n    return;\n  end if;\n  return query select 'authorization_pending'::text, null::uuid, null::text[], null::text, null::timestamptz, r.interval_seconds;\nend $function$"
     },
     {
       "schema": "public",
@@ -37776,13 +38333,13 @@
       "schema": "public",
       "name": "rout_oauth_signing_key_retire_legacy",
       "args": "p_kid text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_key_retire_legacy(p_kid text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.oauth_signing_keys k set private_jwk = null, retired_at = coalesce(k.retired_at, now())\n   where k.kid = p_kid and k.private_jwk is not null;\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_key_retire_legacy(p_kid text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_signing_key_retire_legacy: system or admin only' using errcode = '42501';\n  end if;\n  update public.oauth_signing_keys k set private_jwk = null, retired_at = coalesce(k.retired_at, now())\n   where k.kid = p_kid and k.private_jwk is not null;\n  return found;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_oauth_signing_key_rotate",
       "args": "p_kid text, p_public jsonb, p_sealed text, p_iv text, p_fingerprint text, p_alg text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_key_rotate(p_kid text, p_public jsonb, p_sealed text, p_iv text, p_fingerprint text, p_alg text)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_created timestamptz;\nbegin\n  if p_kid is null or p_public is null or p_sealed is null or p_iv is null or p_alg is distinct from 'ES256'\n     or p_public ? 'd' then\n    raise exception 'invalid_signing_key' using errcode = '22023';\n  end if;\n  insert into public.oauth_signing_keys (kid, private_jwk, public_jwk, private_jwk_sealed, private_jwk_iv, kek_fingerprint, alg)\n  values (p_kid, null, p_public, p_sealed, p_iv, p_fingerprint, p_alg)\n  returning created_at into v_created;\n  update public.oauth_signing_keys k set retired_at = now()\n   where k.retired_at is null and k.kid <> p_kid and k.created_at <= v_created;\n  return v_created;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_key_rotate(p_kid text, p_public jsonb, p_sealed text, p_iv text, p_fingerprint text, p_alg text)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_created timestamptz;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_signing_key_rotate: system or admin only' using errcode = '42501';\n  end if;\n  if p_kid is null or p_public is null or p_sealed is null or p_iv is null or p_alg is distinct from 'ES256'\n     or p_public ? 'd' then\n    raise exception 'invalid_signing_key' using errcode = '22023';\n  end if;\n  insert into public.oauth_signing_keys (kid, private_jwk, public_jwk, private_jwk_sealed, private_jwk_iv, kek_fingerprint, alg)\n  values (p_kid, null, p_public, p_sealed, p_iv, p_fingerprint, p_alg)\n  returning created_at into v_created;\n  update public.oauth_signing_keys k set retired_at = now()\n   where k.retired_at is null and k.kid <> p_kid and k.created_at <= v_created;\n  return v_created;\nend $function$"
     },
     {
       "schema": "public",
@@ -37794,7 +38351,7 @@
       "schema": "public",
       "name": "rout_oauth_signing_keys_wipe",
       "args": "p_kids text[]",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_keys_wipe(p_kids text[])\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n integer;\nbegin\n  update public.oauth_signing_keys k set private_jwk = null, private_jwk_sealed = null, private_jwk_iv = null\n   where k.kid = any (p_kids) and (k.retired_at is not null or k.revoked_at is not null);\n  get diagnostics n = row_count;\n  return n;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_signing_keys_wipe(p_kids text[])\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_signing_keys_wipe: system or admin only' using errcode = '42501';\n  end if;\n  update public.oauth_signing_keys k set private_jwk = null, private_jwk_sealed = null, private_jwk_iv = null\n   where k.kid = any (p_kids) and (k.retired_at is not null or k.revoked_at is not null);\n  get diagnostics n = row_count;\n  return n;\nend $function$"
     },
     {
       "schema": "public",
@@ -37860,7 +38417,7 @@
       "schema": "public",
       "name": "rout_onboarding_draft_drop",
       "args": "p_key text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_drop(p_key text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  delete from public.onboarding_drafts d where public.rout_onboarding_key_ok(p_key) and d.email = p_key\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_drop(p_key text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and p_key not like 'token:%'\n     and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.users u where u.id = public.rout_current_user_id()\n                       and pg_catalog.lower(coalesce(u.email, '')) = p_key)\n     and not exists (select 1 from public.users u\n                       join neon_auth.\"user\" au on au.id = u.auth_user_id\n                      where u.id = public.rout_current_user_id()\n                        and pg_catalog.lower(au.email) = p_key) then\n    raise exception 'rout_onboarding_draft_drop: caller mismatch' using errcode = '42501';\n  end if;\n  delete from public.onboarding_drafts d where public.rout_onboarding_key_ok(p_key) and d.email = p_key;\nend $function$"
     },
     {
       "schema": "public",
@@ -37872,7 +38429,7 @@
       "schema": "public",
       "name": "rout_onboarding_draft_put",
       "args": "p_key text, p_draft jsonb",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_put(p_key text, p_draft jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if not public.rout_onboarding_key_ok(p_key) or p_draft is null or pg_catalog.octet_length(p_draft::text) > 262144 then\n    raise exception 'invalid onboarding draft' using errcode = '22023';\n  end if;\n  insert into public.onboarding_drafts (email, draft, updated_at) values (p_key, p_draft, pg_catalog.now())\n  on conflict (email) do update set draft = excluded.draft, updated_at = pg_catalog.now();\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_onboarding_draft_put(p_key text, p_draft jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and p_key not like 'token:%'\n     and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.users u where u.id = public.rout_current_user_id()\n                       and pg_catalog.lower(coalesce(u.email, '')) = p_key)\n     and not exists (select 1 from public.users u\n                       join neon_auth.\"user\" au on au.id = u.auth_user_id\n                      where u.id = public.rout_current_user_id()\n                        and pg_catalog.lower(au.email) = p_key) then\n    raise exception 'rout_onboarding_draft_put: caller mismatch' using errcode = '42501';\n  end if;\n  if not public.rout_onboarding_key_ok(p_key) or p_draft is null or pg_catalog.octet_length(p_draft::text) > 262144 then\n    raise exception 'invalid onboarding draft' using errcode = '22023';\n  end if;\n  insert into public.onboarding_drafts (email, draft, updated_at) values (p_key, p_draft, pg_catalog.now())\n  on conflict (email) do update set draft = excluded.draft, updated_at = pg_catalog.now();\nend $function$"
     },
     {
       "schema": "public",
@@ -38304,7 +38861,7 @@
       "schema": "public",
       "name": "rout_purge_expired_ephemeral_vaults",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_purge_expired_ephemeral_vaults()\n RETURNS integer\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  with d as (delete from public.ephemeral_vaults v where v.expires_at <= now() returning 1)\n  select count(*)::integer from d\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_purge_expired_ephemeral_vaults()\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_purge_expired_ephemeral_vaults: system or admin only' using errcode = '42501';\n  end if;\n  with d as (delete from public.ephemeral_vaults v where v.expires_at <= now() returning 1)\n  select count(*)::integer from d into n;\n  return n;\nend $function$"
     },
     {
       "schema": "public",
@@ -38490,7 +39047,7 @@
       "schema": "public",
       "name": "rout_referral_claim",
       "args": "p_inviter uuid, p_invitee uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_referral_claim(p_inviter uuid, p_invitee uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if p_inviter is null or p_invitee is null or p_inviter = p_invitee then return false; end if;\n  if not exists (select 1 from public.users u where u.id = p_invitee and u.created_at > pg_catalog.now() - interval '24 hours') then\n    return false;\n  end if;\n  insert into public.referrals (inviter_id, invitee_id) values (p_inviter, p_invitee)\n  on conflict (invitee_id) do nothing returning id into v;\n  return v is not null;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_referral_claim(p_inviter uuid, p_invitee uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_invitee\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_referral_claim: caller mismatch' using errcode = '42501';\n  end if;\n  if p_inviter is null or p_invitee is null or p_inviter = p_invitee then return false; end if;\n  if not exists (select 1 from public.users u where u.id = p_invitee and u.created_at > pg_catalog.now() - interval '24 hours') then\n    return false;\n  end if;\n  insert into public.referrals (inviter_id, invitee_id) values (p_inviter, p_invitee)\n  on conflict (invitee_id) do nothing returning id into v;\n  return v is not null;\nend $function$"
     },
     {
       "schema": "public",
@@ -38502,7 +39059,7 @@
       "schema": "public",
       "name": "rout_referral_mark_verified",
       "args": "p_invitee uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_referral_mark_verified(p_invitee uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  update public.referrals set verified = true, verified_at = pg_catalog.now()\n   where invitee_id = p_invitee and not verified\n  returning inviter_id into v;\n  return v;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_referral_mark_verified(p_invitee uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_invitee\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_referral_mark_verified: caller mismatch' using errcode = '42501';\n  end if;\n  update public.referrals set verified = true, verified_at = pg_catalog.now()\n   where invitee_id = p_invitee and not verified\n  returning inviter_id into v;\n  return v;\nend $function$"
     },
     {
       "schema": "public",
@@ -38586,13 +39143,13 @@
       "schema": "public",
       "name": "rout_security_event_write",
       "args": "p_user uuid, p_kind text, p_severity text, p_message text, p_details jsonb",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_security_event_write(p_user uuid, p_kind text, p_severity text, p_message text, p_details jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_kind is null or p_kind !~ '^[a-z0-9_]{1,64}$' or p_severity not in ('info', 'warning', 'error', 'critical')\n     or p_message is null or pg_catalog.length(p_message) not between 1 and 1000\n     or pg_catalog.octet_length(coalesce(p_details, '{}'::jsonb)::text) > 16384 then\n    raise exception 'invalid security event' using errcode = '22023';\n  end if;\n  insert into public.security_events (user_id, kind, severity, message, details)\n  values (p_user, p_kind, p_severity, p_message, coalesce(p_details, '{}'::jsonb));\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_security_event_write(p_user uuid, p_kind text, p_severity text, p_message text, p_details jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_security_event_write: caller mismatch' using errcode = '42501';\n  end if;\n  if p_kind is null or p_kind !~ '^[a-z0-9_]{1,64}$' or p_severity not in ('info', 'warning', 'error', 'critical')\n     or p_message is null or pg_catalog.length(p_message) not between 1 and 1000\n     or pg_catalog.octet_length(coalesce(p_details, '{}'::jsonb)::text) > 16384 then\n    raise exception 'invalid security event' using errcode = '22023';\n  end if;\n  insert into public.security_events (user_id, kind, severity, message, details)\n  values (p_user, p_kind, p_severity, p_message, coalesce(p_details, '{}'::jsonb));\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_sepa_review_queue",
       "args": "p_payment uuid, p_user uuid, p_reason text, p_reference text, p_amount integer, p_expected integer, p_payer_name text, p_holder_name text, p_match_score numeric, p_notes text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_sepa_review_queue(p_payment uuid, p_user uuid, p_reason text, p_reference text, p_amount integer, p_expected integer, p_payer_name text, p_holder_name text, p_match_score numeric, p_notes text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if coalesce(p_reason, 'name_mismatch') !~ '^[a-z_]{1,40}$' or coalesce(pg_catalog.length(p_reference), 0) > 80\n     or coalesce(pg_catalog.length(p_payer_name), 0) > 300 or coalesce(pg_catalog.length(p_holder_name), 0) > 300\n     or coalesce(pg_catalog.length(p_notes), 0) > 2000 then\n    raise exception 'invalid review' using errcode = '22023';\n  end if;\n  insert into public.sepa_review_queue as q\n    (payment_id, user_id, reason, reference, amount_cents, expected_cents, payer_name, holder_name, match_score, notes)\n  values (p_payment, p_user, coalesce(p_reason, 'name_mismatch'), p_reference, p_amount, p_expected,\n          p_payer_name, p_holder_name, p_match_score, p_notes)\n  on conflict (payment_id) where status = 'open' and payment_id is not null\n  do update set reference = coalesce(excluded.reference, q.reference), amount_cents = excluded.amount_cents,\n                payer_name = coalesce(excluded.payer_name, q.payer_name), match_score = excluded.match_score\n  returning q.id into v;\n  return v;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_sepa_review_queue(p_payment uuid, p_user uuid, p_reason text, p_reference text, p_amount integer, p_expected integer, p_payer_name text, p_holder_name text, p_match_score numeric, p_notes text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_sepa_review_queue: system or admin only' using errcode = '42501';\n  end if;\n  if coalesce(p_reason, 'name_mismatch') !~ '^[a-z_]{1,40}$' or coalesce(pg_catalog.length(p_reference), 0) > 80\n     or coalesce(pg_catalog.length(p_payer_name), 0) > 300 or coalesce(pg_catalog.length(p_holder_name), 0) > 300\n     or coalesce(pg_catalog.length(p_notes), 0) > 2000 then\n    raise exception 'invalid review' using errcode = '22023';\n  end if;\n  insert into public.sepa_review_queue as q\n    (payment_id, user_id, reason, reference, amount_cents, expected_cents, payer_name, holder_name, match_score, notes)\n  values (p_payment, p_user, coalesce(p_reason, 'name_mismatch'), p_reference, p_amount, p_expected,\n          p_payer_name, p_holder_name, p_match_score, p_notes)\n  on conflict (payment_id) where status = 'open' and payment_id is not null\n  do update set reference = coalesce(excluded.reference, q.reference), amount_cents = excluded.amount_cents,\n                payer_name = coalesce(excluded.payer_name, q.payer_name), match_score = excluded.match_score\n  returning q.id into v;\n  return v;\nend $function$"
     },
     {
       "schema": "public",
@@ -38682,7 +39239,7 @@
       "schema": "public",
       "name": "rout_subscriber_sync_result",
       "args": "p_id uuid, p_ok boolean, p_error text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_subscriber_sync_result(p_id uuid, p_ok boolean, p_error text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  update public.profile_subscribers\n     set brevo_synced_at = case when p_ok then now() else null end,\n         brevo_error = case when p_ok then null else left(coalesce(p_error, 'error'), 200) end,\n         updated_at = now()\n   where id = p_id and status = 'confirmed';\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_subscriber_sync_result(p_id uuid, p_ok boolean, p_error text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.profile_subscribers x where x.id = p_id\n                       and x.owner_user_id = public.rout_current_user_id()) then\n    raise exception 'rout_subscriber_sync_result: caller mismatch' using errcode = '42501';\n  end if;\n  update public.profile_subscribers\n     set brevo_synced_at = case when p_ok then now() else null end,\n         brevo_error = case when p_ok then null else left(coalesce(p_error, 'error'), 200) end,\n         updated_at = now()\n   where id = p_id and status = 'confirmed';\nend $function$"
     },
     {
       "schema": "public",
@@ -38736,7 +39293,7 @@
       "schema": "public",
       "name": "rout_telegram_contact_forget",
       "args": "p_chat_id bigint",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_telegram_contact_forget(p_chat_id bigint)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  delete from public.telegram_verify_sessions where chat_id = p_chat_id\n$function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_telegram_contact_forget(p_chat_id bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_telegram_contact_forget: system or admin only' using errcode = '42501';\n  end if;\n  delete from public.telegram_verify_sessions where chat_id = p_chat_id;\nend $function$"
     },
     {
       "schema": "public",
@@ -38748,7 +39305,7 @@
       "schema": "public",
       "name": "rout_telegram_contact_remember",
       "args": "p_chat_id bigint, p_phone_enc text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_telegram_contact_remember(p_chat_id bigint, p_phone_enc text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_chat_id is null or p_phone_enc is null or pg_catalog.length(p_phone_enc) not between 1 and 2000 then\n    raise exception 'invalid contact' using errcode = '22023';\n  end if;\n  insert into public.telegram_verify_sessions (chat_id, phone_enc, expires_at)\n  values (p_chat_id, p_phone_enc, pg_catalog.now() + interval '15 minutes')\n  on conflict (chat_id) do update set phone_enc = excluded.phone_enc, expires_at = excluded.expires_at;\n  delete from public.telegram_verify_sessions where expires_at < pg_catalog.now() - interval '1 hour';\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_telegram_contact_remember(p_chat_id bigint, p_phone_enc text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_telegram_contact_remember: system or admin only' using errcode = '42501';\n  end if;\n  if p_chat_id is null or p_phone_enc is null or pg_catalog.length(p_phone_enc) not between 1 and 2000 then\n    raise exception 'invalid contact' using errcode = '22023';\n  end if;\n  insert into public.telegram_verify_sessions (chat_id, phone_enc, expires_at)\n  values (p_chat_id, p_phone_enc, pg_catalog.now() + interval '15 minutes')\n  on conflict (chat_id) do update set phone_enc = excluded.phone_enc, expires_at = excluded.expires_at;\n  delete from public.telegram_verify_sessions where expires_at < pg_catalog.now() - interval '1 hour';\nend $function$"
     },
     {
       "schema": "public",
@@ -38796,7 +39353,7 @@
       "schema": "public",
       "name": "rout_trust_domain_report",
       "args": "p_id uuid, p_present boolean",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_trust_domain_report(p_id uuid, p_present boolean)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare a public.workspace_trust_attestations%rowtype;\nbegin\n  select * into a from public.workspace_trust_attestations x where x.id = p_id and x.layer = 'domain' and x.status = 'active' for update;\n  if not found or p_present is null then return 'ignored'; end if;\n  if p_present then\n    update public.workspace_trust_attestations x set last_checked_at = now(), failing_since = null where x.id = p_id;\n    return 'ok';\n  end if;\n  if a.failing_since is null then\n    update public.workspace_trust_attestations x set last_checked_at = now(), failing_since = now() where x.id = p_id;\n    perform public.rout_trust_log(a.workspace_id, p_id, 'domain_check_failed', null, '{}'::jsonb);\n    return 'failing';\n  end if;\n  if now() - a.failing_since < interval '72 hours' then\n    update public.workspace_trust_attestations x set last_checked_at = now() where x.id = p_id;\n    return 'failing';\n  end if;\n  update public.workspace_trust_attestations x set status = 'lapsed', ended_at = now(), end_reason = 'record_missing', last_checked_at = now()\n   where x.id = p_id;\n  update public.workspaces w set domain_verified_at = null where w.id = a.workspace_id and w.domain = a.domain;\n  perform public.rout_trust_log(a.workspace_id, p_id, 'domain_lapsed', null, '{}'::jsonb);\n  perform public.rout_trust_end_mandates(a.workspace_id, null, 'declared', 'revoked', 'domain_lapsed', null);\n  perform public.rout_trust_entity_recompute(a.workspace_id);\n  return 'lapsed';\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_trust_domain_report(p_id uuid, p_present boolean)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare a public.workspace_trust_attestations%rowtype;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_trust_domain_report: system or admin only' using errcode = '42501';\n  end if;\n  select * into a from public.workspace_trust_attestations x where x.id = p_id and x.layer = 'domain' and x.status = 'active' for update;\n  if not found or p_present is null then return 'ignored'; end if;\n  if p_present then\n    update public.workspace_trust_attestations x set last_checked_at = now(), failing_since = null where x.id = p_id;\n    return 'ok';\n  end if;\n  if a.failing_since is null then\n    update public.workspace_trust_attestations x set last_checked_at = now(), failing_since = now() where x.id = p_id;\n    perform public.rout_trust_log(a.workspace_id, p_id, 'domain_check_failed', null, '{}'::jsonb);\n    return 'failing';\n  end if;\n  if now() - a.failing_since < interval '72 hours' then\n    update public.workspace_trust_attestations x set last_checked_at = now() where x.id = p_id;\n    return 'failing';\n  end if;\n  update public.workspace_trust_attestations x set status = 'lapsed', ended_at = now(), end_reason = 'record_missing', last_checked_at = now()\n   where x.id = p_id;\n  update public.workspaces w set domain_verified_at = null where w.id = a.workspace_id and w.domain = a.domain;\n  perform public.rout_trust_log(a.workspace_id, p_id, 'domain_lapsed', null, '{}'::jsonb);\n  perform public.rout_trust_end_mandates(a.workspace_id, null, 'declared', 'revoked', 'domain_lapsed', null);\n  perform public.rout_trust_entity_recompute(a.workspace_id);\n  return 'lapsed';\nend $function$"
     },
     {
       "schema": "public",
@@ -38982,13 +39539,13 @@
       "schema": "public",
       "name": "rout_vp_claim_paid",
       "args": "p_id uuid, p_provider_ref text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_claim_paid(p_id uuid, p_provider_ref text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.verification_payments set status = 'paid', provider_ref = p_provider_ref, updated_at = pg_catalog.now()\n   where id = p_id and status not in ('paid', 'refunded');\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_claim_paid(p_id uuid, p_provider_ref text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.verification_payments x where x.id = p_id\n                       and x.user_id = public.rout_current_user_id()) then\n    raise exception 'rout_vp_claim_paid: caller mismatch' using errcode = '42501';\n  end if;\n  update public.verification_payments set status = 'paid', provider_ref = p_provider_ref, updated_at = pg_catalog.now()\n   where id = p_id and status not in ('paid', 'refunded');\n  return found;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_vp_end_donation",
       "args": "p_id uuid",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_end_donation(p_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  update public.verification_payments set donation_plan = 'none', donation_cents = 0, updated_at = pg_catalog.now()\n   where id = p_id;\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_end_donation(p_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.verification_payments x where x.id = p_id\n                       and x.user_id = public.rout_current_user_id()) then\n    raise exception 'rout_vp_end_donation: caller mismatch' using errcode = '42501';\n  end if;\n  update public.verification_payments set donation_plan = 'none', donation_cents = 0, updated_at = pg_catalog.now()\n   where id = p_id;\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -39024,7 +39581,7 @@
       "schema": "public",
       "name": "rout_vp_mark",
       "args": "p_id uuid, p_status text, p_provider_ref text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_mark(p_id uuid, p_status text, p_provider_ref text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_status text;\nbegin\n  if p_status not in ('processing', 'failed', 'expired', 'refunded', 'incomplete', 'pending', 'cancelled') then\n    raise exception 'invalid payment status' using errcode = '22023';\n  end if;\n  select status into v_status from public.verification_payments where id = p_id for update;\n  if not found then return 'not_found'; end if;\n  if v_status = 'paid' and p_status <> 'refunded' then return 'paid'; end if;\n  update public.verification_payments set status = p_status, provider_ref = coalesce(p_provider_ref, provider_ref),\n         updated_at = pg_catalog.now()\n   where id = p_id;\n  return 'updated';\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_vp_mark(p_id uuid, p_status text, p_provider_ref text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_status text;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.verification_payments x where x.id = p_id\n                       and x.user_id = public.rout_current_user_id()) then\n    raise exception 'rout_vp_mark: caller mismatch' using errcode = '42501';\n  end if;\n  if p_status not in ('processing', 'failed', 'expired', 'refunded', 'incomplete', 'pending', 'cancelled') then\n    raise exception 'invalid payment status' using errcode = '22023';\n  end if;\n  select status into v_status from public.verification_payments where id = p_id for update;\n  if not found then return 'not_found'; end if;\n  if v_status = 'paid' and p_status <> 'refunded' then return 'paid'; end if;\n  update public.verification_payments set status = p_status, provider_ref = coalesce(p_provider_ref, provider_ref),\n         updated_at = pg_catalog.now()\n   where id = p_id;\n  return 'updated';\nend $function$"
     },
     {
       "schema": "public",
@@ -39084,7 +39641,7 @@
       "schema": "public",
       "name": "rout_weather_cache_lease",
       "args": "p_key text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_weather_cache_lease(p_key text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_key is null or p_key !~ '^[0-9a-f]{64}$' then\n    raise exception 'invalid weather key' using errcode = '22023';\n  end if;\n  insert into public.ambient_weather_cache (city_key, refresh_after) values (p_key, pg_catalog.now() + interval '30 minutes')\n  on conflict (city_key) do update set refresh_after = excluded.refresh_after\n   where public.ambient_weather_cache.refresh_after <= pg_catalog.now();\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_weather_cache_lease(p_key text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_weather_cache_lease: system or admin only' using errcode = '42501';\n  end if;\n  if p_key is null or p_key !~ '^[0-9a-f]{64}$' then\n    raise exception 'invalid weather key' using errcode = '22023';\n  end if;\n  insert into public.ambient_weather_cache (city_key, refresh_after) values (p_key, pg_catalog.now() + interval '30 minutes')\n  on conflict (city_key) do update set refresh_after = excluded.refresh_after\n   where public.ambient_weather_cache.refresh_after <= pg_catalog.now();\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -39096,7 +39653,7 @@
       "schema": "public",
       "name": "rout_weather_cache_store",
       "args": "p_key text, p_state text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_weather_cache_store(p_key text, p_state text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_key is null or p_key !~ '^[0-9a-f]{64}$'\n     or (p_state is not null and p_state not in ('Clear', 'Rain', 'Snow', 'Thunderstorm', 'Clouds/Fog')) then\n    raise exception 'invalid weather state' using errcode = '22023';\n  end if;\n  update public.ambient_weather_cache c set state = p_state, checked_at = pg_catalog.now() where c.city_key = p_key;\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_weather_cache_store(p_key text, p_state text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_weather_cache_store: system or admin only' using errcode = '42501';\n  end if;\n  if p_key is null or p_key !~ '^[0-9a-f]{64}$'\n     or (p_state is not null and p_state not in ('Clear', 'Rain', 'Snow', 'Thunderstorm', 'Clouds/Fog')) then\n    raise exception 'invalid weather state' using errcode = '22023';\n  end if;\n  update public.ambient_weather_cache c set state = p_state, checked_at = pg_catalog.now() where c.city_key = p_key;\n  return found;\nend $function$"
     },
     {
       "schema": "public",
@@ -39108,31 +39665,31 @@
       "schema": "public",
       "name": "rout_webhook_delivery_enqueue",
       "args": "p_owner uuid, p_event_type text, p_payload jsonb",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_delivery_enqueue(p_owner uuid, p_event_type text, p_payload jsonb)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n int;\nbegin\n  if p_owner is null or p_event_type is null or p_event_type !~ '^[a-z0-9_.:-]{1,80}$'\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 65536 then\n    raise exception 'invalid webhook delivery' using errcode = '22023';\n  end if;\n  insert into public.webhook_deliveries (endpoint_id, event_type, payload_json)\n  select e.id, p_event_type, coalesce(p_payload, '{}'::jsonb) from public.webhook_endpoints e\n   where e.owner_user_id = p_owner and e.active and (p_event_type = any (e.events) or pg_catalog.cardinality(e.events) = 0);\n  get diagnostics n = row_count;\n  return n;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_delivery_enqueue(p_owner uuid, p_event_type text, p_payload jsonb)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare n int;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() is distinct from p_owner\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_webhook_delivery_enqueue: caller mismatch' using errcode = '42501';\n  end if;\n  if p_owner is null or p_event_type is null or p_event_type !~ '^[a-z0-9_.:-]{1,80}$'\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 65536 then\n    raise exception 'invalid webhook delivery' using errcode = '22023';\n  end if;\n  insert into public.webhook_deliveries (endpoint_id, event_type, payload_json)\n  select e.id, p_event_type, coalesce(p_payload, '{}'::jsonb) from public.webhook_endpoints e\n   where e.owner_user_id = p_owner and e.active and (p_event_type = any (e.events) or pg_catalog.cardinality(e.events) = 0);\n  get diagnostics n = row_count;\n  return n;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_webhook_delivery_result",
       "args": "p_id uuid, p_http_status integer, p_outcome text, p_delay_sec integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_delivery_result(p_id uuid, p_http_status integer, p_outcome text, p_delay_sec integer)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v int;\nbegin\n  if p_outcome not in ('delivered', 'retry', 'failed')\n     or (p_outcome = 'retry' and (p_delay_sec is null or p_delay_sec not between 1 and 604800)) then\n    raise exception 'invalid delivery result' using errcode = '22023';\n  end if;\n  update public.webhook_deliveries\n     set attempts = attempts + 1, last_status = p_http_status,\n         delivered_at = case when p_outcome = 'delivered' then pg_catalog.now() else delivered_at end,\n         failed_at = case when p_outcome = 'failed' then pg_catalog.now() else failed_at end,\n         next_attempt_at = case when p_outcome = 'retry' then pg_catalog.now() + pg_catalog.make_interval(secs => p_delay_sec)\n                                else next_attempt_at end\n   where id = p_id and delivered_at is null and failed_at is null\n  returning attempts into v;\n  return v;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_delivery_result(p_id uuid, p_http_status integer, p_outcome text, p_delay_sec integer)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin()\n     and not exists (select 1 from public.webhook_deliveries d join public.webhook_endpoints e on e.id = d.endpoint_id where d.id = p_id and e.owner_user_id = public.rout_current_user_id()) then\n    raise exception 'rout_webhook_delivery_result: caller mismatch' using errcode = '42501';\n  end if;\n  if p_outcome not in ('delivered', 'retry', 'failed')\n     or (p_outcome = 'retry' and (p_delay_sec is null or p_delay_sec not between 1 and 604800)) then\n    raise exception 'invalid delivery result' using errcode = '22023';\n  end if;\n  update public.webhook_deliveries\n     set attempts = attempts + 1, last_status = p_http_status,\n         delivered_at = case when p_outcome = 'delivered' then pg_catalog.now() else delivered_at end,\n         failed_at = case when p_outcome = 'failed' then pg_catalog.now() else failed_at end,\n         next_attempt_at = case when p_outcome = 'retry' then pg_catalog.now() + pg_catalog.make_interval(secs => p_delay_sec)\n                                else next_attempt_at end\n   where id = p_id and delivered_at is null and failed_at is null\n  returning attempts into v;\n  return v;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_webhook_event_claim",
       "args": "p_id text, p_source text, p_kind text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_claim(p_id text, p_source text, p_kind text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v text;\nbegin\n  if p_id is null or p_id !~ '^[A-Za-z0-9_:.-]{1,200}$' or p_source not in ('stripe')\n     or coalesce(pg_catalog.length(p_kind), 0) > 120 then\n    raise exception 'invalid webhook event' using errcode = '22023';\n  end if;\n  insert into public.webhook_events as w (id, source, kind, status, direction)\n  values (p_id, p_source, p_kind, 'processing', 'inbound')\n  on conflict (id) do update\n     set status = 'processing', attempts = w.attempts + 1, error = null, updated_at = pg_catalog.now()\n   where w.status = 'failed'\n  returning w.id into v;\n  return v is not null;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_claim(p_id text, p_source text, p_kind text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v text;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_webhook_event_claim: system or admin only' using errcode = '42501';\n  end if;\n  if p_id is null or p_id !~ '^[A-Za-z0-9_:.-]{1,200}$' or p_source not in ('stripe')\n     or coalesce(pg_catalog.length(p_kind), 0) > 120 then\n    raise exception 'invalid webhook event' using errcode = '22023';\n  end if;\n  insert into public.webhook_events as w (id, source, kind, status, direction)\n  values (p_id, p_source, p_kind, 'processing', 'inbound')\n  on conflict (id) do update\n     set status = 'processing', attempts = w.attempts + 1, error = null, updated_at = pg_catalog.now()\n   where w.status = 'failed'\n  returning w.id into v;\n  return v is not null;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_webhook_event_finish",
       "args": "p_id text, p_status text, p_result text, p_error text, p_http_status integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_finish(p_id text, p_status text, p_result text, p_error text, p_http_status integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_status not in ('done', 'failed') then raise exception 'invalid webhook status' using errcode = '22023'; end if;\n  update public.webhook_events\n     set status = p_status, result = pg_catalog.left(p_result, 500), error = pg_catalog.left(p_error, 500),\n         http_status = p_http_status, direction = 'inbound',\n         completed_at = case when p_status = 'done' then pg_catalog.now() else completed_at end,\n         updated_at = pg_catalog.now()\n   where id = p_id and status = 'processing';\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_finish(p_id text, p_status text, p_result text, p_error text, p_http_status integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_webhook_event_finish: system or admin only' using errcode = '42501';\n  end if;\n  if p_status not in ('done', 'failed') then raise exception 'invalid webhook status' using errcode = '22023'; end if;\n  update public.webhook_events\n     set status = p_status, result = pg_catalog.left(p_result, 500), error = pg_catalog.left(p_error, 500),\n         http_status = p_http_status, direction = 'inbound',\n         completed_at = case when p_status = 'done' then pg_catalog.now() else completed_at end,\n         updated_at = pg_catalog.now()\n   where id = p_id and status = 'processing';\n  return found;\nend $function$"
     },
     {
       "schema": "public",
       "name": "rout_webhook_event_record",
       "args": "p_id text, p_source text, p_kind text, p_direction text, p_http_status integer, p_status text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_record(p_id text, p_source text, p_kind text, p_direction text, p_http_status integer, p_status text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if p_id is null or p_id !~ '^(outbound|inbound):[A-Za-z0-9_.:-]{1,200}$' or p_source !~ '^[a-z0-9_-]{1,40}$'\n     or coalesce(pg_catalog.length(p_kind), 0) > 120 or p_direction not in ('inbound', 'outbound')\n     or p_status not in ('processing', 'done', 'failed') then\n    raise exception 'invalid webhook event' using errcode = '22023';\n  end if;\n  insert into public.webhook_events (id, source, kind, direction, http_status, status, completed_at)\n  values (p_id, p_source, p_kind, p_direction, p_http_status, p_status,\n          case when p_status = 'processing' then null else pg_catalog.now() end)\n  on conflict (id) do nothing;\n  return found;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_webhook_event_record(p_id text, p_source text, p_kind text, p_direction text, p_http_status integer, p_status text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_webhook_event_record: system or admin only' using errcode = '42501';\n  end if;\n  if p_id is null or p_id !~ '^(outbound|inbound):[A-Za-z0-9_.:-]{1,200}$' or p_source !~ '^[a-z0-9_-]{1,40}$'\n     or coalesce(pg_catalog.length(p_kind), 0) > 120 or p_direction not in ('inbound', 'outbound')\n     or p_status not in ('processing', 'done', 'failed') then\n    raise exception 'invalid webhook event' using errcode = '22023';\n  end if;\n  insert into public.webhook_events (id, source, kind, direction, http_status, status, completed_at)\n  values (p_id, p_source, p_kind, p_direction, p_http_status, p_status,\n          case when p_status = 'processing' then null else pg_catalog.now() end)\n  on conflict (id) do nothing;\n  return found;\nend $function$"
     },
     {
       "schema": "public",

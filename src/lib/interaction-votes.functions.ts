@@ -1,3 +1,4 @@
+import { clientIpFromHeader } from "@/lib/client-ip";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -41,7 +42,7 @@ export const votePoll = createServerFn({ method: "POST" })
     if (data.optionIndex >= parsePollConfig(block.value).options.length) throw new Error("Invalid option");
     // Voter identity is derived server-side; the client-supplied key is ignored.
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const ip = (getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-real-ip") ?? getRequestHeader("x-forwarded-for") ?? "").split(",")[0]!.trim();
+    const ip = clientIpFromHeader(getRequestHeader);
     if (!ip) throw new Error("Vote could not be verified");
     const pepper = process.env.BETTER_AUTH_SECRET ?? "";
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`poll:${pepper}:${data.pollKey}:${ip}`));

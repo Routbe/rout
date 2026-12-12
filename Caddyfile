@@ -11,17 +11,32 @@
 
 http:// {
     # Public ports stay 80/443, never the container's 8443.
+    # Redirects carry the same hardening headers as documents (301/308 rule).
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Resource-Policy "same-origin"
+        X-Frame-Options "SAMEORIGIN"
+    }
     redir https://{host}{uri} permanent
 }
 
 (rout_proxy) {
     # Never expose the certificate authorization oracle or other private handlers.
     @internal path /api/internal /api/internal/*
+    header @internal {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Cache-Control "no-store"
+    }
     respond @internal 403
     reverse_proxy app:3000 {
         # Overwrite visitor-supplied forwarding metadata at the only trusted edge.
         header_up X-Real-IP {remote_host}
         header_up -CF-Connecting-IP
+        header_up -X-Vercel-Forwarded-For
         header_up X-Forwarded-For {remote_host}
         header_up X-Forwarded-Proto {scheme}
         header_up X-Forwarded-Host {host}
@@ -37,6 +52,7 @@ http:// {
             flush_interval -1
             header_up X-Real-IP {remote_host}
             header_up -CF-Connecting-IP
+            header_up -X-Vercel-Forwarded-For
             header_up X-Forwarded-For {remote_host}
             header_up X-Forwarded-Proto {scheme}
             header_up X-Forwarded-Host {host}

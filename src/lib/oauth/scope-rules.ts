@@ -6,7 +6,7 @@ export const IDENTITY_SCOPES = ["sybil:verify", "profile:read", "identity:legal_
 export type IdentityScope = (typeof IDENTITY_SCOPES)[number];
 
 /** Scopes the member can switch off on the consent screen (openid never). */
-export const OPTIONAL_SCOPES: readonly string[] = ["accounts:merge", "identity:handle_reservation", "sybil:verify", "profile:read", "identity:legal_name", "identity:national_id", ...AGENT_SCOPES, ...IDENTITY_OS_SCOPES];
+export const OPTIONAL_SCOPES: readonly string[] = ["offline_access", "accounts:merge", "identity:handle_reservation", "sybil:verify", "profile:read", "identity:legal_name", "identity:national_id", ...AGENT_SCOPES, ...IDENTITY_OS_SCOPES];
 
 /** Scopes whose disclosure is written to identity_disclosure_logs. */
 export const SENSITIVE_SCOPES: readonly string[] = ["sybil:verify", "identity:legal_name", "identity:national_id"];

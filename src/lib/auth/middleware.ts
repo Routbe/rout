@@ -54,7 +54,9 @@ async function activeWorkspaceCookie(): Promise<string | null> {
   try {
     const { readRequestCookie } = await import("@/lib/request-context");
     const { ACTIVE_WORKSPACE_COOKIE } = await import("@/lib/workspaces.server");
-    return readRequestCookie(ACTIVE_WORKSPACE_COOKIE) ?? null;
+    return (
+      readRequestCookie(ACTIVE_WORKSPACE_COOKIE) ?? readRequestCookie("active_workspace_id") ?? null
+    );
   } catch {
     return null;
   }

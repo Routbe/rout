@@ -32,7 +32,7 @@ export const recordProfileVisit = createServerFn({ method: "POST" })
         locale: data.locale ?? null,
         ip,
         userAgent: getRequestHeader("user-agent") ?? null,
-        country: getRequestHeader("cf-ipcountry") ?? null,
+        country: getRequestHeader("x-vercel-ip-country") ?? null,
       });
     } catch {
       // Bezoekregistratie mag nooit een profielpagina breken.

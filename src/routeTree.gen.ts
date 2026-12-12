@@ -83,11 +83,14 @@ import { Route as DotwellKnownAtprotoDidRouteImport } from './routes/[.]well-kno
 import { Route as DotwellKnownJwksDotjsonRouteImport } from './routes/[.]well-known.jwks[.]json'
 import { Route as DotwellKnownJwtVcIssuerRouteImport } from './routes/[.]well-known.jwt-vc-issuer'
 import { Route as DotwellKnownMcpDotjsonRouteImport } from './routes/[.]well-known.mcp[.]json'
+import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known.oauth-authorization-server'
+import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known.oauth-protected-resource'
 import { Route as DotwellKnownOpenapiDotjsonRouteImport } from './routes/[.]well-known.openapi[.]json'
 import { Route as DotwellKnownOpenidConfigurationRouteImport } from './routes/[.]well-known.openid-configuration'
 import { Route as DotwellKnownOpenidCredentialIssuerRouteImport } from './routes/[.]well-known.openid-credential-issuer'
 import { Route as DotwellKnownRoutAgentDotjsonRouteImport } from './routes/[.]well-known.rout-agent[.]json'
 import { Route as DotwellKnownRoutPqKeysDotjsonRouteImport } from './routes/[.]well-known.rout-pq-keys[.]json'
+import { Route as DotwellKnownSecurityDottxtRouteImport } from './routes/[.]well-known.security[.]txt'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedConsoleRouteImport } from './routes/_authenticated/console'
@@ -202,6 +205,7 @@ import { Route as KaartTokenRouteImport } from './routes/kaart.$token'
 import { Route as NlSplatRouteImport } from './routes/nl.$'
 import { Route as NlPersRouteImport } from './routes/nl.pers'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as OauthDeviceRouteImport } from './routes/oauth.device'
 import { Route as OauthEndSessionRouteImport } from './routes/oauth.end-session'
 import { Route as PressPreviewsRouteImport } from './routes/press_.previews'
 import { Route as PressWalletRouteImport } from './routes/press_.wallet'
@@ -317,6 +321,7 @@ import { Route as ApiPublicGalleryMediaRouteImport } from './routes/api_.public.
 import { Route as ApiPublicHealthRouteImport } from './routes/api_.public.health'
 import { Route as ApiPublicIntegrationsRouteImport } from './routes/api_.public.integrations'
 import { Route as ApiPublicProxyImageRouteImport } from './routes/api_.public.proxy-image'
+import { Route as ApiPublicReportsRouteImport } from './routes/api_.public.reports'
 import { Route as ApiPublicStatusesRouteImport } from './routes/api_.public.statuses'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api_.public.stripe-webhook'
 import { Route as ApiPublicWeatherRouteImport } from './routes/api_.public.weather'
@@ -381,6 +386,8 @@ import { Route as UUsernameTipRouteImport } from './routes/u.$username_.tip'
 import { Route as WSlugAskRouteImport } from './routes/w.$slug_.ask'
 import { Route as WSlugFeedbackRouteImport } from './routes/w.$slug_.feedback'
 import { Route as WSlugSupportRouteImport } from './routes/w.$slug_.support'
+import { Route as DotwellKnownOauthProtectedResourceApiAgentRouteImport } from './routes/[.]well-known.oauth-protected-resource.api.agent'
+import { Route as DotwellKnownOauthProtectedResourceApiMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.api.mcp'
 import { Route as AuthenticatedConsoleAppsIndexRouteImport } from './routes/_authenticated/console.apps.index'
 import { Route as AuthenticatedConsoleAppsAppIdRouteImport } from './routes/_authenticated/console.apps.$appId'
 import { Route as AuthenticatedConsoleAppsNewRouteImport } from './routes/_authenticated/console.apps.new'
@@ -423,8 +430,10 @@ import { Route as ApiPublicIngestOmniRouteImport } from './routes/api_.public.in
 import { Route as ApiPublicLastfmHandleRouteImport } from './routes/api_.public.lastfm.$handle'
 import { Route as ApiPublicMastodonServersRouteImport } from './routes/api_.public.mastodon.servers'
 import { Route as ApiPublicMastodonStartRouteImport } from './routes/api_.public.mastodon.start'
+import { Route as ApiPublicOauthDevice_authorizationRouteImport } from './routes/api_.public.oauth.device_authorization'
 import { Route as ApiPublicOauthIntrospectRouteImport } from './routes/api_.public.oauth.introspect'
 import { Route as ApiPublicOauthPictureRouteImport } from './routes/api_.public.oauth.picture'
+import { Route as ApiPublicOauthRegisterRouteImport } from './routes/api_.public.oauth.register'
 import { Route as ApiPublicOauthRevokeRouteImport } from './routes/api_.public.oauth.revoke'
 import { Route as ApiPublicOauthTokenRouteImport } from './routes/api_.public.oauth.token'
 import { Route as ApiPublicOauthUserinfoRouteImport } from './routes/api_.public.oauth.userinfo'
@@ -865,6 +874,18 @@ const DotwellKnownMcpDotjsonRoute = DotwellKnownMcpDotjsonRouteImport.update({
   path: '/.well-known/mcp.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerRoute =
+  DotwellKnownOauthAuthorizationServerRouteImport.update({
+    id: '/.well-known/oauth-authorization-server',
+    path: '/.well-known/oauth-authorization-server',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownOauthProtectedResourceRoute =
+  DotwellKnownOauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DotwellKnownOpenapiDotjsonRoute =
   DotwellKnownOpenapiDotjsonRouteImport.update({
     id: '/.well-known/openapi.json',
@@ -893,6 +914,12 @@ const DotwellKnownRoutPqKeysDotjsonRoute =
   DotwellKnownRoutPqKeysDotjsonRouteImport.update({
     id: '/.well-known/rout-pq-keys.json',
     path: '/.well-known/rout-pq-keys.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownSecurityDottxtRoute =
+  DotwellKnownSecurityDottxtRouteImport.update({
+    id: '/.well-known/security.txt',
+    path: '/.well-known/security.txt',
     getParentRoute: () => rootRouteImport,
   } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -1467,6 +1494,11 @@ const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   path: '/oauth/authorize',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthDeviceRoute = OauthDeviceRouteImport.update({
+  id: '/oauth/device',
+  path: '/oauth/device',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthEndSessionRoute = OauthEndSessionRouteImport.update({
   id: '/oauth/end-session',
   path: '/oauth/end-session',
@@ -1681,9 +1713,9 @@ const WorkspaceTransferTokenRoute = WorkspaceTransferTokenRouteImport.update({
 } as any)
 const DotwellKnownOauthAuthorizationServerOid4vciRoute =
   DotwellKnownOauthAuthorizationServerOid4vciRouteImport.update({
-    id: '/.well-known/oauth-authorization-server/oid4vci',
-    path: '/.well-known/oauth-authorization-server/oid4vci',
-    getParentRoute: () => rootRouteImport,
+    id: '/oid4vci',
+    path: '/oid4vci',
+    getParentRoute: () => DotwellKnownOauthAuthorizationServerRoute,
   } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
@@ -2081,6 +2113,11 @@ const ApiPublicProxyImageRoute = ApiPublicProxyImageRouteImport.update({
   path: '/api/public/proxy-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReportsRoute = ApiPublicReportsRouteImport.update({
+  id: '/api_/public/reports',
+  path: '/api/public/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStatusesRoute = ApiPublicStatusesRouteImport.update({
   id: '/api_/public/statuses',
   path: '/api/public/statuses',
@@ -2422,6 +2459,18 @@ const WSlugSupportRoute = WSlugSupportRouteImport.update({
   path: '/w/$slug/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthProtectedResourceApiAgentRoute =
+  DotwellKnownOauthProtectedResourceApiAgentRouteImport.update({
+    id: '/api/agent',
+    path: '/api/agent',
+    getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
+  } as any)
+const DotwellKnownOauthProtectedResourceApiMcpRoute =
+  DotwellKnownOauthProtectedResourceApiMcpRouteImport.update({
+    id: '/api/mcp',
+    path: '/api/mcp',
+    getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
+  } as any)
 const AuthenticatedConsoleAppsIndexRoute =
   AuthenticatedConsoleAppsIndexRouteImport.update({
     id: '/',
@@ -2661,6 +2710,12 @@ const ApiPublicMastodonStartRoute = ApiPublicMastodonStartRouteImport.update({
   path: '/api/public/mastodon/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOauthDevice_authorizationRoute =
+  ApiPublicOauthDevice_authorizationRouteImport.update({
+    id: '/api_/public/oauth/device_authorization',
+    path: '/api/public/oauth/device_authorization',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOauthIntrospectRoute =
   ApiPublicOauthIntrospectRouteImport.update({
     id: '/api_/public/oauth/introspect',
@@ -2670,6 +2725,11 @@ const ApiPublicOauthIntrospectRoute =
 const ApiPublicOauthPictureRoute = ApiPublicOauthPictureRouteImport.update({
   id: '/api_/public/oauth/picture',
   path: '/api/public/oauth/picture',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOauthRegisterRoute = ApiPublicOauthRegisterRouteImport.update({
+  id: '/api_/public/oauth/register',
+  path: '/api/public/oauth/register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicOauthRevokeRoute = ApiPublicOauthRevokeRouteImport.update({
@@ -3123,11 +3183,14 @@ export interface FileRoutesByFullPath {
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
   '/.well-known/jwt-vc-issuer': typeof DotwellKnownJwtVcIssuerRoute
   '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openapi.json': typeof DotwellKnownOpenapiDotjsonRoute
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/agenda': typeof AuthenticatedAgendaRoute
   '/console': typeof AuthenticatedConsoleRouteWithChildren
@@ -3234,6 +3297,7 @@ export interface FileRoutesByFullPath {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press/previews': typeof PressPreviewsRoute
   '/press/wallet': typeof PressWalletRoute
@@ -3353,6 +3417,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api/public/reports': typeof ApiPublicReportsRoute
   '/api/public/statuses': typeof ApiPublicStatusesRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/weather': typeof ApiPublicWeatherRoute
@@ -3421,6 +3486,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/sign/': typeof AuthenticatedSignIndexRoute
   '/qr-code-generator/payment/': typeof QrCodeGeneratorPaymentIndexRoute
+  '/.well-known/oauth-protected-resource/api/agent': typeof DotwellKnownOauthProtectedResourceApiAgentRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/console/apps/$appId': typeof AuthenticatedConsoleAppsAppIdRouteWithChildren
   '/console/apps/new': typeof AuthenticatedConsoleAppsNewRoute
   '/studio/personal/$feature': typeof AuthenticatedStudioPersonalFeatureRoute
@@ -3462,8 +3529,10 @@ export interface FileRoutesByFullPath {
   '/api/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
+  '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
   '/api/public/oauth/token': typeof ApiPublicOauthTokenRoute
   '/api/public/oauth/userinfo': typeof ApiPublicOauthUserinfoRoute
@@ -3595,11 +3664,14 @@ export interface FileRoutesByTo {
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
   '/.well-known/jwt-vc-issuer': typeof DotwellKnownJwtVcIssuerRoute
   '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openapi.json': typeof DotwellKnownOpenapiDotjsonRoute
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/domains': typeof AuthenticatedDomainsRoute
   '/my-data': typeof AuthenticatedMyDataRoute
@@ -3704,6 +3776,7 @@ export interface FileRoutesByTo {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press/previews': typeof PressPreviewsRoute
   '/press/wallet': typeof PressWalletRoute
@@ -3821,6 +3894,7 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api/public/reports': typeof ApiPublicReportsRoute
   '/api/public/statuses': typeof ApiPublicStatusesRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/weather': typeof ApiPublicWeatherRoute
@@ -3889,6 +3963,8 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/sign': typeof AuthenticatedSignIndexRoute
   '/qr-code-generator/payment': typeof QrCodeGeneratorPaymentIndexRoute
+  '/.well-known/oauth-protected-resource/api/agent': typeof DotwellKnownOauthProtectedResourceApiAgentRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/console/apps/new': typeof AuthenticatedConsoleAppsNewRoute
   '/studio/personal/$feature': typeof AuthenticatedStudioPersonalFeatureRoute
   '/studio/workspaces/claim': typeof AuthenticatedStudioWorkspacesClaimRoute
@@ -3929,8 +4005,10 @@ export interface FileRoutesByTo {
   '/api/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
+  '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
   '/api/public/oauth/token': typeof ApiPublicOauthTokenRoute
   '/api/public/oauth/userinfo': typeof ApiPublicOauthUserinfoRoute
@@ -4076,11 +4154,14 @@ export interface FileRoutesById {
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
   '/.well-known/jwt-vc-issuer': typeof DotwellKnownJwtVcIssuerRoute
   '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openapi.json': typeof DotwellKnownOpenapiDotjsonRoute
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/console': typeof AuthenticatedConsoleRouteWithChildren
@@ -4187,6 +4268,7 @@ export interface FileRoutesById {
   '/nl/$': typeof NlSplatRoute
   '/nl/pers': typeof NlPersRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/device': typeof OauthDeviceRoute
   '/oauth/end-session': typeof OauthEndSessionRoute
   '/press_/previews': typeof PressPreviewsRoute
   '/press_/wallet': typeof PressWalletRoute
@@ -4306,6 +4388,7 @@ export interface FileRoutesById {
   '/api_/public/health': typeof ApiPublicHealthRoute
   '/api_/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api_/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api_/public/reports': typeof ApiPublicReportsRoute
   '/api_/public/statuses': typeof ApiPublicStatusesRoute
   '/api_/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api_/public/weather': typeof ApiPublicWeatherRoute
@@ -4374,6 +4457,8 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/sign/': typeof AuthenticatedSignIndexRoute
   '/qr-code-generator/payment/': typeof QrCodeGeneratorPaymentIndexRoute
+  '/.well-known/oauth-protected-resource/api/agent': typeof DotwellKnownOauthProtectedResourceApiAgentRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/_authenticated/console/apps/$appId': typeof AuthenticatedConsoleAppsAppIdRouteWithChildren
   '/_authenticated/console/apps/new': typeof AuthenticatedConsoleAppsNewRoute
   '/_authenticated/studio_/personal/$feature': typeof AuthenticatedStudioPersonalFeatureRoute
@@ -4415,8 +4500,10 @@ export interface FileRoutesById {
   '/api_/public/lastfm/$handle': typeof ApiPublicLastfmHandleRoute
   '/api_/public/mastodon/servers': typeof ApiPublicMastodonServersRoute
   '/api_/public/mastodon/start': typeof ApiPublicMastodonStartRoute
+  '/api_/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api_/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
   '/api_/public/oauth/picture': typeof ApiPublicOauthPictureRoute
+  '/api_/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api_/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
   '/api_/public/oauth/token': typeof ApiPublicOauthTokenRoute
   '/api_/public/oauth/userinfo': typeof ApiPublicOauthUserinfoRoute
@@ -4562,11 +4649,14 @@ export interface FileRouteTypes {
     | '/.well-known/jwks.json'
     | '/.well-known/jwt-vc-issuer'
     | '/.well-known/mcp.json'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
     | '/.well-known/openapi.json'
     | '/.well-known/openid-configuration'
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/admin'
     | '/agenda'
     | '/console'
@@ -4673,6 +4763,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press/previews'
     | '/press/wallet'
@@ -4792,6 +4883,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/integrations'
     | '/api/public/proxy-image'
+    | '/api/public/reports'
     | '/api/public/statuses'
     | '/api/public/stripe-webhook'
     | '/api/public/weather'
@@ -4860,6 +4952,8 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/sign/'
     | '/qr-code-generator/payment/'
+    | '/.well-known/oauth-protected-resource/api/agent'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/console/apps/$appId'
     | '/console/apps/new'
     | '/studio/personal/$feature'
@@ -4901,8 +4995,10 @@ export interface FileRouteTypes {
     | '/api/public/lastfm/$handle'
     | '/api/public/mastodon/servers'
     | '/api/public/mastodon/start'
+    | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
     | '/api/public/oauth/picture'
+    | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
     | '/api/public/oauth/token'
     | '/api/public/oauth/userinfo'
@@ -5034,11 +5130,14 @@ export interface FileRouteTypes {
     | '/.well-known/jwks.json'
     | '/.well-known/jwt-vc-issuer'
     | '/.well-known/mcp.json'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
     | '/.well-known/openapi.json'
     | '/.well-known/openid-configuration'
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/agenda'
     | '/domains'
     | '/my-data'
@@ -5143,6 +5242,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press/previews'
     | '/press/wallet'
@@ -5260,6 +5360,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/integrations'
     | '/api/public/proxy-image'
+    | '/api/public/reports'
     | '/api/public/statuses'
     | '/api/public/stripe-webhook'
     | '/api/public/weather'
@@ -5328,6 +5429,8 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/sign'
     | '/qr-code-generator/payment'
+    | '/.well-known/oauth-protected-resource/api/agent'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/console/apps/new'
     | '/studio/personal/$feature'
     | '/studio/workspaces/claim'
@@ -5368,8 +5471,10 @@ export interface FileRouteTypes {
     | '/api/public/lastfm/$handle'
     | '/api/public/mastodon/servers'
     | '/api/public/mastodon/start'
+    | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
     | '/api/public/oauth/picture'
+    | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
     | '/api/public/oauth/token'
     | '/api/public/oauth/userinfo'
@@ -5514,11 +5619,14 @@ export interface FileRouteTypes {
     | '/.well-known/jwks.json'
     | '/.well-known/jwt-vc-issuer'
     | '/.well-known/mcp.json'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
     | '/.well-known/openapi.json'
     | '/.well-known/openid-configuration'
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/_authenticated/admin'
     | '/_authenticated/agenda'
     | '/_authenticated/console'
@@ -5625,6 +5733,7 @@ export interface FileRouteTypes {
     | '/nl/$'
     | '/nl/pers'
     | '/oauth/authorize'
+    | '/oauth/device'
     | '/oauth/end-session'
     | '/press_/previews'
     | '/press_/wallet'
@@ -5744,6 +5853,7 @@ export interface FileRouteTypes {
     | '/api_/public/health'
     | '/api_/public/integrations'
     | '/api_/public/proxy-image'
+    | '/api_/public/reports'
     | '/api_/public/statuses'
     | '/api_/public/stripe-webhook'
     | '/api_/public/weather'
@@ -5812,6 +5922,8 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/'
     | '/_authenticated/sign/'
     | '/qr-code-generator/payment/'
+    | '/.well-known/oauth-protected-resource/api/agent'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/_authenticated/console/apps/$appId'
     | '/_authenticated/console/apps/new'
     | '/_authenticated/studio_/personal/$feature'
@@ -5853,8 +5965,10 @@ export interface FileRouteTypes {
     | '/api_/public/lastfm/$handle'
     | '/api_/public/mastodon/servers'
     | '/api_/public/mastodon/start'
+    | '/api_/public/oauth/device_authorization'
     | '/api_/public/oauth/introspect'
     | '/api_/public/oauth/picture'
+    | '/api_/public/oauth/register'
     | '/api_/public/oauth/revoke'
     | '/api_/public/oauth/token'
     | '/api_/public/oauth/userinfo'
@@ -6000,11 +6114,14 @@ export interface RootRouteChildren {
   DotwellKnownJwksDotjsonRoute: typeof DotwellKnownJwksDotjsonRoute
   DotwellKnownJwtVcIssuerRoute: typeof DotwellKnownJwtVcIssuerRoute
   DotwellKnownMcpDotjsonRoute: typeof DotwellKnownMcpDotjsonRoute
+  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   DotwellKnownOpenapiDotjsonRoute: typeof DotwellKnownOpenapiDotjsonRoute
   DotwellKnownOpenidConfigurationRoute: typeof DotwellKnownOpenidConfigurationRoute
   DotwellKnownOpenidCredentialIssuerRoute: typeof DotwellKnownOpenidCredentialIssuerRoute
   DotwellKnownRoutAgentDotjsonRoute: typeof DotwellKnownRoutAgentDotjsonRoute
   DotwellKnownRoutPqKeysDotjsonRoute: typeof DotwellKnownRoutPqKeysDotjsonRoute
+  DotwellKnownSecurityDottxtRoute: typeof DotwellKnownSecurityDottxtRoute
   APublicIdRoute: typeof APublicIdRoute
   AccountAccountViewRoute: typeof AccountAccountViewRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -6038,6 +6155,7 @@ export interface RootRouteChildren {
   NlSplatRoute: typeof NlSplatRoute
   NlPersRoute: typeof NlPersRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OauthDeviceRoute: typeof OauthDeviceRoute
   OauthEndSessionRoute: typeof OauthEndSessionRoute
   PressPreviewsRoute: typeof PressPreviewsRoute
   PressWalletRoute: typeof PressWalletRoute
@@ -6056,7 +6174,6 @@ export interface RootRouteChildren {
   WSlugRoute: typeof WSlugRoute
   WorkspaceTransferTokenRoute: typeof WorkspaceTransferTokenRoute
   DiscoverIndexRoute: typeof DiscoverIndexRoute
-  DotwellKnownOauthAuthorizationServerOid4vciRoute: typeof DotwellKnownOauthAuthorizationServerOid4vciRoute
   ApiAccessVerifyRoute: typeof ApiAccessVerifyRoute
   ApiAdminMailCheckRoute: typeof ApiAdminMailCheckRoute
   ApiAgentIdentityRoute: typeof ApiAgentIdentityRoute
@@ -6084,6 +6201,7 @@ export interface RootRouteChildren {
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicIntegrationsRoute: typeof ApiPublicIntegrationsRouteWithChildren
   ApiPublicProxyImageRoute: typeof ApiPublicProxyImageRoute
+  ApiPublicReportsRoute: typeof ApiPublicReportsRoute
   ApiPublicStatusesRoute: typeof ApiPublicStatusesRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicWeatherRoute: typeof ApiPublicWeatherRoute
@@ -6155,8 +6273,10 @@ export interface RootRouteChildren {
   ApiPublicLastfmHandleRoute: typeof ApiPublicLastfmHandleRoute
   ApiPublicMastodonServersRoute: typeof ApiPublicMastodonServersRoute
   ApiPublicMastodonStartRoute: typeof ApiPublicMastodonStartRoute
+  ApiPublicOauthDevice_authorizationRoute: typeof ApiPublicOauthDevice_authorizationRoute
   ApiPublicOauthIntrospectRoute: typeof ApiPublicOauthIntrospectRoute
   ApiPublicOauthPictureRoute: typeof ApiPublicOauthPictureRoute
+  ApiPublicOauthRegisterRoute: typeof ApiPublicOauthRegisterRoute
   ApiPublicOauthRevokeRoute: typeof ApiPublicOauthRevokeRoute
   ApiPublicOauthTokenRoute: typeof ApiPublicOauthTokenRoute
   ApiPublicOauthUserinfoRoute: typeof ApiPublicOauthUserinfoRoute
@@ -6725,6 +6845,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownMcpDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-authorization-server': {
+      id: '/.well-known/oauth-authorization-server'
+      path: '/.well-known/oauth-authorization-server'
+      fullPath: '/.well-known/oauth-authorization-server'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/openapi.json': {
       id: '/.well-known/openapi.json'
       path: '/.well-known/openapi.json'
@@ -6758,6 +6892,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/rout-pq-keys.json'
       fullPath: '/.well-known/rout-pq-keys.json'
       preLoaderRoute: typeof DotwellKnownRoutPqKeysDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/security.txt': {
+      id: '/.well-known/security.txt'
+      path: '/.well-known/security.txt'
+      fullPath: '/.well-known/security.txt'
+      preLoaderRoute: typeof DotwellKnownSecurityDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -7558,6 +7699,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthAuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/device': {
+      id: '/oauth/device'
+      path: '/oauth/device'
+      fullPath: '/oauth/device'
+      preLoaderRoute: typeof OauthDeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/end-session': {
       id: '/oauth/end-session'
       path: '/oauth/end-session'
@@ -7854,10 +8002,10 @@ declare module '@tanstack/react-router' {
     }
     '/.well-known/oauth-authorization-server/oid4vci': {
       id: '/.well-known/oauth-authorization-server/oid4vci'
-      path: '/.well-known/oauth-authorization-server/oid4vci'
+      path: '/oid4vci'
       fullPath: '/.well-known/oauth-authorization-server/oid4vci'
       preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerOid4vciRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof DotwellKnownOauthAuthorizationServerRoute
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
@@ -8363,6 +8511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProxyImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/reports': {
+      id: '/api_/public/reports'
+      path: '/api/public/reports'
+      fullPath: '/api/public/reports'
+      preLoaderRoute: typeof ApiPublicReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/statuses': {
       id: '/api_/public/statuses'
       path: '/api/public/statuses'
@@ -8811,6 +8966,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WSlugSupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-protected-resource/api/agent': {
+      id: '/.well-known/oauth-protected-resource/api/agent'
+      path: '/api/agent'
+      fullPath: '/.well-known/oauth-protected-resource/api/agent'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceApiAgentRouteImport
+      parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
+    }
+    '/.well-known/oauth-protected-resource/api/mcp': {
+      id: '/.well-known/oauth-protected-resource/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/.well-known/oauth-protected-resource/api/mcp'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRouteImport
+      parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
+    }
     '/_authenticated/console/apps/': {
       id: '/_authenticated/console/apps/'
       path: '/'
@@ -9105,6 +9274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMastodonStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/oauth/device_authorization': {
+      id: '/api_/public/oauth/device_authorization'
+      path: '/api/public/oauth/device_authorization'
+      fullPath: '/api/public/oauth/device_authorization'
+      preLoaderRoute: typeof ApiPublicOauthDevice_authorizationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/oauth/introspect': {
       id: '/api_/public/oauth/introspect'
       path: '/api/public/oauth/introspect'
@@ -9117,6 +9293,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/oauth/picture'
       fullPath: '/api/public/oauth/picture'
       preLoaderRoute: typeof ApiPublicOauthPictureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/public/oauth/register': {
+      id: '/api_/public/oauth/register'
+      path: '/api/public/oauth/register'
+      fullPath: '/api/public/oauth/register'
+      preLoaderRoute: typeof ApiPublicOauthRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api_/public/oauth/revoke': {
@@ -10195,6 +10378,39 @@ const SupportRouteChildren: SupportRouteChildren = {
 const SupportRouteWithChildren =
   SupportRoute._addFileChildren(SupportRouteChildren)
 
+interface DotwellKnownOauthAuthorizationServerRouteChildren {
+  DotwellKnownOauthAuthorizationServerOid4vciRoute: typeof DotwellKnownOauthAuthorizationServerOid4vciRoute
+}
+
+const DotwellKnownOauthAuthorizationServerRouteChildren: DotwellKnownOauthAuthorizationServerRouteChildren =
+  {
+    DotwellKnownOauthAuthorizationServerOid4vciRoute:
+      DotwellKnownOauthAuthorizationServerOid4vciRoute,
+  }
+
+const DotwellKnownOauthAuthorizationServerRouteWithChildren =
+  DotwellKnownOauthAuthorizationServerRoute._addFileChildren(
+    DotwellKnownOauthAuthorizationServerRouteChildren,
+  )
+
+interface DotwellKnownOauthProtectedResourceRouteChildren {
+  DotwellKnownOauthProtectedResourceApiAgentRoute: typeof DotwellKnownOauthProtectedResourceApiAgentRoute
+  DotwellKnownOauthProtectedResourceApiMcpRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRoute
+}
+
+const DotwellKnownOauthProtectedResourceRouteChildren: DotwellKnownOauthProtectedResourceRouteChildren =
+  {
+    DotwellKnownOauthProtectedResourceApiAgentRoute:
+      DotwellKnownOauthProtectedResourceApiAgentRoute,
+    DotwellKnownOauthProtectedResourceApiMcpRoute:
+      DotwellKnownOauthProtectedResourceApiMcpRoute,
+  }
+
+const DotwellKnownOauthProtectedResourceRouteWithChildren =
+  DotwellKnownOauthProtectedResourceRoute._addFileChildren(
+    DotwellKnownOauthProtectedResourceRouteChildren,
+  )
+
 interface QrPaymentRouteChildren {
   QrPaymentCryptoRoute: typeof QrPaymentCryptoRoute
   QrPaymentPaypalRoute: typeof QrPaymentPaypalRoute
@@ -10303,12 +10519,17 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownJwksDotjsonRoute: DotwellKnownJwksDotjsonRoute,
   DotwellKnownJwtVcIssuerRoute: DotwellKnownJwtVcIssuerRoute,
   DotwellKnownMcpDotjsonRoute: DotwellKnownMcpDotjsonRoute,
+  DotwellKnownOauthAuthorizationServerRoute:
+    DotwellKnownOauthAuthorizationServerRouteWithChildren,
+  DotwellKnownOauthProtectedResourceRoute:
+    DotwellKnownOauthProtectedResourceRouteWithChildren,
   DotwellKnownOpenapiDotjsonRoute: DotwellKnownOpenapiDotjsonRoute,
   DotwellKnownOpenidConfigurationRoute: DotwellKnownOpenidConfigurationRoute,
   DotwellKnownOpenidCredentialIssuerRoute:
     DotwellKnownOpenidCredentialIssuerRoute,
   DotwellKnownRoutAgentDotjsonRoute: DotwellKnownRoutAgentDotjsonRoute,
   DotwellKnownRoutPqKeysDotjsonRoute: DotwellKnownRoutPqKeysDotjsonRoute,
+  DotwellKnownSecurityDottxtRoute: DotwellKnownSecurityDottxtRoute,
   APublicIdRoute: APublicIdRoute,
   AccountAccountViewRoute: AccountAccountViewRoute,
   ApiHealthRoute: ApiHealthRoute,
@@ -10342,6 +10563,7 @@ const rootRouteChildren: RootRouteChildren = {
   NlSplatRoute: NlSplatRoute,
   NlPersRoute: NlPersRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OauthDeviceRoute: OauthDeviceRoute,
   OauthEndSessionRoute: OauthEndSessionRoute,
   PressPreviewsRoute: PressPreviewsRoute,
   PressWalletRoute: PressWalletRoute,
@@ -10360,8 +10582,6 @@ const rootRouteChildren: RootRouteChildren = {
   WSlugRoute: WSlugRoute,
   WorkspaceTransferTokenRoute: WorkspaceTransferTokenRoute,
   DiscoverIndexRoute: DiscoverIndexRoute,
-  DotwellKnownOauthAuthorizationServerOid4vciRoute:
-    DotwellKnownOauthAuthorizationServerOid4vciRoute,
   ApiAccessVerifyRoute: ApiAccessVerifyRoute,
   ApiAdminMailCheckRoute: ApiAdminMailCheckRoute,
   ApiAgentIdentityRoute: ApiAgentIdentityRoute,
@@ -10389,6 +10609,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicIntegrationsRoute: ApiPublicIntegrationsRouteWithChildren,
   ApiPublicProxyImageRoute: ApiPublicProxyImageRoute,
+  ApiPublicReportsRoute: ApiPublicReportsRoute,
   ApiPublicStatusesRoute: ApiPublicStatusesRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicWeatherRoute: ApiPublicWeatherRoute,
@@ -10462,8 +10683,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLastfmHandleRoute: ApiPublicLastfmHandleRoute,
   ApiPublicMastodonServersRoute: ApiPublicMastodonServersRoute,
   ApiPublicMastodonStartRoute: ApiPublicMastodonStartRoute,
+  ApiPublicOauthDevice_authorizationRoute:
+    ApiPublicOauthDevice_authorizationRoute,
   ApiPublicOauthIntrospectRoute: ApiPublicOauthIntrospectRoute,
   ApiPublicOauthPictureRoute: ApiPublicOauthPictureRoute,
+  ApiPublicOauthRegisterRoute: ApiPublicOauthRegisterRoute,
   ApiPublicOauthRevokeRoute: ApiPublicOauthRevokeRoute,
   ApiPublicOauthTokenRoute: ApiPublicOauthTokenRoute,
   ApiPublicOauthUserinfoRoute: ApiPublicOauthUserinfoRoute,

@@ -42,9 +42,14 @@ export function isInternalInterface(pathname: string, routeIds: readonly string[
  * colour mode everywhere and the stored material only where the server marked
  * the document as workspace UI; refreshes the cookie mirror for the next SSR.
  */
-export const BOOT_SCRIPT = `(function(){try{var d=document.documentElement,s=localStorage,m=s.getItem(${JSON.stringify(INTERFACE_THEME_KEY)}),c=s.getItem(${JSON.stringify(COLOR_MODE_KEY)});
+// Also seeds Zod's global config jitless before any bundle loads: Zod's
+// JIT/`allowsEval` probe calls `new Function(...)`, a TrustedScript sink
+// under require-trusted-types-for 'script' (src/lib/zod-jitless.ts).
+// Storage/cookie names are literals here (no interpolation into code): keep
+// them in sync with INTERFACE_THEME_KEY/COLOR_MODE_KEY/MATERIAL_COOKIE/MODE_COOKIE.
+export const BOOT_SCRIPT = `(function(){globalThis.__zod_globalConfig=Object.assign(globalThis.__zod_globalConfig||{},{jitless:true});try{var d=document.documentElement,s=localStorage,m=s.getItem("rout-interface-theme"),c=s.getItem("qrcraft-theme");
 m=(m==="glass"||m==="creator")?"glass":"mechanical";c=(c==="light"||c==="dark")?c:"system";
 var dark=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
 d.classList.toggle("dark",dark);d.style.colorScheme=dark?"dark":"light";
 if(d.getAttribute("data-workspace-ui")==="internal")d.setAttribute("data-theme",m);
-var a="; path=/; max-age=31536000; samesite=lax";document.cookie=${JSON.stringify(MATERIAL_COOKIE)}+"="+m+a;document.cookie=${JSON.stringify(MODE_COOKIE)}+"="+c+a;}catch(e){}})();`;
+var a="; path=/; max-age=31536000; samesite=lax";document.cookie="rout-ui-material"+"="+m+a;document.cookie="rout-ui-mode"+"="+c+a;}catch(e){}})();`;

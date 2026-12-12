@@ -16,7 +16,7 @@ export function mcpDiscovery(origin: string) {
     endpoint: { url: `${origin}/api/mcp`, transport: "streamable-http" },
     authentication: {
       sandbox: "None for tools/list; rout_create_workspace needs no account and no proof-of-work (send idempotency_key per logical operation) and returns a sandbox key (rsk_…) plus a claim pair. The proof-of-work tools remain as an optional lane with a higher quota.",
-      member: `OAuth 2.1 + PKCE via ${origin}/connect for tools that act for a ROUT member.`,
+      member: `OAuth + PKCE via ${origin}/connect for tools that act for a ROUT member. Discovery: ${origin}/.well-known/oauth-protected-resource (RFC 9728); tokens are bound to resource=${origin}/api/mcp (RFC 8707). Register via a Client ID Metadata Document (client_id = https metadata URL) or the rate-limited class-1 dynamic registration fallback. Scopes: workspace:draft, workspace:create, profile:draft, assets:write (QR/links only), identity:read_public.`,
     },
     tools: listTools().map(({ name, title, description }) => ({ name, title, description })),
     agent_tasks: [
