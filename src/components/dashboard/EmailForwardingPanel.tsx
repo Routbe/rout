@@ -28,9 +28,9 @@ export function EmailForwardingPanel() {
   const [publicly, setPublicly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  // Set when the opt-in mail could not be delivered: the token is still valid,
-  // so we surface the link instead of stalling the flow.
-  const [fallback, setFallback] = useState<{ url: string; error: string | null } | null>(null);
+  // Set when the opt-in mail could not be delivered. The confirmation link
+  // is never shown here: it only exists in the destination inbox.
+  const [deliveryFailed, setDeliveryFailed] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -146,9 +146,7 @@ export function EmailForwardingPanel() {
     setSavedEmail(value);
     setConfirmed(false);
     setPending(true);
-    setFallback(
-      result.sent ? null : { url: result.confirmUrl ?? "", error: result.deliveryError ?? null },
-    );
+    setDeliveryFailed(!result.sent);
     toast.success(
       result.sent
         ? `Confirmation sent to ${value}. Forwarding starts once you click the link.`
@@ -165,10 +163,10 @@ export function EmailForwardingPanel() {
     });
     setSaving(false);
     if (result.ok && result.sent) {
-      setFallback(null);
+      setDeliveryFailed(false);
       toast.success(`Confirmation re-sent to ${savedEmail}.`);
     } else if (result.ok) {
-      setFallback({ url: result.confirmUrl ?? "", error: result.deliveryError ?? null });
+      setDeliveryFailed(true);
       toast.error(trI18n.t("ui.28970a512b"));
     } else toast.error(trI18n.t("ui.5833d0e575"));
   };
@@ -201,26 +199,13 @@ export function EmailForwardingPanel() {
         </Button>
       </div>
 
-      {fallback && (
+      {deliveryFailed && (
         <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
           <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-            {fallback.error ?? "The confirmation e-mail could not be sent."} Your address is saved
-            as unconfirmed — open the confirmation link below to activate forwarding.
+            The confirmation e-mail could not be sent. Your address is saved as unconfirmed —
+            use Resend to try again. For your security the confirmation link is only ever sent
+            to the destination inbox and is never shown here.
           </p>
-          {fallback.url && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-lg"
-              onClick={() => {
-                void navigator.clipboard.writeText(fallback.url);
-                toast.success(trI18n.t("ui.50f60f2463"));
-              }}
-            >
-              <Copy className="mr-1 h-3 w-3" /> Copy confirmation link
-            </Button>
-          )}
         </div>
       )}
 
