@@ -1,7 +1,12 @@
 /** Pure security-header rules (applied in src/start.ts, covered by tests). */
 
-/** Only rout.be may frame the app. */
-export const FRAME_ANCESTORS = "frame-ancestors 'self' https://rout.be https://*.rout.be";
+/**
+ * Only exact first-party hosts may frame the app. User subdomains
+ * (`[handle].rout.be`, `[alias].u.rout.be`) are deliberately absent: they
+ * carry user content and must never frame auth/settings pages.
+ */
+export const FRAME_ANCESTORS =
+  "frame-ancestors 'self' https://rout.be https://www.rout.be https://dlp.li https://rout.dlp.li";
 
 /** frame-ancestors for a request. The preview flag no longer widens framing. */
 export function frameAncestors(_preview: boolean): string {

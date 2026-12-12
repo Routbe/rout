@@ -4,6 +4,7 @@
  * call degrades to `not_configured` instead of throwing.
  */
 import { sql } from "@/lib/neon";
+import { isReservedSlug } from "./reserved-slugs";
 
 const IMPROVMX_DOMAIN = "rout.be";
 const API_BASE = `https://api.improvmx.com/v3/domains/${IMPROVMX_DOMAIN}/aliases`;
@@ -18,6 +19,10 @@ export type AliasFailure =
   | "unconfirmed_forward"
   | "api_error"
   | "not_found"
+  /** System mail name (hallo, info, …): never provisionable by a member. */
+  | "reserved_alias"
+  /** Provider already holds this alias for someone else: manual review. */
+  | "alias_conflict"
   /** Free/unverified account: aliases are reserved for paid or verified members. */
   | "not_entitled";
 
@@ -43,13 +48,26 @@ function authHeaders(key: string) {
   };
 }
 
-/** Creates (or updates) the alias on ImprovMX. */
-export async function createAlias(username: string, forward: string): Promise<AliasResult> {
+/**
+ * Creates the alias on ImprovMX. On 409 the existing alias is NEVER blindly
+ * overwritten (audit H3): a PUT happens only when ownership is provable —
+ * an ACTIVE email_aliases row for this same user/handle/domain (a
+ * pending/failed row can be self-created by a conflicting save, G1) — or when the
+ * existing alias already forwards to exactly this destination. Anything
+ * else fails closed as alias_conflict for manual review, so a claimed
+ * system name can never hijack an existing mailbox.
+ */
+export async function createAlias(
+  username: string,
+  forward: string,
+  ownerUserId?: string,
+): Promise<AliasResult> {
   const key = improvmxKey();
   if (!key) return { ok: false, reason: "not_configured" };
 
   const alias = username.trim().toLowerCase().replace(/^@/, "");
   if (!alias) return { ok: false, reason: "no_username" };
+  if (isReservedSlug(alias)) return { ok: false, reason: "reserved_alias" };
   if (!forward.includes("@")) return { ok: false, reason: "no_forward" };
 
   let res = await fetch(API_BASE, {
@@ -58,8 +76,31 @@ export async function createAlias(username: string, forward: string): Promise<Al
     body: JSON.stringify({ alias, forward }),
   });
 
-  // 409 = the alias already exists: fall back to an update so the call is idempotent.
   if (res.status === 409) {
+    const existing = await fetch(`${API_BASE}/${encodeURIComponent(alias)}`, {
+      headers: authHeaders(key),
+    }).catch(() => null);
+    const existingForward = existing?.ok
+      ? ((await existing.json().catch(() => null)) as { alias?: { forward?: string } } | null)
+          ?.alias?.forward
+      : undefined;
+    if (existingForward && existingForward.toLowerCase() === forward.toLowerCase()) {
+      return { ok: true, alias: `${alias}@${IMPROVMX_DOMAIN}`, forward };
+    }
+    let owned = false;
+    if (ownerUserId) {
+      const rows = (await sql`
+        select 1 from public.email_aliases
+         where user_id = ${ownerUserId} and handle = ${alias} and domain = ${IMPROVMX_DOMAIN}
+           and status = 'active'
+         limit 1
+      `) as Row[];
+      owned = rows.length > 0;
+    }
+    if (!owned) {
+      console.error("[alias:conflict-manual-review]", alias);
+      return { ok: false, reason: "alias_conflict" };
+    }
     res = await fetch(`${API_BASE}/${encodeURIComponent(alias)}`, {
       method: "PUT",
       headers: authHeaders(key),
@@ -105,6 +146,8 @@ export async function pauseAlias(username: string): Promise<AliasResult> {
   if (!key) return { ok: false, reason: "not_configured" };
   const alias = username.trim().toLowerCase().replace(/^@/, "");
   if (!alias) return { ok: false, reason: "no_username" };
+  // Never black-hole a system mailbox through the member alias path.
+  if (isReservedSlug(alias)) return { ok: false, reason: "reserved_alias" };
 
   const res = await fetch(`${API_BASE}/${encodeURIComponent(alias)}`, {
     method: "PUT",
@@ -155,13 +198,21 @@ export async function provisionAliasForUser(userId: string): Promise<AliasResult
     return { ok: false, reason: "unconfirmed_forward" };
   }
   if (!forward) {
+    // Fallback to the account address only when that address is confirmed
+    // (audit L5): an unconfirmed typed address must never receive mail.
     const userRows =
-      (await sql`select email from public.users where id = ${userId} limit 1`) as Row[];
-    forward = (userRows[0]?.["email"] as string | null) ?? null;
+      (await sql`select email, email_confirmed_at from public.users where id = ${userId} limit 1`) as Row[];
+    forward = userRows[0]?.["email_confirmed_at"]
+      ? ((userRows[0]?.["email"] as string | null) ?? null)
+      : null;
+    if (!forward) {
+      await sql`update public.profiles set alias_status = 'pending' where id = ${userId}`;
+      return { ok: false, reason: "unconfirmed_forward" };
+    }
   }
   if (!forward) return { ok: false, reason: "no_forward" };
 
-  const result = await createAlias(profile["username"] as string, forward);
+  const result = await createAlias(profile["username"] as string, forward, userId);
 
   await sql`
     update public.profiles

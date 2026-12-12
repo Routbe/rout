@@ -3,7 +3,7 @@
  * a session slides (every request on a session older than 24 hours pushes
  * its end forward), but never past 90 days after it was created. Better
  * Auth applies expiresIn/updateAge; the absolute cap is enforced in the
- * database (db/0307: immutable `absolute_expires_at` + clamp trigger on
+ * database (db/0306: immutable `absolute_expires_at` + clamp trigger on
  * neon_auth.session), so neither the sliding refresh nor the step-up
  * freshness reset of `createdAt` can extend a session beyond the cap.
  * After the cap the member signs in again.

@@ -1,4 +1,4 @@
--- 0307: absolute session cap (90 days) + OIDC default token TTL 15 min (M6).
+-- 0306: absolute session cap (90 days) + OIDC default token TTL 15 min (M6).
 --
 -- Sessions slid indefinitely: expiresIn 90 days, refreshed after 24 hours,
 -- so a stolen session cookie stayed usable as long as it kept being used.

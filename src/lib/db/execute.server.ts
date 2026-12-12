@@ -6,7 +6,32 @@
  * can never inject SQL.
  */
 import { sql } from "@/lib/neon";
+import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/lib/security/safe-errors";
 import type { QueryDescriptor, QueryFilter, QueryResult, RpcDescriptor } from "./types";
+
+/**
+ * Columns that must never leave the database through this gateway, whatever
+ * the descriptor asks for (M7): credential hashes are useless to a client and
+ * only widen the blast radius of a browser compromise. `*` expands to the
+ * explicit allowlist below, an explicit request is refused, and filters or
+ * ordering on the column are refused too (an equality filter would otherwise
+ * be a guessing oracle for the hash).
+ */
+const NEVER_SELECT: Record<string, { denied: string[]; star: string[] }> = {
+  api_keys: {
+    denied: ["key_hash"],
+    star: [
+      "id", "user_id", "workspace_id", "name", "key_prefix", "scopes", "rate_limit",
+      "request_count", "last_used_at", "revoked_at", "created_at", "updated_at",
+    ],
+  },
+};
+
+function assertColumnReadable(table: string, column: string): void {
+  if (NEVER_SELECT[table]?.denied.includes(column)) {
+    throw new Error(`Column ${table}.${column} is not readable`);
+  }
+}
 
 const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -91,21 +116,34 @@ async function foreignKeys(table: string) {
 async function buildSelectList(table: string, select: string): Promise<string> {
   const parsed = parseSelect(select);
   const pieces: string[] = [];
+  const never = NEVER_SELECT[table];
   if (parsed.columns.length === 0 || parsed.columns.includes("*")) {
-    pieces.push(`${ident(table)}.*`);
+    if (never) {
+      for (const column of never.star) pieces.push(`${ident(table)}.${ident(column)}`);
+    } else {
+      pieces.push(`${ident(table)}.*`);
+    }
     for (const column of parsed.columns.filter((c) => c !== "*")) {
+      assertColumnReadable(table, column);
       pieces.push(`${ident(table)}.${ident(column)}`);
     }
   } else {
-    for (const column of parsed.columns) pieces.push(`${ident(table)}.${ident(column)}`);
+    for (const column of parsed.columns) {
+      assertColumnReadable(table, column);
+      pieces.push(`${ident(table)}.${ident(column)}`);
+    }
   }
   for (const embed of parsed.embeds) {
     const fks = await foreignKeys(table);
     const fk = fks.find((f) => f.target === embed.table);
     if (!fk) throw new Error(`No relation between ${table} and ${embed.table}`);
+    const embedNever = NEVER_SELECT[embed.table];
+    for (const c of embed.columns) assertColumnReadable(embed.table, c);
     const inner =
       embed.columns.length === 0 || embed.columns.includes("*")
-        ? `to_jsonb(e)`
+        ? embedNever
+          ? `to_jsonb(e) - ${embedNever.denied.map((c) => `'${c}'`).join(" - ")}`
+          : `to_jsonb(e)`
         : `jsonb_build_object(${embed.columns
             .map((c) => `'${c.replace(/'/g, "''")}', e.${ident(c)}`)
             .join(", ")})`;
@@ -212,6 +250,8 @@ function shapeRows(descriptor: QueryDescriptor, rows: unknown[]): QueryResult {
 
 export async function executeDescriptor(descriptor: QueryDescriptor): Promise<QueryResult> {
   try {
+    for (const f of descriptor.filters) if (f.column) assertColumnReadable(descriptor.table, f.column);
+    for (const o of descriptor.order) assertColumnReadable(descriptor.table, o.column);
     const params = new Params();
     const table = ident(descriptor.table);
 
@@ -297,9 +337,12 @@ export async function executeDescriptor(descriptor: QueryDescriptor): Promise<Qu
     const result = (await sql.query(text, params.values)) as unknown[];
     return descriptor.returning ? shapeRows(descriptor, result) : ok(null);
   } catch (error) {
+    // Raw database errors leak schema/constraint details (M7); the detail
+    // goes to the server log only, the browser gets a generic message.
+    logServerError("db-gateway", error);
     return {
       data: descriptor.rowMode ? null : [],
-      error: { message: error instanceof Error ? error.message : "Database error" },
+      error: { message: GENERIC_TEMPORARY_ERROR },
       count: null,
       status: 400,
     };
@@ -310,7 +353,11 @@ async function returningList(descriptor: QueryDescriptor): Promise<string> {
   const select = descriptor.columns || "*";
   if (select.includes("(")) return await buildSelectList(descriptor.table, select);
   const parsed = parseSelect(select);
-  if (parsed.columns.length === 0 || parsed.columns.includes("*")) return "*";
+  if (parsed.columns.length === 0 || parsed.columns.includes("*")) {
+    const never = NEVER_SELECT[descriptor.table];
+    return never ? never.star.map(ident).join(", ") : "*";
+  }
+  for (const column of parsed.columns) assertColumnReadable(descriptor.table, column);
   return parsed.columns.map(ident).join(", ");
 }
 
@@ -363,9 +410,10 @@ export async function executeRpc(
     }
     return ok(unwrapped);
   } catch (error) {
+    logServerError("db-gateway-rpc", error);
     return {
       data: null,
-      error: { message: error instanceof Error ? error.message : "Database error" },
+      error: { message: GENERIC_TEMPORARY_ERROR },
       count: null,
       status: 400,
     };

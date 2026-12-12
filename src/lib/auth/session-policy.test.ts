@@ -14,8 +14,8 @@ describe("session policy", () => {
     expect(clampSessionExpiryMs(created, created + 200 * 86_400_000)).toBe(created + 90 * 86_400_000);
     expect(clampSessionExpiryMs(created, created + 10 * 86_400_000)).toBe(created + 10 * 86_400_000);
   });
-  it("is enforced by the database trigger in db/0307", () => {
-    const sql = readFileSync(join(__dirname, "..", "..", "..", "db", "0307_session_absolute_cap_oidc_ttl.sql"), "utf8");
+  it("is enforced by the database trigger in db/0306", () => {
+    const sql = readFileSync(join(__dirname, "..", "..", "..", "db", "0306_session_absolute_cap_oidc_ttl.sql"), "utf8");
     expect(sql).toMatch(/absolute_expires_at/);
     expect(sql).toMatch(/least\(new\."expiresAt", new\.absolute_expires_at\)/);
     expect(sql).toMatch(/new\.absolute_expires_at := old\.absolute_expires_at/);
