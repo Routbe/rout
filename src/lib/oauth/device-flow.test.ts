@@ -10,6 +10,7 @@ import {
   type ClientJwk,
 } from "./device-flow";
 import { parseCimdDocument } from "./agent-lane";
+import { allowedStepUpMethods, isSingleUseStepUpAction, methodAcceptedFor, newStepUpJti, proofCoversAction } from "@/lib/auth/step-up-rules";
 
 const enc = new TextEncoder();
 
@@ -137,5 +138,19 @@ describe("private_key_jwt client assertions (RFC 7523)", () => {
       parseCimdDocument({ ...doc, token_endpoint_auth_method: "client_secret_post" }, url).ok,
     ).toBe(false);
     expect(parseCimdDocument({ ...doc, token_endpoint_auth_method: "none" }, url).ok).toBe(false); // jwks without private_key_jwt
+  });
+});
+
+describe("device approval step-up", () => {
+  it("is passkey-only and single-use; no other factor can approve", () => {
+    const all = { passkey: true, totp: true, sms: true, backup: true, password: true, card: true };
+    expect(allowedStepUpMethods(all, "oauth_device_approve")).toEqual(["passkey"]);
+    expect(allowedStepUpMethods({ passkey: false, totp: true }, "oauth_device_approve")).toEqual([]);
+    for (const m of ["totp", "email", "sms", "backup", "password", "card"] as const)
+      expect(methodAcceptedFor("oauth_device_approve", m)).toBe(false);
+    expect(isSingleUseStepUpAction("oauth_device_approve")).toBe(true);
+    // A general UV passkey proof covers it once; a scoped TOTP proof never does.
+    expect(proofCoversAction({ method: "passkey", verifiedAtSec: 0, scope: "*", jti: newStepUpJti() }, "oauth_device_approve")).toBe(true);
+    expect(proofCoversAction({ method: "totp", verifiedAtSec: 0, scope: "oauth_device_approve", jti: newStepUpJti() }, "oauth_device_approve")).toBe(false);
   });
 });

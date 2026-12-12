@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RoutLogo } from "@/components/RoutLogo";
 import { describeDeviceRequest, decideDeviceRequest } from "@/lib/oauth/device.functions";
+import { withStepUp } from "@/components/auth/StepUpDialog";
 
 /**
  * /oauth/device — Device Flow verification page (RFC 8628 §3.3).
@@ -86,7 +87,11 @@ function DevicePage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await decide({ data: { userCode: code, approve } });
+      // Approving demands a fresh passkey user verification (server-enforced,
+      // single-use); the dialog asks for it and retries once. Deny is direct.
+      const result = approve
+        ? await withStepUp(() => decide({ data: { userCode: code, approve } }), "oauth_device_approve")
+        : await decide({ data: { userCode: code, approve } });
       if (!result.ok) setError(t("auth.device.invalid"));
       else setDone(approve ? "approved" : "denied");
     } catch {

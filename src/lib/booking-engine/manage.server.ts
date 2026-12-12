@@ -2,7 +2,7 @@
  * Owner-side booking management. Every entry point takes the session user id
  * and checks ownership (personal) or workspace role (owner/admin) server-side.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { assertWorkspaceRole, resolveActiveWorkspace } from "@/lib/workspaces.server";
 import { recomputeUser } from "./recompute.server";
 import type { EventTypeInput, AvailabilityRule } from "./types";
@@ -266,7 +266,7 @@ export async function bookingAction(userId: string, id: string, action: "confirm
   if (action === "cancel") void sendBookingInvite(id, "CANCEL");
   for (const host of new Set(rows.map((r) => r.host_user_id))) {
     if (host === userId) await recomputeUser(userId);
-    else await sql`select public.rout_availability_enqueue(${host}::uuid, 'booking_action', 0, false)`;
+    else await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_availability_enqueue(${host}::uuid, 'booking_action', 0, false)`); // cross-host system enqueue, db/0317
   }
   return { ok: true as const };
 }

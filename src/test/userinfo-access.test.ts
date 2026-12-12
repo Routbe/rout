@@ -39,6 +39,27 @@ describe("userinfo access", () => {
     expect((await handleUserInfo(req("Bearer a.b.c"), d)).status).toBe(403);
   });
 
+  it("refuses a DPoP-bound token without a proof from the bound key", async () => {
+    const bound = { sub: "s", userId: "u", scopes: ["openid"], clientId: "c", acr: null, dpopJkt: "thumbprint-1" };
+    // No verifier wired: fail closed, never downgrade to Bearer.
+    const noVerifier = deps({ verifyAccessToken: vi.fn(async () => bound) });
+    expect((await handleUserInfo(req("Bearer <redacted>"), noVerifier)).status).toBe(401);
+    expect(noVerifier.generateUserInfoResponse).not.toHaveBeenCalled();
+    // Proof from another key: refused.
+    const wrongKey = deps({
+      verifyAccessToken: vi.fn(async () => bound),
+      verifyDpop: vi.fn(async () => ({ ok: true, jkt: "thumbprint-2" })),
+    });
+    expect((await handleUserInfo(req("DPoP tok"), wrongKey)).status).toBe(401);
+    expect(wrongKey.generateUserInfoResponse).not.toHaveBeenCalled();
+    // Fresh proof from the bound key (ath checked inside the verifier): allowed.
+    const ok = deps({
+      verifyAccessToken: vi.fn(async () => bound),
+      verifyDpop: vi.fn(async (_r: Request, token: string) => ({ ok: token === "tok", jkt: "thumbprint-1" })),
+    });
+    expect((await handleUserInfo(req("DPoP tok"), ok)).status).toBe(200);
+  });
+
   it("hides database errors behind a generic message", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const d = deps({

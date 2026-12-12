@@ -1,5 +1,6 @@
 import { agentError } from "./responses";
 import type { AgentScope } from "./agent-scopes";
+import type { AgentResourcePath } from "@/lib/oauth/agent-lane";
 
 export type AgentContext = { userId: string; clientId: string; scopes: string[] };
 
@@ -12,6 +13,14 @@ export type AgentContext = { userId: string; clientId: string; scopes: string[] 
 export async function authenticateAgent(
   request: Request,
   required: AgentScope | AgentScope[],
+  // The protected resource this handler serves, stated by the matched
+  // route/handler itself (server-side code, never a client header): the
+  // /api/agent/* routes pass "/api/agent", the MCP tools/call dispatcher
+  // passes "/api/mcp" when it delegates to those handlers. A client
+  // header such as x-rout-via must never select the expected audience:
+  // an MCP-bound token presented directly to /api/agent/* with a spoofed
+  // header is still refused (RFC 8707, fail-closed).
+  resourcePath: AgentResourcePath,
 ): Promise<AgentContext | Response> {
   const requiredScopes = Array.isArray(required) ? required : [required];
   const { guardRequest } = await import("@/lib/api-guard.server");
@@ -23,7 +32,7 @@ export async function authenticateAgent(
   if (!token) {
     const { wwwAuthenticate } = await import("@/lib/oauth/agent-lane");
     const res = agentError(401, "invalid_token", "Send a ROUT OAuth access token as `Authorization: Bearer <token>`.");
-    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" ")));
+    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" "), resourcePath));
     return res;
   }
 
@@ -43,7 +52,7 @@ export async function authenticateAgent(
   // are refused (zero active users at the phase-2 cut).
   const { audienceAllows } = await import("@/lib/oauth/agent-lane");
   const { issuer } = await import("@/lib/oauth/provider.server");
-  const expectedResource = `${issuer()}${request.headers.get("x-rout-via") === "mcp" ? "/api/mcp" : "/api/agent"}`;
+  const expectedResource = `${issuer()}${resourcePath}`;
   if (!audienceAllows(verified.audiences, expectedResource)) {
     const { wwwAuthenticate } = await import("@/lib/oauth/agent-lane");
     const res = agentError(
@@ -51,7 +60,7 @@ export async function authenticateAgent(
       "invalid_token",
       `This token is not bound to ${expectedResource}. Request a new token with that resource parameter.`,
     );
-    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" ")));
+    res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" "), resourcePath));
     return res;
   }
   // RFC 9449: a cnf.jkt-bound token is useless without a fresh proof

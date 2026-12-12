@@ -29,6 +29,6 @@ describe("egress buckets", () => {
     expect(parseIp("2001:db8::1")).toHaveLength(16);
     expect(parseIp("2001:db8:::1")).toBeNull();
     expect(parseIp("1:2:3:4:5:6:7")).toBeNull();
-    expect(parseIp("::ffff:192.0.2.1")).toBeNull();
+    expect(parseIp("::ffff:192.0.2.1")).toHaveLength(16); // mapped form, canonicalised by client-ip
   });
 });
