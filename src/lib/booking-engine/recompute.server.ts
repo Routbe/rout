@@ -90,7 +90,7 @@ export async function runDueJobs(limit = 25) {
 
 /** Sync ICS + CalDAV calendars that are due; only BusyBlocks are written. Each runs as its owner. */
 export async function syncDueCalendars(limit = 20) {
-  const due = (await sql`select id::text as id, user_id::text as user_id from public.rout_booking_due_calendars(${limit})`) as { id: string; user_id: string }[];
+  const due = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select id::text as id, user_id::text as user_id from public.rout_booking_due_calendars(${limit})`)) as { id: string; user_id: string }[]; // db/0325
   let synced = 0;
   for (const c of due) synced += await withDbContext({ userId: c.user_id, workspaceId: null }, () => syncCalendars([c.id]));
   return { synced, checked: due.length };

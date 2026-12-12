@@ -237,3 +237,40 @@ buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
 | `vault_enclave.sdm_tap_fleet_keys` | guard-sys | fleet-key envelopes + owner-ids alleen systeem/admin |
 | `vault_enclave.server_key_active` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
 | `vault_enclave.server_key_get` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
+
+## 0325 — S1 read-only: geld/booking/commerce
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_booking_create` | already-delegate | 7-arg wrapper delegeert naar gebonden 9-arg |
+| `public.rout_booking_due_calendars` | guard-sys | kalender/user-ids alleen sync-cron |
+| `public.rout_booking_event_host_keys` | public | publieke host-keys alleen bij publiek event-type |
+| `public.rout_booking_host_free_held` | public | publieke beschikbaarheids-boolean |
+| `public.rout_booking_ledger_entries` | already-caller | rout_booking_ledger_caller in body |
+| `public.rout_booking_profile_host_key` | public | publieke host-key alleen bij zichtbaar booking-blok |
+| `public.rout_booking_public_constraints` | public | publieke booking-constraints |
+| `public.rout_booking_public_days` | public | publieke booking-dagen |
+| `public.rout_booking_public_event_type` | public | publiek event-type |
+| `public.rout_booking_public_sessions` | public | publieke sessies |
+| `public.rout_booking_public_type_for_handle` | public | publiek event-type per handle |
+| `public.rout_booking_stale_hosts` | guard-sys | stale host-ids alleen systeem/admin |
+| `public.rout_poll_tally` | public | publieke poll-telling |
+| `public.rout_pricing_get` | public | publieke pricing |
+| `public.rout_psp_public_providers` | public | publieke PSP-providers per user |
+| `public.rout_psp_tip_credential` | guard-sys | tip-credential ciphertext alleen systeem/admin |
+| `public.rout_public_didit_member_count` | public | publieke geaggregeerde teller |
+| `public.rout_public_treasury_ledger` | public | publieke treasury-transparantie |
+| `public.rout_public_treasury_siblings` | public | publieke treasury-transparantie |
+| `public.rout_public_treasury_summary` | public | publieke treasury-transparantie |
+| `public.rout_public_ws_support` | public | IBAN alleen als support publiek aanstaat + KYC-naamcheck (bewust publiek) |
+| `public.rout_referral_counts` | guard-self | zelf/admin/systeem; counts van ander gesloten |
+| `public.rout_support_pending` | guard-sys | pending donatie per OGM/ref alleen systeem/admin |
+| `public.rout_vp_find` | guard-sys | verificatiebetaling alleen systeem/admin |
+| `public.rout_vp_get` | guard-sys | verificatiebetaling alleen systeem/admin |
+| `public.rout_vp_paid_sequence` | guard-sys | betaalsequentie alleen systeem/admin |
+| `public.rout_vp_request_for_wallet` | guard-sys | wallet-request alleen systeem/admin |
+| `public.rout_vp_sepa_candidates` | guard-sys | SEPA-kandidaten alleen systeem/admin |
+| `public.rout_workspace_owner_pro_for_life` | guard-sys | entitlement-boolean alleen systeem/admin; caller context-loos |
+| `public.rout_ws_psp_tip_credential` | guard-sys | tip-credential ciphertext alleen systeem/admin |
+| `public.rout_ws_support_norm` | already-caller | immutable normalisatie-helper zonder rout_app-EXECUTE (alleen intern) |
+| `public.workspace_may_drop_suffix` | already-caller | alleen trigger-helpers (enforce_workspace_*) roepen aan in member-context; guard zou slug-flow breken, boolean is laag-sensitief |
