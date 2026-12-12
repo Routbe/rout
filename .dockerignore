@@ -3,7 +3,6 @@ node_modules
 dist
 .output
 .vercel
-.lovable
 .oj-cache
 .env
 .env.*

@@ -861,7 +861,7 @@ On the owner's decision the held-back booking ledger is now `db-pending/0284_boo
 - `vite.config.ts` uses the standard TanStack Start, React, Tailwind, tsconfig-paths and Nitro plugins; `NITRO_PRESET` picks the target (default `node-server`). `@lovable.dev/vite-tanstack-config` is removed.
 - `src/lib/neon.ts` connects only through `DATABASE_URL` with the `postgres` driver and TLS forced (`ssl: "require"`); the `LOVABLE_API_KEY`/`NEON_API_KEY` path is gone. The role step-down, context and role guard prefix is unchanged.
 - Admin scripts use `scripts/db-direct.ts` (MIGRATION_URL, else DATABASE_URL, TLS). `migration-rollout.ts --apply` runs the same checked batch directly.
-- Lovable preview hosts are allowed for OAuth redirects, trusted origins and framing only when `NODE_ENV === "development"`. `public/lovable-customization.js`, the Lovable error reporter and `LOVABLE_CRON_SECRET` are removed.
+- Lovable preview hosts are not allowed for OAuth redirects, trusted origins or framing in any build. `public/lovable-customization.js`, the Lovable error reporter and `LOVABLE_CRON_SECRET` are removed. (Corrected 2026-12-11: the vendor-neutral build described above only became true when `@lovable.dev/vite-tanstack-config` was actually removed from `vite.config.ts` and `package.json` in the `chore/decouple-lovable` change; before that the managed config was still imported.)
 
 ## Appendix: status at handover for own-infrastructure deployment (2026-11-16 23:00 UTC)
 - Neon: 279 rows in `public.schema_migrations`, latest 0285 (checksum `8e17a9fbe0746977ece22a5680c8fafdacba522862d3a2e3b2a7980139789d21`); `CODE_SCHEMA_LEVEL` = 0285, so code and database are level.

@@ -24,7 +24,7 @@ describe("custom domain root redirect", () => {
   it("only foreign hosts count as custom domains", () => {
     expect(isCustomDomainHost("jdelplanche.dlp.li")).toBe(true);
     expect(isCustomDomainHost("rout.be")).toBe(false);
-    expect(isCustomDomainHost("x.lovable.app")).toBe(false);
+    expect(isCustomDomainHost("x.lovable.app")).toBe(true);
     expect(isCustomDomainHost("localhost:8080")).toBe(false);
   });
 });

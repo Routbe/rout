@@ -1,8 +1,8 @@
 import { hasDatabase, runQuery } from "@/lib/neon";
 
 /**
- * Weather-only database boundary. Uses the shared Neon transport (DATABASE_URL
- * on Vercel, the Lovable connector in preview). Never expose credentials or
+ * Weather-only database boundary. Uses the shared Neon transport
+ * (DATABASE_URL only). Never expose credentials or
  * database errors to visitors.
  */
 export async function weatherQuery<T extends Record<string, unknown>>(query: string, params: unknown[] = []): Promise<T[]> {

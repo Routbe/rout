@@ -156,7 +156,7 @@ export async function listDomainsFor(userId: string) {
  */
 export async function findHandleForHost(host: string): Promise<string | null> {
   const clean = host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
-  if (!clean || /(^|\.)(rout\.be|rout\.app|lovable\.app|localhost)$/.test(clean)) return null;
+  if (!clean || /(^|\.)(rout\.be|rout\.app|localhost)$/.test(clean)) return null;
 
   const rows = (await sql`
     select p.username

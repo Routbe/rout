@@ -1,64 +1,19 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# ROUT — agent instructions
 
-## What Lovable manages
+ROUT is a sovereign digital identity system built and operated on its own
+infrastructure. There is no managed editor, gateway, or connector layer:
+the database schema, secrets, and deployment are owned by this repository
+and its operator.
 
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
-
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+- **Database.** Schema changes go through the numbered migrations in `db/`
+  (see `docs/HANDOVER.md` for the binding invariants); never edit applied
+  migrations.
+- **Generated files.** Do not edit a file whose header says it is
+  automatically generated; regenerate it with its script instead.
+- **Secrets.** Secret values never go in the repo. Runtime configuration
+  comes from the environment (see `ENVIRONMENT.md`).
+- **History.** Avoid rewriting published git history — force pushing, or
+  rebasing/amending/squashing commits that are already pushed.
 
 ## Imported ROUT application
 - Preserve the source TanStack routes, providers, assets, and MDX catalog so the original app remains compatible.
@@ -67,7 +22,7 @@ use the editor.
 - Never copy source credentials or apply external database scripts automatically; original accounts and services require explicit compatible configuration.
 - Read docs/HANDOVER.md before touching security, vault, card, auth or migration code; its numbered sections stay verbatim and corrections go only in its appendix. Why: it is the owner's handover dossier with the binding invariants and open items.
 
-- vite.config.ts = managed Lovable config + MDX/docs plugins; nitro-target/vercel.json are self-host only. Why: preview needs the managed build.
+- vite.config.ts = explicit Vite/TanStack Start/React/Tailwind/tsconfig-paths/Nitro config owned by this repo, plus MDX/docs plugins; the Nitro target comes from scripts/nitro-target.ts. Why: the build must not depend on a managed wrapper.
 
 ## Browser cryptography
 - Browser encryption, protocol verification and private-key operations use the existing typed crypto-enclave worker with ordered requests, transferred buffers and no UI fallback; shared crypto helpers may still run in server-only handlers. Why: preserves ciphertext compatibility without exposing derived keys to React.
