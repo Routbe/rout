@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn<(sql: string, args: unknown[]) => Promise<{ rows: Array<{ r: unknown }> }>>(),
   dns: vi.fn(),
 }));
-vi.mock("@/lib/neon", () => ({ runQuery: mocks.query }));
+vi.mock("@/lib/neon", () => ({ runQuery: mocks.query, withDbContext: (_ctx: unknown, fn: () => unknown) => fn() }));
 vi.mock("./dns-verifier.server", () => ({ checkDnsTxt: mocks.dns, checkWellKnown: mocks.dns }));
 import { adminDecide, attestationSweep, submitEvidence } from "./attestation.server";
 
