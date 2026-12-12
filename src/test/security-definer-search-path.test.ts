@@ -471,8 +471,10 @@ describe("batch 2 functions run their normal paths with search_path = pg_catalog
         [`select public.rout_agent_audit_revert_workspace(${ws("third-space-x7")})`],
         [`select * from public.rout_agent_provision_workspace('client-a', 'Fourth', 'fourth-space-x7', '', '${h("9")}')`],
         [`update public.agent_workspace_claims set created_at = created_at - interval '25 hours', expires_at = expires_at - interval '25 hours' where token_hash = '${h("9")}'`],
+        as(""), // cron/system context: db/0313 gates the purge to system or admin
         ["select public.rout_purge_unclaimed_agent_workspaces() as v"],
         ["select public.rout_purge_expired_agent_sandboxes()"],
+        as(owner),
         [`insert into public.workspace_invites (workspace_id, email, role, status, invited_by) select id, 'kid@example.test', 'editor', 'pending', $1 from public.workspaces where slug like 'agent-space-x7%'`, owner],
         as(kid),
         ["select public.rout_accept_workspace_invites('kid@example.test') as v"],
