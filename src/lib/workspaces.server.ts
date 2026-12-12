@@ -2,7 +2,7 @@
 import { sql } from "@/lib/neon";
 import { inviteTargetLabel, isWorkspaceRole, parseInviteTarget, type WorkspaceRole } from "./workspace-rules";
 
-export const ACTIVE_WORKSPACE_COOKIE = "active_workspace_id";
+export const ACTIVE_WORKSPACE_COOKIE = "__Host-active_workspace_id";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(v: unknown): v is string {
@@ -33,7 +33,7 @@ export async function assertWorkspaceRole(userId: string, workspaceId: string, a
  */
 export async function resolveActiveWorkspace(userId: string): Promise<{ workspaceId: string | null; role: WorkspaceRole | null }> {
   const { readRequestCookie } = await import("@/lib/request-context");
-  const raw = readRequestCookie(ACTIVE_WORKSPACE_COOKIE);
+  const raw = readRequestCookie(ACTIVE_WORKSPACE_COOKIE) ?? readRequestCookie("active_workspace_id");
   if (!isUuid(raw)) return { workspaceId: null, role: null };
   const role = await getWorkspaceRole(userId, raw);
   return role ? { workspaceId: raw, role } : { workspaceId: null, role: null };

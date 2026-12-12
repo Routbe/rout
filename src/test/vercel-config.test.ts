@@ -48,3 +48,10 @@ it("never copies crons into the generated Build Output config, because Vercel me
   const target = nitroTarget({ VERCEL: "1" });
   expect("vercel" in target && "crons" in target.vercel.config).toBe(false);
 });
+it("puts static-asset hardening headers in the Build Output config routes", () => {
+  const target = nitroTarget({ VERCEL: "1" });
+  const routes = "vercel" in target ? (target.vercel.config.routes ?? []) : [];
+  const assets = routes.find((r) => "src" in r && r.src === "^/assets/.*$");
+  expect(assets && "headers" in assets && assets.headers?.["cross-origin-resource-policy"]).toBe("same-origin");
+  expect(assets && "headers" in assets && assets.headers?.["strict-transport-security"]).toContain("preload");
+});

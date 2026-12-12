@@ -9,7 +9,7 @@
  */
 import type { StepUpAction } from "./step-up-rules";
 
-export const CARD_STEP_UP_COOKIE = "rout_card_stepup";
+export const CARD_STEP_UP_COOKIE = "__Host-rout_card_stepup";
 export const CARD_STEP_UP_TTL_SEC = 300;
 
 export type CardStepUpStart = { status: "waiting"; expiresInSec: number } | { status: "no_card" } | { status: "limited" };

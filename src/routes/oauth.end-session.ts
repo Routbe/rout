@@ -55,7 +55,7 @@ async function handle(request: Request, params: URLSearchParams): Promise<Respon
   });
   if (!trusted) return confirmPage(params);
   const { getClientByClientId } = await import("@/lib/oauth/provider.server");
-  const { APP_SESSION_COOKIE } = await import("@/lib/app-session.server");
+  const { APP_SESSION_COOKIE, LEGACY_APP_SESSION_COOKIE } = await import("@/lib/app-session.server");
   const aud = await hintAudience(params.get("id_token_hint"));
   const client = aud ? await getClientByClientId(aud) : null;
   const decision = decideEndSessionRedirect({
@@ -73,7 +73,7 @@ async function handle(request: Request, params: URLSearchParams): Promise<Respon
   } catch {
     // No Better Auth session: clearing the ROUT cookie below is still enough.
   }
-  headers.append("Set-Cookie", `${APP_SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+  for (const name of [APP_SESSION_COOKIE, LEGACY_APP_SESSION_COOKIE]) headers.append("Set-Cookie", `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
   headers.set("Location", decision.kind === "redirect" ? decision.target : "/");
   return new Response(null, { status: 302, headers });
 }
