@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "verify:rls": "bun scripts/formal-rls-verifier.ts",
-    "test:dudect": "bun --expose-gc scripts/audit-dudect.ts"
+    "test:dudect": "bun --expose-gc scripts/audit-dudect.ts",
+    "env:check": "bun scripts/check-env-inventory.ts"
   },
   "overrides": {
     "rolldown": "1.2.1",

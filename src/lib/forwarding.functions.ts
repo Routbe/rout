@@ -43,13 +43,10 @@ export const requestForwardingChange = createServerFn({ method: "POST" })
     const { NotEntitledError } = await import("./entitlement.server");
     try {
       const result = await requestForwardingConfirmation(context.userId, data.email);
+      // The confirmation link is never returned to the requester (audit H1):
+      // it exists only in the destination inbox.
       return result.ok
-        ? {
-            ok: true as const,
-            sent: result.sent,
-            confirmUrl: result.confirmUrl ?? null,
-            deliveryError: result.deliveryError ?? null,
-          }
+        ? { ok: true as const, sent: result.sent }
         : { ok: false as const, reason: (result.reason ?? "failed") as string };
     } catch (error) {
       if (error instanceof NotEntitledError) {
