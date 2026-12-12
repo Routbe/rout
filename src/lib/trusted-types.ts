@@ -3,14 +3,13 @@
  *
  * Named policies are only for content this codebase generates itself
  * (QR/frame SVG, chart CSS, Shiki-highlighted code, button previews) where
- * every interpolated value is escaped or numeric at the source. Everything
- * else falls into the default policy, which sanitizes HTML through the
- * strict allowlist sanitizer, allows script URLs only same-origin or
- * Stripe.js, and neutralizes string-to-script sinks. That keeps unknown
- * third-party innerHTML sinks from becoming XSS while the reporting
- * endpoint inventories them (docs/security/BROWSER-HARDENING.md).
+ * every interpolated value is escaped or numeric at the source. There is
+ * deliberately NO default policy and no createScript anywhere: a catch-all
+ * would hollow Trusted Types out into security theatre. Dynamic script
+ * sinks are removed at the source instead (Zod runs jitless, see
+ * src/lib/zod-jitless.ts); any unknown sink fails closed and reports to
+ * the zero-leak reporting endpoint.
  */
-import { sanitizeForwardedHtml } from "@/lib/security/sanitize-html";
 
 interface TrustedTypePolicy {
   createHTML(input: string): unknown;
@@ -46,7 +45,7 @@ function policy(
       try {
         created = tt.createPolicy(name, rules);
       } catch {
-        created = null; // Already created (HMR / double bundle): sinks fall back to default policy.
+        created = null; // Already created (HMR / double bundle).
       }
     }
     policies.set(name, created);
@@ -74,35 +73,4 @@ export function trustedCode(html: string): string {
 /** Code-generated button/embed preview HTML with escaped labels. */
 export function trustedPreview(html: string): string {
   return (policy("rout-preview", { createHTML: identity })?.createHTML(html) as string) ?? html;
-}
-
-const SCRIPT_URL_ALLOWLIST = ["https://js.stripe.com"];
-
-export function isAllowedScriptUrl(input: string, origin: string): boolean {
-  try {
-    const url = new URL(input, origin);
-    return url.origin === origin || SCRIPT_URL_ALLOWLIST.includes(url.origin);
-  } catch {
-    return false;
-  }
-}
-
-let defaultInstalled = false;
-
-/** Install the sanitizing default policy once, before hydration sinks run. */
-export function installDefaultTrustedTypesPolicy(): void {
-  if (defaultInstalled || typeof window === "undefined") return;
-  defaultInstalled = true;
-  policy("default", {
-    createHTML: (input) => sanitizeForwardedHtml(input),
-    createScript: () => "",
-    createScriptURL: (input) => {
-      if (!isAllowedScriptUrl(input, window.location.origin)) {
-        throw new TypeError(
-          `Blocked script URL by Trusted Types default policy: ${new URL(input, window.location.origin).origin}`,
-        );
-      }
-      return input;
-    },
-  });
 }

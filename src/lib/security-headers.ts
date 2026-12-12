@@ -8,9 +8,11 @@
  *   the documentation surfaces where Shiki compiles WebAssembly on the main
  *   thread (proven: src/components/mdx/CodeBlock.tsx -> shiki/bundle/web);
  *   the crypto worker carries its own policy on its script response.
- * - Trusted Types enforced: require-trusted-types-for 'script' with named
- *   policies for code-generated sinks and a sanitizing default policy
- *   (src/lib/trusted-types.ts).
+ * - Trusted Types enforced: require-trusted-types-for 'script' with only
+ *   strict named policies for code-generated sinks and NO default policy
+ *   (src/lib/trusted-types.ts). Dynamic script sinks are removed at the
+ *   source (Zod runs jitless, src/lib/zod-jitless.ts), never papered over
+ *   with a catch-all createScript.
  * - Framing: 'none' + X-Frame-Options DENY on auth/settings/studio/admin/
  *   console/secure documents. Public profile/tip pages keep frame-ancestors
  *   'self' + SAMEORIGIN only, because Studio preview iframes them
@@ -94,7 +96,6 @@ export function isPublicEmbedAssetPath(pathname: string): boolean {
 }
 
 export const TRUSTED_TYPES_POLICIES = [
-  "default",
   "rout-svg",
   "rout-style",
   "rout-code",

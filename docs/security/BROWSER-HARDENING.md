@@ -19,12 +19,17 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
   compileert. De crypto-worker heeft zijn eigen beleid op zijn
   script-response; `/secure/*` heeft geen wasm.
 - **Trusted Types afgedwongen**: `require-trusted-types-for 'script'` met
-  policies `default rout-svg rout-style rout-code rout-preview`. Eigen
+  alleen strikt benoemde policies `rout-svg rout-style rout-code
+  rout-preview` — bewust géén `default` policy en nergens `createScript`,
+  want een catch-all holt Trusted Types uit tot schijnveiligheid. Eigen
   sinks (QR/frame-SVG, chart-CSS, Shiki-HTML, knop-preview) gebruiken de
-  benoemde policies; BOOT-script en JSON-LD zijn script-tekst met nonce,
-  geen innerHTML-sink meer. De default policy saneert HTML via de strikte
-  allowlist-sanitizer, laat script-URL's alleen same-origin of
-  `js.stripe.com` toe en neutraliseert string-naar-script.
+  benoemde policies; BOOT-script en JSON-LD zijn script-tekst met nonce.
+  De enige dynamische script-sink was Zod: de object-schema-JIT en de
+  `allowsEval`-probe roepen `new Function(...)` aan. Die is bij de bron
+  verwijderd door Zod globaal op `jitless` te zetten vóór elke parse
+  (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`), bewezen
+  met echte headless Chromium op homepage, profiel, passkey-login, OAuth
+  authorize en rout.dlp.li: 0 Trusted Types-/CSP-fouten.
 - **Framing**: `frame-ancestors 'none'` + `X-Frame-Options: DENY` op
   `/auth`, `/login`, `/settings`, `/studio`, `/admin`, `/console`,
   `/secure`. Publieke profiel-/tippagina's houden `'self'` + `SAMEORIGIN`:
@@ -66,7 +71,7 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
   resvg-wasm voor OG-kaarten kwam van jsDelivr en komt nu uit de eigen
   build met SHA-384-verificatie vóór instantiatie. Externe scripts:
   alleen Stripe.js (dynamisch, SRI onmogelijk omdat Stripe roteert;
-  strict-dynamic + Trusted Types script-URL-allowlist dekken het).
+  strict-dynamic dekt het; script-URL-sinks zonder benoemde policy falen dicht).
   Eigen assets hebben gehashte bestandsnamen; framework-gegenereerde
   script/link-tags ondersteunen geen SRI-attributen.
 
@@ -100,11 +105,10 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
    publieke pagina's: user-embeds (agenda/kaart/media) en user-media
    zijn per ontwerp willekeurige https-origins. Auth/secure zijn wél
    dicht (`connect-src 'self'`, secure `frame-src 'none'`).
-6. **Trusted Types default policy saneert onbekende sinks.** Derde-partij
-   innerHTML met SVG/style kan door de sanitizer worden verminkt (niet
-   crashen). Rapporten op het eigen endpoint inventariseren welke
-   libraries een benoemde policy nodig hebben; eigen sinks zijn al
-   benoemd.
+6. **Geen Trusted Types default policy.** Een onbekende derde-partij
+   innerHTML/script-sink faalt dicht (geblokkeerd + rapport op het eigen
+   endpoint) in plaats van gesaneerd door te laten. Dat is bewust: elke
+   nieuwe sink vraagt een bronfix of een strikt benoemde, enge policy.
 7. **Statische assets** (`/assets/*`, fonts/img) omzeilen de app-handler
    op Vercel; de Nitro Build Output config
    (`scripts/nitro-target.ts`) zet daar nosniff/CORP/HSTS/referrer. In

@@ -1,12 +1,13 @@
+import { ensureZodJitless } from "@/lib/zod-jitless";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { routeTree } from "./routeTree.gen";
 import { preloadDoc } from "@/components/mdx/doc-modules";
-import { installDefaultTrustedTypesPolicy } from "@/lib/trusted-types";
 
-// Trusted Types default policy must exist before hydration sinks run.
-installDefaultTrustedTypesPolicy();
+// Before any route module parses a schema: Zod JIT would call
+// `new Function(...)`, a TrustedScript sink. See src/lib/zod-jitless.ts.
+ensureZodJitless();
 
 /** Per-request CSP nonce from the nonce middleware (server only). */
 function serverCspNonce(): string | undefined {

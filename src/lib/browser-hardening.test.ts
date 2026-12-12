@@ -4,7 +4,8 @@ import { ensureRequestNonce, generateCspNonce, requestNonce } from "@/lib/csp-no
 import { fetchMetadataDecision } from "@/lib/fetch-metadata";
 import { summarizeBrowserReports } from "@/lib/browser-reports";
 import { SECURITY_TXT } from "@/lib/security-txt";
-import { isAllowedScriptUrl } from "@/lib/trusted-types";
+import "@/lib/zod-jitless";
+import { z } from "zod";
 import { withEdgeHeaders } from "@/lib/seo/response-edge";
 
 const NONCE = "abcDEF123-_xyz";
@@ -22,8 +23,10 @@ describe("strict CSP", () => {
       expect(csp, path).toContain("base-uri 'self'");
       expect(csp, path).toContain("require-trusted-types-for 'script'");
       expect(csp, path).toContain(
-        "trusted-types default rout-svg rout-style rout-code rout-preview",
+        "trusted-types rout-svg rout-style rout-code rout-preview",
       );
+      expect(csp, path).not.toContain("trusted-types default");
+      expect(csp, path).not.toContain("allow-duplicates");
       expect(csp, path).toContain("report-to csp");
     }
   });
@@ -181,17 +184,15 @@ describe("zero-leak reports", () => {
   });
 });
 
-describe("security.txt and trusted script URLs", () => {
+describe("security.txt and zod jitless", () => {
   it("RFC 9116 fields present, expiry in the future", () => {
     expect(SECURITY_TXT).toContain("Contact: mailto:hallo@rout.be");
     expect(SECURITY_TXT).toContain("Canonical: https://rout.be/.well-known/security.txt");
     const expires = /Expires: (.+)/.exec(SECURITY_TXT)?.[1] ?? "";
     expect(Date.parse(expires)).toBeGreaterThan(Date.parse("2026-12-12T00:00:00Z"));
   });
-  it("script URLs same-origin or Stripe only", () => {
-    expect(isAllowedScriptUrl("/assets/x.js", "https://rout.be")).toBe(true);
-    expect(isAllowedScriptUrl("https://js.stripe.com/v3", "https://rout.be")).toBe(true);
-    expect(isAllowedScriptUrl("https://evil.example/x.js", "https://rout.be")).toBe(false);
-    expect(isAllowedScriptUrl("data:text/javascript,alert(1)", "https://rout.be")).toBe(false);
+  it("zod runs jitless so no new Function TrustedScript sink exists", () => {
+    expect(z.config().jitless).toBe(true);
+    expect(z.object({ a: z.string() }).parse({ a: "x" })).toEqual({ a: "x" });
   });
 });
