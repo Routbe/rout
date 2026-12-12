@@ -21337,6 +21337,22 @@
           "default": "now()",
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "signature_alg",
+          "type": "text",
+          "notNull": true,
+          "default": "'hmac-sha256'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "public_key",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -21437,6 +21453,14 @@
           "type": "timestamp with time zone",
           "notNull": true,
           "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "hash_version",
+          "type": "smallint",
+          "notNull": true,
+          "default": "1",
           "identity": null,
           "generated": null
         }
@@ -39085,7 +39109,7 @@
       "schema": "public",
       "name": "security_audit_chain",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION public.security_audit_chain()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\ndeclare\n  prev text;\nbegin\n  perform pg_advisory_xact_lock(727001);\n  select current_hash into prev from public.security_audit_logs order by id desc limit 1;\n  if prev is null then\n    select last_hash into prev from public.security_audit_checkpoints order by day desc limit 1;\n  end if;\n  new.prev_hash := coalesce(prev, repeat('0', 64));\n  new.created_at := date_trunc('milliseconds', coalesce(new.created_at, now()));\n  new.current_hash := encode(sha256(convert_to(\n    new.prev_hash || '|' || new.event_type || '|' || coalesce(new.user_id, '') || '|' ||\n    coalesce(new.actor_id, '') || '|' || new.payload_json::text || '|' ||\n    to_char(new.created_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'),\n    'UTF8')), 'hex');\n  return new;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.security_audit_chain()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  prev text;\n  enc text;\nbegin\n  perform pg_catalog.pg_advisory_xact_lock(727001);\n  select current_hash into prev from public.security_audit_logs order by id desc limit 1;\n  if prev is null then\n    select last_hash into prev from public.security_audit_checkpoints order by day desc limit 1;\n  end if;\n  new.prev_hash := coalesce(prev, pg_catalog.repeat('0', 64));\n  new.created_at := pg_catalog.date_trunc('milliseconds', coalesce(new.created_at, pg_catalog.now()));\n  new.hash_version := 2;\n  -- Length-prefixed fields; -1: is null, 0: is the empty string.\n  enc := 'rout-audit-v2'\n    || '|' || pg_catalog.length(new.prev_hash) || ':' || new.prev_hash\n    || '|' || pg_catalog.length(new.id::text) || ':' || new.id::text\n    || '|' || pg_catalog.length(new.event_type) || ':' || new.event_type\n    || '|' || case when new.user_id is null then '-1:' else pg_catalog.length(new.user_id) || ':' || new.user_id end\n    || '|' || case when new.actor_id is null then '-1:' else pg_catalog.length(new.actor_id) || ':' || new.actor_id end\n    || '|' || case when new.ip_hash is null then '-1:' else pg_catalog.length(new.ip_hash) || ':' || new.ip_hash end\n    || '|' || case when new.user_agent_hash is null then '-1:' else pg_catalog.length(new.user_agent_hash) || ':' || new.user_agent_hash end\n    || '|' || pg_catalog.length(new.payload_json::text) || ':' || new.payload_json::text\n    || '|' || pg_catalog.length(pg_catalog.to_char(new.created_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'))\n             || ':' || pg_catalog.to_char(new.created_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"');\n  new.current_hash := pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(enc, 'UTF8')), 'hex');\n  return new;\nend $function$"
     },
     {
       "schema": "public",
