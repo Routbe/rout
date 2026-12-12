@@ -1,6 +1,7 @@
 import { chromium } from "playwright-core";
 import { safeFetch, publicAddress } from "./fetch";
 import { renderHosts } from "./render-hosts";
+import { childEnv } from "./child-env";
 
 /** All page networking is intercepted and fulfilled by DNS-pinned safeFetch.
  * A dead browser proxy blocks routes not handled here; service workers, sockets,
@@ -10,7 +11,7 @@ export async function renderedMetadata(raw: string, transport = safeFetch): Prom
   const target = new URL(raw);
   const allowedHosts = renderHosts();
   if (!allowedHosts.has(target.hostname.toLowerCase()) || target.protocol !== "https:" || target.username || target.password || (target.port && target.port !== "443")) throw new Error("unsafe");
-  const browser = await chromium.launch({ headless: true, chromiumSandbox: true,
+  const browser = await chromium.launch({ headless: true, chromiumSandbox: true, env: childEnv(),
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     proxy: { server: "http://127.0.0.1:9", bypass: "<-loopback>" },
     args: ["--disable-background-networking", "--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],

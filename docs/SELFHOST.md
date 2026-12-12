@@ -39,6 +39,20 @@ De zelfstandige CLI gebruikt de bestaande geauthenticeerde HTTP-opruimtaak op he
 
 Activeer alleen na een expliciet restoreplan het profiel `local-db`. Lever een ownerwachtwoord in `secrets/postgres_owner_password` en een geldig servercertificaat/sleutel in `secrets/postgres-tls/` (sleutel alleen leesbaar voor uid 70). Gebruik voor de app een afzonderlijke `rout_app`-login en een vertrouwde CA; sla certificaatcontrole nooit over. De applicatie blijft TLS afdwingen. Dit document voert geen rol-, schema- of datamigratie uit. Bewaar alle geheimen buiten git.
 
+## Omni-worker en Bun-versie
+
+Bun is overal op exact **1.3.3** gepind: app- en worker-Dockerfile (digest-gepind), CI (`bun-version`), `packageManager` en `engines` in beide `package.json`-bestanden. Reden: 1.3.3 is de versie waarmee de self-host build en de kalender-Wasm-reproduceerbaarheid bewezen zijn; de worker draaide op een afwijkende 1.4.4 en CI zweefde op latest. Upgraden gebeurt bewust in één PR die alle pins tegelijk verhoogt, nooit per onderdeel.
+
+De Omni-worker is een opt-in compose-profiel en draait op precies één node tot failover bewezen is:
+
+```sh
+docker compose --env-file /veilig/pad/runtime.env --profile worker up -d omni-worker
+```
+
+Vereiste worker-env (alleen deze, geen app-secrets zoals KEK's of `BETTER_AUTH_SECRET`): `OMNI_DATABASE_URL` met een directe, ongepoolde login die alleen lid is van `rout_omni_worker` (LISTEN/NOTIFY kan niet door PgBouncer), `OMNI_REALTIME_SECRET`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL` (eindigt op `/events`, alleen op het hoofddomein via Caddy met buffering uit) en de Scaleway-clientbucket-sleutels. Optioneel: `OMNI_RENDER_HOSTS`, `SCALEWAY_REGION`, `SCALEWAY_ENDPOINT`. De container draait read-only, zonder capabilities, met `no-new-privileges`, een strikt seccomp-profiel (`worker/seccomp.json`), resource-limieten en een healthcheck op `/health`; er is geen gepubliceerde poort.
+
+Chromium-render bewijzen op staging vóór productie: zet `OMNI_RENDER_HOSTS` op de exacte allowlist en draai als niet-root in de worker-container `CHROMIUM_PATH=/usr/bin/chromium bun test worker/render.test.ts`. Die test rendert een SPA met de echte sandbox-browser en bewijst dat private-network subrequests geblokkeerd blijven. Faalt de sandbox op de host, dan blijft render uit; nooit `--no-sandbox` toevoegen.
+
 ## Verificatiegrens
 
 Tests dekken domeinweigeringen, loskoppeling, fail-closed gedrag, sleutelvoorwaarden, live-rolbeoordeling en CLI-foutstatus. Containerbouw, Caddy-certificaatuitgifte, back-upherstel en volledige doelhostacceptatie vereisen Docker en de ingerichte host. Een groene previewbouw bewijst die zaken niet.
