@@ -3,7 +3,7 @@
  * The cookie only expresses intent; the callback still requires a valid ROUT
  * session and never moves an identity that belongs to another member.
  */
-export const LINK_INTENT_COOKIE = "rout_link_intent";
+export const LINK_INTENT_COOKIE = "__Host-rout_link_intent";
 const SETTINGS = "/studio/account?tab=identities";
 
 export function linkIntentCookie(on: boolean) {
@@ -29,6 +29,11 @@ export async function maybeLinkToCurrentUser(
   const user = await currentUser().catch(() => null);
   if (!user) return null;
   const { attachIdentity } = await import("@/lib/identities.server");
-  const result = await attachIdentity({ userId: String(user.id), provider, providerAccountId: accountId, displayName: handle });
+  const result = await attachIdentity({
+    userId: String(user.id),
+    provider,
+    providerAccountId: accountId,
+    displayName: handle,
+  });
   return result.ok ? `${SETTINGS}&linked=${provider}` : `${SETTINGS}&link_error=taken`;
 }

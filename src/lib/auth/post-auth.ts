@@ -15,9 +15,9 @@ export function postAuthDestination(mode: "public" | "admin" | "all", next: stri
 }
 
 /** HttpOnly cookie holding the intended destination (path only). */
-export const NEXT_COOKIE = "rout_next";
+export const NEXT_COOKIE = "__Host-rout_next";
 /** HttpOnly cookie holding the anonymous tour draft token. */
-export const TOUR_DRAFT_COOKIE = "rout_tour_draft";
+export const TOUR_DRAFT_COOKIE = "__Host-rout_tour_draft";
 
 /** Error codes that may appear in `/auth/sign-in?error=…`. Anything else is collapsed. */
 export const AUTH_ERROR_CODES = [

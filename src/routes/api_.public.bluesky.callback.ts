@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { clearLinkIntent, maybeLinkToCurrentUser } from "@/lib/link-intent";
 import { configuredAuthOrigin } from "@/lib/auth-origin";
 
-const STATE_COOKIE = "rout_bsky_state";
-const PENDING_COOKIE = "rout_fedi_pending";
+const STATE_COOKIE = "__Host-rout_bsky_state";
+const PENDING_COOKIE = "__Host-rout_fedi_pending";
 
 /** Alleen onze eigen, vaste meldingen gaan naar de bezoeker; al het andere wordt generiek. */
 const VISITOR_SAFE_MESSAGES = new Set([

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { redirectUriSchema, clientSchema } from "@/lib/oauth/console-schemas";
-import { hashClientSecret, verifyClientSecret, generateClientSecret } from "@/lib/oauth/client-secret";
-import { evaluateOtp, OTP_TTL_MS, OTP_MAX_ATTEMPTS, normalizePhone, generateOtp } from "@/lib/phone/otp-rules";
+import {
+  hashClientSecret,
+  verifyClientSecret,
+  generateClientSecret,
+} from "@/lib/oauth/client-secret";
+import {
+  evaluateOtp,
+  OTP_TTL_MS,
+  OTP_MAX_ATTEMPTS,
+  normalizePhone,
+  generateOtp,
+} from "@/lib/phone/otp-rules";
 import { decideRateLimit, tooManyRequests } from "@/lib/rate-limit-rules";
 import { securityHeaders, sessionCookieProblems } from "@/lib/security-headers";
 
@@ -38,12 +48,16 @@ describe("phone codes", () => {
   const now = 1_000_000;
   it("expire after 10 minutes", () => {
     expect(OTP_TTL_MS).toBe(600_000);
-    expect(evaluateOtp({ expiresAt: now, attempts: 0, consumed: false }, now, true)).toBe("expired");
+    expect(evaluateOtp({ expiresAt: now, attempts: 0, consumed: false }, now, true)).toBe(
+      "expired",
+    );
   });
   it("allow at most 5 attempts", () => {
     expect(OTP_MAX_ATTEMPTS).toBe(5);
     expect(evaluateOtp({ expiresAt: now + 1, attempts: 4, consumed: false }, now, true)).toBe("ok");
-    expect(evaluateOtp({ expiresAt: now + 1, attempts: 5, consumed: false }, now, true)).toBe("too_many_attempts");
+    expect(evaluateOtp({ expiresAt: now + 1, attempts: 5, consumed: false }, now, true)).toBe(
+      "too_many_attempts",
+    );
   });
   it("are 6 digits and numbers are normalized", () => {
     expect(generateOtp()).toMatch(/^\d{6}$/);
@@ -65,21 +79,44 @@ describe("rate limits", () => {
 });
 
 describe("security headers", () => {
-  it("sets HSTS on https, COOP and frame-ancestors", () => {
-    const h = securityHeaders(true);
-    expect(h["Strict-Transport-Security"]).toContain("max-age=31536000");
-    expect(h["Cross-Origin-Opener-Policy"]).toBe("unsafe-none");
-    expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'self' https://rout.be");
+  it("sets HSTS preload on https, COOP same-origin and same-origin framing", () => {
+    const h = securityHeaders(true, "/", { nonce: "testnonce" });
+    expect(h["Strict-Transport-Security"]).toBe("max-age=63072000; includeSubDomains; preload");
+    expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+    expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'self'");
+    expect(h["Content-Security-Policy"]).not.toContain("dlp.li");
     expect(securityHeaders(false)["Strict-Transport-Security"]).toBeUndefined();
   });
-  it("keeps OAuth popups connected on sign-in and settings pages", () => {
-    for (const path of ["/auth", "/auth/continue", "/settings", "/settings/security"]) {
-      expect(securityHeaders(true, path)["Cross-Origin-Opener-Policy"]).toBe("same-origin-allow-popups");
+  it("frame-proofs auth and settings, COEP-enforces auth only", () => {
+    for (const path of [
+      "/auth",
+      "/auth/continue",
+      "/settings",
+      "/settings/security",
+      "/studio",
+      "/admin",
+    ]) {
+      const h = securityHeaders(true, path, { nonce: "n" });
+      expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+      expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+      expect(h["X-Frame-Options"]).toBe("DENY");
     }
+    expect(securityHeaders(true, "/auth")["Cross-Origin-Embedder-Policy"]).toBe("require-corp");
+    expect(securityHeaders(true, "/jan")["Cross-Origin-Embedder-Policy"]).toBeUndefined();
+    expect(securityHeaders(true, "/jan")["Cross-Origin-Embedder-Policy-Report-Only"]).toContain(
+      "require-corp",
+    );
   });
   it("flags weak session cookies", () => {
-    expect(sessionCookieProblems("rout_session=a; Path=/; HttpOnly; Secure; SameSite=Lax")).toEqual([]);
-    expect(sessionCookieProblems("rout_session=a; Path=/")).toEqual(["HttpOnly", "Secure", "SameSite=Lax"]);
+    expect(
+      sessionCookieProblems("__Host-rout_session=a; Path=/; HttpOnly; Secure; SameSite=Lax"),
+    ).toEqual([]);
+    expect(sessionCookieProblems("rout_session=a; Path=/")).toEqual([
+      "__Host- prefix",
+      "HttpOnly",
+      "Secure",
+      "SameSite=Lax",
+    ]);
   });
 });
 
@@ -101,14 +138,18 @@ describe("sliding window rate limit", () => {
 describe("public page CSP", () => {
   it("blocks third-party scripts and plugins on public profiles", () => {
     const csp = securityHeaders(true, "/jan")["Content-Security-Policy"] ?? "";
-    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("'strict-dynamic'");
     expect(csp).not.toMatch(/script-src[^;]*\shttps:(\s|;|$)/);
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
   });
 });
 
-import { isSecureDocumentPath, secureDocumentHeaders, withSecureDocumentHeaders } from "@/lib/security-headers";
+import {
+  isSecureDocumentPath,
+  secureDocumentHeaders,
+  withSecureDocumentHeaders,
+} from "@/lib/security-headers";
 describe("/secure/* documents (rule F.1)", () => {
   it("only /secure and its sub-paths count as secure documents", () => {
     expect(isSecureDocumentPath("/secure")).toBe(true);
@@ -122,14 +163,17 @@ describe("/secure/* documents (rule F.1)", () => {
     expect(h["Cross-Origin-Embedder-Policy"]).toBe("require-corp");
     expect(h["Cache-Control"]).toBe("no-store");
     expect(h["Content-Security-Policy"]).toContain("connect-src 'self'");
-    expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'self'");
+    expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(h["Content-Security-Policy"]).not.toContain("wasm-unsafe-eval");
   });
-  it("leaves every other page without COOP/COEP", () => {
+  it("leaves public pages without enforced COEP", () => {
     const page = new Response("x", { headers: { "content-type": "text/html" } });
     const out = withSecureDocumentHeaders(new Request("https://rout.be/jan"), page);
     expect(out.headers.get("Cross-Origin-Embedder-Policy")).toBeNull();
-    const secure = withSecureDocumentHeaders(new Request("https://rout.be/secure/password"), new Response("x"));
+    const secure = withSecureDocumentHeaders(
+      new Request("https://rout.be/secure/password"),
+      new Response("x"),
+    );
     expect(secure.headers.get("Cross-Origin-Embedder-Policy")).toBe("require-corp");
     expect(secure.headers.get("Strict-Transport-Security")).toContain("max-age");
   });

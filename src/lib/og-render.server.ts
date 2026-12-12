@@ -8,7 +8,12 @@
  * keer per isolate opgehaald en daarna hergebruikt.
  */
 
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@resvg/resvg-wasm@2.6.2/index_bg.wasm";
+// Self-hosted: the wasm binary ships in public/wasm (no CDN fetch), and its
+// SHA-384 is verified before instantiation, SRI-style, on the server.
+const RESVG_WASM_PATH = "/wasm/resvg-2.6.2.wasm";
+
+const RESVG_WASM_SHA384 =
+  "165b3ee317832b0671df5df76272da8a4f0b4b75c08c2980be4c41dfb72c45bcd5949cfb01b34603d178af765b761a25";
 /** Eigen fonts uit `public/fonts` — geen externe fontdienst, geen tracking. */
 import { OG_FONT_FILES } from "@/lib/og-fonts";
 
@@ -24,14 +29,18 @@ const globalScope = globalThis as typeof globalThis & {
 };
 let fontsReady: Promise<Uint8Array[]> | null = null;
 
-async function ensureWasm() {
+async function ensureWasm(origin: string) {
   if (!globalScope.__routResvgReady) {
     globalScope.__routResvgReady = (async () => {
       const { initWasm } = await import("@resvg/resvg-wasm");
-      const response = await fetch(WASM_URL);
+      const response = await fetch(new URL(RESVG_WASM_PATH, origin).toString());
       if (!response.ok) throw new Error(`resvg wasm ${response.status}`);
+      const bytes = await response.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-384", bytes);
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== RESVG_WASM_SHA384) throw new Error("resvg wasm integrity mismatch");
       try {
-        await initWasm(await response.arrayBuffer());
+        await initWasm(bytes);
       } catch (error) {
         // Al geïnitialiseerd in dit isolate: dat is precies wat we wilden.
         if (!/already initialized/i.test(String(error))) throw error;
@@ -66,16 +75,23 @@ async function ensureFonts(origin: string) {
 
 export function isFontBuffer(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
-  return (bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0) ||
-    String.fromCharCode(...bytes.subarray(0, 4)) === "OTTO";
+  return (
+    (bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0) ||
+    String.fromCharCode(...bytes.subarray(0, 4)) === "OTTO"
+  );
 }
 
 /**
  * Zet een SVG-string om in PNG-bytes. Gooit wanneer de wasm-runtime of de
  * fonts onbereikbaar zijn; de aanroeper valt dan terug op de SVG-variant.
  */
-export async function svgToPng(svg: string, origin: string, background = "#131211", width = 1200): Promise<Uint8Array> {
-  await ensureWasm();
+export async function svgToPng(
+  svg: string,
+  origin: string,
+  background = "#131211",
+  width = 1200,
+): Promise<Uint8Array> {
+  await ensureWasm(origin);
   const fonts = await ensureFonts(origin);
   const { Resvg } = await import("@resvg/resvg-wasm");
   const renderer = new Resvg(svg, {
@@ -101,7 +117,10 @@ export async function fetchImageAsDataUri(url: string, origin: string): Promise<
     const { profileImageSrc } = await import("./image-proxy-rules");
     const path = profileImageSrc(url);
     if (!path) return null;
-    const response = await fetch(new URL(path, origin), { redirect: "error", signal: AbortSignal.timeout(8000) });
+    const response = await fetch(new URL(path, origin), {
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") ?? "";
     if (!type.startsWith("image/") || type.includes("svg")) return null;

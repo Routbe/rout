@@ -4,11 +4,16 @@ import { installRequestScopedTranslator } from "./lib/i18n-request.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { withSecureDocumentHeaders } from "./lib/security-headers";
+import { ensureRequestNonce } from "./lib/csp-nonce";
+import { fetchMetadataDecision } from "./lib/fetch-metadata";
 import { redirectDocument, withRedirectBody } from "./lib/seo/redirect-body";
 import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 
 type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+  fetch: (
+    request: Request,
+    opts?: { context?: { nonce?: string } },
+  ) => Promise<Response> | Response;
 };
 
 // Server renders translate direct i18n.t() calls in the request's own locale.
@@ -52,40 +57,71 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(request: Request, _env?: unknown, _ctx?: unknown) {
+    const nonce = ensureRequestNonce(request);
     try {
+      // Fetch Metadata gate: cross-site/same-site mutating browser requests
+      // never reach a handler (allowlist: signed webhooks, bearer lanes,
+      // OAuth protocol endpoints — src/lib/fetch-metadata.ts).
+      const gate = fetchMetadataDecision(request);
+      if (!gate.allowed) {
+        return withEdgeHeaders(
+          request,
+          new Response(JSON.stringify({ error: "cross_site_request_refused" }), {
+            status: 403,
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
+          }),
+          { nonce },
+        );
+      }
       // Caddy's private ask endpoint must not cross page-origin redirects or site auth.
       // Disabled unless the self-host operator explicitly enables it; never returns rows.
       if (new URL(request.url).pathname === "/api/internal/tls-allow") {
-        if (request.method !== "GET") return new Response(null, { status: 405 });
+        if (request.method !== "GET")
+          return withEdgeHeaders(request, new Response(null, { status: 405 }), { nonce });
         const { handleTlsAllow } = await import("./lib/tls-allow.server");
-        return handleTlsAllow(request);
+        return withEdgeHeaders(request, await handleTlsAllow(request), { nonce });
       }
       // One origin, no trailing slashes: a permanent 308 before any rendering (SEO S2).
       const target = originRedirect(request);
       if (target) {
         const body = request.method === "HEAD" ? null : redirectDocument(target);
-        return withEdgeHeaders(request, new Response(body, {
-          status: 308,
-          headers: { location: target, "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" },
-        }));
+        return withEdgeHeaders(
+          request,
+          new Response(body, {
+            status: 308,
+            headers: {
+              location: target,
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "public, max-age=3600",
+            },
+          }),
+          { nonce },
+        );
       }
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, { context: { nonce } });
       // /secure/* documents are the only cross-origin-isolated pages (COOP/COEP).
       // Page redirects carry a minimal HTML body so crawlers never see an empty page (SEO S1).
-      const normalized = await withRedirectBody(request, await normalizeCatastrophicSsrResponse(response));
-      // X-Robots-Tag and the general security headers on every response (SEO S2); HSTS preload
-      // only once ROUT_HSTS_PRELOAD=1 is set after the domain check.
-      return withEdgeHeaders(request, withSecureDocumentHeaders(request, normalized), {
-        preload: process.env["ROUT_HSTS_PRELOAD"] === "1",
+      const normalized = await withRedirectBody(
+        request,
+        await normalizeCatastrophicSsrResponse(response),
+      );
+      // X-Robots-Tag and the browser-hardening headers on every response,
+      // with the per-request CSP nonce the SSR scripts carry.
+      return withEdgeHeaders(request, withSecureDocumentHeaders(request, normalized, nonce), {
+        nonce,
       });
     } catch (error) {
       console.error(error);
-      return withEdgeHeaders(request, new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      }));
+      return withEdgeHeaders(
+        request,
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+        }),
+        { nonce },
+      );
     }
   },
 };
