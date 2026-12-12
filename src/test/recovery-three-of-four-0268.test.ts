@@ -61,6 +61,14 @@ beforeAll(async () => {
   for (const step of planMigrations(listMigrationFiles(DB_DIR), new Set())) {
     if (step.action === "run") await db.exec(`begin;\n${readFileSync(join(DB_DIR, step.file), "utf8")}\n;commit;`);
   }
+  // db/0311 revoked rout_app EXECUTE on the old ceremony saves/reads in
+  // production (system-only now); this archive regression replays the
+  // 0268-era contract, so restore the pre-0311 grants locally.
+  await db.exec(`grant execute on function
+    public.rout_recovery_ceremony_put(text,text,text,text,text,text,text,text),
+    public.rout_recovery_ceremony_put(text,text,text,text,text,text,text,text,text),
+    public.rout_recovery_ceremony_get(), public.rout_recovery_ceremony_status()
+    to rout_app`);
   await db.query("insert into public.users (id, email) values ($1, 'alice@example.test'), ($2, 'bob@example.test')", [ALICE, BOB]);
 }, 300_000);
 
