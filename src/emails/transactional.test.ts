@@ -12,7 +12,7 @@ describe("transactional marking", () => {
     expect(transactionalTags("login", ["x"])).toEqual(["transactional", "security", "auth", "otp", "x"]);
   });
   it("always uses the transactional message stream", () => {
-    expect(buildPostmarkPayload({ to: "a@b.be", subject: "s", html: "h", text: "t", correlationId: "c" })["MessageStream"]).toBe("outbound");
+    expect(buildPostmarkPayload({ to: "a@b.be", subject: "s", html: "h", text: "t", correlationId: "c", from: { email: "system@send.rout.be" } })["MessageStream"]).toBe("outbound");
   });
 });
 

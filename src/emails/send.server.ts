@@ -10,6 +10,10 @@
  *   - auth mail from auth@rout.be, system mail from system@rout.be, Reply-To hallo@rout.be
  * Optional fallback (only when FALLBACK_MAIL_API_KEY is set): a Postmark-compatible
  * HTTPS API with the same sanitation, used only on SMTP timeout/network errors.
+ * External providers pass the DMARC guard (dmarc-guard.ts): Brevo senders are
+ * rewritten @rout.be -> @send.rout.be (Brevo DKIM lives there, Reply-To stays
+ * hallo@rout.be); Postmark has no proven alignment, so @rout.be senders are
+ * blocked fail-closed instead of sending mail DMARC p=reject would kill.
  *
  * Never throws: a failing mail must not break a webhook or a sign-up.
  */
@@ -19,6 +23,7 @@ import { buildMimeMessage, newMessageId, FORBIDDEN_HEADER } from "./mime";
 import { sendViaSmtp, SmtpError } from "./smtp.server";
 import { buildBrevoPayload, mailProvider, sendViaBrevo } from "./brevo-driver";
 import { brevoKeyStatus } from "@/lib/brevo-key";
+import { guardExternalSender } from "./dmarc-guard";
 import type { EmailCategory } from "./template-ids";
 
 export const FALLBACK_ENDPOINT = "https://api.postmarkapp.com/email";
@@ -136,6 +141,8 @@ export function buildPostmarkPayload(input: {
   text: string;
   category?: string;
   tags?: string[];
+  /** Explicit sender; defaults to auth@/system@rout.be, which the DMARC guard blocks for Postmark. */
+  from?: { email: string; name?: string };
   replyTo?: { email: string; name?: string };
   attachments?: { name: string; contentBase64: string }[];
   correlationId: string;
@@ -146,8 +153,11 @@ export function buildPostmarkPayload(input: {
     if (!FORBIDDEN_HEADER.test(Name) && Name.toLowerCase() !== "x-entity-ref-id") headers.push({ Name, Value });
   }
   const tags = transactionalTags(input.category, input.tags);
+  const rawFrom = input.from ?? splitSender(senderFor(input.category, input.tags));
+  const guarded = guardExternalSender("postmark", rawFrom.email);
+  if (!guarded.ok) throw new Error(guarded.error);
   return {
-    From: senderFor(input.category, input.tags),
+    From: formatAddress({ email: guarded.email, ...(rawFrom.name ? { name: rawFrom.name } : {}) }),
     To: input.to,
     ReplyTo: formatAddress(input.replyTo ?? REPLY_TO),
     Subject: input.subject,
@@ -265,15 +275,22 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   let transient = true;
   if (remaining() === 0) return { sent: false, error: "Mail delivery deadline exceeded." };
   if (brevoKey) {
-    const payload = buildBrevoPayload({
-      from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
-      messageId: newMessageId(), entityRefId: correlationId, tags: transactionalTags(opts.category, opts.tags),
-      ...(opts.attachments ? { attachments: opts.attachments } : {}),
-    });
-    const r = await sendViaBrevo(brevoKey, payload, remaining());
-    transient = r.transient;
-    result = r.sent ? { sent: true } : { sent: false, error: r.error ?? "Brevo failed." };
-    console[r.sent ? "info" : "error"](`[Mailer] ${label} ${r.sent ? "sent" : "failed"} via Brevo`, { correlationId, error: r.error });
+    try {
+      const payload = buildBrevoPayload({
+        from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
+        messageId: newMessageId(), entityRefId: correlationId, tags: transactionalTags(opts.category, opts.tags),
+        ...(opts.attachments ? { attachments: opts.attachments } : {}),
+      });
+      const r = await sendViaBrevo(brevoKey, payload, remaining());
+      transient = r.transient;
+      result = r.sent ? { sent: true } : { sent: false, error: r.error ?? "Brevo failed." };
+      console[r.sent ? "info" : "error"](`[Mailer] ${label} ${r.sent ? "sent" : "failed"} via Brevo`, { correlationId, error: r.error });
+    } catch (error) {
+      // DMARC guard refusal is definitive, never a reason to try the fallback.
+      transient = false;
+      result = { sent: false, error: error instanceof Error ? error.message : "Brevo sender blocked." };
+      console.error(`[Mailer] ${label} blocked before Brevo`, { correlationId, error: result.error });
+    }
   }
   if (account) {
     const from = splitSender(sender);
@@ -300,14 +317,20 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   }
   // Fallback only on timeouts/network errors, never on a definitive refusal.
   if (!result.sent && transient && fallbackKey && remaining() > 0) {
-    const body = buildPostmarkPayload({
-      to: opts.to, subject, html, text, correlationId,
-      ...(opts.category ? { category: opts.category } : {}),
-      ...(opts.tags ? { tags: opts.tags } : {}),
-      ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
-      ...(opts.attachments ? { attachments: opts.attachments } : {}),
-    });
-    result = await postToFallback(fallbackKey, body, label, correlationId, remaining());
+    try {
+      const body = buildPostmarkPayload({
+        to: opts.to, subject, html, text, correlationId,
+        ...(opts.category ? { category: opts.category } : {}),
+        ...(opts.tags ? { tags: opts.tags } : {}),
+        ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+        ...(opts.attachments ? { attachments: opts.attachments } : {}),
+      });
+      result = await postToFallback(fallbackKey, body, label, correlationId, remaining());
+    } catch (error) {
+      // DMARC guard: @rout.be via Postmark would be rejected (p=reject); fail closed, no API call.
+      result = { sent: false, error: error instanceof Error ? error.message : "Postmark sender blocked." };
+      console.error(`[Mailer] ${label} blocked before Postmark fallback`, { correlationId, error: result.error });
+    }
   }
   if (!result.sent && !opts.skipAdminAlert) {
     notifyAdminOfFallback({ FAILED_TEMPLATE_ID: label, USED_FALLBACK_ID: fallbackKey ? "fallback-api" : "none", RECIPIENT_EMAIL: opts.to, REASON: `${result.error ?? "unknown"} [${correlationId}]` });

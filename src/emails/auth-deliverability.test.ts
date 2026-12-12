@@ -25,7 +25,7 @@ describe("auth mail deliverability", () => {
 
   it("tags login mails otp+auth and disables open/click tracking", () => {
     expect(transactionalTags("login")).toEqual(expect.arrayContaining(["transactional", "auth", "otp"]));
-    const p = buildPostmarkPayload({ to: "jan@example.com", subject: "s", html, text: "t", category: "login", correlationId: "c" });
+    const p = buildPostmarkPayload({ to: "jan@example.com", subject: "s", html, text: "t", category: "login", correlationId: "c", from: { email: "auth@send.rout.be" } });
     expect(p["TrackOpens"]).toBe(false);
     expect(p["TrackLinks"]).toBe("None");
   });
