@@ -22,6 +22,13 @@ VPS/container host; put `/events` behind HTTPS with proxy buffering disabled.
    - `OMNI_EVENTS_URL`: HTTPS daemon URL ending in `/events`.
    - `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY`, `SCALEWAY_CLIENT_BUCKET`.
    - Optional `SCALEWAY_REGION` (`fr-par` default), `SCALEWAY_ENDPOINT`, `PORT`, `HOST`.
+   - Optional internal-CA database TLS, same gate as the web runtime: while
+     `DATABASE_TLS_CA_PEM` (and `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM`,
+     `DATABASE_TLS_SERVERNAME`) are unset, both worker connections keep
+     `ssl: "require"`. Once `DATABASE_TLS_CA_PEM` is set they become
+     verify-full against that CA, with mTLS when the client pair is set; a
+     partial or invalid setting stops the worker at startup instead of
+     downgrading. See `docs/SELFHOST.md`.
      The process binds loopback by default; Docker binds `0.0.0.0` behind your proxy.
    Keep the client bucket private; restrict its keys to `users/`. The worker
    requires PUT/DELETE and the webapp requires GET to the same bucket.

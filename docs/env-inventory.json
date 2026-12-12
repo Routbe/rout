@@ -998,6 +998,62 @@
    "vercelAdmin": false
   },
   {
+   "name": "DATABASE_TLS_CA_PEM",
+   "class": "optional-config",
+   "owner": "postgres",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/db-tls.ts",
+    "src/test/setup.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_TLS_CERT_PEM",
+   "class": "optional-config",
+   "owner": "postgres",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/db-tls.ts",
+    "src/test/setup.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_TLS_KEY_PEM",
+   "class": "optional-secret",
+   "owner": "postgres",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/db-tls.ts",
+    "src/test/setup.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_TLS_SERVERNAME",
+   "class": "optional-config",
+   "owner": "postgres",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/db-tls.ts",
+    "src/test/setup.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "DATABASE_URL",
    "class": "required-secret",
    "owner": "postgres",
