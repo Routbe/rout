@@ -284,7 +284,7 @@ function b64url(b: Uint8Array): string {
 /** DNS re-check of active domain seals, then the time-based maintenance (expiry, 7-day purge). */
 /** Batches of at most 50 seals per run; the definer returns only id, workspace, domain, kind and nonce. */
 export async function attestationSweep(limit = 50) {
-  const list = (await rpc("rout_trust_domain_sweep", [limit])) as Array<{ id: string; workspaceId: string; domain: string; kind: string; nonce: string }>;
+  const list = (await withDbContext({ userId: null, workspaceId: null }, () => rpc("rout_trust_domain_sweep", [limit]))) as Array<{ id: string; workspaceId: string; domain: string; kind: string; nonce: string }>; // db/0323
   const tally = { checked: 0, ok: 0, failing: 0, lapsed: 0, skipped: 0 };
   for (const s of list ?? []) {
     const proof = s.kind === "dns_txt" ? await checkDnsTxt(s.domain, s.workspaceId, s.nonce) : await checkWellKnown(s.domain, s.workspaceId, s.nonce);

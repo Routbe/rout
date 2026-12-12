@@ -2,7 +2,7 @@
  * Security audit log writer + daily checkpoint (db/0127). Never sends data anywhere
  * except the database and structured stdout.
  */
-import { sql, runBatch } from "@/lib/neon";
+import { sql, runBatch, withDbContext } from "@/lib/neon";
 import { checkpointMessage, hmacSha256Hex, sha256Hex, signCheckpointEd25519 } from "@/lib/audit-chain";
 
 export interface SecurityEvent {
@@ -68,8 +68,8 @@ export async function createDailyCheckpoint(day: string) {
   if (!privateKey && !secret) {
     throw new Error("ROUT_AUDIT_SIGNING_PRIVATE_KEY or ROUT_AUDIT_SIGNING_SECRET missing");
   }
-  const rows = (await sql`
-    select id, current_hash, n from public.rout_audit_head(${day}::date)`) as { id: string; current_hash: string; n: string }[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
+    select id, current_hash, n from public.rout_audit_head(${day}::date)`)) as { id: string; current_hash: string; n: string }[]; // db/0323
   const head = rows[0];
   const cp = {
     day,
