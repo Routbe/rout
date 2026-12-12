@@ -78,6 +78,8 @@ const STATUS: Record<string, { label: string; tone: string; icon: typeof Clock }
     icon: Clock,
   },
   verified: { label: "✅ Live", tone: "bg-foreground text-background", icon: CheckCircle2 },
+  // M5: re-verification failed; domain no longer resolves, 7 days to restore records.
+  grace: { label: "⚠️ DNS check failed · offline", tone: "bg-destructive/10 text-destructive", icon: Clock },
 };
 
 const LIVE: Record<LiveState, { dot: string; title: string; body: string; icon: typeof Clock }> = {

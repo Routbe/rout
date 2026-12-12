@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { selfhostConfigIssues, selfhostHealthValid } from "../src/lib/selfhost-policy";
 import { CODE_SCHEMA_LEVEL } from "../src/lib/schema-version";
+import { databaseTlsOptions } from "../src/lib/db-tls";
 
 export type RoleFacts = {
   login: string; active: string; superuser: boolean; bypass: boolean;
@@ -15,7 +16,20 @@ export function safeRuntimeRole(row: RoleFacts): boolean {
 export async function verifySelfhost(env: Record<string, string | undefined>, configOnly = false): Promise<string[]> {
   const issues = selfhostConfigIssues(env);
   if (issues.length) return issues;
-  const db = postgres(env["DATABASE_URL"] ?? "", { ssl: "verify-full", max: 1, connect_timeout: 10, idle_timeout: 1, onnotice: () => {} });
+  // Verification is stricter than the runtime gate: without a configured
+  // internal CA it still demands verify-full against the public roots, and
+  // with DATABASE_TLS_CA_PEM it verifies against that CA (plus mTLS when
+  // configured). A partial or invalid DATABASE_TLS_* setting is an issue
+  // code, never a reason to connect more weakly.
+  let ssl: ReturnType<typeof databaseTlsOptions>;
+  try {
+    const resolved = databaseTlsOptions(env, env["DATABASE_URL"] ?? "");
+    ssl = resolved === "require" ? "verify-full" : resolved;
+  } catch (error) {
+    const code = error instanceof Error ? error.message.match(/^database_tls_[a-z_]+/)?.[0] : undefined;
+    return [...issues, code ?? "database_tls_config_invalid"];
+  }
+  const db = postgres(env["DATABASE_URL"] ?? "", { ssl, max: 1, connect_timeout: 10, idle_timeout: 1, onnotice: () => {} });
   try {
     const rows = await db<RoleFacts[]>`
       select session_user::text as login, current_user::text as active,

@@ -96,7 +96,7 @@ export async function createDailyCheckpoint(day: string) {
       values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey})
       on conflict (day) do nothing`;
   } catch (err) {
-    // Pre-0305 database: store the checkpoint in the legacy shape rather
+    // Pre-0308 database: store the checkpoint in the legacy shape rather
     // than losing the day; the anchor below still carries the full proof.
     if (!/signature_alg|public_key/.test(err instanceof Error ? err.message : "")) throw err;
     await sql`

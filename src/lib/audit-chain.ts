@@ -12,7 +12,7 @@ export interface AuditRow {
   actorId: string | null;
   ipHash?: string | null;
   userAgentHash?: string | null;
-  /** 1 = pre-0305 formula, 2 = every column, length-prefixed (default 1). */
+  /** 1 = pre-0308 formula, 2 = every column, length-prefixed (default 1). */
   hashVersion?: number;
   /** Exactly as Postgres renders jsonb::text. */
   payloadText: string;
@@ -25,13 +25,13 @@ export interface AuditRow {
 const hex = (buf: ArrayBuffer) =>
   [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** v1 formula (db/0127): kept so pre-0305 rows stay verifiable. */
+/** v1 formula (db/0127): kept so pre-0308 rows stay verifiable. */
 export function chainInput(prevHash: string, r: Omit<AuditRow, "id" | "prevHash" | "currentHash">): string {
   return [prevHash, r.eventType, r.userId ?? "", r.actorId ?? "", r.payloadText, r.createdAt].join("|");
 }
 
 /**
- * v2 formula (db/0305): every column, length-prefixed so field boundaries
+ * v2 formula (db/0308): every column, length-prefixed so field boundaries
  * can never be smuggled, null distinct from empty. Lengths are Unicode
  * code points, matching Postgres length() on text.
  */

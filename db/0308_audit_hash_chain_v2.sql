@@ -1,4 +1,4 @@
--- 0305: audit hash chain v2 — every column in the hash (M2).
+-- 0308: audit hash chain v2 — every column in the hash (M2).
 --
 -- The v1 hash (db/0127) covered prev_hash/event/user/actor/payload/time but
 -- not id, ip_hash or user_agent_hash, so those could be rewritten without

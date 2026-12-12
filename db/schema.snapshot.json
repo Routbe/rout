@@ -1009,6 +1009,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "absolute_expires_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -1031,7 +1039,9 @@
       "indexes": [
         "CREATE INDEX \"session_userId_idx\" ON neon_auth.session USING btree (\"userId\")"
       ],
-      "triggers": [],
+      "triggers": [
+        "CREATE TRIGGER rout_session_absolute_cap BEFORE INSERT OR UPDATE ON neon_auth.session FOR EACH ROW EXECUTE FUNCTION rout_session_absolute_cap()"
+      ],
       "rls": false,
       "forceRls": false,
       "policies": [],
@@ -8499,6 +8509,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "failing_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -8524,6 +8542,7 @@
         }
       ],
       "indexes": [
+        "CREATE INDEX custom_domains_reverify_idx ON public.custom_domains USING btree (last_checked_at NULLS FIRST) WHERE (status = ANY (ARRAY['verified'::text, 'grace'::text]))",
         "CREATE INDEX custom_domains_user_id_idx ON public.custom_domains USING btree (user_id)"
       ],
       "triggers": [
@@ -13278,7 +13297,7 @@
           "name": "access_token_ttl",
           "type": "integer",
           "notNull": true,
-          "default": "3600",
+          "default": "900",
           "identity": null,
           "generated": null
         },
@@ -38372,6 +38391,12 @@
       "name": "rout_sepa_review_queue",
       "args": "p_payment uuid, p_user uuid, p_reason text, p_reference text, p_amount integer, p_expected integer, p_payer_name text, p_holder_name text, p_match_score numeric, p_notes text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_sepa_review_queue(p_payment uuid, p_user uuid, p_reason text, p_reference text, p_amount integer, p_expected integer, p_payer_name text, p_holder_name text, p_match_score numeric, p_notes text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v uuid;\nbegin\n  if coalesce(p_reason, 'name_mismatch') !~ '^[a-z_]{1,40}$' or coalesce(pg_catalog.length(p_reference), 0) > 80\n     or coalesce(pg_catalog.length(p_payer_name), 0) > 300 or coalesce(pg_catalog.length(p_holder_name), 0) > 300\n     or coalesce(pg_catalog.length(p_notes), 0) > 2000 then\n    raise exception 'invalid review' using errcode = '22023';\n  end if;\n  insert into public.sepa_review_queue as q\n    (payment_id, user_id, reason, reference, amount_cents, expected_cents, payer_name, holder_name, match_score, notes)\n  values (p_payment, p_user, coalesce(p_reason, 'name_mismatch'), p_reference, p_amount, p_expected,\n          p_payer_name, p_holder_name, p_match_score, p_notes)\n  on conflict (payment_id) where status = 'open' and payment_id is not null\n  do update set reference = coalesce(excluded.reference, q.reference), amount_cents = excluded.amount_cents,\n                payer_name = coalesce(excluded.payer_name, q.payer_name), match_score = excluded.match_score\n  returning q.id into v;\n  return v;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_session_absolute_cap",
+      "args": "",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_session_absolute_cap()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if tg_op = 'INSERT' then\n    -- Never trust a supplied value: the cap is derived from creation time.\n    new.absolute_expires_at := coalesce(new.\"createdAt\", now()) + interval '90 days';\n  else\n    -- Immutable after creation (also against the step-up createdAt reset).\n    new.absolute_expires_at := old.absolute_expires_at;\n  end if;\n  if new.\"expiresAt\" > new.absolute_expires_at then\n    new.\"expiresAt\" := least(new.\"expiresAt\", new.absolute_expires_at);\n  end if;\n  return new;\nend $function$"
     },
     {
       "schema": "public",

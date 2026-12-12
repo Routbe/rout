@@ -5,6 +5,7 @@
  * { results } in ONE transaction, all or nothing). No vendor proxy involved.
  */
 import postgres from "postgres";
+import { databaseTlsOptions } from "../src/lib/db-tls";
 
 type Statement = { query: string; params?: unknown[] };
 type Result = { rows: Record<string, unknown>[]; rowCount: number | null; command: string };
@@ -17,13 +18,19 @@ export function directUrl(): string {
   return url;
 }
 function db(): postgres.Sql {
-  client ??= postgres(directUrl(), {
-    ssl: "require",
-    max: 1,
-    prepare: false,
-    onnotice: () => {},
-    types: Object.fromEntries(TEXT_TYPES.map((oid) => [`t${oid}`, { to: oid, from: [oid], serialize: String, parse: (v: string) => v }])),
-  });
+  if (!client) {
+    const url = directUrl();
+    // Same gate as the runtime: "require" while DATABASE_TLS_* is unset,
+    // verify-full against the internal CA once configured, fail closed on
+    // partial or conflicting settings. Admin credentials get no weaker path.
+    client = postgres(url, {
+      ssl: databaseTlsOptions(process.env, url),
+      max: 1,
+      prepare: false,
+      onnotice: () => {},
+      types: Object.fromEntries(TEXT_TYPES.map((oid) => [`t${oid}`, { to: oid, from: [oid], serialize: String, parse: (v: string) => v }])),
+    });
+  }
   return client;
 }
 const norm = (params: unknown[] = []) => params.map((p) =>

@@ -4,6 +4,9 @@
 
 # ROUT
 
+> [!NOTE]
+> **Repository history.** The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
+
 ### Sovereign Digital Identity OS
 
 **Your digital identity. Under your control.**
@@ -198,7 +201,7 @@ All of this runs on European infrastructure (Neon Postgres in `eu-central-1`, Sc
 | Cryptography | `jose`, `@noble/hashes`, `@scure/bip39`, `node-forge`, WebCrypto inside a dedicated enclave worker |
 | Anti-abuse | ALTCHA proof-of-work captcha, HMAC-signed PoW challenges, rate limits |
 | Storage | **Scaleway Object Storage** (S3-compatible, signed via `aws4fetch`) |
-| Email | **Infomaniak SMTP** (per-mailbox, TLS 465/587), optional Postmark-compatible fallback, **Brevo** driver + inbound parsing, ImprovMX forwarding, React Email templates |
+| Email | **Infomaniak SMTP** (per-mailbox, TLS 465/587), temporary **Brevo** fallback driver (`@send.rout.be` only) + inbound parsing, ImprovMX forwarding, React Email templates |
 | Payments | **Stripe** (Checkout, Connect), **bunq** (OAuth, banking webhooks), SEPA/EPC QR |
 | Rendering | `@resvg/resvg-wasm` for OG images and wallet artwork, `jspdf`, `jszip`, `qr-code-styling` |
 | i18n | `i18next` + `react-i18next` |
@@ -295,7 +298,7 @@ Both transports run the **same guarded, atomic batches**: there are no interacti
 │   │   └── neon.ts             # transport + RLS context
 │   ├── components/             # ~520 UI components (Radix-based UI kit in components/ui)
 │   ├── content/                # MDX: about, guide, features, product, safety, support, dev…
-│   ├── emails/                 # React Email templates, Brevo/Postmark/SMTP drivers
+│   ├── emails/                 # React Email templates, Brevo/SMTP drivers
 │   ├── locales/                # nl / en / fr / de translation bundles
 │   ├── hooks/ layouts/ types/ utils/ assets/
 │   ├── test/                   # cross-cutting tests + setup

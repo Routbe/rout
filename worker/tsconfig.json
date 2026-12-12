@@ -4,5 +4,5 @@
     "allowImportingTsExtensions": true, "noEmit": true, "strict": true,
     "skipLibCheck": true, "types": ["bun"], "lib": ["ES2022", "DOM"]
   },
-  "include": ["./**/*.ts", "../src/lib/omni-ingest.ts", "../src/lib/omni-realtime.ts"]
+  "include": ["./**/*.ts", "../src/lib/omni-ingest.ts", "../src/lib/omni-realtime.ts", "../src/lib/db-tls.ts"]
 }

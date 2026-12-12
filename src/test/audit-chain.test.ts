@@ -31,7 +31,7 @@ async function rowV2(id: number, prev: string, eventType: string): Promise<Audit
   return { ...base, prevHash: prev, currentHash: await sha256Hex(chainInputV2(prev, base)) };
 }
 
-describe("audit chain v2 (M2, db/0305)", () => {
+describe("audit chain v2 (M2, db/0308)", () => {
   it("accepts a mixed v1 -> v2 chain", async () => {
     const a = await row(1, GENESIS_HASH, "login");
     const b = await rowV2(2, a.currentHash, "vault_export");
