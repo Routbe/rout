@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { DIDIT_MONTHLY_LIMIT, normalizeRealName, type IdentityProvider } from "./identity-rules";
 import { isLegalProvider, verificationDecision } from "./identity-tiers";
 import { readPepper } from "@/lib/kyc/pepper.server";
@@ -92,7 +92,7 @@ export async function completeVerification(input: {
   if (decision === "reject") return { ok: false, reason: "already_verified" };
 
   if (input.provider === "didit") {
-    const [bumped] = (await sql`select public.rout_didit_usage_bump(${DIDIT_MONTHLY_LIMIT}::int) as ok`) as { ok: boolean }[];
+    const [bumped] = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_bump(${DIDIT_MONTHLY_LIMIT}::int) as ok`)) as { ok: boolean }[]; // system counter, db/0318
     if (bumped?.ok !== true) return { ok: false, reason: "limit_reached" };
   }
 
@@ -103,7 +103,7 @@ export async function completeVerification(input: {
           national_id_nullifier = ${humanId}, legal_name = ${name}, verified_at = now()
         where user_id = ${input.userId}`;
     } catch (error) {
-      await sql`select public.rout_didit_usage_release()`;
+      await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_release()`);
       if (/duplicate|unique/i.test(String((error as Error)?.message))) return { ok: false, reason: "duplicate_human" };
       throw error;
     }
@@ -128,7 +128,7 @@ export async function completeVerification(input: {
       on conflict (user_id) do nothing`;
   } catch (error) {
     if (input.provider === "didit") {
-      await sql`select public.rout_didit_usage_release()`;
+      await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_release()`);
     }
     if (/duplicate|unique/i.test(String((error as Error)?.message))) return { ok: false, reason: "duplicate_human" };
     throw error;
