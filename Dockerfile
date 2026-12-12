@@ -1,5 +1,7 @@
 # No credentials or database connections are used while building.
-FROM oven/bun:1.3.3 AS dependencies
+# Bun is pinned to 1.3.3 everywhere (app, worker, CI); see docs/SELFHOST.md.
+# Digest-pinned so a moved tag cannot change the build.
+FROM oven/bun:1.3.3@sha256:fbf8e67e9d3b806c86be7a2f2e9bae801f2d9212a21db4dcf8cc9889f5a3c9c4 AS dependencies
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile --ignore-scripts
@@ -8,7 +10,7 @@ FROM dependencies AS builder
 COPY . .
 RUN bun run build:selfhost
 
-FROM oven/bun:1.3.3-slim AS runtime
+FROM oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
 COPY --from=builder --chown=bun:bun /app/dist ./dist

@@ -7,6 +7,7 @@ import { AwsClient } from "aws4fetch";
 import { classifyOmniUrl, discoverOEmbed, omniMetaTag, parseOpenGraph, youtubeId } from "../src/lib/omni-ingest";
 import { safeFetch } from "./fetch";
 import { renderedMetadata, renderEnabled } from "./render";
+import { childEnv } from "./child-env";
 
 export type ClaimedJob = { id: string; user_id: string; source_url: string; title_override: string | null; media_hint: string | null; lease_token: string };
 export type PreparedMedia = { title: string; type: string; meta: string | null; cover: Uint8Array; kinetic: Uint8Array | null };
@@ -43,7 +44,7 @@ export async function webm(bytes: Uint8Array): Promise<Uint8Array> {
     await new Promise<void>((resolve, reject) => {
       const child = spawn("ffmpeg", ["-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe", "-i", input,
         "-t", "6", "-an", "-vf", "scale=640:360:force_original_aspect_ratio=decrease,fps=15", "-c:v", "libvpx-vp9",
-        "-b:v", "400k", "-threads", "2", "-f", "webm", output], { stdio: "ignore", timeout: 60000, killSignal: "SIGKILL" });
+        "-b:v", "400k", "-threads", "2", "-f", "webm", output], { stdio: "ignore", timeout: 60000, killSignal: "SIGKILL", env: childEnv() });
       child.on("error", reject); child.on("exit", (code) => code === 0 ? resolve() : reject(new Error("video_conversion_failed")));
     });
     const result = await readFile(output);

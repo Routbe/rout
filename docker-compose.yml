@@ -19,6 +19,49 @@ services:
     networks: [private, outbound]
     # No published app port: only Caddy may reach internal handlers.
 
+  omni-worker:
+    # Persistent Omni daemon (media ingest, SSE /events, Chromium render).
+    # Opt-in profile: enable on exactly ONE node until failover is proven
+    # (job claims use SKIP LOCKED, SSE is per-instance).
+    #   docker compose --profile worker up -d omni-worker
+    # Connects DIRECTLY to PostgreSQL as rout_omni_worker: LISTEN/NOTIFY
+    # cannot go through PgBouncer or any transaction pooler. Only
+    # worker-needed env is passed; no app secrets (no KEKs, no
+    # BETTER_AUTH_SECRET, no provider secrets) are mounted here.
+    profiles: [worker]
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    image: rout-omni-worker:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./worker/seccomp.json
+    tmpfs: [/tmp:size=512m,mode=1777]
+    shm_size: 256m
+    pids_limit: 512
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 2g}
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8090"
+      OMNI_DATABASE_URL: ${OMNI_DATABASE_URL:?direct unpooled rout_omni_worker login required}
+      OMNI_REALTIME_SECRET: ${OMNI_REALTIME_SECRET:?at least 32 characters}
+      OMNI_APP_ORIGIN: ${OMNI_APP_ORIGIN:?exact HTTPS origin of the webapp}
+      OMNI_EVENTS_URL: ${OMNI_EVENTS_URL:?HTTPS daemon URL ending in /events}
+      OMNI_RENDER_HOSTS: ${OMNI_RENDER_HOSTS:-}
+      SCALEWAY_ACCESS_KEY: ${SCALEWAY_ACCESS_KEY:?required}
+      SCALEWAY_SECRET_KEY: ${SCALEWAY_SECRET_KEY:?required}
+      SCALEWAY_CLIENT_BUCKET: ${SCALEWAY_CLIENT_BUCKET:?required}
+      SCALEWAY_REGION: ${SCALEWAY_REGION:-fr-par}
+      SCALEWAY_ENDPOINT: ${SCALEWAY_ENDPOINT:-}
+    networks: [private, outbound]
+    # No published port: Caddy reaches /events on the private network.
+
+
   caddy:
     image: caddy:2.10.2-alpine
     user: "1000:1000"
