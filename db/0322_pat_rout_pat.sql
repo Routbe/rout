@@ -46,6 +46,8 @@ create unique index if not exists api_keys_user_key_id_key
   on public.api_keys (user_id, key_id) where key_id is not null;
 create index if not exists api_keys_key_id_idx
   on public.api_keys (key_id) where key_id is not null;
+create index if not exists api_keys_rotated_from_idx
+  on public.api_keys (rotated_from) where rotated_from is not null;
 
 do $mig_guard$
 begin
