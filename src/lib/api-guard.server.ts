@@ -7,15 +7,10 @@
  * handlers zelf.
  */
 import { enforceRateLimit, RateLimitError } from "./rate-limit.server";
+import { clientIp } from "@/lib/client-ip";
 
-/** Beste beschikbare client-IP achter de edge-proxy. */
-export function clientIp(request: Request): string {
-  const headers = request.headers;
-  const forwarded = headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? "";
-  if (forwarded) return forwarded;
-  const chain = headers.get("x-forwarded-for") ?? "";
-  return chain.split(",")[0]?.trim() || "unknown";
-}
+/** Edge-verified client IP (trusted-proxy rule in `@/lib/client-ip`). */
+export { clientIp } from "@/lib/client-ip";
 
 /**
  * Geeft een 429-Response terug zodra het venster vol is, anders `null` zodat de

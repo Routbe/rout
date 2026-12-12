@@ -30,7 +30,7 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
 /** Copy only client-IP headers that are present: an empty value would put every MCP caller in one rate-limit bucket. */
 function forwardedIpHeaders(request: Request): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const h of ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"]) {
+  for (const h of ["x-real-ip", "x-vercel-forwarded-for"]) {
     const v = request.headers.get(h)?.trim();
     if (v) out[h] = v;
   }

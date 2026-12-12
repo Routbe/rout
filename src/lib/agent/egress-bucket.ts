@@ -13,57 +13,11 @@
  * the strict "unknown" bucket. Pure and browser-safe.
  */
 
+import { parseIp, trustedClientIp } from "@/lib/client-ip";
+
+export { parseIp };
+
 export type EgressBucket = "unknown" | "provider";
-
-/** Parse an IPv4 or IPv6 address to bytes; null when malformed. */
-export function parseIp(ip: string): Uint8Array | null {
-  const v = ip.trim().toLowerCase();
-  if (v.includes(":")) return parseIpv6(v);
-  const parts = v.split(".");
-  if (parts.length !== 4) return null;
-  const out = new Uint8Array(4);
-  for (let i = 0; i < 4; i++) {
-    if (!/^\d{1,3}$/.test(parts[i]!)) return null;
-    const n = Number(parts[i]);
-    if (n > 255) return null;
-    out[i] = n;
-  }
-  return out;
-}
-
-function parseIpv6(v: string): Uint8Array | null {
-  // Zone ids and embedded IPv4 tails are not egress identities we accept.
-  if (v.includes("%") || v.includes(".")) return null;
-  const halves = v.split("::");
-  if (halves.length > 2) return null;
-  const parseGroups = (s: string): number[] | null => {
-    if (s === "") return [];
-    const groups: number[] = [];
-    for (const g of s.split(":")) {
-      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      groups.push(parseInt(g, 16));
-    }
-    return groups;
-  };
-  const head = parseGroups(halves[0]!);
-  const tail = halves.length === 2 ? parseGroups(halves[1]!) : [];
-  if (!head || !tail) return null;
-  let groups: number[];
-  if (halves.length === 2) {
-    const missing = 8 - head.length - tail.length;
-    if (missing < 1) return null;
-    groups = [...head, ...new Array<number>(missing).fill(0), ...tail];
-  } else {
-    if (head.length !== 8) return null;
-    groups = head;
-  }
-  const out = new Uint8Array(16);
-  groups.forEach((g, i) => {
-    out[i * 2] = g >> 8;
-    out[i * 2 + 1] = g & 0xff;
-  });
-  return out;
-}
 
 export type Cidr = { base: Uint8Array; bits: number };
 
@@ -104,18 +58,14 @@ export function ipInCidr(ip: Uint8Array, cidr: Cidr): boolean {
 
 /**
  * The only client address the agent lane trusts for egress classification,
- * quota buckets, velocity and idempotency scope: `x-real-ip`, which both
- * edges overwrite with the connection's source address (Vercel's edge sets
- * it; the self-host Caddyfile does `header_up X-Real-IP {remote_host}` and
- * strips CF-Connecting-IP). `cf-connecting-ip` and `x-forwarded-for` are
- * deliberately ignored: no Cloudflare sits in front of either deployment,
- * so a caller can write those headers itself and would otherwise mint a
- * provider egress bucket (roomier quota) or a fresh network bucket per
- * request. Missing or malformed falls closed to "unknown" (strict bucket).
+ * quota buckets, velocity and idempotency scope: the shared trusted-proxy
+ * rule in `@/lib/client-ip` (edge-set `x-real-ip` / `x-vercel-forwarded-for`
+ * only; `cf-connecting-ip` and `x-forwarded-for` are visitor-writable in
+ * both deployments). Missing or malformed falls closed to "unknown"
+ * (strict bucket).
  */
 export function verifiedEdgeIp(headers: { get(name: string): string | null }): string {
-  const v = headers.get("x-real-ip")?.trim() ?? "";
-  return v && parseIp(v) ? v : "unknown";
+  return trustedClientIp(headers) ?? "unknown";
 }
 
 /** "provider" only when the source IP falls in an operator-configured provider range. */

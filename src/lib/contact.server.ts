@@ -25,6 +25,7 @@ export interface ContactPayload {
   submittedAt?: string;
 }
 
+import { trustedClientIp } from "@/lib/client-ip";
 import { isMailConfigured } from "@/emails/send.server";
 
 function brevoKey(): string | null {
@@ -170,12 +171,7 @@ export async function notifyKchat(payload: ContactPayload): Promise<void> {
  * logged, only an irreversible hash used for spam throttling.
  */
 export async function senderHashFromHeaders(headers: Headers): Promise<string | null> {
-  const candidates = [
-    headers.get("cf-connecting-ip"),
-    headers.get("x-real-ip"),
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
-  ];
-  const address = candidates.find((value) => value && value.length > 0);
+  const address = trustedClientIp(headers);
   if (!address) return null;
 
   const salt = process.env["CONTACT_HASH_SALT"]?.trim() ?? "";
