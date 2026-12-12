@@ -1,0 +1,4024 @@
+{
+ "generated": "2026-12-12",
+ "note": "Names only. No values were read into this inventory.",
+ "variables": [
+  {
+   "name": "ADMIN_BOOTSTRAP_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/owner-admin.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "ADMIN_EMAIL",
+   "class": "required-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/owner-passkey-link.ts",
+    "src/emails/send.server.ts",
+    "src/lib/auth/owner-admin.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "preview"
+    ],
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ALTCHA_HMAC_KEY",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/altcha.server.ts",
+    "src/test/altcha.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "APPLE_APP_BUNDLE_IDENTIFIER",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "apple",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_ID",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_OAUTH_CLIENT_ID",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_OAUTH_CLIENT_SECRET",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_PASS_CERTIFICATE",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_PASS_KEY",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_PASS_KEY_PASSPHRASE",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_PASS_TYPE_ID",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_SECRET",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_TEAM_ID",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_CERT_PEM",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_KEY_PASSPHRASE",
+   "class": "optional-secret",
+   "owner": "apple",
+   "rotation": "generate-new-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_KEY_PEM",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_NFC_PUBLIC_KEY",
+   "class": "public-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/wallet-key.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_PASS_TYPE_ID",
+   "class": "optional-secret",
+   "owner": "apple",
+   "rotation": "generate-new-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_TEAM_ID",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WALLET_WWDR_PEM",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_WWDR_CERTIFICATE",
+   "class": "alias-deprecated",
+   "owner": "apple",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APP_MODE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-mode-routes.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": true
+  },
+  {
+   "name": "APP_SESSION_SECRET",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "rotate-at-cutover-forces-relogin-decide",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/account-deletion.server.ts",
+    "src/lib/app-session.server.ts",
+    "src/lib/auth-providers.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "APP_URL",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "preview"
+    ],
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_APPLE_ID",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_APPLE_SECRET",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GITHUB_ID",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GITHUB_SECRET",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GITLAB_ID",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GITLAB_SECRET",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GOOGLE_ID",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_GOOGLE_SECRET",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_SECRET",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BANKING_WEBHOOK_HMAC_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.webhooks.banking.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BANKING_WEBHOOK_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.webhooks.banking.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "preview"
+    ],
+    [
+     "production"
+    ],
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BETTER_AUTH_SECRET",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "rotate-at-cutover-forces-relogin-decide",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/agent/agent-sandbox.server.ts",
+    "src/lib/audit-log.server.ts",
+    "src/lib/booking-token.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BETTER_AUTH_URL",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.admin.mail-check.ts",
+    "src/routes/api_.auth.$.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BLUESKY_ALLOWED_AUTH_SERVERS",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bluesky-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BOOKING_HMAC_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-engine/recompute.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BOOKING_SIGNING_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-token.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BOOKING_TOKEN_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-token.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BREVO_ADMIN_EMAIL",
+   "class": "optional-config",
+   "owner": "brevo-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/oauth/console.functions.ts",
+    "src/lib/subdomain.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_API_KEY",
+   "class": "optional-secret",
+   "owner": "brevo-phase6",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/sync-brevo-templates.ts",
+    "src/lib/admin-newsletter.server.ts",
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_REPLY_TO_EMAIL",
+   "class": "optional-config",
+   "owner": "brevo-phase6",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_SENDER_EMAIL",
+   "class": "optional-config",
+   "owner": "brevo-phase6",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_SENDER_NAME",
+   "class": "optional-config",
+   "owner": "brevo-phase6",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_SMS_SENDER",
+   "class": "optional-config",
+   "owner": "brevo-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/sms.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_API_KEY",
+   "class": "optional-secret",
+   "owner": "bunq",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq-oauth.server.ts",
+    "src/lib/bunq.server.ts",
+    "src/lib/verification.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "bunq",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "development"
+    ],
+    [
+     "preview"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_CLIENT_SECRET",
+   "class": "dead-remove",
+   "owner": "bunq",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "development"
+    ],
+    [
+     "preview"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_ENV",
+   "class": "optional-config",
+   "owner": "bunq",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq-oauth.server.ts",
+    "src/lib/bunq.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_OAUTH_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "bunq",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq-oauth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "preview"
+    ],
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_OAUTH_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "bunq",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq-oauth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "development"
+    ],
+    [
+     "preview"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_PRIVATE_KEY",
+   "class": "optional-secret",
+   "owner": "bunq",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq.server.ts",
+    "src/lib/verification.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_PUBLIC_KEY",
+   "class": "public-config",
+   "owner": "bunq",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bunq.server.ts",
+    "src/lib/verification.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ],
+    [
+     "preview"
+    ],
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BUNQ_SERVER_PUBLIC_KEY",
+   "class": "public-config",
+   "owner": "bunq",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.v1.payments.bunq-webhook.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CARD_LIVENESS_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/card-liveness.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CHROMIUM_PATH",
+   "class": "worker-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/render.test.ts",
+    "worker/render.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CLEANUP_ORIGIN",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/cleanup-nightly.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CODE_SCHEMA_LEVEL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CONTACT_ADMIN_EMAIL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/send.server.ts",
+    "src/lib/contact.server.ts",
+    "src/lib/notifications.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CONTACT_HASH_SALT",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-engine/recompute.server.ts",
+    "src/lib/contact.server.ts",
+    "src/lib/visits-abuse.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CRON_SECRET",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/cleanup-nightly.ts",
+    "src/lib/cron-auth.ts",
+    "src/lib/selfhost-policy.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_POOL_MAX",
+   "class": "optional-config",
+   "owner": "postgres",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_URL",
+   "class": "required-secret",
+   "owner": "postgres",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/db-direct.ts",
+    "scripts/migrate.ts",
+    "scripts/owner-passkey-link.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "DEV",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/components/QRPreview.tsx",
+    "src/components/RouteFallbacks.tsx",
+    "src/lib/app-mode.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DIDIT_API_KEY",
+   "class": "optional-secret",
+   "owner": "didit",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.server.ts",
+    "src/lib/kyc/didit-client.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DIDIT_WEBHOOK_SECRET",
+   "class": "optional-secret",
+   "owner": "didit",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.server.ts",
+    "src/lib/kyc/kyc-engine.server.test.ts",
+    "src/lib/kyc/kyc-engine.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DIDIT_WORKFLOW_ID",
+   "class": "optional-config",
+   "owner": "didit",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.server.ts",
+    "src/lib/kyc/didit-client.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DISCORD_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DISCORD_CLIENT_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_CHUNK",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_N",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_ONLY",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_PROGRESS",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_REPORT",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DUDECT_WARMUP",
+   "class": "test-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-dudect.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "EMAIL_FROM",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "EMAIL_INBOUND_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.email-forward.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ERROR_REPORT_EMAIL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/email/error-reporter.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "FALLBACK_MAIL_API_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/send.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "FALLBACK_MAIL_API_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/send.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "github",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "github",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_ID",
+   "class": "alias-deprecated",
+   "owner": "github",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_OAUTH_CLIENT_ID",
+   "class": "alias-deprecated",
+   "owner": "github",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_OAUTH_CLIENT_SECRET",
+   "class": "alias-deprecated",
+   "owner": "github",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_PUBLIC_TOKEN",
+   "class": "optional-secret",
+   "owner": "github",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/integrations.server.ts",
+    "src/lib/total-reach.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_SECRET",
+   "class": "alias-deprecated",
+   "owner": "github",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_TOKEN",
+   "class": "optional-secret",
+   "owner": "github",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/integrations.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "gitlab",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "gitlab",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_ID",
+   "class": "alias-deprecated",
+   "owner": "gitlab",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_ISSUER",
+   "class": "optional-config",
+   "owner": "gitlab",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/better-auth.server.ts",
+    "src/lib/identities.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_OAUTH_CLIENT_ID",
+   "class": "alias-deprecated",
+   "owner": "gitlab",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_OAUTH_CLIENT_SECRET",
+   "class": "alias-deprecated",
+   "owner": "gitlab",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_REDIRECT_URI",
+   "class": "optional-config",
+   "owner": "gitlab",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITLAB_SECRET",
+   "class": "alias-deprecated",
+   "owner": "gitlab",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "google",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts",
+    "src/test/youtube-vault.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "google",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts",
+    "src/test/youtube-vault.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_ID",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_OAUTH_CLIENT_ID",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_OAUTH_CLIENT_SECRET",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_PRIVATE_KEY",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_SECRET",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/youtube.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_SERVICE_ACCOUNT_EMAIL",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_CLASS_ID",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_ISSUER_ID",
+   "class": "optional-config",
+   "owner": "google",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_PRIVATE_KEY",
+   "class": "optional-secret",
+   "owner": "google",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_SERVICE_ACCOUNT",
+   "class": "alias-deprecated",
+   "owner": "google",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL",
+   "class": "optional-config",
+   "owner": "google",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GOOGLE_WALLET_SMART_TAP_ISSUER_ID",
+   "class": "optional-config",
+   "owner": "google",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/wallet-key.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GO_LINK_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/go-link.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "HOST",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "IDENTITY_HASH_PEPPER",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kyc/kyc-engine.server.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "IMPROVMX_API_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/alias.server.ts",
+    "src/lib/deployment-status.server.ts",
+    "src/lib/email-aliases.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INDEXNOW_KEY",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/indexnow/indexnow.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_AI_PRODUCT_ID",
+   "class": "optional-config",
+   "owner": "infomaniak",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/style-mask.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "infomaniak",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "infomaniak",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "KCHAT_USERNAME",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/contact.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "KCHAT_WEBHOOK_URL",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/contact.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production",
+     "preview",
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "LASTFM_API_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/integrations/lastfm.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "LOVABLE_API_KEY",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/env-health.server.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/brevo-driver.test.ts",
+    "src/emails/brevo-driver.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MASTODON_STATE_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/deployment-status.server.ts",
+    "src/lib/mastodon-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "META_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "META_CLIENT_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MIGRATION_URL",
+   "class": "migration-only-secret",
+   "owner": "postgres-migrator",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/db-direct.ts",
+    "scripts/migrate.ts",
+    "scripts/owner-passkey-link.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MODE",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/components/RouteFallbacks.tsx"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "NEON_API_KEY",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/env-health.server.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "NEON_AUTH_COOKIE_SECRET",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "rotate-at-cutover-forces-relogin-decide",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-session.server.ts",
+    "src/lib/auth-providers.functions.ts",
+    "src/lib/bluesky-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "NEXT_PUBLIC_APP_URL",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-url.ts",
+    "src/lib/oauth/native-endpoints.ts",
+    "src/routes/api_.admin.mail-check.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "NITRO_PRESET",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/nitro-target.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "NODE_ENV",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/env.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OAUTH_CLIENT_SECRET_PEPPER",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/oauth/provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OAUTH_STATE_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OIDC_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OIDC_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OIDC_DISCOVERY_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_APP_ORIGIN",
+   "class": "worker-config",
+   "owner": "omni-worker",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_DATABASE_URL",
+   "class": "worker-secret",
+   "owner": "omni-worker",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/test/setup.ts",
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_DISPOSABLE_TEST_URL",
+   "class": "test-only",
+   "owner": "omni-worker",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/native-postgres.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_EVENTS_URL",
+   "class": "worker-config",
+   "owner": "omni-worker",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/omni-ingest.functions.ts",
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_REALTIME_SECRET",
+   "class": "worker-secret",
+   "owner": "omni-worker",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/omni-ingest.functions.ts",
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OMNI_RENDER_HOSTS",
+   "class": "worker-config",
+   "owner": "omni-worker",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/omni-enqueue.test.ts",
+    "src/lib/omni-ingest.server.ts",
+    "worker/render-hosts.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OWNER_EMAILS",
+   "class": "required-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/owner-passkey-link.ts",
+    "src/lib/auth/owner-admin.server.ts",
+    "src/routes/api_.admin.mail-check.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "PAYMENT_BENEFICIARY",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bank-transfer.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PEPPER_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kyc/kyc-engine.server.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PHONE_ENCRYPTION_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/second-factor.server.ts",
+    "src/lib/phone/phone-otp.server.ts",
+    "src/lib/telegram-bot.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PIX_CITY",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bank-transfer.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PIX_KEY",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bank-transfer.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PORT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/main.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "POW_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/agent/agent-sandbox.server.ts",
+    "src/lib/pow/pow.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PROD",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/pwa.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PROMO_CODES",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/promo.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PROTON_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PROTON_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PROTON_DISCOVERY_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PSP_ENCRYPTION_KEY",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto/secretbox.server.ts",
+    "src/test/youtube-vault.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "PUBLIC_ORIGIN",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/check-release-env.ts",
+    "scripts/owner-passkey-link.ts",
+    "scripts/verify-selfhost.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "PUBLIC_REF_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/public-ref.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PUBLIC_SITE_URL",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/admin-access.server.ts",
+    "src/lib/booking-engine/book.server.ts",
+    "src/lib/booking-engine/inquiry.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "QA_HMAC_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/privacy-keys.server.ts",
+    "src/lib/qa/privacy-keys.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "REVIEW_LINK_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/review-links.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_API_KEY",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/components/imported-pages/DeveloperHub.tsx"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_SIGNING_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts",
+    "src/routes/api_.public.cron.audit-checkpoint.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_BILLING_EMAIL",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/invoice-pdf.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/developers.tsx"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/developers.tsx"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_COMPANY_ADDRESS",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/invoice-pdf.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_COMPANY_NAME",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/invoice-pdf.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_E2E_ORIGIN",
+   "class": "test-only",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/test/autonomous-agent-e2e.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_EVIDENCE_KEK",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/org-attestation/evidence-vault.server.ts",
+    "src/lib/selfhost-policy.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_EVIDENCE_KEK_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/org-attestation/evidence-vault.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_FORWARD_EMAIL_DOMAIN",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/oauth/email-forwarding.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_HSTS_PRELOAD",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_PROVIDER_PAIRWISE_SECRET",
+   "class": "required-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/oauth/app-email-relay.test.ts",
+    "src/lib/oauth/email-forwarding.server.ts",
+    "src/lib/oauth/identity-scopes.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_PROVIDER_SIGNING_KEK",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/domain-claims.server.ts",
+    "src/lib/workspaces.functions.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_PROVIDER_SIGNIN_KEY",
+   "class": "dead-remove",
+   "owner": "rout-core",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_RECOVERY_FACTOR_SECRET",
+   "class": "required-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/recovery/server-factor.server.ts",
+    "src/lib/recovery/server-factor.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_REDIRECT_URI",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/developers.tsx"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_SUBJECT_MASTER_KEY",
+   "class": "required-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto/hybrid-signer.server.ts",
+    "src/lib/eudi/keys.server.ts",
+    "src/lib/identity/badge-attestation.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_SYBIL_PEPPER",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/oidc-identifiers.server.ts",
+    "src/lib/oauth/identity-scopes.test.ts",
+    "src/lib/oauth/scope-rules.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_TREASURY_BIC",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/support/support.server.ts",
+    "src/lib/support/treasury-account.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_TREASURY_IBAN",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/support/support.server.ts",
+    "src/lib/support/treasury-account.test.ts",
+    "src/test/support-flow.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_TREASURY_NAME",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/support/support.server.ts",
+    "src/lib/support/treasury-account.test.ts",
+    "src/test/support-flow.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_VAT_NUMBER",
+   "class": "public-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/invoice-pdf.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_VAULT_KEK",
+   "class": "required-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/a1-backfill.ts",
+    "src/lib/kyc/legal-name-vault.server.ts",
+    "src/lib/profile-private/field-keys.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "ROUT_VAULT_KEY",
+   "class": "dead-remove",
+   "owner": "rout-core",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_ZK_DEV_WASM",
+   "class": "test-only",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto-enclave/bulletproofs.engine.test.ts",
+    "src/lib/crypto-enclave/forward-secure.engine.test.ts",
+    "src/lib/crypto-enclave/smt.engine.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_ACCESS_KEY",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_ACCESS_KEY_ID",
+   "class": "optional-secret",
+   "owner": "scaleway-phase6",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_BUCKET",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_BUCKET_NAME",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.proxy-image.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_CLIENT_BUCKET",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_ENDPOINT",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_INTERNAL_BUCKET",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_REGION",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.proxy-image.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_SECRET_ACCESS_KEY",
+   "class": "optional-secret",
+   "owner": "scaleway-phase6",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "S3_SECRET_KEY",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SCALEWAY_ACCESS_KEY",
+   "class": "optional-secret",
+   "owner": "scaleway-phase6",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "worker/media.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_BUCKET",
+   "class": "alias-deprecated",
+   "owner": "scaleway-phase6",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_CLIENT_BUCKET",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.proxy-image.ts",
+    "worker/media.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_DEFAULT_BUCKET",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.proxy-image.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SCALEWAY_ENDPOINT",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "worker/media.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_INTERNAL_BUCKET",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_REGION",
+   "class": "optional-config",
+   "owner": "scaleway-phase6",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.proxy-image.ts",
+    "worker/media.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SCALEWAY_SECRET_KEY",
+   "class": "optional-secret",
+   "owner": "scaleway-phase6",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "worker/media.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SELFHOST_ENABLED",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/tls-allow.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SEND_EMAIL_HOOK_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "development"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SESSION_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "rotate-at-cutover-forces-relogin-decide",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "SMS_ALLOW_INTERNATIONAL",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/phone-otp.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_API_KEY",
+   "class": "optional-secret",
+   "owner": "sms",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_GATEWAY_DEVICE_ID",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_GATEWAY_PASSWORD",
+   "class": "optional-secret",
+   "owner": "sms",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_GATEWAY_URL",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_GATEWAY_USER",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_INBOUND_TOKEN",
+   "class": "optional-secret",
+   "owner": "sms",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.public.sms.inbound.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_PROVIDER",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMS_SENDER_ID",
+   "class": "optional-config",
+   "owner": "sms",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/phone/sms-provider.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_HOST",
+   "class": "optional-config",
+   "owner": "infomaniak-mail",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/send.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_PASS_AUTH",
+   "class": "optional-secret",
+   "owner": "infomaniak-mail",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_PASS_SYSTEM",
+   "class": "optional-secret",
+   "owner": "infomaniak-mail",
+   "rotation": "provider-rotate",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_PORT",
+   "class": "optional-config",
+   "owner": "infomaniak-mail",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/send.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_USER_AUTH",
+   "class": "optional-config",
+   "owner": "infomaniak-mail",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SMTP_USER_SYSTEM",
+   "class": "optional-config",
+   "owner": "infomaniak-mail",
+   "rotation": "recreate-config",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SNAPCHAT_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/snapchat-redirect.test.ts",
+    "src/lib/snapchat.server.ts",
+    "src/test/production-readiness.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SNAPCHAT_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/snapchat-redirect.test.ts",
+    "src/lib/snapchat.server.ts",
+    "src/test/production-readiness.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOVEREIGN_AI_API_KEY",
+   "class": "optional-secret",
+   "owner": "infomaniak-ai",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/style-mask.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOVEREIGN_AI_BASE_URL",
+   "class": "optional-config",
+   "owner": "infomaniak-ai",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/style-mask.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOVEREIGN_AI_FALLBACK_MODEL",
+   "class": "optional-config",
+   "owner": "infomaniak-ai",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/style-mask.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOVEREIGN_AI_MODEL",
+   "class": "optional-config",
+   "owner": "infomaniak-ai",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/qa/style-mask.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SPOTIFY_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/spotify-presence.server.ts",
+    "src/test/spotify-oauth-unlink.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SPOTIFY_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/spotify-presence.server.ts",
+    "src/test/spotify-oauth-unlink.test.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STEAM_API_KEY",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STEAM_WEB_API_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/steam-presence.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STRIPE_PUBLISHABLE_KEY",
+   "class": "public-config",
+   "owner": "stripe",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/verification.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STRIPE_SECRET_KEY",
+   "class": "optional-secret",
+   "owner": "stripe",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-engine/book.server.ts",
+    "src/lib/env-health.server.ts",
+    "src/lib/verification.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STRIPE_SUPPORT_WEBHOOK_SECRET",
+   "class": "optional-secret",
+   "owner": "stripe",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/routes/api_.v1.payments.stripe-webhook.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STRIPE_WEBHOOK_SECRET",
+   "class": "optional-secret",
+   "owner": "stripe",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/env-health.server.ts",
+    "src/routes/api_.public.stripe-webhook.ts",
+    "src/routes/api_.v1.payments.stripe-webhook.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SUBSCRIBER_ENCRYPTION_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/subscribers/subscriber-crypto.server.ts",
+    "src/lib/subscribers/subscriber-rules.test.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "TELEGRAM_BOT_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/telegram-set-webhook.ts",
+    "src/routes/api_.public.telegram.webhook.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "TRAKT_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "TWITCH_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "TWITCH_CLIENT_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "UPI_VPA",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/bank-transfer.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "VERCEL",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/nitro-target.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "VERCEL_ENV",
+   "class": "platform-never-carry",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.functions.ts",
+    "src/lib/indexnow/indexnow.ts",
+    "src/lib/kyc/kyc-engine.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "VITE_APP_MODE",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-mode-routes.ts",
+    "src/lib/app-mode.ts",
+    "src/routes/__root.tsx"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": true
+  },
+  {
+   "name": "VITE_APP_URL",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-url.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "VITE_NEXT_PUBLIC_APP_URL",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/app-url.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "VITE_PUBLIC_SITE_URL",
+   "class": "public-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/components/admin/BadgeClaimLinks.tsx"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": true
+  },
+  {
+   "name": "VITE_STRIPE_PUBLISHABLE_KEY",
+   "class": "alias-deprecated",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "development",
+     "preview",
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "WAKATIME_CLIENT_ID",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "WAKATIME_CLIENT_SECRET",
+   "class": "dead-remove",
+   "owner": "rout-app",
+   "rotation": "remove-at-cutover",
+   "inCode": false,
+   "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "WALLET_ASSET_ORIGIN",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/pass-generator.server.ts",
+    "src/lib/wallet/wallet-payload.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "WALLET_ID_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/card-owner.server.ts",
+    "src/lib/wallet/wallet-payload.server.ts",
+    "src/lib/wallet/wallet.functions.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [
+    [
+     "production"
+    ]
+   ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "W_IDENTITY_CLIENT_ID",
+   "class": "optional-config",
+   "owner": "w-identity",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.functions.ts",
+    "src/lib/identity/identity.server.ts",
+    "src/routes/api_.public.identity.w-callback.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "W_IDENTITY_CLIENT_SECRET",
+   "class": "optional-secret",
+   "owner": "w-identity",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.server.ts",
+    "src/routes/api_.public.identity.w-callback.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "W_IDENTITY_ISSUER",
+   "class": "optional-config",
+   "owner": "w-identity",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/identity/identity.functions.ts",
+    "src/lib/identity/identity.server.ts",
+    "src/routes/api_.public.identity.w-callback.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  }
+ ]
+}
