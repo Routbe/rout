@@ -274,3 +274,40 @@ buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
 | `public.rout_ws_psp_tip_credential` | guard-sys | tip-credential ciphertext alleen systeem/admin |
 | `public.rout_ws_support_norm` | already-caller | immutable normalisatie-helper zonder rout_app-EXECUTE (alleen intern) |
 | `public.workspace_may_drop_suffix` | already-caller | alleen trigger-helpers (enforce_workspace_*) roepen aan in member-context; guard zou slug-flow breken, boolean is laag-sensitief |
+
+## 0326 — S1 read-only: publiek profiel/workspace/social
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.enforce_short_link_limits` | trigger | trigger-functie, geen RPC-entry |
+| `public.get_public_profile` | fix-public | prive/banned/suspended profiel geeft geen rij meer (zelf/admin uitgezonderd); e-mail alleen als show_email_publicly |
+| `public.public_app_credentials` | public | alleen publieke credentials + publicProfile/banned/suspended-checks in body |
+| `public.read_public_events` | public | publieke events |
+| `public.read_public_fediverse` | public | publieke fediverse-data |
+| `public.read_public_feedback` | public | publieke feedback |
+| `public.resolve_short_link` | fix-public | target_url alleen bij status ok; disabled/expired lekt geen doel meer |
+| `public.rout_migrated_workspace_for_handle` | public | publieke migratie-redirect per handle |
+| `public.rout_presence_public` | public | publieke presence |
+| `public.rout_protocol_head` | public | publieke protocol-transparantie |
+| `public.rout_protocol_read` | public | publieke protocol-transparantie |
+| `public.rout_protocol_revoked` | public | publieke protocol-transparantie |
+| `public.rout_public_avatar` | public | publieke avatar |
+| `public.rout_public_calendar` | public | publieke kalender per public-id |
+| `public.rout_public_identity_badges` | public | publieke badges |
+| `public.rout_public_identity_tiers` | public | publieke tiers alleen bij verified profiel |
+| `public.rout_public_partner_attestations` | public | publieke partner-attestaties |
+| `public.rout_public_social_links` | public | publieke social links |
+| `public.rout_public_status_active` | public | publieke status-boolean |
+| `public.rout_public_supporter_presentation` | public | publieke supporter-presentatie |
+| `public.rout_public_workspace` | public | publieke workspace |
+| `public.rout_public_workspace_relme` | public | publieke rel=me |
+| `public.rout_public_workspace_relme_verified` | public | publieke rel=me-verificatie |
+| `public.rout_public_workspace_trust` | public | publieke workspace-trust |
+| `public.rout_public_ws_ask_key` | public | publieke ask-key |
+| `public.rout_public_ws_faq` | public | publieke FAQ |
+| `public.rout_qa_public` | public | publieke QA |
+| `public.rout_workspace_atproto_did` | public | publieke DID per slug/domein |
+| `public.rout_workspace_slug_for_domain` | public | publieke slug-resolutie per domein |
+| `public.rout_workspace_slug_taken` | public | beschikbaarheids-boolean |
+| `public.rout_workspace_team` | already-caller | workspace owner/admin via rout_workspace_role; e-mails alleen voor hen |
+| `public.workspace_slug_for_root_alias` | public | publieke slug-resolutie per alias |
