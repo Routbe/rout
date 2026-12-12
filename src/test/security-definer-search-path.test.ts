@@ -497,7 +497,9 @@ describe("batch 2 functions run their normal paths with search_path = pg_catalog
         [`select * from public.rout_parent_lookup('${h("8")}')`],
         [`select public.rout_parent_set_qa_level('${h("8")}', 'verified_only') as v`],
         [`select public.rout_parent_approve_consent('${h("8")}') as v`],
+        as(""), // db/0324: minor boolean is system/admin only
         ["select public.rout_user_is_minor($1) as v", kid],
+        as(kid),
         [`select public.rout_parent_request_payment($1, '${h("7")}', '{"item":"pro"}'::jsonb) as v`, kid],
         [`select public.rout_parent_mark_payment('${h("7")}') as v`],
       ];
