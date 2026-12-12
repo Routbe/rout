@@ -263,9 +263,8 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `BLUESKY_ALLOWED_AUTH_SERVERS` — Optional comma-separated extra https origins for Bluesky sign-in.
 
 ## Mail transport (added 2026-11-15)
-- `MAIL_PROVIDER` — `smtp` (default) or `brevo`.
+- `MAIL_PROVIDER` — `smtp` (default, Infomaniak) or `brevo` (temporary fallback, strictly `@send.rout.be`). `postmark` was removed and fails closed.
 - `SMTP_HOST` (default `mail.infomaniak.com`), `SMTP_PORT` (default 465), `SMTP_USER_AUTH` / `SMTP_PASS_AUTH` (auth mailbox), `SMTP_USER_SYSTEM` / `SMTP_PASS_SYSTEM` (system mailbox).
-- `FALLBACK_MAIL_API_KEY`, `FALLBACK_MAIL_API_URL` — Optional Postmark-compatible fallback (default endpoint api.postmarkapp.com).
 - `ERROR_REPORT_EMAIL` — Recipient of automatic error reports; falls back to `ADMIN_EMAIL`, then the contact address.
 
 ## Ghost Mode rewrite (sovereign AI, added 2026-11-15)

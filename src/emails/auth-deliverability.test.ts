@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderAuthMail } from "./design/mails";
-import { transactionalTags, buildPostmarkPayload } from "./send.server";
+import { transactionalTags } from "./send.server";
 import { authPlainText } from "@/lib/email.server";
 
 const LINK = "https://rout.be/api/auth/magic-link/verify?token=abc";
@@ -23,11 +23,8 @@ describe("auth mail deliverability", () => {
     expect(html).toContain("verzonden naar jan@example.com wegens een inlogpoging");
   });
 
-  it("tags login mails otp+auth and disables open/click tracking", () => {
+  it("tags login mails otp+auth", () => {
     expect(transactionalTags("login")).toEqual(expect.arrayContaining(["transactional", "auth", "otp"]));
-    const p = buildPostmarkPayload({ to: "jan@example.com", subject: "s", html, text: "t", category: "login", correlationId: "c", from: { email: "auth@send.rout.be" } });
-    expect(p["TrackOpens"]).toBe(false);
-    expect(p["TrackLinks"]).toBe("None");
   });
 
   it("darkens natively for dark-mode readers", () => {

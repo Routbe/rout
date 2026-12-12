@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSyncPlan } from "./brevo-sync-plan";
 import { BREVO_KINDS, brevoTemplate, renderAuthMail } from "./design/mails";
 import { EMAIL_LANGUAGES } from "./template-ids";
-import { buildPostmarkPayload, transactionalTags } from "./send.server";
+import { transactionalTags } from "./send.server";
 
 const UNSUB = /unsubscribe|\[UNSUBSCRIBE\]|\{\{\s*unsubscribe|mirror|afmelden/i;
 
@@ -10,9 +10,6 @@ describe("transactional marking", () => {
   it("tags every mail transactional, auth mails also security", () => {
     expect(transactionalTags("payment")).toEqual(["transactional"]);
     expect(transactionalTags("login", ["x"])).toEqual(["transactional", "security", "auth", "otp", "x"]);
-  });
-  it("always uses the transactional message stream", () => {
-    expect(buildPostmarkPayload({ to: "a@b.be", subject: "s", html: "h", text: "t", correlationId: "c", from: { email: "system@send.rout.be" } })["MessageStream"]).toBe("outbound");
   });
 });
 

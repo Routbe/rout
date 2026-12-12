@@ -17,10 +17,14 @@ export const BREVO_TRACKING_OFF = {
   "X-Mailin-Track-Clicks": "0",
   "X-Mailin-Tag": "transactional",
 } as const;
-export type MailProvider = "brevo" | "infomaniak";
+/** "postmark" is a removed legacy value: selecting it fails closed, it never sends. */
+export type MailProvider = "brevo" | "infomaniak" | "postmark";
 
 export function mailProvider(): MailProvider {
-  return process.env["MAIL_PROVIDER"]?.trim().toLowerCase() === "brevo" ? "brevo" : "infomaniak";
+  const value = process.env["MAIL_PROVIDER"]?.trim().toLowerCase();
+  if (value === "brevo") return "brevo";
+  if (value === "postmark") return "postmark";
+  return "infomaniak";
 }
 
 export interface BrevoPayloadInput {
@@ -38,7 +42,7 @@ export interface BrevoPayloadInput {
 }
 
 export function buildBrevoPayload(input: BrevoPayloadInput): Record<string, unknown> {
-  const guarded = guardExternalSender("brevo", input.from.email);
+  const guarded = guardExternalSender(input.from.email);
   if (!guarded.ok) throw new Error(guarded.error);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.extraHeaders ?? {})) {
