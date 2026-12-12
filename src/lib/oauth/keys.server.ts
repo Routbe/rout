@@ -2,7 +2,7 @@
  * Signing keys for "Login met ROUT" (ES256): sealed storage, automatic
  * rotation, JWKS and strict verification-key lookup. Rules live in key-rules.ts.
  */
-import { sql } from "@/lib/neon";
+import { runSystemQuery } from "@/lib/neon";
 import {
   RETIRED_KEY_GRACE_MS,
   SIGNING_ALG,
@@ -43,7 +43,7 @@ function storageOf(row: KeyRow): KeyStorage {
 
 async function loadKeys(): Promise<LoadedKey[]> {
   // The app role has no table access to signing keys (db/0228/0230).
-  const rows = (await sql`select * from public.rout_oauth_signing_keys_list()`) as KeyRow[];
+  const rows = (await runSystemQuery("select * from public.rout_oauth_signing_keys_list()")) as KeyRow[];
   return rows.map((row) => ({
     kid: row.kid,
     createdAt: new Date(row.created_at),
@@ -75,8 +75,10 @@ export async function rotateSigningKey(reason: string): Promise<string> {
   const publicWithMeta: Jwk = { kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y, kid, alg: SIGNING_ALG, use: "sig" };
   const sealed = await sealPrivateJwk(kid, { ...privateJwk, kid }, kek);
   // Insert (sealed only) and retirement of older keys are one database step.
-  await sql`select public.rout_oauth_signing_key_rotate(${kid}, ${JSON.stringify(publicWithMeta)}::jsonb,
-    ${sealed.sealed}, ${sealed.iv}, ${sealed.fingerprint}, ${SIGNING_ALG})`;
+  await runSystemQuery(
+    "select public.rout_oauth_signing_key_rotate($1, $2::jsonb, $3, $4, $5, $6)",
+    [kid, JSON.stringify(publicWithMeta), sealed.sealed, sealed.iv, sealed.fingerprint, SIGNING_ALG],
+  );
   console.info(`[oidc-keys] rotated signing key (${reason}); new kid ${kid}`);
   cache = null;
   return kid;
@@ -85,7 +87,7 @@ export async function rotateSigningKey(reason: string): Promise<string> {
 /** Wipes private parts of keys retired longer than the grace period (and of revoked keys). */
 export async function wipeRetiredPrivateParts(now = new Date()): Promise<number> {
   const kids = privatePartsToWipe(await loadKeys(), now);
-  if (kids.length) await sql`select public.rout_oauth_signing_keys_wipe(${kids})`;
+  if (kids.length) await runSystemQuery("select public.rout_oauth_signing_keys_wipe($1)", [kids]);
   return kids.length;
 }
 
@@ -178,7 +180,7 @@ export async function sealLegacyKeys(): Promise<{ rotated: boolean; wiped: numbe
     rotated = true;
   }
   for (const k of legacy) {
-    await sql`select public.rout_oauth_signing_key_retire_legacy(${k.kid})`;
+    await runSystemQuery("select public.rout_oauth_signing_key_retire_legacy($1)", [k.kid]);
   }
   return { rotated, wiped: legacy.length };
 }

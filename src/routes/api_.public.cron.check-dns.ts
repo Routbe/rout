@@ -14,7 +14,13 @@ async function handle(request: Request) {
   const result = await runDnsPropagationCheck();
   const { recheckDomainClaims } = await import("@/lib/domain-claims.server");
   const claims = await recheckDomainClaims().catch(() => ({ checked: 0, released: 0, error: true }));
-  return Response.json({ success: true, ...result, domainClaims: claims });
+  // M5: verified custom domains are re-verified too, fail-closed (grace
+  // stops resolving at the first failed check; see domains.server.ts).
+  const { reverifyCustomDomains } = await import("@/lib/domains.server");
+  const customDomains = await reverifyCustomDomains().catch(() => ({
+    checked: 0, grace: 0, deactivated: 0, skipped: 0, error: true,
+  }));
+  return Response.json({ success: true, ...result, domainClaims: claims, customDomains });
 }
 
 export const Route = createFileRoute("/api_/public/cron/check-dns")({

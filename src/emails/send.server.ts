@@ -8,21 +8,22 @@
  *   - no List-Unsubscribe / List-* / Precedence / X-Campaign / X-Mailin-* headers, ever
  *   - unique cryptographic Message-ID <id@rout.be> + X-Entity-Ref-ID per mail
  *   - auth mail from auth@rout.be, system mail from system@rout.be, Reply-To hallo@rout.be
- * Optional fallback (only when FALLBACK_MAIL_API_KEY is set): a Postmark-compatible
- * HTTPS API with the same sanitation, used only on SMTP timeout/network errors.
+ * Temporary Phase 5 fallback: Brevo (MAIL_PROVIDER=brevo), strictly via the
+ * DMARC guard (dmarc-guard.ts) which rewrites senders @rout.be ->
+ * @send.rout.be where Brevo DKIM lives (Reply-To stays hallo@rout.be).
+ * The legacy Postmark fallback was removed completely, not moved to
+ * @send.rout.be: MAIL_PROVIDER=postmark fails closed with a clear error.
  *
  * Never throws: a failing mail must not break a webhook or a sign-up.
  */
 
 import { maskEmail } from "@/lib/security/redact";
-import { buildMimeMessage, newMessageId, FORBIDDEN_HEADER } from "./mime";
+import { buildMimeMessage, newMessageId } from "./mime";
 import { sendViaSmtp, SmtpError } from "./smtp.server";
 import { buildBrevoPayload, mailProvider, sendViaBrevo } from "./brevo-driver";
 import { brevoKeyStatus } from "@/lib/brevo-key";
 import type { EmailCategory } from "./template-ids";
 
-export const FALLBACK_ENDPOINT = "https://api.postmarkapp.com/email";
-export const MESSAGE_STREAM = "outbound";
 export const AUTH_SENDER = "ROUT Authentication <auth@rout.be>";
 export const SYSTEM_SENDER = "ROUT System <system@rout.be>";
 export const REPLY_TO = { email: "hallo@rout.be", name: "ROUT" };
@@ -90,16 +91,12 @@ export function senderFor(category?: string, tags?: string[]): string {
   return auth ? AUTH_SENDER : SYSTEM_SENDER;
 }
 
-function formatAddress(a: { email: string; name?: string }): string {
-  const name = a.name?.replace(/["\r\n]/g, "").trim();
-  return name ? `"${name}" <${a.email}>` : a.email;
-}
-
 function adminAddress(): string {
   return process.env["CONTACT_ADMIN_EMAIL"] ?? process.env["ADMIN_EMAIL"] ?? "hallo@rout.be";
 }
 
 export function isMailConfigured(): boolean {
+  if (mailProvider() === "postmark") return false;
   if (mailProvider() === "brevo") return brevoKeyStatus().key !== null;
   return smtpAccount("auth") !== null || smtpAccount("system") !== null;
 }
@@ -126,64 +123,6 @@ export function textFromHtml(html: string): string {
 function mimeFor(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase();
   return ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "txt" ? "text/plain" : ext === "ics" ? "text/calendar" : "application/octet-stream";
-}
-
-/** Pure payload builder: the single place the privacy rules are enforced. */
-export function buildPostmarkPayload(input: {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-  category?: string;
-  tags?: string[];
-  replyTo?: { email: string; name?: string };
-  attachments?: { name: string; contentBase64: string }[];
-  correlationId: string;
-  extraHeaders?: Record<string, string>;
-}): Record<string, unknown> {
-  const headers = [{ Name: "X-Entity-Ref-ID", Value: input.correlationId }];
-  for (const [Name, Value] of Object.entries(input.extraHeaders ?? {})) {
-    if (!FORBIDDEN_HEADER.test(Name) && Name.toLowerCase() !== "x-entity-ref-id") headers.push({ Name, Value });
-  }
-  const tags = transactionalTags(input.category, input.tags);
-  return {
-    From: senderFor(input.category, input.tags),
-    To: input.to,
-    ReplyTo: formatAddress(input.replyTo ?? REPLY_TO),
-    Subject: input.subject,
-    HtmlBody: input.html,
-    TextBody: input.text,
-    // Postmark allows one tag; the most specific one wins.
-    Tag: tags[tags.length - 1],
-    Metadata: { category: input.category ?? "none", ref: input.correlationId },
-    Headers: headers,
-    TrackOpens: false,
-    TrackLinks: "None",
-    MessageStream: MESSAGE_STREAM,
-    ...(input.attachments?.length
-      ? { Attachments: input.attachments.map((f) => ({ Name: f.name, Content: f.contentBase64, ContentType: mimeFor(f.name) })) }
-      : {}),
-  };
-}
-
-async function postToFallback(key: string, body: Record<string, unknown>, label: string, correlationId: string, timeoutMs: number): Promise<{ sent: boolean; error?: string }> {
-  try {
-    const res = await fetch(process.env["FALLBACK_MAIL_API_URL"]?.trim() || FALLBACK_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", "X-Postmark-Server-Token": key },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
-    });
-    if (res.ok) {
-      console.info(`[Mailer] ${label} sent via fallback`, { correlationId });
-      return { sent: true };
-    }
-    const detail = (await res.text().catch(() => "")).slice(0, 300);
-    console.error(`[Mailer] fallback refused ${label} [${res.status}]`, { correlationId, detail });
-    return { sent: false, error: `Fallback mail API refused the message (${res.status}).` };
-  } catch (error) {
-    return { sent: false, error: error instanceof Error ? error.message : "Fallback mail API unreachable." };
-  }
 }
 
 /** Log-safe view of params: keys and lengths only. */
@@ -235,10 +174,14 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   const sender = senderFor(opts.category, opts.tags);
   const box: Mailbox = sender === AUTH_SENDER ? "auth" : "system";
   const provider = mailProvider();
+  if (provider === "postmark") {
+    const msg = "Mail geblokkeerd: MAIL_PROVIDER=postmark is verwijderd (legacy Postmark-fallback bestaat niet meer). Gebruik Infomaniak SMTP of MAIL_PROVIDER=brevo (@send.rout.be).";
+    console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+    return { sent: false, error: msg };
+  }
   const brevoKey = provider === "brevo" ? brevoKeyStatus().key : null;
   const account = provider === "infomaniak" ? smtpAccount(box) : null;
-  const fallbackKey = process.env["FALLBACK_MAIL_API_KEY"]?.trim() || null;
-  if (!account && !brevoKey && !fallbackKey) {
+  if (!account && !brevoKey) {
     const msg = provider === "brevo"
       ? (brevoKeyStatus().error ?? "BREVO_API_KEY ontbreekt.")
       : `E-mailverzending is niet geconfigureerd (SMTP_PASS_${box.toUpperCase()} ontbreekt).`;
@@ -262,18 +205,22 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   console.info("[Mailer] sending", { correlationId, provider, to: maskEmail(opts.to), category: opts.category ?? "(none)", params: summariseParams(opts.params) });
 
   let result: { sent: boolean; error?: string } = { sent: false, error: "Mail provider not configured." };
-  let transient = true;
   if (remaining() === 0) return { sent: false, error: "Mail delivery deadline exceeded." };
   if (brevoKey) {
-    const payload = buildBrevoPayload({
-      from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
-      messageId: newMessageId(), entityRefId: correlationId, tags: transactionalTags(opts.category, opts.tags),
-      ...(opts.attachments ? { attachments: opts.attachments } : {}),
-    });
-    const r = await sendViaBrevo(brevoKey, payload, remaining());
-    transient = r.transient;
-    result = r.sent ? { sent: true } : { sent: false, error: r.error ?? "Brevo failed." };
-    console[r.sent ? "info" : "error"](`[Mailer] ${label} ${r.sent ? "sent" : "failed"} via Brevo`, { correlationId, error: r.error });
+    try {
+      const payload = buildBrevoPayload({
+        from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
+        messageId: newMessageId(), entityRefId: correlationId, tags: transactionalTags(opts.category, opts.tags),
+        ...(opts.attachments ? { attachments: opts.attachments } : {}),
+      });
+      const r = await sendViaBrevo(brevoKey, payload, remaining());
+      result = r.sent ? { sent: true } : { sent: false, error: r.error ?? "Brevo failed." };
+      console[r.sent ? "info" : "error"](`[Mailer] ${label} ${r.sent ? "sent" : "failed"} via Brevo`, { correlationId, error: r.error });
+    } catch (error) {
+      // DMARC guard refusal: fail closed, nothing is sent.
+      result = { sent: false, error: error instanceof Error ? error.message : "Brevo sender blocked." };
+      console.error(`[Mailer] ${label} blocked before Brevo`, { correlationId, error: result.error });
+    }
   }
   if (account) {
     const from = splitSender(sender);
@@ -293,24 +240,13 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       console.info(`[Mailer] ${label} sent via Infomaniak SMTP`, { correlationId });
       result = { sent: true };
     } catch (error) {
-      transient = !(error instanceof SmtpError) || error.transient;
+      const transient = !(error instanceof SmtpError) || error.transient;
       result = { sent: false, error: error instanceof Error ? error.message : "SMTP failed." };
       console.error(`[Mailer] SMTP ${label} failed`, { correlationId, transient, error: result.error });
     }
   }
-  // Fallback only on timeouts/network errors, never on a definitive refusal.
-  if (!result.sent && transient && fallbackKey && remaining() > 0) {
-    const body = buildPostmarkPayload({
-      to: opts.to, subject, html, text, correlationId,
-      ...(opts.category ? { category: opts.category } : {}),
-      ...(opts.tags ? { tags: opts.tags } : {}),
-      ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
-      ...(opts.attachments ? { attachments: opts.attachments } : {}),
-    });
-    result = await postToFallback(fallbackKey, body, label, correlationId, remaining());
-  }
   if (!result.sent && !opts.skipAdminAlert) {
-    notifyAdminOfFallback({ FAILED_TEMPLATE_ID: label, USED_FALLBACK_ID: fallbackKey ? "fallback-api" : "none", RECIPIENT_EMAIL: opts.to, REASON: `${result.error ?? "unknown"} [${correlationId}]` });
+    notifyAdminOfFallback({ FAILED_TEMPLATE_ID: label, USED_FALLBACK_ID: "none", RECIPIENT_EMAIL: opts.to, REASON: `${result.error ?? "unknown"} [${correlationId}]` });
   }
   return result;
 }

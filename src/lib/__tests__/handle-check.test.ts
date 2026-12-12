@@ -5,7 +5,7 @@ import { hasValidDigitSuffix } from "@/lib/handle-suggestions";
 
 describe("handle rules", () => {
   it("blocks reserved system slugs", () => {
-    for (const s of ["iban-qr", "wifi-qr", "login", "settings", "about", "vcard-qr"])
+    for (const s of ["iban-qr", "wifi-qr", "login", "settings", "about", "vcard-qr", "dmarc", "tlsrpt", "tls-rpt", "mta-sts", "bimi", "auth", "system", "bounce", "bounces", "smtp", "mx", "mail"])
       expect(isReservedSlug(s), s).toBe(true);
     expect(isReservedSlug("jona.delplanche48")).toBe(false);
   });

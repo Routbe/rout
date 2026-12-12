@@ -26,3 +26,9 @@ Object.defineProperty(window, "matchMedia", {
 delete process.env["DATABASE_URL"];
 delete process.env["MIGRATION_URL"];
 delete process.env["OMNI_DATABASE_URL"];
+// The TLS gate must start unset in tests: an ambient CA would silently
+// change the policy under test. Tests that need it stub their own values.
+delete process.env["DATABASE_TLS_CA_PEM"];
+delete process.env["DATABASE_TLS_CERT_PEM"];
+delete process.env["DATABASE_TLS_KEY_PEM"];
+delete process.env["DATABASE_TLS_SERVERNAME"];
