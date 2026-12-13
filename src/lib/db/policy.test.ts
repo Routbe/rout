@@ -101,6 +101,13 @@ describe("browser function allowlist", () => {
     expect(authorizeRpc("log_qr_scan", null).ok).toBe(false);
     expect(authorizeRpc("log_qr_scan", memberId).ok).toBe(false);
   });
+  it("refuses signin_guard_record/status from the browser, signed in or not (db/0321)", async () => {
+    const { authorizeRpc } = await import("./policy.server");
+    for (const fn of ["signin_guard_record", "signin_guard_status"]) {
+      expect(authorizeRpc(fn, null).ok, fn).toBe(false);
+      expect(authorizeRpc(fn, memberId).ok, fn).toBe(false);
+    }
+  });
 });
 
 describe("error leakage (M7/L9)", () => {

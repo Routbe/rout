@@ -53,7 +53,7 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | `public.rout_oauth_signing_key_rotate` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
 | `public.rout_oauth_signing_keys_wipe` | guard-sys | systeem/admin; runSystemQuery-pad context-loos gemaakt |
 | `public.rout_recovery_request_file` | public-bound | uniform antwoord, alleen account zonder passkey, conflict=noop |
-| `public.signin_guard_record` | public-bound | browser-RPC op identity-hash; success-clear is restrisico (zie PR-body) |
+| `public.signin_guard_record` | guard-sys (0321) | was browser-RPC; nu systeem/admin-only, success-clear server-side na bewezen login, hash-formaat exact sha256-hex |
 | `vault_enclave.auth_pow_issue` | public-bound | purpose-allowlist, scope-digest, adaptieve bits + caps in body |
 | `vault_enclave.begin_card_step_up` | already-caller | caller_user_id + eigen actieve kaart |
 | `vault_enclave.claim_card_step_up` | already-caller | caller_user_id + intent-digest van eigen intent |
@@ -110,7 +110,7 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | Functie | Actie | Binding |
 |---|---|---|
 | `public.log_qr_scan` | public-bound | cap 60 scans/minuut per QR, velden afgekapt |
-| `public.rout_contact_submission_finish` | public-bound | alleen pending inzending <1u, status-allowlist; geen eigenaarskolom |
+| `public.rout_contact_submission_finish` | guard-sys + token (0321) | systeem/admin-only én eenmalig finish-token van de create-aanroeper (alleen hash in DB); pending <1u, status-allowlist |
 | `public.rout_didit_usage_bump` | guard-sys | systeem/admin; callers context-loos gemaakt (provider-callback) |
 | `public.rout_didit_usage_release` | guard-sys | systeem/admin; callers context-loos gemaakt |
 | `public.rout_lead_capture_insert` | public-bound | alleen profiel met zichtbaar contactformulier, lengte-caps |
@@ -119,7 +119,7 @@ cap/validatie in de body plus app-rate-limiting, geen caller-check.
 | `public.rout_poll_vote` | public-bound | voter_key-hash, uniek per poll+voter, optie-range |
 | `public.rout_protocol_dpop_spend` | public-bound | jkt+jti uit DPoP-proof, single-use ledger, TTL-cap 5 min |
 | `public.rout_purge_expired_ephemeral_vaults` | guard-sys | cron/systeem of admin |
-| `public.rout_rate_limit_check_and_increment` | public-bound | bucket-naam uit app, venster-range; telt alleen op |
+| `public.rout_rate_limit_check_and_increment` | guard-sys (0321) | systeem/admin-only, bucket exact `<naam>:<64 hex>`, venster ≤1 dag; aanroeper context-loos |
 | `public.rout_security_event_write` | guard-self | zelf/systeem/admin; p_user null alleen systeem/admin |
 | `public.rout_subscriber_sync_result` | guard-owner | eigenaar/systeem/admin (sync context-loos) |
 | `public.rout_weather_cache_lease` | guard-sys | systeem/admin; caller context-loos gemaakt |
@@ -137,6 +137,18 @@ Alle 86 schrijvende definers uit H/I/J/K zijn nu geclassificeerd:
 13 publiek-begrensd, 2 bootstrap-once. Resterend uit de inventaris:
 klasse G (122 read-only zonder caller-check) — alleen aanpakken waar een
 read meer lekt dan publiek bedoeld is; klasse C (19 bewust rout_app-entry)
-eerst bedraden of eigen check verifiëren. Bekende restrisico's:
-context-loze `rout_app`-compromittering (rol-splitsing), en
-`signin_guard_record` als browser-RPC (record-pad server-side verplaatsen).
+eerst bedraden of eigen check verifiëren. Bekend restrisico:
+context-loze `rout_app`-compromittering (rol-splitsing).
+
+## 0321 — de drie publiek-schrijvende definers
+
+`signin_guard_record` (browser-RPC eruit, systeem/admin-guard, success-clear
+server-side na bewezen OPAQUE-login; onbewezen failures worden niet meer
+op browser-claim geregistreerd — adaptieve PoW + auth-rate-limit zijn het
+kostenmechanisme), `rout_contact_submission_finish` (systeem/admin-guard
+plus eenmalig finish-token; de UUID alleen is geen capability meer) en
+`rout_rate_limit_check_and_increment` (systeem/admin-guard, strak
+bucket-formaat, venster ≤1 dag), met `signin_guard_status`,
+`rout_rate_limit_peek` en `rout_contact_submission_create` als directe
+buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
+`rout_app`-revoke blijft de rol-splitsing-contractstap.
