@@ -1,5 +1,5 @@
 /** Minor protection storage + parent mails (db/0174). Server-only. */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { SITE_ORIGIN } from "@/lib/site";
 import { escapeMailParam } from "@/lib/mail-param-escape";
 import { isQaLevel, MINOR_AGE, PARENT_PAYMENT_HOURS, QA_LEVEL_LABELS, type QaLevel } from "./minor-safety";
@@ -168,7 +168,7 @@ export async function recordMyAge(userId: string, ownEmail: string, ageFloor: nu
 }
 
 export async function isMinorUser(userId: string): Promise<boolean> {
-  const rows = (await sql`select public.rout_user_is_minor(${userId}) as m`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_user_is_minor(${userId}) as m`)) as Row[]; // db/0324
   return rows[0]?.["m"] === true;
 }
 

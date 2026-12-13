@@ -188,3 +188,52 @@ buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
 | `public.rout_trust_domain_sweep` | guard-sys | domein-nonces alleen cron/systeem |
 | `public.rout_weather_cache_read` | guard-sys | cache alleen systeem/admin; caller context-loos |
 | `public.rout_webhook_delivery_due` | guard-sys | payloads/urls/secret-ciphertext alleen delivery-cron |
+
+## 0324 — S1 read-only: auth/vault/kaart/anon
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `vault_enclave.anon_booking_check` | already-caller | anon_caller + nullifier-binding in body |
+| `vault_enclave.anon_caller` | already-caller | helper: caller_user_id moet bestaande user zijn |
+| `vault_enclave.anon_capacity_open` | already-caller | anon_caller + proof/commitment in body |
+| `vault_enclave.anon_host_anchor_public` | public | publieke anchor-key per handle |
+| `vault_enclave.anon_host_chain` | public | alleen publieke keys/signatures van de keten |
+| `vault_enclave.anon_host_key_init` | already-caller | anon_caller + step-up proof in body |
+| `vault_enclave.anon_host_key_retire` | already-caller | anon_caller + eigen key in body |
+| `vault_enclave.anon_ledger_append` | revoke-app | interne helper (alleen andere definers); rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_merge_host` | revoke-app | interne helper via rout_anon_booking_merge; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_pseudonym_invalidate` | already-caller | anon_caller-binding in body |
+| `vault_enclave.anon_purge_host` | revoke-app | interne helper via rout_anon_booking_purge; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_retire_chain` | revoke-app | interne helper; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_stepup` | revoke-app | interne helper; proof-consumptie alleen via gebonden definers |
+| `public.is_handle_available` | public | beschikbaarheids-boolean, publiek by design |
+| `vault_enclave.list_sdm_batches` | already-caller | caller + admin-member, denied-audit in body |
+| `vault_enclave.list_sdm_stations` | already-caller | caller + admin-member, denied-audit in body |
+| `vault_enclave.member_card_factor` | already-caller | caller-gebonden eigen kaartfactor |
+| `vault_enclave.my_passkey_attestations` | already-caller | caller-gebonden eigen attestaties |
+| `vault_enclave.pake_login_denied` | guard-sys | schrijvende audit alleen systeem/admin |
+| `vault_enclave.pake_registered` | guard-sys | registratie-boolean per auth-user alleen systeem/admin |
+| `vault_enclave.pake_registration_for_login` | guard-sys | OPAQUE-record alleen systeem/admin |
+| `vault_enclave.pake_setup_active` | guard-sys | setup-envelope alleen systeem/admin |
+| `vault_enclave.pending_card_step_up` | already-caller | caller-gebonden eigen step-up |
+| `vault_enclave.recovery_v4_material` | already-caller | caller-gebonden eigen sealed materiaal |
+| `vault_enclave.recovery_v4_status` | already-caller | caller-gebonden eigen status |
+| `public.rout_anon_booking_merge` | already-caller | caller moet secondary zijn |
+| `public.rout_anon_booking_purge` | already-token | rout_purge_due-binding in body |
+| `public.rout_card_design` | guard-sys | kaartdesign per serial alleen systeem/admin; caller context-loos |
+| `public.rout_card_frozen` | guard-sys | freeze-status per serial alleen systeem/admin |
+| `public.rout_card_generation` | guard-self | zelf/admin/systeem; generatie van ander gesloten |
+| `public.rout_card_status_by_hardware` | guard-sys | kaartstatus per hardware-id alleen systeem/admin |
+| `public.rout_card_status_by_serial` | guard-sys | kaartstatus per serial alleen systeem/admin |
+| `public.rout_handle_available` | public | beschikbaarheid; eigen handle via current user toegestaan |
+| `public.rout_handles_taken` | public | beschikbaarheids-set, publiek by design |
+| `public.rout_identity_labels_get` | already-caller | rout_identity_account_visible per account |
+| `public.rout_kyc_attest` | already-caller | 6-arg wrapper delegeert naar caller-gebonden 7-arg |
+| `public.rout_onboarding_draft_get` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin (als put/drop 0318) |
+| `public.rout_profile_qa_level` | public | publiek QA-niveau per handle (veiligheidssignaal) |
+| `public.rout_public_owner_is_minor` | guard-sys | leeftijdsafgeleide boolean alleen systeem/admin; safety-callers context-loos |
+| `public.rout_purge_due` | already-token | purge-context + vervaldatum-helper |
+| `public.rout_user_is_minor` | guard-sys | minderjarig-boolean alleen systeem/admin; safety-callers context-loos |
+| `vault_enclave.sdm_tap_fleet_keys` | guard-sys | fleet-key envelopes + owner-ids alleen systeem/admin |
+| `vault_enclave.server_key_active` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
+| `vault_enclave.server_key_get` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
