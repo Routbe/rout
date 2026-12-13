@@ -16,6 +16,8 @@ services:
       CRON_SECRET: ${CRON_SECRET:?required}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
       ROUT_EVIDENCE_KEK: ${ROUT_EVIDENCE_KEK:?required}
+      # Internal readiness shield: >=32 chars, healthcheck/LB bearer only.
+      READYZ_TOKEN: ${READYZ_TOKEN:?required, at least 32 characters}
       ROUT_VAULT_KEK: ${ROUT_VAULT_KEK:?preserve existing vault key}
       ROUT_SUBJECT_MASTER_KEY: ${ROUT_SUBJECT_MASTER_KEY:?preserve existing subject key}
       # Optional internal-CA database TLS (verify-full + mTLS). Empty keeps

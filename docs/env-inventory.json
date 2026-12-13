@@ -2555,6 +2555,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "READYZ_TOKEN",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/readyz-guard.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "REVIEW_LINK_SECRET",
    "class": "optional-secret",
    "owner": "rout-app",

@@ -20,7 +20,7 @@ COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib
 COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
 USER bun
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD bun -e 'const r=await fetch("http://127.0.0.1:3000/api/readyz");process.exit(r.ok?0:1)'
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD bun -e 'const t=process.env.READYZ_TOKEN??"";const r=await fetch("http://127.0.0.1:3000/api/readyz",{headers:t?{authorization:`Bearer ${t}`}:{}});process.exit(r.ok?0:1)'
 CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec bun dist/server/index.mjs"]
 # Migration runner image: same digest-pinned Bun, non-root, read-only
 # rootfs in compose/CI. Runs scripts/migrate.ts with MIGRATION_URL only;
