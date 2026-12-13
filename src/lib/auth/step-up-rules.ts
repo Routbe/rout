@@ -10,7 +10,7 @@
  */
 export const STEP_UP_MAX_AGE_SEC = 120;
 export const STEP_UP_REQUIRED = "STEP_UP_REQUIRED";
-export const STEP_UP_COOKIE = "rout_stepup";
+export const STEP_UP_COOKIE = "__Host-rout_stepup";
 
 export type StepUpMethod = "passkey" | "totp" | "email" | "sms" | "backup" | "password" | "card";
 export type StepUpAction = "vault_export" | "account_delete" | "oauth_secret" | "workspace_role" | "account_merge" | "oauth_subject_type" | "primary_email_change" | "app_email_reassign" | "app_email_revoke" | "passkey_add" | "recovery_vault" | "card_reveal" | "card_lifecycle" | "card_scan" | "vault_token_read" | "password_set" | "oauth_device_approve";

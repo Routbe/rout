@@ -207,11 +207,12 @@ function RootShell({ children }: { children: ReactNode }) {
  */
 function DocumentShell({ internalUi, locale, children }: { internalUi: boolean; locale: string; children: ReactNode }) {
   const { material, mode } = useUiPreferences();
+  const nonce = useRouter().options.ssr?.nonce;
   return (
     <html lang={locale} className={mode === "dark" ? "dark" : undefined} data-workspace-ui={internalUi ? "internal" : undefined}
       data-theme={internalUi ? material : undefined} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        <script nonce={nonce}>{BOOT_SCRIPT}</script>
         <BrandedHeadContent />
         {/* After the route tags, so a page accent colour (no media) still wins. */}
         <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />

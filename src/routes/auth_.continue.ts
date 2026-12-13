@@ -47,8 +47,8 @@ export async function handlePostAuth(request: Request): Promise<Response> {
   if (!user) return seeOther(`${SIGN_IN_PATH}?error=session_missing`, [clearNext]);
 
   const cookieHeader = request.headers.get("cookie");
-  const draftToken = readCookie(cookieHeader, TOUR_DRAFT_COOKIE);
-  let next = safeNextPath(readCookie(cookieHeader, NEXT_COOKIE)) ?? null;
+  const draftToken = readCookie(cookieHeader, TOUR_DRAFT_COOKIE) ?? readCookie(cookieHeader, "rout_tour_draft");
+  let next = safeNextPath(readCookie(cookieHeader, NEXT_COOKIE) ?? readCookie(cookieHeader, "rout_next")) ?? null;
   const mode = appMode();
 
   // A pending tour draft is applied straight to a new account; existing members keep their profile.

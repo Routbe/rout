@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trustedSvg } from "@/lib/trusted-types";
 import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -204,7 +205,7 @@ export function FrameLibrary({
                 aria-label={f.name}
                 aria-pressed={active}
                 title={f.name}
-                dangerouslySetInnerHTML={{ __html: svg }}
+                dangerouslySetInnerHTML={{ __html: trustedSvg(svg) }}
               />
             </div>
           );

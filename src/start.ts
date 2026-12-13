@@ -1,6 +1,20 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { ensureRequestNonce } from "./lib/csp-nonce";
 import { renderErrorPage } from "./lib/error-page";
+
+/**
+ * Per-request CSP nonce: minted in src/server.ts (or here on the dev path),
+ * placed on the router so every SSR script tag TanStack renders carries it,
+ * and read back by the response edge for the Content-Security-Policy header.
+ * This is what lets script-src drop 'unsafe-inline' for 'strict-dynamic'.
+ */
+const nonceMiddleware = createMiddleware().server(async ({ request, next }) => {
+  // The router reads this back via getGlobalStartContext() in getRouter()
+  // (src/router.tsx); middleware itself runs outside the start context.
+  const nonce = ensureRequestNonce(request);
+  return next({ context: { nonce } });
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -25,5 +39,5 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [nonceMiddleware, errorMiddleware, csrfMiddleware],
 }));

@@ -7,7 +7,9 @@
  * pas daarna op deze cookie terug.
  */
 
-export const APP_SESSION_COOKIE = "rout_session";
+export const APP_SESSION_COOKIE = "__Host-rout_session";
+/** Pre-__Host- name, read-only fallback so live sessions survive the rename. */
+export const LEGACY_APP_SESSION_COOKIE = "rout_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function secret(): string {
@@ -46,12 +48,12 @@ export async function createAppSessionValue(userId: string): Promise<string> {
 }
 
 export async function readAppSessionUserId(cookieHeader: string): Promise<string | null> {
-  const raw = cookieHeader
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${APP_SESSION_COOKIE}=`));
+  const parts = cookieHeader.split(";").map((part) => part.trim());
+  const raw =
+    parts.find((part) => part.startsWith(`${APP_SESSION_COOKIE}=`)) ??
+    parts.find((part) => part.startsWith(`${LEGACY_APP_SESSION_COOKIE}=`));
   if (!raw) return null;
-  const value = decodeURIComponent(raw.slice(APP_SESSION_COOKIE.length + 1));
+  const value = decodeURIComponent(raw.slice(raw.indexOf("=") + 1));
   const [userId, expires, mac] = value.split(".");
   if (!userId || !expires || !mac) return null;
   if (Number(expires) < Date.now()) return null;

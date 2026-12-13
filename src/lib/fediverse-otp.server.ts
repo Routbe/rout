@@ -8,7 +8,7 @@ import { sql } from "@/lib/neon";
  * Codes zijn gehasht, 10 minuten geldig, max. 3 pogingen, daarna 15 min slot.
  */
 
-export const FEDI_PENDING_COOKIE = "rout_fedi_pending";
+export const FEDI_PENDING_COOKIE = "__Host-rout_fedi_pending";
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 3;
 export const OTP_LOCK_MS = 15 * 60 * 1000;
