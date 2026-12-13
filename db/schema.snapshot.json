@@ -3565,13 +3565,57 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "key_id",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "rotated_from",
+          "type": "uuid",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
         {
+          "name": "api_keys_expiry_max_year",
+          "kind": "c",
+          "def": "CHECK (((expires_at IS NULL) OR (expires_at <= (created_at + '366 days'::interval))))"
+        },
+        {
+          "name": "api_keys_key_id_format",
+          "kind": "c",
+          "def": "CHECK (((key_id IS NULL) OR (key_id ~ '^[0-9a-f]{16}$'::text)))"
+        },
+        {
+          "name": "api_keys_pat_needs_expiry",
+          "kind": "c",
+          "def": "CHECK (((key_id IS NULL) OR (expires_at IS NOT NULL)))"
+        },
+        {
           "name": "api_keys_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "api_keys_rotated_from_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (rotated_from) REFERENCES api_keys(id)"
         },
         {
           "name": "api_keys_user_id_fkey",
@@ -3585,8 +3629,11 @@
         }
       ],
       "indexes": [
+        "CREATE INDEX api_keys_key_id_idx ON public.api_keys USING btree (key_id) WHERE (key_id IS NOT NULL)",
+        "CREATE INDEX api_keys_rotated_from_idx ON public.api_keys USING btree (rotated_from) WHERE (rotated_from IS NOT NULL)",
         "CREATE INDEX api_keys_user_id_idx ON public.api_keys USING btree (user_id)",
-        "CREATE INDEX api_keys_workspace_idx ON public.api_keys USING btree (workspace_id) WHERE (workspace_id IS NOT NULL)"
+        "CREATE INDEX api_keys_workspace_idx ON public.api_keys USING btree (workspace_id) WHERE (workspace_id IS NOT NULL)",
+        "CREATE UNIQUE INDEX api_keys_user_key_id_key ON public.api_keys USING btree (user_id, key_id) WHERE (key_id IS NOT NULL)"
       ],
       "triggers": [
         "CREATE TRIGGER api_keys_touch_updated_at BEFORE UPDATE ON public.api_keys FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
@@ -3655,6 +3702,7 @@
       "columnGrants": {
         "rout_app": {
           "UPDATE": [
+            "expires_at",
             "name",
             "revoked_at",
             "updated_at"
@@ -28149,6 +28197,14 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "agent_disabled_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -37097,6 +37153,12 @@
     },
     {
       "schema": "public",
+      "name": "rout_agent_access_disabled",
+      "args": "p_user uuid",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_access_disabled(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_caller uuid := public.rout_current_user_id();\nbegin\n  if v_caller is not null and v_caller <> p_user and not public.rout_caller_is_admin() then\n    raise exception 'rout_agent_access_disabled: caller mismatch' using errcode = '42501';\n  end if;\n  return not exists (select 1 from public.users u\n                      where u.id = p_user and u.agent_disabled_at is null);\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_agent_audit_log",
       "args": "p_workspace_id uuid, p_user_id uuid, p_client_id text, p_action text, p_target_table text, p_target_id text, p_previous jsonb, p_new jsonb",
       "def": "CREATE OR REPLACE FUNCTION public.rout_agent_audit_log(p_workspace_id uuid, p_user_id uuid, p_client_id text, p_action text, p_target_table text, p_target_id text, p_previous jsonb, p_new jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  declare v_id uuid;\n  begin\n    if p_user_id is distinct from public.rout_current_user_id() then\n      raise exception 'actor_mismatch';\n    end if;\n    insert into public.agent_audit_logs\n      (workspace_id, user_id, actor_client_id, action, target_table, target_id, previous_state, new_state)\n    values (p_workspace_id, p_user_id, p_client_id, p_action, p_target_table, p_target_id, p_previous, p_new)\n    returning id into v_id;\n    return v_id;\n  end $function$"
@@ -37142,6 +37204,18 @@
       "name": "rout_agent_idempotency_release",
       "args": "p_scope_hash text, p_key_hash text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_agent_idempotency_release(p_scope_hash text, p_key_hash text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  delete from public.agent_idempotency_keys k\n   where k.scope_hash = p_scope_hash and k.key_hash = p_key_hash and k.status = 'in_progress';\n  return found;\nend; $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_kill_switch_get",
+      "args": "",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_kill_switch_get()\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_caller uuid := public.rout_current_user_id();\nbegin\n  if v_caller is null then\n    raise exception 'rout_agent_kill_switch_get: sign-in required' using errcode = '42501';\n  end if;\n  return exists (select 1 from public.users u\n                  where u.id = v_caller and u.agent_disabled_at is not null);\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_agent_kill_switch_set",
+      "args": "p_disabled boolean",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_agent_kill_switch_set(p_disabled boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_caller uuid := public.rout_current_user_id(); v_at timestamptz;\nbegin\n  if v_caller is null or p_disabled is null then\n    raise exception 'rout_agent_kill_switch_set: sign-in required' using errcode = '42501';\n  end if;\n  update public.users\n     set agent_disabled_at = case when p_disabled then pg_catalog.now() else null end\n   where id = v_caller\n  returning agent_disabled_at into v_at;\n  if not found then\n    raise exception 'rout_agent_kill_switch_set: unknown user' using errcode = '42501';\n  end if;\n  return v_at is not null;\nend $function$"
     },
     {
       "schema": "public",
@@ -38492,6 +38566,12 @@
       "name": "rout_parent_set_qa_level",
       "args": "p_token_hash text, p_level qa_permission_level",
       "def": "CREATE OR REPLACE FUNCTION public.rout_parent_set_qa_level(p_token_hash text, p_level qa_permission_level)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid;\nbegin\n  select user_id into v_user from public.parent_authorizations\n   where token = p_token_hash and action_type = 'consent' and (status = 'approved' or (status = 'pending' and expires_at > now()));\n  if v_user is null then return false; end if;\n  update public.users set qa_permission_level = p_level where id = v_user;\n  return true;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_pat_authenticate",
+      "args": "p_key_id text, p_secret_hash text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_pat_authenticate(p_key_id text, p_secret_hash text)\n RETURNS TABLE(user_id uuid, workspace_id uuid, scopes text[])\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_id uuid;\nbegin\n  if p_key_id is null or p_key_id !~ '^[0-9a-f]{16}$'\n     or p_secret_hash is null or p_secret_hash !~ '^[0-9a-f]{64}$' then\n    return;\n  end if;\n  update public.api_keys k\n     set last_used_at = pg_catalog.now(), request_count = k.request_count + 1\n    from public.users u\n   where k.key_id = p_key_id\n     and k.key_hash = p_secret_hash\n     and k.revoked_at is null\n     and k.expires_at > pg_catalog.now()\n     and u.id = k.user_id\n     and u.agent_disabled_at is null\n  returning k.id into v_id;\n  if v_id is null then return; end if;\n  return query select k.user_id, k.workspace_id, k.scopes\n                 from public.api_keys k where k.id = v_id;\nend $function$"
     },
     {
       "schema": "public",
