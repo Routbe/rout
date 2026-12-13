@@ -21,15 +21,22 @@ import {
 export const readRequestCookie = createServerOnlyFn((name: string) => getCookie(name));
 
 export const writeResponseCookie = createServerOnlyFn(
-  (name: string, value: string, options?: Parameters<typeof setCookie>[2]) => setCookie(name, value, options),
+  (name: string, value: string, options?: Parameters<typeof setCookie>[2]) =>
+    setCookie(name, value, options),
 );
 
 export const clearResponseCookie = createServerOnlyFn(
-  (name: string, options?: Parameters<typeof deleteCookie>[1]) => deleteCookie(name, options),
+  (name: string, options?: Parameters<typeof deleteCookie>[1]) =>
+    // __Host- cookies can only be cleared with Secure + Path=/ present.
+    deleteCookie(name, { secure: true, path: "/", ...options }),
 );
 
-export const readRequestHeader = createServerOnlyFn((name: string) => getRequestHeader(name as never) as string | undefined);
+export const readRequestHeader = createServerOnlyFn(
+  (name: string) => getRequestHeader(name as never) as string | undefined,
+);
 
 export const currentRequest = createServerOnlyFn(() => getRequest());
 
-export const setCurrentResponseStatus = createServerOnlyFn((code: number) => setResponseStatus(code));
+export const setCurrentResponseStatus = createServerOnlyFn((code: number) =>
+  setResponseStatus(code),
+);
