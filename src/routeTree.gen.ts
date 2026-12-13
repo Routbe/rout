@@ -435,6 +435,7 @@ import { Route as ApiPublicMastodonServersRouteImport } from './routes/api_.publ
 import { Route as ApiPublicMastodonStartRouteImport } from './routes/api_.public.mastodon.start'
 import { Route as ApiPublicOauthDevice_authorizationRouteImport } from './routes/api_.public.oauth.device_authorization'
 import { Route as ApiPublicOauthIntrospectRouteImport } from './routes/api_.public.oauth.introspect'
+import { Route as ApiPublicOauthParRouteImport } from './routes/api_.public.oauth.par'
 import { Route as ApiPublicOauthPictureRouteImport } from './routes/api_.public.oauth.picture'
 import { Route as ApiPublicOauthRegisterRouteImport } from './routes/api_.public.oauth.register'
 import { Route as ApiPublicOauthRevokeRouteImport } from './routes/api_.public.oauth.revoke'
@@ -2740,6 +2741,11 @@ const ApiPublicOauthIntrospectRoute =
     path: '/api/public/oauth/introspect',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOauthParRoute = ApiPublicOauthParRouteImport.update({
+  id: '/api_/public/oauth/par',
+  path: '/api/public/oauth/par',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOauthPictureRoute = ApiPublicOauthPictureRouteImport.update({
   id: '/api_/public/oauth/picture',
   path: '/api/public/oauth/picture',
@@ -3552,6 +3558,7 @@ export interface FileRoutesByFullPath {
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -4031,6 +4038,7 @@ export interface FileRoutesByTo {
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -4529,6 +4537,7 @@ export interface FileRoutesById {
   '/api_/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api_/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api_/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api_/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api_/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api_/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api_/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -5027,6 +5036,7 @@ export interface FileRouteTypes {
     | '/api/public/mastodon/start'
     | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
+    | '/api/public/oauth/par'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
@@ -5506,6 +5516,7 @@ export interface FileRouteTypes {
     | '/api/public/mastodon/start'
     | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
+    | '/api/public/oauth/par'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
@@ -6003,6 +6014,7 @@ export interface FileRouteTypes {
     | '/api_/public/mastodon/start'
     | '/api_/public/oauth/device_authorization'
     | '/api_/public/oauth/introspect'
+    | '/api_/public/oauth/par'
     | '/api_/public/oauth/picture'
     | '/api_/public/oauth/register'
     | '/api_/public/oauth/revoke'
@@ -6314,6 +6326,7 @@ export interface RootRouteChildren {
   ApiPublicMastodonStartRoute: typeof ApiPublicMastodonStartRoute
   ApiPublicOauthDevice_authorizationRoute: typeof ApiPublicOauthDevice_authorizationRoute
   ApiPublicOauthIntrospectRoute: typeof ApiPublicOauthIntrospectRoute
+  ApiPublicOauthParRoute: typeof ApiPublicOauthParRoute
   ApiPublicOauthPictureRoute: typeof ApiPublicOauthPictureRoute
   ApiPublicOauthRegisterRoute: typeof ApiPublicOauthRegisterRoute
   ApiPublicOauthRevokeRoute: typeof ApiPublicOauthRevokeRoute
@@ -9348,6 +9361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOauthIntrospectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/oauth/par': {
+      id: '/api_/public/oauth/par'
+      path: '/api/public/oauth/par'
+      fullPath: '/api/public/oauth/par'
+      preLoaderRoute: typeof ApiPublicOauthParRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/oauth/picture': {
       id: '/api_/public/oauth/picture'
       path: '/api/public/oauth/picture'
@@ -10749,6 +10769,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOauthDevice_authorizationRoute:
     ApiPublicOauthDevice_authorizationRoute,
   ApiPublicOauthIntrospectRoute: ApiPublicOauthIntrospectRoute,
+  ApiPublicOauthParRoute: ApiPublicOauthParRoute,
   ApiPublicOauthPictureRoute: ApiPublicOauthPictureRoute,
   ApiPublicOauthRegisterRoute: ApiPublicOauthRegisterRoute,
   ApiPublicOauthRevokeRoute: ApiPublicOauthRevokeRoute,
