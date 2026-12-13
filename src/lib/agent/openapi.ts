@@ -21,7 +21,12 @@ export function agentOpenApi(origin: string) {
       version: "1.0.0",
       description:
         `ROUT is the Sovereign Digital Identity OS. Agents act for a member who approved them via OAuth 2.1 + PKCE at ${origin}/connect. ` +
-        `Access tokens carrying agent scopes live at most ${AGENT_TOKEN_TTL_MAX_S / 60} minutes. Steps only a human may take answer HTTP 202 ` +
+        `Access tokens carrying agent scopes live at most ${AGENT_TOKEN_TTL_MAX_S / 60} minutes and are bound to one resource (RFC 8707): ` +
+        `send resource=${origin}/api/agent (or ${origin}/api/mcp for MCP) in the authorization and token requests; discovery starts at ` +
+        `${origin}/.well-known/oauth-protected-resource (RFC 9728). Clients register via a Client ID Metadata Document (client_id = https URL) ` +
+        `or the rate-limited, class-1-only dynamic registration fallback at ${origin}/api/public/oauth/register. ` +
+        `Server-side budgets apply per member and client (mutations per hour, workspace creations per day); exhaustion answers 429 with Retry-After. ` +
+        `Steps only a human may take answer HTTP 202 ` +
         "with status `human_action_required` and a temporary `action_url`; plan limits answer HTTP 402 with `upgrade_url`.",
     },
     servers: [{ url: origin }],
@@ -156,7 +161,7 @@ export function agentOpenApi(origin: string) {
       "/api/agent/profile/draft": {
         post: {
           summary: "Prepare a profile draft (never publishes)",
-          security: [{ rout_oauth: ["profile:draft"] }],
+          security: [{ rout_oauth: ["profile:draft", "workspace:draft"] }],
           requestBody: {
             content: json({
               type: "object",
@@ -172,6 +177,24 @@ export function agentOpenApi(origin: string) {
             }),
           },
           responses: { "202": { description: "Draft saved; the member must publish", content: json({ $ref: "#/components/schemas/HumanActionRequired" }) } },
+        },
+      },
+      "/api/agent/workspaces": {
+        post: {
+          summary: "Provision a 24-hour staging workspace the member then claims (workspace:create; assets:write no longer provisions)",
+          security: [{ rout_oauth: ["workspace:create"] }],
+          requestBody: {
+            content: json({
+              type: "object",
+              required: ["name", "slug"],
+              properties: { name: { type: "string" }, slug: { type: "string" }, description: { type: "string" } },
+            }),
+          },
+          responses: {
+            "201": { description: "Staging workspace plus single-use claim URL for the human" },
+            "403": { content: json(errorRef) },
+            "429": { description: "Server-side budget exhausted; see Retry-After and x-rout-budget-* headers", content: json(errorRef) },
+          },
         },
       },
       "/api/badge/verify": {

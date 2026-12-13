@@ -15,6 +15,8 @@ export const RATE_RULES = {
   /** Adding or refreshing an outside calendar makes the server fetch a member-chosen address. */
   calendarFetch: { limit: 20, windowSec: 3600 },
   oauthAuthorize: { limit: 30, windowSec: 60 },
+  /** DCR fallback (6B phase 2): dynamic registration is rare and abusable. */
+  oauthRegister: { limit: 5, windowSec: 3600 },
 } satisfies Record<string, RateRule>;
 
 export function windowStartMs(nowMs: number, windowSec: number): number {

@@ -432,12 +432,22 @@ export function createRoutAuth(request?: Request) {
       ...(origin && isApprovedHost(new URL(origin).host) ? [origin] : []),
     ],
     advanced: {
-      // Always secure: production is https behind Vercel's proxy even when the
-      // internal hop says http; browsers accept secure cookies on localhost.
-      useSecureCookies: true,
+      // __Host- prefix on every session/CSRF cookie: Secure + Path=/ + no
+      // Domain, so a user subdomain can never plant or overwrite them.
+      // useSecureCookies stays false only to stop Better Auth prepending
+      // __Secure- in front of the explicit __Host- names; the Secure
+      // attribute itself is forced by AUTH_COOKIE_ATTRIBUTES (production is
+      // https behind the proxy even when the internal hop says http).
+      useSecureCookies: false,
+      cookies: Object.fromEntries(
+        [
+          "session_token", "session_data", "account_data", "dont_remember",
+          "oauth_state", "state", "two_factor", "trust_device", "better-auth-passkey",
+        ].map((name) => [name, { name: `__Host-better-auth.${name}` }]),
+      ),
       // lax lets the top-level OAuth redirect back carry the state cookie.
       defaultCookieAttributes: AUTH_COOKIE_ATTRIBUTES,
-      ipAddress: { ipAddressHeaders: ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"] },
+      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-vercel-forwarded-for"] },
       database: { generateId: () => crypto.randomUUID() },
     },
     telemetry: { enabled: false },

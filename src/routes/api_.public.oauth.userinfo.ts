@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api_/public/oauth/userinfo")({
           headers: {
             "access-control-allow-origin": "*",
             "access-control-allow-methods": "GET, POST, OPTIONS",
-            "access-control-allow-headers": "authorization, content-type",
+            "access-control-allow-headers": "authorization, content-type, dpop",
           },
         }),
       GET: async ({ request }) => handle(request),
@@ -32,6 +32,11 @@ async function handle(request: Request): Promise<Response> {
     ]);
   return handleUserInfo(request, {
     verifyAccessToken,
+    verifyDpop: async (req, accessToken) => {
+      const { oauthDpop } = await import("@/lib/agent/sandbox-dpop.server");
+      const proof = await oauthDpop(req, accessToken);
+      return proof.ok ? { ok: true, jkt: proof.jkt } : { ok: false };
+    },
     // The verified token names the member; their claims are owner-scoped rows.
     generateUserInfoResponse: (userId, clientId, scopes, ctx) =>
       withDbContext({ userId, workspaceId: null }, () => generateUserInfoResponse(userId, clientId, scopes, ctx)),

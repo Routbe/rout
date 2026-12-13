@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api_/agent/identity")({
     handlers: {
       GET: async ({ request }) => {
         const { authenticateAgent } = await import("@/lib/agent/agent-auth.server");
-        const agent = await authenticateAgent(request, "identity:read_public");
+        const agent = await authenticateAgent(request, "identity:read_public", "/api/agent");
         if (agent instanceof Response) return agent;
         const { agentOk, agentError } = await import("@/lib/agent/responses");
         try {

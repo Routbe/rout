@@ -295,7 +295,7 @@ export const reviewAppVerificationRequest = createServerFn({ method: "POST" })
 /* ------------------------------------------------------ consent screen --- */
 
 const authorizeSchema = z.object({
-  clientId: z.string().min(4).max(120),
+  clientId: z.string().min(4).max(500),
   // Keycloak/brokers sturen lange, soms dubbel-geëncodeerde URI's: opschonen vóór alles.
   redirectUri: z.string().min(4).max(2000).transform((v) => cleanRedirectUri(v)),
   scope: z.string().max(200).optional(),
@@ -308,6 +308,8 @@ const authorizeSchema = z.object({
   maxAge: z.string().max(12).nullable().optional(),
   acrValues: z.string().max(200).nullable().optional(),
   loginHint: z.string().max(200).nullable().optional(),
+  /** RFC 8707 resource indicator; required for agent scopes (6B phase 2). */
+  resource: z.string().max(300).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -327,6 +329,8 @@ export type AuthorizePrompt = {
     privacyUrl: string | null;
     termsUrl: string | null;
     verified?: boolean;
+    /** CIMD/DCR: name and logo are self-reported by the client, not verified by ROUT. */
+    selfReported?: boolean;
   };
   scopes?: string[];
   account?: { email: string; name: string | null; handle: string | null; avatarUrl: string | null };
@@ -381,6 +385,17 @@ async function checkRequest(data: AuthorizeInput) {
       ...(debug ? { debug } : {}),
     } as const;
   };
+  // CIMD: a client_id that is an https metadata URL is resolved (SSRF-
+  // guarded fetch + cache, class-1 policy) and registered/refreshed
+  // before the normal checks; an invalid document never redirects.
+  const { isCimdClientId } = await import("./agent-lane");
+  if (isCimdClientId(data.clientId)) {
+    const { resolveCimdClient, registerDynamicClient } = await import("./cimd.server");
+    const dynamic = await resolveCimdClient(data.clientId).catch(() => null);
+    if (!dynamic || !(await registerDynamicClient("cimd", dynamic).catch(() => false))) {
+      return fail("invalid_client", "Deze app is onbekend bij ROUT.");
+    }
+  }
   const client = await getClientByClientId(data.clientId);
   if (!client || client.status !== "active") return fail("invalid_client", "Deze app is onbekend bij ROUT.");
   if (!redirectAllowed(client, data.redirectUri)) {
@@ -401,6 +416,11 @@ async function checkRequest(data: AuthorizeInput) {
   const validation = validateRequestedScopes(requested, client.scopes);
   if (!validation.ok) return fail("invalid_scope", `Deze app vraagt een recht dat niet mag: ${validation.unknown}.`, "invalid_scope");
   const scopes = validation.scopes;
+  const { validateResource } = await import("./agent-lane");
+  const { issuer } = await import("./provider.server");
+  const resourceDecision = validateResource(data.resource ?? null, scopes, issuer());
+  if (!resourceDecision.ok) return fail(resourceDecision.error, resourceDecision.description, resourceDecision.error);
+  const resource = resourceDecision.resource;
   const stepUp = needsStepUp({
     flowPreference: client.flowPreference,
     prompt: data.prompt ?? null,
@@ -408,7 +428,7 @@ async function checkRequest(data: AuthorizeInput) {
     acrValues: data.acrValues ?? null,
   });
   logOAuthEvent(data.clientId, "authorize", "success", null, detail);
-  return { client, scopes, stepUp } as const;
+  return { client, scopes, stepUp, resource } as const;
 }
 
 import { redirectWith, errorRedirect } from "./authorize-redirect";
@@ -444,6 +464,7 @@ export const describeAuthorizeRequest = createServerFn({ method: "POST" })
         privacyUrl: client.privacyUrl,
         termsUrl: client.termsUrl,
         verified: await isVerifiedApp(client.clientId),
+        selfReported: client.registrationKind !== "console",
       },
       scopes,
       account: {
@@ -585,6 +606,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       scopes,
       codeChallenge: data.codeChallenge,
       nonce: data.nonce ?? null,
+      resource: checked.resource,
     });
     const { hasConsent: hadConsent } = await import("./provider.server");
     const firstTime = !(await hadConsent(context.userId, client.clientId, scopes).catch(() => true));
@@ -645,6 +667,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       scopes,
       codeChallenge: data.codeChallenge,
       nonce: data.nonce ?? null,
+      resource: checked.resource,
     });
     const { issuer } = await import("./provider.server");
     return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };

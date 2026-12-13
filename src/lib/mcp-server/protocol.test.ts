@@ -34,7 +34,7 @@ describe("ROUT MCP protocol", () => {
   it("write tools require their agent scopes", () => {
     expect(findTool("rout_generate_qr")?.scope).toBe("assets:write");
     expect(findTool("rout_create_draft")?.scope).toBe("profile:draft");
-    expect(findTool("rout_provision_workspace")?.scope).toBe("assets:write");
+    expect(findTool("rout_provision_workspace")?.scope).toBe("workspace:create");
     expect(findTool("rout_read_profile")?.scope).toBeNull();
   });
   it("every write tool delegates to an audited agent handler", () => {

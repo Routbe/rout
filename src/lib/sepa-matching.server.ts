@@ -50,12 +50,12 @@ function expectedCents(payment: PaymentRow): number {
  */
 async function recordInboundEvent(reference: string | null): Promise<void> {
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/lib/neon");
     const id = reference
       ? `inbound:${reference}`
       : `inbound:UNMATCHED-${Date.now().toString(36).toUpperCase()}`;
     // The same reference logged twice keeps one row (the function ignores the repeat).
-    await sql`select public.rout_webhook_event_record(${id}, 'banking', 'payment_email', 'inbound', null, 'processing')`;
+    await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_webhook_event_record(${id}, 'banking', 'payment_email', 'inbound', null, 'processing')`); // system log, db/0318
   } catch (error) {
     console.error("[sepa-match] event log threw", error);
   }

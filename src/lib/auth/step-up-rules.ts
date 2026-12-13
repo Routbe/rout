@@ -10,10 +10,10 @@
  */
 export const STEP_UP_MAX_AGE_SEC = 120;
 export const STEP_UP_REQUIRED = "STEP_UP_REQUIRED";
-export const STEP_UP_COOKIE = "rout_stepup";
+export const STEP_UP_COOKIE = "__Host-rout_stepup";
 
 export type StepUpMethod = "passkey" | "totp" | "email" | "sms" | "backup" | "password" | "card";
-export type StepUpAction = "vault_export" | "account_delete" | "oauth_secret" | "workspace_role" | "account_merge" | "oauth_subject_type" | "primary_email_change" | "app_email_reassign" | "app_email_revoke" | "passkey_add" | "recovery_vault" | "card_reveal" | "card_lifecycle" | "card_scan" | "vault_token_read" | "password_set";
+export type StepUpAction = "vault_export" | "account_delete" | "oauth_secret" | "workspace_role" | "account_merge" | "oauth_subject_type" | "primary_email_change" | "app_email_reassign" | "app_email_revoke" | "passkey_add" | "recovery_vault" | "card_reveal" | "card_lifecycle" | "card_scan" | "vault_token_read" | "password_set" | "oauth_device_approve";
 
 export type EnrolledFactors = { passkey: boolean; totp: boolean; sms?: boolean; backup?: boolean; password?: boolean; card?: boolean };
 
@@ -26,12 +26,14 @@ export const isCardStepUpAction = (action: StepUpAction | undefined) => !!action
  */
 export const CARD_SCAN_ACTION: StepUpAction = "card_scan";
 /** Proofs for these actions work once and only for the action they were given for. */
-export const SINGLE_USE_STEP_UP_ACTIONS: readonly StepUpAction[] = ["card_reveal", "card_lifecycle", "card_scan", "vault_token_read", "password_set"];
+export const SINGLE_USE_STEP_UP_ACTIONS: readonly StepUpAction[] = ["card_reveal", "card_lifecycle", "card_scan", "vault_token_read", "password_set", "oauth_device_approve"];
 /** Opening a vault token (db/0221) needs a passkey, nothing else, spent once. */
 export const VAULT_READ_ACTION: StepUpAction = "vault_token_read";
 /** Setting, replacing or removing the OPAQUE password (db/0270): passkey only, spent once in the vault. */
 export const PASSWORD_SET_ACTION: StepUpAction = "password_set";
-const PASSKEY_ONLY_ACTIONS: readonly StepUpAction[] = [VAULT_READ_ACTION, PASSWORD_SET_ACTION];
+/** Approving a Device Flow request (RFC 8628) needs a fresh UV passkey proof, spent once: a stolen session alone can never approve a code someone else started. Denying needs no proof. */
+export const DEVICE_APPROVE_ACTION: StepUpAction = "oauth_device_approve";
+const PASSKEY_ONLY_ACTIONS: readonly StepUpAction[] = [VAULT_READ_ACTION, PASSWORD_SET_ACTION, DEVICE_APPROVE_ACTION];
 export const isPasskeyOnlyStepUpAction = (action: StepUpAction | undefined) => !!action && PASSKEY_ONLY_ACTIONS.includes(action);
 export const isSingleUseStepUpAction = (action: StepUpAction | undefined) => !!action && SINGLE_USE_STEP_UP_ACTIONS.includes(action);
 
@@ -78,7 +80,7 @@ export function methodAcceptedFor(action: StepUpAction, method: StepUpMethod): b
 
 const STEP_UP_METHODS: readonly StepUpMethod[] = ["passkey", "totp", "email", "sms", "backup", "password", "card"];
 
-const ACTIONS: readonly StepUpAction[] = ["vault_export", "account_delete", "oauth_secret", "workspace_role", "account_merge", "oauth_subject_type", "primary_email_change", "app_email_reassign", "app_email_revoke", "passkey_add", "recovery_vault", "card_reveal", "card_lifecycle", "card_scan", "vault_token_read", "password_set"];
+const ACTIONS: readonly StepUpAction[] = ["vault_export", "account_delete", "oauth_secret", "workspace_role", "account_merge", "oauth_subject_type", "primary_email_change", "app_email_reassign", "app_email_revoke", "passkey_add", "recovery_vault", "card_reveal", "card_lifecycle", "card_scan", "vault_token_read", "password_set", "oauth_device_approve"];
 const JTI = /^[A-Za-z0-9_-]{22}$/;
 
 /** 128-bit random proof id (22 base64url chars), so one proof can be spent exactly once. */
