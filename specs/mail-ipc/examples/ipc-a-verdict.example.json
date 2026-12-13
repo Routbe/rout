@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "type": "ipc-a.verdict",
+  "session_id": "0193f2a1-7b3c-7def-8abc-0123456789ab",
+  "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+  "seq": 3,
+  "deadline_unix_ms": 1765584000000,
+  "phase": "rcpt",
+  "verdict": "reject_550",
+  "smtp_code": 550,
+  "enhanced_status": "5.1.1",
+  "text_code": "unknown_recipient",
+  "retry_after_s": null
+}

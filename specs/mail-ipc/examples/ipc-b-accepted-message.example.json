@@ -1,0 +1,62 @@
+{
+  "v": 1,
+  "type": "ipc-b.accepted-message",
+  "session_id": "0193f2a1-7b3c-7def-8abc-0123456789ab",
+  "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+  "seq": 3,
+  "deadline_unix_ms": 1765584000000,
+  "routing": {
+    "alias_id": "0193f2a1-7b3c-7def-8abc-0123456789ab",
+    "stream": "identity",
+    "destination_ref": "dest_ref_0123456789abcdef",
+    "revocation_epoch": 4
+  },
+  "auth": {
+    "spf": "pass",
+    "dkim": "pass",
+    "dmarc": "pass",
+    "rspamd_score": -1.5,
+    "rspamd_action": "no_action"
+  },
+  "message": {
+    "transport": "memfd",
+    "total_bytes": 4211,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "token_crypto": {
+    "v": 1,
+    "aud": "crypto",
+    "kid": "pvt-2026-12-a",
+    "alg": "HMAC-SHA-256",
+    "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+    "message_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "alias_id_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "stream": "identity",
+    "pool": "identity",
+    "destination_class": "identity",
+    "destination_ref_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "decision": "accept",
+    "iat": 1765584000,
+    "exp": 1765584120,
+    "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+    "mac": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  },
+  "token_kumomta": {
+    "v": 1,
+    "aud": "kumomta",
+    "kid": "pvt-2026-12-a",
+    "alg": "HMAC-SHA-256",
+    "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+    "message_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "alias_id_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "stream": "identity",
+    "pool": "identity",
+    "destination_class": "identity",
+    "destination_ref_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "decision": "accept",
+    "iat": 1765584000,
+    "exp": 1765584120,
+    "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+    "mac": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  }
+}
