@@ -23,12 +23,30 @@ describe("strict CSP", () => {
       expect(csp, path).toContain("base-uri 'self'");
       expect(csp, path).toContain("require-trusted-types-for 'script'");
       expect(csp, path).toContain(
-        "trusted-types rout-svg rout-style rout-code rout-preview",
+        "trusted-types rout-svg rout-style rout-code rout-preview rout-worker",
       );
       expect(csp, path).not.toContain("trusted-types default");
       expect(csp, path).not.toContain("allow-duplicates");
       expect(csp, path).toContain("report-to csp");
     }
+  });
+  it("style-src has no unsafe-inline; auth/secure refuse style attributes", () => {
+    for (const path of ["/", "/jan", "/auth", "/login", "/settings", "/studio", "/secure/password"]) {
+      const csp = buildContentSecurityPolicy(path, NONCE);
+      const styleSrc = csp.split("; ").find((d) => d.startsWith("style-src ")) ?? "";
+      const styleElem = csp.split("; ").find((d) => d.startsWith("style-src-elem")) ?? "";
+      expect(styleSrc, path).not.toContain("unsafe-inline");
+      expect(styleElem, path).toContain(`'nonce-${NONCE}'`);
+      expect(styleElem, path).not.toContain("unsafe-inline");
+    }
+    for (const path of ["/auth", "/login", "/secure/password"]) {
+      expect(buildContentSecurityPolicy(path, NONCE), path).toContain("style-src-attr 'unsafe-hashes'");
+      expect(buildContentSecurityPolicy(path, NONCE), path).not.toContain("unsafe-inline");
+    }
+    // Counted residual elsewhere, never on auth/secure.
+    expect(buildContentSecurityPolicy("/studio", NONCE)).toContain(
+      "style-src-attr 'unsafe-inline'",
+    );
   });
   it("wasm-unsafe-eval only on documentation surfaces", () => {
     expect(buildContentSecurityPolicy("/console/docs/intro", NONCE)).toContain(

@@ -312,6 +312,10 @@ const authorizeSchema = z.object({
   resource: z.string().max(300).nullable().optional(),
   /** RFC 9101 signed request object JWT; claims win over browser parameters. */
   requestObject: z.string().max(16384).nullable().optional(),
+  /** JARM response mode: query (default), jwt or query.jwt. */
+  responseMode: z.string().max(20).nullable().optional(),
+  /** RFC 9126: one-time pushed request_uri; parameters come from the push, not the browser. */
+  parRequestUri: z.string().max(4096).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -369,6 +373,15 @@ async function profileOf(userId: string) {
  * Shared checks for every authorize step. Fails safe: with an unknown app or
  * wrong redirect URI we never send the user back to the app.
  */
+/** Authorization redirect in plain query mode or JARM (signed JWT). */
+async function authRedirect(data: AuthorizeInput, params: Record<string, string>): Promise<string> {
+  const { authorizationRedirect } = await import("./jarm.server");
+  return authorizationRedirect({
+    redirectUri: data.redirectUri, state: data.state, params,
+    responseMode: data.responseMode, clientId: data.clientId,
+  });
+}
+
 async function checkRequest(data: AuthorizeInput) {
   const { getClientByClientId, redirectAllowed } = await import("./provider.server");
   const { logOAuthEvent } = await import("./debug-events.server");
@@ -379,11 +392,11 @@ async function checkRequest(data: AuthorizeInput) {
     hasPkce: data.codeChallenge.length > 0,
     pkceMethod: data.codeChallengeMethod ?? null,
   };
-  const fail = (code: string, error: string, back?: string, debug?: AuthorizeDebug) => {
+  const fail = async (code: string, error: string, back?: string, debug?: AuthorizeDebug) => {
     logOAuthEvent(data.clientId, "authorize", "error", code, detail);
     return {
       error,
-      ...(back ? { redirectTo: errorRedirect(data.redirectUri, data.state, back, error) } : {}),
+      ...(back ? { redirectTo: await authRedirect(data, { error: back, error_description: error }) } : {}),
       ...(debug ? { debug } : {}),
     } as const;
   };
@@ -395,33 +408,38 @@ async function checkRequest(data: AuthorizeInput) {
     const { resolveCimdClient, registerDynamicClient } = await import("./cimd.server");
     const dynamic = await resolveCimdClient(data.clientId).catch(() => null);
     if (!dynamic || !(await registerDynamicClient("cimd", dynamic).catch(() => false))) {
-      return fail("invalid_client", "Deze app is onbekend bij ROUT.");
+      return await fail("invalid_client", "Deze app is onbekend bij ROUT.");
     }
   }
   const client = await getClientByClientId(data.clientId);
-  if (!client || client.status !== "active") return fail("invalid_client", "Deze app is onbekend bij ROUT.");
+  if (!client || client.status !== "active") return await fail("invalid_client", "Deze app is onbekend bij ROUT.");
   if (!redirectAllowed(client, data.redirectUri)) {
-    return fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
+    return await fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
+  }
+  const { isSupportedResponseMode } = await import("./jarm");
+  if (!isSupportedResponseMode(data.responseMode)) {
+    // Unknown mode: plain error redirect, we cannot sign in a mode we do not speak.
+    return await fail("invalid_request", "Onbekende response_mode.", "invalid_request");
   }
   const { parseOidcPrompt, parseMaxAge } = await import("./token-policy");
   try { parseOidcPrompt(data.prompt); parseMaxAge(data.maxAge); }
-  catch { return fail("invalid_request", "Ongeldige prompt of max_age.", "invalid_request"); }
+  catch { return await fail("invalid_request", "Ongeldige prompt of max_age.", "invalid_request"); }
 
   const hasPkce = data.codeChallenge.length > 0;
   if (hasPkce && (data.codeChallengeMethod !== "S256" || data.codeChallenge.length < 43)) {
-    return fail("invalid_pkce_method", "Deze app moet PKCE met S256 gebruiken.", "invalid_request");
+    return await fail("invalid_pkce_method", "Deze app moet PKCE met S256 gebruiken.", "invalid_request");
   }
   if (!hasPkce && (client.requirePkce || !client.hasSecret)) {
-    return fail("missing_code_challenge", "Deze app moet PKCE (S256) meesturen.", "invalid_request");
+    return await fail("missing_code_challenge", "Deze app moet PKCE (S256) meesturen.", "invalid_request");
   }
   const { validateRequestedScopes } = await import("./scope-rules");
   const validation = validateRequestedScopes(requested, client.scopes);
-  if (!validation.ok) return fail("invalid_scope", `Deze app vraagt een recht dat niet mag: ${validation.unknown}.`, "invalid_scope");
+  if (!validation.ok) return await fail("invalid_scope", `Deze app vraagt een recht dat niet mag: ${validation.unknown}.`, "invalid_scope");
   const scopes = validation.scopes;
   const { validateResource } = await import("./agent-lane");
   const { issuer } = await import("./provider.server");
   const resourceDecision = validateResource(data.resource ?? null, scopes, issuer());
-  if (!resourceDecision.ok) return fail(resourceDecision.error, resourceDecision.description, resourceDecision.error);
+  if (!resourceDecision.ok) return await fail(resourceDecision.error, resourceDecision.description, resourceDecision.error);
   const resource = resourceDecision.resource;
   const stepUp = needsStepUp({
     flowPreference: client.flowPreference,
@@ -433,7 +451,49 @@ async function checkRequest(data: AuthorizeInput) {
   return { client, scopes, stepUp, resource } as const;
 }
 
-import { redirectWith, errorRedirect } from "./authorize-redirect";
+
+/**
+ * RFC 9126: when the browser carries only client_id + request_uri, the
+ * effective parameters are the pushed ones — anything else the browser
+ * sent is ignored (RFC 9126 §2.2). Peek for display, consume (one-time
+ * claim) at decision time. Returns null on expired/reused/foreign URI.
+ */
+async function applyPushedParams<T extends AuthorizeInput>(data: T, consume: boolean): Promise<T | null> {
+  if (!data.parRequestUri) return data;
+  const { peekPushedParams, consumePushedParams } = await import("./par.server");
+  const pushed = consume
+    ? await consumePushedParams(data.parRequestUri, data.clientId)
+    : await peekPushedParams(data.parRequestUri, data.clientId);
+  if (!pushed) return null;
+  return {
+    ...data,
+    redirectUri: pushed.redirectUri,
+    scope: pushed.scope,
+    state: pushed.state,
+    nonce: pushed.nonce,
+    codeChallenge: pushed.codeChallenge,
+    codeChallengeMethod: pushed.codeChallengeMethod,
+    prompt: pushed.prompt,
+    maxAge: pushed.maxAge,
+    acrValues: pushed.acrValues,
+    loginHint: pushed.loginHint,
+    resource: pushed.resource,
+  };
+}
+
+/** Consent screen bootstrap for PAR: resolve request_uri to display params (login_hint stays server-side). */
+export const resolvePushedAuthorizeRequest = createServerFn({ method: "POST" })
+  .middleware([optionalAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ clientId: z.string().min(4).max(500), requestUri: z.string().min(10).max(4096) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { peekPushedParams } = await import("./par.server");
+    const pushed = await peekPushedParams(data.requestUri, data.clientId);
+    if (!pushed) return { ok: false as const, error: "Deze autorisatielink is verlopen of al gebruikt." };
+    const { loginHint: _loginHint, jti: _jti, exp: _exp, ...params } = pushed;
+    return { ok: true as const, params };
+  });
 
 /**
  * RFC 9101: a signed request object replaces the browser parameters.
@@ -490,12 +550,27 @@ export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
     return { ok: true as const, params };
   });
 
+/** PAR and JAR are alternative parameter carriers; never combine both in one request. */
+async function applyAuthorizeParams<T extends AuthorizeInput>(
+  data: T,
+  consume: boolean,
+): Promise<{ data: T } | { error: string }> {
+  if (data.parRequestUri && data.requestObject)
+    return { error: "Een pushed request en een signed request object kunnen niet worden gecombineerd." };
+  const pushed = await applyPushedParams(data, consume);
+  if (!pushed) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
+  const jar = await applyRequestObject(pushed, consume);
+  if (!jar) return { error: "Het signed request object is ongeldig of verlopen." };
+  return { data: jar };
+}
+
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
   .handler(async ({ data: rawData, context }): Promise<AuthorizePrompt> => {
-    const data = await applyRequestObject(rawData);
-    if (!data) return { ok: false, error: "Het signed request object is ongeldig of verlopen." };
+    const applied = await applyAuthorizeParams(rawData, false);
+    if ("error" in applied) return { ok: false, error: applied.error };
+    const data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) {
       const { getOwnedRedirectMismatch } = await import("./owner-redirect.server");
@@ -512,7 +587,7 @@ export const describeAuthorizeRequest = createServerFn({ method: "POST" })
     const { hasConsent, userMayUseClient, isVerifiedApp } = await import("./provider.server");
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       const error = "Deze app is nog in testfase. Enkel uitgenodigde testgebruikers kunnen inloggen.";
-      return { ok: false, error, redirectTo: errorRedirect(data.redirectUri, data.state, "access_denied", error) };
+      return { ok: false, error, redirectTo: await authRedirect(data, { error: "access_denied", error_description: error }) };
     }
     return {
       ok: true,
@@ -593,9 +668,9 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
-    const effective = await applyRequestObject(data, true);
-    if (!effective) return { error: "Het signed request object is ongeldig of verlopen." };
-    data = effective;
+    const applied = await applyAuthorizeParams(data, true);
+    if ("error" in applied) return { error: applied.error };
+    data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
@@ -613,7 +688,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
 
     if (!data.allow) {
       return {
-        redirectTo: redirectWith(data.redirectUri, data.state, {
+        redirectTo: await authRedirect(data, {
           error: "access_denied",
           error_description: "De gebruiker gaf geen toestemming.",
         }),
@@ -621,7 +696,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
     }
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
       return {
-        redirectTo: redirectWith(data.redirectUri, data.state, {
+        redirectTo: await authRedirect(data, {
           error: "access_denied",
           error_description: "Deze app is in testfase en dit account is geen testgebruiker.",
         }),
@@ -683,7 +758,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       });
     }
     const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: await authRedirect(data, { code, iss: issuer() }) };
   });
 
 /**
@@ -695,33 +770,34 @@ export const silentAuthorize = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
   .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
-    const data = await applyRequestObject(rawData, true);
-    if (!data) return { error: "Het signed request object is ongeldig of verlopen." };
+    const applied = await applyAuthorizeParams(rawData, true);
+    if ("error" in applied) return { error: applied.error };
+    const data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;
-    const fail = (error: string, description: string) => ({
-      redirectTo: redirectWith(data.redirectUri, data.state, { error, error_description: description }),
+    const fail = async (error: string, description: string) => ({
+      redirectTo: await authRedirect(data, { error, error_description: description }),
     });
 
     if (!client.accountDiscoveryEnabled) {
-      return fail("interaction_required", "Account Auto-Discovery staat uit voor deze app.");
+      return await fail("interaction_required", "Account Auto-Discovery staat uit voor deze app.");
     }
-    if (!context.user || !context.userId) return fail("login_required", "Geen actieve ROUT-sessie.");
+    if (!context.user || !context.userId) return await fail("login_required", "Geen actieve ROUT-sessie.");
     const hint = data.loginHint?.trim().toLowerCase();
     if (hint) {
       const { handle } = await profileOf(context.userId);
       const matches =
         hint === context.user.email.toLowerCase() || hint.replace(/^@/, "") === handle?.toLowerCase();
-      if (!matches) return fail("login_required", "De actieve sessie hoort bij een ander account.");
+      if (!matches) return await fail("login_required", "De actieve sessie hoort bij een ander account.");
     }
     const { hasConsent, userMayUseClient, issueAuthorizationCode } = await import("./provider.server");
     if (!(await userMayUseClient(client, { id: context.userId, email: context.user.email, emailConfirmedAt: context.user.emailConfirmedAt }))) {
-      return fail("access_denied", "Deze app is in testfase en dit account is geen testgebruiker.");
+      return await fail("access_denied", "Deze app is in testfase en dit account is geen testgebruiker.");
     }
-    if (stepUp) return fail("interaction_required", "Deze aanvraag vereist een extra verificatiestap.");
+    if (stepUp) return await fail("interaction_required", "Deze aanvraag vereist een extra verificatiestap.");
     if (!(await hasConsent(context.userId, client.clientId, scopes))) {
-      return fail("consent_required", "De gebruiker gaf deze app nog geen toestemming.");
+      return await fail("consent_required", "De gebruiker gaf deze app nog geen toestemming.");
     }
     const code = await issueAuthorizationCode({
       acr: null,
@@ -735,7 +811,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       resource: checked.resource,
     });
     const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: await authRedirect(data, { code, iss: issuer() }) };
   });
 
 /* ------------------------------------------------------------ step-up ---- */

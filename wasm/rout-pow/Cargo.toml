@@ -1,0 +1,24 @@
+[package]
+name = "rout-pow"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT memory-hard proof-of-work (SHA-256 scratchpad) for the first-party auth worker and server verification; fixed imported memory, allocator-free"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+# Exact versions: the committed .wasm is reproducible only from this lock.
+[dependencies]
+sha2 = { version = "=0.11.3", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false

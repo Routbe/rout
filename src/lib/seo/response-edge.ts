@@ -142,6 +142,14 @@ export function withEdgeHeaders(
     for (const [k, v] of Object.entries(securityHeaders(https, url.pathname, { preview, nonce }))) {
       // HSTS is forced to the preload value; route-specific stricter values
       // for the other headers (e.g. a default-src 'none' confirm page) stay.
+      // A route that already enforces COEP (the proof-of-work worker) must
+      // not also get the report-only variant stacked on top.
+      if (
+        k === "Cross-Origin-Embedder-Policy-Report-Only" &&
+        headers.has("Cross-Origin-Embedder-Policy")
+      ) {
+        continue;
+      }
       if (k === "Strict-Transport-Security" || !headers.has(k)) headers.set(k, v);
     }
   }

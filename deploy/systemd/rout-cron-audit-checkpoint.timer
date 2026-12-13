@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT audit-checkpoint — Sign the audit hash-chain head (daily)
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@audit-checkpoint.service
+
+[Install]
+WantedBy=timers.target

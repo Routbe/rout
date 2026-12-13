@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT purge-altcha — Enforce ALTCHA retention
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@purge-altcha.service
+
+[Install]
+WantedBy=timers.target

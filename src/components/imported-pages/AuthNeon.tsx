@@ -179,12 +179,12 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
     el.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
-  // Silent ALTCHA pre-fetch: the proof-of-work starts on the e-mail field's first focus,
+  // Silent proof-of-work pre-fetch: the proof-of-work starts on the e-mail field's first focus,
   // so the token is ready before "Verder met e-mail" / the passkey button is pressed.
   const [altchaArmed, setAltchaArmed] = useState(false);
   const armAltcha = () => {
     if (unavailable) return;
-    void prefetchProof().catch(() => null);
+    void prefetchProof("auth").catch(() => null);
     if (!altchaArmed) setAltchaArmed(true);
   };
 
@@ -410,7 +410,7 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
         required
       />
       {emailError && <p id="auth-email-error" className="text-[11px] text-destructive">{emailError}</p>}
-      {!unavailable && <Altcha className="mt-1" active={altchaArmed} />}
+      {!unavailable && <Altcha className="mt-1" active={altchaArmed} action="auth" />}
     </div>
   );
 

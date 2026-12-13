@@ -1,5 +1,7 @@
 import type { Body, FrameMsg, WorkerMsg } from "./protocol";
 import { createGlRenderer } from "./gl-renderer";
+import { trustedWorkerUrl } from "@/lib/trusted-types";
+import physicsWorkerUrl from "./physics.worker.ts?worker&url";
 
 export type GpuRunConfig = Omit<Extract<WorkerMsg, { type: "init" }>, "type" | "width" | "height" | "floor" | "bodies" | "textures"> & { emojis: string[] };
 
@@ -47,7 +49,7 @@ export function runGpuVisitEffect(cfg: GpuRunConfig, container: HTMLElement | nu
     const page = container ? h : document.documentElement.scrollHeight;
     g = { w, h, floor: container ? h : page - safe, page, bodies: readBodies(container ?? document, vr, w, page) };
   };
-  const worker = new Worker(new URL("./physics.worker.ts", import.meta.url), { type: "module" });
+  const worker = new Worker(trustedWorkerUrl(new URL(physicsWorkerUrl, window.location.href)), { type: "module" });
   const t0 = performance.now();
   const post = (m: WorkerMsg) => worker.postMessage(m);
   let relayout: ReturnType<typeof setTimeout> | null = null;
