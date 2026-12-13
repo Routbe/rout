@@ -1,1 +1,44 @@
-{"_comment":"OIDF conformance-suite template for ROUT as authorization server. Placeholders only: never commit real client keys, secrets or test-user credentials. Copy, fill in locally, and paste into the suite (certification.openid.net) or a self-hosted suite instance. Run against staging, not production. See ../FAPI2-GAP-ANALYSIS.md for the gaps that must close first (PAR, mandatory DPoP, private_key_jwt-only FAPI clients).","_registration_notes":["Register BOTH redirect URIs per client, exactly: the callback above and the same with ?dummy1=lorem&dummy2=ipsum appended.","Both clients: token_endpoint_auth_method=private_key_jwt, PKCE S256 required, DPoP required (once the per-client fapi2 flag exists).","Assertion aud must be the issuer identifier string (FAPI 2.0 Final), alg ES256.","Dedicated test user with passkey on staging; consent and review modules need a human.","Earlier rung: oidcc-config-certification-test-plan (discovery only) can run before PAR exists."],"alias":"rout-fapi2-staging","client":{"client_id":"<FAPI test client 1 id, registered with private_key_jwt>","jwks":{"keys":["<client 1 public JWK; private key stays in the suite config only>"]},"redirect_uri":"https://www.certification.openid.net/test/a/rout-fapi2-staging/callback","scope":"openid profile email"},"client2":{"client_id":"<FAPI test client 2 id, different keys than client 1>","jwks":{"keys":["<client 2 public JWK>"]},"redirect_uri":"https://www.certification.openid.net/test/a/rout-fapi2-staging/callback","scope":"openid profile email"},"description":"ROUT FAPI 2.0 Security Profile (Final) - private_key_jwt + DPoP + OpenID Connect","plan":"fapi2-security-profile-final-test-plan","server":{"discoveryUrl":"https://eu-staging.rout.be/.well-known/openid-configuration"},"variant":{"authorization_request_type":"simple","client_auth_type":"private_key_jwt","fapi_profile":"plain_fapi","grant_management":"disabled","openid":"openid_connect","sender_constrain":"dpop"}}
+{
+  "_comment": "OIDF conformance-suite template for ROUT as authorization server. Placeholders only: never commit real client keys, secrets or test-user credentials. Copy, fill in locally, and paste into the suite (certification.openid.net) or a self-hosted suite instance. Run against staging, not production. See ../FAPI2-GAP-ANALYSIS.md for the gaps that must close first (PAR, mandatory DPoP, private_key_jwt-only FAPI clients). See also README.md in this directory.",
+  "_registration_notes": [
+    "Register BOTH redirect URIs per client, exactly: the callback above and the same with ?dummy1=lorem&dummy2=ipsum appended.",
+    "Both clients: token_endpoint_auth_method=private_key_jwt, PKCE S256 required, DPoP required (once the per-client fapi2 flag exists).",
+    "Assertion aud must be the issuer identifier string (FAPI 2.0 Final), alg ES256.",
+    "Dedicated test user with passkey on staging; consent and review modules need a human.",
+    "Earlier rung: oidcc-config-certification-test-plan (discovery only) can run before PAR exists."
+  ],
+  "alias": "rout-fapi2-staging",
+  "description": "ROUT FAPI 2.0 Security Profile (Final) - private_key_jwt + DPoP + OpenID Connect",
+  "plan": "fapi2-security-profile-final-test-plan",
+  "variant": {
+    "authorization_request_type": "simple",
+    "client_auth_type": "private_key_jwt",
+    "fapi_profile": "plain_fapi",
+    "grant_management": "disabled",
+    "openid": "openid_connect",
+    "sender_constrain": "dpop"
+  },
+  "server": {
+    "discoveryUrl": "https://eu-staging.rout.be/.well-known/openid-configuration"
+  },
+  "client": {
+    "client_id": "<FAPI test client 1 id, registered with private_key_jwt>",
+    "jwks": {
+      "keys": [
+        "<client 1 public JWK; private key stays in the suite config only>"
+      ]
+    },
+    "redirect_uri": "https://www.certification.openid.net/test/a/rout-fapi2-staging/callback",
+    "scope": "openid profile email"
+  },
+  "client2": {
+    "client_id": "<FAPI test client 2 id, different keys than client 1>",
+    "jwks": {
+      "keys": [
+        "<client 2 public JWK>"
+      ]
+    },
+    "redirect_uri": "https://www.certification.openid.net/test/a/rout-fapi2-staging/callback",
+    "scope": "openid profile email"
+  }
+}
