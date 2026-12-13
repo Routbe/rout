@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, expect, it, vi } from "vitest";
-import { GatewayPool, bindParam, dbRoleSplitEnabled, jsonText, roleGuard, roleSwitch, runBatch, runSystemQuery, withDbContext } from "@/lib/neon";
+import { GatewayPool, bindParam, connectionStringForRole, dbRoleSplitEnabled, jsonText, roleGuard, roleSwitch, runBatch, runSystemQuery, withDbContext } from "@/lib/neon";
 import { contextStatements } from "@/lib/db-context";
 const { postgresMock } = vi.hoisted(() => ({ postgresMock: vi.fn() }));
 vi.mock("postgres", () => ({ default: postgresMock }));
@@ -95,4 +95,17 @@ it("role split is opt-in: auth and system batches step to their own role only wi
   expect(unsafe.mock.calls.at(-3)?.[0]).toBe("set local role rout_app");
   expect(roleSwitch("rout_auth")).toBe("set local role rout_auth");
   expect(roleGuard("rout_system")).toContain("runtime_role_unsafe");
+});
+
+it("per-role logins: auth/system URLs only with the role split, never silently ignored", () => {
+  const base = { DATABASE_URL: "postgresql://app@db/rout" };
+  expect(connectionStringForRole("rout_app", base)).toBe(base.DATABASE_URL);
+  expect(connectionStringForRole("rout_auth", base)).toBe(base.DATABASE_URL);
+  const split = { ...base, ROUT_DB_ROLE_SPLIT: "1", DATABASE_AUTH_URL: "postgresql://auth@db/rout", DATABASE_SYSTEM_URL: "postgresql://sys@db/rout" };
+  expect(connectionStringForRole("rout_auth", split)).toBe(split.DATABASE_AUTH_URL);
+  expect(connectionStringForRole("rout_system", split)).toBe(split.DATABASE_SYSTEM_URL);
+  expect(connectionStringForRole("rout_app", split)).toBe(base.DATABASE_URL);
+  expect(() => connectionStringForRole("rout_auth", { ...base, DATABASE_AUTH_URL: split.DATABASE_AUTH_URL }))
+    .toThrow("database_role_url_without_split");
+  expect(() => connectionStringForRole("rout_app", {})).toThrow("DATABASE_URL ontbreekt");
 });
