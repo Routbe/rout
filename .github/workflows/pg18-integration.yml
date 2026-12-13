@@ -58,9 +58,13 @@ jobs:
           chmod 600 server.key client.key ca.key
           cat > pg_hba.conf <<'HBA'
           local all all trust
-          hostssl all all 127.0.0.1/32 scram-sha-256 clientcert=verify-ca
-          hostssl all all ::1/128 scram-sha-256 clientcert=verify-ca
+          # Runner reaches the container via the docker bridge, so the
+          # source is the bridge gateway, not 127.0.0.1. mTLS + scram
+          # still gate every host connection; plaintext is rejected.
+          hostssl all all 0.0.0.0/0 scram-sha-256 clientcert=verify-ca
+          hostssl all all ::/0 scram-sha-256 clientcert=verify-ca
           host all all 0.0.0.0/0 reject
+          host all all ::/0 reject
           HBA
           # The container runs postgres as uid 70; the key must be readable
           # by it and by nobody else on this throwaway runner.
