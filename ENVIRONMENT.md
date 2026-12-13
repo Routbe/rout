@@ -211,8 +211,8 @@ Register the webhook once with `TELEGRAM_BOT_TOKEN=... bun scripts/telegram-set-
 
 ## Deployment mode (admin split)
 
-- `VITE_APP_MODE` — `public` on rout.be (all /admin pages, /api/admin and admin server functions return 404/403), `admin` on rout.dlp.li (only portal + sign-in, no social login, noindex). Unset = everything served (preview).
-- `APP_MODE` — Optional server-side override of the same value.
+- `VITE_APP_MODE` — Required build-time pin on Vercel (`bun run build:vercel` refuses an unpinned build). `public` on rout.be: admin routes are excluded from the build and /admin + /api/admin are a hard 404 at the server edge. `admin` on rout.dlp.li: only that exact host is answered (every other host, `*.vercel.app` included, is a hard 421), only portal + sign-in routes are built, cron endpoints are excluded and hard-404, no social login, and every response carries `X-Robots-Tag: noindex, nofollow, noarchive`. Unset = everything served (local dev only). See docs/security/ADMIN-ISOLATION.md.
+- `APP_MODE` — Optional server-side copy of the same value; when set it must match `VITE_APP_MODE` or the Vercel build fails.
 
 ## VITE_PUBLIC_SITE_URL
 Public site base URL (e.g. https://rout.be) used for stamp claim links created on the admin portal. Optional; defaults to https://rout.be in admin mode.

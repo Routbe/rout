@@ -49,6 +49,32 @@ export function nitroTarget(env: Record<string, string | undefined>) {
   // Functions run in Frankfurt (fra1), next to Neon (eu-central-1): every app query is one
   // transaction of about six round trips, so Vercel's default iad1 made one Studio load ~70
   // transatlantic round trips and ran into the browser's 8 s timeout.
+  // Admin build on Vercel: static assets bypass the app handler, so the
+  // host allowlist and the noindex stamp must also live in the Build
+  // Output routes. A request whose host is not rout.dlp.li (every
+  // *.vercel.app deployment host included) terminates with 421 before
+  // the filesystem; the allowed host gets X-Robots-Tag on every response.
+  const adminRoutes =
+    env["VITE_APP_MODE"] === "admin" || env["APP_MODE"] === "admin"
+      ? [
+          {
+            src: "^/.*$",
+            missing: [{ type: "host", value: "rout.dlp.li" }],
+            status: 421,
+            headers: {
+              "x-robots-tag": "noindex, nofollow, noarchive",
+              "cache-control": "no-store",
+              "x-content-type-options": "nosniff",
+              "referrer-policy": "no-referrer",
+            },
+          } as never,
+          {
+            src: "^/.*$",
+            headers: { "x-robots-tag": "noindex, nofollow, noarchive" },
+            continue: true,
+          },
+        ]
+      : [];
   const assetHeaders = (corp: string) => ({
     "x-content-type-options": "nosniff",
     "cross-origin-resource-policy": corp,
@@ -64,6 +90,7 @@ export function nitroTarget(env: Record<string, string | undefined>) {
         // Static assets bypass the app handler, so their hardening headers
         // live here in the Build Output config (never in vercel.json).
         routes: [
+          ...adminRoutes,
           { src: "^/assets/.*$", headers: assetHeaders("same-origin"), continue: true },
           // First-party workers carry their own origin-isolated policy:
           // wasm-unsafe-eval exists only inside the worker (the crypto

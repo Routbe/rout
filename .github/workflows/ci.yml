@@ -66,3 +66,36 @@ jobs:
           bun-version: 1.3.3
       - run: bun install --frozen-lockfile
       - run: bun run build
+
+  app-mode-builds:
+    name: App-mode builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile
+      # Build-time isolation proof: the generated route tree of a public
+      # build contains zero admin routes; an admin build contains zero
+      # cron routes and no public pages. See docs/security/ADMIN-ISOLATION.md.
+      - name: Public build has zero admin routes
+        run: |
+          set -euo pipefail
+          VITE_APP_MODE=public bun run build
+          if grep -E "routes/_authenticated/admin|routes/api_\.admin" src/routeTree.gen.ts; then
+            echo "admin route leaked into the public build" >&2; exit 1
+          fi
+          grep -q "routes/api_.public.cron.cleanup-assets" src/routeTree.gen.ts
+      - name: Admin build has zero cron routes and no public pages
+        run: |
+          set -euo pipefail
+          VITE_APP_MODE=admin bun run build
+          if grep -E "public\.cron|routes/index'|routes/login'|routes/tour'" src/routeTree.gen.ts; then
+            echo "cron or public route leaked into the admin build" >&2; exit 1
+          fi
+          grep -q "routes/_authenticated/admin.index" src/routeTree.gen.ts
+          grep -q "routes/api_.v1.pow.challenge" src/routeTree.gen.ts

@@ -5,6 +5,7 @@
 import { securityHeaders, isSecureDocumentPath, HSTS_VALUE } from "@/lib/security-headers";
 import { requestNonce } from "@/lib/csp-nonce";
 import { strippedSearch } from "./tracking-params";
+import { ADMIN_ROBOTS_TAG, type AppMode } from "@/lib/app-mode";
 
 export { isTrackingParam } from "./tracking-params";
 
@@ -17,8 +18,10 @@ export const NOINDEX_VALUE = "noindex, nofollow";
 const underPrefix = (path: string, prefix: string) =>
   path === prefix || path.startsWith(`${prefix}/`);
 
-/** X-Robots-Tag for a response, or null when the page decides itself. */
-export function robotsTagFor(pathname: string, status: number): string | null {
+/** X-Robots-Tag for a response, or null when the page decides itself.
+ * An admin build is never indexable: every status, every path. */
+export function robotsTagFor(pathname: string, status: number, mode: AppMode = "all"): string | null {
+  if (mode === "admin") return ADMIN_ROBOTS_TAG;
   if (status === 404 || status === 410) return NOINDEX_VALUE;
   return NOINDEX_PREFIXES.some((p) => underPrefix(pathname, p)) ? NOINDEX_VALUE : null;
 }
@@ -123,7 +126,7 @@ export function hstsValue(_preload = true): string {
 export function withEdgeHeaders(
   request: Request,
   response: Response,
-  options: { preload?: boolean; nonce?: string } = {},
+  options: { preload?: boolean; nonce?: string; mode?: AppMode } = {},
 ): Response {
   let url: URL;
   try {
@@ -132,8 +135,11 @@ export function withEdgeHeaders(
     return response;
   }
   const headers = new Headers(response.headers);
-  const robots = robotsTagFor(url.pathname, response.status);
-  if (robots && !headers.has("x-robots-tag")) headers.set("X-Robots-Tag", robots);
+  const robots = robotsTagFor(url.pathname, response.status, options.mode);
+  // Admin mode overrides any route-level tag: no response of an admin
+  // build may ever invite indexing, redirects and errors included.
+  if (robots && (options.mode === "admin" || !headers.has("x-robots-tag")))
+    headers.set("X-Robots-Tag", robots);
   if (!isSecureDocumentPath(url.pathname)) {
     const host = requestHost(request, url);
     const https = requestProto(request, url) === "https";

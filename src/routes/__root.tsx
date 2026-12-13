@@ -138,7 +138,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: ({ match }) => ({
     meta: [
       { httpEquiv: "content-language", content: match.context.locale },
-      ...(isAdminMode() ? [{ name: "robots", content: "noindex, nofollow" }] : []),
+      ...(isAdminMode() ? [{ name: "robots", content: "noindex, nofollow, noarchive" }] : []),
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover" },
       { title: BRAND },
