@@ -247,6 +247,7 @@ import { Route as SupportPartnersRouteImport } from './routes/support.partners'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as VCardIdRouteImport } from './routes/v.$cardId'
 import { Route as WSlugRouteImport } from './routes/w.$slug'
+import { Route as WorkersRoutPowDotjsRouteImport } from './routes/workers.rout-pow[.]js'
 import { Route as WorkspaceTransferTokenRouteImport } from './routes/workspace-transfer.$token'
 import { Route as DotwellKnownOauthAuthorizationServerOid4vciRouteImport } from './routes/[.]well-known.oauth-authorization-server.oid4vci'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
@@ -1704,6 +1705,11 @@ const VCardIdRoute = VCardIdRouteImport.update({
 const WSlugRoute = WSlugRouteImport.update({
   id: '/w/$slug',
   path: '/w/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkersRoutPowDotjsRoute = WorkersRoutPowDotjsRouteImport.update({
+  id: '/workers/rout-pow.js',
+  path: '/workers/rout-pow.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkspaceTransferTokenRoute = WorkspaceTransferTokenRouteImport.update({
@@ -3334,6 +3340,7 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about/': typeof AboutIndexRoute
   '/auth/': typeof AuthIndexRoute
@@ -3812,6 +3819,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about': typeof AboutIndexRoute
   '/auth': typeof AuthIndexRoute
@@ -4305,6 +4313,7 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about/': typeof AboutIndexRoute
   '/auth/': typeof AuthIndexRoute
@@ -4800,6 +4809,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about/'
     | '/auth/'
@@ -5278,6 +5288,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about'
     | '/auth'
@@ -5770,6 +5781,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about/'
     | '/auth/'
@@ -6172,6 +6184,7 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   VCardIdRoute: typeof VCardIdRoute
   WSlugRoute: typeof WSlugRoute
+  WorkersRoutPowDotjsRoute: typeof WorkersRoutPowDotjsRoute
   WorkspaceTransferTokenRoute: typeof WorkspaceTransferTokenRoute
   DiscoverIndexRoute: typeof DiscoverIndexRoute
   ApiAccessVerifyRoute: typeof ApiAccessVerifyRoute
@@ -7991,6 +8004,13 @@ declare module '@tanstack/react-router' {
       path: '/w/$slug'
       fullPath: '/w/$slug'
       preLoaderRoute: typeof WSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workers/rout-pow.js': {
+      id: '/workers/rout-pow.js'
+      path: '/workers/rout-pow.js'
+      fullPath: '/workers/rout-pow.js'
+      preLoaderRoute: typeof WorkersRoutPowDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workspace-transfer/$token': {
@@ -10580,6 +10600,7 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   VCardIdRoute: VCardIdRoute,
   WSlugRoute: WSlugRoute,
+  WorkersRoutPowDotjsRoute: WorkersRoutPowDotjsRoute,
   WorkspaceTransferTokenRoute: WorkspaceTransferTokenRoute,
   DiscoverIndexRoute: DiscoverIndexRoute,
   ApiAccessVerifyRoute: ApiAccessVerifyRoute,

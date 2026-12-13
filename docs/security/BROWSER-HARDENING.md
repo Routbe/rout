@@ -20,16 +20,48 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
   script-response; `/secure/*` heeft geen wasm.
 - **Trusted Types afgedwongen**: `require-trusted-types-for 'script'` met
   alleen strikt benoemde policies `rout-svg rout-style rout-code
-  rout-preview` — bewust géén `default` policy en nergens `createScript`,
-  want een catch-all holt Trusted Types uit tot schijnveiligheid. Eigen
-  sinks (QR/frame-SVG, chart-CSS, Shiki-HTML, knop-preview) gebruiken de
-  benoemde policies; BOOT-script en JSON-LD zijn script-tekst met nonce.
-  De enige dynamische script-sink was Zod: de object-schema-JIT en de
-  `allowsEval`-probe roepen `new Function(...)` aan. Die is bij de bron
-  verwijderd door Zod globaal op `jitless` te zetten vóór elke parse
-  (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`), bewezen
-  met echte headless Chromium op homepage, profiel, passkey-login, OAuth
-  authorize en rout.dlp.li: 0 Trusted Types-/CSP-fouten.
+  rout-preview rout-worker` — bewust géén `default` policy en nergens
+  `createScript`, want een catch-all holt Trusted Types uit tot
+  schijnveiligheid. Eigen sinks (QR/frame-SVG, chart-CSS, Shiki-HTML,
+  knop-preview) gebruiken de benoemde policies; BOOT-script en JSON-LD
+  zijn script-tekst met nonce. De dynamische script-sink van Zod is bij
+  de bron verwijderd door Zod globaal op `jitless` te zetten vóór elke
+  parse (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`).
+- **Worker-sink (root cause 2026-12-13)**: de `Worker`-constructor is een
+  TrustedScriptURL-sink. Zonder createScriptURL-policy gooide elke
+  `new Worker(new URL(...))` een TypeError zodra een worker lui startte —
+  pagina-loads bleven schoon, maar de e-mailflow op `/login` brak bij de
+  eerste focus (proof-of-work-worker) en opnieuw bij submit
+  (crypto-enclave-worker voor de identity-hash), live gemeten in headless
+  Chromium: challenge-POST 200, daarna `This document requires
+  'TrustedScriptURL' assignment` uit de Altcha- en enclave-chunks, UI
+  "Security check could not load. Try again." Geen externe host, geen
+  iframe, COEP niet de blokkade (crossOriginIsolated, alles same-origin
+  200), backend niet de oorzaak (challenge werd uitgegeven; verify werd
+  nooit bereikt). Fix zonder verzwakking: policy `rout-worker` met een
+  exact-match allowlist van eigen worker-paden op dezelfde origin
+  (`src/lib/trusted-types.ts`), toegepast op enclave-, QR-, physics- en
+  pdf.js-workers; `worker-src 'self'` zonder `blob:`.
+- **Proof-of-work worker**: de botcontrole is een eigen memory-hard
+  Rust/WASM-engine (`wasm/rout-pow`, SHA-384-gepind, reproduceerbaar in
+  CI) in een dedicated same-origin worker op het vaste pad
+  `/workers/rout-pow.js`, geserveerd door de app met COEP require-corp,
+  CORP same-origin en worker-CSP `default-src 'none'; script-src 'self'
+  'wasm-unsafe-eval'; connect-src 'none'` — wasm-unsafe-eval bestaat
+  alleen in die worker, nooit op een document. Gehashte worker-assets
+  krijgen dezelfde isolatie via de Nitro Build Output config. De
+  challenge is getekend en gebonden aan origin-host, actieklasse,
+  egress-netwerkbucket, adaptieve tier (identiteit-failures +
+  egress-velocity) en 300 s TTL; elke signature wordt exact één keer
+  verbrand in de database. Het ongebruikte `altcha`-npm-pakket is
+  verwijderd; er is geen derde-partij script/iframe/service op auth.
+  Privacy Pass (RFC 9576–9578) is bewust uitgesteld:
+  `docs/security/privacy-pass-adr.md`.
+- **Auth E2E-gate**: `scripts/auth-e2e-chromium.mjs` +
+  `.github/workflows/auth-e2e.yml` drijven e-mailflow, passkey-knop en
+  OAuth-authorize in echte headless Chromium en falen op elke CSP-/
+  Trusted-Types-consolefout; de magic-link-submit wordt in de browser
+  onderschept (geen mail, geen database nodig).
 - **Framing**: `frame-ancestors 'none'` + `X-Frame-Options: DENY` op
   `/auth`, `/login`, `/settings`, `/studio`, `/admin`, `/console`,
   `/secure`. Publieke profiel-/tippagina's houden `'self'` + `SAMEORIGIN`:

@@ -130,7 +130,7 @@ export async function handleAuthRequest({ request }: { request: Request }) {
       const limit = await hitRateLimit("auth", `${clientIp(request)}:${relativePath}`, RATE_RULES.authAttempt, { failClosed: true });
       if (!limit.ok) return tooManyRequests(limit.retryAfter);
       const { verifyAltcha } = await import("@/lib/altcha.server");
-      const altcha = await verifyAltcha(request.headers.get("x-altcha"));
+      const altcha = await verifyAltcha(request.headers.get("x-altcha"), { request, action: "auth" });
       if (!altcha.ok) return json({ code: "altcha_invalid", message: "Botcontrole mislukt. Probeer het opnieuw." }, 400);
     }
     const provider = (await providerFromBody(request, relativePath)) ?? providerFromPath(relativePath);

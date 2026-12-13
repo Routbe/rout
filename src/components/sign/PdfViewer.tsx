@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { trustedWorkerUrl } from "@/lib/trusted-types";
 
 /**
  * Read-only PDF viewer for ROUT Sign: pages are drawn to canvases only (no text, link or form
@@ -19,7 +20,14 @@ export function PdfViewer({ pdf, onPages, onReachedEnd }: { pdf: Uint8Array; onP
       try {
         const pdfjs = await import("pdfjs-dist");
         const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        // workerPort with our own Worker: pdf.js assigning workerSrc would
+        // construct the Worker from a plain string inside the library,
+        // which the TrustedScriptURL sink refuses. The URL still passes
+        // the exact-match rout-worker allowlist.
+        pdfjs.GlobalWorkerOptions.workerPort = new Worker(
+          trustedWorkerUrl(new URL(worker.default, window.location.href)),
+          { type: "module" },
+        );
         const task = pdfjs.getDocument({ data: pdf.slice(), isEvalSupported: false, enableXfa: false, disableAutoFetch: true });
         const doc = await task.promise;
         destroy = () => void doc.destroy();
