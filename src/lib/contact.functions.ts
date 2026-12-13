@@ -99,14 +99,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     ).rpc;
 
     if (senderHash) {
-      const { data: recent, error: rateError } = await rpc.call(
+      const { withDbContext } = await import("@/lib/neon");
+      const { data: recent, error: rateError } = await withDbContext({ userId: null, workspaceId: null }, () => rpc.call(
         dbAdmin,
         "contact_submissions_recent_count",
         {
           _sender_hash: senderHash,
           _window_minutes: 10,
         },
-      );
+      )); // system counter, db/0323
       if (rateError) {
         console.error("[contact] rate-limit lookup failed");
       } else if ((recent ?? 0) >= 5) {

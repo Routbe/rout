@@ -152,3 +152,162 @@ bucket-formaat, venster ≤1 dag), met `signin_guard_status`,
 `rout_rate_limit_peek` en `rout_contact_submission_create` als directe
 buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
 `rout_app`-revoke blijft de rol-splitsing-contractstap.
+
+## 0323 — S1 read-only: systeem/geheim/ops
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.contact_submissions_recent_count` | guard-sys | teller per sender-hash; alleen contact-flow/systeem |
+| `public.email_freeze_owner` | guard-sys | token-hash + systeem; user-id lekt niet meer aan sessies |
+| `public.rout_admin_email_eligible` | guard-sys | admin-e-mail-orakel gesloten |
+| `public.rout_admin_permissions_of` | guard-self | zelf/admin/systeem; andermans permissies gesloten |
+| `public.rout_admin_trust_mandate_set` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_admin_trust_objection_decide` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_admin_trust_objections` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_alias_jobs_pending` | guard-sys | job-payloads/user-ids alleen cron/systeem |
+| `public.rout_alias_queue_summary` | guard-sys | ops-tellers alleen systeem/admin |
+| `public.rout_altcha_store_ready` | guard-sys | health-probe alleen systeem/admin |
+| `public.rout_any_admin` | guard-sys | bootstrap-check alleen systeem/admin |
+| `public.rout_audit_head` | guard-sys | audit-hash/count alleen systeem/admin (anchoring server-side) |
+| `public.rout_audit_write_system` | guard-sys | schrijvende systeem-audit; actie-allowlist blijft |
+| `public.rout_didit_usage_count` | guard-sys | provider-verbruik alleen systeem/admin |
+| `public.rout_due_sunset_accounts` | guard-sys | user-ids + neon_auth_id alleen cron/systeem |
+| `public.rout_entitlement_overrides` | guard-sys | overrides van willekeurige scope gesloten; engine context-loos |
+| `public.rout_enforce_alias_rename_cooldown` | trigger | trigger-functie, geen RPC-entry |
+| `public.rout_mastodon_app_get` | guard-sys | client_secret alleen systeem/admin |
+| `public.rout_oauth_client_get` | guard-sys | volledige client-rij (minus secrets) alleen systeem/admin; consent-flow context-loos |
+| `public.rout_oauth_client_secret_hash` | guard-sys | secret-hash alleen systeem/admin |
+| `public.rout_oauth_client_verified` | public | alleen verified-boolean van publieke client |
+| `public.rout_oauth_consent_active` | guard-self | zelf/admin/systeem; consent-status van ander gesloten |
+| `public.rout_oauth_signing_keys_list` | guard-sys | private/sealed JWK alleen systeem/admin |
+| `public.rout_profile_field_keys` | guard-sys | wrapped field-keys alleen systeem/admin |
+| `public.rout_profile_notify_address` | guard-sys | forwarding/e-mail alleen systeem/admin |
+| `public.rout_reviewer_admin_id` | guard-sys | admin-user-id alleen systeem/admin |
+| `public.rout_subscriber_platform_counts` | guard-sys | platform-tellers alleen systeem/admin |
+| `public.rout_telegram_contact_get` | guard-sys | versleuteld telefoonnummer alleen bot/systeem |
+| `public.rout_trust_domain_sweep` | guard-sys | domein-nonces alleen cron/systeem |
+| `public.rout_weather_cache_read` | guard-sys | cache alleen systeem/admin; caller context-loos |
+| `public.rout_webhook_delivery_due` | guard-sys | payloads/urls/secret-ciphertext alleen delivery-cron |
+
+## 0324 — S1 read-only: auth/vault/kaart/anon
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `vault_enclave.anon_booking_check` | already-caller | anon_caller + nullifier-binding in body |
+| `vault_enclave.anon_caller` | already-caller | helper: caller_user_id moet bestaande user zijn |
+| `vault_enclave.anon_capacity_open` | already-caller | anon_caller + proof/commitment in body |
+| `vault_enclave.anon_host_anchor_public` | public | publieke anchor-key per handle |
+| `vault_enclave.anon_host_chain` | public | alleen publieke keys/signatures van de keten |
+| `vault_enclave.anon_host_key_init` | already-caller | anon_caller + step-up proof in body |
+| `vault_enclave.anon_host_key_retire` | already-caller | anon_caller + eigen key in body |
+| `vault_enclave.anon_ledger_append` | revoke-app | interne helper (alleen andere definers); rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_merge_host` | revoke-app | interne helper via rout_anon_booking_merge; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_pseudonym_invalidate` | already-caller | anon_caller-binding in body |
+| `vault_enclave.anon_purge_host` | revoke-app | interne helper via rout_anon_booking_purge; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_retire_chain` | revoke-app | interne helper; rout_app-EXECUTE ingetrokken |
+| `vault_enclave.anon_stepup` | revoke-app | interne helper; proof-consumptie alleen via gebonden definers |
+| `public.is_handle_available` | public | beschikbaarheids-boolean, publiek by design |
+| `vault_enclave.list_sdm_batches` | already-caller | caller + admin-member, denied-audit in body |
+| `vault_enclave.list_sdm_stations` | already-caller | caller + admin-member, denied-audit in body |
+| `vault_enclave.member_card_factor` | already-caller | caller-gebonden eigen kaartfactor |
+| `vault_enclave.my_passkey_attestations` | already-caller | caller-gebonden eigen attestaties |
+| `vault_enclave.pake_login_denied` | guard-sys | schrijvende audit alleen systeem/admin |
+| `vault_enclave.pake_registered` | guard-sys | registratie-boolean per auth-user alleen systeem/admin |
+| `vault_enclave.pake_registration_for_login` | guard-sys | OPAQUE-record alleen systeem/admin |
+| `vault_enclave.pake_setup_active` | guard-sys | setup-envelope alleen systeem/admin |
+| `vault_enclave.pending_card_step_up` | already-caller | caller-gebonden eigen step-up |
+| `vault_enclave.recovery_v4_material` | already-caller | caller-gebonden eigen sealed materiaal |
+| `vault_enclave.recovery_v4_status` | already-caller | caller-gebonden eigen status |
+| `public.rout_anon_booking_merge` | already-caller | caller moet secondary zijn |
+| `public.rout_anon_booking_purge` | already-token | rout_purge_due-binding in body |
+| `public.rout_card_design` | guard-sys | kaartdesign per serial alleen systeem/admin; caller context-loos |
+| `public.rout_card_frozen` | guard-sys | freeze-status per serial alleen systeem/admin |
+| `public.rout_card_generation` | guard-self | zelf/admin/systeem; generatie van ander gesloten |
+| `public.rout_card_status_by_hardware` | guard-sys | kaartstatus per hardware-id alleen systeem/admin |
+| `public.rout_card_status_by_serial` | guard-sys | kaartstatus per serial alleen systeem/admin |
+| `public.rout_handle_available` | public | beschikbaarheid; eigen handle via current user toegestaan |
+| `public.rout_handles_taken` | public | beschikbaarheids-set, publiek by design |
+| `public.rout_identity_labels_get` | already-caller | rout_identity_account_visible per account |
+| `public.rout_kyc_attest` | already-caller | 6-arg wrapper delegeert naar caller-gebonden 7-arg |
+| `public.rout_onboarding_draft_get` | guard-onboarding | token-key gebonden; e-mail-key alleen eigen e-mail/systeem/admin (als put/drop 0318) |
+| `public.rout_profile_qa_level` | public | publiek QA-niveau per handle (veiligheidssignaal) |
+| `public.rout_public_owner_is_minor` | guard-sys | leeftijdsafgeleide boolean alleen systeem/admin; safety-callers context-loos |
+| `public.rout_purge_due` | already-token | purge-context + vervaldatum-helper |
+| `public.rout_user_is_minor` | guard-sys | minderjarig-boolean alleen systeem/admin; safety-callers context-loos |
+| `vault_enclave.sdm_tap_fleet_keys` | guard-sys | fleet-key envelopes + owner-ids alleen systeem/admin |
+| `vault_enclave.server_key_active` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
+| `vault_enclave.server_key_get` | guard-sys | wrapped seed alleen systeem/admin; vault-port context-loos |
+
+## 0325 — S1 read-only: geld/booking/commerce
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.rout_booking_create` | already-delegate | 7-arg wrapper delegeert naar gebonden 9-arg |
+| `public.rout_booking_due_calendars` | guard-sys | kalender/user-ids alleen sync-cron |
+| `public.rout_booking_event_host_keys` | public | publieke host-keys alleen bij publiek event-type |
+| `public.rout_booking_host_free_held` | public | publieke beschikbaarheids-boolean |
+| `public.rout_booking_ledger_entries` | already-caller | rout_booking_ledger_caller in body |
+| `public.rout_booking_profile_host_key` | public | publieke host-key alleen bij zichtbaar booking-blok |
+| `public.rout_booking_public_constraints` | public | publieke booking-constraints |
+| `public.rout_booking_public_days` | public | publieke booking-dagen |
+| `public.rout_booking_public_event_type` | public | publiek event-type |
+| `public.rout_booking_public_sessions` | public | publieke sessies |
+| `public.rout_booking_public_type_for_handle` | public | publiek event-type per handle |
+| `public.rout_booking_stale_hosts` | guard-sys | stale host-ids alleen systeem/admin |
+| `public.rout_poll_tally` | public | publieke poll-telling |
+| `public.rout_pricing_get` | public | publieke pricing |
+| `public.rout_psp_public_providers` | public | publieke PSP-providers per user |
+| `public.rout_psp_tip_credential` | guard-sys | tip-credential ciphertext alleen systeem/admin |
+| `public.rout_public_didit_member_count` | public | publieke geaggregeerde teller |
+| `public.rout_public_treasury_ledger` | public | publieke treasury-transparantie |
+| `public.rout_public_treasury_siblings` | public | publieke treasury-transparantie |
+| `public.rout_public_treasury_summary` | public | publieke treasury-transparantie |
+| `public.rout_public_ws_support` | public | IBAN alleen als support publiek aanstaat + KYC-naamcheck (bewust publiek) |
+| `public.rout_referral_counts` | guard-self | zelf/admin/systeem; counts van ander gesloten |
+| `public.rout_support_pending` | guard-sys | pending donatie per OGM/ref alleen systeem/admin |
+| `public.rout_vp_find` | guard-sys | verificatiebetaling alleen systeem/admin |
+| `public.rout_vp_get` | guard-sys | verificatiebetaling alleen systeem/admin |
+| `public.rout_vp_paid_sequence` | guard-sys | betaalsequentie alleen systeem/admin |
+| `public.rout_vp_request_for_wallet` | guard-sys | wallet-request alleen systeem/admin |
+| `public.rout_vp_sepa_candidates` | guard-sys | SEPA-kandidaten alleen systeem/admin |
+| `public.rout_workspace_owner_pro_for_life` | guard-sys | entitlement-boolean alleen systeem/admin; caller context-loos |
+| `public.rout_ws_psp_tip_credential` | guard-sys | tip-credential ciphertext alleen systeem/admin |
+| `public.rout_ws_support_norm` | already-caller | immutable normalisatie-helper zonder rout_app-EXECUTE (alleen intern) |
+| `public.workspace_may_drop_suffix` | already-caller | alleen trigger-helpers (enforce_workspace_*) roepen aan in member-context; guard zou slug-flow breken, boolean is laag-sensitief |
+
+## 0326 — S1 read-only: publiek profiel/workspace/social
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.enforce_short_link_limits` | trigger | trigger-functie, geen RPC-entry |
+| `public.get_public_profile` | fix-public | prive/banned/suspended profiel geeft geen rij meer (zelf/admin uitgezonderd); e-mail alleen als show_email_publicly |
+| `public.public_app_credentials` | public | alleen publieke credentials + publicProfile/banned/suspended-checks in body |
+| `public.read_public_events` | public | publieke events |
+| `public.read_public_fediverse` | public | publieke fediverse-data |
+| `public.read_public_feedback` | public | publieke feedback |
+| `public.resolve_short_link` | fix-public | target_url alleen bij status ok; disabled/expired lekt geen doel meer |
+| `public.rout_migrated_workspace_for_handle` | public | publieke migratie-redirect per handle |
+| `public.rout_presence_public` | public | publieke presence |
+| `public.rout_protocol_head` | public | publieke protocol-transparantie |
+| `public.rout_protocol_read` | public | publieke protocol-transparantie |
+| `public.rout_protocol_revoked` | public | publieke protocol-transparantie |
+| `public.rout_public_avatar` | public | publieke avatar |
+| `public.rout_public_calendar` | public | publieke kalender per public-id |
+| `public.rout_public_identity_badges` | public | publieke badges |
+| `public.rout_public_identity_tiers` | public | publieke tiers alleen bij verified profiel |
+| `public.rout_public_partner_attestations` | public | publieke partner-attestaties |
+| `public.rout_public_social_links` | public | publieke social links |
+| `public.rout_public_status_active` | public | publieke status-boolean |
+| `public.rout_public_supporter_presentation` | public | publieke supporter-presentatie |
+| `public.rout_public_workspace` | public | publieke workspace |
+| `public.rout_public_workspace_relme` | public | publieke rel=me |
+| `public.rout_public_workspace_relme_verified` | public | publieke rel=me-verificatie |
+| `public.rout_public_workspace_trust` | public | publieke workspace-trust |
+| `public.rout_public_ws_ask_key` | public | publieke ask-key |
+| `public.rout_public_ws_faq` | public | publieke FAQ |
+| `public.rout_qa_public` | public | publieke QA |
+| `public.rout_workspace_atproto_did` | public | publieke DID per slug/domein |
+| `public.rout_workspace_slug_for_domain` | public | publieke slug-resolutie per domein |
+| `public.rout_workspace_slug_taken` | public | beschikbaarheids-boolean |
+| `public.rout_workspace_team` | already-caller | workspace owner/admin via rout_workspace_role; e-mails alleen voor hen |
+| `public.workspace_slug_for_root_alias` | public | publieke slug-resolutie per alias |

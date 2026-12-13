@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { hasSchemaFeature } from "@/lib/schema-features.server";
 
 /**
@@ -10,8 +10,8 @@ import { hasSchemaFeature } from "@/lib/schema-features.server";
 export async function isPublicOwnerMinor(userId: string): Promise<boolean> {
   try {
     const rows = (await hasSchemaFeature("0292"))
-      ? ((await sql`select public.rout_public_owner_is_minor(${userId}::uuid) as m`) as { m: unknown }[])
-      : ((await sql`select public.rout_user_is_minor(${userId}::uuid) as m`) as { m: unknown }[]);
+      ? ((await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_public_owner_is_minor(${userId}::uuid) as m`)) as { m: unknown }[])
+      : ((await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_user_is_minor(${userId}::uuid) as m`)) as { m: unknown }[]); // db/0324
     return rows[0]?.m === true;
   } catch (error) {
     console.warn("[public-minor:failed-closed]", error);
