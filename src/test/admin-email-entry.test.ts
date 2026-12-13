@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ admin: false, unavailable: false }));
-vi.mock("@/lib/neon", () => ({ sql: vi.fn(async () => {
+vi.mock("@/lib/neon", () => ({ withDbContext: (_ctx: unknown, fn: () => unknown) => fn(), sql: vi.fn(async () => {
   if (state.unavailable) throw new Error("database unavailable");
   return [{ ok: state.admin }];
 }), hasDatabase: () => true }));

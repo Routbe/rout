@@ -68,6 +68,35 @@ export function dbRoleSplitEnabled(): boolean {
   return process.env["ROUT_DB_ROLE_SPLIT"] === "1";
 }
 
+/**
+ * Connection string for one capability role. PostgreSQL checks SET ROLE
+ * against session_user membership, so a single login that is a member of
+ * rout_app + rout_auth + rout_system can step sideways from any batch —
+ * injected SQL included. The self-host end state therefore uses one login
+ * per role (member of exactly that role, INHERIT FALSE): DATABASE_URL for
+ * rout_app, DATABASE_AUTH_URL for rout_auth, DATABASE_SYSTEM_URL for
+ * rout_system. Unset names keep today's single-login behaviour (Neon),
+ * where the sideways step stays possible and is documented as residual
+ * risk in docs/SELFHOST-PG18-CUTOVER.md. A per-role URL without the role
+ * split is refused: silently ignoring it would run auth/system batches as
+ * rout_app while the operator believes they are separated.
+ */
+export function connectionStringForRole(
+  role: DbRole,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const perRole =
+    role === "rout_auth" ? env["DATABASE_AUTH_URL"]?.trim()
+    : role === "rout_system" ? env["DATABASE_SYSTEM_URL"]?.trim()
+    : undefined;
+  if (perRole && env["ROUT_DB_ROLE_SPLIT"] !== "1") {
+    throw new Error("database_role_url_without_split: DATABASE_AUTH_URL/DATABASE_SYSTEM_URL vereisen ROUT_DB_ROLE_SPLIT=1");
+  }
+  const url = perRole || env["DATABASE_URL"]?.trim();
+  if (!url) throw new Error("DATABASE_URL ontbreekt: geen runtime databaseverbinding ingesteld.");
+  return url;
+}
+
 /** Transaction-scoped switch to a least-privilege role (no-op when already there). */
 export const RUNTIME_ROLE_SWITCH = "set local role rout_app";
 export const roleSwitch = (role: DbRole): string => `set local role ${role}`;
@@ -90,7 +119,7 @@ export const RUNTIME_ROLE_GUARD = roleGuard("rout_app");
 
 /** Dates and timestamps stay strings, as the app has always received them. */
 const TEXT_TYPES = [1082, 1083, 1114, 1184, 1266];
-let pool: { key: string; client: postgres.Sql } | null = null;
+const pools = new Map<string, postgres.Sql>();
 export const jsonText = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
 function client(connectionString: string): postgres.Sql {
   // Resolve TLS first, even on a pool hit: an invalid or partial
@@ -100,8 +129,8 @@ function client(connectionString: string): postgres.Sql {
   // with no downgrade path. See src/lib/db-tls.ts.
   const ssl = databaseTlsOptions(process.env, connectionString);
   const key = `${connectionString}\0${JSON.stringify(ssl)}`;
-  if (pool?.key === key) return pool.client;
-  void pool?.client.end({ timeout: 5 });
+  const cached = pools.get(key);
+  if (cached) return cached;
   const types: Record<string, unknown> = Object.fromEntries(TEXT_TYPES.map((oid) => [`t${oid}`, {
     to: oid, from: [oid], serialize: (v: unknown) => String(v), parse: (v: string) => v,
   }]));
@@ -118,7 +147,7 @@ function client(connectionString: string): postgres.Sql {
     onnotice: () => {},
     types: types as never,
   });
-  pool = { key, client: created };
+  pools.set(key, created);
   return created;
 }
 
@@ -205,8 +234,7 @@ export async function runBatch(
     { query: roleGuard(role), params: [] },
   ];
   const queries = [...prefix, ...input].map(s => ({ query: s.query, params: normaliseParams(s.params) }));
-  const connectionString = process.env["DATABASE_URL"]?.trim();
-  if (!connectionString) throw new Error("DATABASE_URL ontbreekt: geen runtime databaseverbinding ingesteld.");
+  const connectionString = connectionStringForRole(role);
   // Client creation stays outside the catch below so a database_tls_*
   // configuration error surfaces as itself instead of a generic temporary
   // failure that callers might retry against a weaker policy.

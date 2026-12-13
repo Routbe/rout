@@ -7,6 +7,7 @@ export type AgentErrorCode =
   | "invalid_token"
   | "challenge_required"
   | "insufficient_scope"
+  | "agent_disabled"
   | "invalid_request"
   | "not_found"
   | "rate_limited"
