@@ -28,6 +28,10 @@ export type PushedParams = {
   acrValues: string | null;
   loginHint: string | null;
   resource: string | null;
+  /** True only when the parameters arrived as a verified signed JAR
+   *  object inside this push (FAPI carrier); sealed with the payload,
+   *  so the browser cannot upgrade an unsigned push by claiming it. */
+  signedRequestObject?: boolean;
 };
 
 export type ParPayload = PushedParams & { jti: string; exp: number };
@@ -57,7 +61,7 @@ export function validatePushedParams(form: URLSearchParams): ParValidation {
       return { ok: false, error: "invalid_request", description: `${k} is te lang.` };
   }
   if (get("request_uri") || get("request"))
-    return { ok: false, error: "invalid_request", description: "request/request_uri mag niet in een PAR-request." };
+    return { ok: false, error: "invalid_request", description: "request/request_uri mag niet in een ongetekende PAR-request." };
   if (get("dpop_jkt"))
     return { ok: false, error: "invalid_request", description: "dpop_jkt code-binding wordt nog niet ondersteund." };
   const clientId = get("client_id");
@@ -87,6 +91,42 @@ export function validatePushedParams(form: URLSearchParams): ParValidation {
       resource: get("resource"),
     },
   };
+}
+
+export type SignedParValidation =
+  | { ok: true; clientId: string; requestObject: string }
+  | { ok: false; error: string; description: string };
+
+/**
+ * FAPI carrier shape: a PAR push whose only authorization parameter is
+ * the signed JAR object. Any plain parameter next to `request` is
+ * refused rather than merged, so there is never a question which
+ * source won. Client authentication fields are the only companions.
+ */
+export function validateSignedPushedForm(form: URLSearchParams): SignedParValidation {
+  const fail = (description: string): SignedParValidation => ({
+    ok: false,
+    error: "invalid_request",
+    description,
+  });
+  const requestObject = form.get("request");
+  if (!requestObject) return fail("request ontbreekt in een signed PAR-request.");
+  if (requestObject.length > 16384) return fail("request is te lang.");
+  const clientId = form.get("client_id");
+  if (!clientId || clientId.length > 500) return fail("client_id ontbreekt in een signed PAR-request.");
+  const allowed = new Set([
+    "client_id",
+    "request",
+    "client_assertion",
+    "client_assertion_type",
+    "client_secret",
+  ]);
+  for (const key of new Set(form.keys())) {
+    if (form.getAll(key).length !== 1) return fail(`Dubbele parameter in PAR-request: ${key}.`);
+    if (!allowed.has(key))
+      return fail(`Parameter ${key} mag niet naast een signed request object in een PAR-request.`);
+  }
+  return { ok: true, clientId, requestObject };
 }
 
 const LABEL = "rout-par-v1";
@@ -137,6 +177,7 @@ export async function openPushedParams(
     const o = JSON.parse(dec.decode(pt)) as ParPayload;
     if (o.clientId !== clientId || typeof o.exp !== "number" || o.exp <= nowSeconds) return null;
     if (typeof o.jti !== "string" || !o.jti || typeof o.redirectUri !== "string") return null;
+    if (o.signedRequestObject !== undefined && typeof o.signedRequestObject !== "boolean") return null;
     return o;
   } catch {
     return null;

@@ -27,6 +27,8 @@ export async function authorizationServerMetadata(): Promise<Response> {
       request_parameter_supported: true,
       request_uri_parameter_supported: false,
       request_object_signing_alg_values_supported: ["ES256", "EdDSA"],
+      // Global value: standard clients may omit it. A fapi2-profile
+      // client must sign (inside PAR); enforced per client, db/0328.
       require_signed_request_object: false,
       grant_types_supported: ["authorization_code", "refresh_token", "client_credentials", "urn:ietf:params:oauth:grant-type:device_code"],
       device_authorization_endpoint: `${iss}/api/public/oauth/device_authorization`,
@@ -35,10 +37,11 @@ export async function authorizationServerMetadata(): Promise<Response> {
       introspection_endpoint: `${iss}/api/public/oauth/introspect`,
       end_session_endpoint: ep.endSessionUrl,
       authorization_response_iss_parameter_supported: true,
-      // RFC 9126 PAR: offered to confidential clients; not yet required
-      // for every client (public CIMD/agent clients cannot push), so the
-      // honest global value stays false until a per-client FAPI profile
-      // enforces it.
+      // RFC 9126 PAR: offered to confidential clients; not required
+      // for every client (public CIMD/agent clients cannot push), so
+      // the honest global value stays false. Clients with the
+      // operator-assigned fapi2 profile (db/0328) must push a signed
+      // JAR object here and are refused on every other carrier.
       pushed_authorization_request_endpoint: `${iss}/api/public/oauth/par`,
       require_pushed_authorization_requests: false,
       prompt_values_supported: ["none", "login", "consent"],

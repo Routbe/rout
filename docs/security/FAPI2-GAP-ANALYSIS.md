@@ -1,6 +1,26 @@
 # FAPI 2.0 + OIDC Conformance Suite — gap-analyse
 
 Status: analyse + eerste kleine fix (RFC 9207 op fout-redirects), 2026-12-13.
+Update 2026-12-13 (per-client enforcement): G1-G5 zijn gesloten voor
+clients met het operator-toegewezen `fapi2`-profiel (db/0328,
+`src/lib/oauth/fapi-profile.ts`). Zo'n client bereikt consent alleen
+via een signed JAR-object in een client-geauthenticeerde PAR-push
+(plain, ongetekende PAR en JAR-via-browser worden geweigerd vóór
+consent/code), met PKCE S256, alleen `private_key_jwt` met
+assertion-`aud` exact de issuer, en alleen DPoP-gebonden tokens
+(geen Bearer, ook niet via refresh; device/client_credentials
+geweigerd). Het profiel is nooit self-service: console/CIMD/DCR
+kunnen het niet zetten of wissen en db/0328 blokkeert de app-rollen.
+Standaardclients blijven ongewijzigd; de globale discovery-waarden
+(`require_pushed_authorization_requests: false`,
+`require_signed_request_object: false`) blijven daarom eerlijk.
+Dit profiel is strenger dan FAPI 2.0 Security Profile `plain_fapi`
+(dat ongetekende PAR accepteert) en is geen volledige Message
+Signing (JARM via PAR en signed introspection ontbreken nog).
+Open blijven o.a. G6 (`dpop_jkt` code-binding), G7
+(`response_type` server-side) en G8 (refresh-grace). Formeel bewijs:
+`formal/fapi2/` (`no_plain_downgrade` + `client_auth` verified,
+`MUTANT_PLAIN_DOWNGRADE` falsifieert beide).
 Basis: `main` op `a9601c2` (#49 fase 2, #51 fase 3 gemerged; #62 PAT en
 #61–#67 nog open op het moment van schrijven — rebase nodig als die landen
 vóór deze PR). Geen merge, geen cloud/DNS/Neon-wijziging in deze PR.
