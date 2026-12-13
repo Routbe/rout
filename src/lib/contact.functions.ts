@@ -146,12 +146,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     );
 
     // Stored through a validating database function; the table is closed to the app role (db/0238).
-    let row: { id: string } | null = null;
+    let row: { id: string; finish_token: string } | null = null;
     let insertError: unknown = null;
     try {
-      const { sql } = await import("@/lib/neon");
-      const inserted = (await sql`
-        select public.rout_contact_submission_create(
+      const { sql, withDbContext } = await import("@/lib/neon");
+      // db/0321: system-or-admin definers, and finish needs the one-time
+      // token only this server call receives. Context-less so a signed-in
+      // visitor's session cannot be used to finish someone else's submission.
+      const inserted = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
+        select * from public.rout_contact_submission_create(
           ${data.name}, ${data.email}, ${data.subject}, ${data.message}, ${data.locale}, ${senderHash ?? null},
           ${data.category}, ${triage.category}, ${triage.priority},
           ${JSON.stringify({
@@ -163,9 +166,11 @@ export const submitContactMessage = createServerFn({ method: "POST" })
             partnershipType: data.partnershipType ?? null,
           })}::jsonb,
           ${data.attachment?.key ?? null}, ${data.attachment?.name ?? null},
-          ${data.attachment?.size ?? null}::bigint, ${data.attachment?.mime ?? null}) as id
-      `) as { id: string | null }[];
-      row = inserted[0]?.id ? { id: inserted[0].id } : null;
+          ${data.attachment?.size ?? null}::bigint, ${data.attachment?.mime ?? null})
+      `)) as { id: string | null; finish_token: string | null }[];
+      row = inserted[0]?.id && inserted[0]?.finish_token
+        ? { id: inserted[0].id, finish_token: inserted[0].finish_token }
+        : null;
     } catch (error) {
       insertError = error;
     }
@@ -232,9 +237,10 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     if (row?.id) {
       console.info(`[contact] finalising id=${row.id} status=${status}`);
       try {
-        const { sql } = await import("@/lib/neon");
-        await sql`select public.rout_contact_submission_finish(${row.id}::uuid, ${status},
-          ${failures.length > 0 ? failures.join(" | ").slice(0, 1000) : null})`;
+        const { sql, withDbContext } = await import("@/lib/neon");
+        await withDbContext({ userId: null, workspaceId: null }, () =>
+          sql`select public.rout_contact_submission_finish(${row.id}::uuid, ${row.finish_token}, ${status},
+          ${failures.length > 0 ? failures.join(" | ").slice(0, 1000) : null})`);
       } catch {
         console.error("[contact] status update failed");
       }

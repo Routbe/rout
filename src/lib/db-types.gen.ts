@@ -773,6 +773,7 @@ export interface PublicContactSubmissionsRow {
   "attachment_name": string | null;
   "attachment_size": string | null;
   "attachment_mime": string | null;
+  "finish_token_hash": string | null;
 }
 
 export interface PublicCreatorDonationsRow {

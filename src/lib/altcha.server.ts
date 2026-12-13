@@ -17,7 +17,7 @@ import { sql } from "@/lib/neon";
 export const ALTCHA_DEFAULT_MAX = 50_000;
 export const ALTCHA_HARD_MAX = 500_000;
 const TTL_SECONDS = 300;
-/** Same salt the browser uses for the sign-in throttle key (src/lib/signin-guard.ts). */
+/** Same salt as the server-side sign-in throttle key (src/lib/signin-guard.server.ts). */
 const THROTTLE_SALT = "rout:signin-guard:v1";
 const HARD_AFTER_FAILURES = 3;
 
