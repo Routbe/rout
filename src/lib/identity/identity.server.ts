@@ -28,7 +28,7 @@ export function providerConfigured(provider: IdentityProvider): boolean {
 
 export async function diditSuccessCount(): Promise<number> {
   // The database fixes the UTC month itself (db/0236).
-  const rows = (await sql`select public.rout_didit_usage_count() as success_count`) as { success_count: number }[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_didit_usage_count() as success_count`)) as { success_count: number }[]; // db/0323
   return Number(rows[0]?.success_count ?? 0);
 }
 

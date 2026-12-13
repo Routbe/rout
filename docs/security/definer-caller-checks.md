@@ -152,3 +152,39 @@ bucket-formaat, venster ≤1 dag), met `signin_guard_status`,
 `rout_rate_limit_peek` en `rout_contact_submission_create` als directe
 buren mee bewaakt. `rout_system` heeft EXECUTE op alle zes; de
 `rout_app`-revoke blijft de rol-splitsing-contractstap.
+
+## 0323 — S1 read-only: systeem/geheim/ops
+
+| Functie | Actie | Binding |
+|---|---|---|
+| `public.contact_submissions_recent_count` | guard-sys | teller per sender-hash; alleen contact-flow/systeem |
+| `public.email_freeze_owner` | guard-sys | token-hash + systeem; user-id lekt niet meer aan sessies |
+| `public.rout_admin_email_eligible` | guard-sys | admin-e-mail-orakel gesloten |
+| `public.rout_admin_permissions_of` | guard-self | zelf/admin/systeem; andermans permissies gesloten |
+| `public.rout_admin_trust_mandate_set` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_admin_trust_objection_decide` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_admin_trust_objections` | already-admin | rout_recovery_caller_admin in body |
+| `public.rout_alias_jobs_pending` | guard-sys | job-payloads/user-ids alleen cron/systeem |
+| `public.rout_alias_queue_summary` | guard-sys | ops-tellers alleen systeem/admin |
+| `public.rout_altcha_store_ready` | guard-sys | health-probe alleen systeem/admin |
+| `public.rout_any_admin` | guard-sys | bootstrap-check alleen systeem/admin |
+| `public.rout_audit_head` | guard-sys | audit-hash/count alleen systeem/admin (anchoring server-side) |
+| `public.rout_audit_write_system` | guard-sys | schrijvende systeem-audit; actie-allowlist blijft |
+| `public.rout_didit_usage_count` | guard-sys | provider-verbruik alleen systeem/admin |
+| `public.rout_due_sunset_accounts` | guard-sys | user-ids + neon_auth_id alleen cron/systeem |
+| `public.rout_entitlement_overrides` | guard-sys | overrides van willekeurige scope gesloten; engine context-loos |
+| `public.rout_enforce_alias_rename_cooldown` | trigger | trigger-functie, geen RPC-entry |
+| `public.rout_mastodon_app_get` | guard-sys | client_secret alleen systeem/admin |
+| `public.rout_oauth_client_get` | guard-sys | volledige client-rij (minus secrets) alleen systeem/admin; consent-flow context-loos |
+| `public.rout_oauth_client_secret_hash` | guard-sys | secret-hash alleen systeem/admin |
+| `public.rout_oauth_client_verified` | public | alleen verified-boolean van publieke client |
+| `public.rout_oauth_consent_active` | guard-self | zelf/admin/systeem; consent-status van ander gesloten |
+| `public.rout_oauth_signing_keys_list` | guard-sys | private/sealed JWK alleen systeem/admin |
+| `public.rout_profile_field_keys` | guard-sys | wrapped field-keys alleen systeem/admin |
+| `public.rout_profile_notify_address` | guard-sys | forwarding/e-mail alleen systeem/admin |
+| `public.rout_reviewer_admin_id` | guard-sys | admin-user-id alleen systeem/admin |
+| `public.rout_subscriber_platform_counts` | guard-sys | platform-tellers alleen systeem/admin |
+| `public.rout_telegram_contact_get` | guard-sys | versleuteld telefoonnummer alleen bot/systeem |
+| `public.rout_trust_domain_sweep` | guard-sys | domein-nonces alleen cron/systeem |
+| `public.rout_weather_cache_read` | guard-sys | cache alleen systeem/admin; caller context-loos |
+| `public.rout_webhook_delivery_due` | guard-sys | payloads/urls/secret-ciphertext alleen delivery-cron |
