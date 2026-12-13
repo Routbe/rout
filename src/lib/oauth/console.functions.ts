@@ -438,10 +438,13 @@ import { redirectWith, errorRedirect } from "./authorize-redirect";
 /**
  * RFC 9101: a signed request object replaces the browser parameters.
  * Verified fresh on every step (describe/decide/silent) against the
- * client's registered keys; replay inside the <=10-minute exp window is
- * bounded by the one-time authorization code + PKCE, as in RFC 9101.
+ * client's registered keys. Replay is closed persistently: at decision
+ * time (decide/silent, `consume`) the mandatory jti is claimed
+ * atomically in PostgreSQL (db/0327) — one object, one authorization
+ * response, across nodes and restarts. Display steps only peek; they
+ * issue nothing and must not burn the object. Same boundary as PAR.
  */
-async function applyRequestObject<T extends AuthorizeInput>(data: T): Promise<T | null> {
+async function applyRequestObject<T extends AuthorizeInput>(data: T, consume = false): Promise<T | null> {
   if (!data.requestObject) return data;
   const { getClientByClientId, issuer } = await import("./provider.server");
   const client = await getClientByClientId(data.clientId);
@@ -455,7 +458,15 @@ async function applyRequestObject<T extends AuthorizeInput>(data: T): Promise<T 
     nowSeconds: Math.floor(Date.now() / 1000),
   });
   if (!decision.ok) return null;
-  return { ...data, ...decision.params };
+  if (consume) {
+    const { claimRequestObjectJti } = await import("./jar.server");
+    const claimed = await claimRequestObjectJti({
+      clientId: data.clientId, jti: decision.params.jti, exp: decision.params.exp,
+    }).catch(() => false);
+    if (!claimed) return null;
+  }
+  const { jti: _jti, exp: _exp, ...params } = decision.params;
+  return { ...data, ...params };
 }
 
 /** Consent screen bootstrap for JAR: resolve the request object to display params. */
@@ -475,7 +486,7 @@ export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
       jwks: client.jwks, nowSeconds: Math.floor(Date.now() / 1000),
     });
     if (!decision.ok) return { ok: false as const, error: decision.error };
-    const { loginHint: _loginHint, ...params } = decision.params;
+    const { loginHint: _loginHint, jti: _jti, exp: _exp, ...params } = decision.params;
     return { ok: true as const, params };
   });
 
@@ -582,7 +593,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
-    const effective = await applyRequestObject(data);
+    const effective = await applyRequestObject(data, true);
     if (!effective) return { error: "Het signed request object is ongeldig of verlopen." };
     data = effective;
     const checked = await checkRequest(data);
@@ -684,7 +695,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
   .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
-    const data = await applyRequestObject(rawData);
+    const data = await applyRequestObject(rawData, true);
     if (!data) return { error: "Het signed request object is ongeldig of verlopen." };
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };

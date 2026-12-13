@@ -17,5 +17,12 @@ geregistreerde sleutels kunnen het; afdwingen = per FAPI-profiel).
   (`request_uri_parameter_supported: false`); PAR-URNs zijn geen
   JAR-by-reference. Message Signing (JAR op het PAR-endpoint) is de
   vervolgstap zodra PAR + JAR beide gemerged zijn.
-- Replay binnen het exp-venster wordt begrensd door eenmalige code +
-  PKCE; een jti-claim zoals bij client-assertions kan later strenger.
+- Replay: `jti` (8-128) en `iat` zijn verplicht, levensduur max.
+  10 minuten. Op het beslismoment (decide/silent) wordt de jti atomair
+  geclaimd in PostgreSQL (`oauth_jar_jti`, uniek (client_id, jti_hash),
+  `expires_at` = exp + skew, opportunistische cleanup; db/0327,
+  `jar.server.ts`) — persistent over nodes/herstarts, nooit in-memory.
+  Resolve/describe peeken alleen en verbranden het object niet.
+  Alg-allowlist is strikt asymmetrisch: alleen ES256 (EC P-256) en
+  EdDSA (OKP Ed25519), gecontroleerd vóór verificatie; `none`, HS256
+  en elke andere alg worden geweigerd, net als `crit`.

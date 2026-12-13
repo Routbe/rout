@@ -24,6 +24,10 @@ export type JarParams = {
   acrValues: string | null;
   loginHint: string | null;
   resource: string | null;
+  /** Replay claim identity (never sent to the browser). */
+  jti: string;
+  /** Request object expiry, epoch seconds (claim retention bound). */
+  exp: number;
 };
 
 export type JarDecision =
@@ -55,6 +59,7 @@ export function verifyRequestObject(input: {
   if (alg !== "ES256" && alg !== "EdDSA") return fail("request alg moet ES256 of EdDSA zijn.");
   if ("jwk" in h || "x5c" in h || "jku" in h || "x5u" in h)
     return fail("request mag geen eigen sleutelmateriaal dragen.");
+  if ("crit" in h) return fail("request crit-extensies worden niet ondersteund.");
   const kid = h["kid"];
   if (kid !== undefined && typeof kid !== "string") return fail("request kid is ongeldig.");
   const candidates = input.jwks.keys.filter(
@@ -71,8 +76,12 @@ export function verifyRequestObject(input: {
   if (typeof exp !== "number" || !Number.isFinite(exp) || exp <= input.nowSeconds)
     return fail("request is verlopen.");
   if (exp - input.nowSeconds > 600) return fail("request exp is meer dan 10 minuten vooruit.");
-  if (iat !== undefined && (typeof iat !== "number" || iat > input.nowSeconds + 60))
-    return fail("request iat ligt in de toekomst.");
+  if (typeof iat !== "number" || !Number.isFinite(iat) || iat > input.nowSeconds + 60)
+    return fail("request iat is verplicht en mag niet in de toekomst liggen.");
+  if (exp <= iat || exp - iat > 600) return fail("request levensduur is ongeldig (max. 10 minuten).");
+  const jti = p["jti"];
+  if (typeof jti !== "string" || jti.length < 8 || jti.length > 128)
+    return fail("request jti is verplicht (8-128 tekens).");
   if (nbf !== undefined && (typeof nbf !== "number" || nbf > input.nowSeconds + 60))
     return fail("request is nog niet geldig.");
   if ("request" in p || "request_uri" in p) return fail("request mag geen geneste request/request_uri dragen.");
@@ -116,6 +125,8 @@ export function verifyRequestObject(input: {
       acrValues: acrValues ?? null,
       loginHint: loginHint ?? null,
       resource: resource ?? null,
+      jti,
+      exp,
     },
   };
 }
