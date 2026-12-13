@@ -14,6 +14,7 @@ hiding links in the UI.
 | Cron routes | built; `vercel.json` schedules cleanup-assets daily | excluded from the build, hard 404 at the edge, and crons disabled on the Vercel project |
 | Hosts answered | any except rout.dlp.li | rout.dlp.li exactly; every other host (including `*.vercel.app`) is a hard 421 |
 | X-Robots-Tag | per path/status | `noindex, nofollow, noarchive` on every response, redirects and errors included |
+| COEP | `require-corp` enforced on auth/login/secure, report-only elsewhere (public embeds) | `require-corp` enforced on **every** response, 302 sign-in redirects included; no report-only anywhere (the admin host embeds nothing third-party) |
 
 A Vercel build without a pinned `VITE_APP_MODE` (or with an `APP_MODE`
 that disagrees) fails in `scripts/check-release-env.ts`. Unset mode
@@ -33,13 +34,19 @@ that disagrees) fails in `scripts/check-release-env.ts`. Unset mode
   surface, 302 sign-in redirect for GET/HEAD outside the portal.
 - `src/lib/seo/response-edge.ts` — admin mode stamps
   `X-Robots-Tag: noindex, nofollow, noarchive` on every response and
-  overrides any route-level tag; the browser-hardening headers
-  (strict CSP with nonce + strict-dynamic, Trusted Types, COOP/COEP,
-  frame-ancestors) apply unchanged.
+  overrides any route-level tag; it likewise forces
+  `Cross-Origin-Embedder-Policy: require-corp` (enforced, via
+  `adminMode` in `src/lib/security-headers.ts`) on every admin
+  response and strips any report-only variant or weaker route-level
+  value. The rest of the browser-hardening headers (strict CSP with
+  nonce + strict-dynamic, Trusted Types, COOP, frame-ancestors) apply
+  unchanged, and public mode keeps report-only COEP outside
+  auth/login/secure.
 - `scripts/nitro-target.ts` — static assets bypass the app handler on
   Vercel, so an admin build also emits Build Output routes: a terminal
   421 for any host other than rout.dlp.li, then the robots stamp with
-  `continue: true` for the allowed host.
+  `continue: true` for the allowed host. Both routes also carry the
+  enforced COEP value, so static assets and the 421 itself are covered.
 
 The admin sign-in keeps exactly what it needs: `/auth/*` sign-in views,
 `/api/auth/*`, provider status, session logout, the proof-of-work

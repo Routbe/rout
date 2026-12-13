@@ -19,7 +19,8 @@
  *   same-origin (src/components/dashboard/ProfileEditor.tsx); the former
  *   cross-host ancestors (www/dlp.li) are gone.
  * - COOP same-origin everywhere; COEP require-corp enforced where no
- *   cross-origin embed can appear (auth/login/secure) and report-only
+ *   cross-origin embed can appear (auth/login/secure, and every response
+ *   of the admin build, which embeds nothing third-party) and report-only
  *   elsewhere, because public profiles embed third-party frames/media that
  *   do not all send CORP (blocker documented in BROWSER-HARDENING.md).
  * - CORP same-origin, except the explicitly public badge/OG asset routes
@@ -212,6 +213,12 @@ export const PERMISSIONS_POLICY = [
 export interface SecurityHeaderOptions {
   preview?: boolean;
   nonce?: string;
+  /**
+   * Admin build (rout.dlp.li): no third-party embed exists on that host,
+   * so COEP require-corp is enforced on every response — redirects,
+   * errors and /admin included — and report-only never appears.
+   */
+  adminMode?: boolean;
 }
 
 /** Route-aware headers for every response (documents, API, redirects, errors). */
@@ -236,7 +243,7 @@ export function securityHeaders(
     "X-Frame-Options": frameProof ? "DENY" : "SAMEORIGIN",
     "X-Permitted-Cross-Domain-Policies": "none",
   };
-  if (isCoepEnforcedPath(pathname)) {
+  if (options.adminMode || isCoepEnforcedPath(pathname)) {
     h["Cross-Origin-Embedder-Policy"] = "require-corp";
   } else {
     // Public/studio pages embed third-party frames and media without CORP;
