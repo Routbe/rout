@@ -59,7 +59,7 @@ export function QrToolPage({ tool }: { tool: QrTool }) {
         append: (el: HTMLElement) => void;
         update: (o: unknown) => void;
       };
-      host.innerHTML = "";
+      host.replaceChildren();
       qr.append(host);
       qrRef.current = qr;
     })();
