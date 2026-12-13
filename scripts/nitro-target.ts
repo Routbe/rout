@@ -15,5 +15,36 @@ export function nitroTarget(env: Record<string, string | undefined>) {
   // Functions run in Frankfurt (fra1), next to Neon (eu-central-1): every app query is one
   // transaction of about six round trips, so Vercel's default iad1 made one Studio load ~70
   // transatlantic round trips and ran into the browser's 8 s timeout.
-  return { ...base, vercel: { functions: { runtime: "nodejs22.x", regions: [VERCEL_FUNCTION_REGION] }, config: { version: 3 as const } } };
+  const assetHeaders = (corp: string) => ({
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": corp,
+    "referrer-policy": "no-referrer",
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+  });
+  return {
+    ...base,
+    vercel: {
+      functions: { runtime: "nodejs22.x", regions: [VERCEL_FUNCTION_REGION] },
+      config: {
+        version: 3 as const,
+        // Static assets bypass the app handler, so their hardening headers
+        // live here in the Build Output config (never in vercel.json).
+        routes: [
+          { src: "^/assets/.*$", headers: assetHeaders("same-origin"), continue: true },
+          { src: "^/wasm/.*$", headers: assetHeaders("same-origin"), continue: true },
+          { src: "^/(fonts|img|icons|logos|press)/.*$", headers: assetHeaders("cross-origin"), continue: true },
+          {
+            src: "^/.*$",
+            has: [{ type: "host", value: "www.rout.be" }],
+            headers: {
+              ...assetHeaders("same-origin"),
+              "cross-origin-opener-policy": "same-origin",
+              "x-frame-options": "SAMEORIGIN",
+            },
+            continue: true,
+          } as never,
+        ],
+      },
+    },
+  };
 }

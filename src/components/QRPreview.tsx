@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
+import { trustedSvg } from "@/lib/trusted-types";
 import { Button } from "@/components/ui/button";
 import { Copy, Check, RefreshCw, Loader2, ChevronDown, X } from "lucide-react";
 import { captionHref, captionSvg, prettyCaption, truncateCaption } from "@/lib/qr-caption";
@@ -474,7 +475,7 @@ export function QRPreview({
       qrOptions: { errorCorrectionLevel: "H" },
     });
 
-    host.innerHTML = "";
+    host.replaceChildren();
     instance.append(host);
     qrCodeRef.current = instance;
 
@@ -493,7 +494,7 @@ export function QRPreview({
 
     return () => {
       window.clearInterval(poll);
-      host.innerHTML = "";
+      host.replaceChildren();
       if (qrCodeRef.current === instance) qrCodeRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1191,7 +1192,7 @@ export function QRPreview({
           >
             <div
               className="absolute inset-0 pointer-events-none"
-              dangerouslySetInnerHTML={{ __html: frameSvg }}
+              dangerouslySetInnerHTML={{ __html: trustedSvg(frameSvg) }}
             />
             <div
               className="absolute"
@@ -1228,7 +1229,7 @@ export function QRPreview({
                   className="absolute inset-0 [&_svg]:!w-full [&_svg]:!h-full"
                   role="img"
                   aria-label={`QR code voor profiel ${profileName || richValues?.name || richValues?.handle || filename}`}
-                  dangerouslySetInnerHTML={{ __html: artisticPreview }}
+                  dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
                 />
               )}
             </div>
@@ -1266,7 +1267,7 @@ export function QRPreview({
                 className="absolute inset-0 [&_svg]:!w-full [&_svg]:!h-full"
                 role="img"
                 aria-label={`QR code voor profiel ${profileName || richValues?.name || richValues?.handle || filename}`}
-                dangerouslySetInnerHTML={{ __html: artisticPreview }}
+                dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
               />
             )}
           </div>

@@ -140,7 +140,7 @@ export const refreshSessionFreshness = createServerFn({ method: "POST" })
     const { ensureStepUpSession } = await import("./step-up.server");
     await ensureStepUpSession(context.userId, "passkey_add");
     const { getCookie } = await import("@tanstack/react-start/server");
-    const raw = getCookie("__Secure-better-auth.session_token") ?? getCookie("better-auth.session_token");
+    const raw = getCookie("__Host-better-auth.session_token") ?? getCookie("__Secure-better-auth.session_token") ?? getCookie("better-auth.session_token");
     const token = raw ? decodeURIComponent(raw).split(".")[0] : "";
     if (!token) throw new Error("Geen actieve sessie gevonden.");
     const { sql } = await import("@/lib/neon");

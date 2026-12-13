@@ -90,6 +90,7 @@ import { Route as DotwellKnownOpenidConfigurationRouteImport } from './routes/[.
 import { Route as DotwellKnownOpenidCredentialIssuerRouteImport } from './routes/[.]well-known.openid-credential-issuer'
 import { Route as DotwellKnownRoutAgentDotjsonRouteImport } from './routes/[.]well-known.rout-agent[.]json'
 import { Route as DotwellKnownRoutPqKeysDotjsonRouteImport } from './routes/[.]well-known.rout-pq-keys[.]json'
+import { Route as DotwellKnownSecurityDottxtRouteImport } from './routes/[.]well-known.security[.]txt'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedConsoleRouteImport } from './routes/_authenticated/console'
@@ -320,6 +321,7 @@ import { Route as ApiPublicGalleryMediaRouteImport } from './routes/api_.public.
 import { Route as ApiPublicHealthRouteImport } from './routes/api_.public.health'
 import { Route as ApiPublicIntegrationsRouteImport } from './routes/api_.public.integrations'
 import { Route as ApiPublicProxyImageRouteImport } from './routes/api_.public.proxy-image'
+import { Route as ApiPublicReportsRouteImport } from './routes/api_.public.reports'
 import { Route as ApiPublicStatusesRouteImport } from './routes/api_.public.statuses'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api_.public.stripe-webhook'
 import { Route as ApiPublicWeatherRouteImport } from './routes/api_.public.weather'
@@ -912,6 +914,12 @@ const DotwellKnownRoutPqKeysDotjsonRoute =
   DotwellKnownRoutPqKeysDotjsonRouteImport.update({
     id: '/.well-known/rout-pq-keys.json',
     path: '/.well-known/rout-pq-keys.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownSecurityDottxtRoute =
+  DotwellKnownSecurityDottxtRouteImport.update({
+    id: '/.well-known/security.txt',
+    path: '/.well-known/security.txt',
     getParentRoute: () => rootRouteImport,
   } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -2105,6 +2113,11 @@ const ApiPublicProxyImageRoute = ApiPublicProxyImageRouteImport.update({
   path: '/api/public/proxy-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReportsRoute = ApiPublicReportsRouteImport.update({
+  id: '/api_/public/reports',
+  path: '/api/public/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStatusesRoute = ApiPublicStatusesRouteImport.update({
   id: '/api_/public/statuses',
   path: '/api/public/statuses',
@@ -3177,6 +3190,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/agenda': typeof AuthenticatedAgendaRoute
   '/console': typeof AuthenticatedConsoleRouteWithChildren
@@ -3403,6 +3417,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api/public/reports': typeof ApiPublicReportsRoute
   '/api/public/statuses': typeof ApiPublicStatusesRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/weather': typeof ApiPublicWeatherRoute
@@ -3656,6 +3671,7 @@ export interface FileRoutesByTo {
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/domains': typeof AuthenticatedDomainsRoute
   '/my-data': typeof AuthenticatedMyDataRoute
@@ -3878,6 +3894,7 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api/public/reports': typeof ApiPublicReportsRoute
   '/api/public/statuses': typeof ApiPublicStatusesRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/weather': typeof ApiPublicWeatherRoute
@@ -4144,6 +4161,7 @@ export interface FileRoutesById {
   '/.well-known/openid-credential-issuer': typeof DotwellKnownOpenidCredentialIssuerRoute
   '/.well-known/rout-agent.json': typeof DotwellKnownRoutAgentDotjsonRoute
   '/.well-known/rout-pq-keys.json': typeof DotwellKnownRoutPqKeysDotjsonRoute
+  '/.well-known/security.txt': typeof DotwellKnownSecurityDottxtRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/console': typeof AuthenticatedConsoleRouteWithChildren
@@ -4370,6 +4388,7 @@ export interface FileRoutesById {
   '/api_/public/health': typeof ApiPublicHealthRoute
   '/api_/public/integrations': typeof ApiPublicIntegrationsRouteWithChildren
   '/api_/public/proxy-image': typeof ApiPublicProxyImageRoute
+  '/api_/public/reports': typeof ApiPublicReportsRoute
   '/api_/public/statuses': typeof ApiPublicStatusesRoute
   '/api_/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api_/public/weather': typeof ApiPublicWeatherRoute
@@ -4637,6 +4656,7 @@ export interface FileRouteTypes {
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/admin'
     | '/agenda'
     | '/console'
@@ -4863,6 +4883,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/integrations'
     | '/api/public/proxy-image'
+    | '/api/public/reports'
     | '/api/public/statuses'
     | '/api/public/stripe-webhook'
     | '/api/public/weather'
@@ -5116,6 +5137,7 @@ export interface FileRouteTypes {
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/agenda'
     | '/domains'
     | '/my-data'
@@ -5338,6 +5360,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/integrations'
     | '/api/public/proxy-image'
+    | '/api/public/reports'
     | '/api/public/statuses'
     | '/api/public/stripe-webhook'
     | '/api/public/weather'
@@ -5603,6 +5626,7 @@ export interface FileRouteTypes {
     | '/.well-known/openid-credential-issuer'
     | '/.well-known/rout-agent.json'
     | '/.well-known/rout-pq-keys.json'
+    | '/.well-known/security.txt'
     | '/_authenticated/admin'
     | '/_authenticated/agenda'
     | '/_authenticated/console'
@@ -5829,6 +5853,7 @@ export interface FileRouteTypes {
     | '/api_/public/health'
     | '/api_/public/integrations'
     | '/api_/public/proxy-image'
+    | '/api_/public/reports'
     | '/api_/public/statuses'
     | '/api_/public/stripe-webhook'
     | '/api_/public/weather'
@@ -6096,6 +6121,7 @@ export interface RootRouteChildren {
   DotwellKnownOpenidCredentialIssuerRoute: typeof DotwellKnownOpenidCredentialIssuerRoute
   DotwellKnownRoutAgentDotjsonRoute: typeof DotwellKnownRoutAgentDotjsonRoute
   DotwellKnownRoutPqKeysDotjsonRoute: typeof DotwellKnownRoutPqKeysDotjsonRoute
+  DotwellKnownSecurityDottxtRoute: typeof DotwellKnownSecurityDottxtRoute
   APublicIdRoute: typeof APublicIdRoute
   AccountAccountViewRoute: typeof AccountAccountViewRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -6175,6 +6201,7 @@ export interface RootRouteChildren {
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicIntegrationsRoute: typeof ApiPublicIntegrationsRouteWithChildren
   ApiPublicProxyImageRoute: typeof ApiPublicProxyImageRoute
+  ApiPublicReportsRoute: typeof ApiPublicReportsRoute
   ApiPublicStatusesRoute: typeof ApiPublicStatusesRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicWeatherRoute: typeof ApiPublicWeatherRoute
@@ -6865,6 +6892,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/rout-pq-keys.json'
       fullPath: '/.well-known/rout-pq-keys.json'
       preLoaderRoute: typeof DotwellKnownRoutPqKeysDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/security.txt': {
+      id: '/.well-known/security.txt'
+      path: '/.well-known/security.txt'
+      fullPath: '/.well-known/security.txt'
+      preLoaderRoute: typeof DotwellKnownSecurityDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -8475,6 +8509,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/proxy-image'
       fullPath: '/api/public/proxy-image'
       preLoaderRoute: typeof ApiPublicProxyImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/public/reports': {
+      id: '/api_/public/reports'
+      path: '/api/public/reports'
+      fullPath: '/api/public/reports'
+      preLoaderRoute: typeof ApiPublicReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api_/public/statuses': {
@@ -10488,6 +10529,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOpenidCredentialIssuerRoute,
   DotwellKnownRoutAgentDotjsonRoute: DotwellKnownRoutAgentDotjsonRoute,
   DotwellKnownRoutPqKeysDotjsonRoute: DotwellKnownRoutPqKeysDotjsonRoute,
+  DotwellKnownSecurityDottxtRoute: DotwellKnownSecurityDottxtRoute,
   APublicIdRoute: APublicIdRoute,
   AccountAccountViewRoute: AccountAccountViewRoute,
   ApiHealthRoute: ApiHealthRoute,
@@ -10567,6 +10609,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicIntegrationsRoute: ApiPublicIntegrationsRouteWithChildren,
   ApiPublicProxyImageRoute: ApiPublicProxyImageRoute,
+  ApiPublicReportsRoute: ApiPublicReportsRoute,
   ApiPublicStatusesRoute: ApiPublicStatusesRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicWeatherRoute: ApiPublicWeatherRoute,

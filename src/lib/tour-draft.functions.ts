@@ -57,7 +57,7 @@ async function draftCookie() {
   const opts = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: DRAFT_COOKIE_MAX_AGE_S };
   return {
     read(): string | null {
-      const raw = readRequestCookie(TOUR_DRAFT_COOKIE) ?? "";
+      const raw = readRequestCookie(TOUR_DRAFT_COOKIE) ?? readRequestCookie("rout_tour_draft") ?? "";
       return DRAFT_TOKEN_RE.test(raw) ? raw : null;
     },
     /** Existing cookie token, or a fresh 256-bit one (cookie refreshed either way). */

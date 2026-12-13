@@ -1,16 +1,42 @@
-/** Pure security-header rules (applied in src/start.ts, covered by tests). */
-
 /**
- * Only exact first-party hosts may frame the app. User subdomains
- * (`[handle].rout.be`, `[alias].u.rout.be`) are deliberately absent: they
- * carry user content and must never frame auth/settings pages.
+ * Pure browser-hardening header rules (applied in src/server.ts via
+ * src/lib/seo/response-edge.ts, covered by tests).
+ *
+ * Design (docs/security/BROWSER-HARDENING.md):
+ * - Strict CSP Level 3: per-request nonce + 'strict-dynamic', no
+ *   'unsafe-inline'/'unsafe-eval' in script-src. 'wasm-unsafe-eval' only on
+ *   the documentation surfaces where Shiki compiles WebAssembly on the main
+ *   thread (proven: src/components/mdx/CodeBlock.tsx -> shiki/bundle/web);
+ *   the crypto worker carries its own policy on its script response.
+ * - Trusted Types enforced: require-trusted-types-for 'script' with only
+ *   strict named policies for code-generated sinks and NO default policy
+ *   (src/lib/trusted-types.ts). Dynamic script sinks are removed at the
+ *   source (Zod runs jitless, src/lib/zod-jitless.ts), never papered over
+ *   with a catch-all createScript.
+ * - Framing: 'none' + X-Frame-Options DENY on auth/settings/studio/admin/
+ *   console/secure documents. Public profile/tip pages keep frame-ancestors
+ *   'self' + SAMEORIGIN only, because Studio preview iframes them
+ *   same-origin (src/components/dashboard/ProfileEditor.tsx); the former
+ *   cross-host ancestors (www/dlp.li) are gone.
+ * - COOP same-origin everywhere; COEP require-corp enforced where no
+ *   cross-origin embed can appear (auth/login/secure) and report-only
+ *   elsewhere, because public profiles embed third-party frames/media that
+ *   do not all send CORP (blocker documented in BROWSER-HARDENING.md).
+ * - CORP same-origin, except the explicitly public badge/OG asset routes
+ *   that third-party pages embed.
+ * - Referrer-Policy no-referrer, HSTS preload value, zero-leak reporting to
+ *   our own /api/public/reports endpoint.
  */
-export const FRAME_ANCESTORS =
-  "frame-ancestors 'self' https://rout.be https://www.rout.be https://dlp.li https://rout.dlp.li";
 
-/** frame-ancestors for a request. The preview flag no longer widens framing. */
-export function frameAncestors(_preview: boolean): string {
-  return FRAME_ANCESTORS;
+export const REPORTING_ENDPOINT = "/api/public/reports";
+export const HSTS_VALUE = "max-age=63072000; includeSubDomains; preload";
+
+/** Same-origin framing only (Studio preview); never cross-host, never wildcard. */
+export const FRAME_ANCESTORS = "frame-ancestors 'self'";
+
+/** frame-ancestors for a request. The preview flag never widens framing. */
+export function frameAncestors(_preview: boolean, pathname = "/"): string {
+  return isFrameProofPath(pathname) ? "frame-ancestors 'none'" : FRAME_ANCESTORS;
 }
 
 /** Public OIDC endpoints — the only paths that may answer cross-origin. */
@@ -25,126 +51,200 @@ export function isPublicOidcPath(pathname: string): boolean {
   return PUBLIC_OIDC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Sensitive areas (sign-in, passkeys, account settings) that get strict isolation. */
-export const STRICT_PATH_PREFIXES = ["/auth", "/login", "/settings", "/studio/account"];
+const under = (pathname: string, prefix: string) =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** Sensitive areas that get strict isolation and frame-proofing. */
+export const STRICT_PATH_PREFIXES = [
+  "/auth",
+  "/login",
+  "/settings",
+  "/studio",
+  "/admin",
+  "/console",
+  "/secure",
+];
 
 export function isStrictPath(pathname: string): boolean {
-  return STRICT_PATH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return STRICT_PATH_PREFIXES.some((p) => under(pathname, p));
 }
 
-/**
- * Strict CSP for /auth and /settings: default-src 'self'. Inline scripts/styles stay
- * allowed because SSR hydration emits them; form-action allows OAuth provider redirects.
- */
-export const STRICT_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob: https:",
-  "connect-src 'self' https: wss:",
-  "worker-src 'self' blob:",
-  "frame-src 'self' https:",
-  "form-action 'self' https:",
-  "base-uri 'self'",
-  "object-src 'none'",
-  FRAME_ANCESTORS,
-].join("; ");
+/** Paths that must never be framed, not even same-origin. */
+export function isFrameProofPath(pathname: string): boolean {
+  return isStrictPath(pathname);
+}
+
+/** Auth surfaces with no cross-origin embeds: COEP can be enforced here. */
+export function isCoepEnforcedPath(pathname: string): boolean {
+  return under(pathname, "/auth") || under(pathname, "/login") || isSecureDocumentPath(pathname);
+}
+
+/** Documentation surfaces where Shiki needs main-thread WebAssembly. */
+export function needsWasmUnsafeEval(pathname: string): boolean {
+  return under(pathname, "/console/docs") || under(pathname, "/docs");
+}
+
+/** Public asset routes third-party pages embed: CORP stays cross-origin there. */
+export function isPublicEmbedAssetPath(pathname: string): boolean {
+  return (
+    under(pathname, "/api/public/badge") ||
+    under(pathname, "/api/public/og") ||
+    under(pathname, "/brand/og") ||
+    pathname === "/favicon.png" ||
+    pathname === "/apple-touch-icon.png"
+  );
+}
+
+export const TRUSTED_TYPES_POLICIES = [
+  "rout-svg",
+  "rout-style",
+  "rout-code",
+  "rout-preview",
+] as const;
 
 /**
- * CSP for every public page (profiles, links, home): scripts only from our own
- * origin (+ Stripe.js), no plugins, no foreign forms or <base>. Inline scripts
- * stay allowed because TanStack SSR hydration emits them; removing them needs
- * per-request nonces from the framework.
+ * Strict CSP for a path. `nonce` is the per-request nonce also rendered on
+ * every SSR script tag (src/start.ts nonce middleware); without one the
+ * policy still refuses inline scripts (fail closed, never unsafe-inline).
  */
-export const PUBLIC_CSP = [
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https:",
-  "worker-src 'self' blob:",
-  FRAME_ANCESTORS,
-].join("; ");
-
-/**
- * Route-aware headers. Public pages (profiles, home) stay maximally compatible
- * (no COOP, cross-origin CORP) so browsers like Opera never answer
- * ERR_BLOCKED_BY_RESPONSE; /auth and /settings get a strict CSP plus
- * same-origin resource policy. COOP stays `same-origin-allow-popups` there
- * because OAuth/passkey popups must keep their opener.
- */
-export function securityHeaders(isHttps: boolean, pathname = "/", options: { preview?: boolean } = {}): Record<string, string> {
-  const strict = isStrictPath(pathname);
-  const ancestors = frameAncestors(options.preview === true);
-  const withAncestors = (csp: string) => csp.replace(FRAME_ANCESTORS, ancestors);
-  const h: Record<string, string> = {
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "X-DNS-Prefetch-Control": "off",
-    "Permissions-Policy": "geolocation=(), microphone=(), payment=()",
-  };
-  if (strict) {
-    h["Content-Security-Policy"] = withAncestors(STRICT_CSP);
-    h["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
-    h["Cross-Origin-Resource-Policy"] = "same-origin";
-  } else {
-    h["Content-Security-Policy"] = withAncestors(PUBLIC_CSP);
-    h["Cross-Origin-Opener-Policy"] = "unsafe-none";
-    h["Cross-Origin-Resource-Policy"] = "cross-origin";
+export function buildContentSecurityPolicy(pathname: string, nonce?: string): string {
+  const secure = isSecureDocumentPath(pathname);
+  const authOnly = under(pathname, "/auth") || under(pathname, "/login") || secure;
+  const scriptSrc = [
+    "script-src",
+    ...(nonce ? [`'nonce-${nonce}'`] : []),
+    "'strict-dynamic'",
+    ...(needsWasmUnsafeEval(pathname) && !secure ? ["'wasm-unsafe-eval'"] : []),
+  ].join(" ");
+  const directives = [
+    "default-src 'self'",
+    scriptSrc,
+    // React style attributes cannot carry nonces; style-src keeps
+    // 'unsafe-inline' (documented residual, script-src does not).
+    "style-src 'self' 'unsafe-inline'",
+    secure ? "img-src 'self' data: blob:" : "img-src 'self' data: blob: https:",
+    secure ? "media-src 'self' blob:" : "media-src 'self' blob: https:",
+    "font-src 'self' data:",
+    authOnly ? "connect-src 'self'" : "connect-src 'self' https: wss:",
+    "worker-src 'self' blob:",
+    secure ? "frame-src 'none'" : `frame-src 'self' blob: https:`,
+    authOnly ? "form-action 'self' https:" : "form-action 'self' https:",
+    "manifest-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    frameAncestors(false, pathname),
+    "require-trusted-types-for 'script'",
+    `trusted-types ${TRUSTED_TYPES_POLICIES.join(" ")}`,
+    "report-to csp",
+    `report-uri ${REPORTING_ENDPOINT}`,
+  ];
+  if (secure) {
+    // /secure/*: no frames in or out, no third-party anything.
+    return directives
+      .map((d) => (d.startsWith("form-action") ? "form-action 'self'" : d))
+      .join("; ");
   }
-  if (isHttps) h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  return directives.join("; ");
+}
+
+/** Every Permissions-Policy feature off, except what the product proves it uses. */
+export const PERMISSIONS_POLICY = [
+  "accelerometer=()",
+  "ambient-light-sensor=()",
+  'autoplay=(self "https://www.youtube-nocookie.com" "https://player.vimeo.com" "https://open.spotify.com" "https://w.soundcloud.com")',
+  "battery=()",
+  "bluetooth=()",
+  "browsing-topics=()",
+  "camera=()",
+  "clipboard-read=()",
+  "clipboard-write=(self)",
+  "display-capture=()",
+  "document-domain=()",
+  'encrypted-media=(self "https://www.youtube-nocookie.com" "https://player.vimeo.com")',
+  'fullscreen=(self "https://www.youtube-nocookie.com" "https://player.vimeo.com" "https://open.spotify.com")',
+  "gamepad=()",
+  "geolocation=()",
+  "gyroscope=()",
+  "hid=()",
+  "identity-credentials-get=()",
+  "idle-detection=()",
+  "local-fonts=()",
+  "magnetometer=()",
+  "microphone=()",
+  "midi=()",
+  "nfc=(self)",
+  'payment=(self "https://js.stripe.com" "https://hooks.stripe.com")',
+  'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://player.vimeo.com")',
+  "publickey-credentials-create=(self)",
+  "publickey-credentials-get=(self)",
+  "screen-wake-lock=()",
+  "serial=()",
+  "speaker-selection=()",
+  "storage-access=()",
+  "usb=()",
+  "web-share=(self)",
+  "window-management=()",
+  "xr-spatial-tracking=()",
+].join(", ");
+
+export interface SecurityHeaderOptions {
+  preview?: boolean;
+  nonce?: string;
+}
+
+/** Route-aware headers for every response (documents, API, redirects, errors). */
+export function securityHeaders(
+  isHttps: boolean,
+  pathname = "/",
+  options: SecurityHeaderOptions = {},
+): Record<string, string> {
+  const frameProof = isFrameProofPath(pathname);
+  const h: Record<string, string> = {
+    "Content-Security-Policy": buildContentSecurityPolicy(pathname, options.nonce),
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": isPublicEmbedAssetPath(pathname)
+      ? "cross-origin"
+      : "same-origin",
+    "Origin-Agent-Cluster": "?1",
+    "Permissions-Policy": PERMISSIONS_POLICY,
+    "Referrer-Policy": "no-referrer",
+    "Reporting-Endpoints": `csp="${REPORTING_ENDPOINT}", coep="${REPORTING_ENDPOINT}"`,
+    "X-Content-Type-Options": "nosniff",
+    "X-DNS-Prefetch-Control": "off",
+    "X-Frame-Options": frameProof ? "DENY" : "SAMEORIGIN",
+    "X-Permitted-Cross-Domain-Policies": "none",
+  };
+  if (isCoepEnforcedPath(pathname)) {
+    h["Cross-Origin-Embedder-Policy"] = "require-corp";
+  } else {
+    // Public/studio pages embed third-party frames and media without CORP;
+    // measure with report-only until every embed is proxied or CORP-clean.
+    h["Cross-Origin-Embedder-Policy-Report-Only"] = 'require-corp; report-to="coep"';
+  }
+  if (isHttps) h["Strict-Transport-Security"] = HSTS_VALUE;
   return h;
 }
 
-/** Vault, recovery and password screens: their own documents, the only cross-origin-isolated ones (rule F.1). */
+/** Vault, recovery and password screens: their own documents, cross-origin isolated. */
 export const SECURE_DOCUMENT_PREFIX = "/secure";
 
 export function isSecureDocumentPath(pathname: string): boolean {
-  return pathname === SECURE_DOCUMENT_PREFIX || pathname.startsWith(`${SECURE_DOCUMENT_PREFIX}/`);
+  return under(pathname, SECURE_DOCUMENT_PREFIX);
 }
 
-/**
- * CSP for /secure/*: only our own origin, no frames in or out, no Wasm on the
- * main thread (Argon2id/OPAQUE run in the crypto worker, whose own script
- * response carries its policy). Inline scripts stay for SSR hydration.
- */
-export const SECURE_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
-  "worker-src 'self'",
-  "frame-src 'none'",
-  "form-action 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'self'",
-].join("; ");
-
-/**
- * Headers for a /secure/* document: COOP same-origin + COEP require-corp
- * (cross-origin isolated, no opener to or from other sites), same-origin CORP,
- * no caching and no referrer. Applied in src/server.ts.
- */
-export function secureDocumentHeaders(isHttps: boolean): Record<string, string> {
-  const h: Record<string, string> = {
-    "Content-Security-Policy": SECURE_CSP,
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Embedder-Policy": "require-corp",
-    "Cross-Origin-Resource-Policy": "same-origin",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=(), clipboard-read=()",
-    "Cache-Control": "no-store",
-  };
-  if (isHttps) h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+/** Headers for a /secure/* document: COOP+COEP enforced, no cache, no referrer. */
+export function secureDocumentHeaders(isHttps: boolean, nonce?: string): Record<string, string> {
+  const h = securityHeaders(isHttps, SECURE_DOCUMENT_PREFIX, { nonce });
+  h["Cache-Control"] = "no-store";
   return h;
 }
 
-/** Copies the secure headers onto a /secure/* response (other paths pass through unchanged). */
-export function withSecureDocumentHeaders(request: Request, response: Response): Response {
+/** Copies the secure headers onto a /secure/* response (other paths pass through). */
+export function withSecureDocumentHeaders(
+  request: Request,
+  response: Response,
+  nonce?: string,
+): Response {
   let url: URL;
   try {
     url = new URL(request.url);
@@ -154,19 +254,27 @@ export function withSecureDocumentHeaders(request: Request, response: Response):
   if (!isSecureDocumentPath(url.pathname)) return response;
   const headers = new Headers(response.headers);
   const https = url.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
-  for (const [k, v] of Object.entries(secureDocumentHeaders(https))) headers.set(k, v);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  for (const [k, v] of Object.entries(secureDocumentHeaders(https, nonce))) headers.set(k, v);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
-const SESSION_COOKIE = /^(rout_session|__Secure-rout_session|better-auth\.[^=]*|__Secure-better-auth\.[^=]*)=/i;
+const SESSION_COOKIE =
+  /^(__Host-rout_session|rout_session|__Secure-rout_session|__Host-better-auth\.[^=]*|better-auth\.[^=]*|__Secure-better-auth\.[^=]*)=/i;
 
-/** Returns the problems with a session Set-Cookie header (empty = fine or not a session cookie). */
+/** Problems with a session Set-Cookie header (empty = fine or not a session cookie). */
 export function sessionCookieProblems(setCookie: string): string[] {
   if (!SESSION_COOKIE.test(setCookie)) return [];
   const flags = setCookie.toLowerCase();
   const problems: string[] = [];
+  if (!setCookie.startsWith("__Host-")) problems.push("__Host- prefix");
   if (!/;\s*httponly/.test(flags)) problems.push("HttpOnly");
   if (!/;\s*secure/.test(flags)) problems.push("Secure");
+  if (!/;\s*path=\/(;|$)/.test(flags)) problems.push("Path=/");
+  if (/;\s*domain=/.test(flags)) problems.push("no Domain");
   if (!/;\s*samesite=(lax|strict)/.test(flags)) problems.push("SameSite=Lax");
   return problems;
 }
