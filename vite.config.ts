@@ -24,6 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { nitroTarget } from "./scripts/nitro-target";
+import { buildMode, routeIgnorePattern } from "./src/lib/app-mode-routes";
 
 // The catalog is imported by both the browser and the SSR environment; a stale
 // SSR copy kept serving old page titles until the dev server restarted.
@@ -111,6 +112,10 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({
+        // Build-time isolation: a public build contains zero admin routes,
+        // an admin build only the portal + sign-in (no cron routes). The
+        // pattern is unit-tested against the real route filenames.
+        router: { routeFileIgnorePattern: routeIgnorePattern(buildMode(process.env)) },
         importProtection: {
           behavior: "error",
           client: { files: ["**/server/**"], specifiers: ["server-only"] },

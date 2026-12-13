@@ -11,6 +11,25 @@ export function validateReleaseEnvironment(env: Record<string, string | undefine
   return issues;
 }
 
+/**
+ * A Vercel production build must pin its isolation mode explicitly.
+ * Unset used to mean "all" (admin routes served next to the public site),
+ * which is exactly the split-brain failure this gate exists to prevent.
+ * VITE_APP_MODE is the build-time pin; APP_MODE, when present, must agree.
+ */
+export function validateAppModeEnvironment(env: Record<string, string | undefined>) {
+  const issues: { key: string; reason: string }[] = [];
+  const built = env["VITE_APP_MODE"]?.trim();
+  const server = env["APP_MODE"]?.trim();
+  if (built !== "public" && built !== "admin") {
+    issues.push({ key: "VITE_APP_MODE", reason: "Must be pinned to public or admin for a Vercel build" });
+  }
+  if (server && server !== built) {
+    issues.push({ key: "APP_MODE", reason: "Must match VITE_APP_MODE when set" });
+  }
+  return issues;
+}
+
 /** Canonical public origin used when PUBLIC_ORIGIN is missing or not a credential-free HTTPS URL. */
 export const DEFAULT_PUBLIC_ORIGIN = "https://rout.be";
 

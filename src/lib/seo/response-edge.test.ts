@@ -45,3 +45,37 @@ describe("response edge", () => {
     for (const p of ["/u/", "/admin/", "/auth/", "/api/"]) expect(robots).toContain(`Disallow: ${p}`);
   });
 });
+
+describe("admin build robots stamp", () => {
+  it("every status and path carries noindex, nofollow, noarchive", () => {
+    for (const [url, status] of [
+      ["https://rout.dlp.li/admin", 200],
+      ["https://rout.dlp.li/auth/sign-in", 200],
+      ["https://rout.dlp.li/", 302],
+      ["https://rout.dlp.li/assets/app.js", 200],
+      ["https://rout.dlp.li/nope", 404],
+      ["https://rout.dlp.li/admin", 500],
+      ["https://admin-abc.vercel.app/admin", 421],
+    ] as const) {
+      const r = withEdgeHeaders(req(url), new Response("x", { status }), { mode: "admin" });
+      expect(r.headers.get("x-robots-tag"), `${url} ${status}`).toBe("noindex, nofollow, noarchive");
+    }
+  });
+  it("overrides a route-level indexable tag, keeps hardening headers", () => {
+    const r = withEdgeHeaders(
+      req("https://rout.dlp.li/admin"),
+      new Response("x", { headers: { "x-robots-tag": "index, follow" } }),
+      { mode: "admin", nonce: "abcDEF123-_xyz" },
+    );
+    expect(r.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
+    expect(r.headers.get("content-security-policy")).toContain("require-trusted-types-for 'script'");
+    expect(r.headers.get("content-security-policy")).toContain("script-src 'nonce-abcDEF123-_xyz' 'strict-dynamic'");
+    expect(r.headers.get("strict-transport-security")).toContain("preload");
+    expect(r.headers.get("x-frame-options")).toBe("DENY");
+  });
+  it("public mode keeps its existing robots behaviour", () => {
+    expect(robotsTagFor("/pricing", 200, "public")).toBeNull();
+    expect(robotsTagFor("/admin", 200, "public")).toBe("noindex, nofollow");
+    expect(robotsTagFor("/pricing", 200, "admin")).toBe("noindex, nofollow, noarchive");
+  });
+});
