@@ -103,6 +103,8 @@ export function readCookieHeader(
 
 /** Better Auth session cookies carry `<token>.<signature>`; only the token identifies the session. */
 export const SESSION_COOKIES = [
+  "__Host-better-auth.session_token",
+  // Legacy names, read-only during the __Host- migration window.
   "__Secure-better-auth.session_token",
   "better-auth.session_token",
 ] as const;

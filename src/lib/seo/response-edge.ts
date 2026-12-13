@@ -2,7 +2,8 @@
  * The answer edge (SEO S2/S3), pure and shared by src/server.ts and its tests:
  * origin normalisation (308), X-Robots-Tag, and the general security headers.
  */
-import { securityHeaders, isSecureDocumentPath } from "@/lib/security-headers";
+import { securityHeaders, isSecureDocumentPath, HSTS_VALUE } from "@/lib/security-headers";
+import { requestNonce } from "@/lib/csp-nonce";
 import { strippedSearch } from "./tracking-params";
 
 export { isTrackingParam } from "./tracking-params";
@@ -13,7 +14,8 @@ export const CANONICAL_HOST = "rout.be";
 const NOINDEX_PREFIXES = ["/u", "/admin", "/api", "/auth"];
 export const NOINDEX_VALUE = "noindex, nofollow";
 
-const underPrefix = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+const underPrefix = (path: string, prefix: string) =>
+  path === prefix || path.startsWith(`${prefix}/`);
 
 /** X-Robots-Tag for a response, or null when the page decides itself. */
 export function robotsTagFor(pathname: string, status: number): string | null {
@@ -22,14 +24,24 @@ export function robotsTagFor(pathname: string, status: number): string | null {
 }
 
 /** Dev-server internals that must never be touched by slash normalisation. */
-const DEV_PREFIXES = ["/@vite", "/@fs", "/@id", "/@react-refresh", "/@oj-start", "/@tanstack-start", "/node_modules/", "/src/"];
+const DEV_PREFIXES = [
+  "/@vite",
+  "/@fs",
+  "/@id",
+  "/@react-refresh",
+  "/@oj-start",
+  "/@tanstack-start",
+  "/node_modules/",
+  "/src/",
+];
 
 function requestHost(request: Request, url: URL): string {
   const direct = url.host.toLowerCase();
   const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim().toLowerCase();
   // Forwarded host is proxy metadata, not a destination chosen by the caller.
   // Only the canonical production aliases may differ from the URL host.
-  const allowed = forwarded === direct || forwarded === CANONICAL_HOST || forwarded === `www.${CANONICAL_HOST}`;
+  const allowed =
+    forwarded === direct || forwarded === CANONICAL_HOST || forwarded === `www.${CANONICAL_HOST}`;
   return forwarded && allowed ? forwarded : direct;
 }
 
@@ -40,7 +52,18 @@ function requestProto(request: Request, url: URL): string {
 }
 
 /** Paths whose query is never rewritten (protocol endpoints, signed links, tap URLs). */
-const KEEP_QUERY_PREFIXES = ["/api", "/_serverFn", "/.well-known", "/oauth", "/secure", "/f", "/t", "/s", "/v", "/kaart"];
+const KEEP_QUERY_PREFIXES = [
+  "/api",
+  "/_serverFn",
+  "/.well-known",
+  "/oauth",
+  "/secure",
+  "/f",
+  "/t",
+  "/s",
+  "/v",
+  "/kaart",
+];
 
 /**
  * Where a page request must permanently go instead (308), or null.
@@ -72,7 +95,9 @@ export function originRedirect(request: Request): string | null {
     changed = true;
   }
   let search = url.search;
-  const keepQuery = KEEP_QUERY_PREFIXES.some((p) => underPrefix(url.pathname, p)) || DEV_PREFIXES.some((p) => url.pathname.startsWith(p));
+  const keepQuery =
+    KEEP_QUERY_PREFIXES.some((p) => underPrefix(url.pathname, p)) ||
+    DEV_PREFIXES.some((p) => url.pathname.startsWith(p));
   const stripped = keepQuery ? null : strippedSearch(url);
   if (stripped !== null) {
     search = stripped;
@@ -86,9 +111,9 @@ export function originRedirect(request: Request): string | null {
   return `${proto}://${host}${path}${search}`;
 }
 
-/** HSTS preload stays off until the owner confirmed every *.rout.be host serves HTTPS. */
-export function hstsValue(preload: boolean): string {
-  return preload ? "max-age=63072000; includeSubDomains; preload" : "max-age=31536000; includeSubDomains";
+/** HSTS preload value on every HTTPS response (submission is a separate owner step). */
+export function hstsValue(_preload = true): string {
+  return HSTS_VALUE;
 }
 
 /**
@@ -98,7 +123,7 @@ export function hstsValue(preload: boolean): string {
 export function withEdgeHeaders(
   request: Request,
   response: Response,
-  options: { preload?: boolean } = {},
+  options: { preload?: boolean; nonce?: string } = {},
 ): Response {
   let url: URL;
   try {
@@ -113,9 +138,16 @@ export function withEdgeHeaders(
     const host = requestHost(request, url);
     const https = requestProto(request, url) === "https";
     const preview = !(host === CANONICAL_HOST || host.endsWith(`.${CANONICAL_HOST}`));
-    for (const [k, v] of Object.entries(securityHeaders(https, url.pathname, { preview }))) {
-      if (!headers.has(k)) headers.set(k, k === "Strict-Transport-Security" ? hstsValue(options.preload === true) : v);
+    const nonce = options.nonce ?? requestNonce(request);
+    for (const [k, v] of Object.entries(securityHeaders(https, url.pathname, { preview, nonce }))) {
+      // HSTS is forced to the preload value; route-specific stricter values
+      // for the other headers (e.g. a default-src 'none' confirm page) stay.
+      if (k === "Strict-Transport-Security" || !headers.has(k)) headers.set(k, v);
     }
   }
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const STATE_COOKIE = "rout_bsky_state";
+const STATE_COOKIE = "__Host-rout_bsky_state";
 import { linkIntentCookie } from "@/lib/link-intent";
 import { configuredAuthOrigin } from "@/lib/auth-origin";
 
@@ -21,7 +21,12 @@ export const Route = createFileRoute("/api_/public/bluesky/start")({
             : canonicalAppUrl());
 
         try {
-          const { startBlueskyLogin, sealBlueskyState, blueskyOriginProblem, isApprovedBlueskyAuthUrl } = await import("@/lib/bluesky-auth.server");
+          const {
+            startBlueskyLogin,
+            sealBlueskyState,
+            blueskyOriginProblem,
+            isApprovedBlueskyAuthUrl,
+          } = await import("@/lib/bluesky-auth.server");
           const problem = blueskyOriginProblem(origin);
           if (problem) {
             console.warn(`[bluesky] login blocked: ${problem} (origin=${origin})`);
@@ -34,7 +39,10 @@ export const Route = createFileRoute("/api_/public/bluesky/start")({
           }
           const sealed = await sealBlueskyState(state);
           const headers = new Headers({ location: authorizeUrl });
-          headers.append("set-cookie", `${STATE_COOKIE}=${encodeURIComponent(sealed)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=600`);
+          headers.append(
+            "set-cookie",
+            `${STATE_COOKIE}=${encodeURIComponent(sealed)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=600`,
+          );
           headers.append("set-cookie", linkIntentCookie(url.searchParams.get("link") === "1"));
           return new Response(null, { status: 302, headers });
         } catch (error) {

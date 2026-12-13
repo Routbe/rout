@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { DEBUG_ZONE_COLORS, zoneOf } from "@/lib/qr-structure";
+import { trustedSvg } from "@/lib/trusted-types";
 
 /**
  * Developer "Debug Render Mesh" overlay.
@@ -36,7 +37,7 @@ export function DebugMeshOverlay({ bits }: { bits: string[] }) {
       <svg
         viewBox={`0 0 ${count} ${count}`}
         className="h-full w-full opacity-70"
-        dangerouslySetInnerHTML={{ __html: rects }}
+        dangerouslySetInnerHTML={{ __html: trustedSvg(rects) }}
       />
     </div>
   );

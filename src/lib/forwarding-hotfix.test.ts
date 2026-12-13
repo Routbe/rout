@@ -126,7 +126,7 @@ describe("H3 reserved system mail names", () => {
 describe("H4 no wildcard trust for user subdomains", () => {
   it("frame-ancestors lists exact hosts only", () => {
     expect(FRAME_ANCESTORS).not.toContain("*");
-    expect(FRAME_ANCESTORS).toContain("https://rout.be");
+    expect(FRAME_ANCESTORS).toBe("frame-ancestors 'self'");
     for (const path of ["/", "/auth", "/settings"]) {
       expect(securityHeaders(true, path)["Content-Security-Policy"]).not.toContain("*.rout.be");
     }
