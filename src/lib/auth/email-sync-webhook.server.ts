@@ -79,17 +79,15 @@ export async function deliverEmailUpdated(userId: string, changes: BulkChange[])
     if (!change || !webhookUrlAllowed(url)) return;
     result.set(clientId, "failed");
     try {
-      if (!(await assertPublicHost(new URL(url).hostname))) return;
       const secret = await openWebhookSecret(clientId, String(r["backchannel_webhook_secret_sealed"]), String(r["backchannel_webhook_secret_iv"]));
       const now = Math.floor(Date.now() / 1000);
       const body = JSON.stringify(emailUpdatedEvent(await getPairwiseSubject(userId, clientId), change.previousEmail || null, change.newEmail, now));
-      const res = await fetch(url, {
+      const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
+      const res = await pinnedOutboundFetch(url, {
         method: "POST",
-        redirect: "manual",
         headers: { "content-type": "application/json", "x-rout-event": "user.email_updated", "x-rout-signature": await signWebhook(secret, body, now) },
         body,
-        signal: AbortSignal.timeout(5000),
-      });
+      }, { timeoutMs: 5000, maxBytes: 64 * 1024 });
       if (!res.ok) console.warn(`[backchannel] ${clientId} answered ${res.status}`);
       else result.set(clientId, "ok");
     } catch (e) {

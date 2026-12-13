@@ -9,6 +9,15 @@ export const Route = createFileRoute("/api_/public/bluesky/start")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        // Public discovery chain (handle -> DID -> PDS): fail-closed
+        // per-IP cap before any outbound fetch, so it cannot be used as
+        // an unauthenticated fetch-amplification oracle.
+        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const limit = await hitRateLimit("bluesky-start", clientIp(request), { limit: 10, windowSec: 60 }, { failClosed: true });
+        if (!limit.ok) {
+          const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+          return tooManyRequests(limit.retryAfter);
+        }
         const url = new URL(request.url);
         const handle = url.searchParams.get("handle") ?? "";
         const next = url.searchParams.get("next") ?? "/dashboard";

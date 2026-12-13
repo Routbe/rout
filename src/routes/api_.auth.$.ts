@@ -132,6 +132,27 @@ export async function handleAuthRequest({ request }: { request: Request }) {
       const { verifyAltcha } = await import("@/lib/altcha.server");
       const altcha = await verifyAltcha(request.headers.get("x-altcha"), { request, action: "auth" });
       if (!altcha.ok) return json({ code: "altcha_invalid", message: "Botcontrole mislukt. Probeer het opnieuw." }, 400);
+      // Per-mailbox cap, independent of IP: IP rotation must not turn
+      // magic-link into a mail-bombing / credit-burning relay against
+      // one victim mailbox. Fail-closed, keyed on the hashed mailbox,
+      // and answered with the exact success shape so neither account
+      // existence nor the limit itself leaks.
+      if (relativePath === "/sign-in/magic-link") {
+        const body = (await request.clone().json().catch(() => null)) as { email?: unknown } | null;
+        const rawEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+        // +tag variants deliver to the same mailbox: one budget for all.
+        const email = rawEmail.replace(/\+[^@]*@/, "@");
+        if (email) {
+          const { sha256Hex } = await import("@/lib/rate-limit-db.server");
+          const mailbox = await hitRateLimit(
+            "magic-link-mailbox",
+            await sha256Hex(email),
+            { limit: 3, windowSec: 600 },
+            { failClosed: true },
+          );
+          if (!mailbox.ok) return json({ status: true }, 200);
+        }
+      }
     }
     const provider = (await providerFromBody(request, relativePath)) ?? providerFromPath(relativePath);
     // Zero-trust admin portal: social/OAuth sign-in is refused server-side.

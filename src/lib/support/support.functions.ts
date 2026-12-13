@@ -27,7 +27,7 @@ export const startSupportDonation = createServerFn({ method: "POST" })
     const { getRequest } = await import("@tanstack/react-start/server");
     const { trustedCheckoutOrigin } = await import("@/lib/verification.server");
     const request = getRequest();
-    const limit = await hitRateLimit("support-start", context.userId ?? clientIp(request), { limit: 10, windowSec: 3600 });
+    const limit = await hitRateLimit("support-start", context.userId ?? clientIp(request), { limit: 10, windowSec: 3600 }, { failClosed: true });
     if (!limit.ok) return { ok: false as const, reason: "rate_limited" as const };
     const { startSupport } = await import("./support.server");
     return startSupport({ level: data.level, rail: data.rail, amountCents: data.amountCents, signedIn: Boolean(context.userId), origin: trustedCheckoutOrigin(request, data.origin) });

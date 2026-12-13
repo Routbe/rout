@@ -43,10 +43,10 @@ export function normalizeAtHandle(input: string, network: AtNetwork): string | n
 
 async function resolveViaDns(handle: string): Promise<string | null> {
   try {
-    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=_atproto.${handle}&type=TXT`, {
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    const res = await pinnedOutboundFetch(`https://cloudflare-dns.com/dns-query?name=_atproto.${handle}&type=TXT`, {
       headers: { accept: "application/dns-json" },
-      signal: AbortSignal.timeout(5000),
-    });
+    }, { timeoutMs: 5000, maxBytes: 256 * 1024 });
     if (!res.ok) return null;
     const json = (await res.json()) as { Answer?: { data: string }[] };
     for (const a of json.Answer ?? []) {
@@ -61,9 +61,9 @@ async function resolveViaDns(handle: string): Promise<string | null> {
 
 async function resolveViaWellKnown(handle: string): Promise<string | null> {
   try {
-    const { assertPublicHost } = await import("./safe-fetch.server");
-    if (!isPublicHost(handle) || !(await assertPublicHost(handle))) return null;
-    const res = await fetch(`https://${handle}/.well-known/atproto-did`, { redirect: "error", signal: AbortSignal.timeout(8000) });
+    if (!isPublicHost(handle)) return null;
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    const res = await pinnedOutboundFetch(`https://${handle}/.well-known/atproto-did`, {}, { timeoutMs: 8000, maxBytes: 4096 });
     if (!res.ok) return null;
     const did = (await res.text()).trim();
     return /^did:[a-z]+:[a-zA-Z0-9._:%-]+$/.test(did) ? did : null;
@@ -106,7 +106,8 @@ export async function verifyAtHandle(
   const did = await resolveAtHandle(handle);
   if (!did) return { ok: false, reason: "unresolved" };
   try {
-    const res = await fetch(`${network.appView}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`);
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    const res = await pinnedOutboundFetch(`${network.appView}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, {}, { timeoutMs: 8000, maxBytes: 256 * 1024 });
     if (!res.ok) return { ok: false, reason: "no_profile" };
     const p = (await res.json()) as { handle?: string; description?: string };
     if ((p.handle ?? "").toLowerCase() !== handle) return { ok: false, reason: "unresolved" };

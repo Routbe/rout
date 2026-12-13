@@ -37,14 +37,24 @@ function randomString(bytes = 32): string {
 }
 
 async function timedFetch(url: string, init?: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  // Every hop of the handle/DID/PDS chain is caller-influenced until the
+  // issuer allowlist runs, so all of it goes through the central pinned
+  // egress guard: https:443, public DNS answers only, socket pinned to
+  // the validated set, no redirects, capped body.
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    return await pinnedOutboundFetch(url, init ?? {}, {
+      timeoutMs: FETCH_TIMEOUT_MS,
+      maxBytes: 256 * 1024,
+    });
   } catch {
-    throw new BlueskyAuthError(`Kon ${new URL(url).host} niet bereiken.`);
-  } finally {
-    clearTimeout(timer);
+    let host = "de server";
+    try {
+      host = new URL(url).host;
+    } catch {
+      /* keep generic */
+    }
+    throw new BlueskyAuthError(`Kon ${host} niet bereiken.`);
   }
 }
 
@@ -162,9 +172,25 @@ type DidDoc = {
 };
 
 async function resolveDidDoc(did: string): Promise<DidDoc> {
-  const url = did.startsWith("did:web:")
-    ? `https://${decodeURIComponent(did.slice("did:web:".length))}/.well-known/did.json`
-    : `https://plc.directory/${encodeURIComponent(did)}`;
+  // did:web host part is caller-controlled: a bare public hostname only —
+  // no userinfo, port, path or percent-encoded smuggling into the URL.
+  let url: string;
+  if (did.startsWith("did:web:")) {
+    let host = "";
+    try {
+      host = decodeURIComponent(did.slice("did:web:".length)).toLowerCase();
+    } catch {
+      host = "";
+    }
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
+      throw new BlueskyAuthError("Kon het Bluesky-account niet opzoeken.");
+    }
+    url = `https://${host}/.well-known/did.json`;
+  } else if (/^did:plc:[a-z0-9]+$/.test(did)) {
+    url = `https://plc.directory/${encodeURIComponent(did)}`;
+  } else {
+    throw new BlueskyAuthError("Kon het Bluesky-account niet opzoeken.");
+  }
   const res = await timedFetch(url);
   const doc = await json<DidDoc>(res);
   if (!res.ok || !doc) throw new BlueskyAuthError("Kon het Bluesky-account niet opzoeken.");

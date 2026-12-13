@@ -18,8 +18,6 @@ export const Route = createFileRoute("/api_/public/proxy-image")({
         const target = isAllowedProxyUrl(new URL(request.url).searchParams.get("url") ?? "", storageHosts);
         if (!target) return new Response("Not allowed", { status: 400 });
         try {
-          const { validateOutboundUrl } = await import("@/lib/security/ssrf-guard.server");
-          await validateOutboundUrl(target.toString(), AbortSignal.timeout(3000));
           const { readPublicImage } = await import("@/lib/public-image.server");
           const response = await readPublicImage(target.toString());
           if (response.ok) return response;

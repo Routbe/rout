@@ -1,6 +1,6 @@
 /** Network side of the ICS and CalDAV adapters. https only, public hosts only, size-capped. */
 import { isPublicHost } from "@/lib/open-web-rules";
-import { validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
+import { pinnedOutboundFetch, validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
 import { parseIcsBusy } from "./ics-parse";
 import type { RawExternalEvent } from "./zero-knowledge";
 
@@ -60,7 +60,7 @@ export async function fetchIcsFeed(url: string, from: Date, to: Date, etag?: str
   const u = await assertCalendarUrl(url);
   let res: Response;
   try {
-    res = await fetch(u, { redirect: "error", headers: { Accept: "text/calendar", ...(etag ? { "If-None-Match": etag } : {}) }, signal: AbortSignal.timeout(15000) });
+    res = await pinnedOutboundFetch(u.toString(), { headers: { Accept: "text/calendar", ...(etag ? { "If-None-Match": etag } : {}) } }, { timeoutMs: 15000, maxBytes: MAX_BYTES });
   } catch { throw new CalendarFetchError("network"); }
   if (res.status === 304) return { notModified: true as const, etag: etag ?? null };
   if (!res.ok) throw new CalendarFetchError("http_error");
@@ -95,17 +95,15 @@ export async function fetchCaldav(creds: { url: string; username: string; passwo
   const u = await assertCalendarUrl(creds.url);
   let res: Response;
   try {
-    res = await fetch(u, {
+    res = await pinnedOutboundFetch(u.toString(), {
       method: "REPORT",
-      redirect: "error",
       headers: {
         Authorization: `Basic ${btoa(`${creds.username}:${creds.password}`)}`,
         Depth: "1",
         "Content-Type": "application/xml; charset=utf-8",
       },
       body: caldavReportBody(from, to),
-      signal: AbortSignal.timeout(20000),
-    });
+    }, { timeoutMs: 20000, maxBytes: MAX_BYTES });
   } catch { throw new CalendarFetchError("network"); }
   if (res.status === 401 || res.status === 403) throw new CalendarFetchError("auth_failed");
   if (res.status !== 207 && !res.ok) throw new CalendarFetchError("http_error");

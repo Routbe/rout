@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/security/ssrf-guard.server", () => ({ pinnedOutboundFetch: (url: string, init?: RequestInit) => fetch(url, init) }));
 import { AT_NETWORKS, didFromTxt, normalizeAtHandle, verifyAtHandle } from "./atproto-verify.server";
 
 describe("AT Protocol handles", () => {

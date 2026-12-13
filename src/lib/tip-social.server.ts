@@ -5,7 +5,7 @@
  */
 import { normalizeMastodon } from "@/lib/open-web-rules";
 import { isAllowedProxyUrl } from "@/lib/image-proxy-rules";
-import { validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
+import { pinnedOutboundFetch } from "@/lib/security/ssrf-guard.server";
 
 export type SocialImage = { url: string; alt: string; postUrl: string };
 
@@ -17,8 +17,7 @@ const MAX_JSON_BYTES = 2 * 1024 * 1024;
  * never steer the server to an internal address or stream an unbounded reply.
  */
 async function getJson(url: string): Promise<unknown> {
-  const safe = await validateOutboundUrl(url);
-  const res = await fetch(safe.toString(), { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(8000) });
+  const res = await pinnedOutboundFetch(url, { headers: { Accept: "application/json" } }, { timeoutMs: 8000, maxBytes: MAX_JSON_BYTES });
   if (!res.ok) throw new Error(`http ${res.status}`);
   if (Number(res.headers.get("content-length") ?? 0) > MAX_JSON_BYTES) throw new Error("too_large");
   const reader = res.body?.getReader();

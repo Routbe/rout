@@ -56,8 +56,13 @@ export async function peekRateLimit(name: string, subject: string, sinceSec: num
 export { clientIp } from "@/lib/client-ip";
 
 /** Shared (all instances) sliding-window guard for public HTTP endpoints; null = allowed. */
-export async function guardShared(request: Request, name: string, rule: RateRule): Promise<Response | null> {
-  const r = await hitRateLimit(name, clientIp(request), rule);
+export async function guardShared(
+  request: Request,
+  name: string,
+  rule: RateRule,
+  options: { failClosed?: boolean } = {},
+): Promise<Response | null> {
+  const r = await hitRateLimit(name, clientIp(request), rule, options);
   if (r.ok) return null;
   const { tooManyRequests } = await import("@/lib/rate-limit-rules");
   return tooManyRequests(r.retryAfter);

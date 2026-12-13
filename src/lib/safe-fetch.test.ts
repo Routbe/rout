@@ -18,6 +18,8 @@ describe("SSRF guard", () => {
     "fd00::1",
     "fe80::1",
     "::ffff:127.0.0.1",
+    "::ffff:0:7f00:1",
+    "::ffff:0:169.254.169.254",
   ])("blocks internal address %s", (ip) => expect(ipBlocked(ip)).toBe(true));
   it("allows a public address", () => expect(ipBlocked("93.184.216.34")).toBe(false));
   it.each([
@@ -55,6 +57,11 @@ describe("SSRF guard", () => {
   });
   it("refuses the cloud metadata endpoint", async () => {
     expect(await safePublicFetch(new URL("http://169.254.169.254/latest/meta-data"))).toBeNull();
+    expect(await safePublicFetch(new URL("https://169.254.169.254/latest/meta-data"))).toBeNull();
+  });
+  it("is https:443 only — no http, no alternate ports", async () => {
+    expect(await safePublicFetch(new URL("http://example.org/"))).toBeNull();
+    expect(await safePublicFetch(new URL("https://example.org:8443/"))).toBeNull();
   });
 });
 

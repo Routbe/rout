@@ -71,8 +71,37 @@ export function mastodonLog(
 
 type AppCredentials = { clientId: string; clientSecret: string };
 
-/** Best-effort cache so repeat sign-ins skip the registration round-trip. */
-const appCache = new Map<string, AppCredentials>();
+/**
+ * Best-effort cache so repeat sign-ins skip the registration round-trip.
+ * Bounded LRU with a TTL: a flood of unique instances must not grow this
+ * map (or pin stale credentials) without limit.
+ */
+const APP_CACHE_MAX = 256;
+const APP_CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
+const appCache = new Map<string, { creds: AppCredentials; expiresAt: number }>();
+
+function appCacheGet(key: string): AppCredentials | null {
+  const hit = appCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    appCache.delete(key);
+    return null;
+  }
+  // LRU touch: reinsert as most-recently-used.
+  appCache.delete(key);
+  appCache.set(key, hit);
+  return hit.creds;
+}
+
+function appCacheSet(key: string, creds: AppCredentials): void {
+  appCache.delete(key);
+  appCache.set(key, { creds, expiresAt: Date.now() + APP_CACHE_TTL_MS });
+  while (appCache.size > APP_CACHE_MAX) {
+    const oldest = appCache.keys().next().value;
+    if (oldest === undefined) break;
+    appCache.delete(oldest);
+  }
+}
 
 /**
  * Persistent registration cache (db/0144): one dynamic app registration per
@@ -110,20 +139,20 @@ async function writeRegistrationCache(cacheKey: string, creds: AppCredentials): 
 }
 
 async function timedFetch(url: string, init?: RequestInit): Promise<Response> {
-  // SSRF-guard: alleen https, publieke hosts, geen privé/loopback/metadata-IPs.
-  const { validateOutboundUrl } = await import("./security/ssrf-guard.server");
-  await validateOutboundUrl(url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  // Central pinned egress guard: https:443, public DNS answers only,
+  // socket pinned to the validated set (no rebinding), no redirects,
+  // capped body — registration/token/verify responses included.
   try {
-    return await fetch(url, { ...init, redirect: "manual", signal: controller.signal });
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    return await pinnedOutboundFetch(url, init ?? {}, {
+      timeoutMs: FETCH_TIMEOUT_MS,
+      maxBytes: 256 * 1024,
+    });
   } catch {
     throw new MastodonAuthError(
       "instance_unreachable",
       "That instance could not be reached. Check the domain and try again.",
     );
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -208,12 +237,56 @@ async function openState(state: string): Promise<StatePayload> {
 
 /* --------------------------------------------------- dynamic registration */
 
-async function registerApp(instance: string, redirectUri: string): Promise<AppCredentials> {
+/**
+ * True when a registration for this instance already exists, so starting
+ * sign-in needs no new POST /api/v1/apps (and no proof-of-work).
+ */
+export async function mastodonRegistrationCached(
+  instance: string,
+  origin: string,
+): Promise<boolean> {
+  const redirectUri = `${origin.replace(/\/$/, "")}/auth/mastodon/callback`;
   const cacheKey = `${instance}|${redirectUri}`;
-  const cached = appCache.get(cacheKey) ?? (await readRegistrationCache(cacheKey));
+  if (appCacheGet(cacheKey)) return true;
+  const stored = await readRegistrationCache(cacheKey);
+  if (stored) appCacheSet(cacheKey, stored);
+  return stored !== null;
+}
+
+async function registerApp(
+  instance: string,
+  redirectUri: string,
+  authorizeRegistration?: () => Promise<boolean>,
+): Promise<AppCredentials> {
+  const cacheKey = `${instance}|${redirectUri}`;
+  const cached = appCacheGet(cacheKey) ?? (await readRegistrationCache(cacheKey));
   if (cached) {
-    appCache.set(cacheKey, cached);
+    appCacheSet(cacheKey, cached);
     return cached;
+  }
+
+  // A NEW registration is an outbound write to a third-party instance
+  // triggered by an unauthenticated visitor: it needs a memory-hard
+  // proof-of-work (verified by the caller, burned single-use) plus
+  // fail-closed per-instance and global caps, so neither IP rotation nor
+  // instance rotation can turn ROUT into a registration-spam relay or
+  // grow the registrations table without bound. Cache hits stay free.
+  if (!authorizeRegistration || !(await authorizeRegistration())) {
+    throw new MastodonAuthError(
+      "registration_proof_required",
+      "Confirm on the ROUT page before registering with a new instance.",
+    );
+  }
+  const { hitRateLimit } = await import("./rate-limit-db.server");
+  const [perInstance, global] = await Promise.all([
+    hitRateLimit("mastodon-register-instance", instance, { limit: 3, windowSec: 86_400 }, { failClosed: true }),
+    hitRateLimit("mastodon-register-global", "all", { limit: 50, windowSec: 86_400 }, { failClosed: true }),
+  ]);
+  if (!perInstance.ok || !global.ok) {
+    throw new MastodonAuthError(
+      "registration_rate_limited",
+      "Too many new instance registrations today. Try again later.",
+    );
   }
 
   const body = new URLSearchParams({
@@ -244,8 +317,8 @@ async function registerApp(instance: string, redirectUri: string): Promise<AppCr
     );
   }
   const creds = { clientId: json.client_id, clientSecret: json.client_secret };
-  appCache.set(cacheKey, creds);
-  void writeRegistrationCache(cacheKey, creds);
+  appCacheSet(cacheKey, creds);
+  await writeRegistrationCache(cacheKey, creds);
   return creds;
 }
 
@@ -262,6 +335,12 @@ export async function buildMastodonAuthorizeUrl(input: {
   origin: string;
   next?: string;
   cid?: string;
+  /**
+   * Called only when this instance has no cached registration yet; must
+   * verify (and burn) a proof-of-work for this request. Without it, a
+   * first-time instance is refused instead of registered.
+   */
+  authorizeRegistration?: () => Promise<boolean>;
 }): Promise<{ url: string; instance: string; cid: string; browserBinding: string }> {
   const cid = setMastodonCorrelationId(normalizeCorrelationId(input.cid));
   mastodonLog("info", "start_login", { instance: input.instance });
@@ -273,7 +352,7 @@ export async function buildMastodonAuthorizeUrl(input: {
     );
   }
   const redirectUri = `${input.origin.replace(/\/$/, "")}/auth/mastodon/callback`;
-  const { clientId, clientSecret } = await registerApp(instance, redirectUri);
+  const { clientId, clientSecret } = await registerApp(instance, redirectUri, input.authorizeRegistration);
   const browserBinding = crypto.randomUUID();
   const state = await sealState({
     instance,

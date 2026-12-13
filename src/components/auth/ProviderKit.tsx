@@ -10,6 +10,8 @@ import { BRAND_ICONS } from "@/utils/brandIcons";
 import { BLUESKY_SUFFIXES, normalizeBlueskyHandle, withBlueskySuffix } from "@/lib/bluesky-handle";
 import { filterMastodonServers } from "@/lib/mastodon-servers";
 import { normalizeInstance } from "@/lib/mastodon-instance";
+import { Altcha } from "@/components/Altcha";
+import { takeProof } from "@/lib/altcha-client";
 
 /** How a provider starts: Better Auth social, Better Auth generic OAuth, or our own fediverse flows. */
 export type ProviderKind = "social" | "generic" | "bluesky" | "mastodon";
@@ -139,7 +141,33 @@ export function FediverseDialog({
         return;
       }
       setBusy(true);
-      window.location.href = `/api/public/mastodon/start?instance=${encodeURIComponent(instance)}&next=${encodeURIComponent(next)}${linkParam}`;
+      // POST with a proof-of-work: registering ROUT on a first-time
+      // instance is never free; a cached instance ignores the proof.
+      void takeProof(undefined, "form")
+        .then((proof) => {
+          const form = document.createElement("form");
+          form.method = "post";
+          form.action = "/api/public/mastodon/start";
+          const fields: Record<string, string> = {
+            instance,
+            next,
+            link: link ? "1" : "0",
+            altcha: proof,
+          };
+          for (const [name, fieldValue] of Object.entries(fields)) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            input.value = fieldValue;
+            form.appendChild(input);
+          }
+          document.body.appendChild(form);
+          form.submit();
+        })
+        .catch(() => {
+          setBusy(false);
+          toast.error(t("auth.fedi.serverError"));
+        });
     }
   };
 

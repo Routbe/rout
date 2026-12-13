@@ -13,7 +13,7 @@ import { linkIntentCookie } from "@/lib/link-intent";
 
 async function redirectToInstance(
   request: Request,
-  input: { instance: string; next: string; link: boolean },
+  input: { instance: string; next: string; link: boolean; altcha?: string | null },
   status: 302 | 303,
 ): Promise<Response> {
   const { canonicalAppUrl, isApprovedHost } = await import("@/lib/app-url");
@@ -30,6 +30,12 @@ async function redirectToInstance(
       instance: input.instance,
       origin,
       next: input.next,
+      // Only spent when this instance has no cached registration yet:
+      // a first-time registration needs a burned proof-of-work.
+      authorizeRegistration: async () => {
+        const { verifyAltcha } = await import("@/lib/altcha.server");
+        return (await verifyAltcha(input.altcha ?? null, { request, action: "form" })).ok;
+      },
     });
     const { mastodonBrowserBindingCookie } = await import("@/lib/mastodon-browser-binding");
     const headers = new Headers({ location: authorizeUrl, "cache-control": "no-store" });
@@ -59,7 +65,7 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
       GET: async ({ request }) => {
         // Strikte IP-rate limit: registratie doet een uitgaand netwerkverzoek.
         const { guardShared } = await import("@/lib/rate-limit-db.server");
-        const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 });
+        const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 }, { failClosed: true });
         if (limited) return limited;
 
         const url = new URL(request.url);
@@ -78,24 +84,46 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
         const { mayRedirectDirectly, confirmInstancePage } = await import(
           "@/lib/mastodon-start-rules"
         );
-        if (!mayRedirectDirectly(instance, request.headers.get("sec-fetch-site"))) {
+        // Direct redirect only when no new registration is needed: a
+        // first-time instance always goes through the confirmation page,
+        // where the proof-of-work for the registration is solved.
+        const { canonicalAppUrl, isApprovedHost } = await import("@/lib/app-url");
+        const host = request.headers.get("host") ?? "";
+        const origin =
+          process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ||
+          (isApprovedHost(host) && !host.startsWith("localhost")
+            ? `https://${host}`
+            : canonicalAppUrl());
+        const { mastodonRegistrationCached } = await import("@/lib/mastodon-auth.server");
+        const cached = await mastodonRegistrationCached(instance, origin).catch(() => false);
+        if (!cached || !mayRedirectDirectly(instance, request.headers.get("sec-fetch-site"))) {
           const dutch = /^nl\b/i.test(request.headers.get("accept-language") ?? "");
-          return new Response(confirmInstancePage({ instance, next, link, dutch }), {
-            status: 200,
-            headers: {
-              "content-type": "text/html; charset=utf-8",
-              "cache-control": "no-store",
-              "referrer-policy": "no-referrer",
-              "x-robots-tag": "noindex",
+          let pow: import("@/lib/mastodon-start-rules").ConfirmPowChallenge | null = null;
+          if (!cached) {
+            const { createAltchaChallenge, powBindingFor } = await import("@/lib/altcha.server");
+            pow = await createAltchaChallenge({ binding: await powBindingFor(request, "form") }).catch(() => null);
+            if (!pow) return signInError("Aanmelden via Mastodon is tijdelijk niet beschikbaar.");
+          }
+          const { ensureRequestNonce } = await import("@/lib/csp-nonce");
+          return new Response(
+            confirmInstancePage({ instance, next, link, dutch, pow, nonce: ensureRequestNonce(request) }),
+            {
+              status: 200,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                "cache-control": "no-store",
+                "referrer-policy": "no-referrer",
+                "x-robots-tag": "noindex",
+              },
             },
-          });
+          );
         }
 
         return redirectToInstance(request, { instance, next, link }, 302);
       },
       POST: async ({ request }) => {
         const { guardShared } = await import("@/lib/rate-limit-db.server");
-        const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 });
+        const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 }, { failClosed: true });
         if (limited) return limited;
 
         const { isApprovedHost } = await import("@/lib/app-url");
@@ -113,7 +141,7 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
         const form = await request.formData().catch(() => null);
         const value = (key: string) => {
           const v = form?.get(key);
-          return typeof v === "string" ? v.slice(0, 512) : "";
+          return typeof v === "string" ? v.slice(0, key === "altcha" ? 4096 : 512) : "";
         };
         const { normalizeInstance } = await import("@/lib/mastodon-instance");
         const instance = normalizeInstance(value("instance"));
@@ -124,7 +152,12 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
         }
         return redirectToInstance(
           request,
-          { instance, next: value("next") || "/dashboard", link: value("link") === "1" },
+          {
+            instance,
+            next: value("next") || "/dashboard",
+            link: value("link") === "1",
+            altcha: value("altcha") || null,
+          },
           303,
         );
       },

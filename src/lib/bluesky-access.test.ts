@@ -7,6 +7,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 vi.mock("@/lib/auth/middleware", () => ({ requireAuth: {} }));
 vi.mock("./entitlement.server", () => ({ assertBlueskyAccess: mocks.access }));
 vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/lib/security/ssrf-guard.server", () => ({ pinnedOutboundFetch: (url: string, init?: RequestInit) => fetch(url, init) }));
 import { linkBlueskyHandle } from "./subdomain.functions";
 import { handleAtprotoDidRequest, writeBlueskyIdentity, writeSubdomainSettings } from "./subdomain.server";
 const invoke = linkBlueskyHandle as unknown as (arg: { data: { handle: string }; context: { userId: string } }) => Promise<unknown>;

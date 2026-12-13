@@ -19,6 +19,7 @@ import { IntakeForm } from "@/components/booking/IntakeForm";
 import { BookingMonthCalendar } from "@/components/booking/BookingMonthCalendar";
 import { TimezonePicker } from "@/components/booking/TimezonePicker";
 import { validateIntake, type IntakeAnswers } from "@/lib/booking-engine/intake";
+import { prefetchProof, takeProof } from "@/lib/altcha-client";
 import { offeredSelection } from "@/lib/booking-engine/selection";
 import {
   canonicalZone, defaultHourCycle, formatSlotTime, groupByPeriod, groupSlotsByDay, isValidTimeZone, localDayKey, type HourCycle,
@@ -45,6 +46,10 @@ export default function BookPublic({ eventTypeId, selectedStart, initial }: { ev
   const book = useServerFn(createBooking);
   const hostKeysFn = useServerFn(getHostBookingKeys);
   const holdFn = useServerFn(holdBookingSlot);
+  // Warm the proof-of-work a slot hold needs while the visitor browses.
+  useEffect(() => {
+    void prefetchProof("form").catch(() => undefined);
+  }, []);
   const releaseFn = useServerFn(releaseBookingSlot);
   // Zone and clock are read after hydration so SSR and the first client frame match; until then the
   // time picker shows a same-size placeholder instead of UTC times that would jump a moment later.
@@ -136,7 +141,8 @@ export default function BookPublic({ eventTypeId, selectedStart, initial }: { ev
     if (meta && meta.holdMinutes == null) return;
     setHolding(true);
     const previous = hold;
-    const r = await holdFn({ data: { eventTypeId, startUtc: start, replace: previous ? { id: previous.holdId, secret: previous.secret } : null } })
+    const altcha = await takeProof(undefined, "form").catch(() => null);
+    const r = await holdFn({ data: { eventTypeId, startUtc: start, replace: previous ? { id: previous.holdId, secret: previous.secret } : null, altcha } })
       .catch(() => ({ ok: false as const, reason: "unavailable" as const }));
     setHolding(false);
     if (r.ok) { setHold({ holdId: r.holdId, secret: r.secret, expiresAt: r.expiresAt, startUtc: r.startUtc }); return; }
