@@ -41,6 +41,7 @@ type Search = {
   acr_values?: string;
   login_hint?: string;
   resource?: string;
+  response_mode?: string;
   /** RFC 9126 pushed request_uri (browser carries only this + client_id). */
   request_uri?: string;
 };
@@ -68,6 +69,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     acr_values: typeof search["acr_values"] === "string" ? search["acr_values"] : undefined,
     login_hint: typeof search["login_hint"] === "string" ? search["login_hint"] : undefined,
     resource: typeof search["resource"] === "string" ? search["resource"] : undefined,
+    response_mode: typeof search["response_mode"] === "string" ? search["response_mode"] : undefined,
     request_uri: typeof search["request_uri"] === "string" ? search["request_uri"] : undefined,
   }),
   head: () => ({
@@ -185,6 +187,7 @@ function AuthorizePage() {
     acrValues: pushed?.acrValues ?? search.acr_values ?? null,
     loginHint: search.login_hint ?? null,
     resource: pushed?.resource ?? search.resource ?? null,
+    responseMode: search.response_mode ?? null,
     parRequestUri: search.request_uri ?? null,
   };
 
