@@ -1396,6 +1396,12 @@ export interface PublicOauthEmailForwardingRulesRow {
   "updated_at": string | Date;
 }
 
+export interface PublicOauthJarJtiRow {
+  "client_id": string;
+  "jti_hash": string;
+  "expires_at": string | Date;
+}
+
 export interface PublicOauthRefreshTokensRow {
   "id": string;
   "family_id": string;
@@ -3168,6 +3174,7 @@ export interface DbTables {
   "public.oauth_device_authorizations": PublicOauthDeviceAuthorizationsRow;
   "public.oauth_email_deliveries": PublicOauthEmailDeliveriesRow;
   "public.oauth_email_forwarding_rules": PublicOauthEmailForwardingRulesRow;
+  "public.oauth_jar_jti": PublicOauthJarJtiRow;
   "public.oauth_refresh_tokens": PublicOauthRefreshTokensRow;
   "public.oauth_signing_keys": PublicOauthSigningKeysRow;
   "public.oauth_step_up_challenges": PublicOauthStepUpChallengesRow;

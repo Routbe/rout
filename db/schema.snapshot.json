@@ -14659,6 +14659,61 @@
     },
     {
       "schema": "public",
+      "name": "oauth_jar_jti",
+      "columns": [
+        {
+          "name": "client_id",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "jti_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "oauth_jar_jti_client_id_check",
+          "kind": "c",
+          "def": "CHECK ((char_length(client_id) <= 500))"
+        },
+        {
+          "name": "oauth_jar_jti_jti_hash_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(jti_hash) >= 20) AND (char_length(jti_hash) <= 100)))"
+        },
+        {
+          "name": "oauth_jar_jti_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (client_id, jti_hash)"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX oauth_jar_jti_expires_at_idx ON public.oauth_jar_jti USING btree (expires_at)"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "oauth_refresh_tokens",
       "columns": [
         {
@@ -38404,6 +38459,12 @@
       "name": "rout_oauth_email_webhook_targets",
       "args": "p_clients text[]",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_email_webhook_targets(p_clients text[])\n RETURNS TABLE(client_id text, url text, secret_sealed text, secret_iv text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  select c.client_id, c.backchannel_webhook_url, c.backchannel_webhook_secret_sealed, c.backchannel_webhook_secret_iv\n    from public.oauth_clients c\n   where c.client_id = any (p_clients) and c.backchannel_webhook_url is not null\n     and exists (select 1 from public.oauth_consents k\n                  where k.user_id = public.rout_current_user_id() and k.client_id = c.client_id\n                    and k.revoked_at is null and 'email' = any (k.scopes))\n$function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_jar_jti_claim",
+      "args": "p_client text, p_jti_hash text, p_expires_at timestamp with time zone",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_jar_jti_claim(p_client text, p_jti_hash text, p_expires_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_rows integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_oauth_jar_jti_claim: system or admin only' using errcode = '42501';\n  end if;\n  if p_client is null or pg_catalog.length(p_client) not between 1 and 500\n     or p_jti_hash is null or pg_catalog.length(p_jti_hash) not between 20 and 100\n     or p_expires_at is null then\n    return false;\n  end if;\n  insert into public.oauth_jar_jti (client_id, jti_hash, expires_at)\n  values (p_client, p_jti_hash,\n          least(greatest(p_expires_at, now() + pg_catalog.make_interval(secs => 60)),\n                now() + pg_catalog.make_interval(secs => 900)))\n  on conflict do nothing;\n  get diagnostics v_rows = row_count;\n  delete from public.oauth_jar_jti j\n   where j.ctid in (select j2.ctid from public.oauth_jar_jti j2\n                     where j2.expires_at < now() limit 200);\n  return v_rows = 1;\nend $function$"
     },
     {
       "schema": "public",

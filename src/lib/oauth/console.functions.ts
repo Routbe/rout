@@ -310,6 +310,8 @@ const authorizeSchema = z.object({
   loginHint: z.string().max(200).nullable().optional(),
   /** RFC 8707 resource indicator; required for agent scopes (6B phase 2). */
   resource: z.string().max(300).nullable().optional(),
+  /** RFC 9101 signed request object JWT; claims win over browser parameters. */
+  requestObject: z.string().max(16384).nullable().optional(),
   /** JARM response mode: query (default), jwt or query.jwt. */
   responseMode: z.string().max(20).nullable().optional(),
   /** RFC 9126: one-time pushed request_uri; parameters come from the push, not the browser. */
@@ -493,12 +495,82 @@ export const resolvePushedAuthorizeRequest = createServerFn({ method: "POST" })
     return { ok: true as const, params };
   });
 
+/**
+ * RFC 9101: a signed request object replaces the browser parameters.
+ * Verified fresh on every step (describe/decide/silent) against the
+ * client's registered keys. Replay is closed persistently: at decision
+ * time (decide/silent, `consume`) the mandatory jti is claimed
+ * atomically in PostgreSQL (db/0327) — one object, one authorization
+ * response, across nodes and restarts. Display steps only peek; they
+ * issue nothing and must not burn the object. Same boundary as PAR.
+ */
+async function applyRequestObject<T extends AuthorizeInput>(data: T, consume = false): Promise<T | null> {
+  if (!data.requestObject) return data;
+  const { getClientByClientId, issuer } = await import("./provider.server");
+  const client = await getClientByClientId(data.clientId);
+  if (!client || client.status !== "active") return null;
+  const { verifyRequestObject } = await import("./jar");
+  const decision = verifyRequestObject({
+    requestObject: data.requestObject,
+    clientId: data.clientId,
+    issuer: issuer(),
+    jwks: client.jwks,
+    nowSeconds: Math.floor(Date.now() / 1000),
+  });
+  if (!decision.ok) return null;
+  if (consume) {
+    const { claimRequestObjectJti } = await import("./jar.server");
+    const claimed = await claimRequestObjectJti({
+      clientId: data.clientId, jti: decision.params.jti, exp: decision.params.exp,
+    }).catch(() => false);
+    if (!claimed) return null;
+  }
+  const { jti: _jti, exp: _exp, ...params } = decision.params;
+  return { ...data, ...params };
+}
+
+/** Consent screen bootstrap for JAR: resolve the request object to display params. */
+export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
+  .middleware([optionalAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ clientId: z.string().min(4).max(500), requestObject: z.string().min(10).max(16384) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { getClientByClientId, issuer } = await import("./provider.server");
+    const client = await getClientByClientId(data.clientId);
+    if (!client || client.status !== "active")
+      return { ok: false as const, error: "Deze app is onbekend bij ROUT." };
+    const { verifyRequestObject } = await import("./jar");
+    const decision = verifyRequestObject({
+      requestObject: data.requestObject, clientId: data.clientId, issuer: issuer(),
+      jwks: client.jwks, nowSeconds: Math.floor(Date.now() / 1000),
+    });
+    if (!decision.ok) return { ok: false as const, error: decision.error };
+    const { loginHint: _loginHint, jti: _jti, exp: _exp, ...params } = decision.params;
+    return { ok: true as const, params };
+  });
+
+/** PAR and JAR are alternative parameter carriers; never combine both in one request. */
+async function applyAuthorizeParams<T extends AuthorizeInput>(
+  data: T,
+  consume: boolean,
+): Promise<{ data: T } | { error: string }> {
+  if (data.parRequestUri && data.requestObject)
+    return { error: "Een pushed request en een signed request object kunnen niet worden gecombineerd." };
+  const pushed = await applyPushedParams(data, consume);
+  if (!pushed) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
+  const jar = await applyRequestObject(pushed, consume);
+  if (!jar) return { error: "Het signed request object is ongeldig of verlopen." };
+  return { data: jar };
+}
+
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
   .handler(async ({ data: rawData, context }): Promise<AuthorizePrompt> => {
-    const data = await applyPushedParams(rawData, false);
-    if (!data) return { ok: false, error: "Deze autorisatielink is verlopen of al gebruikt." };
+    const applied = await applyAuthorizeParams(rawData, false);
+    if ("error" in applied) return { ok: false, error: applied.error };
+    const data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) {
       const { getOwnedRedirectMismatch } = await import("./owner-redirect.server");
@@ -596,9 +668,9 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
-    const effective = await applyPushedParams(data, true);
-    if (!effective) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
-    data = effective;
+    const applied = await applyAuthorizeParams(data, true);
+    if ("error" in applied) return { error: applied.error };
+    data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
@@ -698,8 +770,9 @@ export const silentAuthorize = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
   .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
-    const data = await applyPushedParams(rawData, true);
-    if (!data) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
+    const applied = await applyAuthorizeParams(rawData, true);
+    if ("error" in applied) return { error: applied.error };
+    const data = applied.data;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;

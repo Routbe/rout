@@ -23,6 +23,7 @@ import {
   startPasskeyStepUpFn,
   finishPasskeyStepUpFn,
   silentAuthorize,
+  resolveJarAuthorizeRequest,
   resolvePushedAuthorizeRequest,
   type AuthorizePrompt,
 } from "@/lib/oauth/console.functions";
@@ -41,6 +42,8 @@ type Search = {
   acr_values?: string;
   login_hint?: string;
   resource?: string;
+  /** RFC 9101 signed request object JWT. */
+  request?: string;
   response_mode?: string;
   /** RFC 9126 pushed request_uri (browser carries only this + client_id). */
   request_uri?: string;
@@ -69,6 +72,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     acr_values: typeof search["acr_values"] === "string" ? search["acr_values"] : undefined,
     login_hint: typeof search["login_hint"] === "string" ? search["login_hint"] : undefined,
     resource: typeof search["resource"] === "string" ? search["resource"] : undefined,
+    request: typeof search["request"] === "string" ? search["request"] : undefined,
     response_mode: typeof search["response_mode"] === "string" ? search["response_mode"] : undefined,
     request_uri: typeof search["request_uri"] === "string" ? search["request_uri"] : undefined,
   }),
@@ -148,15 +152,19 @@ function AuthorizePage() {
   const sendCode = useServerFn(sendStepUpCode);
   const verifyCode = useServerFn(verifyStepUp);
   const silent = useServerFn(silentAuthorize);
+  const resolveJar = useServerFn(resolveJarAuthorizeRequest);
   const resolvePushed = useServerFn(resolvePushedAuthorizeRequest);
-  // RFC 9126: parameters (incl. prompt) come from the push, resolved server-side.
-  const [pushed, setPushed] = useState<null | {
+  // RFC 9101 (signed object) and RFC 9126 (push) are alternative parameter
+  // carriers; the server refuses a request that combines both.
+  type ResolvedParams = {
     redirectUri: string; scope: string; state: string | null; nonce: string | null;
     codeChallenge: string; codeChallengeMethod: string; prompt: string | null;
     maxAge: string | null; acrValues: string | null; resource: string | null;
-  }>(null);
-  const parPending = Boolean(search.request_uri) && !pushed;
-  const isSilent = ((pushed?.prompt ?? search.prompt) ?? "").split(" ").includes("none");
+  };
+  const [jar, setJar] = useState<null | ResolvedParams>(null);
+  const [pushed, setPushed] = useState<null | ResolvedParams>(null);
+  const carrierPending = (Boolean(search.request) && !jar) || (Boolean(search.request_uri) && !pushed);
+  const isSilent = ((jar?.prompt ?? pushed?.prompt ?? search.prompt) ?? "").split(" ").includes("none");
   const [prompt, setPrompt] = useState<AuthorizePrompt | null>(null);
   const [busy, setBusy] = useState(false);
   const [richOptIn, setRichOptIn] = useState(false);
@@ -176,17 +184,18 @@ function AuthorizePage() {
 
   const payload = {
     clientId: search.client_id ?? "",
-    redirectUri: pushed?.redirectUri ?? search.redirect_uri ?? "",
-    scope: pushed?.scope ?? search.scope ?? "openid",
-    state: pushed?.state ?? search.state ?? null,
-    nonce: pushed?.nonce ?? search.nonce ?? null,
-    codeChallenge: pushed?.codeChallenge ?? search.code_challenge ?? "",
-    codeChallengeMethod: pushed?.codeChallengeMethod ?? search.code_challenge_method ?? "",
-    prompt: pushed?.prompt ?? search.prompt ?? null,
-    maxAge: pushed?.maxAge ?? search.max_age ?? null,
-    acrValues: pushed?.acrValues ?? search.acr_values ?? null,
+    redirectUri: jar?.redirectUri ?? pushed?.redirectUri ?? search.redirect_uri ?? "",
+    scope: jar?.scope ?? pushed?.scope ?? search.scope ?? "openid",
+    state: jar?.state ?? pushed?.state ?? search.state ?? null,
+    nonce: jar?.nonce ?? pushed?.nonce ?? search.nonce ?? null,
+    codeChallenge: jar?.codeChallenge ?? pushed?.codeChallenge ?? search.code_challenge ?? "",
+    codeChallengeMethod: jar?.codeChallengeMethod ?? pushed?.codeChallengeMethod ?? search.code_challenge_method ?? "",
+    prompt: jar?.prompt ?? pushed?.prompt ?? search.prompt ?? null,
+    maxAge: jar?.maxAge ?? pushed?.maxAge ?? search.max_age ?? null,
+    acrValues: jar?.acrValues ?? pushed?.acrValues ?? search.acr_values ?? null,
     loginHint: search.login_hint ?? null,
-    resource: pushed?.resource ?? search.resource ?? null,
+    resource: jar?.resource ?? pushed?.resource ?? search.resource ?? null,
+    requestObject: search.request ?? null,
     responseMode: search.response_mode ?? null,
     parRequestUri: search.request_uri ?? null,
   };
@@ -225,6 +234,17 @@ function AuthorizePage() {
   // Niet ingelogd? Eerst aanmelden, daarna terug naar exact dit scherm.
   // prompt=none: never show a screen — redirect back with a code or an OIDC error.
   useEffect(() => {
+    if (!search.request || jar) return;
+    resolveJar({ data: { clientId: search.client_id ?? "", requestObject: search.request } })
+      .then((r) => {
+        if (r.ok) setJar(r.params);
+        else setPrompt({ ok: false, error: r.error });
+      })
+      .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.request, search.client_id]);
+
+  useEffect(() => {
     if (!search.request_uri || pushed) return;
     resolvePushed({ data: { clientId: search.client_id ?? "", requestUri: search.request_uri } })
       .then((r) => {
@@ -236,7 +256,7 @@ function AuthorizePage() {
   }, [search.request_uri, search.client_id]);
 
   useEffect(() => {
-    if (!isSilent || loading || parPending) return;
+    if (!isSilent || loading || carrierPending) return;
     if (!payload.clientId || !payload.redirectUri) {
       setPrompt({ ok: false, error: t("auth.consent.missing") });
       return;
@@ -248,16 +268,16 @@ function AuthorizePage() {
       })
       .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSilent, loading, parPending, pushed]);
+  }, [isSilent, loading, carrierPending, jar, pushed]);
 
   useEffect(() => {
-    if (isSilent || loading || user || parPending) return;
+    if (isSilent || loading || user || carrierPending) return;
     const next = `${window.location.pathname}${window.location.search}`;
     window.location.href = `/auth/sign-in?next=${encodeURIComponent(next)}`;
   }, [loading, user]);
 
   useEffect(() => {
-    if (!user || isSilent || parPending) return;
+    if (!user || isSilent || carrierPending) return;
     if (search.response_type && search.response_type !== "code") {
       setPrompt({ ok: false, error: t("auth.consent.codeFlow") });
       return;
@@ -270,7 +290,7 @@ function AuthorizePage() {
       .then(setPrompt)
       .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, search.client_id, search.redirect_uri, search.scope, search.code_challenge, pushed]);
+  }, [user, search.client_id, search.redirect_uri, search.scope, search.code_challenge, jar, pushed]);
 
   useEffect(() => {
     const key = `rout.bhm.${search.client_id ?? ""}`;

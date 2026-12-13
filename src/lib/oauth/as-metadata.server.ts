@@ -21,8 +21,13 @@ export async function authorizationServerMetadata(): Promise<Response> {
       response_modes_supported: ["query", "jwt", "query.jwt"],
       authorization_signing_alg_values_supported: ["ES256"],
       claims_parameter_supported: false,
-      request_parameter_supported: false,
+      // RFC 9101 JAR by value for clients with registered keys. By
+      // reference (request_uri fetching) is not offered; PAR has its own
+      // endpoint/URN and is not JAR-by-reference.
+      request_parameter_supported: true,
       request_uri_parameter_supported: false,
+      request_object_signing_alg_values_supported: ["ES256", "EdDSA"],
+      require_signed_request_object: false,
       grant_types_supported: ["authorization_code", "refresh_token", "client_credentials", "urn:ietf:params:oauth:grant-type:device_code"],
       device_authorization_endpoint: `${iss}/api/public/oauth/device_authorization`,
       subject_types_supported: ["public", "pairwise"],
