@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { BUNNY_PATH } from "@/lib/site";
 
 /**
  * Flat ROUT brand loader.
@@ -11,7 +10,7 @@ import { BUNNY_PATH } from "@/lib/site";
 export function BrandLoader({
   className,
   label = "Laden…",
-  size = 44,
+  size: _size = 44,
 }: {
   className?: string;
   label?: string;
@@ -30,19 +29,10 @@ export function BrandLoader({
       <span className="sr-only">{label}</span>
       <span
         aria-hidden
-        className="block shrink-0 bg-foreground/25 motion-safe:animate-pulse"
-        style={{
-          width: size,
-          height: size,
-          WebkitMaskImage: `url(${BUNNY_PATH})`,
-          maskImage: `url(${BUNNY_PATH})`,
-          WebkitMaskSize: "contain",
-          maskSize: "contain",
-          WebkitMaskRepeat: "no-repeat",
-          maskRepeat: "no-repeat",
-          WebkitMaskPosition: "center",
-          maskPosition: "center",
-        }}
+        className={cn(
+          "rout-brand-loader-mark block shrink-0 bg-foreground/25 motion-safe:animate-pulse",
+          "h-11 w-11",
+        )}
       />
     </div>
   );

@@ -414,26 +414,6 @@ export function ColorPicker({
         </div>
       </div>
 
-      <style>{`
-        .color-picker-wrapper .react-colorful {
-          width: 100%;
-          height: 150px;
-        }
-        .color-picker-wrapper .react-colorful__saturation {
-          border-radius: 12px;
-          margin-bottom: 12px;
-        }
-        .color-picker-wrapper .react-colorful__hue {
-          height: 14px;
-          border-radius: 7px;
-        }
-        .color-picker-wrapper .react-colorful__saturation-pointer,
-        .color-picker-wrapper .react-colorful__hue-pointer {
-          width: 20px;
-          height: 20px;
-          border-width: 3px;
-        }
-      `}</style>
     </div>
   );
 }

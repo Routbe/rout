@@ -119,9 +119,24 @@ export function buildContentSecurityPolicy(pathname: string, nonce?: string): st
   const directives = [
     "default-src 'self'",
     scriptSrc,
-    // React style attributes cannot carry nonces; style-src keeps
-    // 'unsafe-inline' (documented residual, script-src does not).
-    "style-src 'self' 'unsafe-inline'",
+    // style-src carries no 'unsafe-inline' anywhere. Style elements
+    // need 'self' or the per-request nonce (chart style tag); inline
+    // style attributes are refused outright on auth/secure documents
+    // (their components use Tailwind classes / stylesheet masks) and
+    // remain a counted, ratcheted residual elsewhere (React style
+    // attributes cannot carry nonces; see BROWSER-HARDENING.md).
+    `style-src 'self'${nonce ? ` 'nonce-${nonce}'` : ""}`,
+    // Sonner injects its stylesheet as a <style> element at runtime;
+    // pin its exact contents by hash (empty placeholder + toast CSS,
+    // measured in Chromium) instead of 'unsafe-inline'. A sonner upgrade
+    // that changes the CSS fails closed and shows up in the E2E gate.
+    `style-src-elem 'self'${nonce ? ` 'nonce-${nonce}'` : ""} 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='`,
+    // Auth/secure: no style attributes, except the one exact declaration
+    // Radix's toast viewport SSR-renders (pointer-events:none), pinned by
+    // hash instead of a blanket allowance.
+    authOnly
+      ? "style-src-attr 'unsafe-hashes' 'sha256-1OjyRYLAOH1vhXLUN4bBHal0rWxuwBDBP220NNc0CNU='"
+      : "style-src-attr 'unsafe-inline'",
     secure ? "img-src 'self' data: blob:" : "img-src 'self' data: blob: https:",
     secure ? "media-src 'self' blob:" : "media-src 'self' blob: https:",
     "font-src 'self' data:",
