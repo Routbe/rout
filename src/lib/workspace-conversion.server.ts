@@ -318,7 +318,7 @@ export async function sunsetStatus(userId: string) {
 
 /** After the sunset: hard-delete the login so the e-mail address is free again; workspace data stays. */
 export async function scrubSunsetAccounts(): Promise<{ scrubbed: number }> {
-  const due = (await sql`select id, ba from public.rout_due_sunset_accounts()`) as { id: string; ba: string | null }[];
+  const due = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select id, ba from public.rout_due_sunset_accounts()`)) as { id: string; ba: string | null }[]; // db/0323
   for (const u of due) await withDbContext({ userId: u.id, workspaceId: null }, () => scrubOne(u));
   return { scrubbed: due.length };
 }

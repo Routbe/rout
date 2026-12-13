@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT sync-followers — Refresh follower counts
+
+[Timer]
+OnCalendar=*-*-* 01,07,13,19:15:00 UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@sync-followers.service
+
+[Install]
+WantedBy=timers.target

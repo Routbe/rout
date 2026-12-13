@@ -113,7 +113,7 @@ export function SecondFactorStep({ allowTrust, onDone, onRestart }: { allowTrust
       )}
 
       {codeMethods.length > 1 && (
-        <div role="tablist" aria-label={t("auth.mf.secondTitle")} className="grid gap-1 rounded-xl border border-border p-1" style={{ gridTemplateColumns: `repeat(${codeMethods.length}, minmax(0, 1fr))` }}>
+        <div role="tablist" aria-label={t("auth.mf.secondTitle")} className={`grid gap-1 rounded-xl border border-border p-1 ${codeMethods.length >= 3 ? "grid-cols-3" : codeMethods.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
           {codeMethods.map((m) => {
             const Icon = icon[m];
             return (

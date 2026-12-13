@@ -129,8 +129,8 @@ export async function checkPresentation(
 /** direct_post handler body: vp_token (JSON object keyed by DCQL id) + state, or a wallet error. */
 export async function handleVpResponse(id: string, form: URLSearchParams, iss: string): Promise<{ status: number; body: Record<string, unknown> }> {
   if (!(await ready())) return { status: 503, body: { error: "temporarily_unavailable" } };
-  const { sql } = await import("@/lib/neon");
-  const req = ((await sql`select * from public.rout_vp_request_for_wallet(${id}::uuid)`) as Record<string, unknown>[])[0];
+  const { sql, withDbContext } = await import("@/lib/neon");
+  const req = ((await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_vp_request_for_wallet(${id}::uuid)`)) as Record<string, unknown>[])[0]; // db/0325
   const state = form.get("state") ?? "";
   if (!req || req["status"] !== "pending" || new Date(String(iso(req["expires_at"]))).getTime() <= Date.now() || state !== req["state"]) {
     return { status: 400, body: { error: "invalid_request" } };

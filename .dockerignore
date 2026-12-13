@@ -10,7 +10,6 @@ dist
 secrets
 selfhost-data
 worker
-db
 db-pending
 db-archive
 docs/screenshots

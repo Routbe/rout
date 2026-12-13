@@ -2,16 +2,16 @@
  * Referral-graaf op Neon: wie nodigde wie uit, hoeveel daarvan geverifieerd
  * zijn, en welke beloning dat oplevert. Server-only.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { referralReward, type ReferralReward, type ReferralStats } from "./referral-rewards";
 
 type Row = Record<string, unknown>;
 
 /** Telt de referrals opnieuw uit de graaf en schrijft ze op het profiel. */
 async function syncCounters(inviterId: string): Promise<ReferralStats> {
-  const rows = (await sql`
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
     select invited, verified_invites from public.rout_referral_counts(${inviterId}::uuid)
-  `) as Row[];
+  `)) as Row[]; // db/0325
   const invited = Number(rows[0]?.["invited"] ?? 0);
   const verifiedInvites = Number(rows[0]?.["verified_invites"] ?? 0);
 
@@ -83,9 +83,9 @@ export async function referralStatsFor(
 ): Promise<ReferralStats & { reward: ReferralReward }> {
   let stats: ReferralStats = { invited: 0, verifiedInvites: 0 };
   try {
-    const rows = (await sql`
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
       select invited, verified_invites from public.rout_referral_counts(${userId}::uuid)
-    `) as Row[];
+    `)) as Row[]; // db/0325
     stats = {
       invited: Number(rows[0]?.["invited"] ?? 0),
       verifiedInvites: Number(rows[0]?.["verified_invites"] ?? 0),

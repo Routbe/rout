@@ -109,6 +109,10 @@ export function opaquePasswordAuth() {
         }
         const user = authId ? await ctx.context.internalAdapter.findUserById(authId) : null;
         if (!user) throw new APIError("UNAUTHORIZED", { code: "invalid_credentials", message: "E-mailadres of wachtwoord klopt niet." });
+        // db/0321: the password is proven, so the server (never the browser)
+        // clears the sign-in throttle for this identity.
+        const { recordSigninSuccess } = await import("@/lib/signin-guard.server");
+        await recordSigninSuccess(user.email);
         if (user.twoFactorEnabled) {
           const { startSecondFactorChallenge } = await import("./magic-link-two-factor");
           await startSecondFactorChallenge(raw, user.id);

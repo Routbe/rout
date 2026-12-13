@@ -362,6 +362,9 @@ export interface PublicApiKeysRow {
   "created_at": string | Date;
   "updated_at": string | Date;
   "workspace_id": string | null;
+  "key_id": string | null;
+  "expires_at": string | Date | null;
+  "rotated_from": string | null;
 }
 
 export interface PublicAppEmailAssignmentsRow {
@@ -773,6 +776,7 @@ export interface PublicContactSubmissionsRow {
   "attachment_name": string | null;
   "attachment_size": string | null;
   "attachment_mime": string | null;
+  "finish_token_hash": string | null;
 }
 
 export interface PublicCreatorDonationsRow {
@@ -2632,6 +2636,7 @@ export interface PublicUsersRow {
   "trust_healed_at": string | Date | null;
   "age_floor": number | null;
   "age_floor_at": string | Date | null;
+  "agent_disabled_at": string | Date | null;
 }
 
 export interface PublicVerificationPaymentsRow {

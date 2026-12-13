@@ -9,7 +9,7 @@
  * - Double opt-in: the visitor confirms through a one-time link; optional Brevo
  *   sync happens after that confirmation only.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import {
   newSubscriberToken,
   openSubscriberEmail,
@@ -251,7 +251,7 @@ export async function exportMySubscribersCsv(userId: string, opts: { confirmedOn
 
 /** Admin overview: aggregate counts only. */
 export async function platformSubscriberCounts() {
-  const rows = (await sql`select * from public.rout_subscriber_platform_counts()`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_subscriber_platform_counts()`)) as Row[]; // db/0323
   const r = rows[0] ?? {};
   return {
     total: Number(r["total"] ?? 0),

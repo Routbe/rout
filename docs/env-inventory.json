@@ -886,6 +886,32 @@
    "vercelAdmin": false
   },
   {
+   "name": "CHROME_BIN",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "CHROME_FLAGS",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "CHROMIUM_PATH",
    "class": "worker-config",
    "owner": "rout-app",
@@ -966,6 +992,18 @@
    "vercelAdmin": false
   },
   {
+   "name": "CRON_LOCK_DIR",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/cron-runner.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelAdmin": false
+  },
+  {
    "name": "CRON_SECRET",
    "class": "required-secret",
    "owner": "rout-app",
@@ -985,6 +1023,18 @@
    "vercelAdmin": false
   },
   {
+   "name": "DATABASE_AUTH_URL",
+   "class": "secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelAdmin": false
+  },
+  {
    "name": "DATABASE_POOL_MAX",
    "class": "optional-config",
    "owner": "postgres",
@@ -995,6 +1045,18 @@
    ],
    "inEnvironmentMd": false,
    "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_SYSTEM_URL",
+   "class": "secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelAdmin": false
   },
   {
@@ -2540,6 +2602,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "READYZ_TOKEN",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/readyz-guard.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

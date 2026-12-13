@@ -60,7 +60,8 @@ export async function startDiditKyc(userId: string, originInput: string | null):
   const { verificationDecision } = await import("@/lib/identity/identity-tiers");
   const { diditAvailable } = await import("@/lib/identity/identity-rules");
   const { trustedOrigin } = await import("@/lib/safe-redirect");
-  const origin = trustedOrigin(originInput ?? "", { allowDev: process.env["VERCEL_ENV"] !== "production" }) ?? "https://rout.be";
+  const { devOriginsAllowed } = await import("@/lib/runtime-env");
+  const origin = trustedOrigin(originInput ?? "", { allowDev: devOriginsAllowed() }) ?? "https://rout.be";
   return inMemberContext(userId, async () => {
     if (verificationDecision(await id.getIdentityStatus(userId), "didit") === "reject") return { ok: false, reason: "already_verified" };
     if (!diditAvailable(await id.diditSuccessCount())) return { ok: false, reason: "limit_reached" };

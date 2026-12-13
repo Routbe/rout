@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api_/v1/support/checkout")({
         const parsed = body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "invalid_input" }, { status: 400, headers: noStore });
         const { verifyAltcha } = await import("@/lib/altcha.server");
-        if (!(await verifyAltcha(parsed.data.altcha ?? null)).ok) return Response.json({ error: "bot_check" }, { status: 400, headers: noStore });
+        if (!(await verifyAltcha(parsed.data.altcha ?? null, { request, action: "form" })).ok) return Response.json({ error: "bot_check" }, { status: 400, headers: noStore });
 
         const { currentUser } = await import("@/lib/auth/session.server");
         const user = await currentUser().catch(() => null);

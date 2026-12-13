@@ -9,9 +9,9 @@ export const getConnectClient = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.strictObject({ clientId: z.string().trim().min(1).max(200) }).parse(input))
   .handler(async ({ data }) => {
     try {
-      const { sql } = await import("@/lib/neon");
-      // Public app facts through the database: no member owns this request (db/0228).
-      const rows = (await sql`select public.rout_oauth_client_get(${data.clientId}) as c`) as Record<string, unknown>[];
+      const { sql, withDbContext } = await import("@/lib/neon");
+      // Public app facts through the database: no member owns this request (db/0228, db/0323).
+      const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_client_get(${data.clientId}) as c`)) as Record<string, unknown>[];
       const row = rows[0]?.["c"] as Record<string, unknown> | null | undefined;
       if (!row || row["status"] !== "active") return null;
       return {
