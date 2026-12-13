@@ -116,8 +116,10 @@ import { Route as AboutUsernamesRouteImport } from './routes/about.usernames'
 import { Route as AccountAccountViewRouteImport } from './routes/account.$accountView'
 import { Route as ApiClaimRootRouteImport } from './routes/api/claim-root'
 import { Route as ApiHealthRouteImport } from './routes/api_.health'
+import { Route as ApiHealthzRouteImport } from './routes/api_.healthz'
 import { Route as ApiMcpRouteImport } from './routes/api_.mcp'
 import { Route as ApiPaymentStatusRouteImport } from './routes/api_.payment-status'
+import { Route as ApiReadyzRouteImport } from './routes/api_.readyz'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as AuthAuthViewRouteImport } from './routes/auth.$authView'
 import { Route as AuthBlueskyRouteImport } from './routes/auth.bluesky'
@@ -247,6 +249,7 @@ import { Route as SupportPartnersRouteImport } from './routes/support.partners'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as VCardIdRouteImport } from './routes/v.$cardId'
 import { Route as WSlugRouteImport } from './routes/w.$slug'
+import { Route as WorkersRoutPowDotjsRouteImport } from './routes/workers.rout-pow[.]js'
 import { Route as WorkspaceTransferTokenRouteImport } from './routes/workspace-transfer.$token'
 import { Route as DotwellKnownOauthAuthorizationServerOid4vciRouteImport } from './routes/[.]well-known.oauth-authorization-server.oid4vci'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
@@ -432,6 +435,7 @@ import { Route as ApiPublicMastodonServersRouteImport } from './routes/api_.publ
 import { Route as ApiPublicMastodonStartRouteImport } from './routes/api_.public.mastodon.start'
 import { Route as ApiPublicOauthDevice_authorizationRouteImport } from './routes/api_.public.oauth.device_authorization'
 import { Route as ApiPublicOauthIntrospectRouteImport } from './routes/api_.public.oauth.introspect'
+import { Route as ApiPublicOauthParRouteImport } from './routes/api_.public.oauth.par'
 import { Route as ApiPublicOauthPictureRouteImport } from './routes/api_.public.oauth.picture'
 import { Route as ApiPublicOauthRegisterRouteImport } from './routes/api_.public.oauth.register'
 import { Route as ApiPublicOauthRevokeRouteImport } from './routes/api_.public.oauth.revoke'
@@ -1047,6 +1051,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthzRoute = ApiHealthzRouteImport.update({
+  id: '/api_/healthz',
+  path: '/api/healthz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api_/mcp',
   path: '/api/mcp',
@@ -1055,6 +1064,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
 const ApiPaymentStatusRoute = ApiPaymentStatusRouteImport.update({
   id: '/api_/payment-status',
   path: '/api/payment-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReadyzRoute = ApiReadyzRouteImport.update({
+  id: '/api_/readyz',
+  path: '/api/readyz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthIndexRoute = AuthIndexRouteImport.update({
@@ -1704,6 +1718,11 @@ const VCardIdRoute = VCardIdRouteImport.update({
 const WSlugRoute = WSlugRouteImport.update({
   id: '/w/$slug',
   path: '/w/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkersRoutPowDotjsRoute = WorkersRoutPowDotjsRouteImport.update({
+  id: '/workers/rout-pow.js',
+  path: '/workers/rout-pow.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkspaceTransferTokenRoute = WorkspaceTransferTokenRouteImport.update({
@@ -2722,6 +2741,11 @@ const ApiPublicOauthIntrospectRoute =
     path: '/api/public/oauth/introspect',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOauthParRoute = ApiPublicOauthParRouteImport.update({
+  id: '/api_/public/oauth/par',
+  path: '/api/public/oauth/par',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOauthPictureRoute = ApiPublicOauthPictureRouteImport.update({
   id: '/api_/public/oauth/picture',
   path: '/api/public/oauth/picture',
@@ -3215,8 +3239,10 @@ export interface FileRoutesByFullPath {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/healthz': typeof ApiHealthzRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/payment-status': typeof ApiPaymentStatusRoute
+  '/api/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -3334,6 +3360,7 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about/': typeof AboutIndexRoute
   '/auth/': typeof AuthIndexRoute
@@ -3531,6 +3558,7 @@ export interface FileRoutesByFullPath {
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -3694,8 +3722,10 @@ export interface FileRoutesByTo {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/healthz': typeof ApiHealthzRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/payment-status': typeof ApiPaymentStatusRoute
+  '/api/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -3812,6 +3842,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about': typeof AboutIndexRoute
   '/auth': typeof AuthIndexRoute
@@ -4007,6 +4038,7 @@ export interface FileRoutesByTo {
   '/api/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -4186,8 +4218,10 @@ export interface FileRoutesById {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api_/health': typeof ApiHealthRoute
+  '/api_/healthz': typeof ApiHealthzRoute
   '/api_/mcp': typeof ApiMcpRoute
   '/api_/payment-status': typeof ApiPaymentStatusRoute
+  '/api_/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth_/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -4305,6 +4339,7 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/v/$cardId': typeof VCardIdRoute
   '/w/$slug': typeof WSlugRoute
+  '/workers/rout-pow.js': typeof WorkersRoutPowDotjsRoute
   '/workspace-transfer/$token': typeof WorkspaceTransferTokenRoute
   '/about/': typeof AboutIndexRoute
   '/auth/': typeof AuthIndexRoute
@@ -4502,6 +4537,7 @@ export interface FileRoutesById {
   '/api_/public/mastodon/start': typeof ApiPublicMastodonStartRoute
   '/api_/public/oauth/device_authorization': typeof ApiPublicOauthDevice_authorizationRoute
   '/api_/public/oauth/introspect': typeof ApiPublicOauthIntrospectRoute
+  '/api_/public/oauth/par': typeof ApiPublicOauthParRoute
   '/api_/public/oauth/picture': typeof ApiPublicOauthPictureRoute
   '/api_/public/oauth/register': typeof ApiPublicOauthRegisterRoute
   '/api_/public/oauth/revoke': typeof ApiPublicOauthRevokeRoute
@@ -4681,8 +4717,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api/health'
+    | '/api/healthz'
     | '/api/mcp'
     | '/api/payment-status'
+    | '/api/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth/confirm-email-change'
@@ -4800,6 +4838,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about/'
     | '/auth/'
@@ -4997,6 +5036,7 @@ export interface FileRouteTypes {
     | '/api/public/mastodon/start'
     | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
+    | '/api/public/oauth/par'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
@@ -5160,8 +5200,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api/health'
+    | '/api/healthz'
     | '/api/mcp'
     | '/api/payment-status'
+    | '/api/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth/confirm-email-change'
@@ -5278,6 +5320,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about'
     | '/auth'
@@ -5473,6 +5516,7 @@ export interface FileRouteTypes {
     | '/api/public/mastodon/start'
     | '/api/public/oauth/device_authorization'
     | '/api/public/oauth/introspect'
+    | '/api/public/oauth/par'
     | '/api/public/oauth/picture'
     | '/api/public/oauth/register'
     | '/api/public/oauth/revoke'
@@ -5651,8 +5695,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api_/health'
+    | '/api_/healthz'
     | '/api_/mcp'
     | '/api_/payment-status'
+    | '/api_/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth_/confirm-email-change'
@@ -5770,6 +5816,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/v/$cardId'
     | '/w/$slug'
+    | '/workers/rout-pow.js'
     | '/workspace-transfer/$token'
     | '/about/'
     | '/auth/'
@@ -5967,6 +6014,7 @@ export interface FileRouteTypes {
     | '/api_/public/mastodon/start'
     | '/api_/public/oauth/device_authorization'
     | '/api_/public/oauth/introspect'
+    | '/api_/public/oauth/par'
     | '/api_/public/oauth/picture'
     | '/api_/public/oauth/register'
     | '/api_/public/oauth/revoke'
@@ -6125,8 +6173,10 @@ export interface RootRouteChildren {
   APublicIdRoute: typeof APublicIdRoute
   AccountAccountViewRoute: typeof AccountAccountViewRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiHealthzRoute: typeof ApiHealthzRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiPaymentStatusRoute: typeof ApiPaymentStatusRoute
+  ApiReadyzRoute: typeof ApiReadyzRoute
   AuthConfirmEmailChangeRoute: typeof AuthConfirmEmailChangeRoute
   AuthContinueRoute: typeof AuthContinueRoute
   AuthFreezeAccountRoute: typeof AuthFreezeAccountRoute
@@ -6172,6 +6222,7 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   VCardIdRoute: typeof VCardIdRoute
   WSlugRoute: typeof WSlugRoute
+  WorkersRoutPowDotjsRoute: typeof WorkersRoutPowDotjsRoute
   WorkspaceTransferTokenRoute: typeof WorkspaceTransferTokenRoute
   DiscoverIndexRoute: typeof DiscoverIndexRoute
   ApiAccessVerifyRoute: typeof ApiAccessVerifyRoute
@@ -6275,6 +6326,7 @@ export interface RootRouteChildren {
   ApiPublicMastodonStartRoute: typeof ApiPublicMastodonStartRoute
   ApiPublicOauthDevice_authorizationRoute: typeof ApiPublicOauthDevice_authorizationRoute
   ApiPublicOauthIntrospectRoute: typeof ApiPublicOauthIntrospectRoute
+  ApiPublicOauthParRoute: typeof ApiPublicOauthParRoute
   ApiPublicOauthPictureRoute: typeof ApiPublicOauthPictureRoute
   ApiPublicOauthRegisterRoute: typeof ApiPublicOauthRegisterRoute
   ApiPublicOauthRevokeRoute: typeof ApiPublicOauthRevokeRoute
@@ -7076,6 +7128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/healthz': {
+      id: '/api_/healthz'
+      path: '/api/healthz'
+      fullPath: '/api/healthz'
+      preLoaderRoute: typeof ApiHealthzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/mcp': {
       id: '/api_/mcp'
       path: '/api/mcp'
@@ -7088,6 +7147,13 @@ declare module '@tanstack/react-router' {
       path: '/api/payment-status'
       fullPath: '/api/payment-status'
       preLoaderRoute: typeof ApiPaymentStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/readyz': {
+      id: '/api_/readyz'
+      path: '/api/readyz'
+      fullPath: '/api/readyz'
+      preLoaderRoute: typeof ApiReadyzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/': {
@@ -7991,6 +8057,13 @@ declare module '@tanstack/react-router' {
       path: '/w/$slug'
       fullPath: '/w/$slug'
       preLoaderRoute: typeof WSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workers/rout-pow.js': {
+      id: '/workers/rout-pow.js'
+      path: '/workers/rout-pow.js'
+      fullPath: '/workers/rout-pow.js'
+      preLoaderRoute: typeof WorkersRoutPowDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workspace-transfer/$token': {
@@ -9288,6 +9361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOauthIntrospectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/oauth/par': {
+      id: '/api_/public/oauth/par'
+      path: '/api/public/oauth/par'
+      fullPath: '/api/public/oauth/par'
+      preLoaderRoute: typeof ApiPublicOauthParRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/oauth/picture': {
       id: '/api_/public/oauth/picture'
       path: '/api/public/oauth/picture'
@@ -10533,8 +10613,10 @@ const rootRouteChildren: RootRouteChildren = {
   APublicIdRoute: APublicIdRoute,
   AccountAccountViewRoute: AccountAccountViewRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiHealthzRoute: ApiHealthzRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiPaymentStatusRoute: ApiPaymentStatusRoute,
+  ApiReadyzRoute: ApiReadyzRoute,
   AuthConfirmEmailChangeRoute: AuthConfirmEmailChangeRoute,
   AuthContinueRoute: AuthContinueRoute,
   AuthFreezeAccountRoute: AuthFreezeAccountRoute,
@@ -10580,6 +10662,7 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   VCardIdRoute: VCardIdRoute,
   WSlugRoute: WSlugRoute,
+  WorkersRoutPowDotjsRoute: WorkersRoutPowDotjsRoute,
   WorkspaceTransferTokenRoute: WorkspaceTransferTokenRoute,
   DiscoverIndexRoute: DiscoverIndexRoute,
   ApiAccessVerifyRoute: ApiAccessVerifyRoute,
@@ -10686,6 +10769,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOauthDevice_authorizationRoute:
     ApiPublicOauthDevice_authorizationRoute,
   ApiPublicOauthIntrospectRoute: ApiPublicOauthIntrospectRoute,
+  ApiPublicOauthParRoute: ApiPublicOauthParRoute,
   ApiPublicOauthPictureRoute: ApiPublicOauthPictureRoute,
   ApiPublicOauthRegisterRoute: ApiPublicOauthRegisterRoute,
   ApiPublicOauthRevokeRoute: ApiPublicOauthRevokeRoute,

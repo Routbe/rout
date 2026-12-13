@@ -312,6 +312,8 @@ const authorizeSchema = z.object({
   resource: z.string().max(300).nullable().optional(),
   /** JARM response mode: query (default), jwt or query.jwt. */
   responseMode: z.string().max(20).nullable().optional(),
+  /** RFC 9126: one-time pushed request_uri; parameters come from the push, not the browser. */
+  parRequestUri: z.string().max(4096).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -448,10 +450,55 @@ async function checkRequest(data: AuthorizeInput) {
 }
 
 
+/**
+ * RFC 9126: when the browser carries only client_id + request_uri, the
+ * effective parameters are the pushed ones — anything else the browser
+ * sent is ignored (RFC 9126 §2.2). Peek for display, consume (one-time
+ * claim) at decision time. Returns null on expired/reused/foreign URI.
+ */
+async function applyPushedParams<T extends AuthorizeInput>(data: T, consume: boolean): Promise<T | null> {
+  if (!data.parRequestUri) return data;
+  const { peekPushedParams, consumePushedParams } = await import("./par.server");
+  const pushed = consume
+    ? await consumePushedParams(data.parRequestUri, data.clientId)
+    : await peekPushedParams(data.parRequestUri, data.clientId);
+  if (!pushed) return null;
+  return {
+    ...data,
+    redirectUri: pushed.redirectUri,
+    scope: pushed.scope,
+    state: pushed.state,
+    nonce: pushed.nonce,
+    codeChallenge: pushed.codeChallenge,
+    codeChallengeMethod: pushed.codeChallengeMethod,
+    prompt: pushed.prompt,
+    maxAge: pushed.maxAge,
+    acrValues: pushed.acrValues,
+    loginHint: pushed.loginHint,
+    resource: pushed.resource,
+  };
+}
+
+/** Consent screen bootstrap for PAR: resolve request_uri to display params (login_hint stays server-side). */
+export const resolvePushedAuthorizeRequest = createServerFn({ method: "POST" })
+  .middleware([optionalAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ clientId: z.string().min(4).max(500), requestUri: z.string().min(10).max(4096) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { peekPushedParams } = await import("./par.server");
+    const pushed = await peekPushedParams(data.requestUri, data.clientId);
+    if (!pushed) return { ok: false as const, error: "Deze autorisatielink is verlopen of al gebruikt." };
+    const { loginHint: _loginHint, jti: _jti, exp: _exp, ...params } = pushed;
+    return { ok: true as const, params };
+  });
+
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
-  .handler(async ({ data, context }): Promise<AuthorizePrompt> => {
+  .handler(async ({ data: rawData, context }): Promise<AuthorizePrompt> => {
+    const data = await applyPushedParams(rawData, false);
+    if (!data) return { ok: false, error: "Deze autorisatielink is verlopen of al gebruikt." };
     const checked = await checkRequest(data);
     if ("error" in checked) {
       const { getOwnedRedirectMismatch } = await import("./owner-redirect.server");
@@ -541,13 +588,17 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       matchedIdentity: z.object({ kind: z.string().max(20), value: z.string().min(1).max(320) }).optional(),
     }).parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ redirectTo: string } | { error: string }> => {
+  .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
+    let data = rawData;
     {
       const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
       const { RATE_RULES } = await import("@/lib/rate-limit-rules");
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
+    const effective = await applyPushedParams(data, true);
+    if (!effective) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
+    data = effective;
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
@@ -646,7 +697,9 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
 export const silentAuthorize = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => authorizeSchema.parse(data))
-  .handler(async ({ data, context }): Promise<{ redirectTo: string } | { error: string }> => {
+  .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
+    const data = await applyPushedParams(rawData, true);
+    if (!data) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
     const checked = await checkRequest(data);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;

@@ -281,11 +281,15 @@ describe("migration files from 0255 on", () => {
     // Only the borrowed owner role around execute_account_merge, as in 0215/0242.
     expect(all.filter((s) => OWN.test(s))).toHaveLength(2);
     const statements = all.filter((s) => !OWN.test(s));
-    expect(definersUpTo0258).toHaveLength(348);
-    expect(statements).toHaveLength(definersUpTo0258.length);
+    // 0321 dropped rout_contact_submission_finish/3 for the token-bound /4,
+    // so one 0258 statement names a signature that no longer exists.
+    expect(definersUpTo0258).toHaveLength(347);
+    expect(statements).toHaveLength(definersUpTo0258.length + 1);
     const keys = statements.map((s) => s.match(/^alter function (.+) set search_path = pg_catalog, pg_temp$/)?.[1]);
     expect(keys.every(Boolean)).toBe(true);
-    expect([...keys].sort()).toEqual(definersUpTo0258.map((f) => f.key).sort());
+    const dropped = keys.filter((k) => !definersUpTo0258.some((f) => f.key === k));
+    expect(dropped).toEqual(["public.rout_contact_submission_finish(p_id uuid, p_status text, p_error text)"]);
+    expect(keys.filter((k) => k !== dropped[0]).sort()).toEqual(definersUpTo0258.map((f) => f.key).sort());
   });
 
   it("every function that became a definer after 0258 does so, pinned, in the migration listed for it", () => {
@@ -392,9 +396,9 @@ describe("batch 1 functions still run with search_path = pg_catalog (all migrati
         ["select * from public.rout_ephemeral_vault_read($1::uuid)", id],
         ["select * from public.rout_ephemeral_vault_commit($1::uuid, 'h', 'n', 's', 'b', 'k')", id],
         ["select public.rout_purge_expired_ephemeral_vaults()"],
-        ["select public.signin_guard_status(repeat('b', 32))"],
-        ["select public.signin_guard_record(repeat('b', 32), false)"],
-        ["select public.signin_guard_record(repeat('b', 32), true)"],
+        ["select public.signin_guard_status(repeat('b', 64))"],
+        ["select public.signin_guard_record(repeat('b', 64), false)"],
+        ["select public.signin_guard_record(repeat('b', 64), true)"],
         ["select * from public.rout_resolve_account('@nobody')"],
         ["select public.email_freeze_owner('x')"],
         ["select public.delete_account()"],
@@ -493,7 +497,9 @@ describe("batch 2 functions run their normal paths with search_path = pg_catalog
         [`select * from public.rout_parent_lookup('${h("8")}')`],
         [`select public.rout_parent_set_qa_level('${h("8")}', 'verified_only') as v`],
         [`select public.rout_parent_approve_consent('${h("8")}') as v`],
+        as(""), // db/0324: minor boolean is system/admin only
         ["select public.rout_user_is_minor($1) as v", kid],
+        as(kid),
         [`select public.rout_parent_request_payment($1, '${h("7")}', '{"item":"pro"}'::jsonb) as v`, kid],
         [`select public.rout_parent_mark_payment('${h("7")}') as v`],
       ];
@@ -632,7 +638,11 @@ describe("batch 4 and pg_temp after 0258 (all migrations replayed)", () => {
         if (step.action === "run" && step.file !== REST) await db.exec(`begin;\n${readFileSync(join(DB_DIR, step.file), "utf8")}\n;commit;`);
       }
       const before = await definerDefs();
-      await db.exec(`begin;\n${readFileSync(join(DB_DIR, REST), "utf8")}\n;commit;`);
+      // 0321 dropped rout_contact_submission_finish/3 (token-bound /4 now);
+      // its 0258 alter names a signature that no longer exists at replay end.
+      const rest = readFileSync(join(DB_DIR, REST), "utf8")
+        .split(/;\n/).filter((st) => !st.includes("rout_contact_submission_finish(p_id uuid, p_status text, p_error text)")).join(";\n");
+      await db.exec(`begin;\n${rest}\n;commit;`);
       const after = await definerDefs();
       expect(after.size).toBe(before.size);
       const strip = (d: string) => d.replace(/^ SET search_path TO .*$/m, "");

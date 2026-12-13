@@ -1,0 +1,113 @@
+# Fase 5 / P1b: hardened container builds with CycloneDX SBOM and SLSA
+# provenance. Builds app, omni-worker and migrator images (digest-pinned
+# bases, non-root, read-only rootfs at runtime via compose), generates a
+# CycloneDX SBOM per image and, on main, attests build provenance.
+# Nothing is pushed to a registry from PRs.
+name: Containers
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
+      - "Caddyfile"
+      - "package.json"
+      - "bun.lock"
+      - "worker/package.json"
+      - "worker/bun.lock"
+      - ".github/workflows/containers.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
+      - "package.json"
+      - "bun.lock"
+      - "worker/package.json"
+      - "worker/bun.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build + SBOM (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: rout-app
+            file: Dockerfile
+            target: runtime
+          - image: rout-migrator
+            file: Dockerfile
+            target: migrator
+          - image: rout-omni-worker
+            file: worker/Dockerfile
+            target: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (SBOM + provenance attestations in-build)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          tags: ${{ matrix.image }}:ci
+          load: true
+          sbom: true
+          provenance: mode=max
+      - name: CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ matrix.image }}:ci
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.image }}.cyclonedx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ matrix.image }}
+          path: sbom-${{ matrix.image }}.cyclonedx.json
+          retention-days: 90
+      - name: Non-root + read-only rootfs smoke
+        run: |
+          user="$(docker image inspect ${{ matrix.image }}:ci --format '{{.Config.User}}')"
+          echo "image user: ${user:-<root>}"
+          [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "0" ]
+      - name: SLSA build provenance attestation (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: false
+      - name: Record third-party image digests (compose pinning input)
+        if: matrix.image == 'rout-app'
+        run: |
+          for img in caddy:2.10.2-alpine postgres:18.1-alpine valkey/valkey:8.1.4-alpine; do
+            docker buildx imagetools inspect "$img" --format '{{.Manifest.Digest}}' \
+              | sed "s#^#$img #"
+          done | tee third-party-digests.txt
+      - uses: actions/upload-artifact@v7
+        if: matrix.image == 'rout-app'
+        with:
+          name: third-party-digests
+          path: third-party-digests.txt
+          retention-days: 90

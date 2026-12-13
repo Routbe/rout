@@ -30,6 +30,12 @@ export async function authorizationServerMetadata(): Promise<Response> {
       introspection_endpoint: `${iss}/api/public/oauth/introspect`,
       end_session_endpoint: ep.endSessionUrl,
       authorization_response_iss_parameter_supported: true,
+      // RFC 9126 PAR: offered to confidential clients; not yet required
+      // for every client (public CIMD/agent clients cannot push), so the
+      // honest global value stays false until a per-client FAPI profile
+      // enforces it.
+      pushed_authorization_request_endpoint: `${iss}/api/public/oauth/par`,
+      require_pushed_authorization_requests: false,
       prompt_values_supported: ["none", "login", "consent"],
       acr_values_supported: ["urn:rout:acr:passkey"],
       id_token_signing_alg_values_supported: ["ES256"],
@@ -38,7 +44,8 @@ export async function authorizationServerMetadata(): Promise<Response> {
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic", "private_key_jwt", "none"],
       token_endpoint_auth_signing_alg_values_supported: ["ES256", "EdDSA"],
-      dpop_signing_alg_values_supported: ["ES256", "Ed25519"],
+      // JOSE alg names (RFC 9449): EdDSA, not the curve name Ed25519.
+      dpop_signing_alg_values_supported: ["ES256", "EdDSA"],
       // 6B phase 2: CIMD primary, DCR fallback (class-1 only, rate-limited).
       registration_endpoint: `${iss}/api/public/oauth/register`,
       client_id_metadata_document_supported: true,
