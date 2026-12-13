@@ -670,8 +670,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
         await sendSiteMail(r.email, appConnectedMail({ lang: r.lang, name: r.name, app: client.name, scopes, manageUrl: `${siteOrigin()}/dashboard` }), ["console", "app-connected"]);
       });
     }
-    const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: redirectWith(data.redirectUri, data.state, { code }) };
   });
 
 /**
@@ -722,8 +721,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       nonce: data.nonce ?? null,
       resource: checked.resource,
     });
-    const { issuer } = await import("./provider.server");
-    return { redirectTo: redirectWith(data.redirectUri, data.state, { code, iss: issuer() }) };
+    return { redirectTo: redirectWith(data.redirectUri, data.state, { code }) };
   });
 
 /* ------------------------------------------------------------ step-up ---- */

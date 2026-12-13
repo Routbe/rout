@@ -43,7 +43,8 @@ export async function authorizationServerMetadata(): Promise<Response> {
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic", "private_key_jwt", "none"],
       token_endpoint_auth_signing_alg_values_supported: ["ES256", "EdDSA"],
-      dpop_signing_alg_values_supported: ["ES256", "Ed25519"],
+      // JOSE alg names (RFC 9449): EdDSA, not the curve name Ed25519.
+      dpop_signing_alg_values_supported: ["ES256", "EdDSA"],
       // 6B phase 2: CIMD primary, DCR fallback (class-1 only, rate-limited).
       registration_endpoint: `${iss}/api/public/oauth/register`,
       client_id_metadata_document_supported: true,

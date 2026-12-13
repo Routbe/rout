@@ -130,9 +130,16 @@ export function canonicalIp(ip: string): string | null {
  * The edge-verified client address, or null when no trusted edge header
  * carries a single well-formed address. See the module doc for the rule.
  */
-export function trustedClientIp(headers: HeaderGetter): string | null {
+export function trustedClientIp(
+  headers: HeaderGetter,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
   const candidates: string[] = [];
-  for (const name of ["x-real-ip", "x-vercel-forwarded-for"]) {
+  // On self-host the only trusted edge is Caddy (x-real-ip). The Vercel
+  // header is stripped there, but ignoring it outright keeps a direct-to-app
+  // request from minting rate-limit buckets if Caddy is ever bypassed.
+  const names = env["SELFHOST_ENABLED"] === "true" ? ["x-real-ip"] : ["x-real-ip", "x-vercel-forwarded-for"];
+  for (const name of names) {
     const raw = headers.get(name)?.trim() ?? "";
     if (!raw) continue;
     // A chain is not an edge-set single address; refuse, never pick a hop.

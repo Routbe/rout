@@ -197,7 +197,7 @@ export async function listClients(ownerUserId: string, workspaceId: string | nul
  * so the owner-scoped table itself is not visible to them. Never the secret hash.
  */
 async function clientRowById(clientId: string): Promise<Row | null> {
-  const rows = (await sql`select public.rout_oauth_client_get(${clientId}) as c`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_client_get(${clientId}) as c`)) as Row[]; // db/0323
   const row = rows[0]?.["c"];
   if (!row || typeof row !== "object") return null;
   const r = row as Row;
@@ -206,7 +206,7 @@ async function clientRowById(clientId: string): Promise<Row | null> {
 
 /** Peppered client-secret hash of an active app, for client authentication only. */
 async function clientSecretHash(clientId: string): Promise<string | null> {
-  const rows = (await sql`select public.rout_oauth_client_secret_hash(${clientId}) as h`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_client_secret_hash(${clientId}) as h`)) as Row[]; // db/0323
   const hash = rows[0]?.["h"];
   return typeof hash === "string" ? hash : null;
 }

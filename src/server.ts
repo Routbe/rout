@@ -8,6 +8,7 @@ import { ensureRequestNonce } from "./lib/csp-nonce";
 import { fetchMetadataDecision } from "./lib/fetch-metadata";
 import { redirectDocument, withRedirectBody } from "./lib/seo/redirect-body";
 import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
+import { installGracefulShutdown } from "./lib/draining";
 
 type ServerEntry = {
   fetch: (
@@ -18,6 +19,10 @@ type ServerEntry = {
 
 // Server renders translate direct i18n.t() calls in the request's own locale.
 installRequestScopedTranslator();
+
+// Self-host graceful shutdown: SIGTERM flips /api/readyz to 503 (draining)
+// before exit, so Caddy/LB stops routing to this node. No-op on Vercel.
+installGracefulShutdown();
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 

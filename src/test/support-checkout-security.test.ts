@@ -33,7 +33,7 @@ describe("public support checkout guards", () => {
   });
   it.each([2, 3])("allows intended anonymous privacy level %i only after the proof", async (level) => {
     expect((await handler({ request: request("https://rout.be", level) })).status).toBe(200);
-    expect(mocks.proof).toHaveBeenCalledWith("proof"); expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ signedIn: false, level }));
+    expect(mocks.proof).toHaveBeenCalledWith("proof", expect.objectContaining({ action: "form" })); expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ signedIn: false, level }));
   });
   it("requires sign-in for identity-linked level one", async () => {
     expect((await handler({ request: request("https://rout.be", 1) })).status).toBe(401);
