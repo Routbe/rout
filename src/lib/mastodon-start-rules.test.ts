@@ -22,6 +22,29 @@ describe("mastodon start open-redirect guard", () => {
     expect(isTrustedConfirmOrigin("not a url", "rout.be", approved)).toBe(false);
   });
 
+  it("unicode-escapes JSON embedded in the PoW inline script", () => {
+    const html = confirmInstancePage({
+      instance: "my.server",
+      next: "/x",
+      link: false,
+      dutch: false,
+      nonce: "abc",
+      pow: {
+        challenge: "</script><script>alert(1)</script>",
+        salt: "a&b",
+        signature: "sig",
+        tier: 0,
+        algorithm: "rout-pow",
+      },
+    });
+    expect(html).not.toContain("</script><script>alert(1)");
+    expect(html).toContain("\\u003c/script\\u003e");
+    expect(html).toContain("a\\u0026b");
+    // The only script element is the nonce-carrying PoW bootstrap.
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html).toContain('<script nonce="abc">');
+  });
+
   it("names the server and escapes form values", () => {
     const html = confirmInstancePage({ instance: "my.server", next: '/x"><script>', link: true, dutch: true });
     expect(html).toContain("<strong>my.server</strong>");

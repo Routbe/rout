@@ -33,6 +33,21 @@ export function isTrustedConfirmOrigin(
   return isApprovedHost(host);
 }
 
+/**
+ * JSON for an inline <script>: JSON.stringify alone does not stop a
+ * string value from closing the script element, so the HTML-significant
+ * characters and the JS line separators are unicode-escaped. The parsed
+ * value is unchanged.
+ */
+function jsonForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
@@ -89,7 +104,7 @@ export function confirmInstancePage(input: {
   const powStatus = input.pow ? `<p id="pow-status" aria-live="polite">${t.working}</p>` : "";
   const disabled = input.pow ? " disabled" : "";
   const script = input.pow
-    ? `<script${nonceAttr}>(function(){var ch=${JSON.stringify(input.pow).replace(/</g, "\\u003c")};var btn=document.getElementById("go");var field=document.getElementById("altcha");var status=document.getElementById("pow-status");function fail(){status.textContent=${JSON.stringify(t.failed)};}try{var policy=window.trustedTypes&&window.trustedTypes.createPolicy?window.trustedTypes.createPolicy("rout-worker",{createScriptURL:function(u){if(u!=="/workers/rout-pow.js")throw new Error("blocked");return u;}}):null;var worker=new Worker(policy?policy.createScriptURL("/workers/rout-pow.js"):"/workers/rout-pow.js",{type:"module",name:"rout-pow"});var timer=setTimeout(function(){worker.terminate();fail();},120000);worker.onmessage=function(e){clearTimeout(timer);worker.terminate();if(e.data&&typeof e.data.nonce==="string"){field.value=btoa(JSON.stringify({v:2,algorithm:ch.algorithm,challenge:ch.challenge,salt:ch.salt,signature:ch.signature,nonce:e.data.nonce}));status.textContent="";btn.disabled=false;}else fail();};worker.onerror=worker.onmessageerror=function(){clearTimeout(timer);fail();};worker.postMessage({seedHex:ch.challenge,tier:ch.tier});}catch(e){fail();}})();</script>`
+    ? `<script${nonceAttr}>(function(){var ch=${jsonForInlineScript(input.pow)};var btn=document.getElementById("go");var field=document.getElementById("altcha");var status=document.getElementById("pow-status");function fail(){status.textContent=${jsonForInlineScript(t.failed)};}try{var policy=window.trustedTypes&&window.trustedTypes.createPolicy?window.trustedTypes.createPolicy("rout-worker",{createScriptURL:function(u){if(u!=="/workers/rout-pow.js")throw new Error("blocked");return u;}}):null;var worker=new Worker(policy?policy.createScriptURL("/workers/rout-pow.js"):"/workers/rout-pow.js",{type:"module",name:"rout-pow"});var timer=setTimeout(function(){worker.terminate();fail();},120000);worker.onmessage=function(e){clearTimeout(timer);worker.terminate();if(e.data&&typeof e.data.nonce==="string"){field.value=btoa(JSON.stringify({v:2,algorithm:ch.algorithm,challenge:ch.challenge,salt:ch.salt,signature:ch.signature,nonce:e.data.nonce}));status.textContent="";btn.disabled=false;}else fail();};worker.onerror=worker.onmessageerror=function(){clearTimeout(timer);fail();};worker.postMessage({seedHex:ch.challenge,tier:ch.tier});}catch(e){fail();}})();</script>`
     : "";
   return `<!doctype html><html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t.title}</title><style${nonceAttr}>body{font-family:system-ui,sans-serif;max-width:32rem;margin:12vh auto;padding:0 1.25rem;line-height:1.5}form{display:flex;gap:.75rem;margin-top:1.5rem;flex-wrap:wrap}button,a{font:inherit;padding:.6rem 1rem;border-radius:.5rem;border:1px solid currentColor;background:none;color:inherit;text-decoration:none;cursor:pointer}button{font-weight:600}button:disabled{opacity:.5;cursor:wait}</style></head><body><h1>${t.title}</h1><p>${t.body}</p>${powStatus}<form method="post" action="/api/public/mastodon/start"><input type="hidden" name="instance" value="${host}"><input type="hidden" name="next" value="${escapeHtml(input.next)}"><input type="hidden" name="link" value="${input.link ? "1" : "0"}">${powField}<button type="submit" id="go"${disabled}>${t.go}</button><a href="/auth/sign-in">${t.back}</a></form>${script}</body></html>`;
 }
