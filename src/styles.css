@@ -2078,3 +2078,52 @@ html[data-liquid]:not([data-theme="mechanical"]) [style*="--lg-filter"] { backdr
     animation: fadeIn 0.2s ease-out reverse forwards;
   }
 }
+
+/* Brand marks painted through CSS masks (no inline style attributes, so
+   auth/secure documents can run style-src without 'unsafe-inline'). */
+.rout-logo-mark {
+  -webkit-mask-image: url(/logo.svg);
+  mask-image: url(/logo.svg);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.rout-brand-loader-mark {
+  -webkit-mask-image: url(/img/rout-bunny.png);
+  mask-image: url(/img/rout-bunny.png);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+/* react-colorful sizing, moved out of ColorPicker's inline <style>. */
+.color-picker-wrapper .react-colorful {
+  width: 100%;
+  height: 150px;
+}
+.color-picker-wrapper .react-colorful__saturation {
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.color-picker-wrapper .react-colorful__hue {
+  height: 14px;
+  border-radius: 7px;
+}
+.color-picker-wrapper .react-colorful__saturation-pointer,
+.color-picker-wrapper .react-colorful__hue-pointer {
+  width: 20px;
+  height: 20px;
+  border-width: 3px;
+}
+
+/* Radix toast viewport: same pointer-events the SSR style attribute sets,
+   so auth documents (style-src-attr hash-pinned) keep the behaviour even
+   if the attribute is refused. */
+[data-radix-aria-hidden-exclude] {
+  pointer-events: none;
+}

@@ -130,9 +130,21 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
    moet de redirect in Vercel-instellingen worden vervangen door een
    vercel.json-redirect of de headers daar worden bevestigd. Live te
    verifiëren na deploy.
-4. **style-src houdt `'unsafe-inline'`.** React style-attributen kunnen
-   geen nonce dragen; script-src is wél strikt. Wegwerken vraagt
-   style-attributen vervangen door classes/CSS-variabelen in de hele app.
+4. **style-src heeft geen `'unsafe-inline'` meer; style-attributen zijn
+   een geteld residu buiten auth/secure.** `style-src`/`style-src-elem`
+   zijn `'self'` + per-request nonce overal (chart-`<style>` draagt de
+   nonce; ColorPicker-CSS staat in `src/styles.css`). Auth/secure
+   documenten (`/login`, `/auth`, `/secure/*`) hebben
+   `style-src-attr` met alleen een hash-gepinde `pointer-events:none`
+   (Radix toast viewport SSR): hun componenten gebruiken Tailwind-classes
+   en stylesheet-masks (RoutLogo/BrandLoader/SecondFactorStep).
+   Elders blijft `style-src-attr 'unsafe-inline'` omdat React
+   style-attributen geen nonce kunnen dragen; dat residu is geteld en
+   geratchet (`src/test/style-src-ratchet.test.ts`, baseline 285 sites
+   op 2026-12-13, was 289) en mag alleen dalen. Volledige sluiting
+   vraagt de resterende dynamische style-attributen (kleuren, posities,
+   afmetingen uit user-data) om te zetten naar classes/CSS-variabelen
+   via CSSOM; dat is bewust geen big-bang in deze PR.
 5. **frame-src/connect-src/img-src/media-src houden `https:`** op
    publieke pagina's: user-embeds (agenda/kaart/media) en user-media
    zijn per ontwerp willekeurige https-origins. Auth/secure zijn wél

@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
  * the preview — this local asset always loads.
  */
 const bunnySrc = "/img/logo.png";
+const logoSrc = "/logo.svg";
 
 /**
  * Theme-aware vector mark. `/logo.svg` is a clean, transparent outline of the
  * ROUT bunny; it is painted through a CSS mask so it inherits `currentColor`
  * (white in dark mode, near-black in light mode).
  */
-const logoSrc = "/logo.svg";
 
 interface RoutLogoProps {
   className?: string;
@@ -26,30 +26,33 @@ interface RoutLogoProps {
  * https://rout.be/img/logo.png, so header, footer, favicon and social cards
  * all resolve to the same asset.
  */
+/** Static size classes (no inline styles: auth documents forbid them). */
+const LOGO_SIZES: Record<number, { mark: string; wordmark: string }> = {
+  20: { mark: "h-5 w-5", wordmark: "text-[12px]" },
+  22: { mark: "h-[22px] w-[22px]", wordmark: "text-[14px]" },
+  24: { mark: "h-6 w-6", wordmark: "text-[15px]" },
+  26: { mark: "h-[26px] w-[26px]", wordmark: "text-[16px]" },
+  28: { mark: "h-7 w-7", wordmark: "text-[17px]" },
+};
+
 export function RoutLogo({ className, size = 28, showWordmark = true }: RoutLogoProps) {
+  const sizes = LOGO_SIZES[size] ?? LOGO_SIZES[28]!;
   return (
     <span className={cn("inline-flex items-center gap-2.5 leading-none", className)}>
       <span
         role="img"
         aria-label="ROUT"
-        className="block shrink-0 bg-current align-middle text-foreground"
-        style={{
-          width: size,
-          height: size,
-          maskImage: `url(${logoSrc})`,
-          WebkitMaskImage: `url(${logoSrc})`,
-          maskRepeat: "no-repeat",
-          WebkitMaskRepeat: "no-repeat",
-          maskPosition: "center",
-          WebkitMaskPosition: "center",
-          maskSize: "contain",
-          WebkitMaskSize: "contain",
-        }}
+        className={cn(
+          "rout-logo-mark block shrink-0 bg-current align-middle text-foreground",
+          sizes.mark,
+        )}
       />
       {showWordmark && (
         <span
-          className="font-brand relative top-px font-bold leading-none tracking-[0.16em] text-foreground"
-          style={{ fontSize: Math.round(size * 0.62) }}
+          className={cn(
+            "font-brand relative top-px font-bold leading-none tracking-[0.16em] text-foreground",
+            sizes.wordmark,
+          )}
         >
           ROUT
         </span>
