@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/altcha.functions", () => ({ getAltchaChallenge: async () => ({ algorithm: "SHA-256", challenge: "hash", salt: "salt?expires=9999999999", signature: "sig", maxnumber: 10, hard: false }) }));
+vi.mock("@/lib/altcha.functions", () => ({ getAltchaChallenge: async () => ({ v: 2, algorithm: "ROUT-MH-SHA256", challenge: "a".repeat(64), salt: "salt?expires=9999999999", signature: "b".repeat(64), tier: 0, expires: 9999999999, hard: false }) }));
+vi.mock("@/lib/trusted-types", () => ({ trustedWorkerUrl: (u: URL) => u.href }));
 vi.mock("@/lib/crypto-enclave/client", () => ({ enclave: { hash: { sha256Hex: vi.fn() } } }));
 import { prefetchProof } from "./altcha-client";
 class WorkerStub {
@@ -13,19 +14,19 @@ class WorkerStub {
   terminate() { this.terminated = true; }
   postMessage() { if (WorkerStub.fail) throw new Error("send failed"); }
 }
-describe("ALTCHA worker lifecycle without a UI fallback", () => {
-  beforeEach(() => { vi.useFakeTimers(); WorkerStub.fail = false; vi.stubGlobal("Worker", WorkerStub); });
+describe("proof-of-work worker lifecycle without a UI fallback", () => {
+  beforeEach(() => { vi.useFakeTimers(); WorkerStub.fail = false; vi.stubGlobal("Worker", WorkerStub); vi.stubGlobal("window", { location: { href: "https://rout.be/login" } }); });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   it("settles a stalled worker within 120 seconds and allows a later attempt", async () => {
     const proof = prefetchProof();
-    const rejected = expect(proof).rejects.toThrow("altcha_worker_timeout");
+    const rejected = expect(proof).rejects.toThrow("pow_worker_timeout");
     await vi.advanceTimersByTimeAsync(120_000);
     await rejected;
     expect(WorkerStub.current?.terminated).toBe(true);
   });
   it("cleans worker and timer when posting the challenge fails", async () => {
     WorkerStub.fail = true;
-    await expect(prefetchProof()).rejects.toThrow("altcha_worker_unavailable");
+    await expect(prefetchProof()).rejects.toThrow("pow_worker_unavailable");
     expect(WorkerStub.current?.terminated).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });

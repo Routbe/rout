@@ -21,7 +21,7 @@ const NEVER_SELECT: Record<string, { denied: string[]; star: string[] }> = {
   api_keys: {
     denied: ["key_hash"],
     star: [
-      "id", "user_id", "workspace_id", "name", "key_prefix", "scopes", "rate_limit",
+      "id", "user_id", "workspace_id", "name", "key_id", "key_prefix", "scopes", "rate_limit", "expires_at", "rotated_from",
       "request_count", "last_used_at", "revoked_at", "created_at", "updated_at",
     ],
   },

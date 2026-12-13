@@ -19,7 +19,13 @@ it("runs Vercel functions only in fra1, the region of the Neon database", () => 
   expect("vercel" in target && target.vercel.functions.regions).toEqual(["fra1"]);
 });
 it("keeps the self-contained dist/ build for own servers", () => {
-  expect(nitroTarget({})).toEqual({ preset: "node-server", noExternals: true, output: { dir: "dist" } });
+  const target = nitroTarget({});
+  expect(target.preset).toBe("node-server");
+  expect(target.noExternals).toBe(true);
+  expect("output" in target && target.output).toEqual({ dir: "dist" });
+  // Worker-asset isolation headers ride along on every target.
+  expect(target.plugins).toContain("./scripts/nitro-worker-headers-plugin.ts");
+  expect(target.routeRules["/assets/crypto.worker-*.js"]?.headers?.["cross-origin-embedder-policy"]).toBe("require-corp");
 });
 it("lets NITRO_PRESET override the Vercel default", () => {
   expect(nitroTarget({ VERCEL: "1", NITRO_PRESET: "node-server" }).preset).toBe("node-server");

@@ -11,6 +11,12 @@ import type { RecoveryCeremony } from "./recovery-mpc";
 import type { SignedRoot } from "./smt";
 import type { EpochLink, HostKeyAnchor } from "./forward-secure";
 import { wipeMessage } from "@/lib/crypto/wipe";
+import { trustedWorkerUrl } from "@/lib/trusted-types";
+// ?worker&url: Vite emits the worker as its own hashed file and hands us
+// its URL, so construction can pass the TrustedScriptURL allowlist.
+// (Wrapping `new URL(...)` in a call would make Vite inline the worker
+// as a data: URL instead, which worker-src 'self' rightly refuses.)
+import cryptoWorkerUrl from "./crypto.worker.ts?worker&url";
 import type { BookingPayload } from "./booking-seal";
 import type { HostBookingKeyDoc } from "@/lib/booking-engine/sealed-booking";
 
@@ -82,7 +88,7 @@ function getWorker(): Worker {
   if (typeof window === "undefined" || typeof Worker === "undefined") throw new EnclaveError("enclave_unavailable");
   let w: Worker;
   try {
-    w = new Worker(new URL("./crypto.worker.ts", import.meta.url), { type: "module", name: "rout-crypto-enclave" });
+    w = new Worker(trustedWorkerUrl(new URL(cryptoWorkerUrl, window.location.href)), { type: "module", name: "rout-crypto-enclave" });
   } catch {
     throw new EnclaveError("enclave_unavailable");
   }

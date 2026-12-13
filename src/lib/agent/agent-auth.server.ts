@@ -5,10 +5,13 @@ import type { AgentResourcePath } from "@/lib/oauth/agent-lane";
 export type AgentContext = { userId: string; clientId: string; scopes: string[] };
 
 /**
- * Zero-trust gate for every agent request: a Bearer OAuth access token,
- * verified on each call (ES256 signature, issuer, expiry, not revoked, app
- * active, consent still granted) and carrying the required agent scope.
- * Static API keys and machine tokens never pass: they cannot hold agent scopes.
+ * Zero-trust gate for every agent request. Two credential kinds, both
+ * verified on each call and both stopped by the member's global agent
+ * kill-switch (db/0322): an OAuth access token (signature, issuer, expiry,
+ * revocation, app active, consent), or a personal access token
+ * (`rout_pat_…`) the member issued themselves — scoped, mandatory expiry
+ * (max a year), rotatable, revocable. Legacy `rout_sk_` keys and machine
+ * tokens never pass.
  */
 export async function authenticateAgent(
   request: Request,
@@ -35,6 +38,9 @@ export async function authenticateAgent(
     res.headers.set("www-authenticate", wwwAuthenticate(publicOrigin(request), requiredScopes.join(" "), resourcePath));
     return res;
   }
+
+  const { isPat } = await import("@/lib/api-keys.server");
+  if (isPat(token)) return authenticatePat(token, requiredScopes);
 
   const { verifyAccessToken, OAuthError } = await import("@/lib/oauth/provider.server");
   let verified: Awaited<ReturnType<typeof verifyAccessToken>>;
@@ -80,6 +86,9 @@ export async function authenticateAgent(
       required_scope: requiredScopes[0],
     });
   }
+  if (await agentAccessDisabled(verified.userId)) {
+    return agentError(403, "agent_disabled", "Agent access is switched off for this account.");
+  }
   return { userId: verified.userId, clientId: verified.clientId, scopes: verified.scopes };
 }
 
@@ -105,4 +114,46 @@ export async function humanActionLink(request: Request, target: string): Promise
   const { signActionTicket } = await import("./action-ticket");
   const { ticket, expiresAt } = await signActionTicket(secret, target, Math.floor(Date.now() / 1000));
   return { url: `${publicOrigin(request)}/act?t=${encodeURIComponent(ticket)}`, expiresAt };
+}
+
+/** Kill-switch check for the OAuth path; fail closed when the DB is unreachable. */
+async function agentAccessDisabled(userId: string): Promise<boolean> {
+  try {
+    const { sql, withDbContext } = await import("@/lib/neon");
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+      sql`select public.rout_agent_access_disabled(${userId}::uuid) as disabled`)) as {
+      disabled: boolean;
+    }[];
+    return rows[0]?.disabled !== false;
+  } catch (error) {
+    console.error("[agent-auth] kill-switch check failed", error);
+    return true;
+  }
+}
+
+/**
+ * PAT path: format + CRC32 checksum first (no DB hit for typos), then one
+ * definer call that checks hash/expiry/revocation/kill-switch atomically
+ * and counts the use. Every failure is the same invalid_token.
+ */
+async function authenticatePat(token: string, required: AgentScope[]): Promise<AgentContext | Response> {
+  const { parseApiKey, hashApiKey } = await import("@/lib/api-keys.server");
+  const parsed = parseApiKey(token);
+  if (!parsed) return agentError(401, "invalid_token", "The personal access token is invalid, expired or revoked.");
+  let rows: { user_id: string; workspace_id: string | null; scopes: string[] }[];
+  try {
+    const { sql, withDbContext } = await import("@/lib/neon");
+    const secretHash = await hashApiKey(parsed.secret);
+    rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+      sql`select * from public.rout_pat_authenticate(${parsed.keyId}, ${secretHash})`)) as typeof rows;
+  } catch (error) {
+    console.error("[agent-auth] PAT check failed", error);
+    return agentError(500, "server_error", "Token verification is temporarily unavailable.");
+  }
+  const row = rows[0];
+  if (!row) return agentError(401, "invalid_token", "The personal access token is invalid, expired or revoked.");
+  if (!required.some((scope) => row.scopes.includes(scope))) {
+    return agentError(403, "insufficient_scope", `This token lacks the \`${required.join("` or `")}\` scope.`, { required_scope: required[0] });
+  }
+  return { userId: row.user_id, clientId: `pat:${parsed.keyId}`, scopes: row.scopes };
 }

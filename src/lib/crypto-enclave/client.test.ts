@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callEnclave, captureEnclaveScope, enclave, terminateEnclave } from "./client";
 
+// The TrustedScriptURL allowlist is covered by trusted-types.test.ts and
+// the Chromium gate; here the worker URL Vite hands Vitest is not a real
+// served path, so pass it through.
+vi.mock("@/lib/trusted-types", () => ({
+  trustedWorkerUrl: (url: URL | string) => (typeof url === "string" ? url : url.href),
+}));
+
 class FakeWorker {
   static current: FakeWorker | null = null;
   static fail = false;

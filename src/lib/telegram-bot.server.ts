@@ -24,7 +24,7 @@ export async function rememberContact(chatId: number, phone: string) {
 }
 
 export async function contactFor(chatId: number): Promise<string | null> {
-  const rows = (await sql`select public.rout_telegram_contact_get(${chatId}) as phone_enc`) as { phone_enc: string | null }[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_telegram_contact_get(${chatId}) as phone_enc`)) as { phone_enc: string | null }[]; // db/0323
   return rows[0]?.phone_enc ? decryptText(rows[0].phone_enc, secret()) : null;
 }
 

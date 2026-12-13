@@ -4,7 +4,7 @@
  * Owner/admin checks, eligibility (Didit owner OR verified domain) and the holder-name match
  * all run inside the database definers; this module only shapes input and output.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { isValidIban } from "@/lib/epc-qr";
 import { checkStripeKey } from "@/lib/tip-rules";
 
@@ -182,7 +182,8 @@ export async function startWsSupportPayment(opts: { slug: string; amountCents: n
   const { resolveTipAmount } = await import("./payment-amount-policy");
   const amount = resolveTipAmount(opts.amountCents, { presetsCents: page.presetsCents, allowCustom: page.allowCustom, minCents: page.minCents });
   if (amount === null) return { ok: false as const, message: "amount_invalid" };
-  const rows = (await sql`select * from public.rout_ws_psp_tip_credential(${page.slug}, ${page.psp.provider})`) as Row[];
+  const pspProvider = page.psp.provider;
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_ws_psp_tip_credential(${page.slug}, ${pspProvider})`)) as Row[]; // db/0325
   const cred = rows[0];
   if (!cred) return { ok: false as const, message: "method_unavailable" };
   const { open } = await import("./crypto/secretbox.server");

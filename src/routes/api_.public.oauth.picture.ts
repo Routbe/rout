@@ -18,14 +18,14 @@ export const Route = createFileRoute("/api_/public/oauth/picture")({
         const notFound = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
         if (!target) return notFound();
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql, withDbContext } = await import("@/lib/neon");
           const clientId = params.get("c")!;
-          const rows = (await sql`
+          const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
             select o.content_type, o.data
               from public.avatar_objects o
              where o.path = ${target.path}
                and public.rout_oauth_consent_active(${target.userId}::uuid, ${clientId}, null)
-             limit 1`) as { content_type: string; data: string }[];
+             limit 1`)) as { content_type: string; data: string }[]; // db/0323
           const row = rows[0];
           if (!row) return notFound();
           return new Response(Buffer.from(row.data, "base64"), {
