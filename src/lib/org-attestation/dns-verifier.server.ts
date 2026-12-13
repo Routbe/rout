@@ -7,7 +7,7 @@
  * resolver outage cannot lapse a seal.
  */
 import { expectedProof, txtRecordName, unquoteTxt } from "./proofs";
-import { validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
+import { pinnedOutboundFetch, validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
 
 export type ProofResult = { status: "present" } | { status: "absent"; reason: string } | { status: "error"; reason: string };
 
@@ -53,8 +53,13 @@ export function interpretDoh(body: DohResponse, want: string): ProofResult {
 export async function checkWellKnown(domain: string, workspaceId: string, nonce: string, fetchImpl: Fetch = fetch, validate: typeof validateOutboundUrl = validateOutboundUrl): Promise<ProofResult> {
   try {
     const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const url = await validate(`https://${domain}/.well-known/rout.json`, signal);
-    const res = await fetchImpl(url.toString(), { redirect: "manual", headers: { accept: "application/json" }, signal });
+    const target = `https://${domain}/.well-known/rout.json`;
+    // Production path: central pinned egress guard (no second DNS
+    // resolution). Injected fetch/validate pairs are the test seam.
+    const res =
+      fetchImpl === fetch
+        ? await pinnedOutboundFetch(target, { headers: { accept: "application/json" } }, { timeoutMs: TIMEOUT_MS, maxBytes: 4096 })
+        : await fetchImpl((await validate(target, signal)).toString(), { redirect: "manual", headers: { accept: "application/json" }, signal });
     if (res.status >= 300 && res.status < 400) return { status: "absent", reason: "redirect_refused" };
     if (res.status === 404 || res.status === 410) return { status: "absent", reason: "not_found" };
     if (!res.ok) return { status: "error", reason: `http_${res.status}` };

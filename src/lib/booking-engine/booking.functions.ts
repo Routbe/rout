@@ -48,13 +48,24 @@ export const holdBookingSlot = createServerFn({ method: "POST" })
     z.object({
       eventTypeId: uuid, startUtc: z.string().datetime({ offset: false }),
       replace: z.object({ id: uuid, secret: holdSecret }).nullable().default(null),
+      altcha: z.string().max(4000).nullable().optional(),
     }).parse(input))
   .handler(async ({ data }) => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
     const { hitRateLimit, sha256Hex } = await import("@/lib/rate-limit-db.server");
     const ip = await visitorIp();
-    const rl = await hitRateLimit("booking_hold", ip, { limit: 40, windowSec: 3600 });
-    if (!rl.ok) return { ok: false as const, reason: "rate_limited" as const };
+    // Fail-closed per-IP and per-event-type caps plus a burned
+    // proof-of-work: IP rotation alone must not keep a host's slots
+    // permanently held.
+    const [rl, eventRl] = await Promise.all([
+      hitRateLimit("booking_hold", ip, { limit: 40, windowSec: 3600 }, { failClosed: true }),
+      hitRateLimit("booking_hold_event", data.eventTypeId, { limit: 120, windowSec: 3600 }, { failClosed: true }),
+    ]);
+    if (!rl.ok || !eventRl.ok) return { ok: false as const, reason: "rate_limited" as const };
+    const { verifyAltcha } = await import("@/lib/altcha.server");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const proof = await verifyAltcha(data.altcha ?? null, { request: getRequest(), action: "form" });
+    if (!proof.ok) return { ok: false as const, reason: "bot_check" as const };
     const { holdSlot } = await import("./book.server");
     try {
       // Holds live ≤ 6 minutes; the digest only lets the database cap holds per visitor.
@@ -98,7 +109,7 @@ export const createBooking = createServerFn({ method: "POST" })
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
     const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
     const ip = await visitorIp();
-    const rl = await hitRateLimit("booking_create", ip, { limit: 10, windowSec: 3600 });
+    const rl = await hitRateLimit("booking_create", ip, { limit: 10, windowSec: 3600 }, { failClosed: true });
     if (!rl.ok) return { ok: false as const, reason: "rate_limited" as const };
     const { bookSlot } = await import("./book.server");
     try {

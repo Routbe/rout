@@ -18,11 +18,12 @@
  * and negative cache 5 min against fetch amplification, plus a
  * per-host fetch rate limit.
  */
-import https from "node:https";
-import type { IncomingMessage } from "node:http";
-import type { LookupFunction } from "node:net";
 import { isCimdClientId, parseCimdDocument, type DynamicClient } from "./agent-lane";
-import type { ResolvedAddress } from "@/lib/safe-fetch.server";
+import { pinnedLookupFor, readCappedBody } from "@/lib/security/ssrf-guard.server";
+
+// The pinning primitives live in the central egress guard now; re-exported
+// here because this module's tests and docs name them as the CIMD boundary.
+export { pinnedLookupFor, readCappedBody };
 
 const MAX_DOC_BYTES = 64 * 1024;
 const POSITIVE_TTL_S = 3600;
@@ -49,162 +50,32 @@ async function cachePut(url: string, doc: unknown, negative: boolean): Promise<v
   ).catch(() => undefined);
 }
 
-/**
- * DNS lookup that can only ever answer with the already-validated
- * address set for this exact hostname. Node calls it instead of the
- * system resolver, so the socket connects to a checked IP even if DNS
- * rebinds a millisecond later; SNI/Host/certificate checks still use
- * the hostname (see pinnedHttpsRequest).
- */
-export function pinnedLookupFor(hostname: string, addresses: ResolvedAddress[]): LookupFunction {
-  const expected = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  return (host, options, callback) => {
-    const wanted = options.family
-      ? addresses.filter((a) => a.family === options.family)
-      : addresses;
-    if (host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "") !== expected || wanted.length === 0) {
-      const error = Object.assign(new Error(`No validated address for ${host}`), {
-        code: "ENOTFOUND",
-      });
-      (callback as (err: Error) => void)(error);
-      return;
-    }
-    if (options.all) {
-      (callback as (err: null, addresses: ResolvedAddress[]) => void)(null, wanted);
-    } else {
-      const first = wanted[0] as ResolvedAddress;
-      (callback as (err: null, address: string, family: number) => void)(
-        null,
-        first.address,
-        first.family,
-      );
-    }
-  };
-}
-
-/**
- * Read a body with a hard byte cap: the moment the running total passes
- * maxBytes, abort() tears the request down and null is returned without
- * consuming (or buffering) the rest. Bytes are counted, not UTF-16 code
- * units, and a chunked body without content-length is capped exactly
- * like a declared one.
- */
-export async function readCappedBody(
-  body: AsyncIterable<Uint8Array>,
-  maxBytes: number,
-  abort: () => void,
-): Promise<Buffer | null> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of body) {
-    total += chunk.byteLength;
-    if (total > maxBytes) {
-      abort();
-      return null;
-    }
-    chunks.push(Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks, total);
-}
-
-/**
- * One HTTPS GET pinned to the validated addresses. The URL keeps the
- * original hostname, servername pins SNI and the certificate identity
- * check to it, and the Host header names it too — only the socket
- * destination comes from the validated set. agent:false forbids socket
- * pooling/reuse across hosts; no credentials, cookies or ambient
- * headers are sent.
- */
-function pinnedHttpsRequest(
-  url: URL,
-  addresses: ResolvedAddress[],
-  signal: AbortSignal,
-): Promise<IncomingMessage | null> {
-  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  const isIpLiteral = hostname.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
-  return new Promise((resolve) => {
-    const req = https.request(
-      url,
-      {
-        method: "GET",
-        agent: false,
-        signal,
-        lookup: pinnedLookupFor(hostname, addresses),
-        servername: isIpLiteral ? undefined : hostname,
-        rejectUnauthorized: true,
-        headers: {
-          accept: "application/json",
-          "accept-encoding": "identity",
-          host: url.host,
-          connection: "close",
-        },
-      },
-      (res) => resolve(res),
-    );
-    req.on("error", () => resolve(null));
-    req.end();
-  });
-}
-
 /** Fetch one metadata document with the full SSRF boundary. Null = refused. */
 export async function fetchCimdDocument(clientIdUrl: string): Promise<unknown | null> {
-  const { validateOutboundUrlWithAddresses } = await import("@/lib/security/ssrf-guard.server");
-  let current = clientIdUrl;
-  for (let hop = 0; hop <= 2; hop++) {
-    // One 5 s budget per hop covering validation, connect and body read.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      let validated: Awaited<ReturnType<typeof validateOutboundUrlWithAddresses>>;
-      try {
-        validated = await validateOutboundUrlWithAddresses(current, controller.signal);
-      } catch {
-        return null;
-      }
-      validated.url.hash = "";
-      const res = await pinnedHttpsRequest(validated.url, validated.addresses, controller.signal);
-      if (!res) return null;
-      const status = res.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        const loc = res.headers["location"];
-        res.destroy();
-        if (!loc || hop === 2) return null;
-        try {
-          current = new URL(loc, validated.url).toString();
-        } catch {
-          return null;
-        }
-        continue;
-      }
-      if (status < 200 || status >= 300) {
-        res.destroy();
-        return null;
-      }
-      const type = res.headers["content-type"] ?? "";
-      if (!/(^|\/)json\b/.test(type)) {
-        res.destroy();
-        return null;
-      }
-      const declared = Number(res.headers["content-length"] ?? "0");
-      if (declared > MAX_DOC_BYTES) {
-        res.destroy();
-        controller.abort();
-        return null;
-      }
-      const body = await readCappedBody(res, MAX_DOC_BYTES, () => controller.abort()).catch(
-        () => null,
-      );
-      if (!body || body.byteLength === 0) return null;
-      try {
-        return JSON.parse(body.toString("utf8")) as unknown;
-      } catch {
-        return null;
-      }
-    } finally {
-      clearTimeout(timer);
-    }
+  const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
+  let res: Response;
+  try {
+    // Central pinned egress guard: https:443, every DNS answer public,
+    // socket pinned to the validated set, at most 2 redirects each
+    // revalidated + re-pinned, 5 s per hop, 64 KiB streaming cap.
+    res = await pinnedOutboundFetch(
+      clientIdUrl,
+      { headers: { accept: "application/json" } },
+      { timeoutMs: 5000, maxBytes: MAX_DOC_BYTES, maxRedirects: 2 },
+    );
+  } catch {
+    return null;
   }
-  return null;
+  if (!res.ok) return null;
+  const type = res.headers.get("content-type") ?? "";
+  if (!/(^|\/)json\b/.test(type)) return null;
+  const text = await res.text().catch(() => "");
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 /**

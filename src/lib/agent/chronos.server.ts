@@ -143,16 +143,25 @@ export async function emitAgentWebhook(workspaceId: string, event: AgentWebhookE
        where workspace_id = ${workspaceId} and agent_webhook_url is not null
     `) as { agent_webhook_url: string }[];
     const payload = JSON.stringify(agentWebhookPayload(event, workspaceId));
+    const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
     await Promise.allSettled(
       rows.map((r) =>
-        fetch(r.agent_webhook_url, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: payload,
-          signal: AbortSignal.timeout(5_000),
-        }).then((res) => {
-          if (!res.ok) console.warn("[chronos] webhook rejected", { event, status: res.status });
-        }),
+        // User-registered webhook URL: pinned egress guard, no redirects
+        // (a public URL must never bounce the POST to an internal host).
+        pinnedOutboundFetch(
+          r.agent_webhook_url,
+          { method: "POST", headers: { "content-type": "application/json" }, body: payload },
+          { timeoutMs: 5_000, maxBytes: 64 * 1024 },
+        )
+          .then((res) => {
+            if (!res.ok) console.warn("[chronos] webhook rejected", { event, status: res.status });
+          })
+          .catch((error: unknown) =>
+            console.warn("[chronos] webhook refused", {
+              event,
+              error: error instanceof Error ? error.name : "error",
+            }),
+          ),
       ),
     );
   } catch (error) {

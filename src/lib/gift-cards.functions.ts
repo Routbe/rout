@@ -26,6 +26,7 @@ const purchaseSchema = z.object({
     .optional()
     .nullable(),
   origin: z.string().url(),
+  altcha: z.string().max(4000).optional().nullable(),
 });
 
 /** Bon aanmaken en meteen naar Stripe Checkout sturen. Werkt ook zonder account. */
@@ -33,6 +34,20 @@ export const startGiftCardPurchase = createServerFn({ method: "POST" })
   .middleware([optionalAuth])
   .inputValidator((data: unknown) => purchaseSchema.parse(data))
   .handler(async ({ data, context }) => {
+    // Public checkout: burned proof-of-work plus the fail-closed
+    // payment-attempt caps (per-IP and global) before any order or
+    // Stripe session exists. The in-memory per-email limit stays only
+    // as an extra, never as the boundary — the email is caller-chosen.
+    const { verifyAltcha } = await import("./altcha.server");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const proof = await verifyAltcha(data.altcha ?? null, { request: getRequest(), action: "form" });
+    if (!proof.ok) return { ok: false as const, reason: "bot_check" };
+    const { assertPaymentAttemptAllowed } = await import("./payment-attempt-limit.server");
+    try {
+      await assertPaymentAttemptAllowed(getRequest(), "gift-card");
+    } catch {
+      return { ok: false as const, reason: "payment_rate_limited" };
+    }
     const { enforceRateLimit } = await import("./rate-limit.server");
     enforceRateLimit(`gift:buy:${context.userId ?? data.purchaserEmail}`, 6, 60_000);
     const { createGiftOrder, startGiftCheckout } = await import("./gift-cards.server");

@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api_/auth-passkey/signup")({
 
         const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
         const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
-        const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-signup`, RATE_RULES.authAttempt);
+        const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-signup`, RATE_RULES.authAttempt, { failClosed: true });
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         const { verifyAltcha, identityNeedsHardChallenge, throttleHashForEmail } = await import("@/lib/altcha.server");
         const altcha = await verifyAltcha(request.headers.get("x-altcha"), { requireHard: await identityNeedsHardChallenge(throttleHashForEmail(email)), request, action: "auth" });

@@ -17,15 +17,13 @@ type FakeResponseSpec = {
 };
 
 const mocks = vi.hoisted(() => ({
-  validate: vi.fn(),
+  resolve: vi.fn(),
   request: vi.fn(),
   responses: [] as FakeResponseSpec[],
   calls: [] as { url: URL; options: Record<string, unknown> }[],
 }));
 
-vi.mock("@/lib/security/ssrf-guard.server", () => ({
-  validateOutboundUrlWithAddresses: mocks.validate,
-}));
+vi.mock("@/lib/safe-fetch.server", () => ({ resolvePublicHost: mocks.resolve }));
 vi.mock("node:https", () => ({ default: { request: mocks.request } }));
 
 import { fetchCimdDocument, pinnedLookupFor, readCappedBody } from "./cimd.server";
@@ -51,21 +49,16 @@ function fakeResponse(spec: FakeResponseSpec) {
 beforeEach(() => {
   mocks.responses = [];
   mocks.calls = [];
-  mocks.validate.mockReset();
+  mocks.resolve.mockReset();
   mocks.request.mockReset();
-  mocks.validate.mockImplementation(async (target: string) => {
-    const url = new URL(target);
-    if (url.hostname === "internal.example") throw new Error("restricted");
-    return {
-      url,
-      addresses:
-        url.hostname === "other.example"
-          ? [{ address: "203.0.114.9", family: 4 }]
-          : [
-              { address: "93.184.216.34", family: 4 },
-              { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
-            ],
-    };
+  mocks.resolve.mockImplementation(async (host: string) => {
+    if (host === "internal.example") return null;
+    return host === "other.example"
+      ? [{ address: "203.0.114.9", family: 4 }]
+      : [
+          { address: "93.184.216.34", family: 4 },
+          { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
+        ];
   });
   mocks.request.mockImplementation(
     (url: URL, options: Record<string, unknown>, cb: (res: unknown) => void) => {
@@ -207,7 +200,7 @@ describe("fetchCimdDocument", () => {
       { status: 200, chunks: [jsonChunk(DOC)] },
     ];
     expect(await fetchCimdDocument("https://agent.example/meta.json")).toEqual(DOC);
-    expect(mocks.validate).toHaveBeenCalledTimes(2);
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
     expect(mocks.calls).toHaveLength(2);
     const second = mocks.calls[1] as (typeof mocks.calls)[number];
     expect(second.options["servername"]).toBe("other.example");

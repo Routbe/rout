@@ -37,6 +37,15 @@ export const startIdentityVerification = createServerFn({ method: "POST" })
     if (verificationDecision(await id.getIdentityStatus(context.userId), data.provider) === "reject") {
       return { ok: false, reason: "already_verified" };
     }
+    // Per-user fail-closed cap on verification starts: each start can
+    // burn provider credits (Didit session) or mint session rows (W),
+    // and the monthly cap counts successes only, not starts.
+    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const [hourly, daily] = await Promise.all([
+      hitRateLimit("identity-verify-start-hour", context.userId, { limit: 3, windowSec: 3600 }, { failClosed: true }),
+      hitRateLimit("identity-verify-start-day", context.userId, { limit: 10, windowSec: 86_400 }, { failClosed: true }),
+    ]);
+    if (!hourly.ok || !daily.ok) return { ok: false, reason: "rate_limited" };
     const { trustedOrigin } = await import("@/lib/safe-redirect");
     // Client-supplied origin: only our own domains (dev hosts outside production) may receive callbacks.
     const { devOriginsAllowed } = await import("@/lib/runtime-env");
@@ -44,7 +53,15 @@ export const startIdentityVerification = createServerFn({ method: "POST" })
 
     if (data.provider === "w_identity") {
       const issuer = process.env["W_IDENTITY_ISSUER"]!.replace(/\/$/, "");
-      const disco = (await (await fetch(`${issuer}/.well-known/openid-configuration`)).json()) as { authorization_endpoint: string };
+      const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
+      const discoRes = await pinnedOutboundFetch(`${issuer}/.well-known/openid-configuration`, { headers: { accept: "application/json" } }, { timeoutMs: 8000, maxBytes: 256 * 1024 });
+      if (!discoRes.ok) return { ok: false, reason: "provider_error" };
+      const disco = (await discoRes.json().catch(() => null)) as { authorization_endpoint?: string } | null;
+      // The browser is redirected to this endpoint: it must live on the
+      // configured issuer origin, never wherever discovery points.
+      if (!disco?.authorization_endpoint || new URL(disco.authorization_endpoint).origin !== new URL(issuer).origin) {
+        return { ok: false, reason: "provider_error" };
+      }
       const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
       const state = await id.createSession(context.userId, "w_identity", verifier);

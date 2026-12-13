@@ -20,13 +20,19 @@ export async function deliverDueWebhooks(limit = 50) {
     try {
       const secret = await open(String(r["secret_ciphertext"]), String(r["secret_iv"]), `webhook:${String(r["endpoint_id"])}`);
       const body = JSON.stringify({ id: r["id"], type: r["event_type"], data: r["payload_json"] });
-      const res = await fetch(String(r["url"]), {
-        method: "POST",
-        redirect: "manual",
-        headers: { "content-type": "application/json", [SIGNATURE_HEADER]: await signWebhook(secret, body, Math.floor(Date.now() / 1000)) },
-        body,
-        signal: AbortSignal.timeout(10_000),
-      });
+      // Central pinned egress guard: the stored URL is user-chosen, so
+      // https:443 + public DNS + IP pinning + no redirects + caps apply
+      // at delivery time, whatever was accepted at registration.
+      const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
+      const res = await pinnedOutboundFetch(
+        String(r["url"]),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", [SIGNATURE_HEADER]: await signWebhook(secret, body, Math.floor(Date.now() / 1000)) },
+          body,
+        },
+        { timeoutMs: 10_000, maxBytes: 64 * 1024 },
+      );
       status = res.status;
     } catch {
       status = 0;

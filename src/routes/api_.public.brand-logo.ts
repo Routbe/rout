@@ -36,7 +36,8 @@ export const Route = createFileRoute("/api_/public/brand-logo")({
 
         for (const source of sources) {
           try {
-            const upstream = await fetch(source, { headers: { accept: "image/*" } });
+            const { pinnedOutboundFetch } = await import("@/lib/security/ssrf-guard.server");
+            const upstream = await pinnedOutboundFetch(source, { headers: { accept: "image/*" } }, { timeoutMs: 5000, maxBytes: 1024 * 1024, maxRedirects: 3 });
             const type = upstream.headers.get("content-type") ?? "";
             if (!upstream.ok || !type.startsWith("image/")) continue;
             const bytes = await upstream.arrayBuffer();

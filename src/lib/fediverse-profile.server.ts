@@ -1,6 +1,6 @@
 import { sql } from "./neon";
 import { assertVerifiedOwner, hasReciprocalLink, mastodonProfileSchema, type FediverseIdentity } from "./fediverse-profile";
-import { validateOutboundUrl } from "./security/ssrf-guard.server";
+import { pinnedOutboundFetch } from "./security/ssrf-guard.server";
 import { activeSubdomainFor, type SubdomainTier } from "./subdomain.server";
 import { enforceRateLimit } from "./rate-limit.server";
 
@@ -55,9 +55,7 @@ export async function saveFediverseProfile(user: { id: string; emailConfirmedAt:
     verify_code=excluded.verify_code,show_on_verified=true,show_on_alias=true,status_json=null,status_at=null,updated_at=now()`;
   let verified = false;
   try {
-    const signal = AbortSignal.timeout(8000);
-    const safe = await validateOutboundUrl(url, signal);
-    const response = await fetch(safe, { redirect: "error", signal, headers: { accept: "text/html", "user-agent": "ROUT ownership verification" } });
+    const response = await pinnedOutboundFetch(url, { headers: { accept: "text/html", "user-agent": "ROUT ownership verification" } }, { timeoutMs: 8000, maxBytes: 512 * 1024 });
     verified = hasReciprocalLink(await readHtml(response), bound.urls, url);
   } catch { /* fail closed, without logging provider content */ }
   // Re-read ownership after the network wait; handle/domain changes invalidate proof.

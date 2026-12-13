@@ -94,8 +94,10 @@ async function sendQuestion(
   const keys = await import("./qa/privacy-keys.server");
   if (!keys.hasPrivacySecret()) return "unavailable";
   const { verifyAltcha } = await import("./altcha.server");
-  if (!(await verifyAltcha(data.altcha ?? null)).ok) return "bot";
   const { getRequest } = await import("@tanstack/react-start/server");
+  // Bound to this request (host + action + egress bucket): a proof solved
+  // elsewhere cannot be transplanted here.
+  if (!(await verifyAltcha(data.altcha ?? null, { request: getRequest(), action: "form" })).ok) return "bot";
   const { clientIp, hitRateLimit } = await import("@/lib/rate-limit-db.server");
   const ip = clientIp(getRequest());
   const minute = await hitRateLimit("question-ask", ip, QUESTION_RATE, { failClosed: true });
