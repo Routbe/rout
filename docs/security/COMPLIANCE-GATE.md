@@ -20,7 +20,7 @@ files) and the browser-hardening design (`BROWSER-HARDENING.md`).
   `/auth`, security.txt expiry/canonical/signature, health schema.
 - `scripts/compliance-gate.ts` — read-only CLI:
   `bun scripts/compliance-gate.ts [--base https://rout.be]
-  [--profile current|pinnacle] [--json] [--proxy http://host:3128]`.
+  [--profile current|pinnacle|admin] [--json] [--proxy http://host:3128]`.
   Exit 1 on any failure; warnings print, never pass silently.
 
 ## What is checked
@@ -63,6 +63,20 @@ files) and the browser-hardening design (`BROWSER-HARDENING.md`).
   failure. Staging sign-off and cutover require `pinnacle` green on
   eu-staging/edge over IPv4 **and** IPv6 separately; external scores
   (internet.nl) are a cross-check, never the only evidence.
+- `admin`: the admin host (`--base https://rout.dlp.li --profile
+  admin`). The same header set on every required path, with COEP
+  `require-corp` **enforced on every response** (report-only anywhere
+  fails), CORP same-origin only, and `X-Robots-Tag: noindex, nofollow,
+  noarchive` on every response. The public checks invert:
+  `admin:sign-in-redirect` (`/`, `/auth/login` and unknown paths
+  answer an unauthenticated 302 to the same-host sign-in),
+  `admin:no-health-leak`, `admin:no-security-txt` and
+  `admin:no-public-metadata` (health schema, an RFC 9116 profile and
+  OIDC metadata must not leak unauthenticated; the public
+  security.txt/OIDC surfaces are judged on the public host under
+  `current`/`pinnacle`). TLS/DNS gaps warn exactly as in `current`.
+  0 fails is achievable and required — this profile has no tolerated
+  failures, and unobserved surfaces fail closed as everywhere.
 
 ## Live snapshot 2026-12-13 (read-only, from the nightshift VM)
 

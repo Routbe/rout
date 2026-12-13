@@ -2,7 +2,9 @@
 /**
  * Pinnacle compliance gate CLI (read-only).
  * Usage: bun scripts/compliance-gate.ts [--base https://rout.be]
- *        [--profile current|pinnacle] [--json] [--proxy http://host:3128]
+ *        [--profile current|pinnacle|admin] [--json] [--proxy http://host:3128]
+ * --profile admin judges the admin host (e.g. --base https://rout.dlp.li):
+ * sign-in redirects and no public health/security.txt/OIDC leak.
  * --proxy tunnels the raw TLS/openssl probes through an HTTP CONNECT
  * proxy (fetch already honours the runtime proxy); credentials in the
  * proxy URL are used for the CONNECT only and never printed.
@@ -37,8 +39,8 @@ const argValue = (name: string, fallback: string) => {
 };
 const base = new URL(argValue("--base", "https://rout.be"));
 const profile = argValue("--profile", "current") as ComplianceProfile;
-if (profile !== "current" && profile !== "pinnacle") {
-  console.error("--profile must be current or pinnacle");
+if (profile !== "current" && profile !== "pinnacle" && profile !== "admin") {
+  console.error("--profile must be current, pinnacle or admin");
   process.exit(2);
 }
 const host = base.hostname;
@@ -55,8 +57,12 @@ async function observeResponses(): Promise<ObservedResponse[]> {
       });
       const headers: Record<string, string> = {};
       res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
+      // Bodies only where a check reads them; the admin profile also
+      // judges the OIDC body for a public-metadata leak.
       const body =
-        path === "/.well-known/security.txt" || path === "/api/health"
+        path === "/.well-known/security.txt" ||
+        path === "/api/health" ||
+        (profile === "admin" && path === "/.well-known/openid-configuration")
           ? await res.text()
           : undefined;
       out.push({ path, status: res.status, headers, body });
