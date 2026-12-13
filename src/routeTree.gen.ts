@@ -116,8 +116,10 @@ import { Route as AboutUsernamesRouteImport } from './routes/about.usernames'
 import { Route as AccountAccountViewRouteImport } from './routes/account.$accountView'
 import { Route as ApiClaimRootRouteImport } from './routes/api/claim-root'
 import { Route as ApiHealthRouteImport } from './routes/api_.health'
+import { Route as ApiHealthzRouteImport } from './routes/api_.healthz'
 import { Route as ApiMcpRouteImport } from './routes/api_.mcp'
 import { Route as ApiPaymentStatusRouteImport } from './routes/api_.payment-status'
+import { Route as ApiReadyzRouteImport } from './routes/api_.readyz'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as AuthAuthViewRouteImport } from './routes/auth.$authView'
 import { Route as AuthBlueskyRouteImport } from './routes/auth.bluesky'
@@ -1047,6 +1049,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthzRoute = ApiHealthzRouteImport.update({
+  id: '/api_/healthz',
+  path: '/api/healthz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api_/mcp',
   path: '/api/mcp',
@@ -1055,6 +1062,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
 const ApiPaymentStatusRoute = ApiPaymentStatusRouteImport.update({
   id: '/api_/payment-status',
   path: '/api/payment-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReadyzRoute = ApiReadyzRouteImport.update({
+  id: '/api_/readyz',
+  path: '/api/readyz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthIndexRoute = AuthIndexRouteImport.update({
@@ -3215,8 +3227,10 @@ export interface FileRoutesByFullPath {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/healthz': typeof ApiHealthzRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/payment-status': typeof ApiPaymentStatusRoute
+  '/api/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -3694,8 +3708,10 @@ export interface FileRoutesByTo {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/healthz': typeof ApiHealthzRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/payment-status': typeof ApiPaymentStatusRoute
+  '/api/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -4186,8 +4202,10 @@ export interface FileRoutesById {
   '/account/$accountView': typeof AccountAccountViewRoute
   '/api/claim-root': typeof ApiClaimRootRoute
   '/api_/health': typeof ApiHealthRoute
+  '/api_/healthz': typeof ApiHealthzRoute
   '/api_/mcp': typeof ApiMcpRoute
   '/api_/payment-status': typeof ApiPaymentStatusRoute
+  '/api_/readyz': typeof ApiReadyzRoute
   '/auth/$authView': typeof AuthAuthViewRoute
   '/auth/bluesky': typeof AuthBlueskyRoute
   '/auth_/confirm-email-change': typeof AuthConfirmEmailChangeRoute
@@ -4681,8 +4699,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api/health'
+    | '/api/healthz'
     | '/api/mcp'
     | '/api/payment-status'
+    | '/api/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth/confirm-email-change'
@@ -5160,8 +5180,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api/health'
+    | '/api/healthz'
     | '/api/mcp'
     | '/api/payment-status'
+    | '/api/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth/confirm-email-change'
@@ -5651,8 +5673,10 @@ export interface FileRouteTypes {
     | '/account/$accountView'
     | '/api/claim-root'
     | '/api_/health'
+    | '/api_/healthz'
     | '/api_/mcp'
     | '/api_/payment-status'
+    | '/api_/readyz'
     | '/auth/$authView'
     | '/auth/bluesky'
     | '/auth_/confirm-email-change'
@@ -6125,8 +6149,10 @@ export interface RootRouteChildren {
   APublicIdRoute: typeof APublicIdRoute
   AccountAccountViewRoute: typeof AccountAccountViewRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiHealthzRoute: typeof ApiHealthzRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiPaymentStatusRoute: typeof ApiPaymentStatusRoute
+  ApiReadyzRoute: typeof ApiReadyzRoute
   AuthConfirmEmailChangeRoute: typeof AuthConfirmEmailChangeRoute
   AuthContinueRoute: typeof AuthContinueRoute
   AuthFreezeAccountRoute: typeof AuthFreezeAccountRoute
@@ -7076,6 +7102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/healthz': {
+      id: '/api_/healthz'
+      path: '/api/healthz'
+      fullPath: '/api/healthz'
+      preLoaderRoute: typeof ApiHealthzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/mcp': {
       id: '/api_/mcp'
       path: '/api/mcp'
@@ -7088,6 +7121,13 @@ declare module '@tanstack/react-router' {
       path: '/api/payment-status'
       fullPath: '/api/payment-status'
       preLoaderRoute: typeof ApiPaymentStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/readyz': {
+      id: '/api_/readyz'
+      path: '/api/readyz'
+      fullPath: '/api/readyz'
+      preLoaderRoute: typeof ApiReadyzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/': {
@@ -10533,8 +10573,10 @@ const rootRouteChildren: RootRouteChildren = {
   APublicIdRoute: APublicIdRoute,
   AccountAccountViewRoute: AccountAccountViewRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiHealthzRoute: ApiHealthzRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiPaymentStatusRoute: ApiPaymentStatusRoute,
+  ApiReadyzRoute: ApiReadyzRoute,
   AuthConfirmEmailChangeRoute: AuthConfirmEmailChangeRoute,
   AuthContinueRoute: AuthContinueRoute,
   AuthFreezeAccountRoute: AuthFreezeAccountRoute,

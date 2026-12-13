@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT sync-socials — Refresh integration reach
+
+[Timer]
+OnCalendar=hourly UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@sync-socials.service
+
+[Install]
+WantedBy=timers.target

@@ -966,6 +966,18 @@
    "vercelAdmin": false
   },
   {
+   "name": "CRON_LOCK_DIR",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/cron-runner.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelAdmin": false
+  },
+  {
    "name": "CRON_SECRET",
    "class": "required-secret",
    "owner": "rout-app",

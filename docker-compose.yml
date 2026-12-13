@@ -4,6 +4,8 @@ services:
     build: .
     image: rout-selfhost:local
     restart: unless-stopped
+    # SIGTERM -> draining (readyz 503) -> exit within the grace window.
+    stop_grace_period: 35s
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
