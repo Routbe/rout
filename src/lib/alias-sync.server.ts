@@ -7,7 +7,7 @@
  * status is mirrored on `profiles.alias_sync_status` so the admin UI can show
  * Synced 🟢 / Pending Sync 🟡 / Sync Failed 🔴 with a last-updated timestamp.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 
 export type AliasSyncAction = "provision" | "rename" | "pause" | "resume" | "delete" | "freeze";
 
@@ -119,9 +119,9 @@ async function runJob(job: JobRow): Promise<{ ok: boolean; detail: string; retry
  * right after every admin action and by the admin UI's refresh cycle.
  */
 export async function drainAliasSyncQueue(limit = 10) {
-  const data = (await sql`
+  const data = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
     select id, user_id, action, payload, attempts, max_attempts from public.rout_alias_jobs_pending(${limit}::int)
-  `) as unknown as JobRow[];
+  `)) as unknown as JobRow[]; // system queue, db/0323
 
   const jobs = data ?? [];
   let done = 0;
@@ -177,7 +177,7 @@ export async function requeueUserAlias(userId: string) {
 export type QueueSummary = { pending: number; failed: number; done: number };
 
 export async function aliasQueueSummary(): Promise<QueueSummary> {
-  const rows = (await sql`select status, count from public.rout_alias_queue_summary()`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select status, count from public.rout_alias_queue_summary()`)) as Row[]; // db/0323
   const summary: QueueSummary = { pending: 0, failed: 0, done: 0 };
   for (const row of rows) {
     const status = row["status"] as keyof QueueSummary;

@@ -60,7 +60,7 @@ export async function exportMyProfileRow(userId: string): Promise<Record<string,
 /** Where a visitor's booking request or contact-form message goes; null unless the profile publishes that block. */
 export async function readNotifyAddress(profileId: string, purpose: "booking_request" | "contact_form"): Promise<string | null> {
   if (await hasSchemaFeature("0276")) {
-    const rows = (await sql`select public.rout_profile_notify_address(${profileId}::uuid, ${purpose}) as email`) as { email: string | null }[];
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_profile_notify_address(${profileId}::uuid, ${purpose}) as email`)) as { email: string | null }[]; // db/0323
     return rows[0]?.email ?? null;
   }
   const rows = (await sql`select coalesce(forwarding_email, email) as email from public.profiles where id = ${profileId}::uuid limit 1`) as { email: string | null }[];

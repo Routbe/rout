@@ -13,7 +13,8 @@
  * Refuses to run without MIGRATION_URL or when it equals DATABASE_URL (the
  * runtime role must never be used for DDL, and vice versa).
  */
-import { Pool } from "@neondatabase/serverless";
+import postgres from "postgres";
+import { databaseTlsOptions } from "../src/lib/db-tls";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checksumDrift, checksumOf, listMigrationFiles, migrationNumber, planMigrations } from "./migration-plan";
@@ -35,14 +36,26 @@ const baseline = Number(args.find((a) => a.startsWith("--baseline="))?.split("="
 
 const dir = join(import.meta.dir, "..", "db");
 const files = listMigrationFiles(dir);
-const pool = new Pool({ connectionString: url });
+// Vanilla PostgreSQL wire protocol (no vendor proxy/websocket): the same
+// runner works against Neon today and a self-hosted PostgreSQL 18 at
+// cutover. TLS policy is the shared gate: ssl "require" while
+// DATABASE_TLS_* is unset, verify-full + optional mTLS once configured.
+const pool = postgres(url, {
+  ssl: databaseTlsOptions(process.env, url),
+  max: 1,
+  prepare: false,
+  onnotice: () => {},
+});
+const query = async <T extends Record<string, unknown>>(text: string, params: unknown[] = []): Promise<{ rows: T[] }> => ({
+  rows: [...(await pool.unsafe(text, params as never[]))] as T[],
+});
 
 try {
-  await pool.query(`create table if not exists public.schema_migrations (
+  await query(`create table if not exists public.schema_migrations (
     filename text primary key, checksum text not null, applied_at timestamptz not null default now())`);
-  await pool.query(`revoke all on public.schema_migrations from rout_app`).catch(() => undefined);
+  await query(`revoke all on public.schema_migrations from rout_app`).catch(() => undefined);
   const done = new Map(
-    (await pool.query<{ filename: string; checksum: string }>(`select filename, checksum from public.schema_migrations`)).rows.map(
+    (await query<{ filename: string; checksum: string }>(`select filename, checksum from public.schema_migrations`)).rows.map(
       (r) => [r.filename, r.checksum],
     ),
   );
@@ -52,7 +65,7 @@ try {
     console.warn(`! ${file} is gewijzigd na toepassen (niet opnieuw gedraaid).`);
   }
   const record = (file: string) =>
-    pool.query(`insert into public.schema_migrations (filename, checksum) values ($1, $2)`, [file, current.get(file)!]);
+    query(`insert into public.schema_migrations (filename, checksum) values ($1, $2)`, [file, current.get(file)!]);
 
   for (const { file, action } of planMigrations(files, new Set(done.keys()))) {
     if (Number.isFinite(baseline) && migrationNumber(file) <= baseline) {
@@ -76,23 +89,19 @@ try {
       process.exitCode = 1;
       break;
     }
-    const client = await pool.connect();
     try {
-      await client.query("begin");
-      await client.query(body);
-      if (guardedMigration(file)) await client.query(migrationDefinerGuardSql(file));
-      await client.query(`insert into public.schema_migrations (filename, checksum) values ($1, $2)`, [file, current.get(file)!]);
-      await client.query("commit");
+      await pool.begin(async (tx) => {
+        await tx.unsafe(body);
+        if (guardedMigration(file)) await tx.unsafe(migrationDefinerGuardSql(file));
+        await tx.unsafe(`insert into public.schema_migrations (filename, checksum) values ($1, $2)`, [file, current.get(file)!]);
+      });
       console.log(`✓ ${file}`);
     } catch (error) {
-      await client.query("rollback").catch(() => undefined);
       console.error(`✗ ${file}: ${error instanceof Error ? error.message : error}`);
       process.exitCode = 1;
       break;
-    } finally {
-      client.release();
     }
   }
 } finally {
-  await pool.end();
+  await pool.end({ timeout: 5 });
 }

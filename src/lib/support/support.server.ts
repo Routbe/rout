@@ -5,7 +5,7 @@
  * Everything database-side goes through the db/0293 definers; without 0293 the page shows
  * the ledger as empty and starting a donation answers `not_ready`.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { buildEpcPayload, isValidIban } from "@/lib/epc-qr";
 import { formatOgm, generateOgm } from "./ogm";
 import {
@@ -178,7 +178,7 @@ export async function startSupport(opts: { level: PrivacyLevel; rail: Rail; amou
 type Pending = { id: string; level: PrivacyLevel; rail: Rail; amountCents: number; attested: boolean; handle: string | null };
 
 async function findPending(by: { ogm?: string; ref?: string }): Promise<Pending | null> {
-  const rows = (await sql`select * from public.rout_support_pending(${by.ogm ?? null}, ${by.ref ?? null})`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_support_pending(${by.ogm ?? null}, ${by.ref ?? null})`)) as Row[]; // db/0325
   const r = rows[0];
   if (!r) return null;
   return {

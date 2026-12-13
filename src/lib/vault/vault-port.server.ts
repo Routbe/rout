@@ -537,13 +537,15 @@ export class LocalPostgresVaultAdapter implements IVaultPort {
   }
 
   async activeServerKey(caller: VaultCaller): Promise<WrappedServerKey | null> {
-    return serverKeyOf(await this.exec(callerId(caller), `select ${SERVER_KEY_COLUMNS} from vault_enclave.server_key_active()`, []));
+    void caller; // wrapped seed is a system read (db/0324), never member-scoped
+    return serverKeyOf(await this.exec(NO_CALLER, `select ${SERVER_KEY_COLUMNS} from vault_enclave.server_key_active()`, []));
   }
 
   async serverKey(caller: VaultCaller, kid: Uint8Array): Promise<WrappedServerKey | null> {
     if (kid.length !== 16) throw new VaultDeniedError();
+    void caller; // db/0324, see activeServerKey
     return serverKeyOf(
-      await this.exec(callerId(caller), `select ${SERVER_KEY_COLUMNS} from vault_enclave.server_key_get(decode($1, 'hex'))`, [toHex(kid)]),
+      await this.exec(NO_CALLER, `select ${SERVER_KEY_COLUMNS} from vault_enclave.server_key_get(decode($1, 'hex'))`, [toHex(kid)]),
     );
   }
 

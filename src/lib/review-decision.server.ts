@@ -2,7 +2,7 @@
  * Applies an approve/reject decision from a signed admin e-mail link.
  * Only runs after the confirmation page POSTs — opening the link never changes anything.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { verifyReviewToken, type ReviewPayload } from "./review-links.server";
 
 type Row = Record<string, unknown>;
@@ -45,7 +45,7 @@ export async function previewReview(token: string) {
 }
 
 async function reviewerId(): Promise<string> {
-  const rows = (await sql`select public.rout_reviewer_admin_id() as user_id`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_reviewer_admin_id() as user_id`)) as Row[]; // db/0323
   return (rows[0]?.["user_id"] as string | undefined) ?? (null as unknown as string);
 }
 

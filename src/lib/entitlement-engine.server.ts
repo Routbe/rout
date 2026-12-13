@@ -1,5 +1,5 @@
 /** Server-side entitlement engine: loads plan + overrides per scope and grants promotions. */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { getWorkspaceRole } from "./workspaces.server";
 import { scopeStorageSummary, type ScopeStorageSummary, plusCredits, type Override, type Scope, type ScopeInput } from "./entitlement-engine";
 
@@ -7,7 +7,7 @@ type Row = Record<string, unknown>;
 
 async function overridesFor(scopeType: "user" | "workspace", scopeId: string): Promise<Override[]> {
   // Exact-scope read; the table itself is closed to the app (db/0236).
-  return (await sql`select entitlement_key, value from public.rout_entitlement_overrides(${scopeType}, ${scopeId}::uuid)`) as Override[];
+  return (await withDbContext({ userId: null, workspaceId: null }, () => sql`select entitlement_key, value from public.rout_entitlement_overrides(${scopeType}, ${scopeId}::uuid)`)) as Override[]; // db/0323
 }
 
 /** Verifies the caller may act in the scope; throws Forbidden otherwise. */
