@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ROUT_BUTTON_LABELS, routButtonSnippet, type RoutButtonMode, type RoutButtonTheme } from "@/lib/oauth/button-kit";
+import { trustedPreview } from "@/lib/trusted-types";
 
 /** Renders the exact snippet markup as a non-submitting preview. */
 function previewHtml(mode: RoutButtonMode, theme: RoutButtonTheme) {
@@ -28,7 +29,7 @@ export function RoutButtonKit() {
     <div className="grid gap-3 sm:grid-cols-2" aria-label="Voorbeeld van de officiële ROUT-knoppen">
       {(["dark", "light"] as const).map((t) => (
         <div key={t} className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-border p-6 ${t === "dark" ? "bg-card" : "bg-muted"}`}>
-          <div aria-hidden dangerouslySetInnerHTML={{ __html: previewHtml(mode, t) }} />
+          <div aria-hidden dangerouslySetInnerHTML={{ __html: trustedPreview(previewHtml(mode, t)) }} />
           <span className="text-xs text-muted-foreground">{t === "dark" ? "Zwart — voor lichte achtergronden" : "Wit — voor donkere of gekleurde achtergronden"}</span>
         </div>
       ))}

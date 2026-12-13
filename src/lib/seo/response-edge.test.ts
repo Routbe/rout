@@ -36,10 +36,10 @@ describe("response edge", () => {
     expect(originRedirect(req("https://rout.be/pricing/?a=1", { "x-forwarded-host": "attacker.rout.be" })))
       .toBe("https://rout.be/pricing?a=1");
   });
-  it("HSTS preload stays off by default", () => {
+  it("HSTS preload value on every https response", () => {
     const r = withEdgeHeaders(req("https://rout.be/pricing"), new Response("x"));
-    expect(r.headers.get("strict-transport-security")).toBe(hstsValue(false));
-    expect(r.headers.get("strict-transport-security")).not.toContain("preload");
+    expect(r.headers.get("strict-transport-security")).toBe(hstsValue());
+    expect(r.headers.get("strict-transport-security")).toContain("preload");
   });
   it("robots.txt excludes private areas", () => {
     for (const p of ["/u/", "/admin/", "/auth/", "/api/"]) expect(robots).toContain(`Disallow: ${p}`);
