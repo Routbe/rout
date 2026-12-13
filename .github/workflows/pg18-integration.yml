@@ -114,7 +114,7 @@ jobs:
             TARGET_URL="postgresql://postgres@/rout_restored?host=/var/run/postgresql" \
               /tmp/pg18-scripts/cutover.sh verify /tmp/rout.dump
             psql "$SOURCE_URL" -c "create database rout_drill"
-            AGE_RECIPIENT="$(sed -n "s/.*public key: //p" /tmp/age-pub.txt)" \
+            AGE_RECIPIENT="$(sed -n "s/.*[Pp]ublic key: //p" /tmp/age-pub.txt)" \
             AGE_IDENTITY=/tmp/age-key.txt \
             DRILL_URL="postgresql://postgres@/rout_drill?host=/var/run/postgresql" \
               /tmp/pg18-scripts/backup-drill.sh /tmp/rout.dump
