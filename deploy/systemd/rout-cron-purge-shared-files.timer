@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT purge-shared-files — Enforce shared-file retention
+
+[Timer]
+OnCalendar=*-*-* 03:50:00 UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@purge-shared-files.service
+
+[Install]
+WantedBy=timers.target

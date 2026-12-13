@@ -46,7 +46,7 @@ http:// {
         Referrer-Policy "no-referrer"
     }
     # Never expose the certificate authorization oracle or other private handlers.
-    @internal path /api/internal /api/internal/*
+    @internal path /api/internal /api/internal/* /api/readyz
     header @internal {
         X-Content-Type-Options "nosniff"
         Referrer-Policy "no-referrer"

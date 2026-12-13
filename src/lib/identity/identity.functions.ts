@@ -39,7 +39,8 @@ export const startIdentityVerification = createServerFn({ method: "POST" })
     }
     const { trustedOrigin } = await import("@/lib/safe-redirect");
     // Client-supplied origin: only our own domains (dev hosts outside production) may receive callbacks.
-    const origin = trustedOrigin(data.origin, { allowDev: process.env["VERCEL_ENV"] !== "production" }) ?? "https://rout.be";
+    const { devOriginsAllowed } = await import("@/lib/runtime-env");
+    const origin = trustedOrigin(data.origin, { allowDev: devOriginsAllowed() }) ?? "https://rout.be";
 
     if (data.provider === "w_identity") {
       const issuer = process.env["W_IDENTITY_ISSUER"]!.replace(/\/$/, "");

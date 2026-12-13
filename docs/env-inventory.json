@@ -992,6 +992,18 @@
    "vercelAdmin": false
   },
   {
+   "name": "CRON_LOCK_DIR",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/cron-runner.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelAdmin": false
+  },
+  {
    "name": "CRON_SECRET",
    "class": "required-secret",
    "owner": "rout-app",
@@ -2590,6 +2602,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "READYZ_TOKEN",
+   "class": "required-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/readyz-guard.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
