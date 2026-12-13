@@ -92,3 +92,37 @@ jobs:
 
       - name: Rebuild a second time in a fresh target dir (determinism)
         run: wasm/rout-zk/build.sh --check
+
+  rout-pow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned toolchain (wasm/rout-pow/rust-toolchain.toml)
+        working-directory: wasm/rout-pow
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+
+      - name: Engine tests
+        working-directory: wasm/rout-pow
+        run: cargo test --release --locked
+
+      - name: Committed module, base64 copy and pin agree
+        run: |
+          set -euo pipefail
+          WASM=src/lib/pow-wasm/rout-pow.wasm
+          PINNED="$(grep -oE '[0-9a-f]{96}' src/lib/pow-wasm/pow-wasm-pin.ts | head -1)"
+          HAVE="$(sha384sum "$WASM" | cut -d' ' -f1)"
+          test "$HAVE" = "$PINNED" || { echo "committed .wasm $HAVE != pin $PINNED"; exit 1; }
+          sed -n 's/^  "\([A-Za-z0-9+/=]*\)";$/\1/p' src/lib/pow-wasm/rout-pow.wasm.base64.ts | base64 -d > "$RUNNER_TEMP/embedded.wasm"
+          cmp "$RUNNER_TEMP/embedded.wasm" "$WASM"
+
+      - name: Rebuild from source and compare (build.sh --check)
+        run: wasm/rout-pow/build.sh --check
+
+      - name: Rebuild a second time in a fresh target dir (determinism)
+        run: wasm/rout-pow/build.sh --check

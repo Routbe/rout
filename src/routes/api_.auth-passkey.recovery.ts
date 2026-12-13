@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api_/auth-passkey/recovery")({
         const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-recovery`, RATE_RULES.authAttempt, { failClosed: true });
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         const { verifyAltcha } = await import("@/lib/altcha.server");
-        const altcha = await verifyAltcha(request.headers.get("x-altcha"));
+        const altcha = await verifyAltcha(request.headers.get("x-altcha"), { request, action: "auth" });
         if (!altcha.ok) return Response.json({ code: "altcha_invalid", reason: altcha.reason, message: "Botcontrole mislukt. Probeer het opnieuw." }, { status: 400, headers: noStore });
 
         if (verifying) {

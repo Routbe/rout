@@ -24,6 +24,27 @@ http:// {
 }
 
 (rout_proxy) {
+    # First-party worker scripts: origin-isolated headers at the edge too
+    # (the app/Nitro hook and Vercel routes set the same; a COEP document
+    # blocks a worker whose response lacks COEP, even same-origin).
+    @workers path_regexp ^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$
+    header @workers {
+        Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+        Cross-Origin-Embedder-Policy "require-corp"
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Resource-Policy "same-origin"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+    }
+    @pdfworker path_regexp ^/assets/pdf\.worker\.min-[^/]+\.mjs$
+    header @pdfworker {
+        Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+        Cross-Origin-Embedder-Policy "require-corp"
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Resource-Policy "same-origin"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+    }
     # Never expose the certificate authorization oracle or other private handlers.
     @internal path /api/internal /api/internal/*
     header @internal {

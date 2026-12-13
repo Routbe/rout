@@ -100,6 +100,10 @@ export const TRUSTED_TYPES_POLICIES = [
   "rout-style",
   "rout-code",
   "rout-preview",
+  // Exact-match createScriptURL allowlist for the app's own workers
+  // (src/lib/trusted-types.ts); the Worker constructor is a
+  // TrustedScriptURL sink, so without this every worker throws.
+  "rout-worker",
 ] as const;
 
 /**
@@ -141,7 +145,10 @@ export function buildContentSecurityPolicy(pathname: string, nonce?: string): st
     secure ? "media-src 'self' blob:" : "media-src 'self' blob: https:",
     "font-src 'self' data:",
     authOnly ? "connect-src 'self'" : "connect-src 'self' https: wss:",
-    "worker-src 'self' blob:",
+    // Workers are first-party files only (fixed /workers/rout-pow.js or
+    // hashed /assets/*.worker-*.js); blob: workers would bypass the
+    // TrustedScriptURL allowlist, so they are not allowed anywhere.
+    "worker-src 'self'",
     secure ? "frame-src 'none'" : `frame-src 'self' blob: https:`,
     authOnly ? "form-action 'self' https:" : "form-action 'self' https:",
     "manifest-src 'self'",

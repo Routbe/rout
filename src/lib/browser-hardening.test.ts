@@ -23,7 +23,7 @@ describe("strict CSP", () => {
       expect(csp, path).toContain("base-uri 'self'");
       expect(csp, path).toContain("require-trusted-types-for 'script'");
       expect(csp, path).toContain(
-        "trusted-types rout-svg rout-style rout-code rout-preview",
+        "trusted-types rout-svg rout-style rout-code rout-preview rout-worker",
       );
       expect(csp, path).not.toContain("trusted-types default");
       expect(csp, path).not.toContain("allow-duplicates");
