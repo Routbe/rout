@@ -3,6 +3,7 @@ import { z } from "zod";
 import { optionalAuth, requireAuth } from "@/lib/auth/middleware";
 import { GIFT_PRESETS } from "./gift-cards";
 import { trustedOrigin } from "./safe-redirect";
+import { devOriginsAllowed } from "./runtime-env";
 
 const purchaseSchema = z.object({
   // Only fixed denominations: the buyer must never choose the charged amount.
@@ -46,7 +47,7 @@ export const startGiftCardPurchase = createServerFn({ method: "POST" })
         email: data.purchaserEmail,
         // Only our own origins may receive the buyer after checkout.
         origin:
-          trustedOrigin(data.origin, { allowDev: true }) ??
+          trustedOrigin(data.origin, { allowDev: devOriginsAllowed() }) ??
           process.env["PUBLIC_ORIGIN"] ??
           "https://rout.be",
       });

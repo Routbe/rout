@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 
 /**
  * Bootstrap van de beheerdersrol.
@@ -35,9 +35,9 @@ export async function adminEmailEligibility(email: unknown): Promise<AdminEmailE
   const normalized = email.trim().toLowerCase();
   if (isOwnerEmail(normalized)) return { ok: true };
   try {
-    const rows = (await sql`
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
       select public.rout_admin_email_eligible(${normalized}) as ok
-    `) as { ok: boolean }[];
+    `)) as { ok: boolean }[]; // system check, db/0323
     return rows[0]?.ok === true ? { ok: true } : { ok: false, reason: "not_admin" };
   } catch (err) {
     console.error("[admin-auth] canUseAdminEmail lookup error:", err);
@@ -62,7 +62,7 @@ async function grantOwnerAdmin(userId: string): Promise<void> {
 }
 
 async function hasAnyAdmin(): Promise<boolean> {
-  const rows = (await sql`select public.rout_any_admin() as ok`) as { ok: boolean }[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_any_admin() as ok`)) as { ok: boolean }[]; // db/0323
   return rows[0]?.ok === true;
 }
 

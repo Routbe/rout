@@ -1,0 +1,69 @@
+# Real headless-Chromium auth gate. #67's Trusted Types enforcement broke
+# every lazily started worker (proof-of-work, crypto enclave) on first
+# interaction while page loads stayed clean; unit/header tests cannot see
+# that class of regression, so the e-mail/passkey/OAuth surfaces are
+# driven in an actual browser and any CSP/Trusted-Types console error
+# fails the run. The magic-link submit is intercepted in the browser:
+# no e-mail is sent and no database or secret is needed (the HMAC key
+# below is a throwaway CI value, not a credential).
+name: Auth E2E (Chromium)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Target base URL (empty = local build; e.g. https://rout.dlp.li for a post-deploy check)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auth-e2e:
+    name: Auth E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build (self-host target)
+        if: ${{ inputs.url == '' }}
+        run: bun run build:selfhost
+      - name: Start app and run the Chromium gate
+        env:
+          ALTCHA_HMAC_KEY: ci-throwaway-pow-hmac-key-not-a-secret
+          BETTER_AUTH_SECRET: ci-throwaway-auth-secret-not-a-secret-0123456789
+          # Presence only: readiness needs a configured database, every
+          # query against 127.0.0.1:1 is refused instantly and the flows
+          # under test fail open/closed exactly as designed without one.
+          DATABASE_URL: postgres://ci:ci@127.0.0.1:1/ci
+          PORT: "3000"
+          TARGET_URL: ${{ inputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TARGET_URL" ]; then
+            node scripts/auth-e2e-chromium.mjs --url "$TARGET_URL"
+            exit 0
+          fi
+          node dist/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill $APP_PID || true; tail -50 "$RUNNER_TEMP/app.log" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3000/login; then break; fi
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:3000/login
+          node scripts/auth-e2e-chromium.mjs --url http://127.0.0.1:3000

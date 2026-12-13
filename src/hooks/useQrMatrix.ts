@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { QrWorkerRequest, QrWorkerResponse } from "@/lib/qr.worker";
+import { trustedWorkerUrl } from "@/lib/trusted-types";
+import qrWorkerUrl from "@/lib/qr.worker.ts?worker&url";
 
 export interface QrMatrix {
   count: number;
@@ -23,7 +25,7 @@ export function useQrMatrix(value: string, ecc: QrWorkerRequest["ecc"] = "H"): Q
     if (typeof window === "undefined" || typeof Worker === "undefined") return;
     let worker: Worker;
     try {
-      worker = new Worker(new URL("../lib/qr.worker.ts", import.meta.url), { type: "module" });
+      worker = new Worker(trustedWorkerUrl(new URL(qrWorkerUrl, window.location.href)), { type: "module" });
     } catch {
       // Worker construction blocked (CSP, old browser) — fallback handles it.
       return;

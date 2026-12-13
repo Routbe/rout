@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT check-dns — Verify custom domains
+
+[Timer]
+OnCalendar=hourly UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@check-dns.service
+
+[Install]
+WantedBy=timers.target

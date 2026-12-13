@@ -20,5 +20,18 @@ COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib
 COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
 USER bun
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD bun -e 'const r=await fetch("http://127.0.0.1:3000/api/public/health");const b=await r.json();process.exit(r.ok&&b.status==="operational"?0:1)'
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD bun -e 'const t=process.env.READYZ_TOKEN??"";const r=await fetch("http://127.0.0.1:3000/api/readyz",{headers:t?{authorization:`Bearer ${t}`}:{}});process.exit(r.ok?0:1)'
 CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec bun dist/server/index.mjs"]
+# Migration runner image: same digest-pinned Bun, non-root, read-only
+# rootfs in compose/CI. Runs scripts/migrate.ts with MIGRATION_URL only;
+# never receives runtime secrets. Build: docker build --target migrator .
+FROM oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556 AS migrator
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=dependencies --chown=bun:bun /app/node_modules ./node_modules
+COPY --chown=bun:bun package.json bunfig.toml ./
+COPY --chown=bun:bun db ./db
+COPY --chown=bun:bun scripts/migrate.ts scripts/migration-plan.ts scripts/security-definer-policy.ts scripts/security-definer-legacy.ts ./scripts/
+COPY --chown=bun:bun src/lib/db-tls.ts ./src/lib/
+USER bun
+ENTRYPOINT ["bun", "scripts/migrate.ts"]

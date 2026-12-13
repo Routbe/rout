@@ -12,7 +12,7 @@ function logFailure(what: string, err: unknown) {
 }
 
 export async function sovereigntyFacts(userId: string): Promise<SovereigntyFacts> {
-  const { sql } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/lib/neon");
   let authUserId: string | null = null;
   let passkeys: SovereigntyFacts["passkeys"] = null;
   try {
@@ -40,7 +40,7 @@ export async function sovereigntyFacts(userId: string): Promise<SovereigntyFacts
   let password: boolean | null = null;
   if (authUserId) {
     try {
-      const rows = (await sql`select vault_enclave.pake_registered(${authUserId}::uuid) as ok`) as { ok: boolean | null }[];
+      const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select vault_enclave.pake_registered(${authUserId}::uuid) as ok`)) as { ok: boolean | null }[]; // db/0324
       password = rows[0]?.ok === true;
     } catch (err) {
       logFailure("password", err);

@@ -4,9 +4,43 @@
 /** Vercel region of the Neon database (eu-central-1, Frankfurt). */
 export const VERCEL_FUNCTION_REGION = "fra1";
 
+/** Origin-isolated headers for first-party worker scripts (see below). */
+const WORKER_HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'",
+  "cross-origin-embedder-policy": "require-corp",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-resource-policy": "same-origin",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+} as const;
+
 export function nitroTarget(env: Record<string, string | undefined>) {
   const preset = env["NITRO_PRESET"]?.trim() || (env["VERCEL"] ? "vercel" : "node-server");
-  const base = { preset, noExternals: true } as const;
+  // Static worker assets bypass the app handler on every target, so their
+  // isolation headers live in route rules (self-host) and in the Vercel
+  // Build Output routes below. Without COEP on the worker response, a
+  // COEP require-corp document (login/auth/secure) blocks the worker
+  // with ERR_BLOCKED_BY_RESPONSE even same-origin — measured in Chromium.
+  const base = {
+    preset,
+    noExternals: true,
+    // Response hook that stamps isolation headers on worker assets
+    // (static assets bypass route rules; see the plugin file).
+    plugins: ["./scripts/nitro-worker-headers-plugin.ts"],
+    routeRules: {
+      "/assets/crypto.worker-*.js": { headers: { ...WORKER_HEADERS } },
+      "/assets/qr.worker-*.js": { headers: { ...WORKER_HEADERS } },
+      "/assets/physics.worker-*.js": { headers: { ...WORKER_HEADERS } },
+      "/assets/pdf.worker.min-*.mjs": {
+        headers: {
+          ...WORKER_HEADERS,
+          "content-security-policy":
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'",
+        },
+      },
+    },
+  };
   if (preset !== "vercel") return { ...base, output: { dir: "dist" } };
   // No output override: the preset's .vercel/output is the only place Vercel looks.
   // Node runtime is pinned so a Bun-driven build never switches functions to Bun.
@@ -31,6 +65,35 @@ export function nitroTarget(env: Record<string, string | undefined>) {
         // live here in the Build Output config (never in vercel.json).
         routes: [
           { src: "^/assets/.*$", headers: assetHeaders("same-origin"), continue: true },
+          // First-party workers carry their own origin-isolated policy:
+          // wasm-unsafe-eval exists only inside the worker (the crypto
+          // enclave compiles its pinned engines there), never on a
+          // document, and the enclave/QR/physics workers may not open
+          // any network connection at all. The proof-of-work worker is
+          // served by the app at /workers/rout-pow.js with the same
+          // headers (src/routes/workers.rout-pow[.]js.ts).
+          {
+            src: "^/assets/(crypto|qr|physics)\\.worker-[^/]+\\.js$",
+            headers: {
+              "content-security-policy":
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'",
+              "cross-origin-embedder-policy": "require-corp",
+              "cross-origin-opener-policy": "same-origin",
+              "cross-origin-resource-policy": "same-origin",
+            },
+            continue: true,
+          },
+          {
+            src: "^/assets/pdf\\.worker\\.min-[^/]+\\.mjs$",
+            headers: {
+              "content-security-policy":
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'",
+              "cross-origin-embedder-policy": "require-corp",
+              "cross-origin-opener-policy": "same-origin",
+              "cross-origin-resource-policy": "same-origin",
+            },
+            continue: true,
+          },
           { src: "^/wasm/.*$", headers: assetHeaders("same-origin"), continue: true },
           { src: "^/(fonts|img|icons|logos|press)/.*$", headers: assetHeaders("cross-origin"), continue: true },
           {

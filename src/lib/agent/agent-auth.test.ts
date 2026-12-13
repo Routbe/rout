@@ -10,6 +10,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api-guard.server", () => ({ guardRequest: () => null }));
+vi.mock("@/lib/neon", () => ({
+  withDbContext: (_ctx: unknown, fn: () => unknown) => fn(),
+  sql: async () => [{ disabled: false }],
+}));
 vi.mock("@/lib/oauth/provider.server", () => ({
   OAuthError: class OAuthError extends Error {},
   issuer: () => "https://rout.be",

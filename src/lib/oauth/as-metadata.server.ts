@@ -29,6 +29,10 @@ export async function authorizationServerMetadata(): Promise<Response> {
       introspection_endpoint: `${iss}/api/public/oauth/introspect`,
       end_session_endpoint: ep.endSessionUrl,
       authorization_response_iss_parameter_supported: true,
+      // RFC 9126 PAR is not offered yet (FAPI 2.0 gap, see
+      // docs/security/FAPI2-GAP-ANALYSIS.md); say so explicitly instead of
+      // letting clients guess from the missing endpoint.
+      require_pushed_authorization_requests: false,
       prompt_values_supported: ["none", "login", "consent"],
       acr_values_supported: ["urn:rout:acr:passkey"],
       id_token_signing_alg_values_supported: ["ES256"],

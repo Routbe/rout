@@ -10,7 +10,7 @@ const config = `{
     "rout": {
       "command": "npx",
       "args": ["-y", "@routbe/mcp-server"],
-      "env": { "ROUT_API_KEY": "rout_sk_your_key_here" }
+      "env": { "ROUT_API_KEY": "rout_pat_your_key_here" }
     }
   }
 }`;

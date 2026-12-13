@@ -2,6 +2,8 @@ import * as React from "react";
 import { trustedStyle } from "@/lib/trusted-types";
 import * as RechartsPrimitive from "recharts";
 
+import { useRouter } from "@tanstack/react-router";
+
 import { cn } from "@/lib/utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -63,6 +65,8 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  // Per-request CSP nonce: style-src-elem carries no 'unsafe-inline'.
+  const nonce = useRouter().options.ssr?.nonce;
   const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
 
   if (!colorConfig.length) {
@@ -71,6 +75,7 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
 
   return (
     <style
+      nonce={nonce}
       dangerouslySetInnerHTML={{
         __html: trustedStyle(
           Object.entries(THEMES)

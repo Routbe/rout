@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api_/auth-passkey/signup")({
         const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-signup`, RATE_RULES.authAttempt);
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         const { verifyAltcha, identityNeedsHardChallenge, throttleHashForEmail } = await import("@/lib/altcha.server");
-        const altcha = await verifyAltcha(request.headers.get("x-altcha"), { requireHard: await identityNeedsHardChallenge(throttleHashForEmail(email)) });
+        const altcha = await verifyAltcha(request.headers.get("x-altcha"), { requireHard: await identityNeedsHardChallenge(throttleHashForEmail(email)), request, action: "auth" });
         if (!altcha.ok) {
           return Response.json({ code: "altcha_invalid", reason: altcha.reason, message: "Botcontrole mislukt. Probeer het opnieuw." }, { status: altcha.reason === "store_unavailable" ? 503 : 400, headers: noStore });
         }

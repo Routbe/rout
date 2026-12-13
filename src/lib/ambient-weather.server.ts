@@ -57,7 +57,7 @@ async function fetchJson(url: URL) {
 /** Server-to-server only. Provider never receives visitor IPs, user IDs or webhook tokens. */
 export async function cachedCityWeather(city: string): Promise<WeatherState | null> {
   const key = await digest(city.toLocaleLowerCase("en").trim());
-  const existing = await weatherQuery<Row>("select state, checked_at from public.rout_weather_cache_read($1)", [key]);
+  const existing = await withDbContext({ userId: null, workspaceId: null }, () => weatherQuery<Row>("select state, checked_at from public.rout_weather_cache_read($1)", [key])); // db/0323
   const row = existing[0];
   const stored = WEATHER_STATES.find((s) => s === row?.state) ?? null;
   if (weatherCacheFresh(typeof row?.checked_at === "string" ? row.checked_at : null)) return stored;

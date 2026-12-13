@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "type": "ipc-a.session-event",
+  "session_id": "0193f2a1-7b3c-7def-8abc-0123456789ab",
+  "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+  "seq": 3,
+  "deadline_unix_ms": 1765584000000,
+  "phase": "rcpt",
+  "peer": {
+    "ip": "203.0.113.10",
+    "asn": 64500,
+    "helo": "mail.example.org",
+    "tls": {
+      "version": "TLS1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "sni": "mx.rout.be",
+      "client_cert_present": false
+    }
+  },
+  "mail_from": "sender@example.org",
+  "rcpt_to": "handle@rout.be"
+}

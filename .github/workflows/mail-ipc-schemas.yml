@@ -1,0 +1,32 @@
+# Validates the Phase 6A mail IPC contract schemas (specs/mail-ipc):
+# strictness (no free-form fields on an IPC boundary), examples, the
+# cross-field verifier rules (stream/pool match, token audience and
+# binding, exp-iat cap) and the negative examples, which must stay
+# rejected. Stdlib-only Python, no dependencies to install.
+name: Mail IPC schemas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mail-ipc-schemas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: IPC schema validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate schemas and examples
+        run: python3 specs/mail-ipc/validate.py
