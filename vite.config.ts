@@ -126,10 +126,15 @@ export default defineConfig(({ command, mode }) => {
       // preset explicitly.
       ...(command === "build"
         ? [
+            // Self-host forces the node-server preset through the same
+            // nitroTarget() so worker-asset header rules/plugins apply
+            // identically on every target.
             nitro(
-              process.env["ROUT_SELFHOST_BUILD"] === "true"
-                ? { preset: "node-server", noExternals: true, output: { dir: "dist" } }
-                : nitroTarget(process.env),
+              nitroTarget(
+                process.env["ROUT_SELFHOST_BUILD"] === "true"
+                  ? { ...process.env, NITRO_PRESET: "node-server" }
+                  : process.env,
+              ),
             ),
           ]
         : []),
