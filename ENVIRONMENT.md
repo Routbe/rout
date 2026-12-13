@@ -59,6 +59,7 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `ADMIN_BOOTSTRAP_TOKEN` — Server-only random secret.
 - `CRON_SECRET` — Required for Vercel's scheduled cleanup; Vercel sends a bearer header. Avoid query-string secrets.
 - `ROUT_DB_ROLE_SPLIT` — Optional, not a secret. Set to `1` only after migration `db/0309` is applied and the `DATABASE_URL` session login is a member of `rout_auth`/`rout_system` (on Neon 0309 grants that to `neondb_owner`). Better Auth batches then run as `rout_auth` and signing-key/mastodon system calls as `rout_system` instead of `rout_app`. Leave unset before 0309; the batch guard fails closed if the role switch cannot land.
+- `DATABASE_AUTH_URL` / `DATABASE_SYSTEM_URL` — Optional secrets, self-host only. With `ROUT_DB_ROLE_SPLIT=1`, Better Auth batches use the auth login and system-definer calls the system login; each login is a member of exactly one capability role (`rout_auth` resp. `rout_system`, INHERIT FALSE), so no batch can `SET ROLE` sideways. Unset keeps the single `DATABASE_URL` login. Setting either without `ROUT_DB_ROLE_SPLIT=1` fails closed. See `docs/SELFHOST-PG18-CUTOVER.md`.
 - `TELEGRAM_BOT_TOKEN` — Server-only BotFather token for the phone-verification bot (`/api/public/telegram/webhook`).
 
 ## Sign-in providers (optional; tile shows a notice when missing)

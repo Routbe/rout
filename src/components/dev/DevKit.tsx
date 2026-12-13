@@ -40,6 +40,7 @@ export interface KeyRow {
   request_count: number;
   last_used_at: string | null;
   revoked_at: string | null;
+  expires_at: string | null;
   created_at: string;
 }
 
@@ -328,6 +329,9 @@ export function TestConsole({
 }
 
 export type ApiScope =
+  | "assets:write"
+  | "profile:draft"
+  | "identity:read_public"
   | "qr:read"
   | "qr:write"
   | "links:read"
@@ -420,7 +424,7 @@ export function ApiKeysPanel({
             <div className="flex flex-wrap items-center gap-2">
               <Lock className="h-3.5 w-3.5 text-destructive" aria-hidden />
               <p className="text-xs font-semibold text-foreground">
-                Secret keys (<code className="font-mono">rout_sk_…</code>)
+                Personal access tokens (<code className="font-mono">rout_pat_…</code>)
               </p>
               <Badge variant="outline" className="border-destructive/40 text-[10px] text-destructive">
                 server-side only
@@ -546,7 +550,7 @@ export function ApiKeysPanel({
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="outline" className="text-[10px]">
-                      {row.revoked_at ? "revoked" : "active"}
+                      {row.revoked_at ? "revoked" : row.expires_at && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : "active"}
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-right">

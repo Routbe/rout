@@ -285,7 +285,8 @@ export async function startPspTip(opts: { handle: string; amountCents: number; m
   const owner = await ownerOf(page.handle);
   if (!owner) return { ok: false as const, message: "Onbekende maker." };
   // 0229: the sealed key of a creator with an active public tip page, nothing else.
-  const rows = (await sql`select * from public.rout_psp_tip_credential(${owner.id}, ${page.psp.provider})`) as Row[];
+  const pspProvider = page.psp.provider;
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_psp_tip_credential(${owner.id}, ${pspProvider})`)) as Row[]; // db/0325
   if (!rows[0]) return { ok: false as const, message: "Geen betaalprovider gekoppeld." };
   const { open } = await import("./crypto/secretbox.server");
   const secret = await open(String(rows[0]["ciphertext"]), String(rows[0]["iv"]), `${owner.id}:${page.psp.provider}`);
