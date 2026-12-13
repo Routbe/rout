@@ -3,6 +3,13 @@ import { authenticateTokenClient, OAuthError, issuer, sha256Base64Url, signJwt, 
 
 export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; clientAssertion?: string | null; clientAssertionType?: string | null; ip: string | null; requestedScope?: string | null; resource?: string | null; dpopJkt?: string | null }) {
   const client = await authenticateTokenClient({ clientId: input.clientId, clientSecret: input.clientSecret, clientAssertion: input.clientAssertion ?? null, clientAssertionType: input.clientAssertionType ?? null, ip: input.ip });
+  // FAPI: no DPoP proof, no refresh — checked before rotation so the
+  // downgrade attempt cannot burn the presented refresh token.
+  {
+    const { fapiTokenDecision } = await import("./fapi-profile");
+    const decision = fapiTokenDecision({ client, dpopJkt: input.dpopJkt ?? null });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
+  }
   const next = crypto.randomUUID() + crypto.randomUUID();
   const rows = await sql`select * from public.rotate_oauth_refresh_v3(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
   const row = rows[0];

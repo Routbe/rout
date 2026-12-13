@@ -76,6 +76,11 @@ export async function createDeviceAuthorization(input: {
 }): Promise<DeviceAuthorization> {
   const client = await resolveDeviceClient(input.clientId);
   if (!client) throw new OAuthError("invalid_client", "Onbekende app.");
+  {
+    const { fapiGrantDecision } = await import("./fapi-profile");
+    const decision = fapiGrantDecision({ client, grant: "device_code" });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
+  }
   await authenticateTokenClient({
     clientId: input.clientId,
     clientSecret: input.clientSecret ?? null,
@@ -157,7 +162,7 @@ export async function describeDeviceAuthorization(userCode: string): Promise<Dev
   const row = rows[0];
   if (!row || row["status"] !== "pending") return null;
   const client = await getClientByClientId(String(row["client_id"]));
-  if (!client || client.status !== "active") return null;
+  if (!client || client.status !== "active" || client.securityProfile === "fapi2") return null;
   return {
     clientName: client.name,
     logoUrl: client.logoUrl,
@@ -181,6 +186,12 @@ export async function decideDeviceAuthorization(
 ): Promise<{ ok: boolean; status?: string }> {
   const normalized = normalizeUserCode(userCode);
   if (!normalized) return { ok: false };
+  if (approve) {
+    const lookup =
+      (await sql`select * from public.rout_oauth_device_lookup(${await sha256Base64Url(normalized)})`) as Row[];
+    const owner = lookup[0] ? await getClientByClientId(String(lookup[0]["client_id"])) : null;
+    if (owner?.securityProfile === "fapi2") return { ok: false };
+  }
   const rows =
     (await sql`select * from public.rout_oauth_device_decide(${await sha256Base64Url(normalized)}, ${approve})`) as Row[];
   const row = rows[0];
@@ -216,6 +227,11 @@ export async function exchangeDeviceCode(input: {
     clientAssertionType: input.clientAssertionType ?? null,
     ip: input.ip,
   });
+  {
+    const { fapiGrantDecision } = await import("./fapi-profile");
+    const decision = fapiGrantDecision({ client, grant: "device_code" });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
+  }
   const deviceHash = await sha256Base64Url(input.deviceCode);
   const rows = (await withDbContext(
     { userId: null, workspaceId: null },

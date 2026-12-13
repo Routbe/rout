@@ -382,7 +382,7 @@ async function authRedirect(data: AuthorizeInput, params: Record<string, string>
   });
 }
 
-async function checkRequest(data: AuthorizeInput) {
+async function checkRequest(data: AuthorizeInput, carrier: import("./fapi-profile").AuthorizeCarrier = "plain") {
   const { getClientByClientId, redirectAllowed } = await import("./provider.server");
   const { logOAuthEvent } = await import("./debug-events.server");
   const requested = (data.scope ?? "openid").split(" ").filter(Boolean);
@@ -415,6 +415,21 @@ async function checkRequest(data: AuthorizeInput) {
   if (!client || client.status !== "active") return await fail("invalid_client", "Deze app is onbekend bij ROUT.");
   if (!redirectAllowed(client, data.redirectUri)) {
     return await fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
+  }
+  // Per-client FAPI 2.0 downgrade gate (fapi-profile.ts): a fapi2
+  // client reaches consent only via a signed JAR object pushed over
+  // PAR, with PKCE S256. Plain browser parameters, unsigned PAR and
+  // browser-carried JAR are refused here, before any consent or code.
+  // `carrier` is server-derived provenance from applyAuthorizeParams.
+  {
+    const { fapiAuthorizeDecision } = await import("./fapi-profile");
+    const decision = fapiAuthorizeDecision({
+      client,
+      carrier,
+      codeChallenge: data.codeChallenge,
+      codeChallengeMethod: data.codeChallengeMethod,
+    });
+    if (!decision.ok) return await fail(decision.error, decision.description, decision.error);
   }
   const { isSupportedResponseMode } = await import("./jarm");
   if (!isSupportedResponseMode(data.responseMode)) {
@@ -458,14 +473,19 @@ async function checkRequest(data: AuthorizeInput) {
  * sent is ignored (RFC 9126 §2.2). Peek for display, consume (one-time
  * claim) at decision time. Returns null on expired/reused/foreign URI.
  */
-async function applyPushedParams<T extends AuthorizeInput>(data: T, consume: boolean): Promise<T | null> {
-  if (!data.parRequestUri) return data;
+async function applyPushedParams<T extends AuthorizeInput>(
+  data: T,
+  consume: boolean,
+): Promise<{ data: T; signedRequestObject: boolean } | null> {
+  if (!data.parRequestUri) return { data, signedRequestObject: false };
   const { peekPushedParams, consumePushedParams } = await import("./par.server");
   const pushed = consume
     ? await consumePushedParams(data.parRequestUri, data.clientId)
     : await peekPushedParams(data.parRequestUri, data.clientId);
   if (!pushed) return null;
   return {
+    signedRequestObject: pushed.signedRequestObject === true,
+    data: {
     ...data,
     redirectUri: pushed.redirectUri,
     scope: pushed.scope,
@@ -478,6 +498,7 @@ async function applyPushedParams<T extends AuthorizeInput>(data: T, consume: boo
     acrValues: pushed.acrValues,
     loginHint: pushed.loginHint,
     resource: pushed.resource,
+    },
   };
 }
 
@@ -491,7 +512,7 @@ export const resolvePushedAuthorizeRequest = createServerFn({ method: "POST" })
     const { peekPushedParams } = await import("./par.server");
     const pushed = await peekPushedParams(data.requestUri, data.clientId);
     if (!pushed) return { ok: false as const, error: "Deze autorisatielink is verlopen of al gebruikt." };
-    const { loginHint: _loginHint, jti: _jti, exp: _exp, ...params } = pushed;
+    const { loginHint: _loginHint, jti: _jti, exp: _exp, signedRequestObject: _signed, ...params } = pushed;
     return { ok: true as const, params };
   });
 
@@ -540,6 +561,13 @@ export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
     const client = await getClientByClientId(data.clientId);
     if (!client || client.status !== "active")
       return { ok: false as const, error: "Deze app is onbekend bij ROUT." };
+    // A browser-carried JAR object is a downgrade for a FAPI client;
+    // refuse at bootstrap too, not only at decision time.
+    if (client.securityProfile === "fapi2")
+      return {
+        ok: false as const,
+        error: "Deze FAPI-client moet een signed request object via PAR pushen.",
+      };
     const { verifyRequestObject } = await import("./jar");
     const decision = verifyRequestObject({
       requestObject: data.requestObject, clientId: data.clientId, issuer: issuer(),
@@ -554,14 +582,27 @@ export const resolveJarAuthorizeRequest = createServerFn({ method: "POST" })
 async function applyAuthorizeParams<T extends AuthorizeInput>(
   data: T,
   consume: boolean,
-): Promise<{ data: T } | { error: string }> {
+): Promise<
+  | { data: T; carrier: import("./fapi-profile").AuthorizeCarrier }
+  | { error: string }
+> {
+  // A browser request_uri plus a browser request object is never a
+  // valid combination: the signed object belongs inside the PAR push,
+  // where its provenance is sealed into the payload.
   if (data.parRequestUri && data.requestObject)
     return { error: "Een pushed request en een signed request object kunnen niet worden gecombineerd." };
   const pushed = await applyPushedParams(data, consume);
   if (!pushed) return { error: "Deze autorisatielink is verlopen of al gebruikt." };
-  const jar = await applyRequestObject(pushed, consume);
+  const jar = await applyRequestObject(pushed.data, consume);
   if (!jar) return { error: "Het signed request object is ongeldig of verlopen." };
-  return { data: jar };
+  const carrier = data.parRequestUri
+    ? pushed.signedRequestObject
+      ? "par-jar"
+      : "par"
+    : data.requestObject
+      ? "jar"
+      : "plain";
+  return { data: jar, carrier };
 }
 
 export const describeAuthorizeRequest = createServerFn({ method: "POST" })
@@ -571,7 +612,7 @@ export const describeAuthorizeRequest = createServerFn({ method: "POST" })
     const applied = await applyAuthorizeParams(rawData, false);
     if ("error" in applied) return { ok: false, error: applied.error };
     const data = applied.data;
-    const checked = await checkRequest(data);
+    const checked = await checkRequest(data, applied.carrier);
     if ("error" in checked) {
       const { getOwnedRedirectMismatch } = await import("./owner-redirect.server");
       const debug = await getOwnedRedirectMismatch(context.userId, data.clientId, data.redirectUri);
@@ -671,7 +712,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
     const applied = await applyAuthorizeParams(data, true);
     if ("error" in applied) return { error: applied.error };
     data = applied.data;
-    const checked = await checkRequest(data);
+    const checked = await checkRequest(data, applied.carrier);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
     const { applyConsentToggles } = await import("./scope-rules");
@@ -773,7 +814,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
     const applied = await applyAuthorizeParams(rawData, true);
     if ("error" in applied) return { error: applied.error };
     const data = applied.data;
-    const checked = await checkRequest(data);
+    const checked = await checkRequest(data, applied.carrier);
     if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;
     const fail = async (error: string, description: string) => ({

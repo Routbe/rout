@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  openPushedParams, sealPushedParams, validatePushedParams, PAR_TTL_SECONDS, type PushedParams,
+  openPushedParams, sealPushedParams, validatePushedParams, validateSignedPushedForm,
+  PAR_TTL_SECONDS, type PushedParams,
 } from "./par";
 
 const SECRET = "test-secret-that-is-at-least-32-chars-long";
@@ -29,7 +30,29 @@ describe("PAR parameter validation (RFC 9126 / FAPI 2.0)", () => {
   });
   it("refuses nested request/request_uri and unimplemented dpop_jkt", () => {
     expect(validatePushedParams(form({ request_uri: "urn:x" })).ok).toBe(false);
+    expect(validatePushedParams(form({ request: "a.b.c" })).ok).toBe(false);
     expect(validatePushedParams(form({ dpop_jkt: "abc" })).ok).toBe(false);
+  });
+  it("signed PAR form carries only client_id, request and client auth", () => {
+    const signed = new URLSearchParams({
+      client_id: "client-1", request: "a.b.c",
+      client_assertion: "x.y.z",
+      client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+    });
+    expect(validateSignedPushedForm(signed)).toMatchObject({ ok: true, clientId: "client-1" });
+    // A plain parameter next to the signed object is a merge/downgrade
+    // attempt: refused, never silently ignored or preferred.
+    for (const extra of ["redirect_uri", "scope", "code_challenge", "request_uri", "dpop_jkt", "response_type"]) {
+      const f = new URLSearchParams(signed);
+      f.set(extra, "x");
+      expect(validateSignedPushedForm(f).ok, extra).toBe(false);
+    }
+    const dup = new URLSearchParams(signed);
+    dup.append("request", "d.e.f");
+    expect(validateSignedPushedForm(dup).ok).toBe(false);
+    const noClient = new URLSearchParams({ request: "a.b.c" });
+    expect(validateSignedPushedForm(noClient).ok).toBe(false);
+    expect(validateSignedPushedForm(form()).ok).toBe(false);
   });
 });
 
@@ -41,6 +64,14 @@ describe("sealed request_uri", () => {
     expect(opened?.redirectUri).toBe(PARAMS.redirectUri);
     expect(opened?.jti).toBeTruthy();
     expect(await openPushedParams(uri, "client-2", SECRET, 1000)).toBeNull();
+  });
+  it("seals the signed-carrier flag inside the payload", async () => {
+    const uri = await sealPushedParams({ ...PARAMS, signedRequestObject: true }, SECRET, 1000);
+    const opened = await openPushedParams(uri, "client-1", SECRET, 1000);
+    expect(opened?.signedRequestObject).toBe(true);
+    const unsigned = await sealPushedParams(PARAMS, SECRET, 1000);
+    expect((await openPushedParams(unsigned, "client-1", SECRET, 1000))?.signedRequestObject)
+      .toBeUndefined();
   });
   it("expires and rejects tampering", async () => {
     const uri = await sealPushedParams(PARAMS, SECRET, 1000);

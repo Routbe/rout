@@ -122,6 +122,8 @@ export function verifyClientAssertion(input: {
   tokenEndpoint: string;
   jwks: { keys: ClientJwk[] } | null;
   nowSeconds: number;
+  /** FAPI 2.0: aud must be exactly the issuer identifier, as a string. */
+  strictAudience?: boolean;
 }): ClientAssertionDecision {
   const fail = (error: string): ClientAssertionDecision => ({ ok: false, error });
   if (!input.jwks || input.jwks.keys.length === 0) return fail("client has no registered keys");
@@ -138,6 +140,7 @@ export function verifyClientAssertion(input: {
   if ("jwk" in h || "x5c" in h || "jku" in h || "x5u" in h) {
     return fail("client_assertion must not carry its own key material");
   }
+  if ("crit" in h) return fail("client_assertion crit extensions are not supported");
   const kid = h["kid"];
   if (kid !== undefined && typeof kid !== "string") return fail("client_assertion kid is invalid");
   const candidates = input.jwks.keys.filter(
@@ -152,9 +155,14 @@ export function verifyClientAssertion(input: {
     return fail("client_assertion iss and sub must be the client_id");
   }
   const aud = p["aud"];
-  const audiences = typeof aud === "string" ? [aud] : Array.isArray(aud) ? aud : [];
-  if (!audiences.includes(input.issuer) && !audiences.includes(input.tokenEndpoint)) {
-    return fail("client_assertion aud must be the issuer or token endpoint");
+  if (input.strictAudience) {
+    // No token-endpoint aud, no array form: one exact issuer string.
+    if (aud !== input.issuer) return fail("client_assertion aud must be the issuer");
+  } else {
+    const audiences = typeof aud === "string" ? [aud] : Array.isArray(aud) ? aud : [];
+    if (!audiences.includes(input.issuer) && !audiences.includes(input.tokenEndpoint)) {
+      return fail("client_assertion aud must be the issuer or token endpoint");
+    }
   }
   const exp = p["exp"];
   const iat = p["iat"];

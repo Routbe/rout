@@ -11,9 +11,10 @@
  * claim. Retention is the request object's own `exp` plus clock skew;
  * the claim function opportunistically deletes expired rows.
  *
- * Called exactly once per authorization decision (decide/silent), the
- * same boundary PAR uses. Display paths (resolve/describe) only peek:
- * they issue nothing, so they must not burn the object.
+ * Called exactly once per object: at decision time (decide/silent)
+ * for a browser-carried JAR, at push time for a signed PAR request
+ * (one object, one request_uri). Display paths (resolve/describe)
+ * only peek: they issue nothing, so they must not burn the object.
  */
 import { sql, withDbContext } from "@/lib/neon";
 

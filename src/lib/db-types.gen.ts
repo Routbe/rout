@@ -1338,6 +1338,7 @@ export interface PublicOauthClientsRow {
   "client_metadata_url": string | null;
   "token_endpoint_auth_method": string;
   "jwks": JsonValue | null;
+  "security_profile": string;
 }
 
 export interface PublicOauthConsentsRow {

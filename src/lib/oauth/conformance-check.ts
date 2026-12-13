@@ -30,7 +30,7 @@ export function evaluateDiscovery(meta: Record<string, unknown>): ConformanceFin
   add(typeof meta["pushed_authorization_request_endpoint"] === "string" ? "pass" : "gap",
     "PAR endpoint (RFC 9126)", String(meta["pushed_authorization_request_endpoint"] ?? "ontbreekt — FAPI 2.0 blokkerend"));
   add(meta["require_pushed_authorization_requests"] === true ? "pass" : "gap",
-    "PAR verplicht", "false — alleen eerlijk zolang publieke clients bestaan; FAPI-clients per-profiel afdwingen");
+    "PAR verplicht", "false — globaal eerlijk zolang publieke clients bestaan; fapi2-profielclients worden per-client afgedwongen (db/0328)");
   const authMethods = arr(meta["token_endpoint_auth_methods_supported"]);
   add(authMethods.includes("private_key_jwt") ? "pass" : "fail",
     "private_key_jwt", authMethods.join(",") || "ontbreekt");

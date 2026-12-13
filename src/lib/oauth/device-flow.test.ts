@@ -107,6 +107,27 @@ describe("private_key_jwt client assertions (RFC 7523)", () => {
     expect(verify(assertion(key, basePayload, { kid: "unknown" }), jwks).ok).toBe(false);
   });
 
+  it("strictAudience (FAPI) accepts only the exact issuer string", () => {
+    const key = edKeypair();
+    const jwks = { keys: [key.jwk] };
+    const strict = (a: string) =>
+      verifyClientAssertion({
+        assertion: a,
+        clientId: "https://agent.example/client.json",
+        issuer: "https://rout.be",
+        tokenEndpoint: "https://rout.be/api/public/oauth/token",
+        jwks,
+        nowSeconds: NOW,
+        strictAudience: true,
+      });
+    expect(strict(assertion(key, basePayload)).ok).toBe(true);
+    // Token-endpoint aud and array aud stay valid for standard clients
+    // (previous test) but are downgrades for a FAPI client.
+    expect(strict(assertion(key, { ...basePayload, aud: "https://rout.be/api/public/oauth/token" })).ok).toBe(false);
+    expect(strict(assertion(key, { ...basePayload, aud: ["https://rout.be"] })).ok).toBe(false);
+    expect(strict(assertion(key, basePayload, { crit: ["exp"] })).ok).toBe(false);
+  });
+
   it("jwks validation refuses private members and duplicate kids", () => {
     const key = edKeypair();
     expect(validateClientJwks({ keys: [key.jwk] }).ok).toBe(true);
