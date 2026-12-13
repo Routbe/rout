@@ -4,7 +4,11 @@
  * applied by the database owner, reads degrade (`available: false`) and
  * writes throw a 503-style error. Authentication always fails closed.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
+
+// Card status/design reads are system-only definers (db/0324).
+const sysQuery = (query: string, params: unknown[]) =>
+  withDbContext({ userId: null, workspaceId: null }, () => sql.query(query, params));
 
 export function missingSchema(err: unknown): boolean {
   const s = String((err as { message?: string })?.message ?? err);
@@ -18,7 +22,7 @@ function notReady(): Error {
 
 export async function cardFrozen(serial: string): Promise<{ frozen: boolean; available: boolean }> {
   try {
-    const rows = await sql.query("select public.rout_card_frozen($1) as f", [serial]);
+    const rows = await sysQuery("select public.rout_card_frozen($1) as f", [serial]);
     return { frozen: rows[0]?.f === true, available: true };
   } catch (err) {
     if (missingSchema(err)) return { frozen: true, available: false };
@@ -29,7 +33,7 @@ export async function cardFrozen(serial: string): Promise<{ frozen: boolean; ava
 /** Card frozen, or any physical key linked to it frozen/revoked. */
 export async function cardStatus(serial: string): Promise<"active" | "frozen" | "blocked" | "unavailable"> {
   try {
-    const rows = await sql.query("select public.rout_card_status_by_serial($1) as s", [serial]);
+    const rows = await sysQuery("select public.rout_card_status_by_serial($1) as s", [serial]);
     const s = rows[0]?.s;
     return s === "active" || s === "frozen" || s === "blocked" ? s : "unavailable";
   } catch (err) {
@@ -120,7 +124,7 @@ export async function replaceCardAtomically(serial: string, userId: string, from
 /** Current card generation (0 = original numbers); only a missing table counts as 0, other errors fail closed. */
 export async function cardGeneration(userId: string): Promise<number> {
   try {
-    const rows = await sql.query("select public.rout_card_generation($1::uuid) as g", [userId]);
+    const rows = await sysQuery("select public.rout_card_generation($1::uuid) as g", [userId]);
     const g = Number(rows[0]?.g ?? 0);
     if (!Number.isInteger(g) || g < 0) throw new Error("invalid card generation");
     return g;
@@ -134,7 +138,7 @@ export async function cardGeneration(userId: string): Promise<number> {
 
 export async function readCardDesign(serial: string): Promise<Record<string, unknown> | null> {
   try {
-    const rows = await sql.query("select public.rout_card_design($1) as d", [serial]);
+    const rows = await sysQuery("select public.rout_card_design($1) as d", [serial]);
     const d = rows[0]?.d;
     return d && typeof d === "object" ? (d as Record<string, unknown>) : null;
   } catch (err) {
@@ -253,7 +257,7 @@ export async function consumeChallenge(hardwareId: string, nonceHash: string): P
 
 async function hardwareActive(hardwareId: string): Promise<boolean> {
   try {
-    const rows = await sql.query("select public.rout_card_status_by_hardware($1::uuid) as s", [hardwareId]);
+    const rows = await sysQuery("select public.rout_card_status_by_hardware($1::uuid) as s", [hardwareId]);
     return rows[0]?.s === "active";
   } catch { return false; }
 }

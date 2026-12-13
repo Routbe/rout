@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "type": "ipc-c.signing-request",
+  "session_id": "0193f2a1-7b3c-7def-8abc-0123456789ab",
+  "message_id": "0193f2a1-7b3d-7def-8abc-0123456789ab",
+  "seq": 3,
+  "deadline_unix_ms": 1765584000000,
+  "op": "dkim_sign",
+  "stream": "identity",
+  "domain": "rout.be",
+  "selector": "id2026a",
+  "header_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "body_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "canonicalization": "relaxed/relaxed",
+  "bound": {
+    "alias_id": null,
+    "revocation_epoch": null,
+    "original_sender_sha256": null,
+    "issued_at": null
+  }
+}

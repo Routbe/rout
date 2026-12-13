@@ -151,7 +151,7 @@ export async function bookingSummary(id: string, token?: string | null) {
 async function refreshStaleHosts(eventTypeId: string, now: Date): Promise<void> {
   try {
     const { LAZY_RECOMPUTE_MAX_HOSTS } = await import("./staleness");
-    const rows = (await sql`select public.rout_booking_stale_hosts(${eventTypeId}::uuid, interval '5 minutes') as ids`) as { ids: string[] | null }[];
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_booking_stale_hosts(${eventTypeId}::uuid, interval '5 minutes') as ids`)) as { ids: string[] | null }[]; // db/0325
     const stale = (rows[0]?.ids ?? []).slice(0, LAZY_RECOMPUTE_MAX_HOSTS);
     if (!stale.length) return;
     const { recomputeUser } = await import("./recompute.server");

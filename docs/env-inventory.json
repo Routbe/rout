@@ -985,6 +985,18 @@
    "vercelAdmin": false
   },
   {
+   "name": "DATABASE_AUTH_URL",
+   "class": "secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelAdmin": false
+  },
+  {
    "name": "DATABASE_POOL_MAX",
    "class": "optional-config",
    "owner": "postgres",
@@ -995,6 +1007,18 @@
    ],
    "inEnvironmentMd": false,
    "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "DATABASE_SYSTEM_URL",
+   "class": "secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelAdmin": false
   },
   {

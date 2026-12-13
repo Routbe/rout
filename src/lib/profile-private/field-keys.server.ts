@@ -4,7 +4,7 @@
  * every key when the callback returns. The first version is created on first use; later versions
  * (rotation) are an owner operation (scripts/a1-field-keys.ts), never done by the app role.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { deriveFieldKek, generateFieldKey, openFieldKeyring, type FieldKeyring, type StoredFieldKey } from "./field-keys";
 
 export class FieldKekMissingError extends Error {
@@ -25,7 +25,7 @@ const toStored = (r: KeyRow): StoredFieldKey => ({
 });
 
 async function readStored(): Promise<StoredFieldKey[]> {
-  const rows = (await sql`select version, kid, wrapped_key, kek_id, active from public.rout_profile_field_keys()`) as KeyRow[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select version, kid, wrapped_key, kek_id, active from public.rout_profile_field_keys()`)) as KeyRow[]; // db/0323
   return rows.map(toStored);
 }
 

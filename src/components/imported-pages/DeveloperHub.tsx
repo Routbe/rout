@@ -18,7 +18,7 @@ import { CodeBlock } from "@/components/CodeBlock";
 import { StatusWidget } from "@/components/StatusWidget";
 import { OAuthConsole } from "@/components/dev/OAuthConsole";
 import { MCP_TOOLS, type McpToolDef } from "@/lib/mcp-tools";
-import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
+import { createApiKey, getAgentKillSwitch, listApiKeys, revokeApiKey, rotateApiKey, setAgentKillSwitch } from "@/lib/api-keys.functions";
 import {
   BookOpen,
   Check,
@@ -57,6 +57,7 @@ interface KeyRow {
   request_count: number;
   last_used_at: string | null;
   revoked_at: string | null;
+  expires_at: string | null;
   created_at: string;
 }
 
@@ -360,7 +361,12 @@ const SCOPES = [
   "links:write",
   "analytics:read",
   "domains:read",
+  "assets:write",
+  "profile:draft",
+  "identity:read_public",
 ] as const;
+
+const EXPIRY_OPTIONS = [30, 60, 90, 180, 365] as const;
 
 export function ApiKeys() {
   const [rows, setRows] = useState<KeyRow[]>([]);
@@ -374,6 +380,14 @@ export function ApiKeys() {
     "links:read",
     "links:write",
   ]);
+  const [expiryDays, setExpiryDays] = useState<number>(90);
+  const [killSwitch, setKillSwitch] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    void getAgentKillSwitch()
+      .then((r) => setKillSwitch(r.disabled))
+      .catch(() => setKillSwitch(null));
+  }, []);
 
   const toggleScope = (s: string) =>
     setScopes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
@@ -397,7 +411,7 @@ export function ApiKeys() {
     setCreating(true);
     try {
       const res = await createApiKey({
-        data: { name: name.trim(), scopes: scopes as "qr:read"[] },
+        data: { name: name.trim(), scopes: scopes as "qr:read"[], expiryDays },
       });
       setFresh(res.key);
       setName("");
@@ -417,11 +431,12 @@ export function ApiKeys() {
           <h2 className="font-display text-xl text-foreground">API keys</h2>
         </div>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Keys authenticate both the REST API and the MCP server. We store a hash only — the full
-          key is shown once, right after you create it.
+          Personal access tokens (<code className="font-mono">rout_pat_…</code>) authenticate the
+          agent API. We store a hash only — the full token is shown once, it always expires
+          (default 90 days, max a year), and you can rotate or revoke it at any time.
         </p>
         <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-          <p className="font-semibold text-foreground">AI agents never get a static key</p>
+          <p className="font-semibold text-foreground">Agents: OAuth first, PAT when you issue it</p>
           <p className="mt-1">
             Agents connect through <a className="underline" href="/connect">/connect</a> and receive tokens that expire
             within one hour, with only the scopes you approve: <code>assets:write</code>, <code>profile:draft</code>,{" "}
@@ -451,7 +466,7 @@ export function ApiKeys() {
             <div className="flex items-center gap-2">
               <Lock className="h-3.5 w-3.5 text-destructive" aria-hidden />
               <p className="text-xs font-semibold text-foreground">
-                Secret keys (<code className="font-mono">rout_sk_…</code>)
+                Personal access tokens (<code className="font-mono">rout_pat_…</code>)
               </p>
               <Badge
                 variant="outline"
@@ -504,6 +519,25 @@ export function ApiKeys() {
           </div>
         </div>
 
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <label className="text-xs text-muted-foreground" htmlFor="pat-expiry">
+            Expires after
+          </label>
+          <select
+            id="pat-expiry"
+            className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+            value={expiryDays}
+            onChange={(e) => setExpiryDays(Number(e.target.value))}
+          >
+            {EXPIRY_OPTIONS.map((d) => (
+              <option key={d} value={d}>
+                {d} days
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">Expiry is mandatory; rotate before it lapses.</span>
+        </div>
+
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <Input
             value={name}
@@ -537,6 +571,31 @@ export function ApiKeys() {
             </Button>
           </div>
         )}
+
+        <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-foreground">Agent kill-switch</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                One switch stops every agent credential on your account at once: all personal
+                access tokens and all OAuth agent tokens. Your own sign-in is unaffected.
+              </p>
+            </div>
+            <Button
+              variant={killSwitch ? "default" : "outline"}
+              size="sm"
+              disabled={killSwitch === null}
+              onClick={async () => {
+                const next = !(killSwitch ?? false);
+                const r = await setAgentKillSwitch({ data: { disabled: next } });
+                setKillSwitch(r.disabled);
+                toast.success(r.disabled ? "Agent access switched off" : "Agent access switched on");
+              }}
+            >
+              {killSwitch === null ? "…" : killSwitch ? "Agent access is OFF — turn on" : "Turn agent access off"}
+            </Button>
+          </div>
+        </div>
       </div>
 
       {loading ? (
@@ -579,10 +638,29 @@ export function ApiKeys() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="outline" className="text-[10px]">
-                      {row.revoked_at ? "revoked" : "active"}
+                      {row.revoked_at
+                        ? "revoked"
+                        : row.expires_at && new Date(row.expires_at).getTime() <= Date.now()
+                          ? "expired"
+                          : `active · expires ${row.expires_at ? new Date(row.expires_at).toLocaleDateString() : "—"}`}
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
+                    {!row.revoked_at && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Rotate ${row.name}`}
+                        onClick={async () => {
+                          const res = await rotateApiKey({ data: { id: row.id, expiryDays, overlapDays: 7 } });
+                          setFresh(res.key);
+                          toast.success("Rotated — the old token keeps working for 7 days");
+                          await load();
+                        }}
+                      >
+                        Rotate
+                      </Button>
+                    )}
                     {!row.revoked_at && (
                       <Button
                         variant="ghost"
@@ -653,7 +731,7 @@ export default function DeveloperHub() {
             rout: {
               command: "npx",
               args: ["-y", "@routbe/mcp-server"],
-              env: { ROUT_API_KEY: "rout_sk_your_key_here" },
+              env: { ROUT_API_KEY: "rout_pat_your_key_here" },
             },
           },
         },

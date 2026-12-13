@@ -6,10 +6,17 @@ import { databaseTlsOptions } from "../src/lib/db-tls";
 export type RoleFacts = {
   login: string; active: string; superuser: boolean; bypass: boolean;
   owns_tables: boolean; owner_membership: boolean; tls: boolean;
+  /** Capability roles the login is a member of (db/0309 split). */
+  memberships?: string[];
 };
 export function safeRuntimeRole(row: RoleFacts): boolean {
-  return row.login === "rout_app" && row.active === "rout_app" && !row.superuser &&
-    !row.bypass && !row.owns_tables && !row.owner_membership && row.tls;
+  if (row.superuser || row.bypass || row.owns_tables || row.owner_membership || !row.tls) return false;
+  // Legacy single login: the session itself is rout_app.
+  if (row.login === "rout_app" && row.active === "rout_app") return true;
+  // Per-role login (P1a): member of exactly rout_app, so no batch on this
+  // connection can SET ROLE sideways to rout_auth/rout_system.
+  const memberships = row.memberships ?? [];
+  return row.active === row.login && memberships.length === 1 && memberships[0] === "rout_app";
 }
 
 /** Fixed error codes only: never print connection strings, credentials or driver errors. */
@@ -42,7 +49,11 @@ export async function verifySelfhost(env: Record<string, string | undefined>, co
             join pg_namespace n on n.oid=c.relnamespace where c.relowner=p.oid
               and n.nspname in ('public','neon_auth','vault_enclave')))
           and pg_has_role(session_user,p.oid,'MEMBER')) as owner_membership,
-        coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as tls
+        coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as tls,
+        coalesce((select array_agg(g.rolname order by g.rolname) from pg_auth_members m
+          join pg_roles g on g.oid = m.roleid
+          where m.member = (select oid from pg_roles where rolname = session_user)
+            and g.rolname in ('rout_app','rout_auth','rout_system')), '{}') as memberships
         from pg_roles r where r.rolname=current_user`;
     const row = rows[0];
     if (!row || !safeRuntimeRole(row)) issues.push("database_role_or_tls_unsafe");

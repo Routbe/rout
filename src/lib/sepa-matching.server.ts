@@ -473,6 +473,6 @@ async function logReview(
 
 /** Automatic (no admin) audit entries; the database allows only fixed action names (db/0227). */
 async function writeSystemAudit(action: string, target: string | null, label: string, notes: string) {
-  const { sql } = await import("@/lib/neon");
-  await sql`select public.rout_audit_write_system(${action}, ${target}::uuid, ${label}, ${notes})`;
+  const { sql, withDbContext } = await import("@/lib/neon");
+  await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_audit_write_system(${action}, ${target}::uuid, ${label}, ${notes})`); // db/0323
 }
