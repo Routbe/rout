@@ -32,6 +32,24 @@ if mode == "auth":
         "token_record_sources", "refresh_record_sources",
         "client_held_sources", "client_refresh_sources",
         "rs_accept_traces_family"])
+elif mode == "auth2":
+    # passkey + sudo + session revocation only (opaque/prf cut too)
+    s = drop(cut(s, FAPI, COMP), [
+        "stepup_scope_binding", "code_traces_to_stepup", "code_dpop_binding",
+        "token_binding", "no_rs_after_family_revoke", "refresh_single_use",
+        "dpop_proof_single_use", "jar_single_use", "executable_fapi",
+        "executable_opaque_and_refresh", "par_record_sources",
+        "stepup_verified_sources", "code_record_sources",
+        "consent_state_sources", "family_state_sources",
+        "token_record_sources", "refresh_record_sources",
+        "client_held_sources", "client_refresh_sources",
+        "rs_accept_traces_family"])
+    s = cut(s, "/* ------------------------------------------------------------- OPAQUE */",
+            "/* ------------------------------------------- passkey proof + session */")
+    s = cut(s, "/* ---------------------------------------------------------------- PRF */",
+            "/* --------------------------------------------------------------- sudo */")
+    s = drop(s, ["secrecy_password", "secrecy_prf_cred",
+                 "prf_purpose_separation", "opaque_session_method"])
 elif mode == "fapi":
     s = cut(s, "/* ------------------------------------------------------------- OPAQUE */",
             "/* ------------------------------------------- passkey proof + session */")

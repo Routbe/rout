@@ -78,8 +78,8 @@ expect_lemmas() { # shard lemma...
   # the CI runner); see make-subtheory.py and README.md.
   case "$shard" in
     main-no_sudo_after_session_revoke|main-no_proof_after_credential_revoke)
-      theory="$OUT/auth-only.spthy"
-      python3 "$HERE/make-subtheory.py" auth "$HERE/RoutComposition.spthy" "$theory" ;;
+      theory="$OUT/auth2-only.spthy"
+      python3 "$HERE/make-subtheory.py" auth2 "$HERE/RoutComposition.spthy" "$theory" ;;
     main-no_rs_after_family_revoke|main-executable_fapi)
       theory="$OUT/fapi-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory" ;;
