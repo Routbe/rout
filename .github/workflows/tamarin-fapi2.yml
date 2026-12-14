@@ -11,12 +11,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tamarin-fapi2-${{ github.ref }}
+  group: tamarin-fapi2-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -80,3 +81,23 @@ jobs:
             ${{ runner.temp }}/tamarin-fapi2/*.log
             ${{ runner.temp }}/tamarin-fapi2/summary.txt
           retention-days: 30
+
+      # Assurance Graph evidence (docs/security/ASSURANCE-GRAPH.md): only
+      # runs when every step above succeeded, binds report + source hashes
+      # to this commit. The assurance workflow refuses a graph without it.
+      - name: Assurance evidence (tamarin-fapi2)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-tamarin-fapi2"
+          mkdir -p "$DIR"
+          cp "$RUNNER_TEMP"/tamarin-fapi2/*.log "$RUNNER_TEMP"/tamarin-fapi2/summary.txt "$DIR/"
+          reports=()
+          for f in "$DIR"/*; do reports+=(--report "$f"); done
+          node scripts/assurance-graph.mjs evidence --kind tamarin-fapi2 \
+            --out "$DIR/evidence.json" "${reports[@]}" \
+            --source-dir formal/fapi2 --source .github/workflows/tamarin-fapi2.yml --fact "tamarinSha256=$TAMARIN_SHA256" --fact "maudeSha256=$MAUDE_SHA256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assurance-evidence-tamarin-fapi2
+          path: ${{ runner.temp }}/assurance-evidence-tamarin-fapi2/
+          retention-days: 90
