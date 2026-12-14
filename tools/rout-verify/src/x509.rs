@@ -18,13 +18,13 @@ pub struct Tlv<'a> {
 /// remainder. Only single-byte tags and definite lengths are accepted
 /// (that is all X.509 uses); indefinite length and multi-byte tags
 /// are rejected instead of being guessed at.
-pub fn parse_tlv(input: &[u8]) -> Result<(Tlv<'_>, &[u8]), String> {
+pub fn parse_tlv(input: &[u8]) -> Result<(Tlv<'_>, &[u8]), &'static str> {
     if input.len() < 2 {
-        return Err("truncated TLV".to_string());
+        return Err("truncated TLV");
     }
     let tag = input[0];
     if tag & 0x1f == 0x1f {
-        return Err("multi-byte DER tag not supported".to_string());
+        return Err("multi-byte DER tag not supported");
     }
     let first_len = input[1];
     let (len, header_len) = if first_len & 0x80 == 0 {
@@ -32,28 +32,28 @@ pub fn parse_tlv(input: &[u8]) -> Result<(Tlv<'_>, &[u8]), String> {
     } else {
         let n = (first_len & 0x7f) as usize;
         if n == 0 {
-            return Err("indefinite DER length rejected".to_string());
+            return Err("indefinite DER length rejected");
         }
         if n > 4 || input.len() < 2 + n {
-            return Err("bad DER long-form length".to_string());
+            return Err("bad DER long-form length");
         }
         // DER requires the shortest encoding: a leading zero length
         // byte, or long form for a length < 128, is malformed.
         if input[2] == 0 {
-            return Err("non-minimal DER length".to_string());
+            return Err("non-minimal DER length");
         }
         let mut len = 0usize;
         for &b in &input[2..2 + n] {
             len = (len << 8) | b as usize;
         }
         if len < 128 {
-            return Err("non-minimal DER length".to_string());
+            return Err("non-minimal DER length");
         }
         (len, 2 + n)
     };
     let end = header_len.checked_add(len).ok_or("DER length overflow")?;
     if end > input.len() {
-        return Err("TLV content overruns input".to_string());
+        return Err("TLV content overruns input");
     }
     Ok((
         Tlv {
@@ -66,7 +66,7 @@ pub fn parse_tlv(input: &[u8]) -> Result<(Tlv<'_>, &[u8]), String> {
 }
 
 fn expect<'a>(input: &'a [u8], tag: u8, what: &str) -> Result<(Tlv<'a>, &'a [u8]), String> {
-    let (tlv, rest) = parse_tlv(input)?;
+    let (tlv, rest) = parse_tlv(input).map_err(|e| e.to_string())?;
     if tlv.tag != tag {
         return Err(format!(
             "expected {what} (tag {tag:#04x}), got {:#04x}",
@@ -88,11 +88,11 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146097 + doe - 719468
 }
 
-fn parse_digits(s: &[u8]) -> Result<i64, String> {
+fn parse_digits(s: &[u8]) -> Result<i64, &'static str> {
     let mut n: i64 = 0;
     for &b in s {
         if !b.is_ascii_digit() {
-            return Err("non-digit in certificate time".to_string());
+            return Err("non-digit in certificate time");
         }
         n = n * 10 + (b - b'0') as i64;
     }
@@ -103,25 +103,25 @@ fn parse_digits(s: &[u8]) -> Result<i64, String> {
 /// GeneralizedTime (`YYYYMMDDHHMMSSZ`) to unix seconds. Only the Z
 /// form is accepted; offsets in a leaf are treated as malformed
 /// rather than converted.
-pub fn parse_cert_time(tag: u8, content: &[u8]) -> Result<i64, String> {
+pub fn parse_cert_time(tag: u8, content: &[u8]) -> Result<i64, &'static str> {
     let (year, rest) = match tag {
         0x17 => {
             if content.len() != 13 {
-                return Err("bad UTCTime length".to_string());
+                return Err("bad UTCTime length");
             }
             let yy = parse_digits(&content[0..2])?;
             (if yy >= 50 { 1900 + yy } else { 2000 + yy }, &content[2..])
         }
         0x18 => {
             if content.len() != 15 {
-                return Err("bad GeneralizedTime length".to_string());
+                return Err("bad GeneralizedTime length");
             }
             (parse_digits(&content[0..4])?, &content[4..])
         }
-        _ => return Err(format!("unexpected time tag {tag:#04x}")),
+        _ => return Err("unexpected time tag"),
     };
     if rest[10] != b'Z' {
-        return Err("certificate time is not UTC Z form".to_string());
+        return Err("certificate time is not UTC Z form");
     }
     let month = parse_digits(&rest[0..2])? as u32;
     let day = parse_digits(&rest[2..4])? as u32;
@@ -129,7 +129,7 @@ pub fn parse_cert_time(tag: u8, content: &[u8]) -> Result<i64, String> {
     let min = parse_digits(&rest[6..8])?;
     let sec = parse_digits(&rest[8..10])?;
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || min > 59 || sec > 60 {
-        return Err("certificate time out of range".to_string());
+        return Err("certificate time out of range");
     }
     Ok(days_from_civil(year, month, day) * 86400 + hour * 3600 + min * 60 + sec)
 }
@@ -237,7 +237,7 @@ pub fn inspect_leaf(der: &[u8]) -> Result<LeafInfo, String> {
     let (tbs, _) = expect(cert.content, 0x30, "tbsCertificate")?;
     let mut cur = tbs.content;
     // Optional [0] explicit version.
-    let (first, after_first) = parse_tlv(cur)?;
+    let (first, after_first) = parse_tlv(cur).map_err(|e| e.to_string())?;
     if first.tag == 0xa0 {
         cur = after_first;
     }
@@ -246,10 +246,12 @@ pub fn inspect_leaf(der: &[u8]) -> Result<LeafInfo, String> {
     let (issuer, cur) = expect(cur, 0x30, "issuer Name")?;
     let (issuer_cn, issuer_o) = name_cn_o(issuer.content);
     let (validity, cur) = expect(cur, 0x30, "validity")?;
-    let (not_before, after_nb) = parse_tlv(validity.content)?;
-    let (not_after, _) = parse_tlv(after_nb)?;
-    let not_before_unix = parse_cert_time(not_before.tag, not_before.content)?;
-    let not_after_unix = parse_cert_time(not_after.tag, not_after.content)?;
+    let (not_before, after_nb) = parse_tlv(validity.content).map_err(|e| e.to_string())?;
+    let (not_after, _) = parse_tlv(after_nb).map_err(|e| e.to_string())?;
+    let not_before_unix =
+        parse_cert_time(not_before.tag, not_before.content).map_err(|e| e.to_string())?;
+    let not_after_unix =
+        parse_cert_time(not_after.tag, not_after.content).map_err(|e| e.to_string())?;
     let (_subject, cur) = expect(cur, 0x30, "subject Name")?;
     let (spki, mut cur) = expect(cur, 0x30, "subjectPublicKeyInfo")?;
     let spki_der = spki.full.to_vec();
@@ -257,7 +259,7 @@ pub fn inspect_leaf(der: &[u8]) -> Result<LeafInfo, String> {
     // Optional issuerUniqueID [1], subjectUniqueID [2], extensions [3].
     let mut san_dns = Vec::new();
     while !cur.is_empty() {
-        let (field, next) = parse_tlv(cur)?;
+        let (field, next) = parse_tlv(cur).map_err(|e| e.to_string())?;
         cur = next;
         if field.tag != 0xa3 {
             continue;
@@ -272,9 +274,10 @@ pub fn inspect_leaf(der: &[u8]) -> Result<LeafInfo, String> {
                 continue;
             }
             // Optional critical BOOLEAN, then the OCTET STRING value.
-            let (mut value, _) = parse_tlv(after_oid)?;
+            let (mut value, _) = parse_tlv(after_oid).map_err(|e| e.to_string())?;
             if value.tag == 0x01 {
-                let (v, _) = parse_tlv(&after_oid[value.full.len()..])?;
+                let (v, _) =
+                    parse_tlv(&after_oid[value.full.len()..]).map_err(|e| e.to_string())?;
                 value = v;
             }
             if value.tag != 0x04 {
@@ -283,7 +286,7 @@ pub fn inspect_leaf(der: &[u8]) -> Result<LeafInfo, String> {
             let (names, _) = expect(value.content, 0x30, "GeneralNames")?;
             let mut name_cur = names.content;
             while !name_cur.is_empty() {
-                let (name, next) = parse_tlv(name_cur)?;
+                let (name, next) = parse_tlv(name_cur).map_err(|e| e.to_string())?;
                 name_cur = next;
                 if name.tag == 0x82 {
                     // dNSName IA5String
@@ -325,6 +328,7 @@ mod proofs {
     use super::*;
 
     #[kani::proof]
+    #[kani::unwind(10)]
     fn parse_tlv_never_panics() {
         let input: [u8; 8] = kani::any();
         if let Ok((tlv, rest)) = parse_tlv(&input) {
@@ -334,6 +338,7 @@ mod proofs {
     }
 
     #[kani::proof]
+    #[kani::unwind(20)]
     fn cert_time_never_panics() {
         let tag: u8 = kani::any();
         let content: [u8; 15] = kani::any();

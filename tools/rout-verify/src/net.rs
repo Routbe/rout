@@ -164,7 +164,7 @@ fn pem_certificates(pem: &str) -> Result<Vec<Vec<u8>>, String> {
             current = Some(String::new());
         } else if line == "-----END CERTIFICATE-----" {
             let body = current.take().ok_or("PEM END without BEGIN")?;
-            certs.push(crate::base64_decode(&body)?);
+            certs.push(crate::base64_decode(&body).map_err(|e| e.to_string())?);
         } else if let Some(body) = current.as_mut() {
             body.push_str(line);
         }

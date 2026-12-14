@@ -126,17 +126,19 @@ pub fn hex_encode(bytes: &[u8]) -> String {
 
 /// Strict hex decoding: even length, lowercase or uppercase digits,
 /// anything else is an error (never a partial decode).
-pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+// Error type is &'static str in the pure core on purpose: no
+// formatting machinery for the Kani proofs to model.
+pub fn hex_decode(s: &str) -> Result<Vec<u8>, &'static str> {
     let bytes = s.as_bytes();
     if !bytes.len().is_multiple_of(2) {
-        return Err("odd-length hex".to_string());
+        return Err("odd-length hex");
     }
-    fn nibble(c: u8) -> Result<u8, String> {
+    fn nibble(c: u8) -> Result<u8, &'static str> {
         match c {
             b'0'..=b'9' => Ok(c - b'0'),
             b'a'..=b'f' => Ok(c - b'a' + 10),
             b'A'..=b'F' => Ok(c - b'A' + 10),
-            _ => Err(format!("invalid hex digit {:?}", c as char)),
+            _ => Err("invalid hex digit"),
         }
     }
     let mut out = Vec::with_capacity(bytes.len() / 2);
@@ -184,27 +186,27 @@ pub fn base64_encode(bytes: &[u8]) -> String {
 
 /// Strict base64 decoding (for PEM bundles). Rejects whitespace inside
 /// a quantum, bad padding and non-alphabet bytes.
-pub fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
-    fn value(c: u8) -> Result<u32, String> {
+pub fn base64_decode(s: &str) -> Result<Vec<u8>, &'static str> {
+    fn value(c: u8) -> Result<u32, &'static str> {
         match c {
             b'A'..=b'Z' => Ok((c - b'A') as u32),
             b'a'..=b'z' => Ok((c - b'a' + 26) as u32),
             b'0'..=b'9' => Ok((c - b'0' + 52) as u32),
             b'+' => Ok(62),
             b'/' => Ok(63),
-            _ => Err(format!("invalid base64 byte {:?}", c as char)),
+            _ => Err("invalid base64 byte"),
         }
     }
     let bytes: Vec<u8> = s.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     if !bytes.len().is_multiple_of(4) {
-        return Err("base64 length not a multiple of 4".to_string());
+        return Err("base64 length not a multiple of 4");
     }
     let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
     for (i, chunk) in bytes.chunks_exact(4).enumerate() {
         let last = (i + 1) * 4 == bytes.len();
         let pad = chunk.iter().filter(|&&c| c == b'=').count();
         if pad > 0 && (!last || pad > 2 || chunk[4 - pad..].iter().any(|&c| c != b'=')) {
-            return Err("bad base64 padding".to_string());
+            return Err("bad base64 padding");
         }
         let mut n: u32 = 0;
         for &c in chunk.iter() {
@@ -242,15 +244,17 @@ mod proofs {
     use super::*;
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn hex_roundtrip_two_bytes() {
         let a: u8 = kani::any();
         let b: u8 = kani::any();
         let encoded = hex_encode(&[a, b]);
         let decoded = hex_decode(&encoded).expect("own encoding must decode");
-        assert_eq!(decoded, vec![a, b]);
+        assert!(decoded.len() == 2 && decoded[0] == a && decoded[1] == b);
     }
 
     #[kani::proof]
+    #[kani::unwind(8)]
     fn hex_decode_never_panics() {
         let bytes: [u8; 6] = kani::any();
         if let Ok(s) = std::str::from_utf8(&bytes) {
@@ -260,11 +264,17 @@ mod proofs {
     }
 
     #[kani::proof]
+    #[kani::unwind(8)]
     fn base64_roundtrip_three_bytes() {
         let input: [u8; 3] = kani::any();
         let encoded = base64_encode(&input);
         let decoded = base64_decode(&encoded).expect("own encoding must decode");
-        assert_eq!(decoded, input.to_vec());
+        assert!(
+            decoded.len() == 3
+                && decoded[0] == input[0]
+                && decoded[1] == input[1]
+                && decoded[2] == input[2]
+        );
     }
 }
 

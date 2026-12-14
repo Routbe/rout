@@ -319,13 +319,13 @@ pub fn verify_graph(
                     continue;
                 }
                 let verified = (|| -> Result<(), String> {
-                    let key_bytes = hex_decode(key_hex)?;
+                    let key_bytes = hex_decode(key_hex).map_err(|e| e.to_string())?;
                     let key_array: [u8; 32] = key_bytes
                         .try_into()
                         .map_err(|_| "public key is not 32 bytes".to_string())?;
                     let verifying_key = ed25519_dalek::VerifyingKey::from_bytes(&key_array)
                         .map_err(|e| format!("bad Ed25519 public key: {e}"))?;
-                    let signature_bytes = hex_decode(signature_hex)?;
+                    let signature_bytes = hex_decode(signature_hex).map_err(|e| e.to_string())?;
                     let signature_array: [u8; 64] = signature_bytes
                         .try_into()
                         .map_err(|_| "signature is not 64 bytes".to_string())?;
