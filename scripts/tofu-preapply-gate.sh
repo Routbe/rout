@@ -45,6 +45,9 @@ echo "== tofu fmt -check =="
 "$TOFU" fmt -check -recursive "$WORK/infra/opentofu"
 
 echo "== tofu init (no backend) + validate + test =="
+# providers schema refuses an uninitialized backend; strip the empty
+# backend block in the gate's throwaway copy only (never the repo).
+sed -i '/backend "s3" {}/d' "$STAGING_WORK/versions.tf"
 cd "$STAGING_WORK"
 "$TOFU" init -backend=false -input=false >/dev/null
 "$TOFU" validate
