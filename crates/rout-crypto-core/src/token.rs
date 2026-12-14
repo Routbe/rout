@@ -169,25 +169,30 @@ pub fn parse_oidc_prompt(prompt: Option<&str>) -> Result<Vec<Prompt>, TokenError
     Ok(out)
 }
 
+/// Accumulate ASCII digits into a safe integer (<= 2^53 - 1).
+/// Pure byte core of [`parse_max_age`]; Kani proves this directly.
+pub fn accumulate_digits(bytes: &[u8]) -> Option<u64> {
+    if bytes.is_empty() || !bytes.iter().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mut parsed: u64 = 0;
+    for digit in bytes {
+        parsed = parsed
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(u64::from(digit - b'0')))?;
+        if parsed > (1u64 << 53) - 1 {
+            return None;
+        }
+    }
+    Some(parsed)
+}
+
 /// Parse `max_age` (mirror of `parseMaxAge`): digits only, safe integer.
 pub fn parse_max_age(value: Option<&str>) -> Result<Option<u64>, TokenError> {
     let Some(value) = value else { return Ok(None) };
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(TokenError::ClaimsInvalid);
-    }
-    // TS refuses beyond Number.MAX_SAFE_INTEGER (2^53 - 1). Manual
-    // checked accumulation: overflow-safe and Kani-friendly.
-    let mut parsed: u64 = 0;
-    for digit in value.bytes() {
-        parsed = parsed
-            .checked_mul(10)
-            .and_then(|v| v.checked_add(u64::from(digit - b'0')))
-            .ok_or(TokenError::ClaimsInvalid)?;
-        if parsed > (1u64 << 53) - 1 {
-            return Err(TokenError::ClaimsInvalid);
-        }
-    }
-    Ok(Some(parsed))
+    accumulate_digits(value.as_bytes())
+        .map(Some)
+        .ok_or(TokenError::ClaimsInvalid)
 }
 
 #[cfg(test)]
@@ -286,14 +291,12 @@ mod kani_proofs {
     }
 
     #[kani::proof]
+    #[kani::unwind(7)]
     fn max_age_never_exceeds_safe_integer() {
         let bytes: [u8; 6] = kani::any();
-        kani::assume(bytes.iter().all(|b| b.is_ascii_digit()));
-        if let Ok(s) = core::str::from_utf8(&bytes) {
-            if let Ok(Some(v)) = parse_max_age(Some(s)) {
-                assert!(v <= (1u64 << 53) - 1);
-                assert!(s.bytes().all(|b| b.is_ascii_digit()));
-            }
+        if let Some(v) = accumulate_digits(&bytes) {
+            assert!(v <= (1u64 << 53) - 1);
+            assert!(bytes.iter().all(|b| b.is_ascii_digit()));
         }
     }
 }
