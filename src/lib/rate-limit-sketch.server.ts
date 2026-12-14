@@ -23,7 +23,7 @@
  * effective limit is at most nodes x limit, and a restart resets the
  * counters. That is the price of never persisting abuse state; the
  * database-backed counter it replaces stored a daily keyed bucket per
- * subject in Postgres (db/64, db/0232) and is removed by db/0331.
+ * subject in Postgres (db/64, db/0232) and is removed by db/0334.
  * Fail-closed limits keep failing closed on internal error.
  */
 import { createHmac, randomBytes } from "node:crypto";

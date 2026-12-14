@@ -282,7 +282,7 @@ describe("migration files from 0255 on", () => {
     expect(all.filter((s) => OWN.test(s))).toHaveLength(2);
     const statements = all.filter((s) => !OWN.test(s));
     // 0321 dropped rout_contact_submission_finish/3 for the token-bound /4 and
-    // 0331 dropped both rout_rate_limit_* definers (zero-IP), so three 0258
+    // 0334 dropped both rout_rate_limit_* definers (zero-IP), so three 0258
     // statements name signatures that no longer exist.
     expect(definersUpTo0258).toHaveLength(345);
     expect(statements).toHaveLength(definersUpTo0258.length + 3);
@@ -644,7 +644,7 @@ describe("batch 4 and pg_temp after 0258 (all migrations replayed)", () => {
       }
       const before = await definerDefs();
       // 0321 dropped rout_contact_submission_finish/3 (token-bound /4 now) and
-      // 0331 dropped both rout_rate_limit_* definers; their 0258 alters name
+      // 0334 dropped both rout_rate_limit_* definers; their 0258 alters name
       // signatures that no longer exist at replay end.
       const rest = readFileSync(join(DB_DIR, REST), "utf8")
         .split(/;\n/).filter((st) =>

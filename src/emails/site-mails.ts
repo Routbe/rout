@@ -27,6 +27,26 @@ export function signInNoticeMail(o: { lang: MailLang; name: string; device: stri
   };
 }
 
+export function sessionDriftMail(o: { lang: MailLang; name: string; device: string; when: string; securityUrl: string }): Rendered {
+  const nl = o.lang === "nl";
+  return {
+    subject: nl ? "Je ROUT-sessie is op een ander netwerk gezien" : "Your ROUT session was seen on another network",
+    html: layout({
+      lang: o.lang,
+      preview: nl ? "Een bestaande sessie dook op vanaf een ander netwerk." : "An existing session appeared from another network.",
+      blocks: [
+        pill(nl ? "Beveiliging" : "Security", "warning"),
+        heading(nl ? "Sessie op een ander netwerk" : "Session on another network"),
+        paragraph(hi(nl, o.name)),
+        paragraph(nl ? "Een sessie die al was aangemeld, is net gebruikt vanaf een ander netwerk dan waar ze begon. Dat gebeurt ook als je reist of van wifi naar mobiel wisselt." : "A session that was already signed in was just used from a different network than where it started. That also happens when you travel or switch from wifi to mobile."),
+        details([[nl ? "Toestel" : "Device", o.device], [nl ? "Tijdstip" : "Time", o.when]]),
+        paragraph(nl ? "Was jij dit? Dan hoef je niets te doen." : "Was this you? Then there's nothing to do."),
+        actions(button(nl ? "Niet ik — beveilig mijn account" : "Not me — secure my account", o.securityUrl, "ghost")),
+      ],
+    }),
+  };
+}
+
 export function appConnectedMail(o: { lang: MailLang; name: string; app: string; scopes: string[]; manageUrl: string }): Rendered {
   const nl = o.lang === "nl";
   return {

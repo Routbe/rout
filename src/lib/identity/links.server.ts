@@ -74,7 +74,7 @@ function eventSql(linkId: string, authId: string, event: EventName, actor: Actor
 async function clientHashes(request?: Request | null) {
   // Zero-IP: the event ledger stores no address and no address hash
   // (the old value was an unkeyed SHA-256 of the IPv4 address, which a
-  // dictionary over the address space reverses). db/0331 enforces
+  // dictionary over the address space reverses). db/0334 enforces
   // ip_hash is null for new rows; historical rows keep theirs because
   // the hash chain commits to them.
   if (!request) return { ip: null, ua: null };

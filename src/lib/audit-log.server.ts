@@ -15,7 +15,7 @@ export interface SecurityEvent {
 
 /**
  * Zero-IP: no client address or address hash is ever written to the audit
- * log (db/0331 makes the definer refuse a non-null ip_hash). The
+ * log (db/0334 makes the definer refuse a non-null ip_hash). The
  * user-agent hash uses a server-only key: the dedicated audit secret,
  * else a domain-separated derivation of the auth secret. Without either,
  * it is not stored at all (a public fallback key would make it reversible).

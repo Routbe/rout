@@ -2,8 +2,8 @@
 /**
  * db/0321 on an offline replay of db/: the public writing definers
  * (signin_guard_record, rout_contact_submission_finish; the
- * rout_rate_limit_* pair was removed by db/0331 zero-IP and is covered
- * by migration-0331.test.ts) plus their neighbours refuse a
+ * rout_rate_limit_* pair was removed by db/0334 zero-IP and is covered
+ * by migration-0334.test.ts) plus their neighbours refuse a
  * signed-in non-admin context, keep working context-less (system) and for
  * an admin, and contact-finish additionally needs the one-time token only
  * the create caller received. Neon is not touched.

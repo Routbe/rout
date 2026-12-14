@@ -7,7 +7,7 @@ import type { RateRule } from "@/lib/rate-limit-rules";
  * (rate-limit-sketch.server.ts): daily-rotating keyed HMAC, no subject
  * stored anywhere, nothing in Postgres or on disk. This module keeps
  * the historical import path and contract; the database counter it
- * used to call (db/64, db/0232) is removed by db/0331.
+ * used to call (db/64, db/0232) is removed by db/0334.
  *
  * An internal failure lets the request through with a warning unless
  * the caller opted into failClosed: a broken counter must never lock

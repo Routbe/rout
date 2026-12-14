@@ -1,7 +1,7 @@
 # Zero-IP — client addresses nowhere on disk or in Postgres
 
 Status: built in code, migration prepared, nothing applied. Applying
-db/0331 on Neon needs the owner's explicit akkoord with the exact SQL
+db/0334 on Neon needs the owner's explicit akkoord with the exact SQL
 shown first, after this code is deployed. Chaos evidence for the
 failure contracts around it lives in `infra/chaos/`.
 
@@ -19,8 +19,8 @@ logging, Postgres logging, rate-limit storage).
 
 | Persistence path | Before | Now |
 |---|---|---|
-| `neon_auth.session."ipAddress"` | Raw client address per session (Better Auth default), shown in admin member view | `disableIpTracking: true`; db/0331 nulls history and adds `CHECK ("ipAddress" is null)`; admin view no longer selects it |
-| `public.upload_rate_limits.client_ip` | Raw address as primary key (unused since db/0233) | Table dropped in db/0331 |
+| `neon_auth.session."ipAddress"` | Raw client address per session (Better Auth default), shown in admin member view | `disableIpTracking: true`; db/0334 nulls history and adds `CHECK ("ipAddress" is null)`; admin view no longer selects it |
+| `public.upload_rate_limits.client_ip` | Raw address as primary key (unused since db/0233) | Table dropped in db/0334 |
 | `public.rate_limits` + `rout_rate_limit_*` | Daily keyed HMAC buckets per subject in Postgres | Dropped; rate limiting is volatile Count-Min Sketches in RAM (below) |
 | `identity_link_events.ip_hash` | Unkeyed SHA-256 of the address — reversible by dictionary over the IPv4 space | Writer stores null; NOT VALID CHECK refuses new values |
 | `identity_disclosure_logs.ip_hash` | Peppered truncated hash | Writer stores null; column nullable; NOT VALID CHECK |
@@ -72,6 +72,13 @@ and every per-subject Map:
   days.
 - `qa_trust_charges.muter_net` — daily keyed network key for the
   anti-mob mute rule, 90-day charge retention.
+- `session_bindings.anchor_ip_hash` (db/0331, session hardening S1) —
+  keyed HMAC of the session's /24–/48 network prefix, never an
+  address; dies with the session row under the 30-day absolute cap.
+  With `disableIpTracking` the session row carries no address to
+  anchor from, so the first enforced request anchors its own prefix
+  hash (the UA-family anchor still comes from session creation);
+  drift after that anchor is detected exactly as before.
 - Country/device aggregates (visits, QR scans) and the coarse
   `/24`–`/48` egress bucket inside signed PoW challenges: derived in
   memory, stored only as aggregates or keyed hashes.
@@ -85,11 +92,11 @@ their removal too, each is a product decision with a visible cost
 
 1. Deploy this code (sketch limits, `disableIpTracking`, null
    writers, filtered Caddy logs). It works against the old schema.
-2. With akkoord, apply db/0331 (exact SQL shown first). It nulls
+2. With akkoord, apply db/0334 (exact SQL shown first). It nulls
    session addresses, drops the two tables and two functions, pins
    the CHECKs and redefines `rout_audit_write` /
    `rout_qa_maintenance`.
-3. Do not roll code back across db/0331: old code would call dropped
+3. Do not roll code back across db/0334: old code would call dropped
    rate-limit functions (fail-open or fail-closed per caller) and
    Better Auth would hit the session CHECK. Rollback is a new
    reviewed change, not a revert.

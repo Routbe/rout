@@ -107,7 +107,7 @@ export async function generateUserInfoResponse(
   if (disclosed.length) {
     // No sensitive claims may leave ROUT without their disclosure record.
     // Zero-IP: the disclosure ledger records what was disclosed, never
-    // from which address (db/0331 enforces ip_hash is null).
+    // from which address (db/0334 enforces ip_hash is null).
     await sql`insert into public.identity_disclosure_logs (user_id, client_id, disclosed_scopes, ip_hash)
       values (${userId}, ${clientId}, ${disclosed}, ${null})`;
     const { appendEncryptedUserEvent } = await import("@/lib/ledger/ledger.server");

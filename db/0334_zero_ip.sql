@@ -1,4 +1,4 @@
--- 0331: zero-IP — client addresses nowhere in Postgres.
+-- 0334: zero-IP — client addresses nowhere in Postgres.
 --
 -- Audit findings this migration closes (docs/security/ZERO-IP.md):
 --   * neon_auth.session."ipAddress" held the raw client address per

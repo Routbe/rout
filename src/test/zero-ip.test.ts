@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Zero-IP gate (db/0331, docs/security/ZERO-IP.md): client addresses
+ * Zero-IP gate (db/0334, docs/security/ZERO-IP.md): client addresses
  * exist nowhere on disk or in Postgres. This test is the machine
  * check behind that claim — schema snapshot, writers, edge logging
  * and rate-limit storage. Every allowlisted IP-shaped column carries
@@ -27,9 +27,12 @@ const snapshot = JSON.parse(read("db/schema.snapshot.json")) as { tables: Table[
  * - ip_bucket: keyed HMAC network bucket for agent-sandbox quota,
  *   dies with the 24h sandbox row; never an address.
  * - ip_hash / ipAddress: historical columns pinned to NULL by an
- *   always-null CHECK (db/0331); asserted below per table.
+ *   always-null CHECK (db/0334); asserted below per table.
+ * - anchor_ip_hash: session context binding (db/0331, S1) — keyed
+ *   HMAC of the /24-/48 prefix only, never an address, dies with the
+ *   session row (30-day absolute cap). Same class as ip_bucket.
  */
-const ALLOWLIST = new Set(["allowed_ips", "ip_bucket", "ip_hash", "ipAddress"]);
+const ALLOWLIST = new Set(["allowed_ips", "ip_bucket", "ip_hash", "ipAddress", "anchor_ip_hash"]);
 const ALWAYS_NULL: Record<string, string> = {
   "neon_auth.session": "session_ipaddress_always_null",
   "public.user_sessions": "user_sessions_ip_hash_always_null",

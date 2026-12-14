@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db/0331 zero-IP on an offline replay of db/: session addresses are
+ * db/0334 zero-IP on an offline replay of db/: session addresses are
  * refused by CHECK, ledger ip_hash refuses new values while historical
  * rows are exempt (NOT VALID), the audit definer refuses ip_hash, the
  * rate-limit tables/functions are gone and QA maintenance still runs.
@@ -18,9 +18,9 @@ afterAll(async () => {
   await db?.close();
 });
 
-const USER = "03310000-0000-4000-8000-000000000001";
+const USER = "03340000-0000-4000-8000-000000000001";
 
-describe("db/0331 zero-IP", () => {
+describe("db/0334 zero-IP", () => {
   it("rate-limit storage is gone", async () => {
     const rows = (await db.query(
       `select to_regclass('public.rate_limits') as rl,
@@ -40,13 +40,13 @@ describe("db/0331 zero-IP", () => {
     await expect(
       db.query(
         `insert into neon_auth.session (id, "expiresAt", token, "createdAt", "updatedAt", "ipAddress", "userId")
-         values (gen_random_uuid(), now() + interval '1 day', 'tok-ip', now(), now(), '203.0.113.7', $1)`,
+         values (gen_random_uuid(), now() + interval '1 day', 'sha256:' || repeat('a', 43), now(), now(), '203.0.113.7', $1)`,
         [USER],
       ),
     ).rejects.toThrow(/session_ipaddress_always_null/);
     await db.query(
       `insert into neon_auth.session (id, "expiresAt", token, "createdAt", "updatedAt", "ipAddress", "userId")
-       values (gen_random_uuid(), now() + interval '1 day', 'tok-null', now(), now(), null, $1)`,
+       values (gen_random_uuid(), now() + interval '1 day', 'sha256:' || repeat('b', 43), now(), now(), null, $1)`,
       [USER],
     );
   });

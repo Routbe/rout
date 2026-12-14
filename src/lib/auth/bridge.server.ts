@@ -19,6 +19,13 @@ export type RoutIdentity = {
   name: string | null;
   image: string | null;
   emailVerified: boolean;
+  /** The sign-in session behind this request (S1 binding anchor input). */
+  session?: {
+    id: string;
+    createdAtMs: number;
+    ipAddress: string | null;
+    userAgent: string | null;
+  } | null;
 };
 
 /** Reads the Better Auth session for the in-flight request; null when signed out. */
@@ -33,12 +40,25 @@ export async function getAuthIdentity(): Promise<RoutIdentity | null> {
     const id = typeof user?.["id"] === "string" ? (user["id"] as string) : null;
     const email = typeof user?.["email"] === "string" ? (user["email"] as string) : null;
     if (!id || !email) return null;
+    const session = result?.session as Record<string, unknown> | undefined;
+    const createdAtMs = session?.["createdAt"]
+      ? new Date(session["createdAt"] as string).getTime()
+      : NaN;
     return {
       id,
       email,
       name: (user?.["name"] as string | null) ?? null,
       image: (user?.["image"] as string | null) ?? null,
       emailVerified: Boolean(user?.["emailVerified"]),
+      session:
+        typeof session?.["id"] === "string" && Number.isFinite(createdAtMs)
+          ? {
+              id: session["id"] as string,
+              createdAtMs,
+              ipAddress: (session["ipAddress"] as string | null) || null,
+              userAgent: (session["userAgent"] as string | null) || null,
+            }
+          : null,
     };
   } catch {
     return null;
@@ -60,14 +80,22 @@ export async function bridgeIdentity(identity: RoutIdentity): Promise<SessionUse
   // public.users is row-scoped (id = rout_current_user_id()). Find an existing
   // member through the reviewed rout_resolve_account capability, then act as
   // that row only; ownership is still checked below before anything changes.
-  const resolved = (await withDbContext({ userId: authId, workspaceId: null }, () =>
-    sql`select user_id from public.rout_resolve_account(${email})`,
+  const resolved = (await withDbContext(
+    { userId: authId, workspaceId: null },
+    () => sql`select user_id from public.rout_resolve_account(${email})`,
   )) as Row[];
   const memberId = cleanContextId(resolved[0]?.["user_id"]) ?? authId;
-  return withDbContext({ userId: memberId, workspaceId: null }, () => bridgeAs(identity, authId, memberId, email));
+  return withDbContext({ userId: memberId, workspaceId: null }, () =>
+    bridgeAs(identity, authId, memberId, email),
+  );
 }
 
-async function bridgeAs(identity: RoutIdentity, authId: string, memberId: string, email: string): Promise<SessionUser | null> {
+async function bridgeAs(
+  identity: RoutIdentity,
+  authId: string,
+  memberId: string,
+  email: string,
+): Promise<SessionUser | null> {
   const { toSessionUser } = await import("@/lib/auth/session.server");
   const existing = (await sql`
     select id, email, email_confirmed_at, user_metadata, app_metadata, created_at,
@@ -116,7 +144,9 @@ async function bridgeAs(identity: RoutIdentity, authId: string, memberId: string
       select 1 from neon_auth.passkey where "userId"::text = ${authId} limit 1
     `) as Row[];
     if (!passkeys.length && !(await hasOpaquePassword(authId))) {
-      console.warn("[auth] refused member creation for an identity without a passkey or OPAQUE password");
+      console.warn(
+        "[auth] refused member creation for an identity without a passkey or OPAQUE password",
+      );
       return null;
     }
     const metadata = {
@@ -159,5 +189,32 @@ async function hasOpaquePassword(authId: string): Promise<boolean> {
 export async function getBridgedUser(): Promise<SessionUser | null> {
   const identity = await getAuthIdentity();
   if (!identity) return null;
-  return bridgeIdentity(identity);
+  // S1: a session past its absolute cap is over, whatever the sliding
+  // expiry says (the database trigger clamps too; this also covers the
+  // window before db/0331 tightens the trigger to 30 days).
+  const { sessionPastAbsoluteCap } = await import("./session-policy");
+  if (!identity.session || sessionPastAbsoluteCap(identity.session.createdAtMs, Date.now()))
+    return null;
+  const user = await bridgeIdentity(identity);
+  if (!user) return null;
+  // S1 context binding (flag-gated until db/0331 is live, fail closed when
+  // on): hard drift without a fresh step-up proof refuses the session.
+  try {
+    const { currentRequest } = await import("@/lib/request-context");
+    const request = currentRequest();
+    if (!request) return null;
+    const { enforceSessionBinding } = await import("./session-binding.server");
+    const allowed = await enforceSessionBinding(identity.session, user.id, request);
+    if (!allowed) return null;
+  } catch (err) {
+    const { sessionHardeningEnabled } = await import("./session-token-adapter");
+    if (sessionHardeningEnabled()) {
+      console.error(
+        "[session] binding check failed closed",
+        err instanceof Error ? err.name : "error",
+      );
+      return null;
+    }
+  }
+  return user;
 }
