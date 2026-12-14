@@ -1,5 +1,5 @@
 {
-  "certification": "none — a local matrix is not OIDF certification; only the OpenID Foundation certifies, after an external suite run against staging",
+  "certification": "none \u2014 a local matrix is not OIDF certification; only the OpenID Foundation certifies, after an external suite run against staging",
   "plan": "fapi2-security-profile-final-test-plan",
   "rows": [
     {
@@ -21,14 +21,19 @@
       "area": "response-type",
       "coverage": "local+external",
       "evidence": [
-        "src/lib/oauth/as-metadata.server.ts",
-        "docs/security/FAPI2-GAP-ANALYSIS.md"
+        "src/lib/oauth/code-binding.ts",
+        "src/lib/oauth/console.functions.ts",
+        "src/lib/oauth/as-metadata.server.ts"
       ],
       "id": "response-type-code",
-      "notes": "Gap G7: metadata and UI enforce code-only, but server functions do not yet refuse a missing/wrong response_type. The suite tests this; fix is a separate small PR.",
+      "notes": "G7 closed: response_type enforced server-side in checkRequest for every carrier (PAR/JAR value replaces the browser value); missing/token/id_token/hybrid refused with unsupported_response_type error redirect + iss. /connect sets response_type=code explicitly before authorize.",
       "requirement": "Only response_type=code; no implicit/hybrid/ROPC",
-      "status": "partial",
-      "tests": []
+      "status": "implemented",
+      "tests": [
+        "src/lib/oauth/code-binding.test.ts",
+        "src/lib/oauth/par.test.ts",
+        "src/lib/oauth/jar.test.ts"
+      ]
     },
     {
       "area": "par",
@@ -82,17 +87,20 @@
       "area": "dpop",
       "coverage": "local+external",
       "evidence": [
+        "src/lib/oauth/code-binding.ts",
+        "src/lib/oauth/par.ts",
+        "src/lib/oauth/jar.ts",
         "src/lib/oauth/provider.server.ts",
-        "src/lib/oauth/tokens.server.ts",
-        "src/lib/oauth/userinfo-handler.ts",
-        "src/lib/oauth/fapi-profile.ts"
+        "db/0332_fapi_code_binding_refresh_grace.sql"
       ],
       "id": "dpop",
-      "notes": "Gap G6: authorization-code binding to DPoP key (dpop_jkt, RFC 9449 section 10.1) is not yet supported; binding starts at the token endpoint. DB column + PAR parameter, separate PR.",
+      "notes": "G6 closed in code + db/0332 (prepared, not yet applied to Neon; separate owner akkoord): dpop_jkt in unsigned PAR, signed JAR and plain authorize binds the code (oauth_auth_codes.dpop_jkt); /token demands a proof from exactly that key, refresh inherits the binding. Pre-migration issuance of a bound code fails closed.",
       "requirement": "Sender-constrained tokens only for FAPI clients: DPoP (RFC 9449) proof required at token endpoint and refresh, cnf.jkt binding checked at resource",
-      "status": "partial",
+      "status": "implemented",
       "tests": [
-        "src/lib/oauth/fapi-profile.test.ts"
+        "src/lib/oauth/code-binding.test.ts",
+        "src/lib/oauth/fapi-profile.test.ts",
+        "src/test/migration-0332.test.ts"
       ]
     },
     {
@@ -189,14 +197,16 @@
       "coverage": "local+external",
       "evidence": [
         "src/lib/oauth/tokens.server.ts",
-        "docs/security/FAPI2-GAP-ANALYSIS.md"
+        "src/lib/oauth/code-binding.ts",
+        "db/0332_fapi_code_binding_refresh_grace.sql"
       ],
       "id": "refresh-rotation",
-      "notes": "Gap G8: rotation with reuse revokes the whole family and has no retry grace. Stricter than FAPI, but breaks the conformance expectation; DB migration, separate PR with its own approval.",
+      "notes": "G8 closed in code + db/0332 (prepared, not yet applied to Neon; separate owner akkoord): rotate_oauth_refresh_v4 is atomic, checks DPoP/resource before mutation, 30s idempotent retry-grace returns the same sealed successor to same client+key while successor unused; reuse after grace or after successor use revokes the whole family immediately. Pre-migration refresh falls back to v3 (no grace).",
       "requirement": "Refresh token rotation must tolerate a lost response (retry grace) or not rotate",
-      "status": "partial",
+      "status": "implemented",
       "tests": [
-        "src/lib/oauth/token-policy.test.ts"
+        "src/lib/oauth/code-binding.test.ts",
+        "src/test/migration-0332.test.ts"
       ]
     },
     {

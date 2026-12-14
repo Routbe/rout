@@ -578,6 +578,8 @@ export async function issueAuthorizationCode(input: {
   resource?: string | null;
   /** Blind Hash Matching: sealed into the code itself, never stored in a column. */
   disclosure?: import("./blind-hash").BhmIdentity | null;
+  /** RFC 9449 §10.1 (G6): DPoP thumbprint bound to this code (db/0332). */
+  dpopJkt?: string | null;
 }): Promise<string> {
   let code = randomToken(32);
   if (input.disclosure) {
@@ -587,9 +589,19 @@ export async function issueAuthorizationCode(input: {
   const hash = await sha256Base64Url(code);
   // The database binds the code to the signed-in member and re-checks the app and
   // its registered redirect URI (db/0228); input.userId must be that member.
-  const rows = (await sql`select public.rout_oauth_code_issue_v2(${hash}, ${input.clientId}, ${input.redirectUri},
-      ${input.scopes}, ${input.codeChallenge}, ${input.nonce ?? null}, ${input.acr ?? null},
-      ${Boolean(input.richIdentity)}, ${Math.round(CODE_TTL_MS / 1000)}, ${input.resource ?? null}) as ok`) as Row[];
+  // G6: a DPoP-bound code goes through issue_v3 (db/0332). Before that
+  // migration is applied the function does not exist and issuance fails
+  // closed — a bound code is never silently issued unbound. Unbound
+  // codes keep the v2 path, so deploy-before-migration changes nothing
+  // for existing clients.
+  const rows = (input.dpopJkt
+    ? await sql`select public.rout_oauth_code_issue_v3(${hash}, ${input.clientId}, ${input.redirectUri},
+        ${input.scopes}, ${input.codeChallenge}, ${input.nonce ?? null}, ${input.acr ?? null},
+        ${Boolean(input.richIdentity)}, ${Math.round(CODE_TTL_MS / 1000)}, ${input.resource ?? null},
+        ${input.dpopJkt}) as ok`
+    : await sql`select public.rout_oauth_code_issue_v2(${hash}, ${input.clientId}, ${input.redirectUri},
+        ${input.scopes}, ${input.codeChallenge}, ${input.nonce ?? null}, ${input.acr ?? null},
+        ${Boolean(input.richIdentity)}, ${Math.round(CODE_TTL_MS / 1000)}, ${input.resource ?? null}) as ok`) as Row[];
   if (rows[0]?.["ok"] !== true) throw new OAuthError("invalid_request", "Deze app of redirect-URI is niet (meer) geldig.");
   return code;
 }
@@ -616,7 +628,19 @@ export async function grantedScopesOf(userId: string, clientId: string): Promise
  */
 async function consumeCode(code: string, clientId: string, redirectUri: string, codeVerifier: string | null) {
   const hash = await sha256Base64Url(code);
-  const rows = (await sql`select * from public.rout_oauth_code_consume_v2(${hash}, ${clientId}, ${redirectUri}, ${codeVerifier})`) as Row[];
+  // consume_v3 (db/0332) also returns the G6 dpop_jkt binding. The
+  // 42883 fallback to v2 is safe only because both functions land in
+  // the same migration: before it, issue_v3 cannot have created a
+  // bound code, so v2 has no binding to drop. After it, v3 exists.
+  // (db/0332 also redefines v2 to refuse bound codes, so a rolling
+  // old instance cannot consume one unchecked.)
+  let rows: Row[];
+  try {
+    rows = (await sql`select * from public.rout_oauth_code_consume_v3(${hash}, ${clientId}, ${redirectUri}, ${codeVerifier})`) as Row[];
+  } catch (e) {
+    if ((e as { code?: unknown })?.code !== "42883") throw e;
+    rows = (await sql`select * from public.rout_oauth_code_consume_v2(${hash}, ${clientId}, ${redirectUri}, ${codeVerifier})`) as Row[];
+  }
   const row = rows[0];
   switch (row?.["result"]) {
     case "ok":
@@ -696,6 +720,18 @@ export async function exchangeAuthorizationCode(input: {
   const codeResource = typeof row["resource"] === "string" ? row["resource"] : null;
   if (input.resource && input.resource !== codeResource) {
     throw new OAuthError("invalid_target", "De resource komt niet overeen met de autorisatieaanvraag.");
+  }
+  // G6: a code bound to a DPoP key (dpop_jkt in PAR/JAR/authorize)
+  // redeems only with a proof from that exact key. The code is
+  // already burnt by consumeCode, same as a PKCE failure: a stolen
+  // code presented by another key dies instead of staying redeemable.
+  {
+    const { codeBindingDecision } = await import("./code-binding");
+    const decision = codeBindingDecision({
+      boundJkt: typeof row["dpop_jkt"] === "string" ? row["dpop_jkt"] : null,
+      presentedJkt: input.dpopJkt ?? null,
+    });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
   }
   const userId = String(row["user_id"]);
   // Everything below acts for this member: their profile claims, subject and

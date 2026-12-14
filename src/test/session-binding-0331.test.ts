@@ -1,10 +1,13 @@
 // @vitest-environment node
 /**
- * db/0331 on a minimal PGlite schema: existing raw session tokens are
- * hashed in place and the stored form is pinned, the absolute cap drops
- * to 30 days, provider tokens are nulled, verification is emptied, and
- * the session-binding definers enforce their caller rule. The full
- * replay + snapshot match is migration-replay.test.ts.
+ * db/0331 on a minimal PGlite schema that carries the live db/0306
+ * 90-day cap trigger (the dry-run bug of 2026-12-14: without that trigger
+ * in the fixture the backfill looked correct while production silently
+ * reverted it): existing raw session tokens are hashed in place and the
+ * stored form is pinned, the absolute cap drops to 30 days, provider
+ * tokens are nulled, verification is emptied, and the session-binding
+ * definers enforce their caller rule. The full replay + snapshot match
+ * is migration-replay.test.ts.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
@@ -43,6 +46,23 @@ beforeAll(async () => {
       "idToken" text, "accessTokenExpiresAt" timestamptz, "refreshTokenExpiresAt" timestamptz,
       password text);
     create table neon_auth.verification (id uuid primary key, identifier text, value text, "expiresAt" timestamptz);
+    -- db/0306 as live on Neon before 0331: 90-day cap, immutable on UPDATE.
+    create function public.rout_session_absolute_cap() returns trigger
+    language plpgsql set search_path = pg_catalog, pg_temp as $cap$
+    begin
+      if tg_op = 'INSERT' then
+        new.absolute_expires_at := coalesce(new."createdAt", now()) + interval '90 days';
+      else
+        new.absolute_expires_at := old.absolute_expires_at;
+      end if;
+      if new."expiresAt" > new.absolute_expires_at then
+        new."expiresAt" := least(new."expiresAt", new.absolute_expires_at);
+      end if;
+      return new;
+    end $cap$;
+    create trigger rout_session_absolute_cap
+      before insert or update on neon_auth.session
+      for each row execute function public.rout_session_absolute_cap();
     insert into public.users values ('${MEMBER}', '${AUTH_USER}', '{}');
     insert into neon_auth.session values (
       '${SESSION}', now() + interval '80 days', '${RAW_TOKEN}',
@@ -88,6 +108,53 @@ describe("db/0331 session binding + token hash", () => {
     ).rows;
     expect(Number(rows[0]!.days)).toBeCloseTo(30, 5);
     expect(rows[0]!.clamped).toBe(true);
+  });
+
+  it("restores the trigger enabled: normal UPDATEs cannot move the cap again", async () => {
+    const trig = (
+      await db.query<{ tgenabled: string; def: string }>(
+        `select t.tgenabled, pg_get_functiondef(p.oid) as def
+           from pg_trigger t
+           join pg_proc p on p.oid = 'public.rout_session_absolute_cap()'::regprocedure
+          where t.tgname = 'rout_session_absolute_cap' and not t.tgisinternal`,
+      )
+    ).rows;
+    expect(trig).toHaveLength(1);
+    expect(trig[0]!.tgenabled).toBe("O");
+    expect(trig[0]!.def).toContain("30 days");
+    // Adversarial repeat: try to extend cap + expiry (and reset createdAt,
+    // the step-up path) after the migration; all three must be refused by
+    // the restored trigger, silently restoring the 30-day cap.
+    await db.query(
+      `update neon_auth.session
+          set absolute_expires_at = now() + interval '365 days',
+              "expiresAt" = now() + interval '365 days',
+              "createdAt" = now()
+        where id = '${SESSION}'`,
+    );
+    const rows = (
+      await db.query<{ days: number; clamped: boolean }>(
+        `select extract(epoch from (absolute_expires_at - (now() - interval '10 days'))) / 86400 as days,
+              "expiresAt" <= absolute_expires_at as clamped
+         from neon_auth.session where id = '${SESSION}'`,
+      )
+    ).rows;
+    expect(Number(rows[0]!.days)).toBeCloseTo(30, 3);
+    expect(rows[0]!.clamped).toBe(true);
+  });
+
+  it("derives a 30-day cap on INSERT, ignoring a supplied 90-day cap", async () => {
+    const rows = (
+      await db.query<{ days: number }>(
+        `insert into neon_auth.session
+           (id, "expiresAt", token, "createdAt", "updatedAt", "userId", absolute_expires_at)
+         values ('20000000-0000-4000-8000-0000000000b3', now() + interval '90 days',
+                 'sha256:${"A".repeat(43)}', now(), now(), '${AUTH_USER}',
+                 now() + interval '90 days')
+         returning extract(epoch from (absolute_expires_at - "createdAt")) / 86400 as days`,
+      )
+    ).rows;
+    expect(Number(rows[0]!.days)).toBeCloseTo(30, 5);
   });
 
   it("nulls provider tokens, keeps the password hash, empties verification", async () => {

@@ -24,6 +24,8 @@ export type JarParams = {
   acrValues: string | null;
   loginHint: string | null;
   resource: string | null;
+  /** RFC 9449 §10.1: DPoP key thumbprint the code will be bound to. */
+  dpopJkt: string | null;
   /** Replay claim identity (never sent to the browser). */
   jti: string;
   /** Request object expiry, epoch seconds (claim retention bound). */
@@ -85,7 +87,13 @@ export function verifyRequestObject(input: {
   if (nbf !== undefined && (typeof nbf !== "number" || nbf > input.nowSeconds + 60))
     return fail("request is nog niet geldig.");
   if ("request" in p || "request_uri" in p) return fail("request mag geen geneste request/request_uri dragen.");
-  if ("dpop_jkt" in p) return fail("dpop_jkt code-binding wordt nog niet ondersteund.");
+  // RFC 9449 §10.1 (gap G6): the signed object may bind the code to a
+  // DPoP key. Only a well-formed RFC 7638 thumbprint is accepted; a
+  // malformed claim fails closed instead of being silently dropped.
+  const dpopJkt = p["dpop_jkt"];
+  if (dpopJkt !== undefined && dpopJkt !== null &&
+      (typeof dpopJkt !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(dpopJkt)))
+    return fail("dpop_jkt moet een RFC 7638 SHA-256 thumbprint zijn.");
   if (p["response_type"] !== "code") return fail("Alleen response_type=code wordt ondersteund.");
   if (p["client_id"] !== undefined && p["client_id"] !== input.clientId)
     return fail("request client_id komt niet overeen.");
@@ -125,6 +133,7 @@ export function verifyRequestObject(input: {
       acrValues: acrValues ?? null,
       loginHint: loginHint ?? null,
       resource: resource ?? null,
+      dpopJkt: typeof dpopJkt === "string" ? dpopJkt : null,
       jti,
       exp,
     },

@@ -47,6 +47,8 @@ type Search = {
   response_mode?: string;
   /** RFC 9126 pushed request_uri (browser carries only this + client_id). */
   request_uri?: string;
+  /** RFC 9449 §10.1 DPoP code binding (plain carrier; PAR/JAR seal their own). */
+  dpop_jkt?: string;
 };
 
 export const Route = createFileRoute("/oauth/authorize")({
@@ -75,6 +77,7 @@ export const Route = createFileRoute("/oauth/authorize")({
     request: typeof search["request"] === "string" ? search["request"] : undefined,
     response_mode: typeof search["response_mode"] === "string" ? search["response_mode"] : undefined,
     request_uri: typeof search["request_uri"] === "string" ? search["request_uri"] : undefined,
+    dpop_jkt: typeof search["dpop_jkt"] === "string" ? search["dpop_jkt"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -198,6 +201,11 @@ function AuthorizePage() {
     requestObject: search.request ?? null,
     responseMode: search.response_mode ?? null,
     parRequestUri: search.request_uri ?? null,
+    // G7/G6: the server enforces these; for PAR/JAR it replaces both
+    // with the pushed/signed values, so sending the browser values
+    // here can never upgrade or strip a carrier binding.
+    responseType: search.response_type ?? null,
+    dpopJkt: search.dpop_jkt ?? null,
   };
 
   // The authorization request a step-up proof is bound to (server re-derives the id).
@@ -285,16 +293,23 @@ function AuthorizePage() {
 
   useEffect(() => {
     if (!user || isSilent || carrierPending) return;
-    if (search.response_type && search.response_type !== "code") {
-      setPrompt({ ok: false, error: t("auth.consent.codeFlow") });
-      return;
-    }
+    // G7: response_type is enforced server-side (checkRequest); the
+    // refusal comes back as an error redirect, handled above. No
+    // UI-only shortcut that a direct server call could bypass.
     if (!payload.clientId || !payload.redirectUri) {
       setPrompt({ ok: false, error: t("auth.consent.missing") });
       return;
     }
     describe({ data: payload })
-      .then(setPrompt)
+      .then((r) => {
+        // G7: a refused response_type travels back to the (validated)
+        // redirect URI as a standard error redirect with iss.
+        if (!r.ok && r.redirectTo && r.error?.includes("response_type")) {
+          window.location.replace(r.redirectTo);
+          return;
+        }
+        setPrompt(r);
+      })
       .catch(() => setPrompt({ ok: false, error: t("auth.consent.checkFailed") }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, search.client_id, search.redirect_uri, search.scope, search.code_challenge, jar, pushed]);

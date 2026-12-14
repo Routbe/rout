@@ -14,7 +14,15 @@
 --    trigger function is replaced (immutable absolute_expires_at, clamp
 --    on every write) and existing rows are re-anchored exactly
 --    (absolute_expires_at held creation + 90 days, so minus 60 days is
---    creation + 30 days, immune to the step-up createdAt reset).
+--    creation + 30 days, immune to the step-up createdAt reset). The
+--    re-anchor UPDATEs run with that trigger disabled, inside this same
+--    transaction only: while enabled it restores OLD.absolute_expires_at
+--    on every UPDATE, which silently reverted the backfill in the first
+--    dry-run (2026-12-14, all 41 sessions stayed at 90 days; production
+--    was not touched). The 30-day function and an enabled trigger are
+--    restored immediately after the backfill, still in this transaction,
+--    and a fail-closed assertion proves no row kept a cap past
+--    creation + 30 days before anything commits.
 -- 3. neon_auth.account provider tokens are nulled: they were stored raw,
 --    the app now encrypts them (account.encryptOAuthTokens), and with no
 --    active members re-issuing on next sign-in is free. Password hashes
@@ -59,6 +67,16 @@ create index if not exists session_prev_token_hash_idx
   where prev_token_hash is not null;
 
 -- 2. Absolute cap 90 -> 30 days (db/0306 trigger, tightened).
+-- Controlled backfill: disable the immutable-cap trigger for exactly
+-- these three UPDATEs. This migration runs as one transaction (the
+-- rollout runner executes the whole file atomically), the ALTER takes a
+-- lock that blocks concurrent session writes until commit, and the
+-- trigger is recreated enabled below before the transaction can commit;
+-- a failure anywhere rolls the disable back with everything else. The
+-- trigger must exist (db/0306): if it does not, this fails closed
+-- instead of backfilling against an unknown schema state.
+alter table neon_auth.session disable trigger rout_session_absolute_cap;
+
 update neon_auth.session
    set absolute_expires_at = absolute_expires_at - interval '60 days'
  where absolute_expires_at is not null;
@@ -70,6 +88,22 @@ update neon_auth.session
 update neon_auth.session
    set "expiresAt" = least("expiresAt", absolute_expires_at)
  where "expiresAt" > absolute_expires_at;
+
+-- Fail closed inside the transaction: no session may keep a cap past
+-- creation + 30 days (1 s tolerance for clock/rounding), a null cap, or
+-- an expiry past its cap. Any violation aborts the whole migration.
+do $$
+begin
+  if exists (
+    select 1 from neon_auth.session
+     where absolute_expires_at is null
+        or absolute_expires_at > "createdAt" + interval '30 days' + interval '1 second'
+        or "expiresAt" > absolute_expires_at
+  ) then
+    raise exception '0331: session cap backfill left a row past creation + 30 days'
+      using errcode = '23514';
+  end if;
+end $$;
 
 create or replace function public.rout_session_absolute_cap() returns trigger
 language plpgsql set search_path = pg_catalog, pg_temp as $$
@@ -91,6 +125,23 @@ drop trigger if exists rout_session_absolute_cap on neon_auth.session;
 create trigger rout_session_absolute_cap
   before insert or update on neon_auth.session
   for each row execute function public.rout_session_absolute_cap();
+
+-- The backfill window closes here: prove the restored trigger is the
+-- enabled one before the transaction continues, so a disabled trigger
+-- can never be what commits.
+do $$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_trigger
+     where tgname = 'rout_session_absolute_cap'
+       and tgrelid = 'neon_auth.session'::regclass
+       and not tgisinternal
+       and tgenabled = 'O'
+  ) then
+    raise exception '0331: rout_session_absolute_cap trigger not restored enabled'
+      using errcode = '23514';
+  end if;
+end $$;
 
 -- 3. Raw provider tokens out; encrypted re-issue on next sign-in.
 update neon_auth.account

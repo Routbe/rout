@@ -45,6 +45,19 @@ describe("session policy (S1)", () => {
     // No usable token survives the migration, and the form is pinned.
     expect(sql).toMatch(/session_token_stored_form/);
     expect(sql).toMatch(/digest\(token, 'sha256'\)/);
+    // Backfill ordering (dry-run bug 2026-12-14): the immutable db/0306
+    // trigger is disabled before the re-anchor UPDATEs and recreated
+    // after them, with the fail-closed cap assertion in between; the
+    // behavioural proof is session-binding-0331.test.ts.
+    const disable = sql.indexOf("disable trigger rout_session_absolute_cap");
+    const backfill = sql.indexOf("absolute_expires_at - interval '60 days'");
+    const assertion = sql.indexOf("session cap backfill left a row past creation + 30 days");
+    const recreate = sql.indexOf("create trigger rout_session_absolute_cap");
+    expect(disable).toBeGreaterThan(-1);
+    expect(disable).toBeLessThan(backfill);
+    expect(backfill).toBeLessThan(assertion);
+    expect(assertion).toBeLessThan(recreate);
+    expect(sql).toMatch(/tgenabled = 'O'/);
   });
   it("is the policy Better Auth is configured with", () => {
     const src = readFileSync(join(__dirname, "..", "better-auth.server.ts"), "utf8");
