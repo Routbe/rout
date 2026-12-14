@@ -1,10 +1,13 @@
 # Sessie-hardening S1/S2 — binding, rotatie, token-hash
 
-Status: PR voorbereid op main `00bb6481`, 2026-12-14. Migratie
+Status: PR bijgewerkt op main `3e3e17f4`, 2026-12-14. Migratie
 `db/0331_session_binding_token_hash.sql` is **voorbereid, niet toegepast**
 op Neon; toepassen alleen na expliciete akkoord met de exacte SQL vooraf.
-Nummer 0330 blijft gereserveerd voor de OpenBao-PR (#95): merge/apply-
-volgorde is 0330 vóór 0331, of hernummeren. Vervolg op
+0330 (OpenBao, #95) is inmiddels gemerged en live op Neon; 0331 is de
+eerstvolgende migratie. De FAPI-migratie uit #108 is hernummerd naar
+0332 (collision-resolutie 2026-12-14): merge/apply-volgorde 0331 vóór
+0332; wie als tweede merget regenereert snapshot/inventory-tellingen
+(586 + 3 = 589 definers) op de dan-actuele main. Vervolg op
 `SESSION-BINDING-AUDIT.md` (S1 t/m S4).
 
 ## Wat er verandert

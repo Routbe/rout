@@ -58,6 +58,23 @@ describe("self-host startup checks", () => {
   it("refuses a switched-down owner session", () => expect(safeRuntimeRole({ ...safe, login: "neondb_owner" })).toBe(false));
   it("refuses a non-TLS database session", () => expect(safeRuntimeRole({ ...safe, tls: false })).toBe(false));
   it("refuses a too-short subject key before connecting", () => expect(selfhostConfigIssues({ ...valid, ROUT_SUBJECT_MASTER_KEY: "s".repeat(31) })).toContain("ROUT_SUBJECT_MASTER_KEY_invalid"));
+  it("accepts openbao-transit custody without static KEKs and refuses every mixed shape", () => {
+    const transit = {
+      ...valid,
+      ROUT_KEK_PROVIDER: "openbao-transit",
+      ROUT_VAULT_KEK: "",
+      OPENBAO_ADDR: "https://10.10.2.21:8200",
+      OPENBAO_ROLE_ID_FILE: "/run/rout-secrets/openbao-role-id",
+      OPENBAO_SECRET_ID_FILE: "/run/rout-secrets/openbao-secret-id",
+    };
+    expect(selfhostConfigIssues(transit)).toEqual([]);
+    expect(selfhostConfigIssues({ ...transit, ROUT_VAULT_KEK: "v".repeat(48) })).toContain("ROUT_VAULT_KEK_forbidden");
+    expect(selfhostConfigIssues({ ...transit, PSP_ENCRYPTION_KEY: "p".repeat(40) })).toContain("PSP_ENCRYPTION_KEY_forbidden");
+    expect(selfhostConfigIssues({ ...transit, OPENBAO_ADDR: "http://10.10.2.21:8200" })).toContain("OPENBAO_ADDR_invalid");
+    expect(selfhostConfigIssues({ ...transit, OPENBAO_SECRET_ID_FILE: "" })).toContain("OPENBAO_SECRET_ID_FILE_invalid");
+    expect(selfhostConfigIssues({ ...valid, OPENBAO_ADDR: "https://10.10.2.21:8200" })).toContain("OPENBAO_ADDR_invalid");
+    expect(selfhostConfigIssues({ ...valid, ROUT_KEK_PROVIDER: "vault" })).toContain("ROUT_KEK_PROVIDER_invalid");
+  });
   it("accepts only the expected operational health release", () => {
     expect(selfhostHealthValid(200, { status: "operational", schema: "0304" }, "0304")).toBe(true);
     expect(selfhostHealthValid(200, { status: "operational", schema: "0303" }, "0304")).toBe(false);
