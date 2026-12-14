@@ -372,6 +372,12 @@ grant execute on function public.rout_zk_anchor_latest() to rout_app;
 -- verplaatsen zonder gereviewde transfer/shred-strategie zou data
 -- vernietigen of onder de verkeerde sleutel zetten. Zelfde patroon als
 -- db/0289.
+-- De guard-asserts lezen alleen bestaan van rijen; zonder SELECT faalt
+-- elke merge met permission denied in plaats van merge_blocked (0288-patroon).
+grant select on table public.zk_user_keys to rout_merge_executor;
+grant select on table public.zk_sealed_fields to rout_merge_executor;
+grant select on table public.zk_blind_indexes to rout_merge_executor;
+
 do $own$ begin execute format('grant rout_merge_executor to %I with inherit true, set true', current_user); end $own$;
 grant create on schema public to rout_merge_executor;
 
