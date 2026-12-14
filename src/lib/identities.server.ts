@@ -56,6 +56,28 @@ type BaAccount = {
   accessToken: string | null;
 };
 
+/**
+ * Provider tokens are encrypted at rest (S2, account.encryptOAuthTokens);
+ * decrypt with the same key Better Auth uses. Values that do not look
+ * encrypted (rows from before the switch, until db/0331 nulls them) pass
+ * through, mirroring Better Auth's own decrypt fallback.
+ */
+async function decryptProviderToken(value: string | null): Promise<string | null> {
+  if (!value) return null;
+  const encrypted =
+    value.startsWith("$ba$") || (value.length % 2 === 0 && /^[0-9a-f]+$/i.test(value));
+  if (!encrypted) return value;
+  try {
+    const { resolveAuthSecret } = await import("@/lib/better-auth.server");
+    const secret = resolveAuthSecret()?.secret;
+    if (!secret) return null;
+    const { symmetricDecrypt } = await import("better-auth/crypto");
+    return await symmetricDecrypt({ key: secret, data: value });
+  } catch {
+    return null;
+  }
+}
+
 async function listBetterAuth(userId: string): Promise<BaAccount[]> {
   const ba = await betterAuthId(userId);
   if (!ba) return [];
@@ -64,21 +86,26 @@ async function listBetterAuth(userId: string): Promise<BaAccount[]> {
       select id, "providerId", "accountId", "createdAt", "idToken", "accessToken"
         from neon_auth.account where "userId" = ${ba}
     `) as Row[];
-    return rows.map((r) => ({
-      id: String(r["id"]),
-      providerId: String(r["providerId"]),
-      accountId: String(r["accountId"]),
-      createdAt: String(r["createdAt"]),
-      idToken: (r["idToken"] as string | null) ?? null,
-      accessToken: (r["accessToken"] as string | null) ?? null,
-    }));
+    return Promise.all(
+      rows.map(async (r) => ({
+        id: String(r["id"]),
+        providerId: String(r["providerId"]),
+        accountId: String(r["accountId"]),
+        createdAt: String(r["createdAt"]),
+        idToken: await decryptProviderToken((r["idToken"] as string | null) ?? null),
+        accessToken: await decryptProviderToken((r["accessToken"] as string | null) ?? null),
+      })),
+    );
   } catch {
     return [];
   }
 }
 
 /** Profiel ophalen met het opgeslagen access token (alleen providers zonder bruikbaar id_token). */
-async function fetchProfile(provider: string, accessToken: string): Promise<Record<string, unknown> | null> {
+async function fetchProfile(
+  provider: string,
+  accessToken: string,
+): Promise<Record<string, unknown> | null> {
   const urls: Record<string, string> = {
     github: "https://api.github.com/user",
     gitlab: `${(process.env["GITLAB_ISSUER"]?.trim() || "https://gitlab.com").replace(/\/+$/, "")}/api/v4/user`,
@@ -88,7 +115,11 @@ async function fetchProfile(provider: string, accessToken: string): Promise<Reco
   if (!url) return null;
   try {
     const res = await fetch(url, {
-      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json", "user-agent": "ROUT" },
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        accept: "application/json",
+        "user-agent": "ROUT",
+      },
       signal: AbortSignal.timeout(3000),
     });
     return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
@@ -104,7 +135,8 @@ async function resolveLabels(accounts: BaAccount[]): Promise<Map<string, string>
   try {
     const ids = accounts.map((a) => a.id);
     // Only the caller's own accounts (or an admin) get labels back (db/0236).
-    const rows = (await sql`select account_id, label from public.rout_identity_labels_get(${ids}::text[])`) as Row[];
+    const rows =
+      (await sql`select account_id, label from public.rout_identity_labels_get(${ids}::text[])`) as Row[];
     for (const r of rows) out.set(String(r["account_id"]), String(r["label"]));
   } catch {
     /* tabel nog niet gemigreerd: lui resolven zonder cache */
@@ -115,10 +147,13 @@ async function resolveLabels(accounts: BaAccount[]): Promise<Map<string, string>
       .filter((a) => !out.has(a.id))
       .map(async (a) => {
         let label = pickIdentityLabel(a.providerId, decodeJwtPayload(a.idToken));
-        if (!label && a.accessToken) label = pickIdentityLabel(a.providerId, await fetchProfile(a.providerId, a.accessToken));
+        if (!label && a.accessToken)
+          label = pickIdentityLabel(a.providerId, await fetchProfile(a.providerId, a.accessToken));
         if (!label) return;
         out.set(a.id, label);
-        await sql`select public.rout_identity_label_put(${a.id}, ${a.providerId}, ${label.slice(0, 200)})`.catch(() => undefined);
+        await sql`select public.rout_identity_label_put(${a.id}, ${a.providerId}, ${label.slice(0, 200)})`.catch(
+          () => undefined,
+        );
       }),
   );
   return out;
@@ -133,14 +168,16 @@ export async function listIdentities(userId: string): Promise<IdentityRow[]> {
       id: `ba:${a.id}`,
       provider: a.providerId,
       providerAccountId: a.accountId,
-      email: labels.get(a.id)?.includes("@") && !labels.get(a.id)!.startsWith("@") ? labels.get(a.id)! : null,
+      email:
+        labels.get(a.id)?.includes("@") && !labels.get(a.id)!.startsWith("@")
+          ? labels.get(a.id)!
+          : null,
       displayName: labels.get(a.id) ?? null,
       avatarUrl: null,
       createdAt: a.createdAt,
     }));
   return [...social, ...fedi];
 }
-
 
 /** Links a fediverse identity to a member; refuses one that belongs to someone else. */
 export async function attachIdentity(input: {

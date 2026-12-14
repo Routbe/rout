@@ -98,6 +98,21 @@ ALTER ROLE rout_runtime_system CONNECTION LIMIT 20;
 ALTER ROLE replicator CONNECTION LIMIT 10;
 ALTER ROLE rout_rewind CONNECTION LIMIT 5;
 
+-- Gate G9 strict: every login role defaults to remote_apply, so the
+-- commit-ack guarantee does not depend on a single cluster parameter
+-- surviving a config render. synchronous_commit is a user-settable
+-- GUC in PostgreSQL and cannot be locked per role; a session could
+-- still SET it weaker, which is why app/worker code must never set
+-- it (verified by code search, see ../README.md) and why this
+-- default plus the Patroni parameter are defence in depth, not a
+-- claim that override is impossible.
+ALTER ROLE rout_migrator SET synchronous_commit = 'remote_apply';
+ALTER ROLE rout_admin SET synchronous_commit = 'remote_apply';
+ALTER ROLE rout_runtime_app SET synchronous_commit = 'remote_apply';
+ALTER ROLE rout_runtime_auth SET synchronous_commit = 'remote_apply';
+ALTER ROLE rout_runtime_system SET synchronous_commit = 'remote_apply';
+ALTER ROLE rout_omni_worker SET synchronous_commit = 'remote_apply';
+
 -- Session guardrails. statement_timeout is set only where a runaway
 -- query is never legitimate (admin/migrator); the app keeps its own
 -- budgets in code.
@@ -180,5 +195,14 @@ BEGIN
     AND rolpassword IS NOT NULL;
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'roles.sql: password exists for cert-only role: %', bad;
+  END IF;
+  SELECT string_agg(rolname, ', ') INTO bad
+  FROM pg_roles
+  WHERE rolname IN ('rout_migrator', 'rout_admin', 'rout_runtime_app',
+                    'rout_runtime_auth', 'rout_runtime_system',
+                    'rout_omni_worker')
+    AND NOT (rolconfig @> ARRAY['synchronous_commit=remote_apply']);
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'roles.sql: synchronous_commit default is geen remote_apply voor: %', bad;
   END IF;
 END $$;

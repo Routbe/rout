@@ -18,7 +18,13 @@ begin
   protection off and must falsify the lemma named in run-tamarin.sh;
   MUTANT_PLAIN_DOWNGRADE re-adds the plain authorize rule that
   falsified client_auth before per-client enforcement landed, which
-  proves the lemma still guards that path.  DPoP-bound refresh
+  proves the lemma still guards that path.  G6/G7 (db/0332): the signed object carries response_type='code'
+  and dpop_jkt = h(pk(skD)); the AS patterns below accept exactly
+  that response_type, the code record carries the bound thumbprint,
+  and redemption requires a proof from the bound key
+  (code_binding, response_type_code_only; mutants
+  MUTANT_NO_CODE_BINDING / MUTANT_RESPONSE_TYPE falsify them).
+  DPoP-bound refresh
   rotation is the companion theory RoutFapi2Refresh.spthy (the
   RefreshRecord loop makes proof search in a combined theory
   explode); this theory proves the initial bound grant that theory
@@ -36,11 +42,12 @@ builtins: signing, hashing
    No compromise/reveal rules: every secrecy lemma is
    conditional on key secrecy, stated in the README, not proved here. */
 rule Setup:
-  [ Fr(~skC), Fr(~skD) ]
+  [ Fr(~skC), Fr(~skD), Fr(~skD2) ]
   --[ OnlyOnce() ]->
   [ !ClientReg('rout-client', pk(~skC))
   , !ClientSignKey(~skC)
   , !DpopKey(~skD)
+  , !DpopKeyAlt(~skD2)
   , Out(pk(~skC))
   ]
 
@@ -83,7 +90,7 @@ restriction UniqueDpopJti:
    are not readable there either. */
 rule ClientStartParJar:
   [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiA), Fr(~jtiJar)
-  , !ClientSignKey(skC)
+  , !ClientSignKey(skC), !DpopKey(skD)
   ]
   --[ SessionCreated(~verifier)
     , ParSessionNonce(~nonce)
@@ -93,11 +100,11 @@ rule ClientStartParJar:
   [ !ClientSession(~state, ~nonce, ~verifier)
   , ParPush('rout-client',
             <'jar', 'rout-client', 'https://rout.be',
-             'https://client.example/cb', 'openid', ~state, ~nonce,
-             h(~verifier), ~jtiJar>,
+             'https://client.example/cb', 'openid', 'code', ~state, ~nonce,
+             h(~verifier), h(pk(skD)), ~jtiJar>,
             sign(<'jar', 'rout-client', 'https://rout.be',
-                  'https://client.example/cb', 'openid', ~state, ~nonce,
-                  h(~verifier), ~jtiJar>, skC),
+                  'https://client.example/cb', 'openid', 'code', ~state, ~nonce,
+                  h(~verifier), h(pk(skD)), ~jtiJar>, skC),
             ~jtiA)
   ]
 
@@ -138,54 +145,56 @@ rule ClientParRedirect:
 rule AsParPush:
   [ ParPush(client,
             <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA)
   , !ClientReg(client, pkC)
   , Fr(~jtiPar), Fr(~uri)
   ]
   --[ Eq(verify(sig,
                 <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>, pkC), true)
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>, pkC), true)
     , AssertionClaim(jtiA)
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
-  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  [ ParRecord(~uri, client, state, nonce, challenge, boundJkt, ~jtiPar, jtiJar)
   , ParResponse(~uri)
   ]
 
 rule AsParPushInjected:
   [ In(<'par-push-injected', <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA>)
   , !ClientReg(client, pkC)
   , Fr(~jtiPar), Fr(~uri)
   ]
   --[ Eq(verify(sig,
                 <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>, pkC), true)
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>, pkC), true)
     , AssertionClaim(jtiA)
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
-  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  [ ParRecord(~uri, client, state, nonce, challenge, boundJkt, ~jtiPar, jtiJar)
   , Out(~uri)
   ]
 
 rule AsAuthorizePar:
   [ In(<'authorize-par', client, uri>)
-  , ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , ParRecord(uri, client, state, nonce, challenge, boundJkt, jtiPar, jtiJar)
   , Fr(~code)
   ]
   --[ ParConsumed(jtiPar, challenge, nonce, state)
     , JarConsumed(jtiJar, challenge, nonce, state)
     , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code')
     ]->
-  [ CodeRecord(~code, client, challenge,
+  [ CodeRecord(~code, client, challenge, boundJkt,
                'https://client.example/cb', nonce, 'victim')
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -195,8 +204,8 @@ rule AsAuthorizePar:
 rule AsParPush:
   [ ParPush(client,
             <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA)
   , Fr(~jtiPar), Fr(~uri)
   ]
@@ -204,14 +213,14 @@ rule AsParPush:
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
-  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  [ ParRecord(~uri, client, state, nonce, challenge, boundJkt, ~jtiPar, jtiJar)
   , ParResponse(~uri)
   ]
 
 rule AsParPushInjected:
   [ In(<'par-push-injected', <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA>)
   , Fr(~jtiPar), Fr(~uri)
   ]
@@ -219,20 +228,22 @@ rule AsParPushInjected:
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
-  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  [ ParRecord(~uri, client, state, nonce, challenge, boundJkt, ~jtiPar, jtiJar)
   , Out(~uri)
   ]
 
 rule AsAuthorizePar:
   [ In(<'authorize-par', client, uri>)
-  , ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , ParRecord(uri, client, state, nonce, challenge, boundJkt, jtiPar, jtiJar)
   , Fr(~code)
   ]
   --[ ParConsumed(jtiPar, challenge, nonce, state)
     , JarConsumed(jtiJar, challenge, nonce, state)
     , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code')
     ]->
-  [ CodeRecord(~code, client, challenge,
+  [ CodeRecord(~code, client, challenge, boundJkt,
                'https://client.example/cb', nonce, 'victim')
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -242,35 +253,37 @@ rule AsAuthorizePar:
 rule AsParPush:
   [ ParPush(client,
             <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA)
   , !ClientReg(client, pkC)
   , Fr(~jtiPar)
   ]
   --[ Eq(verify(sig,
                 <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>, pkC), true)
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>, pkC), true)
     , AssertionClaim(jtiA)
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
   [ ParResponse(<'par-plain', client, 'https://client.example/cb',
-                 'openid', state, nonce, challenge, ~jtiPar, jtiJar>)
+                 'openid', state, nonce, challenge, boundJkt, ~jtiPar, jtiJar>)
   ]
 
 rule AsAuthorizePar:
   [ In(<'authorize-par', client,
         <'par-plain', client, 'https://client.example/cb', 'openid',
-         state, nonce, challenge, jtiPar, jtiJar>>)
+         state, nonce, challenge, boundJkt, jtiPar, jtiJar>>)
   , Fr(~code)
   ]
   --[ ParConsumed(jtiPar, challenge, nonce, state)
     , JarConsumed(jtiJar, challenge, nonce, state)
     , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code')
     ]->
-  [ CodeRecord(~code, client, challenge,
+  [ CodeRecord(~code, client, challenge, boundJkt,
                'https://client.example/cb', nonce, 'victim')
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -286,34 +299,36 @@ rule AsAuthorizePar:
 rule AsParPushReplayCopy:
   [ ParPush(client,
             <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>,
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>,
             sig, jtiA)
   , !ClientReg(client, pkC)
   , Fr(~jtiPar), Fr(~uri)
   ]
   --[ Eq(verify(sig,
                 <'jar', client, 'https://rout.be',
-             'https://client.example/cb', 'openid', state, nonce,
-             challenge, jtiJar>, pkC), true)
+             'https://client.example/cb', 'openid', 'code', state, nonce,
+             challenge, boundJkt, jtiJar>, pkC), true)
     , AssertionClaim(jtiA)
     , JarClaim(jtiJar)
     , ParPushed(~jtiPar, challenge, nonce, state)
     ]->
-  [ !ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  [ !ParRecord(~uri, client, state, nonce, challenge, boundJkt, ~jtiPar, jtiJar)
   , ParResponse(~uri)
   ]
 
 rule AsAuthorizeParReplay:
   [ In(<'authorize-par', client, uri>)
-  , !ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , !ParRecord(uri, client, state, nonce, challenge, boundJkt, jtiPar, jtiJar)
   , Fr(~code)
   ]
   --[ ParConsumed(jtiPar, challenge, nonce, state)
     , JarConsumed(jtiJar, challenge, nonce, state)
     , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code')
     ]->
-  [ CodeRecord(~code, client, challenge,
+  [ CodeRecord(~code, client, challenge, boundJkt,
                'https://client.example/cb', nonce, 'victim')
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -333,11 +348,13 @@ rule LeakSessionParams:
   -->
   [ Out(<'leaked-params', h(verifier), state, nonce>) ]
 rule AsAuthorizePlainAttacker:
-  [ In(<'authorize-plain', 'rout-client', challenge, state, nonce>)
+  [ In(<'authorize-plain', 'rout-client', challenge, state, nonce, boundJkt>)
   , Fr(~code)
   ]
-  --[ CodeIssued('plain', ~code, challenge, nonce, 'attacker') ]->
-  [ CodeRecord(~code, 'rout-client', challenge,
+  --[ CodeIssued('plain', ~code, challenge, nonce, 'attacker')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code') ]->
+  [ CodeRecord(~code, 'rout-client', challenge, boundJkt,
                'https://client.example/cb', nonce, 'attacker')
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -364,6 +381,29 @@ rule ClientRedeem:
                        skD)>)
   ]
 
+#ifdef MUTANT_NO_CODE_BINDING
+/* Wrong-key redemption attempt (mutant build only; in the default
+   build AsTokenGrant cannot fire for it because of the bound
+   thumbprint pattern, and the dead branch explodes proof search):
+   the client presents a proof from a different DPoP key than the
+   one bound at authorize time. */
+rule ClientRedeemAltKey:
+  [ In(<code, state, 'https://rout.be'>)
+  , !ClientSession(state, nonce, verifier)
+  , Fr(~jtiA), Fr(~jtiD)
+  , !DpopKeyAlt(skD2)
+  ]
+  --[ ProofCreated(h(pk(skD2)), ~jtiD, 'token') ]->
+  [ ClientPending(nonce)
+  , TokenRequest('rout-client', code, 'https://client.example/cb',
+                 verifier, ~jtiA,
+                 <pk(skD2), ~jtiD,
+                  sign(<'dpop', 'POST',
+                        'https://rout.be/api/public/oauth/token', ~jtiD>,
+                       skD2)>)
+  ]
+#endif
+
 /* ----------------------------------------------------- AS: token grant */
 /* One atomic database consume burns the code on first presentation and
    checks client, redirect and PKCE S256 there (db/0319
@@ -372,15 +412,15 @@ rule ClientRedeem:
    presentation also burns the code in reality, which is stronger than
    this model (only successful redemption consumes here).
    The DPoP proof presented here sender-constrains the minted tokens
-   (cnf.jkt); dpop_jkt pre-binding in PAR/JAR is refused by ROUT today (gap G6),
-   so binding is established exactly here, by the key that proves
-   possession at redemption -- the model claims nothing stronger. */
+   (cnf.jkt) and, since G6 (db/0332), must come from the key named by
+   dpop_jkt in the authorization request: the CodeRecord pattern
+   h(pkD) is that check.  MUTANT_NO_CODE_BINDING drops it. */
 #ifdef MUTANT_NO_PKCE
 rule AsTokenGrant:
   [ TokenRequest(client, code, 'https://client.example/cb', verifier,
                  jtiA,
                  <pkD, jtiD, sigD>)
-  , CodeRecord(code, client, challenge,
+  , CodeRecord(code, client, challenge, boundJkt,
                'https://client.example/cb', nonce, user)
   , Fr(~at), Fr(~refresh)
   ]
@@ -402,7 +442,7 @@ rule AsTokenGrant:
   [ TokenRequest(client, code, 'https://client.example/cb', verifier,
                  jtiA,
                  <pkD, jtiD, sigD>)
-  , CodeRecord(code, client, h(verifier),
+  , CodeRecord(code, client, h(verifier), h(pkD),
                'https://client.example/cb', nonce, user)
   , Fr(~at), Fr(~refresh)
   ]
@@ -472,6 +512,52 @@ rule ResourceAccept:
     , RsAccept(at, h(pkD), jtiD)
     ]->
   [ Out(<'userinfo', user>) ]
+#endif
+
+#ifdef MUTANT_NO_CODE_BINDING
+/* Mutant: /token ignores the dpop_jkt binding stored with the code
+   (pre-G6 behaviour): any proof key redeems.  code_binding must fail
+   via ClientRedeemAltKey. */
+rule AsTokenGrantNoCodeBinding:
+  [ TokenRequest(client, code, 'https://client.example/cb', verifier,
+                 jtiA,
+                 <pkD, jtiD, sigD>)
+  , CodeRecord(code, client, h(verifier), boundJkt,
+               'https://client.example/cb', nonce, user)
+  , Fr(~at), Fr(~refresh)
+  ]
+  --[ AssertionClaim(jtiA)
+    , DpopClaim(h(pkD), jtiD)
+    , Eq(verify(sigD, <'dpop', 'POST',
+                       'https://rout.be/api/public/oauth/token', jtiD>,
+                pkD), true)
+    , RedeemedWithVerifier(code, verifier)
+    , TokenIssued(~at, h(pkD), code, nonce, user)
+    , RefreshIssued(~refresh, h(pkD), user)
+    ]->
+  [ !TokenRecord(~at, h(pkD), user)
+  , TokenResponse(~at, nonce, user, ~refresh)
+  ]
+#endif
+
+#ifdef MUTANT_RESPONSE_TYPE
+/* Mutant: response_type not enforced server-side (pre-G7): a hybrid
+   request still mints a code.  response_type_code_only must fail. */
+rule AsAuthorizeHybridMutant:
+  [ In(<'authorize-par', client, uri>)
+  , ParRecord(uri, client, state, nonce, challenge, boundJkt, jtiPar, jtiJar)
+  , Fr(~code)
+  ]
+  --[ ParConsumed(jtiPar, challenge, nonce, state)
+    , JarConsumed(jtiJar, challenge, nonce, state)
+    , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    , CodeBound(~code, boundJkt)
+    , ResponseTypeChecked(~code, 'code id_token')
+    ]->
+  [ CodeRecord(~code, client, challenge, boundJkt,
+               'https://client.example/cb', nonce, 'victim')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
 #endif
 
 /* ================================================================ lemmas */
@@ -588,5 +674,24 @@ lemma token_binding:
         TokenIssued(at, jkt, code, nonce, user) @ j & #j < #i) &
      (Ex #k. ProofCreated(jkt, jtiD, h(at)) @ k & #k < #i)"
 
-/* Refresh binding: a refresh token is used only by its bound key, once. */
+/* G6 code binding: tokens are minted only for the DPoP key named by
+   dpop_jkt at authorize time.  Carrier-agnostic like pkce_binding;
+   MUTANT_NO_CODE_BINDING falsifies it. */
+lemma code_binding:
+  "All at jkt code nonce user #i.
+     TokenIssued(at, jkt, code, nonce, user) @ i & not (code = 'refresh') ==>
+     Ex #j. CodeBound(code, jkt) @ j & #j < #i"
+
+/* G7: every issued code passed an exact response_type='code' check;
+   no implicit/hybrid issuance exists.  MUTANT_RESPONSE_TYPE
+   falsifies it. */
+lemma response_type_code_only:
+  "All code rt #i. ResponseTypeChecked(code, rt) @ i ==> rt = 'code'"
+
+lemma executable_code_bound:
+  exists-trace
+  "Ex code jkt at nonce #i #j.
+     CodeBound(code, jkt) @ i &
+     ClientAccepts(at, nonce, 'victim') @ j & #i < #j"
+
 end

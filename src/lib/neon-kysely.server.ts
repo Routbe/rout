@@ -18,14 +18,43 @@ import {
   type QueryResult,
 } from "kysely";
 import { runQuery } from "@/lib/neon";
+import { planSessionQuery, sessionHardeningEnabled } from "@/lib/auth/session-token-adapter";
 
 const MUTATIONS = new Set(["INSERT", "UPDATE", "DELETE", "MERGE"]);
 
 class GatewayConnection implements DatabaseConnection {
   async executeQuery<R>(compiled: CompiledQuery): Promise<QueryResult<R>> {
-    const r = await runQuery(compiled.sql, [...compiled.parameters]);
+    // S2: session tokens only ever reach Postgres as sha256: digests, and a
+    // refresh rotates the token when hardening is on (session-token-adapter).
+    const plan = await planSessionQuery(compiled.sql, compiled.parameters, {
+      rotation: sessionHardeningEnabled(),
+    });
+    const r = await runQuery(
+      plan?.sql ?? compiled.sql,
+      plan?.parameters ?? [...compiled.parameters],
+    );
+    let rows = r.rows as Record<string, unknown>[];
+    if (plan) {
+      const mapped = plan.mapRows(rows);
+      rows = mapped.rows;
+      if (mapped.reuseSessionId) {
+        // A rotated-out token came back after its grace window: treat the
+        // session as stolen and revoke it whole, whoever presented it.
+        console.error("[session] token reuse after rotation; revoking session", {
+          sessionId: mapped.reuseSessionId,
+        });
+        await runQuery("delete from neon_auth.session where id = $1", [
+          mapped.reuseSessionId,
+        ]).catch(() => undefined);
+        const { recordSecurityEvent } = await import("@/lib/audit-log.server");
+        void recordSecurityEvent({
+          eventType: "session.token_reuse",
+          payload: { sessionId: mapped.reuseSessionId },
+        });
+      }
+    }
     return {
-      rows: r.rows as R[],
+      rows: rows as R[],
       ...(MUTATIONS.has(r.command) ? { numAffectedRows: BigInt(r.rowCount ?? 0) } : {}),
     };
   }

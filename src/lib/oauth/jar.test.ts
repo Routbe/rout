@@ -53,9 +53,27 @@ describe("JAR request object (RFC 9101)", () => {
     const key = keypair();
     const jwks = { keys: [key.jwk] };
     expect(verify(requestObject(key, { ...claims, response_type: "id_token" }), jwks).ok).toBe(false);
+    expect(verify(requestObject(key, { ...claims, response_type: "code token" }), jwks).ok).toBe(false);
+    expect(verify(requestObject(key, { ...claims, response_type: "token" }), jwks).ok).toBe(false);
     expect(verify(requestObject(key, { ...claims, code_challenge_method: "plain" }), jwks).ok).toBe(false);
     const { redirect_uri: _r, ...noRedirect } = claims;
     expect(verify(requestObject(key, noRedirect), jwks).ok).toBe(false);
+  });
+});
+
+describe("JAR dpop_jkt code binding (G6)", () => {
+  it("carries a well-formed thumbprint, refuses malformed claims", () => {
+    const key = keypair();
+    const jwks = { keys: [key.jwk] };
+    const bound = verify(requestObject(key, { ...claims, dpop_jkt: "a".repeat(43) }), jwks);
+    expect(bound.ok).toBe(true);
+    if (bound.ok) expect(bound.params.dpopJkt).toBe("a".repeat(43));
+    const unbound = verify(requestObject(key, claims), jwks);
+    expect(unbound.ok).toBe(true);
+    if (unbound.ok) expect(unbound.params.dpopJkt).toBeNull();
+    for (const bad of ["abc", "a".repeat(44), 42, ["a".repeat(43)]]) {
+      expect(verify(requestObject(key, { ...claims, dpop_jkt: bad }), jwks).ok, String(bad)).toBe(false);
+    }
   });
 });
 
