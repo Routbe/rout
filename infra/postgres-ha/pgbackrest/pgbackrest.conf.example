@@ -32,7 +32,7 @@ repo1-retention-archive=2
 # never blocks the primary. Spool lives on the DB volume.
 archive-async=y
 spool-path=/var/spool/pgbackrest
-compress-type=zstd
+compress-type=zst
 compress-level=3
 process-max=2
 log-level-console=info

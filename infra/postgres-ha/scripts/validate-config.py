@@ -91,6 +91,9 @@ for needle, label in [
 # Secrets arrive via env only; no literal passphrase/key in the file.
 forbid("pgbackrest", pgbackrest,
        r"(cipher-pass|s3-key)\s*=\s*\S", "literal secret in config")
+# pgBackRest spells it zst, not zstd (proven by CI failure on 2.60.1).
+forbid("pgbackrest", pgbackrest, r"compress-type=zstd", "ongeldige compress-type zstd")
+require("pgbackrest", pgbackrest, "compress-type=zst", "zstd-compressie (zst)")
 
 roles = read("postgres/roles.sql")
 for needle, label in [

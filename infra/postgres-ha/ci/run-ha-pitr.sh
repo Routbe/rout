@@ -46,7 +46,7 @@ cleanup() {
   docker volume rm "$VOL_PRIMARY" "$VOL_REPLICA" "$VOL_RESTORE" \
     "$VOL_WRONG" "$VOL_REPO" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  rm -rf "$WORK"
+  sudo rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK" 2>/dev/null || true
 }
 on_error() {
   echo "--- primary logs ---" >&2
@@ -131,7 +131,7 @@ repo1-path=/repo
 repo1-cipher-type=aes-256-cbc
 archive-async=y
 spool-path=/var/spool/pgbackrest
-compress-type=zstd
+compress-type=zst
 process-max=2
 log-level-console=info
 start-fast=y
