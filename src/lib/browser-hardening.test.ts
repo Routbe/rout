@@ -30,23 +30,30 @@ describe("strict CSP", () => {
       expect(csp, path).toContain("report-to csp");
     }
   });
-  it("style-src has no unsafe-inline; auth/secure refuse style attributes", () => {
-    for (const path of ["/", "/jan", "/auth", "/login", "/settings", "/studio", "/secure/password"]) {
+  it("style-src has no unsafe-inline; style attributes refused everywhere", () => {
+    for (const path of [
+      "/",
+      "/jan",
+      "/auth",
+      "/login",
+      "/settings",
+      "/studio",
+      "/admin",
+      "/console",
+      "/secure/password",
+    ]) {
       const csp = buildContentSecurityPolicy(path, NONCE);
       const styleSrc = csp.split("; ").find((d) => d.startsWith("style-src ")) ?? "";
       const styleElem = csp.split("; ").find((d) => d.startsWith("style-src-elem")) ?? "";
       expect(styleSrc, path).not.toContain("unsafe-inline");
       expect(styleElem, path).toContain(`'nonce-${NONCE}'`);
       expect(styleElem, path).not.toContain("unsafe-inline");
+      // Public, studio, auth/secure and admin alike: no style attributes,
+      // no hash exceptions. Dynamic styles go through DynStyle (nonce'd
+      // scoped style element for SSR, CSSOM on the client).
+      expect(csp, path).toContain("style-src-attr 'none'");
+      expect(csp, path).not.toContain("unsafe-hashes");
     }
-    for (const path of ["/auth", "/login", "/secure/password"]) {
-      expect(buildContentSecurityPolicy(path, NONCE), path).toContain("style-src-attr 'unsafe-hashes'");
-      expect(buildContentSecurityPolicy(path, NONCE), path).not.toContain("unsafe-inline");
-    }
-    // Counted residual elsewhere, never on auth/secure.
-    expect(buildContentSecurityPolicy("/studio", NONCE)).toContain(
-      "style-src-attr 'unsafe-inline'",
-    );
   });
   it("wasm-unsafe-eval only on documentation surfaces", () => {
     expect(buildContentSecurityPolicy("/console/docs/intro", NONCE)).toContain(

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Renders an SVG/PNG brand mark as a CSS mask filled with `currentColor`.
@@ -19,12 +20,7 @@ export function MaskedIcon({
   title?: string;
 }) {
   return (
-    <span
-      aria-hidden
-      data-masked-icon=""
-      title={title}
-      className={cn("inline-block shrink-0 bg-current", className)}
-      style={{
+    <DynStyle style={{
         maskImage: `url("${src}")`,
         WebkitMaskImage: `url("${src}")`,
         maskRepeat: "no-repeat",
@@ -33,7 +29,12 @@ export function MaskedIcon({
         WebkitMaskPosition: "center",
         maskSize: "contain",
         WebkitMaskSize: "contain",
-      }}
-    />
+      }}><span
+      aria-hidden
+      data-masked-icon=""
+      title={title}
+      className={cn("inline-block shrink-0 bg-current", className)}
+
+    /></DynStyle>
   );
 }

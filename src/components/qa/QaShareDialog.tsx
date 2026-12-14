@@ -149,7 +149,7 @@ export function QaShareDialog({ open, onOpenChange, target, handle, space, displ
           <p className="text-xs text-muted-foreground">{t("pages.qa.share.howto")} <span className="break-all font-mono text-foreground">{link.replace(/^https?:\/\//, "")}</span></p>
           <div className="mt-1 flex items-center gap-3 rounded-2xl border border-border p-3">
             <div className="qr-surface shrink-0 select-none rounded-xl p-2">
-              <QRCodeCanvas ref={qrRef} value={link} size={512} level="M" marginSize={0} bgColor="#ffffff" fgColor="#1c1917" style={{ width: 96, height: 96 }} aria-label={t("pages.qa.share.qrLabel")} />
+              <QRCodeCanvas ref={qrRef} value={link} size={512} level="M" marginSize={0} bgColor="#ffffff" fgColor="#1c1917" className="h-24 w-24" aria-label={t("pages.qa.share.qrLabel")} />
             </div>
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-xs text-muted-foreground">{t("pages.qa.share.qrHint")}</p>

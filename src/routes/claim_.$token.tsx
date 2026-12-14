@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getStampClaim, redeemStampClaim } from "@/lib/badge-claims.functions";
 
 import { beginAuthIntent } from "@/lib/tour-draft.functions";
+import { DynStyle } from "@/components/DynStyle";
 
 export const Route = createFileRoute("/claim_/$token")({
   head: () => ({
@@ -76,9 +77,9 @@ function ClaimStampPage() {
         ) : (
           <>
             {q.data?.badge ? (
-              <div key={result} className={`${result === "claimed" ? "motion-safe:animate-in motion-safe:zoom-in-50 duration-500" : ""} grid h-40 w-40 rotate-[-6deg] place-items-center rounded-full border-4 border-dashed border-primary/60`} style={{ borderColor: q.data.badge.accentColor ?? undefined }}>
+              <DynStyle key={result} style={{ borderColor: q.data.badge.accentColor ?? undefined }}><div  className={`${result === "claimed" ? "motion-safe:animate-in motion-safe:zoom-in-50 duration-500" : ""} grid h-40 w-40 rotate-[-6deg] place-items-center rounded-full border-4 border-dashed border-primary/60`} >
                 <BadgeEmblem badge={q.data.badge} size={96} />
-              </div>
+              </div></DynStyle>
             ) : (
               <Stamp className="h-12 w-12 text-muted-foreground" aria-hidden />
             )}

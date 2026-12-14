@@ -8,6 +8,7 @@ import { useRovingRadioGroup } from "@/hooks/useRovingRadioGroup";
 import { ARTISTIC_PATTERNS, type ArtisticPatternId } from "@/lib/artistic-patterns";
 
 import { brandAsset } from "@/lib/site";
+import { DynStyle } from "@/components/DynStyle";
 
 const patternSquare = brandAsset("/img/pattern-square.svg");
 const patternDots = brandAsset("/img/pattern-dots.svg");
@@ -85,18 +86,18 @@ export function MiniQrGlyph({
   style?: CSSProperties;
 }) {
   return (
-    <svg
+    <DynStyle style={style}><svg
       viewBox="0 0 7 7"
       role="img"
       aria-hidden="true"
       className={className}
-      style={style}
+
       fill="currentColor"
     >
       {GLYPH_MATRIX.flatMap((row, y) =>
         row.map((on, x) => (on ? glyphModule(shape, x, y) : null)).filter(Boolean),
       )}
-    </svg>
+    </svg></DynStyle>
   );
 }
 

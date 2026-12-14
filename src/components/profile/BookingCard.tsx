@@ -18,6 +18,7 @@ import {
   todayIso,
   type BookingConfig,
 } from "@/lib/booking";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Publieke boekingskaart. Modus "direct" toont het ROUT-aanvraagformulier,
@@ -134,19 +135,19 @@ export function BookingCard({
 
   return (
     <>
-      <Button
+      <DynStyle style={style}><Button
         type="button"
         variant="ghost"
         onClick={() => openBooking()}
         className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-sm font-medium transition-opacity hover:opacity-80"
-        style={style}
+
       >
         <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-center">
           {config.title || t("profile.bookingTitle")}
         </span>
         <span className="h-4 w-4 shrink-0" aria-hidden />
-      </Button>
+      </Button></DynStyle>
       {config.mode === "direct" && config.showSlots && (
         <div className="flex flex-wrap justify-center gap-2 py-2">
           {availability.isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />}

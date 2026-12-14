@@ -56,7 +56,7 @@ export function LiquidGlassFilters({ tokens }: { tokens: readonly LensTokens[] }
   }
   if (!seen.size) return null;
   return (
-    <svg aria-hidden width="0" height="0" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
+    <svg aria-hidden width="0" height="0" className="absolute h-0 w-0 overflow-hidden">
       <defs>{[...seen].map(([id, v]) => <LensFilter key={id} id={id} {...v} />)}</defs>
     </svg>
   );

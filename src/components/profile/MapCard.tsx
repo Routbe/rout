@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { MapPin } from "lucide-react";
 
 import { mapEmbedUrl, mapExternalUrl, type MapConfig } from "@/lib/interactions";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publieke kaart-embed met directe routebeschrijving. */
 export function MapCard({ config, style }: { config: MapConfig; style?: CSSProperties }) {
@@ -11,9 +12,9 @@ export function MapCard({ config, style }: { config: MapConfig; style?: CSSPrope
   if (!address) return null;
 
   return (
-    <div
+    <DynStyle style={style}><div
       className="w-full overflow-hidden rounded-2xl border border-zinc-200/80 text-left shadow-sm"
-      style={style}
+
     >
       <p className="flex items-center gap-2 border-b border-border/40 px-4 py-3 text-sm font-medium">
         <MapPin className="h-4 w-4 shrink-0" aria-hidden />
@@ -34,6 +35,6 @@ export function MapCard({ config, style }: { config: MapConfig; style?: CSSPrope
         >
            {t("profile.directions")} </a>
       </div>
-    </div>
+    </div></DynStyle>
   );
 }

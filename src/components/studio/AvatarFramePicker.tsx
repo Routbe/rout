@@ -7,6 +7,7 @@ import {
   type AvatarFrame,
   type FrameTheme,
 } from "@/lib/avatar-frames";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Doorzoekbare kiezer met 100+ avatarkaders, favorieten en populaire keuzes. */
 export function AvatarFramePicker({
@@ -33,7 +34,7 @@ export function AvatarFramePicker({
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" aria-hidden />
           ) : (
-            <span className="block h-10 w-10 rounded-full" style={{ background: theme.card }} aria-hidden />
+            <DynStyle style={{ background: theme.card }}><span className="block h-10 w-10 rounded-full"  aria-hidden /></DynStyle>
           )}
         </AvatarFrameWrapper>
       )}

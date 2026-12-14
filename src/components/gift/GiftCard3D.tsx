@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { euro, giftDesign } from "@/lib/gift-cards";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * 3D-weergave van een cadeaubon: pure CSS-perspectief, geen WebGL, dus ook
@@ -45,22 +46,21 @@ export function GiftCard3D({
         type="button"
         aria-label={flipped ? "Toon voorzijde van de cadeaubon" : "Toon achterzijde met de code"}
         onClick={() => setFlipped((v) => !v)}
-        className="relative block w-full rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        style={{ aspectRatio: "1.6 / 1" }}
+        className="relative block aspect-[1.6/1] w-full rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div
-          className="relative h-full w-full transition-transform duration-700 motion-reduce:transition-none"
-          style={{
+        <DynStyle style={{
             transformStyle: "preserve-3d",
             transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
-          }}
+          }}><div
+          className="relative h-full w-full transition-transform duration-700 motion-reduce:transition-none"
+
         >
           {/* Voorzijde */}
-          <div style={{ ...face, background: d.front, color: d.ink }}>
+          <DynStyle style={{ ...face, background: d.front, color: d.ink }}><div >
             <div className="text-left">
-              <p className="text-[11px] tracking-[0.28em]" style={{ color: d.accent }}>
+              <DynStyle style={{ color: d.accent }}><p className="text-[11px] tracking-[0.28em]" >
                 ROUT CADEAUBON
-              </p>
+              </p></DynStyle>
               <p className="mt-2 text-4xl font-semibold">{euro(amountCents)}</p>
             </div>
             <div className="text-left text-sm opacity-80">
@@ -68,26 +68,26 @@ export function GiftCard3D({
               {purchaserName ? <p>Van {purchaserName}</p> : null}
               {message ? <p className="mt-2 line-clamp-2 italic">{message}</p> : null}
             </div>
-          </div>
+          </div></DynStyle>
 
           {/* Achterzijde */}
-          <div
-            style={{
+          <DynStyle style={{
               ...face,
               background: d.ink,
               color: d.front,
               transform: "rotateY(180deg)",
-            }}
+            }}><div
+
           >
-            <p className="text-[11px] tracking-[0.28em] text-left" style={{ color: d.accent }}>
+            <DynStyle style={{ color: d.accent }}><p className="text-[11px] tracking-[0.28em] text-left" >
               CODE
-            </p>
+            </p></DynStyle>
             <p className="text-left font-mono text-2xl">{revealCode ? code : "GIFT-••••-••••"}</p>
             <p className="text-left text-xs opacity-70">
               Vul deze code in bij het afrekenen op rout.be. Eenmalig inwisselbaar.
             </p>
-          </div>
-        </div>
+          </div></DynStyle>
+        </div></DynStyle>
       </button>
       <p className="mt-3 text-center text-xs text-muted-foreground">Klik op de bon om te draaien</p>
     </div>

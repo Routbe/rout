@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Realtime voorbeeld van een gedeelde profiellink per platform. */
 export function SocialPreview({
@@ -50,15 +51,15 @@ export function SocialPreview({
         </div>
       </TabsContent>
       <TabsContent value="embed">
-        <div
+        <DynStyle style={accent ? { borderLeftColor: accent } : undefined}><div
           className="max-w-md rounded-md border-l-4 border-primary bg-muted p-3"
-          style={accent ? { borderLeftColor: accent } : undefined}
+
         >
           <p className="text-xs text-muted-foreground">{domain}</p>
           <p className="text-sm font-semibold text-primary">{title}</p>
           <p className="mt-1 text-xs text-foreground">{description}</p>
           {image && <div className="mt-2 aspect-[1200/630] overflow-hidden rounded">{thumb}</div>}
-        </div>
+        </div></DynStyle>
       </TabsContent>
     </Tabs>
   );
