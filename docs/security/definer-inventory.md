@@ -480,7 +480,6 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_public_ws_support(p_slug text)`
 - `public.rout_purge_due(p_user uuid)`
 - `public.rout_qa_public(p_handle text, p_space text)`
-- `public.rout_rate_limit_peek(p_bucket text, p_since_sec integer)`
 - `public.rout_referral_counts(p_inviter uuid)`
 - `public.rout_reviewer_admin_id()`
 - `public.rout_subscriber_platform_counts()`
@@ -616,7 +615,6 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_protocol_dpop_spend(p_jkt text, p_jti text, p_expires_at timestamp with time zone)`
 - `public.rout_purge_expired_ephemeral_vaults()`
 - `public.rout_qa_maintenance()`
-- `public.rout_rate_limit_check_and_increment(p_bucket text, p_window_sec integer)`
 - `public.rout_security_event_write(p_user uuid, p_kind text, p_severity text, p_message text, p_details jsonb)`
 - `public.rout_subscriber_sync_result(p_id uuid, p_ok boolean, p_error text)`
 - `public.rout_telegram_contact_remember(p_chat_id bigint, p_phone_enc text)`
