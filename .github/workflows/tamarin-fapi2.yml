@@ -96,7 +96,7 @@ jobs:
           node scripts/assurance-graph.mjs evidence --kind tamarin-fapi2 \
             --out "$DIR/evidence.json" "${reports[@]}" \
             --source-dir formal/fapi2 --source .github/workflows/tamarin-fapi2.yml --fact "tamarinSha256=$TAMARIN_SHA256" --fact "maudeSha256=$MAUDE_SHA256"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assurance-evidence-tamarin-fapi2
           path: ${{ runner.temp }}/assurance-evidence-tamarin-fapi2/

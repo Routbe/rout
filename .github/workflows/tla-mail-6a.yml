@@ -83,7 +83,7 @@ jobs:
           node scripts/assurance-graph.mjs evidence --kind tla-mail-6a \
             --out "$DIR/evidence.json" "${reports[@]}" \
             --source-dir formal/mail-6a --source .github/workflows/tla-mail-6a.yml --fact "tlaToolsSha256=$TLA_TOOLS_SHA256"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assurance-evidence-tla-mail-6a
           path: ${{ runner.temp }}/assurance-evidence-tla-mail-6a/
