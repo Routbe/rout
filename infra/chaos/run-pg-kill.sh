@@ -23,7 +23,7 @@ PRIMARY="chaos-pg-primary-$SUFFIX"
 REPLICA="chaos-pg-replica-$SUFFIX"
 VOL_PRIMARY="rout-chaos-primary-$SUFFIX"
 VOL_REPLICA="rout-chaos-replica-$SUFFIX"
-IMAGE="postgres:18.1"
+IMAGE="postgres:18.1@sha256:1090bc3a8ccfb0b55f78a494d76f8d603434f7e4553543d6e807bc7bd6bbd17f"
 ROWS=100
 
 log() { echo "ok $*"; }

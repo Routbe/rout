@@ -33,6 +33,24 @@ against the staging stack before any cutover gate is claimed.
   `infra/opentofu/modules/edge`). No scenario here needs a cloud
   credential; staging credentials are a later, separate decision.
 
+## Target architecture gates (staging, Swiss nodes)
+
+The staging target is the own-edge dual-stack pair on Swiss
+(Infomaniak Geneva) nodes. Before any staging run of this suite
+counts as evidence there:
+
+- every image is digest-pinned (the two chaos images already are),
+  mirrored into the operator registry, and admitted only with a
+  verified Cosign signature plus an SBOM attestation — a hard CI
+  gate, not a warning; unsigned or unmirrored digests refuse;
+- `tofu validate` plus provider-schema and lint checks
+  (`tflint`, checkov fail-closed, as in `.github/workflows/infra.yml`)
+  pass as a pre-apply gate; no apply runs on a plan that skipped
+  them;
+- chaos scenarios then run against staging itself (Patroni fencing,
+  Shamir unseal, validating resolver), which is the acceptance
+  evidence CI containers cannot provide.
+
 ## Running locally
 
 Needs docker (first two) and openssl + python3 (third):

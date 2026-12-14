@@ -20,7 +20,7 @@ umask 077
 SUFFIX="$$-$RANDOM"
 NET="rout-chaos-bao-$SUFFIX"
 BAO="chaos-openbao-$SUFFIX"
-IMAGE="openbao/openbao:2.7.3"
+IMAGE="openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
 TOKEN="$(openssl rand -hex 24)"
 PLAINTEXT="chaos-plaintext-$(openssl rand -hex 8)"
 
