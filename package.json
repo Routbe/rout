@@ -112,6 +112,7 @@
     "motion": "^15.0.2",
     "nanoid": "^5.1.11",
     "node-forge": "^1.4.4",
+    "openpgp": "6.3.3",
     "parse5": "^8.0.1",
     "pdfjs-dist": "4.10.38",
     "qr-code-styling": "^1.9.2",
