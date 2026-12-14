@@ -16,7 +16,27 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
   }
   // Match evidence-vault's contract: do not force rotation of an existing key.
   if (!/^[A-Za-z0-9]{40,512}$/.test(env["ROUT_EVIDENCE_KEK"] ?? "")) issues.push("ROUT_EVIDENCE_KEK_invalid");
-  if (!env["ROUT_VAULT_KEK"]?.trim()) issues.push("ROUT_VAULT_KEK_invalid");
+  // Key custody (docs/security/OPENBAO-TRANSIT.md): env mode keeps the
+  // static vault KEK; openbao-transit mode forbids static KEKs entirely and
+  // requires the OpenBao AppRole file configuration instead.
+  const kekProvider = env["ROUT_KEK_PROVIDER"]?.trim();
+  if (!kekProvider || kekProvider === "env") {
+    if (!env["ROUT_VAULT_KEK"]?.trim()) issues.push("ROUT_VAULT_KEK_invalid");
+    if (env["OPENBAO_ADDR"]?.trim()) issues.push("OPENBAO_ADDR_invalid");
+  } else if (kekProvider === "openbao-transit") {
+    if (env["ROUT_VAULT_KEK"]?.trim()) issues.push("ROUT_VAULT_KEK_forbidden");
+    if (env["PSP_ENCRYPTION_KEY"]?.trim()) issues.push("PSP_ENCRYPTION_KEY_forbidden");
+    try {
+      const addr = new URL(env["OPENBAO_ADDR"] ?? "");
+      if (addr.protocol !== "https:" || addr.username || addr.password || addr.pathname !== "/") issues.push("OPENBAO_ADDR_invalid");
+    } catch { issues.push("OPENBAO_ADDR_invalid"); }
+    if (!env["OPENBAO_ROLE_ID_FILE"]?.trim()) issues.push("OPENBAO_ROLE_ID_FILE_invalid");
+    if (!env["OPENBAO_SECRET_ID_FILE"]?.trim()) issues.push("OPENBAO_SECRET_ID_FILE_invalid");
+    const mount = env["OPENBAO_TRANSIT_MOUNT"]?.trim();
+    if (mount && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(mount)) issues.push("OPENBAO_TRANSIT_MOUNT_invalid");
+  } else {
+    issues.push("ROUT_KEK_PROVIDER_invalid");
+  }
   if ((env["ROUT_SUBJECT_MASTER_KEY"]?.length ?? 0) < 32) issues.push("ROUT_SUBJECT_MASTER_KEY_invalid");
   if (env["CRON_SECRET"] && env["CRON_SECRET"] === env["BETTER_AUTH_SECRET"]) issues.push("secrets_not_independent");
   try {
