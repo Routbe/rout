@@ -21,6 +21,7 @@ import {
   euro,
 } from "@/lib/gift-cards";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publieke aankooppagina voor cadeaubonnen, met live 3D-voorbeeld. */
 export default function GiftCards() {
@@ -149,10 +150,10 @@ export default function GiftCards() {
                       design === d.id ? "border-foreground" : "border-border text-muted-foreground"
                     }`}
                   >
-                    <span
+                    <DynStyle style={{ background: d.front, border: `1px solid ${d.accent}` }}><span
                       className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
-                      style={{ background: d.front, border: `1px solid ${d.accent}` }}
-                    />
+
+                    /></DynStyle>
                     {d.label}
                   </button>
                 ))}

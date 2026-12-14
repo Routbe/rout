@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { countdownParts, countdownTarget } from "@/lib/profile";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Countdown to one moment (a launch, an event). Purely local: no external
@@ -25,7 +26,7 @@ export function CountdownCard({ label, value, style }: { label: string; value: s
   ] as const;
   const when = new Date(target);
   return (
-    <section className="flex w-full flex-col items-center gap-2 px-4 py-4 text-center" style={style} aria-label={label || t("profile.countdown.title")}>
+    <DynStyle style={style}><section className="flex w-full flex-col items-center gap-2 px-4 py-4 text-center"  aria-label={label || t("profile.countdown.title")}>
       {label && <p className="text-sm font-medium">{label}</p>}
       {parts?.done ? (
         <p className="text-sm font-semibold">{t("profile.countdown.done")}</p>
@@ -42,6 +43,6 @@ export function CountdownCard({ label, value, style }: { label: string; value: s
       <time dateTime={when.toISOString()} className="text-[11px] opacity-70">
         {now === null ? when.toISOString().slice(0, 16).replace("T", " ") : when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
       </time>
-    </section>
+    </section></DynStyle>
   );
 }

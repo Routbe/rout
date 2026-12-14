@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { DynStyle } from "@/components/DynStyle";
 
 type Box = { x: number; y: number; w: number; h: number; pad: string };
 
@@ -52,9 +53,9 @@ export function WireframeOverlay({ root }: { root: RefObject<HTMLElement | null>
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-40">
       {boxes.map((b, i) => (
-        <span key={i} className="rout-wf-label" style={{ left: b.x, top: Math.max(0, b.y - 14) }}>
+        <DynStyle key={i} style={{ left: b.x, top: Math.max(0, b.y - 14) }}><span  className="rout-wf-label" >
           {b.w}×{b.h} · {b.pad}
-        </span>
+        </span></DynStyle>
       ))}
     </div>
   );

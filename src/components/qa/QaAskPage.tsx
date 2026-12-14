@@ -22,7 +22,7 @@ export function QaAskPage({ handle, space, initial }: { handle: string; space: Q
 
   if (!qa) {
     return (
-      <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-6 text-center" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-center">
         <MessageCircleQuestion className="h-8 w-8 text-muted-foreground" aria-hidden />
         <h1 className="font-display text-2xl">{t("pages.qa.ask.missingTitle")}</h1>
         <p className="max-w-sm text-sm text-muted-foreground">{t("pages.qa.ask.missingBody")}</p>
@@ -40,8 +40,7 @@ export function QaAskPage({ handle, space, initial }: { handle: string; space: Q
 
   return (
     <main
-      className="dark relative min-h-[100dvh] overflow-x-hidden bg-gradient-to-b from-story-from to-story-to text-foreground"
-      style={{ paddingTop: "max(env(safe-area-inset-top), 1rem)", paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)" }}
+      className="dark relative min-h-[100dvh] overflow-x-hidden bg-gradient-to-b from-story-from to-story-to pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)] text-foreground"
     >
       <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-md flex-col px-5">
         <header className="flex items-center justify-between py-2">

@@ -27,6 +27,7 @@ import {
   DEFAULT_FRAME_TWEAKS,
   type FrameTweaks,
 } from "./QRFrames";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Ready-made callout labels, grouped by use case. Both Dutch and English
@@ -324,11 +325,11 @@ export function FrameLibrary({
               <Label className="text-sm text-muted-foreground">{t("style.frameFont")}</Label>
               <div className="flex flex-wrap gap-1.5">
                 {FRAME_FONTS.map((f) => (
-                  <button
-                    key={f.id}
+                  <DynStyle key={f.id} style={{ fontFamily: f.stack }}><button
+
                     type="button"
                     onClick={() => onFrameFontChange?.(f.id)}
-                    style={{ fontFamily: f.stack }}
+
                     aria-pressed={frameFont === f.id}
                     className={selectionCardClass(
                       frameFont === f.id,
@@ -337,7 +338,7 @@ export function FrameLibrary({
                   >
                     <SelectionIndicator visible={frameFont === f.id} />
                     {f.label}
-                  </button>
+                  </button></DynStyle>
                 ))}
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { useToast } from "@/hooks/use-toast";
+import { useIsClient } from "@/components/DynStyle";
 import {
   Toast,
   ToastClose,
@@ -10,6 +11,13 @@ import {
 
 export function Toaster() {
   const { toasts } = useToast();
+  const isClient = useIsClient();
+  // Client-only: Radix hardcodes style="pointer-events:none" on its toast
+  // viewport, which CSP style-src-attr 'none' refuses in SSR HTML. The
+  // viewport is empty until the first toast, so mounting it after
+  // hydration (React then applies the style through CSSOM) changes
+  // nothing visually; queued toasts render on mount.
+  if (!isClient) return null;
 
   return (
     <ToastProvider>

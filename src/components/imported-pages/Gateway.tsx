@@ -41,6 +41,7 @@ import { LightBars } from "@/components/discover/LightBars";
 import { discoverCopy } from "@/lib/discover/copy";
 import { CHAPTER_TOPIC } from "@/lib/discover/topics";
 import { IdentityVisual, WalletVisual, CommerceVisual, IntegrationMesh } from "@/components/gateway/InfrastructureVisuals";
+import { DynStyle } from "@/components/DynStyle";
 
 const TYPING_KEYS = ["gateway.typing.qr", "gateway.typing.handle", "gateway.typing.paste"] as const;
 
@@ -223,9 +224,9 @@ function ChapterDeck({ chapters, label, prevLabel, nextLabel, children }: { chap
           </button>
         ))}
       </div>
-      <div ref={railRef} className="chapter-deck-rail" style={height ? { height } : undefined} onPointerMove={spotlight}>
+      <DynStyle style={height ? { height } : undefined}><div ref={railRef} className="chapter-deck-rail"  onPointerMove={spotlight}>
         {children}
-      </div>
+      </div></DynStyle>
       <div className="chapter-deck-nav">
         <button type="button" onClick={() => go(active - 1)} aria-label={prevLabel}><ArrowRight className="h-4 w-4 rotate-180" /></button>
         <span aria-live="polite">{String(active + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")} · {current?.label}</span>

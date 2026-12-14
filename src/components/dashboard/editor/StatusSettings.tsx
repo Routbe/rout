@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { PRESENCE_DEFS } from "@/lib/avatar-decorations";
 import { BUBBLE_FONTS, BUBBLE_STYLES, singleEmoji, type BubblePosition } from "@/lib/status-bubble";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
+import { DynStyle } from "@/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;
 const pill = (on: boolean) =>
@@ -26,7 +27,7 @@ export function StatusContentSettings({ prefs, setPref, bare = false, part }: { 
         <p className={part ? "sr-only" : "input-label"}>{t("studio.status.indicator")}</p>
         <SpatialChoice label={t("studio.status.indicator")} value={useEmoji ? "emoji" : prefs.presence} className="flex-wrap"
           onChange={(value) => { if (value === "emoji") setPref("presenceIndicator", "emoji"); else { const presence = PRESENCE_DEFS.find((p) => p.id === value); if (!presence) return; setPref("presence", presence.id); if (useEmoji) setPref("presenceIndicator", "color"); } }}
-          options={[...PRESENCE_DEFS.map((p) => ({ value: p.id, title: t(`studio.presence.${p.id}.hint`), label: <><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-border" style={{ background: p.color }} />{t(`studio.presence.${p.id}`)}</> })), { value: "emoji", label: <><span aria-hidden>{prefs.presenceEmoji ?? "😎"}</span>{t("studio.status.custom")}</> }]} />
+          options={[...PRESENCE_DEFS.map((p) => ({ value: p.id, title: t(`studio.presence.${p.id}.hint`), label: <><DynStyle style={{ background: p.color }}><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-border"  /></DynStyle>{t(`studio.presence.${p.id}`)}</> })), { value: "emoji", label: <><span aria-hidden>{prefs.presenceEmoji ?? "😎"}</span>{t("studio.status.custom")}</> }]} />
         {useEmoji ? (
           <div className="flex items-center gap-3 pt-1">
             <Input aria-label={t("studio.status.emoji")} inputMode="text" defaultValue={prefs.presenceEmoji ?? ""}
@@ -84,11 +85,11 @@ export function StatusDesignSettings({ prefs, setPref, avatarUrl, theme }: {
         <p className="input-label">{t("studio.status.style")}</p>
         <div className="flex flex-wrap gap-2">
           {BUBBLE_STYLES.map((s) => (
-            <Button variant="outline" key={s.id} type="button" aria-pressed={prefs.statusBubbleStyle === s.id} onClick={() => setPref("statusBubbleStyle", s.id)}
+            <DynStyle key={s.id} style={{ background: theme.bg, color: theme.text }}><Button variant="outline"  type="button" aria-pressed={prefs.statusBubbleStyle === s.id} onClick={() => setPref("statusBubbleStyle", s.id)}
               className={cn("rounded-xl border p-2 transition-colors", prefs.statusBubbleStyle === s.id ? "border-primary ring-1 ring-primary" : "border-border")}
-              style={{ background: theme.bg, color: theme.text }}>
-              <span className="status-bubble !animate-none !max-w-none" data-style={s.id} data-pos="top" style={{ display: "inline-block" }}>{t(`studio.status.style.${s.id}`)}</span>
-            </Button>
+>
+              <span className="status-bubble inline-block !animate-none !max-w-none" data-style={s.id} data-pos="top">{t(`studio.status.style.${s.id}`)}</span>
+            </Button></DynStyle>
           ))}
         </div>
       </div>
@@ -106,7 +107,7 @@ export function StatusDesignSettings({ prefs, setPref, avatarUrl, theme }: {
           <p className="input-label">{t("studio.status.font")}</p>
           <div className="flex flex-wrap gap-2">
             {BUBBLE_FONTS.map((f) => (
-              <Button variant="outline" key={f.id} type="button" aria-pressed={prefs.statusBubbleFont === f.id} onClick={() => setPref("statusBubbleFont", f.id)} className={pill(prefs.statusBubbleFont === f.id)} style={{ fontFamily: f.css }}>{t(`studio.status.font.${f.id}`)}</Button>
+              <DynStyle key={f.id} style={{ fontFamily: f.css }}><Button variant="outline"  type="button" aria-pressed={prefs.statusBubbleFont === f.id} onClick={() => setPref("statusBubbleFont", f.id)} className={pill(prefs.statusBubbleFont === f.id)} >{t(`studio.status.font.${f.id}`)}</Button></DynStyle>
             ))}
           </div>
         </div>

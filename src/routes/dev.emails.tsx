@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { sendTestEmail, SAMPLE_DATA, type TestTemplate } from "@/lib/email-test.functions";
 import { notifyError, notifySuccess } from "@/lib/notify";
+import { DynStyle } from "@/components/DynStyle";
+import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
 
 /**
  * Lichte preview-flow voor de auth-mails.
@@ -202,12 +204,11 @@ function EmailPreview() {
           </aside>
 
           <div className="overflow-auto rounded-2xl border border-border bg-muted/30 p-4">
-            <iframe
+            <DynStyle style={{ width, height: 900, border: 0, background: "#fff" }}><HtmlPreviewFrame
               title={`Preview ${entry.file}`}
-              srcDoc={html}
-              style={{ width, height: 900, border: 0, background: "#fff" }}
+              html={html}
               className="mx-auto rounded-xl shadow-sm"
-            />
+            /></DynStyle>
           </div>
         </div>
       </div>

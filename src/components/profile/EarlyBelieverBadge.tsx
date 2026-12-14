@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { DynStyle } from "@/components/DynStyle";
 /**
  * Fleur-de-lis embleem voor Early Believers — de leden die er vanaf het
  * begin bij waren. Getekend als SVG zodat hij in elke themakleur meekleurt.
@@ -35,15 +36,15 @@ export function EarlyBelieverBadge({
 }) {
   const { t } = useTranslation();
   return (
-    <button
+    <DynStyle style={{
+        border: `1px solid ${borderColor ?? "currentColor"}`,
+        color: textColor,
+      }}><button
       type="button"
       onClick={onClick}
       className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest transition-opacity hover:opacity-80"
-      style={{
-        border: `1px solid ${borderColor ?? "currentColor"}`,
-        color: textColor,
-      }}
+
     >
-      <FleurDeLisIcon className="h-3.5 w-3.5" aria-hidden />  {t("badges.earlyBelieverLabel")} </button>
+      <FleurDeLisIcon className="h-3.5 w-3.5" aria-hidden />  {t("badges.earlyBelieverLabel")} </button></DynStyle>
   );
 }

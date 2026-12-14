@@ -6,6 +6,7 @@ import { subscribeNewsletter } from "@/lib/newsletter.functions";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Interactieve kaarten op het publieke profiel (nieuwsbrief, agenda, promo). */
 
@@ -51,12 +52,12 @@ export function PromoBlock({
   const countdown = countdownLabel(expiresAt, now);
 
   return (
-    <a
+    <DynStyle style={{ ...style, border: `1px solid ${accent}`, boxShadow: `0 0 0 3px ${accent}22` }}><a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       className="relative flex min-h-14 w-full flex-col gap-1 px-4 py-3 text-sm font-medium transition-opacity hover:opacity-90"
-      style={{ ...style, border: `1px solid ${accent}`, boxShadow: `0 0 0 3px ${accent}22` }}
+
     >
       <span className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
@@ -65,17 +66,17 @@ export function PromoBlock({
       {(badge || countdown) && (
         <span className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-wide opacity-90">
           {badge && (
-            <span
+            <DynStyle style={{ border: `1px solid ${accent}`, color: accent }}><span
               className="rounded-full px-2 py-0.5"
-              style={{ border: `1px solid ${accent}`, color: accent }}
+
             >
               {badge}
-            </span>
+            </span></DynStyle>
           )}
           {countdown && <span>{countdown}</span>}
         </span>
       )}
-    </a>
+    </a></DynStyle>
   );
 }
 
@@ -116,7 +117,7 @@ export function NewsletterBlock({
   }
 
   return (
-    <form onSubmit={submit} className="flex w-full flex-col gap-2 px-4 py-3" style={style}>
+    <DynStyle style={style}><form onSubmit={submit} className="flex w-full flex-col gap-2 px-4 py-3" >
       <span className="flex items-center gap-2 text-sm font-medium">
         <Mail className="h-4 w-4" aria-hidden />
         {label || t("profile.newsletterLabel")}
@@ -146,7 +147,7 @@ export function NewsletterBlock({
       )}
       {!done && <span className="text-[10px] opacity-60">{t("profile.signupPrivacy")}</span>}
       <Altcha />
-    </form>
+    </form></DynStyle>
   );
 }
 
@@ -171,16 +172,16 @@ export function BookingBlock({
 
   return (
     <>
-      <button
+      <DynStyle style={style}><button
         type="button"
         onClick={() => setOpen(true)}
         className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-sm font-medium transition-opacity hover:opacity-80"
-        style={style}
+
       >
         <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-center">{label || t("profile.scheduleCall")}</span>
         <span className="h-4 w-4 shrink-0" aria-hidden />
-      </button>
+      </button></DynStyle>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl p-0">
           <DialogHeader className="px-4 pt-4">

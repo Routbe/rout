@@ -27,6 +27,24 @@ export function validateAppModeEnvironment(env: Record<string, string | undefine
   if (server && server !== built) {
     issues.push({ key: "APP_MODE", reason: "Must match VITE_APP_MODE when set" });
   }
+  // Key custody (docs/security/OPENBAO-TRANSIT.md): the Vercel bridge is
+  // env-KEK only. OpenBao Transit lives on the Phase 5 app-net and is
+  // unreachable from Vercel by construction, so a transit provider here is
+  // a misconfiguration that would fail closed at runtime; refuse it at
+  // build time instead. The admin deployment never holds a vault or PSP
+  // KEK, in any form.
+  const provider = env["ROUT_KEK_PROVIDER"]?.trim();
+  if (provider && provider !== "env") {
+    issues.push({ key: "ROUT_KEK_PROVIDER", reason: "Must be unset or env on Vercel; openbao-transit is Phase 5 only" });
+  }
+  if (env["OPENBAO_ADDR"]?.trim()) {
+    issues.push({ key: "OPENBAO_ADDR", reason: "Must not be set on Vercel; OpenBao is Phase 5 app-net only" });
+  }
+  if (built === "admin") {
+    for (const key of ["ROUT_VAULT_KEK", "PSP_ENCRYPTION_KEY"]) {
+      if (env[key]?.trim()) issues.push({ key, reason: "Must never be set on the admin deployment" });
+    }
+  }
   return issues;
 }
 

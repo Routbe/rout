@@ -8,6 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { mmToPx } from "@/components/DPISelector";
 import { Link } from "@/lib/router-compat";
 import { docs, DOC_LABELS, type DocCategory } from "@/lib/docs-catalog";
+import { DynStyle } from "@/components/DynStyle";
 export function FAQ({ items }: { items: { question: string; answer: string }[] }) {
   return <Accordion type="single" collapsible>{items.map((item, index) => <AccordionItem value={String(index)} key={item.question}><AccordionTrigger>{item.question}</AccordionTrigger><AccordionContent>{item.answer}</AccordionContent></AccordionItem>)}</Accordion>;
 }
@@ -61,7 +62,7 @@ export function LimitBar({ used = 45, limit = 50, unit = "GB", label = "Opslag v
   const tone = pct >= 95 ? "bg-destructive" : pct >= 80 ? "bg-docs-warning" : "bg-primary";
   return <figure className="my-6 rounded-lg border border-border p-4">
     <figcaption className="mb-2 flex items-baseline justify-between gap-3 text-sm"><span className="font-medium">{label}</span><span className="font-mono text-xs text-muted-foreground">{used} {unit} / {limit} {unit} gebruikt</span></figcaption>
-    <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label={label}><div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} /></div>
+    <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label={label}><DynStyle style={{ width: `${pct}%` }}><div className={`h-full rounded-full ${tone}`}  /></DynStyle></div>
     <p className="mt-2 text-xs text-muted-foreground">{pct}% · Voorbeeld{pct >= 80 ? " — bijna vol: ruim bestanden op of kies een groter plan." : ""}</p>
   </figure>;
 }
@@ -74,7 +75,7 @@ export function PrintSizeCalculator() {
  return <section className="my-8 border-y border-border py-6"><h3>Afdrukberekening</h3><label className="mt-4 block text-sm">Scanafstand (cm)<Input type="number" min={1} max={1000} value={distance} onChange={e => setDistance(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))} /></label><label className="mt-4 block text-sm">Resolutie (DPI)<Input type="number" min={72} max={1200} value={dpi} onChange={e => setDpi(Math.max(72, Math.min(1200, Number(e.target.value) || 72)))} /></label><output className="mt-5 block font-mono">Richtmaat {mm} mm · {mmToPx(mm, dpi)} × {mmToPx(mm, dpi)} pixels</output><p className="text-xs text-muted-foreground">10:1-vuistregel met 25 mm ondergrens, geen gegarandeerde minimummaat. Test het werkelijke drukwerk.</p></section>;
 }
 export function DynamicQRFlowchart() { return <figure className="my-8 space-y-4 border-y border-border py-6">{[["Statisch", "Scan", "Bestemming"], ["Dynamisch", "Scan", "ROUT korte link", "Wijzigbare bestemming"]].map(([label, ...nodes]) => <div key={label}><p className="mb-2 text-sm font-medium">{label}</p><div className="flex flex-wrap items-center gap-2 text-xs">{nodes.map((s, i) => <span key={s} className="flex items-center gap-2">{i > 0 && <ArrowRight className="size-4 text-muted-foreground" />}<span className="border border-border px-3 py-2">{s}</span></span>)}</div></div>)}</figure>; }
-export function DesignPlayground() { const [radius, setRadius] = useState(8); return <section className="my-8 border-y border-border py-6"><label className="text-sm">Geometrie · {radius}px</label><Slider className="mt-4" value={[radius]} max={32} step={1} onValueChange={v => setRadius(v[0] ?? 8)} /><div className="mt-6 border border-border bg-secondary p-6" style={{ borderRadius: radius }}><strong>ROUT / Studio</strong><p className="text-sm text-muted-foreground">Sharp → Pill</p></div></section>; }
+export function DesignPlayground() { const [radius, setRadius] = useState(8); return <section className="my-8 border-y border-border py-6"><label className="text-sm">Geometrie · {radius}px</label><Slider className="mt-4" value={[radius]} max={32} step={1} onValueChange={v => setRadius(v[0] ?? 8)} /><DynStyle style={{ borderRadius: radius }}><div className="mt-6 border border-border bg-secondary p-6" ><strong>ROUT / Studio</strong><p className="text-sm text-muted-foreground">Sharp → Pill</p></div></DynStyle></section>; }
 export function ContentGrid({ category }: { category?: DocCategory }) {
  const entries = docs.filter(d => category ? d.category === category && d.path !== `/${category}` : !["about", "info", "dev", "safety"].includes(d.category));
  return <div className="not-prose my-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{entries.map(d => <Link to={d.path} key={d.path} className="group rounded-lg border border-border p-5 transition-colors hover:bg-secondary"><span className="text-xs text-muted-foreground">{DOC_LABELS[d.category]}</span><h3 className="mt-2 text-base font-medium">{d.title}</h3><p className="mt-2 text-xs leading-5 text-muted-foreground">{d.description}</p><ArrowRight className="mt-4 size-4 text-docs-link" /></Link>)}</div>;

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { getConsoleTourSeen, markConsoleTourSeen } from "@/lib/console-tour.functions";
+import { DynStyle } from "@/components/DynStyle";
 
 const steps = ["workspace", "apps", "api", "docs", "settings"] as const;
 
@@ -63,8 +64,8 @@ export function ConsoleTour() {
   return <>
     <button ref={restart} type="button" className="rounded-md border border-border px-2 py-1.5 text-xs hover:bg-muted" onClick={() => { manuallyStarted.current = true; setStep(0); }}>{t("consoleTour.restart")}</button>
     {step !== null && <div className="pointer-events-none fixed inset-0 z-[60]">
-      {rect && <div className="absolute rounded-lg border-2 border-primary ring-4 ring-primary/20" style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }} />}
-      <div ref={card} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="console-tour-title" className={`pointer-events-auto absolute rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl ${rect ? "" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`} style={{ width, left, top }}>
+      {rect && <DynStyle style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}><div className="absolute rounded-lg border-2 border-primary ring-4 ring-primary/20"  /></DynStyle>}
+      <DynStyle style={{ width, left, top }}><div ref={card} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="console-tour-title" className={`pointer-events-auto absolute rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl ${rect ? "" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`} >
         <p className="text-xs text-muted-foreground" aria-live="polite">{t("consoleTour.step")} {step + 1} / {steps.length}</p>
         <h2 id="console-tour-title" className="mt-2 font-semibold">{t(`consoleTour.${steps[step]}.title`)}</h2>
         <p className="mt-2 text-sm text-muted-foreground">{t(`consoleTour.${steps[step]}.body`)}</p>
@@ -73,7 +74,7 @@ export function ConsoleTour() {
           <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)} className="rounded px-2 py-1 hover:bg-muted disabled:opacity-40">{t("consoleTour.back")}</button>
           <button type="button" onClick={() => step === steps.length - 1 ? finish() : setStep(step + 1)} className="rounded bg-primary px-3 py-1 text-primary-foreground">{t(step === steps.length - 1 ? "consoleTour.done" : "consoleTour.next")}</button>
         </div>
-      </div>
+      </div></DynStyle>
     </div>}
   </>;
 }

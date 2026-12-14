@@ -135,6 +135,7 @@ import { VerifiedSupporterCrown } from "@/components/support/VerifiedSupporterCr
 import { useServerFn } from "@tanstack/react-start";
 import { recordLinkClickFn } from "@/lib/visits.functions";
 import { initialsFrom } from "@/components/UserAvatar";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Swaps the browser tab icon for the profile's own favicon (or avatar). */
 function useProfileFavicon(url?: string | null) {
@@ -205,7 +206,7 @@ export function ProfileView({
     const tile = layers.blockStyles[b.id];
     const narrow = tile?.width ? tile.width === 1 : b.size === "small";
     const span = narrow ? "col-span-1" : "col-span-2";
-    return <div key={b.id} style={blockStyleOverride(tile)} className={cn("flex min-w-0 [&>*]:w-full", span, tile?.height === "medium" && "min-h-48 [&>*]:min-h-48", tile?.height === "tall" && "min-h-72 [&>*]:min-h-72", !tile?.height && b.size === "large" && "[&>*]:min-h-40")} data-tile={b.size ?? "row"}>{node}</div>;
+    return <DynStyle key={b.id} style={blockStyleOverride(tile)}><div   className={cn("flex min-w-0 [&>*]:w-full", span, tile?.height === "medium" && "min-h-48 [&>*]:min-h-48", tile?.height === "tall" && "min-h-72 [&>*]:min-h-72", !tile?.height && b.size === "large" && "[&>*]:min-h-40")} data-tile={b.size ?? "row"}>{node}</div></DynStyle>;
   };
   const liveProviders = profile.blocks.filter((b) => b.kind === "live").map((b) => b.value);
   /** Accent-animatie op de gekozen hoofdlink (glow, pulse of shimmer). */
@@ -340,10 +341,10 @@ export function ProfileView({
         const followers = formatFollowers(link.followerCount);
         const username = (link as { username?: string | null }).username ?? null;
         return (
-          <span
-            key={link.platform}
+          <DynStyle key={link.platform} style={{ border: `1px solid ${t.border}`, color: t.muted }}><span
+
             className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-            style={{ border: `1px solid ${t.border}`, color: t.muted }}
+
           >
             <a
               href={link.url}
@@ -357,7 +358,7 @@ export function ProfileView({
               {followers && <span>{followers}  {tx("profile.followersLabel")} </span>}
             </a>
             <VerifiedAccountCheck name={profile.display_name || profile.username} platform={PLATFORM_LABEL[link.platform]} handle={username} className="h-3 w-3" theme={t} lastCheckedAt={(link as { lastSyncedAt?: string | null }).lastSyncedAt ?? null} followers={followers} profileHandle={profile.username} />
-          </span>
+          </span></DynStyle>
         );
       })}
     </div>
@@ -415,7 +416,12 @@ export function ProfileView({
   return (
     <>
     <LiquidGlassFilters tokens={lensTokens} />
-    <main
+    <DynStyle style={{
+        ...surface,
+        color: t.text,
+         fontFamily: prefs.typographyCustom || prefs.customDesign ? fonts.body : FONT_FAMILY[prefs.typography],
+         fontSize: prefs.typographyCustom || prefs.customDesign ? `${prefs.fontScale}%` : undefined,
+      }}><main
       ref={mainRef}
       onClickCapture={preview ? (event) => {
         // Studio preview: links and forms stay inside the editor instead of navigating away.
@@ -429,12 +435,7 @@ export function ProfileView({
       } : undefined}
       data-profile-theme={t.id}
       className={`relative isolate min-h-screen w-full overflow-hidden px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] ${banner ? "pt-0" : "pt-[calc(3rem+env(safe-area-inset-top))]"} ${wireframe ? "rout-wireframe" : ""}`}
-      style={{
-        ...surface,
-        color: t.text,
-         fontFamily: prefs.typographyCustom || prefs.customDesign ? fonts.body : FONT_FAMILY[prefs.typography],
-         fontSize: prefs.typographyCustom || prefs.customDesign ? `${prefs.fontScale}%` : undefined,
-      }}
+
     >
       {shownPath && (
         <div className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] z-10">
@@ -454,37 +455,37 @@ export function ProfileView({
       {/* Achtergrondafbeelding + verduistering blijven binnen deze pagina:
           blur werkt op de afbeelding zelf, nooit op wat erachter staat. */}
       {imageLayer && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={imageLayer} />
+        <DynStyle style={imageLayer}><div aria-hidden className="pointer-events-none absolute inset-0 -z-10"  /></DynStyle>
       )}
       {overlay && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={overlay} />
+        <DynStyle style={overlay}><div aria-hidden className="pointer-events-none absolute inset-0 -z-10"  /></DynStyle>
       )}
       {animated && (
-        <div
+        <DynStyle style={{ ["--anim-a" as string]: animAccent, ["--anim-b" as string]: canvas.card, ["--anim-c" as string]: canvas.border }}><div
           aria-hidden
           className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-anim-${animated}`}
-          style={{ ["--anim-a" as string]: animAccent, ["--anim-b" as string]: canvas.card, ["--anim-c" as string]: canvas.border }}
-        />
+
+        /></DynStyle>
       )}
       {texture && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={texture} />
+        <DynStyle style={texture}><div aria-hidden className="pointer-events-none absolute inset-0 -z-10"  /></DynStyle>
       )}
       {layers.backgrounds
         .filter((b) => b.visible)
         .map((b) => (
-          <div key={b.id} aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={backgroundLayerStyle(b)} />
+          <DynStyle key={b.id} style={backgroundLayerStyle(b)}><div  aria-hidden className="pointer-events-none absolute inset-0 -z-10"  /></DynStyle>
         ))}
       {banner && (
-        <div
+        <DynStyle style={{ ...banner, borderBottom: `1px solid ${t.border}` }}><div
           aria-hidden
           className="-mx-4 mb-[-2.5rem] h-32 w-[calc(100%+2rem)] sm:h-40"
-          style={{ ...banner, borderBottom: `1px solid ${t.border}` }}
-        />
+
+        /></DynStyle>
       )}
       <div
         className={`relative mx-auto flex w-full flex-col items-center ${wide ? "max-w-2xl" : "max-w-md"}`}
       >
-        <div className="flex w-full flex-col items-center" style={sectionStyle("avatar")}>
+        <DynStyle style={sectionStyle("avatar")}><div className="flex w-full flex-col items-center" >
         <div className="status-bubble-host relative inline-flex">
         <AvatarFrameWrapper
           frame={prefs.avatarFrame}
@@ -496,26 +497,26 @@ export function ProfileView({
         >
           <QaStoryRing enabled={prefs.pulseRing} shapeClassName={avatarShape.className} shapeStyle={avatarShape.style} handle={qaSpace ? profile.username ?? null : null} space={qaSpace ?? "root"} displayName={profile.display_name ?? null} avatarUrl={profile.avatar_url ?? null}>
           {avatarSrc ? (
-            <img
+            <DynStyle style={{ width: prefs.avatarSize, height: prefs.avatarSize, border: `1px solid ${t.border}`, ...(avatarShape.style ?? {}) }}><img
               src={avatarSrc}
               alt={profile.display_name || `@${profile.username}`}
               className={`${avatarShape.className} object-cover`}
-              style={{ width: prefs.avatarSize, height: prefs.avatarSize, border: `1px solid ${t.border}`, ...(avatarShape.style ?? {}) }}
+
               loading="lazy"
-            />
+            /></DynStyle>
           ) : (
-            <div
-              className={`flex items-center justify-center text-xl font-medium ${avatarShape.className}`}
-              style={{
+            <DynStyle style={{
                 width: prefs.avatarSize,
                 height: prefs.avatarSize,
                 background: t.card,
                 border: `1px solid ${t.border}`,
                 ...(avatarShape.style ?? {}),
-              }}
+              }}><div
+              className={`flex items-center justify-center text-xl font-medium ${avatarShape.className}`}
+
             >
               {initialsFrom(profile.display_name || profile.username)}
-            </div>
+            </div></DynStyle>
           )}
           </QaStoryRing>
         </AvatarFrameWrapper>
@@ -523,17 +524,17 @@ export function ProfileView({
         </div>
 
         <div className="flex w-full flex-col items-center">
-        <h1
+        <DynStyle style={{ order: identityOrderOf(layers, "name"), ...(prefs.typographyCustom || prefs.customDesign ? { fontFamily: fonts.heading, fontSize: `${prefs.titleScale}%`, letterSpacing: prefs.titleLetterSpacing } : {}) }}><h1
           className="mt-4 flex max-w-full flex-wrap items-center justify-center gap-1.5 break-words text-center font-display text-2xl"
-          style={{ order: identityOrderOf(layers, "name"), ...(prefs.typographyCustom || prefs.customDesign ? { fontFamily: fonts.heading, fontSize: `${prefs.titleScale}%`, letterSpacing: prefs.titleLetterSpacing } : {}) }}
+
         >
-          <span
-            key={`${prefs.titleEntrance}-${prefs.titleReveal}`}
+          <DynStyle key={`${prefs.titleEntrance}-${prefs.titleReveal}`} style={(prefs.typographyCustom || prefs.customDesign) && (prefs.titleColor || prefs.titleGradientTo || prefs.titleShadowBlur || prefs.titleShadowX || prefs.titleShadowY || prefs.titleEffect !== "none" || prefs.titleEntrance !== "none") ? titleTypographyStyle(prefs, t.text) : nameStyle}><span
+
             className={prefs.typographyCustom || prefs.customDesign ? titleTypographyClass(prefs) || undefined : undefined}
-            style={(prefs.typographyCustom || prefs.customDesign) && (prefs.titleColor || prefs.titleGradientTo || prefs.titleShadowBlur || prefs.titleShadowX || prefs.titleShadowY || prefs.titleEffect !== "none" || prefs.titleEntrance !== "none") ? titleTypographyStyle(prefs, t.text) : nameStyle}
+
           >
             {profile.display_name || `@${profile.username}`}
-          </span>
+          </span></DynStyle>
           <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" data-testid="name-marks">
           {showBadge && (
             <ProfileBadge
@@ -574,45 +575,45 @@ export function ProfileView({
           )}
           <ProfilePassport handle={profile.username} theme={t} compact />
           {profile.username && <ConnectedApps handle={profile.username} compact />}
-        </h1>
+        </h1></DynStyle>
 {/* Fixed header order: name, @handle, location, bio, link icons — then everything else. */}
         {/* Gratis leden tonen hun alias-namespace, Pro-leden hun schone handle.
             De subtitel is een subtiele link naar het live profiel. Een workspace
             heeft bewust géén username (username: null) — dan valt deze regel weg. */}
         {shownPath && (
-          <a
+          <DynStyle style={{ color: t.muted, order: identityOrderOf(layers, "handle") }}><a
             href={`https://rout.be${shownPath}`}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1 break-all text-center font-mono text-sm underline-offset-4 transition-opacity hover:underline hover:opacity-80"
-            style={{ color: t.muted, order: identityOrderOf(layers, "handle") }}
+
           >
             {profileHandleLabel(shownPath)}
-          </a>
+          </a></DynStyle>
         )}
         {prefs.locationVisible && prefs.locationBadge && (
-          <span
+          <DynStyle style={{ border: `1px solid ${t.border}`, color: t.muted, order: identityOrderOf(layers, "location") }}><span
             className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium"
-            style={{ border: `1px solid ${t.border}`, color: t.muted, order: identityOrderOf(layers, "location") }}
+
           >
             {prefs.locationBadge}
-          </span>
+          </span></DynStyle>
         )}
 
         {(shownBio || profile.tagline) && (
-          <p className="mt-3 max-w-sm text-balance text-center text-sm" style={{ color: t.muted, order: identityOrderOf(layers, "bio") }}>
+          <DynStyle style={{ color: t.muted, order: identityOrderOf(layers, "bio") }}><p className="mt-3 max-w-sm text-balance text-center text-sm" >
             {shownBio || profile.tagline}
-          </p>
+          </p></DynStyle>
         )}
 
         </div>
         {iconLinks.length > 0 && (() => {
           const logo = (b: ProfileBlock) => (
-              <a key={b.id} href={blockHref(b)} target="_blank" rel="noopener noreferrer" onClick={() => trackClick(b.id, b.label)} aria-label={b.label} title={b.label}
+              <DynStyle key={b.id} style={{ ...styleFor(b.kind), borderRadius: 999, padding: 0, minHeight: 0 }}><a  href={blockHref(b)} target="_blank" rel="noopener noreferrer" onClick={() => trackClick(b.id, b.label)} aria-label={b.label} title={b.label}
                 className={cn("flex h-11 w-11 shrink-0 items-center justify-center transition-transform hover:-translate-y-0.5", ctaClass(b.id))}
-                style={{ ...styleFor(b.kind), borderRadius: 999, padding: 0, minHeight: 0 }}>
+>
                 {b.thumbnailUrl ? <img src={b.thumbnailUrl} alt={b.label} className="h-6 w-6 rounded-full object-cover" loading="lazy" /> : <SocialPlatformIcon source={blockHref(b) || b.kind} iconMode={b.iconMode} className="h-5 w-5 text-current" />}
-              </a>
+              </a></DynStyle>
           );
           return iconBar === "scroll" ? (
             <nav aria-label={tx("profile.links", { defaultValue: "Links" })} className="mt-4 w-full max-w-sm" data-logo-bar="scroll">
@@ -658,22 +659,22 @@ export function ProfileView({
           theme={t}
         />
         {aliasEmail && (
-          <a
+          <DynStyle style={{ border: `1px solid ${t.border}`, color: t.text }}><a
             href={`mailto:${aliasEmail}`}
             className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-80"
-            style={{ border: `1px solid ${t.border}`, color: t.text }}
+
           >
             <Mail className="h-3.5 w-3.5" aria-hidden />  {tx("profile.contactVia")} {aliasEmail}
-          </a>
+          </a></DynStyle>
         )}
 
         {usesSectionFallback(profile.blocks, "widget:reach") && profile.show_total_reach && (profile.total_reach_count ?? 0) > 0 && (
-          <span
+          <DynStyle style={{ border: `1px solid ${t.border}`, color: t.text }}><span
             className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-            style={{ border: `1px solid ${t.border}`, color: t.text }}
+
           >
             <Users className="h-3.5 w-3.5" aria-hidden />
-            {formatReach(profile.total_reach_count ?? 0)}  {tx("profile.reachLabel")} </span>
+            {formatReach(profile.total_reach_count ?? 0)}  {tx("profile.reachLabel")} </span></DynStyle>
         )}
 
         {bioLocales.length > 1 && (
@@ -681,20 +682,20 @@ export function ProfileView({
             {bioLocales.map((l) => {
               const active = (bioLocale ?? locale) === l;
               return (
-                <button
-                  key={l}
+                <DynStyle key={l} style={{
+                    border: `1px solid ${t.border}`,
+                    background: active ? t.text : "transparent",
+                    color: active ? t.bg : t.muted,
+                  }}><button
+
                   type="button"
                   onClick={() => setBioLocale(l)}
                   aria-pressed={active}
                   className="rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-widest transition-opacity hover:opacity-80"
-                  style={{
-                    border: `1px solid ${t.border}`,
-                    background: active ? t.text : "transparent",
-                    color: active ? t.bg : t.muted,
-                  }}
+
                 >
                   {BIO_LOCALE_LABEL[l]}
-                </button>
+                </button></DynStyle>
               );
             })}
           </div>
@@ -702,7 +703,7 @@ export function ProfileView({
 
         {/* vCard: bezoekers bewaren het profiel meteen in hun adresboek. */}
         {prefs.showVcardButton && !blocks.some((b) => b.kind === "vcard") && (
-          <button
+          <DynStyle style={{ border: `1px solid ${t.border}`, color: t.text }}><button
             type="button"
 
             onClick={() =>
@@ -727,16 +728,16 @@ export function ProfileView({
               })
             }
             className="group mt-3 inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-xs font-medium shadow-sm transition-all hover:-translate-y-px hover:shadow-md"
-            style={{ border: `1px solid ${t.border}`, color: t.text }}
+
           >
-            <span
+            <DynStyle style={{ backgroundColor: t.border, color: t.text }}><span
               className="flex h-6 w-6 items-center justify-center rounded-full transition-transform group-hover:scale-105"
-              style={{ backgroundColor: t.border, color: t.text }}
+
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden />
-            </span>
+            </span></DynStyle>
             {prefs.vcardLabel?.trim() || profileText(locale, "saveContact")}
-          </button>
+          </button></DynStyle>
         )}
 
 
@@ -748,14 +749,14 @@ export function ProfileView({
             Mode 1 = icoon + gebruikersnaam met vinkje ernaast; mode 2 = alleen
             het icoon met een micro-vinkje over de rechterbovenhoek. */}
         {prefs.socialPosition === "top" && socialRow}
-        </div>
+        </div></DynStyle>
 
-        <div className="flex w-full flex-col items-center" style={sectionStyle("blocks")}>
+        <DynStyle style={sectionStyle("blocks")}><div className="flex w-full flex-col items-center" >
 
          <div className={`mt-8 grid w-full gap-3 ${bento ? "grid-cols-2" : wide ? "lg:grid-cols-2" : "grid-cols-1"}`}>
           {blocks.length === 0 && (
-            <p className="text-center text-sm" style={{ color: t.muted }}>
-               {tx("profile.noLinks")} </p>
+            <DynStyle style={{ color: t.muted }}><p className="text-center text-sm" >
+               {tx("profile.noLinks")} </p></DynStyle>
           )}
           {blocks.filter((b) => !isPlainLinkBlock(b) || blockDisplay(b, linkMode).button).map((b) => bentoCell(b,
             b.kind === "widget:questions" ? (
@@ -775,13 +776,13 @@ export function ProfileView({
             ) : b.kind === "spacer" ? (
               <div key={b.id} className="h-6 w-full" aria-hidden />
             ) : b.kind === "text" ? (
-              <p
-                key={b.id}
+              <DynStyle key={b.id} style={{ color: t.muted }}><p
+
                 className="w-full whitespace-pre-line px-2 py-1 text-center text-sm leading-relaxed"
-                style={{ color: t.muted }}
+
               >
                 {b.value}
-              </p>
+              </p></DynStyle>
             ) : isPromoBlock(b.kind) ? (
               <PromoBlock
                 key={b.id}
@@ -830,8 +831,8 @@ export function ProfileView({
                   style={styleFor(b.kind)}
                 />
               ) : b.kind === "vcard" ? (
-                <button
-                  key={b.id}
+                <DynStyle key={b.id} style={styleFor(b.kind)}><button
+
                   type="button"
                   onClick={() => {
                     const c = parseVCardConfig(b.value);
@@ -855,11 +856,11 @@ export function ProfileView({
                     });
                   }}
                   className="flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-transform hover:-translate-y-px"
-                  style={styleFor(b.kind)}
+
                 >
                   <UserPlus className="h-4 w-4" aria-hidden />
                   {parseVCardConfig(b.value).label.trim() || profileText(locale, "saveContact")}
-                </button>
+                </button></DynStyle>
               ) : b.kind === "faq_accordion" ? (
                 <FaqCard key={b.id} config={parseFaqConfig(b.value)} style={styleFor(b.kind)} />
               ) : b.kind === "map_embed" ? (
@@ -882,8 +883,8 @@ export function ProfileView({
                 <BookingBlock key={b.id} href={blockHref(b)} label={b.label} style={styleFor(b.kind)} />
               )
             ) : (
-              <a
-                key={b.id}
+              <DynStyle key={b.id} style={{ ...styleFor(b.kind), ...blockStyleOverride(layers.blockStyles[b.id]), ...(iconOnly ? { borderRadius: 999, padding: 0, minHeight: 0 } : null) }}><a
+
                 href={blockHref(b)}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -897,7 +898,7 @@ export function ProfileView({
                   buttonEffectClass(prefs.buttonEffect),
                   ctaClass(b.id),
                 )}
-                style={{ ...styleFor(b.kind), ...blockStyleOverride(layers.blockStyles[b.id]), ...(iconOnly ? { borderRadius: 999, padding: 0, minHeight: 0 } : null) }}
+
               >
                 {b.thumbnailUrl ? (
                   <img
@@ -920,7 +921,7 @@ export function ProfileView({
                     {link.followerCount !== null && <span className="text-xs">{formatFollowers(link.followerCount)}</span>}
                   </span>
                 ))}
-              </a>
+              </a></DynStyle>
             ),
           ))}
         </div>
@@ -930,58 +931,58 @@ export function ProfileView({
         {usesSectionFallback(profile.blocks, "widget:badges") && prefs.badgeShowcaseVisible && <BadgeShowcase userId={profile.id} theme={t} />}
 
         {prefs.socialPosition === "bottom" && socialRow}
-        </div>
+        </div></DynStyle>
 
-        <footer
-          className="mt-10 flex w-full flex-col items-center gap-2"
-          style={{
+        <DynStyle style={{
             ...footerBlockStyle(prefs.footerStyle, prefs.footerAccent, {
               border: t.border,
               card: t.card,
               muted: t.muted,
             }),
             order: sectionOrder(layers, "footer"),
-          }}
+          }}><footer
+          className="mt-10 flex w-full flex-col items-center gap-2"
+
         >
           {lv("footer") && prefs.socialPosition === "footer" && socialRow}
           {lv("footer") && prefs.footerTagline &&
             (prefs.footerStyle === "ticker" ? (
               <div className="w-full overflow-hidden">
-                <p
+                <DynStyle style={{ color: prefs.footerAccent ?? t.muted }}><p
                   className="rout-footer-ticker whitespace-nowrap text-[11px] tracking-widest"
-                  style={{ color: prefs.footerAccent ?? t.muted }}
+
                 >
                   {`${prefs.footerTagline} \u00b7 `.repeat(6)}
-                </p>
+                </p></DynStyle>
               </div>
             ) : (
-              <p
+              <DynStyle style={{ color: prefs.footerAccent ?? t.muted }}><p
                 className="text-center text-[11px]"
-                style={{ color: prefs.footerAccent ?? t.muted }}
+
               >
                 {prefs.footerTagline}
-              </p>
+              </p></DynStyle>
             ))}
-          <button
+          <DynStyle style={{ color: t.muted }}><button
             type="button"
             onClick={() => setWireframe((v) => !v)}
             aria-pressed={wireframe}
             title={tx("profile.designMode")}
             className="font-mono text-[10px] tracking-widest opacity-40 transition-opacity hover:opacity-90"
-            style={{ color: t.muted }}
+
           >
             {wireframe ? tx("profile.inspectOn") : "</>"}
-          </button>
+          </button></DynStyle>
           <LocaleDropdown />
           {showWatermark && (
-            <a
+            <DynStyle style={{ color: t.muted }}><a
               href="/about?ref=watermark"
               className="text-[11px] uppercase tracking-widest transition-opacity hover:opacity-70"
-              style={{ color: t.muted }}
+
             >
-               {tx("profile.poweredBy")} </a>
+               {tx("profile.poweredBy")} </a></DynStyle>
           )}
-        </footer>
+        </footer></DynStyle>
       </div>
       {lv("decorations") && layers.decorations.some((d) => d.visible) && (
         <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -991,7 +992,7 @@ export function ProfileView({
         </div>
       )}
       {wireframe && <WireframeOverlay root={mainRef} />}
-    </main>
+    </main></DynStyle>
     </>
   );
 }
@@ -1051,20 +1052,20 @@ export function DecorationShape({ d }: { d: Decoration }) {
   } as const;
   if (d.kind === "emoji")
     return (
-      <span className="absolute flex items-center justify-center leading-none" style={{ ...pos, fontSize: d.size * 0.85 }}>
+      <DynStyle style={{ ...pos, fontSize: d.size * 0.85 }}><span className="absolute flex items-center justify-center leading-none" >
         {d.emoji}
-      </span>
+      </span></DynStyle>
     );
   const paths: Record<string, string> = {
     star: "M50 4l13 31 33 3-25 22 8 33-29-18-29 18 8-33L4 38l33-3z",
     blob: "M52 6c20 2 40 18 42 40s-14 46-40 48S6 80 6 54 32 4 52 6z",
   };
   if (d.kind === "circle" || d.kind === "square")
-    return <span className={`absolute ${d.kind === "circle" ? "rounded-full" : "rounded-md"}`} style={{ ...pos, background: d.color }} />;
+    return <DynStyle style={{ ...pos, background: d.color }}><span className={`absolute ${d.kind === "circle" ? "rounded-full" : "rounded-md"}`}  /></DynStyle>;
   return (
-    <svg className="absolute" style={pos} viewBox="0 0 100 100">
+    <DynStyle style={pos}><svg className="absolute"  viewBox="0 0 100 100">
       <path d={paths[d.kind]} fill={d.color} />
-    </svg>
+    </svg></DynStyle>
   );
 }
 

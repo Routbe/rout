@@ -352,6 +352,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ASSURANCE_CONCLUSION",
+   "class": "optional-config",
+   "owner": "rout-ci",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "AUTH_APPLE_ID",
    "class": "alias-deprecated",
    "owner": "rout-app",
@@ -1459,12 +1472,51 @@
    "vercelAdmin": false
   },
   {
+   "name": "GITHUB_RUN_ATTEMPT",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_RUN_ID",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "GITHUB_SECRET",
    "class": "alias-deprecated",
    "owner": "github",
    "rotation": "remove-at-cutover",
    "inCode": false,
    "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_SHA",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
    "inEnvironmentMd": false,
    "vercelRoutTargets": [],
    "vercelAdmin": false
@@ -1479,6 +1531,32 @@
     "src/lib/integrations.server.ts"
    ],
    "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_WORKFLOW",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_WORKFLOW_REF",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -2081,6 +2159,123 @@
    "vercelAdmin": false
   },
   {
+   "name": "MAIL_6A_ALIAS_ENDPOINT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/alias.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_ALIAS_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/alias.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_PASS_AUTH",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_PASS_SYSTEM",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_SMTP_HOST",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_SMTP_PORT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_USER_AUTH",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_6A_USER_SYSTEM",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_ALIAS_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/alias.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "MAIL_PROVIDER",
    "class": "optional-config",
    "owner": "rout-app",
@@ -2096,6 +2291,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MAIL_TRANSPORT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
@@ -2427,11 +2635,51 @@
   {
    "name": "OPENBAO_ADDR",
    "class": "optional-config",
-   "owner": "rout-app",
+   "owner": "rout-core",
    "rotation": "recreate-config",
    "inCode": true,
    "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts",
     "src/lib/storage/transit-client.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_CA_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_ROLE_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_SECRET_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
@@ -2458,6 +2706,19 @@
    "inCode": true,
    "codeFiles": [
     "src/lib/storage/transit-client.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_TRANSIT_MOUNT",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
@@ -3012,6 +3273,19 @@
     "src/server.ts"
    ],
    "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_KEK_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -3848,6 +4122,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOURCE_DATE_EPOCH",
+   "class": "optional-config",
+   "owner": "rout-ci",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/normalize-dist.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BadgeBackdrop as BadgeBackdropStyle } from "@/lib/profile-display";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Zet een gekozen achterzetsel achter een badge zodat het vinkje leesbaar
@@ -32,11 +33,11 @@ export function BadgeBackdrop({
         : { boxShadow: `0 0 0 1.5px ${tint}` };
 
   return (
-    <span
+    <DynStyle style={style}><span
       className={`inline-flex shrink-0 items-center justify-center rounded-full ${pad}`}
-      style={style}
+
     >
       {children}
-    </span>
+    </span></DynStyle>
   );
 }

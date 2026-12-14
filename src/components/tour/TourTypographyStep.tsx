@@ -6,6 +6,7 @@ import {
 } from "@/lib/profile-display";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Stap 4: Typografie — basisletter en letterkoppel. */
 export function TourTypographyStep({
@@ -72,15 +73,15 @@ export function TourTypographyStep({
                   : "border-border hover:bg-muted/30",
               )}
             >
-              <span className="block text-sm font-semibold" style={{ fontFamily: pair.heading }}>
+              <DynStyle style={{ fontFamily: pair.heading }}><span className="block text-sm font-semibold" >
                 {pair.label}
-              </span>
-              <span
+              </span></DynStyle>
+              <DynStyle style={{ fontFamily: pair.body }}><span
                 className="block text-xs text-muted-foreground"
-                style={{ fontFamily: pair.body }}
+
               >
                 {pair.note}
-              </span>
+              </span></DynStyle>
             </button>
           ))}
         </div>

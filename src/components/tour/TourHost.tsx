@@ -12,6 +12,7 @@ import { TOURS, isTourId, looksLikeUrl, stepKey, tourForPath, type TourId } from
 import { placeTooltip, type Insets } from "@/lib/tour/placement";
 import { TOUR_START_EVENT, markTourDone, readCompletedTours } from "@/lib/tour/progress";
 import { completeFirstUseTour, getFirstUseTour } from "@/lib/first-use-tour.functions";
+import { DynStyle } from "@/components/DynStyle";
 
 const DWELL_MS = 4000;
 const PAD = 6;
@@ -229,8 +230,7 @@ export function TourHost() {
             key="spotlight"
             layoutId="rout-tour-spotlight"
             aria-hidden
-            className="pointer-events-none fixed left-0 top-0 z-[70] select-none rounded-xl ring-2 ring-primary"
-            style={{ willChange: "transform, opacity", boxShadow: "0 0 0 9999px hsl(var(--tour-scrim))" }}
+            className="pointer-events-none fixed left-0 top-0 z-[70] select-none rounded-xl shadow-[0_0_0_9999px_hsl(var(--tour-scrim))] ring-2 ring-primary [will-change:transform,opacity]"
             initial={{ opacity: 0, x: rect.left - PAD, y: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }}
             animate={{ opacity: 1, x: rect.left - PAD, y: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }}
             exit={{ opacity: 0 }}
@@ -238,15 +238,15 @@ export function TourHost() {
           />
         )}
         {showing && pos && (
-          <motion.div
-            key={`tip-${locale}`}
+          <DynStyle key={`tip-${locale}`} style={{ width, willChange: "transform, opacity" }}><motion.div
+
             ref={tipRef}
             role="dialog"
             aria-modal="false"
             aria-labelledby="rout-tour-title"
             aria-describedby="rout-tour-body"
             className="fixed left-0 top-0 z-[71] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-24px)] select-none overflow-auto rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl"
-            style={{ width, willChange: "transform, opacity" }}
+
             initial={{ opacity: 0, x: pos.left, y: pos.top + 6 }}
             animate={{ opacity: 1, x: pos.left, y: pos.top }}
             exit={{ opacity: 0 }}
@@ -265,7 +265,7 @@ export function TourHost() {
               <Button variant="ghost" size="icon" disabled={state.index === 0} aria-label={t("tourEngine.ui.back")} onClick={() => dispatch({ type: "BACK" })}><ArrowLeft /></Button>
               <Button variant="secondary" size="sm" onClick={advance}>{t(last ? "tourEngine.ui.done" : "tourEngine.ui.next")}<ArrowRight /></Button>
             </div>
-          </motion.div>
+          </motion.div></DynStyle>
         )}
         {prompt && !isRunning(state) && (
           <motion.div
