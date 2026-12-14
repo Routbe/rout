@@ -148,7 +148,10 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 ## Details
 
 ## PSP_ENCRYPTION_KEY
-Server-only. AES-256-GCM key material for creator PSP secrets (`psp_credentials`). At least 32 random characters.
+Server-only. AES-256-GCM key material for creator PSP secrets (`psp_credentials`). At least 32 random characters. Env-KEK mode only (Vercel bridge): in Phase 5 `openbao-transit` mode this variable must be absent and PSP secrets are DEK-enveloped under OpenBao Transit instead. Never set on the admin deployment. See `docs/security/OPENBAO-TRANSIT.md`.
+
+## ROUT_KEK_PROVIDER / OPENBAO_*
+Server-only key-custody switch (`src/lib/kek/kek-provider.server.ts`). Unset or `env` keeps the static `ROUT_VAULT_KEK` / `PSP_ENCRYPTION_KEY` behaviour (Vercel bridge). `openbao-transit` (Phase 5 only) envelope-encrypts via OpenBao Transit and refuses to run while a static KEK is still set; any other value refuses every KEK operation. Transit mode needs `OPENBAO_ADDR` (https origin, app-net), `OPENBAO_ROLE_ID_FILE` and `OPENBAO_SECRET_ID_FILE` (AppRole credentials on tmpfs, never env values), optionally `OPENBAO_TRANSIT_MOUNT` (default `transit`) and `OPENBAO_CA_FILE` (internal CA). None of these belong on Vercel or on the admin deployment. See `docs/security/OPENBAO-TRANSIT.md`.
 
 ## MIGRATION_URL
 Owner connection used only by the admin scripts (never at runtime or in a build).
@@ -256,7 +259,7 @@ Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add
 
 Every value below is server-only, never `VITE_`-prefixed, and must stay identical across deployments that share the Neon database (changing it makes existing data unreadable or links invalid). Missing keys fail closed: the feature refuses, nothing falls back to a weaker key.
 
-- `ROUT_VAULT_KEK` — Master KEK of the server vault (`src/lib/vault/server-kek.ts`): 64–512 characters `[A-Za-z0-9]`. Only wraps the server vault's RVE1 seed (AES-256-GCM, `vault_enclave.server_keys`); `vtk_`/`sdm_` tokens cannot be opened without it. Missing → `vault_kek_missing`. Never rotate without a reviewed re-wrap.
+- `ROUT_VAULT_KEK` — Master KEK of the server vault (`src/lib/vault/server-kek.ts`): 64–512 characters `[A-Za-z0-9]`. Only wraps the server vault's RVE1 seed (AES-256-GCM, `vault_enclave.server_keys`); `vtk_`/`sdm_` tokens cannot be opened without it. Missing → `vault_kek_missing`. Never rotate without a reviewed re-wrap. Env-KEK mode only: Phase 5 `openbao-transit` mode must not carry it, and the admin deployment never does (`docs/security/OPENBAO-TRANSIT.md`).
 - `ROUT_RECOVERY_FACTOR_SECRET` — Server guardian factor of recovery (`src/lib/recovery/server-factor.server.ts`): 64–512 characters `[A-Za-z0-9]`, HKDF per member. Opens exactly one recovery share, never two. Missing → `recovery_factor_secret_missing`; changing it invalidates every server share.
 - `ROUT_SUBJECT_MASTER_KEY` — OAuth subject vault (`src/lib/oauth/subject-vault.server.ts`), at least 32 characters. Missing → `subject_master_missing`.
 - `SUBSCRIBER_ENCRYPTION_KEY` — Encrypts newsletter subscriber addresses outside the database (`src/lib/subscribers/subscriber-crypto.server.ts`).
@@ -275,12 +278,18 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `MAIL_PROVIDER` — `smtp` (default, Infomaniak) or `brevo` (temporary fallback, strictly `@send.rout.be`). `postmark` was removed and fails closed.
 - `SMTP_HOST` (default `mail.infomaniak.com`), `SMTP_PORT` (default 465), `SMTP_USER_AUTH` / `SMTP_PASS_AUTH` (auth mailbox), `SMTP_USER_SYSTEM` / `SMTP_PASS_SYSTEM` (system mailbox).
 - `ERROR_REPORT_EMAIL` — Recipient of automatic error reports; falls back to `ADMIN_EMAIL`, then the contact address.
+- `MAIL_TRANSPORT` — uniform sovereign transport (Phase 6A exit): exactly `6a-direct` (own Stalwart submission) or `infomaniak-smtp`; any other value fails closed with no Brevo/Postmark fallback. When unset, legacy `MAIL_PROVIDER` applies during the staged cutover. See `docs/security/MAIL-EXIT-6A.md`.
+- `MAIL_6A_SMTP_HOST`, `MAIL_6A_SMTP_PORT` (465/587), `MAIL_6A_USER_AUTH` / `MAIL_6A_PASS_AUTH`, `MAIL_6A_USER_SYSTEM` / `MAIL_6A_PASS_SYSTEM` — Stalwart submission for `6a-direct`; host and passwords have no defaults.
+- `MAIL_ALIAS_PROVIDER` — `improvmx` (default, legacy) or `stalwart` (own 6A alias engine via `MAIL_6A_ALIAS_ENDPOINT` + `MAIL_6A_ALIAS_TOKEN` sidecar contract); any other value fails closed.
 
 ## Ghost Mode rewrite (sovereign AI, added 2026-11-15)
 - `SOVEREIGN_AI_API_KEY` with either `INFOMANIAK_AI_PRODUCT_ID` (Infomaniak AI Tools) or `SOVEREIGN_AI_BASE_URL` (any OpenAI-compatible https endpoint); optional `SOVEREIGN_AI_MODEL`, `SOVEREIGN_AI_FALLBACK_MODEL`. Not configured → the rewrite is unavailable; text is never logged.
 
 ## Omni media worker (worker/, separate host)
 - `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app. The worker additionally reads the shared `DATABASE_TLS_CA_PEM`, `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM` and `DATABASE_TLS_SERVERNAME` names above from its own environment, under the same gate.
+
+- `STORAGE_PROVIDER` — unset (legacy S3/Scaleway resolution), `scaleway`, or `infomaniak` (Infomaniak Object Storage with mandatory OpenBao Transit envelope encryption; unknown values fail closed). Infomaniak mode requires `INFOMANIAK_S3_ACCESS_KEY_ID` / `INFOMANIAK_S3_SECRET_ACCESS_KEY`, `INFOMANIAK_S3_ENDPOINT` (HTTPS, Infomaniak host), `INFOMANIAK_S3_REGION`, `INFOMANIAK_S3_CLIENT_BUCKET` / `INFOMANIAK_S3_INTERNAL_BUCKET` / `INFOMANIAK_S3_DEFAULT_BUCKET`, plus `OPENBAO_ADDR`, `OPENBAO_TOKEN` and optional `OPENBAO_TRANSIT_KEY` (default `rout-storage`). See `docs/security/STORAGE-EXIT-INFOMANIAK.md`.
+- `STORAGE_MIGRATE_CONFIRM` — must be exactly `yes` (with `--execute`) before `scripts/storage-migrate.ts` writes anything; otherwise it is a dry-run plan.
 
 Storage names are exactly those in "File storage (Scaleway)" above (`SCALEWAY_DEFAULT_BUCKET`, `SCALEWAY_CLIENT_BUCKET`, `SCALEWAY_INTERNAL_BUCKET`); a variable named `SCALEWAY_BUCKET` is not read by any code. Without client-bucket credentials `/@handle/prekey-bundle.json` answers 503 `storage_unavailable` (no-store); a configured bucket without a published document answers 404 `not_available`.
 

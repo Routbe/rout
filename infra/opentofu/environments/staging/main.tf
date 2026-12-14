@@ -4,6 +4,20 @@
 # variables below make an apply without its answers impossible.
 # Nothing in this directory changes live DNS, Vercel or Neon.
 locals {
+  # Gate G9 strict policy, rendered into node user_data and instance
+  # metadata so a plan diff shows any attempt to weaken it. Values
+  # come from variables whose validations accept only the strict
+  # setting (see variables.tf).
+  pg_ha_policy = {
+    synchronous_mode        = true
+    synchronous_mode_strict = var.pg_synchronous_mode_strict
+    synchronous_commit      = var.pg_synchronous_commit
+    synchronous_node_count  = 1
+    failsafe_mode           = false
+    fencing_mode            = var.pg_fencing_mode
+    etcd_voter_count        = var.pg_etcd_voter_count
+    etcd_quorum             = 2
+  }
   node_hosts = join("\n", [
     "10.10.2.11 rout-edge-1 rout-edge-1.app.internal",
     "10.10.2.12 rout-edge-2 rout-edge-2.app.internal",
@@ -37,6 +51,10 @@ locals {
         wireguard_address     = node.wg_address
         wireguard_peer_pubkey = node.role == "edge" ? var.wireguard_admin_public_key : ""
         environment           = var.environment
+        pg_sync_strict        = tostring(local.pg_ha_policy.synchronous_mode_strict)
+        pg_sync_commit        = local.pg_ha_policy.synchronous_commit
+        pg_fencing_mode       = local.pg_ha_policy.fencing_mode
+        pg_etcd_voters        = tostring(local.pg_ha_policy.etcd_voter_count)
       }
     )
   }
@@ -65,6 +83,9 @@ module "compute" {
   metadata = merge(var.tags, {
     environment   = var.environment
     account_label = var.account_label
+    pg_sync       = "strict-remote-apply"
+    pg_fencing    = local.pg_ha_policy.fencing_mode
+    etcd_voters   = tostring(local.pg_ha_policy.etcd_voter_count)
   })
 }
 

@@ -17,12 +17,13 @@ on:
       - "src/lib/db-tls.ts"
       - ".github/workflows/pg18-integration.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pg18-${{ github.ref }}
+  group: pg18-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -98,7 +99,7 @@ jobs:
           export DATABASE_TLS_CA_PEM="$(cat /tmp/pg18-tls/ca.crt 2>/dev/null || sudo cat /tmp/pg18-tls/ca.crt)"
           export DATABASE_TLS_CERT_PEM="$(sudo cat /tmp/pg18-tls/client.crt)"
           export DATABASE_TLS_KEY_PEM="$(sudo cat /tmp/pg18-tls/client.key)"
-          bun scripts/pg18/replay-and-probe.ts
+          bun scripts/pg18/replay-and-probe.ts 2>&1 | tee "$RUNNER_TEMP/pg18-report.txt"
 
       - name: Cutover dump/restore checksums + encrypted backup drill
         run: |
@@ -119,3 +120,22 @@ jobs:
             DRILL_URL="postgresql://postgres@/rout_drill?host=/var/run/postgresql" \
               /tmp/pg18-scripts/backup-drill.sh /tmp/rout.dump
           '
+
+      - name: Assurance evidence (pg18-replay)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-pg18-replay"
+          mkdir -p "$DIR"
+          # This step only runs after the cutover/backup drill succeeded.
+          echo "cutover dump/restore checksums + encrypted backup drill: success" >> "$RUNNER_TEMP/pg18-report.txt"
+          cp "$RUNNER_TEMP/pg18-report.txt" "$DIR/"
+          node scripts/assurance-graph.mjs evidence --kind pg18-replay \
+            --out "$DIR/evidence.json" --report "$DIR/pg18-report.txt" \
+            --source-dir db --source scripts/pg18/replay-and-probe.ts \
+            --source .github/workflows/pg18-integration.yml \
+            --fact postgresImage=postgres:18.1-alpine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assurance-evidence-pg18-replay
+          path: ${{ runner.temp }}/assurance-evidence-pg18-replay/
+          retention-days: 90
