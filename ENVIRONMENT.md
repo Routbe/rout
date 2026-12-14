@@ -289,6 +289,9 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 ## Omni media worker (worker/, separate host)
 - `OMNI_DATABASE_URL`, `OMNI_APP_ORIGIN`, `OMNI_EVENTS_URL`, `OMNI_REALTIME_SECRET`, `OMNI_RENDER_HOSTS`, `CHROMIUM_PATH`, `HOST`, `PORT` — read only by the worker daemon (see `worker/README.md`), never by the web app. The worker additionally reads the shared `DATABASE_TLS_CA_PEM`, `DATABASE_TLS_CERT_PEM`, `DATABASE_TLS_KEY_PEM` and `DATABASE_TLS_SERVERNAME` names above from its own environment, under the same gate.
 
+- `STORAGE_PROVIDER` — unset (legacy S3/Scaleway resolution), `scaleway`, or `infomaniak` (Infomaniak Object Storage with mandatory OpenBao Transit envelope encryption; unknown values fail closed). Infomaniak mode requires `INFOMANIAK_S3_ACCESS_KEY_ID` / `INFOMANIAK_S3_SECRET_ACCESS_KEY`, `INFOMANIAK_S3_ENDPOINT` (HTTPS, Infomaniak host), `INFOMANIAK_S3_REGION`, `INFOMANIAK_S3_CLIENT_BUCKET` / `INFOMANIAK_S3_INTERNAL_BUCKET` / `INFOMANIAK_S3_DEFAULT_BUCKET`, plus `OPENBAO_ADDR`, `OPENBAO_TOKEN` and optional `OPENBAO_TRANSIT_KEY` (default `rout-storage`). See `docs/security/STORAGE-EXIT-INFOMANIAK.md`.
+- `STORAGE_MIGRATE_CONFIRM` — must be exactly `yes` (with `--execute`) before `scripts/storage-migrate.ts` writes anything; otherwise it is a dry-run plan.
+
 Storage names are exactly those in "File storage (Scaleway)" above (`SCALEWAY_DEFAULT_BUCKET`, `SCALEWAY_CLIENT_BUCKET`, `SCALEWAY_INTERNAL_BUCKET`); a variable named `SCALEWAY_BUCKET` is not read by any code. Without client-bucket credentials `/@handle/prekey-bundle.json` answers 503 `storage_unavailable` (no-store); a configured bucket without a published document answers 404 `not_available`.
 
 

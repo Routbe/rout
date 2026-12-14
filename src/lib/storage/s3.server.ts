@@ -1,8 +1,13 @@
 import { AwsClient } from "aws4fetch";
 import { storageFailureCode, storageNetworkCode } from "./storage-errors";
+import { decryptObject, encryptObject, isEnvelopeMetadata } from "./envelope";
+import { openBaoTransitClient, transitConfigured } from "./transit-client.server";
 
 /**
- * S3-compatible Object Storage (default endpoint: Scaleway fr-par).
+ * S3-compatible Object Storage. Legacy default: Scaleway fr-par.
+ * STORAGE_PROVIDER=infomaniak selects Infomaniak Object Storage with
+ * mandatory OpenBao Transit envelope encryption (envelope.ts); the
+ * Scaleway exit is staged and defaults preserve today's behaviour.
  *
  * Three buckets, strictly separated:
  * - client   → member data: profile photos, app media, temporary QR files
@@ -36,10 +41,54 @@ export class StorageNotConfigured extends Error {
   }
 }
 
-export type StorageConfig = { accessKeyId: string; secretAccessKey: string; region: string; endpoint: string; source: "s3" | "scaleway" };
+export type StorageConfig = {
+  accessKeyId: string; secretAccessKey: string; region: string; endpoint: string;
+  source: "s3" | "scaleway" | "infomaniak";
+};
+
+/** Selected provider; unknown values fail closed (null config). */
+export function storageProvider(env: Env): "legacy" | "scaleway" | "infomaniak" | "invalid" {
+  const v = env["STORAGE_PROVIDER"]?.trim().toLowerCase();
+  if (v === undefined || v === "") return "legacy";
+  if (v === "infomaniak" || v === "scaleway") return v;
+  return "invalid";
+}
+
+const INFOMANIAK_BUCKET_ENV: Record<BucketKind, string> = {
+  client: "INFOMANIAK_S3_CLIENT_BUCKET",
+  internal: "INFOMANIAK_S3_INTERNAL_BUCKET",
+  default: "INFOMANIAK_S3_DEFAULT_BUCKET",
+};
+
+function infomaniakConfig(env: Env): StorageConfig | null {
+  const accessKeyId = first(env, ["INFOMANIAK_S3_ACCESS_KEY_ID"]);
+  const secretAccessKey = first(env, ["INFOMANIAK_S3_SECRET_ACCESS_KEY"]);
+  const endpoint = first(env, ["INFOMANIAK_S3_ENDPOINT"])?.replace(/\/$/, "");
+  const region = first(env, ["INFOMANIAK_S3_REGION"]);
+  // No defaults and no guessing: endpoint/region are operator-supplied,
+  // the host must be Infomaniak's, and Transit must be configured or
+  // envelope encryption (mandatory on this provider) cannot happen.
+  if (!accessKeyId || !secretAccessKey || !endpoint || !region) return null;
+  let url: URL;
+  try { url = new URL(endpoint); } catch { return null; }
+  if (url.protocol !== "https:" || !/(^|\.)infomaniak\.(cloud|ch)$/.test(url.hostname)) return null;
+  if (!transitConfigured(env)) return null;
+  return { accessKeyId, secretAccessKey, region, endpoint, source: "infomaniak" };
+}
 
 /** Pure resolver over an env map (exported for tests). */
 export function resolveStorageConfig(env: Env): StorageConfig | null {
+  const provider = storageProvider(env);
+  if (provider === "invalid") return null;
+  if (provider === "infomaniak") return infomaniakConfig(env);
+  if (provider === "scaleway") {
+    const id = first(env, ["SCALEWAY_ACCESS_KEY"]);
+    const secret = first(env, ["SCALEWAY_SECRET_KEY"]);
+    if (!id || !secret) return null;
+    const region = first(env, ["SCALEWAY_REGION"]) ?? "fr-par";
+    const endpoint = (first(env, ["SCALEWAY_ENDPOINT"]) ?? `https://s3.${region}.scw.cloud`).replace(/\/$/, "");
+    return { accessKeyId: id, secretAccessKey: secret, region, endpoint, source: "scaleway" };
+  }
   const generic = { id: first(env, ["S3_ACCESS_KEY_ID"]), secret: first(env, ["S3_SECRET_ACCESS_KEY"]) };
   const legacy = { id: first(env, ["SCALEWAY_ACCESS_KEY"]), secret: first(env, ["SCALEWAY_SECRET_KEY"]) };
   const pair = generic.id && generic.secret ? { ...generic, source: "s3" as const } : legacy.id && legacy.secret ? { ...legacy, source: "scaleway" as const } : null;
@@ -49,8 +98,12 @@ export function resolveStorageConfig(env: Env): StorageConfig | null {
   return { accessKeyId: pair.id!, secretAccessKey: pair.secret!, region, endpoint, source: pair.source };
 }
 
-/** Bucket for a kind: kind-specific (S3_* then SCALEWAY_*), then the shared name (S3_BUCKET_NAME then SCALEWAY_DEFAULT_BUCKET). */
+/** Bucket for a kind. Infomaniak mode reads only INFOMANIAK_S3_* buckets:
+ *  kinds never collapse into a Scaleway bucket during the exit. */
 export function resolveBucket(env: Env, kind: BucketKind): string | undefined {
+  if (storageProvider(env) === "infomaniak") {
+    return first(env, [INFOMANIAK_BUCKET_ENV[kind], "INFOMANIAK_S3_DEFAULT_BUCKET"]);
+  }
   return first(env, BUCKET_ENV[kind]) ?? first(env, SHARED_BUCKET_ENV);
 }
 
@@ -72,17 +125,22 @@ function resolve(kind: BucketKind) {
     region: cfg.region,
     service: "s3",
   });
-  return { client, bucket, endpoint: cfg.endpoint, region: cfg.region };
+  return { client, bucket, endpoint: cfg.endpoint, region: cfg.region, source: cfg.source };
 }
 
 function encodeKey(key: string) {
   return key.split("/").map(encodeURIComponent).join("/");
 }
 
-/** Public URL (virtual-hosted style) — only readable for objects uploaded with `publicRead`. */
+/** Public URL — only readable for objects uploaded with `publicRead`.
+ *  Virtual-hosted on Scaleway's default endpoint; path-style elsewhere.
+ *  Envelope-encrypted (Infomaniak) objects are never public: see putObject. */
 export function publicUrl(kind: BucketKind, key: string): string {
-  const { bucket, region } = resolve(kind);
-  return `https://${bucket}.s3.${region}.scw.cloud/${encodeKey(key)}`;
+  const { bucket, region, endpoint, source } = resolve(kind);
+  if (source === "scaleway" && endpoint === `https://s3.${region}.scw.cloud`) {
+    return `https://${bucket}.s3.${region}.scw.cloud/${encodeKey(key)}`;
+  }
+  return `${endpoint}/${bucket}/${encodeKey(key)}`;
 }
 
 export async function putObject(
@@ -91,20 +149,31 @@ export async function putObject(
   body: Uint8Array,
   opts: { contentType: string; publicRead?: boolean; metadata?: Record<string, string>; cacheControl?: string },
 ): Promise<void> {
-  const { client, bucket, endpoint } = resolve(kind);
+  const { client, bucket, endpoint, source } = resolve(kind);
+  let payload = body;
+  const metadata: Record<string, string> = { ...(opts.metadata ?? {}) };
+  if (source === "infomaniak") {
+    // Mandatory envelope encryption: public-read and plaintext writes do
+    // not exist on this provider. Public assets need a separate,
+    // explicitly public bucket design before cutover (runbook).
+    if (opts.publicRead) throw new Error("publicRead is refused on Infomaniak storage (envelope encryption is mandatory)");
+    const sealed = await encryptObject(openBaoTransitClient(), kind, key, body, opts.contentType);
+    payload = sealed.ciphertext;
+    Object.assign(metadata, sealed.metadata);
+  }
   const headers: Record<string, string> = {
-    "content-type": opts.contentType,
-    "content-length": String(body.byteLength),
-    "cache-control": opts.cacheControl ?? "public, max-age=31536000, immutable",
+    "content-type": source === "infomaniak" ? "application/octet-stream" : opts.contentType,
+    "content-length": String(payload.byteLength),
+    "cache-control": source === "infomaniak" ? "private, no-store" : (opts.cacheControl ?? "public, max-age=31536000, immutable"),
   };
   if (opts.publicRead) headers["x-amz-acl"] = "public-read";
-  for (const [k, v] of Object.entries(opts.metadata ?? {})) headers[`x-amz-meta-${k}`] = v;
+  for (const [k, v] of Object.entries(metadata)) headers[`x-amz-meta-${k}`] = v;
   let res: Response;
   try {
   res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, {
     method: "PUT",
     headers,
-    body: body as BodyInit,
+    body: payload as BodyInit,
   });
   } catch (error) {
     console.error("[storage] PUT failed", { kind, code: storageNetworkCode(error) });
@@ -126,15 +195,43 @@ export async function deleteObject(kind: BucketKind, key: string): Promise<void>
   }
 }
 
-/** First-party streaming: do not redirect a visitor to the storage provider. */
+/** First-party streaming: do not redirect a visitor to the storage provider.
+ *  Envelope-encrypted objects are decrypted here; a plaintext object on
+ *  the Infomaniak provider is a policy violation and fails closed. */
 export async function getObject(kind: BucketKind, key: string): Promise<Response> {
-  const { client, bucket, endpoint } = resolve(kind);
-  return client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "GET" });
+  const { client, bucket, endpoint, source } = resolve(kind);
+  const res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "GET" });
+  if (!res.ok) return res;
+  const meta: Record<string, string | null> = {};
+  for (const name of ["rout-envelope", "rout-wrapped-dek", "rout-iv", "rout-sha256", "rout-content-type"]) {
+    meta[name] = res.headers.get(`x-amz-meta-${name}`);
+  }
+  if (!isEnvelopeMetadata(meta)) {
+    if (source === "infomaniak") {
+      console.error("[storage] plaintext object on Infomaniak provider refused", { kind });
+      return new Response(null, { status: 502 });
+    }
+    return res;
+  }
+  try {
+    const ciphertext = new Uint8Array(await res.arrayBuffer());
+    const { plaintext, contentType } = await decryptObject(openBaoTransitClient(), kind, key, ciphertext, meta);
+    return new Response(plaintext as BodyInit, {
+      status: 200,
+      headers: { "content-type": contentType, "cache-control": "private, no-store" },
+    });
+  } catch (error) {
+    console.error("[storage] envelope decrypt failed", { kind, code: storageNetworkCode(error) });
+    return new Response(null, { status: 502 });
+  }
 }
 
 /** Short-lived presigned GET for private objects. */
 export async function presignedGetUrl(kind: BucketKind, key: string, expiresSeconds = 300): Promise<string> {
-  const { client, bucket, endpoint } = resolve(kind);
+  const { client, bucket, endpoint, source } = resolve(kind);
+  // A presigned URL would hand out ciphertext (or bypass decryption
+  // policy); callers must stream through getObject after cutover.
+  if (source === "infomaniak") throw new Error("presigned GET is refused on Infomaniak storage; stream via getObject");
   const url = new URL(`${endpoint}/${bucket}/${encodeKey(key)}`);
   url.searchParams.set("X-Amz-Expires", String(expiresSeconds));
   const signed = await client.sign(url.toString(), { method: "GET", aws: { signQuery: true } });
@@ -178,7 +275,9 @@ export function base64ToBytes(b64: string): Uint8Array {
 
 /** Short-lived presigned PUT so the browser uploads straight to storage. */
 export async function presignedPutUrl(kind: BucketKind, key: string, contentType: string, expiresSeconds = 300): Promise<string> {
-  const { client, bucket, endpoint } = resolve(kind);
+  const { client, bucket, endpoint, source } = resolve(kind);
+  // Browser-direct upload would store plaintext, bypassing the envelope.
+  if (source === "infomaniak") throw new Error("presigned PUT is refused on Infomaniak storage (envelope encryption is mandatory)");
   const url = new URL(`${endpoint}/${bucket}/${encodeKey(key)}`);
   url.searchParams.set("X-Amz-Expires", String(expiresSeconds));
   const signed = await client.sign(url.toString(), { method: "PUT", headers: { "content-type": contentType }, aws: { signQuery: true } });

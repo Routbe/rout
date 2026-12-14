@@ -2002,6 +2002,97 @@
    "vercelAdmin": false
   },
   {
+   "name": "INFOMANIAK_S3_ACCESS_KEY_ID",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_CLIENT_BUCKET",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_DEFAULT_BUCKET",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_ENDPOINT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_INTERNAL_BUCKET",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_REGION",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "INFOMANIAK_S3_SECRET_ACCESS_KEY",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "KCHAT_USERNAME",
    "class": "optional-config",
    "owner": "rout-app",
@@ -2548,7 +2639,8 @@
    "rotation": "recreate-config",
    "inCode": true,
    "codeFiles": [
-    "src/lib/kek/kek-provider.server.ts"
+    "src/lib/kek/kek-provider.server.ts",
+    "src/lib/storage/transit-client.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
@@ -2588,6 +2680,32 @@
    "inCode": true,
    "codeFiles": [
     "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/transit-client.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_TRANSIT_KEY",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/transit-client.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
@@ -4147,6 +4265,32 @@
    "inCode": true,
    "codeFiles": [
     "src/lib/steam-presence.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STORAGE_MIGRATE_CONFIRM",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/storage-migrate.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STORAGE_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/storage/s3.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],
