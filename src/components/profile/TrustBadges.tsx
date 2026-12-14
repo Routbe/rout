@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { PioneerEmblem } from "./PioneerEmblem";
 import { TrustBadgeModal, TrustRow } from "./TrustBadgeModal";
+import { DynStyle } from "@/components/DynStyle";
 
 type Theme = { border: string; text: string; muted: string };
 
@@ -20,14 +21,14 @@ export function MemberSinceBadge({ createdAt, stamp, label, locale, theme }: { c
   if (!createdAt) return null;
   return (
     <>
-      <button
+      <DynStyle style={{ border: `1px solid ${theme.border}`, color: theme.muted }}><button
         type="button"
         onClick={() => setOpen(true)}
         className="mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
-        style={{ border: `1px solid ${theme.border}`, color: theme.muted }}
+
       >
         <CalendarClock className="h-3 w-3" aria-hidden /> {label} {fmt(createdAt, locale)}
-      </button>
+      </button></DynStyle>
       <TrustBadgeModal
         open={open}
         onClose={() => setOpen(false)}
@@ -53,24 +54,24 @@ export function PioneerBadge({ badgeId, grantedAt, fallbackDate, locale, theme, 
   return (
     <>
       {variant === "inline" ? (
-        <button
+        <DynStyle style={{ color: theme.text }}><button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Early Believer & Pioneer Member"
           className="tap-wide inline-flex items-center transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
-          style={{ color: theme.text }}
+
         >
           <PioneerEmblem className="h-[1.125rem] w-[1.125rem]" />
-        </button>
+        </button></DynStyle>
       ) : (
-        <button
+        <DynStyle style={{ border: `1px solid ${theme.border}`, color: theme.text }}><button
           type="button"
           onClick={() => setOpen(true)}
           className="mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest transition-opacity hover:opacity-80"
-          style={{ border: `1px solid ${theme.border}`, color: theme.text }}
+
         >
           <PioneerEmblem className="h-5 w-5" /> Early Believer
-        </button>
+        </button></DynStyle>
       )}
       <TrustBadgeModal
         open={open}

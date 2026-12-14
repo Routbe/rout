@@ -1,23 +1,47 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { expect, it } from "vitest";
 
 /**
- * Ratchet for the style-src-attr residual: inline React style attributes
- * outside auth/secure documents. The count may only go down; auth/secure
- * components must stay at zero (their CSP is style-src-attr 'none').
- * Baseline measured 2026-12-13 after RoutLogo/BrandLoader/SecondFactorStep
- * moved to Tailwind classes and stylesheet masks: 285 sites (was 289).
+ * Zero-residue guard for CSP `style-src-attr 'none'` (app-wide: public,
+ * studio, auth/secure and the admin build; src/lib/security-headers.ts).
+ *
+ * No JSX element that renders a DOM node may carry a style prop: that
+ * becomes a style attribute in SSR HTML, which the policy refuses.
+ * Dynamic styles go through <DynStyle> (nonce'd scoped <style> element
+ * for SSR/no-JS, CSSOM on the client) or plain Tailwind classes.
+ *
+ * The only style props left in the app are internal component APIs whose
+ * leaf is a DynStyle (profile cards receiving styleFor(...) from
+ * ProfileView) — those never reach the DOM as an attribute, and this
+ * test pins the exact allowlist so a new one is a conscious decision.
+ * E-mail templates (src/emails) render to mail HTML, not a browser
+ * document, and keep their inline styles by necessity.
  */
-const BASELINE = 285;
-const AUTH_SURFACE_FILES = [
-  "src/components/RoutLogo.tsx",
-  "src/components/BrandLoader.tsx",
-  "src/components/auth/SecondFactorStep.tsx",
-  "src/components/Altcha.tsx",
-  "src/components/imported-pages/AuthNeon.tsx",
-];
+const INTERNAL_STYLE_PROP_COMPONENTS = new Set([
+  "AudioBlockCard",
+  "BookingBlock",
+  "BookingCard",
+  "ContactFormCard",
+  "CountdownCard",
+  "EventListCard",
+  "FaqCard",
+  "FeedbackCard",
+  "GalleryCard",
+  "MapCard",
+  "MediaEmbedCard",
+  "NewsletterBlock",
+  "PollCard",
+  "ProfileEventList",
+  "ProfileFeedback",
+  "PromoBlock",
+  "ShareMenu",
+  "SocialFeedCard",
+  "SocialGridCard",
+  "VisualWidgetCard",
+]);
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -30,22 +54,47 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
-it("inline style attributes only shrink, and auth surfaces have none", () => {
-  let total = 0;
+function scan(): { styleProps: string[]; styleElements: string[] } {
+  const styleProps: string[] = [];
+  const styleElements: string[] = [];
   for (const file of tsxFiles("src")) {
-    total += readFileSync(file, "utf8").split("style={{").length - 1;
+    if (file.endsWith(".test.tsx")) continue;
+    const inEmails = file.startsWith(join("src", "emails"));
+    const source = readFileSync(file, "utf8");
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visit = (node: ts.Node): void => {
+      if (!inEmails && ts.isJsxAttribute(node) && node.name.getText(sf) === "style") {
+        const tag = node.parent.parent.tagName.getText(sf);
+        if (tag !== "DynStyle" && !INTERNAL_STYLE_PROP_COMPONENTS.has(tag)) {
+          const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+          styleProps.push(`${file}:${line} <${tag} style=…>`);
+        }
+      }
+      if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const opening = ts.isJsxElement(node) ? node.openingElement : node;
+        if (opening.tagName.getText(sf) === "style") {
+          const hasNonce = opening.attributes.properties.some(
+            (a) => ts.isJsxAttribute(a) && a.name.getText(sf) === "nonce",
+          );
+          if (!hasNonce) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+            styleElements.push(`${file}:${line} <style> without nonce`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
   }
-  expect(total).toBeLessThanOrEqual(BASELINE);
-  for (const file of AUTH_SURFACE_FILES) {
-    expect(readFileSync(file, "utf8"), file).not.toContain("style={{");
-  }
+  return { styleProps, styleElements };
+}
+
+const scanned = scan();
+
+it("no style prop reaches a DOM element anywhere in the app", () => {
+  expect(scanned.styleProps).toEqual([]);
 });
 
 it("no inline <style> elements without a CSP nonce", () => {
-  for (const file of tsxFiles("src")) {
-    const source = readFileSync(file, "utf8");
-    for (const match of source.matchAll(/<style(\s[^>]*)?>/g)) {
-      expect(match[1] ?? "", file).toContain("nonce");
-    }
-  }
+  expect(scanned.styleElements).toEqual([]);
 });

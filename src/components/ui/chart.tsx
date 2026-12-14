@@ -2,9 +2,10 @@ import * as React from "react";
 import { trustedStyle } from "@/lib/trusted-types";
 import * as RechartsPrimitive from "recharts";
 
-import { useRouter } from "@tanstack/react-router";
 
 import { cn } from "@/lib/utils";
+import { DynStyle, useCspNonce, useIsClient } from "@/components/DynStyle";
+import { sanitizeCssValue } from "@/lib/dynamic-style";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -66,34 +67,66 @@ ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   // Per-request CSP nonce: style-src-elem carries no 'unsafe-inline'.
-  const nonce = useRouter().options.ssr?.nonce;
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
+  // SSR/hydration render the nonce'd <style> element; on the client the
+  // same rules go into a constructable stylesheet instead, because a
+  // client-rendered <style> element cannot carry the nonce and would be
+  // blocked by style-src-elem (client-side navigation to a chart page).
+  const nonce = useCspNonce();
+  const isClient = useIsClient();
+  const colorConfig = Object.entries(config).filter(
+    ([key, config]) => /^[a-zA-Z0-9_-]+$/.test(key) && (config.theme || config.color),
+  );
+  const css = Object.entries(THEMES)
+    .map(
+      ([theme, prefix]) =>
+        `${prefix} [data-chart=${id}] {${colorConfig
+          .map(([key, itemConfig]) => {
+            const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
+            const value = color ? sanitizeCssValue(color) : null;
+            return value ? `--color-${key}:${value};` : "";
+          })
+          .join("")}}`,
+    )
+    .join("");
 
-  if (!colorConfig.length) {
+  React.useLayoutEffect(() => {
+    if (!isClient || !css || typeof document === "undefined") return;
+    if ("adoptedStyleSheets" in document && typeof CSSStyleSheet !== "undefined") {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      return () => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+      };
+    }
+    // No constructable stylesheets: set the variables for the active
+    // theme through CSSOM and follow theme class changes.
+    const container = document.querySelector<HTMLElement>(`[data-chart="${id}"]`);
+    if (!container) return;
+    const apply = () => {
+      const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+      for (const [key, itemConfig] of colorConfig) {
+        const color = itemConfig.theme?.[theme] || itemConfig.color;
+        const value = color ? sanitizeCssValue(color) : null;
+        if (value) container.style.setProperty(`--color-${key}`, value);
+      }
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+    // colorConfig is rebuilt every render; css is its stable identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isClient, css, id]);
+
+  if (!colorConfig.length || isClient) {
     return null;
   }
 
   return (
     <style
       nonce={nonce}
-      dangerouslySetInnerHTML={{
-        __html: trustedStyle(
-          Object.entries(THEMES)
-            .map(
-              ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
-  })
-  .join("\n")}
-}
-`,
-            )
-            .join("\n"),
-        ),
-      }}
+      dangerouslySetInnerHTML={{ __html: trustedStyle(css) }}
     />
   );
 };
@@ -196,7 +229,10 @@ const ChartTooltipContent = React.forwardRef<
                         <itemConfig.icon />
                       ) : (
                         !hideIndicator && (
-                          <div
+                          <DynStyle style={{
+                                "--color-bg": indicatorColor,
+                                "--color-border": indicatorColor,
+                              } as React.CSSProperties}><div
                             className={cn(
                               "shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)",
                               {
@@ -207,13 +243,8 @@ const ChartTooltipContent = React.forwardRef<
                                 "my-0.5": nestLabel && indicator === "dashed",
                               },
                             )}
-                            style={
-                              {
-                                "--color-bg": indicatorColor,
-                                "--color-border": indicatorColor,
-                              } as React.CSSProperties
-                            }
-                          />
+
+                          /></DynStyle>
                         )
                       )}
                       <div
@@ -287,12 +318,12 @@ const ChartLegendContent = React.forwardRef<
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
               ) : (
-                <div
-                  className="h-2 w-2 shrink-0 rounded-[2px]"
-                  style={{
+                <DynStyle style={{
                     backgroundColor: item.color,
-                  }}
-                />
+                  }}><div
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+
+                /></DynStyle>
               )}
               {itemConfig?.label}
             </div>

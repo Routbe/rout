@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Single universal floating scroll-to-top button, rendered once in AppLayout. */
 export function BackToTop() {
@@ -36,12 +37,12 @@ export function BackToTop() {
   if (!visible || nearFooter) return null;
 
   return (
-    <button
+    <DynStyle style={barOffset ? { bottom: barOffset + 12 } : undefined}><button
       type="button"
       aria-label="Scroll to top"
       data-testid="back-to-top"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      style={barOffset ? { bottom: barOffset + 12 } : undefined}
+
       className={cn(
         "fixed bottom-6 right-6 z-50",
         "flex h-11 w-11 items-center justify-center rounded-full",
@@ -50,6 +51,6 @@ export function BackToTop() {
       )}
     >
       <ArrowUp className="h-4 w-4" aria-hidden />
-    </button>
+    </button></DynStyle>
   );
 }

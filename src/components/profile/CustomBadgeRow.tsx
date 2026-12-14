@@ -6,6 +6,7 @@ import { getPublicCustomBadges } from "@/lib/custom-badges.functions";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BadgeEmblem } from "./BadgeEmblem";
+import { DynStyle } from "@/components/DynStyle";
 
 type Item = Awaited<ReturnType<typeof getPublicCustomBadges>>[number];
 
@@ -53,17 +54,17 @@ export function ProfilePassport({ handle, theme, compact = false }: { handle: st
         <ul className={compact ? "flex flex-wrap items-center gap-1" : "grid grid-cols-3 gap-3 sm:grid-cols-4"}>
           {displayed.map((b, i) => (
             <li key={b.slug}>
-              <Button variant="ghost"
+              <DynStyle style={{ borderColor: b.accentColor ?? undefined, rotate: `${((i * 37) % 13) - 6}deg` }}><Button variant="ghost"
                 type="button"
                 onClick={() => setOpen(b)}
                 aria-label={t("profile.viewStamp", { name: b.name })}
-                style={{ borderColor: b.accentColor ?? undefined, rotate: `${((i * 37) % 13) - 6}deg` }}
+
                 className={compact ? "size-7 shrink-0 rounded-full p-0 [&_svg]:size-5" : "flex aspect-square h-auto w-full whitespace-normal flex-col items-center justify-center gap-1 rounded-full border-2 border-dashed border-primary/60 p-2 motion-safe:transition-transform motion-safe:hover:scale-105 [&_svg]:size-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}
               >
                 <BadgeEmblem badge={b} size={compact ? 20 : 40} />
                 {!compact && <span className={`line-clamp-2 max-w-full break-words text-[10px] font-medium leading-tight ${theme.text}`}>{b.name}</span>}
                 {!compact && b.grantedAt && <span className={`text-[9px] ${theme.muted}`}>{new Date(b.grantedAt).toLocaleDateString("nl-BE", { month: "short", year: "numeric" })}</span>}
-              </Button>
+              </Button></DynStyle>
             </li>
           ))}
         </ul>
@@ -72,14 +73,14 @@ export function ProfilePassport({ handle, theme, compact = false }: { handle: st
         <DialogContent className="max-w-sm text-center">
           {open && (
             <>
-              <div
+              <DynStyle style={{ background: `radial-gradient(circle, ${open.accentColor ?? "var(--primary)"}33 0%, transparent 70%)` }}><div
                 className="mx-auto -mt-2 grid h-32 w-32 place-items-center rounded-full"
-                style={{ background: `radial-gradient(circle, ${open.accentColor ?? "var(--primary)"}33 0%, transparent 70%)` }}
+
               >
                 <div className="motion-safe:animate-in motion-safe:zoom-in-50 duration-300">
                   <BadgeEmblem badge={open} size={104} />
                 </div>
-              </div>
+              </div></DynStyle>
               <DialogHeader className="items-center space-y-1 sm:text-center">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t(KIND_LABEL[open.kind])}</p>
                 <DialogTitle className="font-display text-2xl">{open.name}</DialogTitle>

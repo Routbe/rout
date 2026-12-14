@@ -64,6 +64,7 @@ import { ChevronsUpDown } from "lucide-react";
 import { countryName, flagEmoji, sortedCountries } from "@/lib/countries";
 import { currencyForCountry } from "@/lib/bunq-currency";
 import { saveBillingCountry, getBillingCountry } from "@/lib/billing-country.functions";
+import { DynStyle } from "@/components/DynStyle";
 
 type PaymentMethod = "stripe" | "sepa" | "bunq";
 
@@ -1127,14 +1128,14 @@ export function VerificationPanel() {
               </Label>
               <Popover open={countryOpen} onOpenChange={setCountryOpen}>
                 <PopoverTrigger asChild>
-                  <button
+                  <DynStyle style={countryOpen ? { borderColor: ACCENT, color: ACCENT } : undefined}><button
                     id="billing-country"
                     type="button"
                     role="combobox"
                     aria-expanded={countryOpen}
                     aria-controls="billing-country-options"
                     className="input-field flex h-9 w-full items-center justify-between gap-2 rounded-xl bg-background px-2 text-xs"
-                    style={countryOpen ? { borderColor: ACCENT, color: ACCENT } : undefined}
+
                   >
                     <span className="flex items-center gap-2 truncate">
                       <span aria-hidden>{flagEmoji(country)}</span>
@@ -1142,7 +1143,7 @@ export function VerificationPanel() {
                       <span className="font-mono text-[10px] text-muted-foreground">{country}</span>
                     </span>
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-                  </button>
+                  </button></DynStyle>
                 </PopoverTrigger>
                 <PopoverContent className="w-[min(20rem,90vw)] p-0" align="start">
                   <Command>
@@ -1165,11 +1166,11 @@ export function VerificationPanel() {
                                 {c.code}
                               </span>
                               {selected && (
-                                <Check
+                                <DynStyle style={{ color: ACCENT }}><Check
                                   className="h-3.5 w-3.5"
-                                  style={{ color: ACCENT }}
+
                                   aria-hidden
-                                />
+                                /></DynStyle>
                               )}
                             </CommandItem>
                           );

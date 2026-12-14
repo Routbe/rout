@@ -4,6 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import { X, Check, FileText, Image, Music } from "lucide-react";
 import { uploadFile, UploadableFileType } from "@/lib/fileUpload";
 import { useToast } from "@/hooks/use-toast";
+import { DynStyle } from "@/components/DynStyle";
 
 interface FileUploadInputProps {
   type: UploadableFileType;
@@ -233,17 +234,7 @@ export function FileUploadInput({ type, value, onValueChange }: FileUploadInputP
       ) : isUploading ? (
         <FileItem showProgress />
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          aria-label={config.label}
-          className={`relative flex flex-col items-center justify-center gap-2 p-6 h-[120px] rounded-xl transition-all cursor-pointer ${
-            isDragOver
-              ? "border border-transparent bg-[#EEF2FF]"
-              : "border-2 border-dashed border-border hover:border-primary/50"
-          }`}
-          style={
-            isDragOver
+        <DynStyle style={isDragOver
               ? {
                   background: "#EEF2FF",
                   border: "1px solid transparent",
@@ -254,8 +245,16 @@ export function FileUploadInput({ type, value, onValueChange }: FileUploadInputP
                   boxShadow:
                     "0 134px 38px 0 rgba(0, 0, 0, 0.00), 0 86px 34px 0 rgba(0, 0, 0, 0.00), 0 48px 29px 0 rgba(0, 0, 0, 0.01), 0 21px 21px 0 rgba(0, 0, 0, 0.02), 0 5px 12px 0 rgba(0, 0, 0, 0.02)",
                 }
-              : undefined
-          }
+              : undefined}><Button
+          type="button"
+          variant="outline"
+          aria-label={config.label}
+          className={`relative flex flex-col items-center justify-center gap-2 p-6 h-[120px] rounded-xl transition-all cursor-pointer ${
+            isDragOver
+              ? "border border-transparent bg-[#EEF2FF]"
+              : "border-2 border-dashed border-border hover:border-primary/50"
+          }`}
+
           onClick={() => inputRef.current?.click()}
           onDragOver={handleDragOver}
           onDragEnter={handleDragOver}
@@ -277,7 +276,7 @@ export function FileUploadInput({ type, value, onValueChange }: FileUploadInputP
             </p>
             {!isDragOver && <p className="text-xs text-muted-foreground">{config.description}</p>}
           </div>
-        </Button>
+        </Button></DynStyle>
       )}
 
       <input ref={inputRef} type="file" aria-label={config.label} accept={config.accept} onChange={handleFileChange} className="hidden" disabled={isUploading} />

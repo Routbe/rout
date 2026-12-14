@@ -7,6 +7,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import type { FaqConfig } from "@/lib/interactions";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publieke FAQ: inklapbare vraag/antwoord-lijst. */
 export function FaqCard({ config, style }: { config: FaqConfig; style?: CSSProperties }) {
@@ -14,9 +15,9 @@ export function FaqCard({ config, style }: { config: FaqConfig; style?: CSSPrope
   if (!items.length) return null;
 
   return (
-    <div
+    <DynStyle style={style}><div
       className="w-full overflow-hidden rounded-2xl border border-zinc-200/80 p-4 text-left shadow-sm"
-      style={style}
+
     >
       {config.title && <p className="text-sm font-semibold">{config.title}</p>}
       <Accordion type="single" collapsible className="mt-1">
@@ -29,6 +30,6 @@ export function FaqCard({ config, style }: { config: FaqConfig; style?: CSSPrope
           </AccordionItem>
         ))}
       </Accordion>
-    </div>
+    </div></DynStyle>
   );
 }

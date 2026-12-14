@@ -11,6 +11,7 @@ import { getReferralStats } from "@/lib/referral.functions";
 import { INVITE_TIERS, nextMilestone, type ReferralReward } from "@/lib/referral-rewards";
 import { useI18n } from "@/lib/i18n";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Referral hub — de persoonlijke uitnodigingslink (`rout.be/r/<handle> of /r/u/<alias>`), het
@@ -141,10 +142,10 @@ export function ReferralPanel() {
           </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div
+          <DynStyle style={{ width: `${progress}%` }}><div
             className="h-full rounded-full bg-foreground/70 transition-all"
-            style={{ width: `${progress}%` }}
-          />
+
+          /></DynStyle>
         </div>
         {reward?.label ? (
           <p className="inline-flex items-center gap-1.5 text-sm text-emerald-600">

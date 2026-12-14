@@ -18,6 +18,7 @@ import type { QaSpace } from "./useQaPublic";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties as Style } from "react";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Profile-theme colors when embedded on a hub; tokens otherwise. */
 export type QaTheme = { card: string; border: string; text: string; muted: string };
@@ -171,9 +172,9 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
 
   if (locked) {
     return (
-      <div role="status" className={cn("rounded-3xl p-5 text-sm", !theme && "border border-border bg-card text-muted-foreground")} style={card}>
-        <p style={muted}>{access.data?.level === "disabled" ? t("pages.qa.ask.closed") : t(access.data?.level === "members_only" ? "pages.qa.ask.membersOnly" : "pages.qa.ask.restricted")}</p>
-      </div>
+      <DynStyle style={card}><div role="status" className={cn("rounded-3xl p-5 text-sm", !theme && "border border-border bg-card text-muted-foreground")} >
+        <DynStyle style={muted}><p >{access.data?.level === "disabled" ? t("pages.qa.ask.closed") : t(access.data?.level === "members_only" ? "pages.qa.ask.membersOnly" : "pages.qa.ask.restricted")}</p></DynStyle>
+      </div></DynStyle>
     );
   }
 
@@ -181,7 +182,7 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
   const busy = phase === "sending" || rewriting;
   return (
     <form onSubmit={submit} className="w-full" aria-label={headline} aria-busy={busy}>
-      <div className={cn("overflow-hidden shadow-xl", big ? "rounded-[28px]" : "rounded-2xl", !theme && "bg-story-card text-story-ink")} style={{ ...card, ...designStyle }}>
+      <DynStyle style={{ ...card, ...designStyle }}><div className={cn("overflow-hidden shadow-xl", big ? "rounded-[28px]" : "rounded-2xl", !theme && "bg-story-card text-story-ink")} >
         <div className={cn("bg-gradient-to-br from-story-ring to-story-ring-2 text-story-card", big ? "px-6 pb-5 pt-6" : "px-4 pb-3 pt-4")}>
           <p className={cn("font-display leading-tight", big ? "text-3xl" : "text-xl")}>{headline}</p>
         </div>
@@ -230,35 +231,35 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
             </Tooltip>
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 text-xs opacity-70">
-            <button type="button" onClick={rollDice} disabled={busy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 font-medium transition-transform active:scale-95" style={line} aria-label={t("pages.qa.ask.dice")}>
+            <DynStyle style={line}><button type="button" onClick={rollDice} disabled={busy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 font-medium transition-transform active:scale-95"  aria-label={t("pages.qa.ask.dice")}>
               <Dices className="h-4 w-4" aria-hidden /> {big && t("pages.qa.ask.dice")}
-            </button>
+            </button></DynStyle>
             <span aria-live="polite">{body.length}/{QUESTION_MAX}</span>
           </div>
         </div>
-      </div>
+      </div></DynStyle>
 
       <div id={wandHintId} role="status" aria-live="polite" className="contents">
         {rewriting ? (
-          <p className={cn("mt-3 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm", !theme && "border border-border bg-card/60")} style={line}>
+          <DynStyle style={line}><p className={cn("mt-3 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm", !theme && "border border-border bg-card/60")} >
             <Sparkles className="h-4 w-4 shrink-0 animate-pulse opacity-70" aria-hidden /> {t("pages.qa.ask.wandWorking")}
-          </p>
+          </p></DynStyle>
         ) : rewrite ? (
-          <div className={cn("mt-3 flex items-start gap-3 rounded-2xl px-4 py-3", !theme && "border border-border bg-card/60")} style={line}>
+          <DynStyle style={line}><div className={cn("mt-3 flex items-start gap-3 rounded-2xl px-4 py-3", !theme && "border border-border bg-card/60")} >
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 opacity-70" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
               {rewrite.via === "sovereign" ? t("pages.qa.ask.wandDone") : t("pages.qa.ask.wandBasic")}
             </p>
             {original !== null && (
-              <button type="button" onClick={undo} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium underline-offset-4 hover:underline" style={line}>
+              <DynStyle style={line}><button type="button" onClick={undo} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium underline-offset-4 hover:underline" >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden /> {t("pages.qa.ask.wandUndo")}
-              </button>
+              </button></DynStyle>
             )}
-          </div>
+          </div></DynStyle>
         ) : (
-          <p className={cn("mt-2 px-1 text-xs", !theme && "text-muted-foreground")} style={muted}>
+          <DynStyle style={muted}><p className={cn("mt-2 px-1 text-xs", !theme && "text-muted-foreground")} >
             <Sparkles className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden />{t("pages.qa.ask.wandHint")}
-          </p>
+          </p></DynStyle>
         )}
       </div>
 
@@ -271,7 +272,7 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
       {crisis && <QaCrisisHelp audience="sender" className="mt-3" />}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
 
-      <Button
+      <DynStyle style={designStyle}><Button
         type="submit"
         disabled={preview || busy || (!body.trim() && phase !== "sent")}
         className={cn(
@@ -280,7 +281,7 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
           phase === "sent" ? "bg-story-ring text-story-card" : "bg-foreground text-background",
         )}
         aria-live="polite"
-        style={designStyle}
+
       >
         {phase === "sent" ? (
           <><Check className="qa-sent-pop h-5 w-5" aria-hidden /> {t("pages.qa.ask.sent")}</>
@@ -289,19 +290,19 @@ export function QaAskForm({ handle, space, headline, theme, size = "page", desig
         ) : (
           t("pages.qa.ask.send")
         )}
-      </Button>
-      <p className={cn("mt-2 flex items-center justify-center gap-1.5 text-center text-xs", !theme && "text-muted-foreground")} style={muted}>
+      </Button></DynStyle>
+      <DynStyle style={muted}><p className={cn("mt-2 flex items-center justify-center gap-1.5 text-center text-xs", !theme && "text-muted-foreground")} >
         <Lock className="h-3 w-3" aria-hidden /> {t("pages.qa.ask.anonymous")}
-      </p>
-      <p className={cn("mt-1 text-center text-[11px] leading-snug", !theme && "text-muted-foreground")} style={muted}>
+      </p></DynStyle>
+      <DynStyle style={muted}><p className={cn("mt-1 text-center text-[11px] leading-snug", !theme && "text-muted-foreground")} >
         {t("pages.qa.ask.disclaimer")}
-      </p>
+      </p></DynStyle>
       {!preview && <Altcha className="justify-center" />}
-      {!preview && <nav aria-label={t("pages.qa.help.label")} className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs" style={muted}>
+      {!preview && <DynStyle style={muted}><nav aria-label={t("pages.qa.help.label")} className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs" >
         <Link to="/info/anonymous-questions" className="underline underline-offset-4">{t("pages.qa.help.questions")}</Link>
         <Link to="/safety/anonymous-questions" className="underline underline-offset-4">{t("pages.qa.help.privacy")}</Link>
         <Link to="/info/ghost-mode" className="underline underline-offset-4">{t("pages.qa.help.ai")}</Link>
-      </nav>}
+      </nav></DynStyle>}
     </form>
   );
 }
