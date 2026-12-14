@@ -1,0 +1,91 @@
+#cloud-config
+# Debian 12 bootstrap, rendered per node by OpenTofu. Deliberately
+# small: the signed bundle (compose, nftables, units) is delivered
+# afterwards over WireGuard. Cloud-init only makes the host
+# identified, hardened at the sysctl/sshd layer and secret-ready.
+# Edge nodes have internet via edge-net; data/witness/admin do not
+# (app-net has no router) and install packages via the edge apt cache.
+hostname: ${node_name}
+manage_etc_hosts: false
+%{ if role == "edge" }
+package_update: true
+packages: [unattended-upgrades, wireguard, nftables, age, chrony, curl, jq, openssl, cryptsetup-bin]
+%{ else }
+package_update: false
+packages: []
+%{ endif }
+write_files:
+  - path: /etc/rout/node.env
+    permissions: "0644"
+    content: |
+      ROLE=${role}
+      NODE_NAME=${node_name}
+      NODE_APP_IP=${node_app_ip}
+      NODE_DATA_IP=${node_data_ip}
+      ENVIRONMENT=${environment}
+      WIREGUARD_ADMIN_CIDR=${wireguard_admin_cidr}
+      WIREGUARD_ADDRESS=${wireguard_address}
+      WIREGUARD_PEER_PUBKEY=${wireguard_peer_pubkey}
+  - path: /etc/rout/hosts.rout
+    permissions: "0644"
+    content: |
+      ${indent(6, node_hosts)}
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},
+       "userns-remap":"default","live-restore":true,"icc":false,
+       "no-new-privileges":true}
+  - path: /etc/sysctl.d/99-rout-hardening.conf
+    content: |
+      net.ipv4.tcp_syncookies=1
+      net.ipv4.conf.all.rp_filter=1
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv4.conf.all.send_redirects=0
+      net.ipv4.conf.all.accept_source_route=0
+      net.ipv6.conf.all.accept_redirects=0
+      net.ipv6.conf.all.accept_source_route=0
+      net.ipv6.conf.all.autoconf=0
+      kernel.kptr_restrict=2
+      kernel.dmesg_restrict=1
+      kernel.unprivileged_bpf_disabled=1
+      kernel.yama.ptrace_scope=2
+      fs.protected_hardlinks=1
+      fs.protected_symlinks=1
+      fs.suid_dumpable=0
+      vm.swappiness=0
+  - path: /etc/security/limits.d/rout.conf
+    content: |
+      * soft nofile 65535
+      * hard nofile 65535
+  - path: /etc/systemd/system/run-rout\x2dsecrets.mount
+    content: |
+      [Unit]
+      Description=ROUT RAM-only secrets tmpfs
+      Before=docker.service
+      [Mount]
+      What=tmpfs
+      Where=/run/rout-secrets
+      Type=tmpfs
+      Options=size=16m,mode=0700,nosuid,nodev,noexec
+      [Install]
+      WantedBy=multi-user.target
+%{ if role != "edge" }
+  - path: /etc/apt/apt.conf.d/99rout-proxy
+    content: |
+      Acquire::http::Proxy "http://10.10.2.11:3142";
+      Acquire::https::Proxy "http://10.10.2.11:3142";
+%{ endif }
+runcmd:
+  - hostnamectl set-hostname ${node_name}
+  - grep -q rout-edge-1 /etc/hosts || cat /etc/rout/hosts.rout >> /etc/hosts
+  - mkdir -p /opt/rout /srv/rout/etcd /srv/rout/postgres /srv/rout/admin
+  - systemctl daemon-reload
+  - systemctl enable --now 'run-rout\x2dsecrets.mount'
+  - sysctl --system
+  # SSH key-only, no root login. ListenAddress is set per role by the
+  # bundle bootstrap (wg0 on edge, app-net IP elsewhere); public 22 is
+  # closed in the security group and in nftables regardless.
+  - sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+  - sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+  - sed -i 's/^#\?X11Forwarding.*/X11Forwarding no/' /etc/ssh/sshd_config
+  - systemctl restart ssh || systemctl restart sshd || true
