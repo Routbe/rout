@@ -8,6 +8,7 @@ import { getPublicPresence } from "@/lib/ephemeral.functions";
 import { activePresence, presenceKey, type PresenceStory, type StatusInput } from "@/lib/presence";
 import { useAuth } from "@/hooks/useAuth";
 import { pendingStatuses } from "@/lib/presence-local";
+import { DynStyle } from "@/components/DynStyle";
 
 const QaStoryViewer = lazy(() => import("./QaStoryViewer").then((m) => ({ default: m.QaStoryViewer })));
 
@@ -83,17 +84,17 @@ export function QaStoryRing({ handle, space, displayName, avatarUrl, children, e
 
   return (
     <>
-      <Button variant="ghost"
+      <DynStyle style={shapeStyle}><Button variant="ghost"
         type="button"
         onClick={() => setOpen(true)}
         className={`qa-story-ring relative inline-flex h-auto ${shapeClassName} p-[3px] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
-        style={shapeStyle}
+
         data-seen={unseen ? "false" : "true"}
         aria-label={t("pages.qa.story.open", { name })}
         aria-haspopup="dialog"
       >
-        <span className={`inline-flex ${shapeClassName} bg-background p-[3px]`} style={shapeStyle}>{children}</span>
-      </Button>
+        <DynStyle style={shapeStyle}><span className={`inline-flex ${shapeClassName} bg-background p-[3px]`} >{children}</span></DynStyle>
+      </Button></DynStyle>
       {open && (
         <Suspense fallback={null}>
           <QaStoryViewer stories={stories} handle={handle} space={space} displayName={displayName} avatarUrl={avatarUrl} onClose={close} />

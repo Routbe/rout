@@ -17,6 +17,7 @@ import {
   type AvatarFrameOverlay,
   type FrameTheme,
 } from "@/lib/avatar-frames";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Kleine decoratieve SVG-overlay bovenop de rand. */
 function FrameOverlay({ overlay }: { overlay: AvatarFrameOverlay }) {
@@ -187,50 +188,50 @@ export function AvatarFrameWrapper({
   const style = light ? avatarFrameFallbackStyle(frame, theme) : avatarFrameStyle(frame, theme);
   const status = presenceDef(presence);
   return (
-    <div
-      style={style}
+    <DynStyle style={style}><div
+
       className={`relative inline-flex shrink-0 ${light ? "" : (def.animation ?? "")} ${className}`}
     >
       {children}
       {!light && <FrameOverlay overlay={def.overlay ?? null} />}
       {!light && <AvatarDecorationLayer decoration={decoration} />}
       {indicator === "emoji" && emoji ? (
-        <span
+        <DynStyle style={{ background: theme.card, boxShadow: `0 0 0 3px ${theme.bg}` }}><span
           title={status.label}
           aria-label={status.label === "Verborgen" ? t("profile.statusLabel") : status.label}
           className="absolute bottom-0 right-0 flex h-[32%] w-[32%] min-h-5 min-w-5 items-center justify-center rounded-full leading-none [container-type:size]"
-          style={{ background: theme.card, boxShadow: `0 0 0 3px ${theme.bg}` }}
+
         >
           <span className="text-[62cqh]" aria-hidden>{emoji}</span>
-        </span>
+        </span></DynStyle>
       ) : presence !== "none" && (
-        <span
+        <DynStyle style={{ background: status.color, boxShadow: `0 0 0 3px ${theme.bg}`, color: "rgba(255,255,255,0.78)" }}><span
           title={status.label}
           aria-label={status.label}
           className="absolute bottom-0 right-0 flex h-[26%] w-[26%] min-h-3 min-w-3 items-center justify-center rounded-full"
-          style={{ background: status.color, boxShadow: `0 0 0 3px ${theme.bg}`, color: "rgba(255,255,255,0.78)" }}
+
         >
           {indicator === "color_with_icon" ? (
             <PresenceIcon status={presence} />
           ) : (
             <>
               {presence === "dnd" && (
-                <span
+                <DynStyle style={{ background: theme.bg }}><span
                   className="absolute left-1/2 top-1/2 h-[2px] w-[55%] -translate-x-1/2 -translate-y-1/2 rounded-full"
-                  style={{ background: theme.bg }}
-                />
+
+                /></DynStyle>
               )}
               {presence === "idle" && (
-                <span
+                <DynStyle style={{ background: theme.bg }}><span
                   className="absolute left-[18%] top-[8%] h-[70%] w-[70%] rounded-full"
-                  style={{ background: theme.bg }}
-                />
+
+                /></DynStyle>
               )}
             </>
           )}
-        </span>
+        </span></DynStyle>
       )}
-    </div>
+    </div></DynStyle>
   );
 }
 

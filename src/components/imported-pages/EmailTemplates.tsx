@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { BUNNY_URL, SITE_ORIGIN } from "@/lib/site";
+import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
 import { i18n as trI18n } from "@/lib/i18n";
 
 /**
@@ -291,11 +292,7 @@ export default function EmailTemplatesPage() {
 
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-white p-2">
-            <iframe
-              title="Mail preview"
-              srcDoc={html}
-              className="h-[640px] w-full rounded-xl border-0"
-            />
+            <HtmlPreviewFrame title="Mail preview" html={html} className="h-[640px] w-full rounded-xl border-0" />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

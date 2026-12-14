@@ -57,6 +57,7 @@ import { getCommandCenterPrefs, saveCommandCenterPrefs } from "@/lib/dashboard-w
 import { i18n as trI18n } from "@/lib/i18n";
 import { ShareWidget, CardWidget } from "./ShareCardWidgets";
 import { useMyHandle } from "@/hooks/useMyHandle";
+import { DynStyle } from "@/components/DynStyle";
 
 const KIND_ICON: Record<ChronosKind, typeof Inbox> = {
   notification: Inbox,
@@ -427,7 +428,7 @@ function LivePresenceWidget({ userId }: { userId: string }) {
           <div className="space-y-2">
             <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Indicator</p>
             <SpatialChoice label="Indicator" value={d.presence} disabled={busy} onChange={(presence) => void apply({ presence })}
-              options={PRESENCE_DEFS.map((p) => ({ value: p.id, label: <><span aria-hidden className="h-2 w-2 shrink-0 rounded-full border border-border" style={{ background: p.color }} />{p.label}</> }))}
+              options={PRESENCE_DEFS.map((p) => ({ value: p.id, label: <><DynStyle style={{ background: p.color }}><span aria-hidden className="h-2 w-2 shrink-0 rounded-full border border-border"  /></DynStyle>{p.label}</> }))}
               className="flex-wrap [&>button]:basis-auto" />
           </div>
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void apply({ statusLine: value }); }}>
@@ -568,11 +569,11 @@ function Slot({ id, editing, hidden, onToggle, order, tile, onMoveTo, onResize, 
 
   const label = WIDGET_LABEL[id];
   return (
-    <div
+    <DynStyle style={{ order }}><div
       ref={ref}
       data-tour={`cc-${id}`}
       data-cc-slot={id}
-      style={{ order }}
+
       className={cn(
         "relative min-w-0 flex flex-col transition-[box-shadow,transform,opacity] duration-150",
         editing && "rounded-xl ring-1 ring-border",
@@ -623,7 +624,7 @@ function Slot({ id, editing, hidden, onToggle, order, tile, onMoveTo, onResize, 
           <span aria-label={`${label} vergroten`} onPointerDown={startResize("xy")} className="absolute -bottom-1 -right-1 z-10 size-5 cursor-nwse-resize touch-none rounded-br-xl border-b-2 border-r-2 border-primary" />
         </>
       ) : null}
-    </div>
+    </div></DynStyle>
   );
 }
 

@@ -15,6 +15,7 @@ import {
 } from "@/lib/profile-display";
 import type { BadgeAttestation } from "@/lib/identity/badge-attestation";
 import type { BadgeSignatureState } from "@/lib/identity/badge-verify";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Eén badge, drie betekenissen — vrij te kiezen (of weg te laten):
@@ -176,13 +177,11 @@ export function ProfileBadge({
           </BadgeBackdrop>
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      <DynStyle style={cardBg ? { background: cardBg, borderColor: cardBorder, color: textColor } : undefined}><PopoverContent
         align="center"
         aria-label={title}
         className="w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-4 text-left duration-200 ease-out data-[state=closed]:duration-150 motion-reduce:animate-none"
-        style={
-          cardBg ? { background: cardBg, borderColor: cardBorder, color: textColor } : undefined
-        }
+
       >
         <div className="flex items-start gap-2">
           {type === "verified" ? (
@@ -199,38 +198,38 @@ export function ProfileBadge({
           <div className="space-y-1">
             <p className="text-sm font-semibold leading-tight">{title}</p>
             {(shownName || shownCountry) && (
-              <p
+              <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p
                 className="text-xs font-medium"
-                style={mutedColor ? { color: mutedColor } : undefined}
+
               >
                 {[shownName, shownCountry].filter(Boolean).join(" · ")}
-              </p>
+              </p></DynStyle>
             )}
             {methodLine && (
-              <p className="text-xs font-medium" style={mutedColor ? { color: mutedColor } : undefined}>
+              <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p className="text-xs font-medium" >
                 {methodLine}
-              </p>
+              </p></DynStyle>
             )}
             {type === "verified" && on && (
-              <p className="text-xs" style={mutedColor ? { color: mutedColor } : undefined}>
+              <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p className="text-xs" >
                 {t("profile.verified_on")} {on}
-              </p>
+              </p></DynStyle>
             )}
-            <p
+            <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p
               className="text-xs leading-relaxed"
-              style={mutedColor ? { color: mutedColor } : undefined}
+
             >
               {body}
-            </p>
+            </p></DynStyle>
             {privacyLine && (
-              <p className="text-xs leading-relaxed" style={mutedColor ? { color: mutedColor } : undefined}>
+              <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p className="text-xs leading-relaxed" >
                 {privacyLine}
-              </p>
+              </p></DynStyle>
             )}
             {signed && sig && (
-              <p
+              <DynStyle style={cardBorder ? { borderColor: cardBorder } : undefined}><p
                 className="mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                style={cardBorder ? { borderColor: cardBorder } : undefined}
+
                 role="status"
                 aria-live="polite"
                 data-signature={sig}
@@ -242,7 +241,7 @@ export function ProfileBadge({
                 ) : (
                   <ShieldAlert className={`h-3.5 w-3.5 ${sig === "invalid" ? "text-destructive" : ""}`} aria-hidden />
                 )}
-                <span style={sig === "valid" || sig === "valid_pq" ? undefined : muted}>
+                <DynStyle style={sig === "valid" || sig === "valid_pq" ? undefined : muted}><span >
                   {sig === "checking"
                     ? t("badges.signatureChecking")
                     : sig === "valid_pq"
@@ -252,12 +251,12 @@ export function ProfileBadge({
                       : sig === "invalid"
                         ? t("badges.signatureInvalid")
                         : t("badges.signatureUnavailable")}
-                </span>
-              </p>
+                </span></DynStyle>
+              </p></DynStyle>
             )}
           </div>
         </div>
-      </PopoverContent>
+      </PopoverContent></DynStyle>
     </Popover>
   );
 }

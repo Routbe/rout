@@ -30,6 +30,7 @@ import {
   getTourDraftByToken,
 } from "@/lib/tour-draft.functions";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Concept-token uit de rondleiding (`/onboarding?draft=…`). */
 function readDraftToken(): string {
@@ -304,10 +305,10 @@ export default function Onboarding() {
             {/* Voortgangsbalk */}
             <div className="space-y-3">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
+                <DynStyle style={{ width: `${(step / STEPS.length) * 100}%` }}><div
                   className="h-full rounded-full bg-foreground transition-all duration-300"
-                  style={{ width: `${(step / STEPS.length) * 100}%` }}
-                />
+
+                /></DynStyle>
               </div>
               <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 {STEPS.map((s) => (
@@ -516,10 +517,10 @@ export default function Onboarding() {
                           theme === t.id ? "border-foreground" : "border-border hover:bg-muted/40",
                         )}
                       >
-                        <span
+                        <DynStyle style={{ background: t.bg, borderColor: t.border }}><span
                           className="mb-2 block h-10 w-full rounded-lg border"
-                          style={{ background: t.bg, borderColor: t.border }}
-                        />
+
+                        /></DynStyle>
                         <span className="text-xs font-medium">{t.label}</span>
                       </button>
                     ))}
@@ -605,14 +606,14 @@ export default function Onboarding() {
             <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Live voorbeeld
             </p>
-            <div
+            <DynStyle style={{ background: themeOf(theme)?.bg }}><div
               className="overflow-hidden rounded-[2rem] border border-border shadow-lg"
-              style={{ background: themeOf(theme)?.bg }}
+
             >
               <div className="max-h-[70vh] overflow-y-auto">
                 <ProfileView profile={preview} free={tier === "free"} />
               </div>
-            </div>
+            </div></DynStyle>
           </aside>
         </div>
       )}

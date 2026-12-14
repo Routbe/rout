@@ -25,7 +25,6 @@ export function SelectionIndicator({
         "pointer-events-none absolute -right-1.5 -top-1.5 z-10 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-foreground text-background shadow-sm ring-2 ring-background",
         className,
       )}
-      style={{ height: "1.125rem", width: "1.125rem" }}
     >
       <Check className="h-2.5 w-2.5" strokeWidth={3} />
     </span>

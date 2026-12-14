@@ -38,6 +38,7 @@ import {
   readHeap,
 } from "@/lib/export-telemetry";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Only plain hex / rgb(a) colors may reach the frame SVG markup (blocks injected presets). */
 function safeSvgColor(value: unknown, fallback: string): string {
@@ -137,7 +138,7 @@ function InstantQR({
         <svg
           viewBox={`0 0 ${count} ${count}`}
           shapeRendering="crispEdges"
-          style={{ width: "100%", height: "100%", display: "block" }}
+          className="block h-full w-full"
           role="img"
           aria-label={label}
         >
@@ -1174,34 +1175,34 @@ export function QRPreview({
     <div ref={containerRef} data-qr-container className="flex flex-col items-center gap-6 w-full">
       {/* QR Code Display — always rendered on a real white sheet (even in dark
           mode) so the preview stays scannable and print-accurate. */}
-      <div
+      <DynStyle style={{
+          backgroundColor: bgColor && bgColor !== "transparent" ? bgColor : "#FFFFFF",
+          background: bgGradient || (bgColor && bgColor !== "transparent" ? bgColor : "#FFFFFF"),
+        }}><div
         data-interface-artwork
         className={cn(
           "w-full max-w-[320px] overflow-hidden p-3 sm:p-4 transition-colors duration-150",
           frameStyleClasses[frameStyle],
         )}
-        style={{
-          backgroundColor: bgColor && bgColor !== "transparent" ? bgColor : "#FFFFFF",
-          background: bgGradient || (bgColor && bgColor !== "transparent" ? bgColor : "#FFFFFF"),
-        }}
+
       >
         {frameSvg ? (
-          <div
+          <DynStyle style={{ aspectRatio: `${FRAME_VIEWBOX.w} / ${FRAME_VIEWBOX.h}` }}><div
             className="relative w-full"
-            style={{ aspectRatio: `${FRAME_VIEWBOX.w} / ${FRAME_VIEWBOX.h}` }}
+
           >
             <div
               className="absolute inset-0 pointer-events-none"
               dangerouslySetInnerHTML={{ __html: trustedSvg(frameSvg) }}
             />
-            <div
-              className="absolute"
-              style={{
+            <DynStyle style={{
                 left: `${(FRAME_QR_SLOT.x / FRAME_VIEWBOX.w) * 100}%`,
                 top: `${(FRAME_QR_SLOT.y / FRAME_VIEWBOX.h) * 100}%`,
                 width: `${(FRAME_QR_SLOT.size / FRAME_VIEWBOX.w) * 100}%`,
                 height: `${(FRAME_QR_SLOT.size / FRAME_VIEWBOX.h) * 100}%`,
-              }}
+              }}><div
+              className="absolute"
+
             >
               {!qrError && !hasInstantPayload && <BrandLoader label="Building QR code…" />}
               {!qrError && hasInstantPayload && (
@@ -1232,14 +1233,14 @@ export function QRPreview({
                   dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
                 />
               )}
-            </div>
-          </div>
+            </div></DynStyle>
+          </div></DynStyle>
         ) : (
           // Fixed square slot: the skeleton occupies the exact space the QR will
           // take, so nothing shifts once it finishes rendering.
-          <div
+          <DynStyle style={{ maxWidth: qrSize, aspectRatio: "1 / 1" }}><div
             className="relative mx-auto w-full"
-            style={{ maxWidth: qrSize, aspectRatio: "1 / 1" }}
+
           >
             {!qrError && !hasInstantPayload && <BrandLoader label="Building QR code…" />}
             {!qrError && hasInstantPayload && (
@@ -1270,20 +1271,20 @@ export function QRPreview({
                 dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
               />
             )}
-          </div>
+          </div></DynStyle>
         )}
 
         {/* Readable short link — same text, size and colour as the export.
             The tooltip trigger is the focusable element itself, so keyboard
             users get the full URL on focus, not only on hover. */}
         {showCaption && (
-          <p
-            className="mx-auto mt-3 w-full max-w-full truncate text-center font-medium tracking-wide"
-            style={{
+          <DynStyle style={{
               color: fgColor,
               fontSize: Math.max(11, Math.round(qrSize * 0.055)),
               fontFamily: frameFontStack(frameFont) ?? undefined,
-            }}
+            }}><p
+            className="mx-auto mt-3 w-full max-w-full truncate text-center font-medium tracking-wide"
+
           >
             <TooltipProvider delayDuration={150}>
               <Tooltip>
@@ -1312,9 +1313,9 @@ export function QRPreview({
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-          </p>
+          </p></DynStyle>
         )}
-      </div>
+      </div></DynStyle>
 
       {/* Live scan-safety readout */}
       <ScanSafety
@@ -1375,13 +1376,9 @@ export function QRPreview({
           {/* Glow effect */}
           <div
             className={cn(
-              "absolute inset-0 rounded-full blur-lg translate-y-1 transition-opacity",
+              "absolute inset-0 rounded-full bg-[linear-gradient(91deg,#7DF3C4_0%,#2EE59D_36.54%,#2EE59D_67.26%,#7DF3C4_100%)] blur-lg translate-y-1 transition-opacity",
               hasContent && !exporting ? "opacity-40" : "opacity-0",
             )}
-            style={{
-              background:
-                "linear-gradient(91deg, #7DF3C4 0%, #2EE59D 36.54%, #2EE59D 67.26%, #7DF3C4 100%)",
-            }}
           />
           <Button
             onClick={downloadQR}

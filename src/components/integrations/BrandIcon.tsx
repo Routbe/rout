@@ -1,5 +1,6 @@
 import { Plug } from "lucide-react";
 import * as icons from "simple-icons";
+import { DynStyle } from "@/components/DynStyle";
 
 const CUSTOM: Record<string, { path: string; hex: string }> = {
   // Official Xbox sphere mark.
@@ -30,8 +31,8 @@ export function BrandIcon({ icon, className = "h-6 w-6" }: { icon: string | null
       : (icons as unknown as Record<string, { path: string; hex: string } | undefined>)[icon];
   if (!si) return <Plug className={className} aria-hidden />;
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden style={{ fill: `#${si.hex}` }}>
+    <DynStyle style={{ fill: `#${si.hex}` }}><svg viewBox="0 0 24 24" className={className} aria-hidden >
       <path d={si.path} />
-    </svg>
+    </svg></DynStyle>
   );
 }

@@ -13,6 +13,7 @@ import {
   type SocialGridItem,
 } from "@/lib/social-grid";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Scrim and icon colours sit on top of a photo, so they do not follow the profile theme. */
 
@@ -157,8 +158,8 @@ export function SocialGridCard({ config, style }: { config: SocialGridConfig; st
   const items = orderedSocialGridItems(config.items);
   if (items.length === 0) return null;
   return (
-    <section
-      style={style}
+    <DynStyle style={style}><section
+
       className="social-grid-section w-full select-none overflow-hidden p-3 text-left [touch-action:manipulation] sm:p-4"
     >
       {config.title.trim() !== "" && <h3 className="mb-3 px-1 text-sm font-semibold">{config.title}</h3>}
@@ -169,6 +170,6 @@ export function SocialGridCard({ config, style }: { config: SocialGridConfig; st
           </li>
         ))}
       </ul>
-    </section>
+    </section></DynStyle>
   );
 }
