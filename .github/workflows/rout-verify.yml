@@ -1,0 +1,78 @@
+# rout-verify (tools/rout-verify): the external verifier must itself
+# stay verifiable — fmt, clippy -D warnings, the full test suite
+# (unit + property + graph fixtures) and the Kani proofs over the
+# pure parsers. Path-filtered so unrelated PRs do not pay for it;
+# this workflow is not a required check and must not become one
+# without Jona's akkoord.
+name: rout-verify
+
+on:
+  pull_request:
+    paths:
+      - "tools/rout-verify/**"
+      - ".github/workflows/rout-verify.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/rout-verify/**"
+      - ".github/workflows/rout-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-verify tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/rout-verify
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (unit, property, graph fixtures)
+        run: cargo test --locked
+      - name: Pure core builds with zero dependencies (Kani prerequisite)
+        run: cargo test --locked --no-default-features --lib
+      - name: Fixture graph verifies with its public test key
+        run: |
+          set -euo pipefail
+          KEY="$(python3 -c "import json;print(json.load(open('tests/fixtures/valid-graph.json'))['attestations'][0]['public_key_ed25519_hex'])")"
+          cargo run --quiet --locked -- verify-graph tests/fixtures/valid-graph.json --trusted-key "$KEY"
+
+  kani:
+    name: rout-verify Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Kani proofs live behind cfg(kani) in the pure parser modules
+      # (allocation-free DER/time parser totality). If this job
+      # ever becomes infeasible, remove it explicitly and say so in
+      # the PR — do not let it rot into a silent skip; the property
+      # tests in the test job are the fallback, not a replacement.
+      # Pinned to the exact commit @v1 resolved to (v1 branch head,
+      # 2026-09-20). Upstream has no semver tag beyond v1.1 (2024),
+      # so the trailing comment is the Dependabot-format placeholder
+      # the pin gate requires, not a release claim; the SHA is truth.
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: tools/rout-verify
+          args: --lib --no-default-features
