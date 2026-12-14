@@ -55,29 +55,16 @@ cd "$STAGING_WORK"
 
 echo "== provider schema assertions =="
 "$TOFU" providers schema -json > "$WORK/schema.json"
-python3 - "$WORK/schema.json" <<'PY'
-import json, sys
-schema = json.load(open(sys.argv[1]))
-providers = schema["provider_schemas"]
-def resources(suffix):
-    for name, body in providers.items():
-        if name.endswith(suffix):
-            return set(body.get("resource_schemas", {}))
-    raise SystemExit(f"provider {suffix} missing from schema")
-openstack = resources("terraform-provider-openstack/openstack")
-aws = resources("hashicorp/aws")
-required_openstack = {
-    "openstack_compute_instance_v2",
-    "openstack_networking_floatingip_v2",   # own-edge floating v4+v6
-    "openstack_networking_port_v2",
-    "openstack_networking_secgroup_v2",
-    "openstack_blockstorage_volume_v3",
-}
-required_aws = {"aws_s3_bucket"}            # pgBackRest Object Lock bucket
-missing = (required_openstack - openstack) | (required_aws - aws)
-assert not missing, f"provider schema missing resources: {sorted(missing)}"
-print(f"schema OK: openstack {len(openstack)} resources, aws {len(aws)} resources")
-PY
+# No python3 in the slim build container: assert on the JSON text.
+for resource in openstack_compute_instance_v2 openstack_networking_floatingip_v2 \
+    openstack_networking_port_v2 openstack_networking_secgroup_v2 \
+    openstack_blockstorage_volume_v3 aws_s3_bucket; do
+  grep -q "\"$resource\"" "$WORK/schema.json" || {
+    echo "PRE-APPLY REFUSED: provider schema missing $resource" >&2; exit 1; }
+done
+grep -q "terraform-provider-openstack/openstack" "$WORK/schema.json"
+grep -q "hashicorp/aws" "$WORK/schema.json"
+echo "schema OK: required own-edge + Object Lock resources present"
 
 echo "== tflint (lint gate, warnings fail) =="
 cd "$WORK/infra/opentofu"
