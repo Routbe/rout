@@ -15,9 +15,17 @@
  *   native dual-stack, ECDSA P-384 leaf with <= 6-day validity,
  *   X25519MLKEM768 negotiated, COEP enforced everywhere, PGP-signed
  *   security.txt, DNSSEC validated, CAA pinned.
+ * - "admin": the admin host (rout.dlp.li). Same #67/#79/#80 header set
+ *   on every required path, plus COEP require-corp enforced on every
+ *   response (no report-only anywhere), X-Robots-Tag
+ *   noindex,nofollow,noarchive everywhere, and the public surfaces
+ *   inverted: /, /auth/login and unknown paths must 302 to the sign-in,
+ *   and health/security.txt/OIDC metadata must not leak unauthenticated.
+ *   TLS/DNS gaps warn exactly as in "current". 0 fails is achievable;
+ *   there are no tolerated failures in this profile.
  */
 
-export type ComplianceProfile = "current" | "pinnacle";
+export type ComplianceProfile = "current" | "pinnacle" | "admin";
 export type CheckStatus = "pass" | "warn" | "fail";
 
 export interface ComplianceCheck {
@@ -126,18 +134,43 @@ export function responseHeaderProblems(
   if (header(r, "cross-origin-opener-policy") !== "same-origin")
     problems.push("COOP is not same-origin");
   const corp = header(r, "cross-origin-resource-policy");
-  if (corp !== "same-origin" && corp !== "cross-origin")
+  if (profile === "admin") {
+    // The admin host serves no public embed assets: CORP cross-origin
+    // there is a leak, not a feature.
+    if (corp !== "same-origin") problems.push("CORP is not same-origin on the admin host");
+  } else if (corp !== "same-origin" && corp !== "cross-origin") {
     problems.push("CORP missing or unexpected");
+  }
   const coep = header(r, "cross-origin-embedder-policy");
   const coepReportOnly = header(r, "cross-origin-embedder-policy-report-only");
+  if (profile === "admin" && coepReportOnly)
+    problems.push("COEP report-only present on the admin host");
   if (coep !== "require-corp") {
     const msg = coepReportOnly ? "COEP report-only, not enforced" : "COEP require-corp missing";
     // Auth/secure surfaces must enforce COEP already today; public pages
     // embed third-party frames without CORP (BROWSER-HARDENING.md), so
     // report-only is a current-profile warning and a pinnacle failure.
-    if (profile === "pinnacle" || r.path.startsWith("/auth") || r.path.startsWith("/secure"))
+    // The admin host embeds nothing third-party: enforced everywhere,
+    // redirects included, no report-only left.
+    if (
+      profile === "pinnacle" ||
+      profile === "admin" ||
+      r.path.startsWith("/auth") ||
+      r.path.startsWith("/secure")
+    )
       problems.push(msg);
     else warnings.push(msg);
+  }
+  if (profile === "admin") {
+    const robots = header(r, "x-robots-tag")
+      .split(",")
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    for (const token of ["noindex", "nofollow", "noarchive"]) {
+      if (!robots.includes(token)) problems.push(`X-Robots-Tag without ${token}`);
+    }
+    if (robots.some((t) => t === "index" || t === "follow" || t === "all"))
+      problems.push("X-Robots-Tag invites indexing on the admin host");
   }
 
   const hsts = header(r, "strict-transport-security");
@@ -229,6 +262,58 @@ function statusFor(problems: string[], warnings: string[]): CheckStatus {
   return problems.length ? "fail" : warnings.length ? "warn" : "pass";
 }
 
+/**
+ * Admin profile: this response must be an unauthenticated 302 to the
+ * sign-in on this same host (relative or same-host absolute Location,
+ * query allowed). Anything else — 200, 404, another 3xx, a cross-host
+ * or plain-http Location, an unobserved path — is a problem.
+ */
+function signInRedirectProblems(
+  r: ObservedResponse | undefined,
+  host: string,
+  path: string,
+): string[] {
+  if (!r || r.status === 0) return [`${path} not observed`];
+  const problems: string[] = [];
+  if (r.status !== 302) problems.push(`${path} answered HTTP ${r.status}, not 302 to sign-in`);
+  const location = header(r, "location");
+  if (!location) {
+    problems.push(`${path} redirect without Location`);
+    return problems;
+  }
+  let target: URL;
+  try {
+    target = new URL(location, `https://${host}`);
+  } catch {
+    problems.push(`${path} Location is not a valid URL`);
+    return problems;
+  }
+  if (target.protocol !== "https:" || target.hostname !== host)
+    problems.push(`${path} Location leaves the admin host`);
+  if (target.pathname !== "/auth/sign-in")
+    problems.push(`${path} Location is not the sign-in path`);
+  if (target.hash) problems.push(`${path} Location carries a fragment`);
+  return problems;
+}
+
+/** Admin inversion: 302 to sign-in and an observed body without the leak. */
+function adminInversionProblems(
+  r: ObservedResponse | undefined,
+  host: string,
+  path: string,
+  leak: (body: string) => string | null,
+): string[] {
+  const problems = signInRedirectProblems(r, host, path);
+  if (!r || r.status === 0) return problems;
+  if (r.body === undefined) {
+    problems.push(`${path} body not observed`);
+    return problems;
+  }
+  const leaked = leak(r.body);
+  if (leaked) problems.push(leaked);
+  return problems;
+}
+
 export function evaluateCompliance(
   obs: ComplianceObservation,
   profile: ComplianceProfile,
@@ -252,33 +337,98 @@ export function evaluateCompliance(
       detail: [`HTTP ${r.status}`, ...problems, ...warnings].join("; "),
     });
   }
-  const notFound = byPath.get("/compliance-gate-nonexistent-path");
-  checks.push({
-    id: "status:404",
-    status: notFound?.status === 404 ? "pass" : "fail",
-    detail: `nonexistent path answered HTTP ${notFound?.status ?? "unobserved"}`,
-  });
+  if (profile === "admin") {
+    // The public surfaces are inverted on the admin host: everything
+    // unauthenticated goes to the sign-in, and no public metadata,
+    // health schema or security.txt profile leaks. No tolerated fails.
+    const redirectProblems = ["/", "/auth/login", "/compliance-gate-nonexistent-path"].flatMap(
+      (path) => signInRedirectProblems(byPath.get(path), obs.host, path),
+    );
+    checks.push({
+      id: "admin:sign-in-redirect",
+      status: redirectProblems.length ? "fail" : "pass",
+      detail: redirectProblems.join("; ") || "/, /auth/login and unknown paths 302 to sign-in",
+    });
+    const healthLeak = adminInversionProblems(
+      byPath.get("/api/health"),
+      obs.host,
+      "/api/health",
+      (body) =>
+        /"(?:status|latency_ms|schema)"\s*:/.test(body)
+          ? "/api/health leaks the health schema unauthenticated"
+          : null,
+    );
+    checks.push({
+      id: "admin:no-health-leak",
+      status: healthLeak.length ? "fail" : "pass",
+      detail: healthLeak.join("; ") || "no health schema unauthenticated",
+    });
+    const securityTxtLeak = adminInversionProblems(
+      byPath.get("/.well-known/security.txt"),
+      obs.host,
+      "/.well-known/security.txt",
+      (body) => {
+        const fields = parseSecurityTxt(body);
+        return fields.get("contact")?.length ||
+          fields.get("expires")?.length ||
+          fields.get("canonical")?.length ||
+          body.includes("-----BEGIN PGP SIGNED MESSAGE-----")
+          ? "admin host publishes its own security.txt profile"
+          : null;
+      },
+    );
+    checks.push({
+      id: "admin:no-security-txt",
+      status: securityTxtLeak.length ? "fail" : "pass",
+      detail: securityTxtLeak.join("; ") || "no security.txt profile on the admin host",
+    });
+    const metadataLeak = adminInversionProblems(
+      byPath.get("/.well-known/openid-configuration"),
+      obs.host,
+      "/.well-known/openid-configuration",
+      (body) =>
+        /"(?:issuer|jwks_uri|authorization_endpoint|token_endpoint|userinfo_endpoint)"\s*:/.test(
+          body,
+        )
+          ? "admin host publishes public OIDC metadata"
+          : null,
+    );
+    checks.push({
+      id: "admin:no-public-metadata",
+      status: metadataLeak.length ? "fail" : "pass",
+      detail: metadataLeak.join("; ") || "no public OIDC metadata on the admin host",
+    });
+  } else {
+    const notFound = byPath.get("/compliance-gate-nonexistent-path");
+    checks.push({
+      id: "status:404",
+      status: notFound?.status === 404 ? "pass" : "fail",
+      detail: `nonexistent path answered HTTP ${notFound?.status ?? "unobserved"}`,
+    });
 
-  const sec = securityTxtProblems(
-    byPath.get("/.well-known/security.txt")?.body,
-    obs.host,
-    obs.observedAt,
-    profile,
-  );
-  checks.push({
-    id: "security.txt",
-    status: statusFor(sec.problems, sec.warnings),
-    detail: [...sec.problems, ...sec.warnings].join("; ") || "RFC 9116 fields valid",
-  });
+    const sec = securityTxtProblems(
+      byPath.get("/.well-known/security.txt")?.body,
+      obs.host,
+      obs.observedAt,
+      profile,
+    );
+    checks.push({
+      id: "security.txt",
+      status: statusFor(sec.problems, sec.warnings),
+      detail: [...sec.problems, ...sec.warnings].join("; ") || "RFC 9116 fields valid",
+    });
 
-  const health = healthProblems(byPath.get("/api/health")?.body);
-  checks.push({
-    id: "health-schema",
-    status: health.length ? "fail" : "pass",
-    detail: health.join("; ") || "status/latency_ms/schema only",
-  });
+    const health = healthProblems(byPath.get("/api/health")?.body);
+    checks.push({
+      id: "health-schema",
+      status: health.length ? "fail" : "pass",
+      detail: health.join("; ") || "status/latency_ms/schema only",
+    });
+  }
 
-  // TLS: protocol, leaf key, lifetime, SAN, PQ group.
+  // TLS: protocol, leaf key, lifetime, SAN, PQ group. The admin profile
+  // inherits the "current" warning list here (only pinnacle fails on
+  // these gaps); protocol, SAN and unobservation fail in every profile.
   if (!obs.tls) {
     checks.push({ id: "tls", status: "fail", detail: "TLS not observed" });
   } else {

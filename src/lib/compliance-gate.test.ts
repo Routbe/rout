@@ -214,6 +214,155 @@ describe("compliance gate", () => {
     expect(securityTxtProblems(undefined, "rout.be", at, "current").problems).toHaveLength(1);
   });
 
+  /** rout.dlp.li after COEP enforcement: every surface 302s to sign-in. */
+  function adminObservation(): ComplianceObservation {
+    const obs = currentObservation();
+    obs.host = "rout.dlp.li";
+    obs.responses = REQUIRED_PATHS.map((p) => ({
+      path: p,
+      status: 302,
+      headers: headers({
+        location: "/auth/sign-in?redirect=%2Fadmin",
+        "x-robots-tag": "noindex, nofollow, noarchive",
+      }),
+      body: "",
+    }));
+    obs.tls = { ...obs.tls!, subjectAltNames: ["rout.dlp.li"] };
+    return obs;
+  }
+
+  it("admin fixture passes with 0 fails, TLS/DNS gaps warn as in current", () => {
+    const checks = evaluateCompliance(adminObservation(), "admin");
+    expect(checks.filter((c) => c.status === "fail")).toEqual([]);
+    expect(gateVerdict(checks)).toBe("pass");
+    expect(checks.map((c) => c.id)).toEqual(
+      expect.arrayContaining([
+        "admin:sign-in-redirect",
+        "admin:no-health-leak",
+        "admin:no-security-txt",
+        "admin:no-public-metadata",
+      ]),
+    );
+    expect(checks.map((c) => c.id)).not.toContain("status:404");
+    expect(checks.filter((c) => c.status === "warn").map((c) => c.id)).toEqual(
+      expect.arrayContaining(["tls:leaf-key", "dns:dual-stack", "dns:dnssec"]),
+    );
+    // The same shape is not a public host: current still fails it.
+    expect(gateVerdict(evaluateCompliance(adminObservation(), "current"))).toBe("fail");
+  });
+
+  it("admin requires enforced COEP and full X-Robots-Tag on every response", () => {
+    const reportOnly = adminObservation();
+    reportOnly.responses = reportOnly.responses.map((r) =>
+      r.path === "/"
+        ? {
+            ...r,
+            headers: headers({
+              location: "/auth/sign-in?redirect=%2Fadmin",
+              "x-robots-tag": "noindex, nofollow, noarchive",
+              "cross-origin-embedder-policy": "",
+              "cross-origin-embedder-policy-report-only": 'require-corp; report-to="coep"',
+            }),
+          }
+        : r,
+    );
+    const coepCheck = evaluateCompliance(reportOnly, "admin").find((c) => c.id === "headers:/")!;
+    expect(coepCheck.status).toBe("fail");
+    expect(coepCheck.detail).toContain("COEP report-only");
+
+    const stacked = adminObservation();
+    stacked.responses[0]!.headers["cross-origin-embedder-policy-report-only"] =
+      'require-corp; report-to="coep"';
+    expect(
+      evaluateCompliance(stacked, "admin").find((c) => c.id === "headers:/")!.status,
+    ).toBe("fail");
+
+    for (const robots of ["", "noindex", "noindex, nofollow", "index, follow"]) {
+      const obs = adminObservation();
+      obs.responses = obs.responses.map((r) =>
+        r.path === "/admin" || r.path === "/"
+          ? { ...r, headers: { ...r.headers, "x-robots-tag": robots } }
+          : r,
+      );
+      const check = evaluateCompliance(obs, "admin").find((c) => c.id === "headers:/")!;
+      expect(check.status, robots).toBe("fail");
+      expect(check.detail).toContain("X-Robots-Tag");
+    }
+
+    const weakCsp = adminObservation();
+    weakCsp.responses[0]!.headers["content-security-policy"] =
+      "default-src 'self'; script-src 'unsafe-inline'";
+    expect(evaluateCompliance(weakCsp, "admin").find((c) => c.id === "headers:/")!.status).toBe(
+      "fail",
+    );
+  });
+
+  it("admin sign-in redirect is exact: status, host and path", () => {
+    for (const [status, location] of [
+      [200, "/auth/sign-in"],
+      [404, "/auth/sign-in"],
+      [302, "https://evil.example/auth/sign-in"],
+      [302, "//evil.example/auth/sign-in"],
+      [302, "http://rout.dlp.li/auth/sign-in"],
+      [302, "/admin"],
+      [302, "/auth/sign-in.evil"],
+      [302, ""],
+    ] as const) {
+      const obs = adminObservation();
+      obs.responses = obs.responses.map((r) =>
+        r.path === "/" ? { ...r, status, headers: { ...r.headers, location } } : r,
+      );
+      const check = evaluateCompliance(obs, "admin").find(
+        (c) => c.id === "admin:sign-in-redirect",
+      )!;
+      expect(check.status, `${status} ${location}`).toBe("fail");
+    }
+    const absolute = adminObservation();
+    absolute.responses = absolute.responses.map((r) => ({
+      ...r,
+      headers: { ...r.headers, location: "https://rout.dlp.li/auth/sign-in?redirect=%2Fadmin" },
+    }));
+    expect(gateVerdict(evaluateCompliance(absolute, "admin"))).toBe("pass");
+  });
+
+  it("admin inversions fail on leaked health, security.txt and OIDC bodies", () => {
+    const cases: [string, string, Partial<ObservedResponse>][] = [
+      [
+        "/api/health",
+        "admin:no-health-leak",
+        { status: 200, body: JSON.stringify({ status: "operational", latency_ms: 1, schema: "0329" }) },
+      ],
+      ["/api/health", "admin:no-health-leak", { body: '{"schema":"0329"}' }],
+      [
+        "/.well-known/security.txt",
+        "admin:no-security-txt",
+        { status: 200, body: "Contact: mailto:hallo@rout.be\nExpires: 2027-01-01T00:00:00Z\n" },
+      ],
+      [
+        "/.well-known/openid-configuration",
+        "admin:no-public-metadata",
+        { status: 200, body: JSON.stringify({ issuer: "https://rout.dlp.li" }) },
+      ],
+      ["/.well-known/openid-configuration", "admin:no-public-metadata", { body: undefined }],
+    ];
+    for (const [path, id, patch] of cases) {
+      const obs = adminObservation();
+      obs.responses = obs.responses.map((r) => (r.path === path ? { ...r, ...patch } : r));
+      const check = evaluateCompliance(obs, "admin").find((c) => c.id === id)!;
+      expect(check.status, `${path} ${JSON.stringify(patch)}`).toBe("fail");
+    }
+  });
+
+  it("admin unobserved surfaces fail closed", () => {
+    const obs = adminObservation();
+    obs.responses = [];
+    obs.tls = null;
+    obs.dns = null;
+    const checks = evaluateCompliance(obs, "admin");
+    expect(gateVerdict(checks)).toBe("fail");
+    expect(checks.every((c) => c.status === "fail")).toBe(true);
+  });
+
   it("health schema is exact: no extra fields, 4-digit schema level", () => {
     expect(
       healthProblems(JSON.stringify({ status: "operational", latency_ms: 1, schema: "0320" })),
