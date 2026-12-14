@@ -115,6 +115,8 @@ export interface NeonAuthSessionRow {
   "impersonatedBy": string | null;
   "activeOrganizationId": string | null;
   "absolute_expires_at": string | Date | null;
+  "prev_token_hash": string | null;
+  "token_rotated_at": string | Date | null;
 }
 
 export interface NeonAuthTwoFactorRow {
@@ -2136,6 +2138,19 @@ export interface PublicSepaReviewQueueRow {
   "created_at": string | Date;
 }
 
+export interface PublicSessionBindingsRow {
+  "session_id": string;
+  "auth_user_id": string;
+  "anchor_ip_hash": string | null;
+  "anchor_ua_family": string;
+  "drift_state": string;
+  "drift_since": string | Date | null;
+  "notified_at": string | Date | null;
+  "reanchored_at": string | Date | null;
+  "created_at": string | Date;
+  "updated_at": string | Date;
+}
+
 export interface PublicShadowMutesRow {
   "id": string;
   "recipient_id": string;
@@ -3237,6 +3252,7 @@ export interface DbTables {
   "public.security_codes": PublicSecurityCodesRow;
   "public.security_events": PublicSecurityEventsRow;
   "public.sepa_review_queue": PublicSepaReviewQueueRow;
+  "public.session_bindings": PublicSessionBindingsRow;
   "public.shadow_mutes": PublicShadowMutesRow;
   "public.shared_files": PublicSharedFilesRow;
   "public.showcase_profiles": PublicShowcaseProfilesRow;
