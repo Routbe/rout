@@ -175,10 +175,17 @@ pub fn parse_max_age(value: Option<&str>) -> Result<Option<u64>, TokenError> {
     if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
         return Err(TokenError::ClaimsInvalid);
     }
-    // TS refuses beyond Number.MAX_SAFE_INTEGER (2^53 - 1).
-    let parsed: u64 = value.parse().map_err(|_| TokenError::ClaimsInvalid)?;
-    if parsed > (1u64 << 53) - 1 {
-        return Err(TokenError::ClaimsInvalid);
+    // TS refuses beyond Number.MAX_SAFE_INTEGER (2^53 - 1). Manual
+    // checked accumulation: overflow-safe and Kani-friendly.
+    let mut parsed: u64 = 0;
+    for digit in value.bytes() {
+        parsed = parsed
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(u64::from(digit - b'0')))
+            .ok_or(TokenError::ClaimsInvalid)?;
+        if parsed > (1u64 << 53) - 1 {
+            return Err(TokenError::ClaimsInvalid);
+        }
     }
     Ok(Some(parsed))
 }

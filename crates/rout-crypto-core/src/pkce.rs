@@ -7,12 +7,14 @@
 //! no decoding/trimming/case folding, mirroring
 //! `src/lib/oauth/redirect-match.ts`.
 
+/// Whether one byte is in the RFC 7636 unreserved set.
+pub fn pkce_byte_allowed(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~')
+}
+
 /// Whether `value` is a well-formed PKCE verifier or S256 challenge.
 pub fn valid_pkce_value(value: &str) -> bool {
-    (43..=128).contains(&value.len())
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~'))
+    (43..=128).contains(&value.len()) && value.bytes().all(pkce_byte_allowed)
 }
 
 /// Constant-time check that the caller-computed S256 challenge equals
@@ -78,13 +80,18 @@ mod kani_proofs {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(50)]
-    fn pkce_length_bounds_hold() {
-        let bytes: [u8; 48] = kani::any();
-        if let Ok(s) = core::str::from_utf8(&bytes) {
-            if valid_pkce_value(s) {
-                assert!((43..=128).contains(&s.len()));
-            }
-        }
+    fn pkce_byte_set_is_exactly_unreserved() {
+        let byte: u8 = kani::any();
+        let reference = byte.is_ascii_alphanumeric()
+            || byte == b'-'
+            || byte == b'.'
+            || byte == b'_'
+            || byte == b'~';
+        assert_eq!(pkce_byte_allowed(byte), reference);
+        // Length gate: anything outside 43..=128 is refused outright.
+        assert!(!valid_pkce_value(""));
+        assert!(!valid_pkce_value(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ));
     }
 }
