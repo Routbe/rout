@@ -24,6 +24,15 @@ describe("rewritePreviewHtml", () => {
     expect(html).toContain('data-rstyle="2"');
   });
 
+  it("removes nested style elements that splice into a new one", () => {
+    const { html } = rewritePreviewHtml(
+      "<p>a</p><sty<style>.x{color:red}</style>le>.y{color:blue}</style><p>b</p>",
+    );
+    expect(html).not.toContain("<style");
+    expect(html).toContain("<p>a</p>");
+    expect(html).toContain("<p>b</p>");
+  });
+
   it("drops unsafe declarations", () => {
     const { styles } = rewritePreviewHtml(
       '<p style="color:red;position:fixed;background:url(javascript:alert(1))">x</p>',

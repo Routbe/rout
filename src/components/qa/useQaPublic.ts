@@ -15,8 +15,11 @@ export function useQaPublic(handle: string | null, space: QaSpace) {
   });
 }
 
-/** Public paths for a profile's Q&A. */
+/** Public paths for a profile's Q&A. The handle is percent-encoded so a
+ * crafted value can never turn the path into a protocol-relative or
+ * cross-origin URL when it lands in an href. */
 export function qaPaths(handle: string, space: QaSpace) {
-  const profile = space === "alias" ? `/u/${handle}` : `/${handle}`;
+  const encoded = encodeURIComponent(handle);
+  const profile = space === "alias" ? `/u/${encoded}` : `/${encoded}`;
   return { profile, ask: `${profile}/ask` };
 }

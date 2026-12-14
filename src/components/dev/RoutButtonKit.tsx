@@ -11,12 +11,27 @@ import { trustedPreview } from "@/lib/trusted-types";
  * rules the integrator copies are unchanged.
  */
 function previewParts(mode: RoutButtonMode, theme: RoutButtonTheme) {
-  const snippet = routButtonSnippet(mode, theme)
-    .replace(/<!--[\s\S]*?-->/, "")
-    .replace(/<form[^>]*>/, "<div>").replace("</form>", "</div>")
-    .replace('type="submit"', 'type="button" tabindex="-1"');
-  const css = /<style>([\s\S]*?)<\/style>/.exec(snippet)?.[1] ?? "";
-  return { html: snippet.replace(/<style>[\s\S]*?<\/style>/, ""), css };
+  // Global + repeated until stable: a single non-global replace can leave
+  // a spliced-together comment/style element behind.
+  let snippet = routButtonSnippet(mode, theme);
+  for (;;) {
+    const next = snippet.replace(/<!--[\s\S]*?-->/g, "");
+    if (next === snippet) break;
+    snippet = next;
+  }
+  snippet = snippet
+    .replace(/<form[^>]*>/g, "<div>").replace(/<\/form>/g, "</div>")
+    .replace(/type="submit"/g, 'type="button" tabindex="-1"');
+  const cssParts: string[] = [];
+  for (;;) {
+    const next = snippet.replace(/<style>([\s\S]*?)<\/style>/g, (_match, css: string) => {
+      cssParts.push(css);
+      return "";
+    });
+    if (next === snippet) break;
+    snippet = next;
+  }
+  return { html: snippet, css: cssParts.join("\n") };
 }
 
 function ButtonPreview({ mode, theme }: { mode: RoutButtonMode; theme: RoutButtonTheme }) {

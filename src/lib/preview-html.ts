@@ -59,13 +59,21 @@ export interface PreviewRewrite {
 export function rewritePreviewHtml(html: string): PreviewRewrite {
   const styles: CssDeclaration[][] = [];
   const cssParts: string[] = [];
-  const withoutStyleElements = html.replace(
-    /<style\b[^>]*>([\s\S]*?)<\/style>/gi,
-    (_match, css: string) => {
-      cssParts.push(css);
-      return "";
-    },
-  );
+  // Repeat until stable: removing one nested <style> element can splice
+  // the surrounding text into a new one ("<sty<style>…</style>le>"), so a
+  // single global pass is not a complete sanitization.
+  let withoutStyleElements = html;
+  for (;;) {
+    const next = withoutStyleElements.replace(
+      /<style\b[^>]*>([\s\S]*?)<\/style>/gi,
+      (_match, css: string) => {
+        cssParts.push(css);
+        return "";
+      },
+    );
+    if (next === withoutStyleElements) break;
+    withoutStyleElements = next;
+  }
   const rewritten = withoutStyleElements.replace(
     /\sstyle=(?:"([^"]*)"|'([^']*)')/gi,
     (_match, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
