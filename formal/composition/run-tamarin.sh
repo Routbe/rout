@@ -94,7 +94,20 @@ MAIN_LEMMAS="session_state_sources par_record_sources \
   token_binding refresh_single_use dpop_proof_single_use \
   jar_single_use no_sudo_after_session_revoke \
   no_proof_after_credential_revoke no_rs_after_family_revoke"
+if want main-sources; then
+  echo "== Main theory: sources lemmas" | tee -a "$SUMMARY"
+  expect_lemmas main-sources session_state_sources par_record_sources \
+    stepup_verified_sources code_record_sources consent_state_sources \
+    family_state_sources token_record_sources refresh_record_sources \
+    client_held_sources client_refresh_sources browser_proof_sources
+fi
+if want main-trivial; then
+  echo "== Main theory: single-use lemmas" | tee -a "$SUMMARY"
+  expect_lemmas main-trivial jar_single_use dpop_proof_single_use \
+    refresh_single_use proof_single_exchange
+fi
 for lemma in $MAIN_LEMMAS; do
+  case "$lemma" in *_sources|jar_single_use|dpop_proof_single_use|refresh_single_use|proof_single_exchange) continue;; esac
   if want "$lemma"; then
     echo "== Main theory: $lemma" | tee -a "$SUMMARY"
     expect_lemmas "main-$lemma" "$lemma"
