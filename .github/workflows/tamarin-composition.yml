@@ -31,8 +31,12 @@ jobs:
       matrix:
         shard:
           - main-sources
-          - main-trivial
-          - executable_composition
+          - executable_auth
+          - executable_fapi
+          - jar_single_use
+          - dpop_proof_single_use
+          - refresh_single_use
+          - proof_single_exchange
           - executable_opaque_and_refresh
           - secrecy_password
           - secrecy_device_key
