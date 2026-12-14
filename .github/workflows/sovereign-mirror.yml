@@ -1,0 +1,61 @@
+# Sovereign Git mirror (European Forgejo primary, GitHub mirror — and
+# the reverse proof while GitHub is still primary). Dry-run by default:
+# execution needs the repository variable SOVEREIGN_MIRROR_ENABLED=true
+# (or a manual dispatch with execute=true), the protected environment
+# "sovereign-mirror", an allowlisted remote and a signing key secret.
+# This workflow never force-pushes and verifies the remote head.
+name: Sovereign mirror
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      execute:
+        description: "Actually push to the sovereign mirror (default: dry-run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sovereign-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Signed bundle + mirror push (dry-run unless enabled)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: sovereign-mirror
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Mirror (dry-run unless explicitly enabled)
+        env:
+          MIRROR_REMOTE_URL: ${{ vars.SOVEREIGN_MIRROR_URL }}
+          MIRROR_ALLOWED_HOSTS: ${{ vars.SOVEREIGN_MIRROR_ALLOWED_HOSTS }}
+          MIRROR_ENABLED: ${{ vars.SOVEREIGN_MIRROR_ENABLED }}
+          DISPATCH_EXECUTE: ${{ inputs.execute }}
+          MIRROR_SIGNING_KEY_CONTENT: ${{ secrets.SOVEREIGN_MIRROR_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          execute=0
+          if [ "$MIRROR_ENABLED" = "true" ] || [ "$DISPATCH_EXECUTE" = "true" ]; then
+            execute=1
+          fi
+          if [ "$execute" = "1" ]; then
+            [ -n "$MIRROR_SIGNING_KEY_CONTENT" ] || { echo "signing key secret missing" >&2; exit 1; }
+            key_file="$RUNNER_TEMP/mirror-signing-key"
+            printf '%s\n' "$MIRROR_SIGNING_KEY_CONTENT" > "$key_file"
+            chmod 600 "$key_file"
+            MIRROR_EXECUTE=1 MIRROR_SIGNING_KEY="$key_file" \
+              infra/scripts/sovereign-mirror.sh
+            rm -f "$key_file"
+          else
+            MIRROR_EXECUTE=0 infra/scripts/sovereign-mirror.sh
+          fi

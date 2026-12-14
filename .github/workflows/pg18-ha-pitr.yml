@@ -1,9 +1,10 @@
 # Fase 5 / track 1C: PostgreSQL 18 HA + PITR.
 # Static invariants over infra/postgres-ha config, plus an ephemeral
 # PG18 + pgBackRest proof on synthetic data: mTLS verify-full, role
-# probes, synchronous replication, replica promotion, encrypted backup
-# and point-in-time restore. No production database, secret or network
-# target is involved; CA, certificates and passphrase are throwaway.
+# probes, strict synchronous replication (remote_apply, commits
+# block without the synchronous standby), replica promotion with
+# fencing probe, encrypted backup and point-in-time restore. No
+# production database, secret or network target is involved; CA, certificates and passphrase are throwaway.
 # Patroni/etcd orchestration is a staging gate, not claimed here —
 # see infra/postgres-ha/README.md.
 name: PG18 HA + PITR

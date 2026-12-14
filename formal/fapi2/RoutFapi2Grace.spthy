@@ -1,0 +1,226 @@
+theory RoutFapi2Grace
+begin
+
+/*
+  G8 refresh retry-grace + reuse revocation (db/0332
+  rotate_oauth_refresh_v4), as a bounded companion to
+  RoutFapi2Refresh.spthy: that theory proves rotation itself, this
+  one starts exactly where a rotation just happened -- predecessor
+  used, successor issued and unused, grace window open, client
+  holding a retry copy of the predecessor (lost response) and
+  possibly the successor (response arrived).  Splitting keeps proof
+  search terminating; the combined loop explodes locally.
+
+  Properties: a retry inside the window, same client + same bound
+  DPoP key, successor still unused, returns the SAME successor
+  (idempotent, no second rotation, window not extended).  Reuse
+  after the window, or after the successor was used, revokes the
+  family in the same step and nothing is minted afterwards.  A
+  wrong-key retry has no rule in the default build (refused without
+  revocation in db/0332, so the legitimate retry stays alive).
+  DPoP proof cryptography is abstracted to its thumbprint here (proved in RoutFapi2/RoutFapi2Refresh); the 30 s window is GraceWindow/GraceClosed; the AES-GCM sealed
+  successor is abstracted by the server-side UsedRecord (the
+  database never holds the plaintext successor).
+
+  Mutants: MUTANT_NO_GRACE falsifies executable_grace_retry,
+  MUTANT_GRACE_ANY_KEY falsifies grace_same_key,
+  MUTANT_NO_REUSE_REVOKE falsifies reuse_revokes_family.
+*/
+
+builtins: hashing
+functions: pk/1
+
+rule Setup:
+  [ Fr(~skD), Fr(~skD2) ]
+  --[ OnlyOnce() ]->
+  [ !DpopKey(~skD), !DpopKeyAlt(~skD2) ]
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+restriction RotatedOnce:
+  "All #i #j. RotatedOnce() @ i & RotatedOnce() @ j ==> #i = #j"
+
+/* State just after one atomic rotation (proved in
+   RoutFapi2Refresh.spthy): predecessor used, successor issued. */
+rule RotatedState:
+  [ Fr(~refresh), Fr(~successor), !DpopKey(skD) ]
+  --[ RotatedOnce()
+    , RefreshIssued(~refresh, h(pk(skD)), 'victim')
+    , RefreshUsed(~refresh, h(pk(skD)), 'victim')
+    , RefreshIssued(~successor, h(pk(skD)), 'victim')
+    ]->
+  [ UsedRecord(~refresh, ~successor, 'rout-client', h(pk(skD)), 'victim')
+  , GraceWindow(~refresh, ~successor)
+  , RefreshRecord(~successor, 'rout-client', h(pk(skD)), 'victim')
+  , ClientPending(~refresh)
+  , ClientHeld(~successor)
+  ]
+
+rule ClientRetryRequest:
+  [ ClientPending(refresh), !DpopKey(skD) ]
+  --[ ProofCreated(h(pk(skD)), 'refresh') ]->
+  [ RefreshRequest('rout-client', refresh, h(pk(skD))) ]
+
+#ifdef MUTANT_GRACE_ANY_KEY
+rule ClientRetryAltKey:
+  [ ClientPending(refresh), !DpopKeyAlt(skD2) ]
+  --[ ProofCreated(h(pk(skD2)), 'refresh') ]->
+  [ RefreshRequest('rout-client', refresh, h(pk(skD2))) ]
+#endif
+
+rule ClientRotateSuccessor:
+  [ ClientHeld(successor), !DpopKey(skD) ]
+  --[ ProofCreated(h(pk(skD)), 'refresh') ]->
+  [ RefreshRequest('rout-client', successor, h(pk(skD))) ]
+
+rule GraceExpire:
+  [ GraceWindow(refresh, successor) ]
+  -->
+  [ GraceClosed(refresh, successor) ]
+
+#ifdef MUTANT_NO_GRACE
+#else
+/* Idempotent retry inside the window: successor record consumed
+   and reproduced, so a used successor cannot satisfy this rule. */
+rule AsRefreshGrace:
+  [ RefreshRequest(client, refresh, jkt)
+  , UsedRecord(refresh, successor, client, jkt, user)
+  , GraceWindow(refresh, successor)
+  , RefreshRecord(successor, client, jkt, user)
+  , Fr(~at)
+  ]
+  --[ GraceReturned(refresh, successor, jkt)
+    , TokenIssued(~at, jkt, user)
+    ]->
+  [ UsedRecord(refresh, successor, client, jkt, user)
+  , GraceWindow(refresh, successor)
+  , RefreshRecord(successor, client, jkt, user)
+  , RefreshResponse(~at, successor)
+  ]
+#endif
+
+#ifdef MUTANT_GRACE_ANY_KEY
+rule AsRefreshGraceAnyKey:
+  [ RefreshRequest(client, refresh, jkt)
+  , UsedRecord(refresh, successor, client, boundJkt, user)
+  , GraceWindow(refresh, successor)
+  , RefreshRecord(successor, client, boundJkt, user)
+  , Fr(~at)
+  ]
+  --[ GraceReturned(refresh, successor, jkt)
+    , TokenIssued(~at, jkt, user)
+    ]->
+  [ UsedRecord(refresh, successor, client, boundJkt, user)
+  , GraceWindow(refresh, successor)
+  , RefreshRecord(successor, client, boundJkt, user)
+  , RefreshResponse(~at, successor)
+  ]
+#endif
+
+/* Successor rotates normally (response had arrived).  Bounded: the
+   response is accepted into ClientDone, no further client copy. */
+rule AsRotateSuccessor:
+  [ RefreshRequest(client, successor, jkt)
+  , RefreshRecord(successor, client, jkt, user)
+  , Fr(~at), Fr(~successor2)
+  ]
+  --[ RefreshUsed(successor, jkt, user)
+    , RefreshIssued(~successor2, jkt, user)
+    , TokenIssued(~at, jkt, user)
+    ]->
+  [ UsedRecord(successor, ~successor2, client, jkt, user)
+  , RefreshRecord(~successor2, client, jkt, user)
+  , RefreshResponse(~at, ~successor2)
+  ]
+
+#ifdef MUTANT_NO_REUSE_REVOKE
+rule AsRefreshReuseNoRevoke:
+  [ RefreshRequest(client, refresh, jkt)
+  , UsedRecord(refresh, successor, client, jkt, user)
+  , GraceClosed(refresh, successor)
+  , RefreshRecord(successor, client, jkt, user)
+  , Fr(~at)
+  ]
+  --[ ReuseDetected(refresh)
+    , TokenIssued(~at, jkt, user)
+    ]->
+  [ UsedRecord(refresh, successor, client, jkt, user)
+  , RefreshRecord(successor, client, jkt, user)
+  , RefreshResponse(~at, successor)
+  ]
+#else
+/* Reuse after the window: immediate family revocation, active
+   successor record destroyed. */
+rule AsRefreshReuseAfterGrace:
+  [ RefreshRequest(client, refresh, jkt)
+  , UsedRecord(refresh, successor, client, jkt, user)
+  , GraceClosed(refresh, successor)
+  , RefreshRecord(successor, client, jkt, user)
+  ]
+  --[ ReuseDetected(refresh)
+    , FamilyRevoked('fam')
+    ]->
+  [ RevokedRecord(successor, client, jkt, user) ]
+
+/* Reuse after the successor itself was used: same revocation. */
+rule AsRefreshReuseAfterSuccessorUsed:
+  [ RefreshRequest(client, refresh, jkt)
+  , UsedRecord(refresh, successor, client, jkt, user)
+  , UsedRecord(successor, successor2, client, jkt, user)
+  , RefreshRecord(successor2, client, jkt, user)
+  ]
+  --[ ReuseDetected(refresh)
+    , FamilyRevoked('fam')
+    ]->
+  [ UsedRecord(successor, successor2, client, jkt, user)
+  , RevokedRecord(successor2, client, jkt, user) ]
+#endif
+
+rule ClientAcceptRefresh:
+  [ RefreshResponse(at, refresh) ]
+  --[ ClientRefreshed(at) ]->
+  [ ClientDone(refresh) ]
+
+lemma used_record_sources [sources]:
+  "All refresh successor client jkt user #i.
+     UsedRecord(refresh, successor, client, jkt, user) @ i ==>
+     Ex #j. RefreshUsed(refresh, jkt, user) @ j & #j < #i"
+
+lemma refresh_record_sources [sources]:
+  "All refresh client jkt user #i.
+     RefreshRecord(refresh, client, jkt, user) @ i ==>
+     Ex #j. RefreshIssued(refresh, jkt, user) @ j & #j < #i"
+
+lemma executable_grace_retry:
+  exists-trace
+  "Ex refresh successor jkt #i. GraceReturned(refresh, successor, jkt) @ i"
+
+lemma executable_reuse_revokes:
+  exists-trace
+  "Ex refresh #i #j.
+     ReuseDetected(refresh) @ i & FamilyRevoked('fam') @ j & #i = #j"
+
+lemma grace_returns_same_successor:
+  "All refresh successor jkt #i.
+     GraceReturned(refresh, successor, jkt) @ i ==>
+     (Ex #j. RefreshUsed(refresh, jkt, 'victim') @ j & #j < #i) &
+     (Ex #k. RefreshIssued(successor, jkt, 'victim') @ k & #k < #i) &
+     not (Ex #l. RefreshUsed(successor, jkt, 'victim') @ l & #l < #i)"
+
+lemma grace_same_key:
+  "All refresh successor jkt #i.
+     GraceReturned(refresh, successor, jkt) @ i ==>
+     Ex #j. RefreshIssued(refresh, jkt, 'victim') @ j & #j < #i"
+
+lemma reuse_revokes_family:
+  "All refresh #i.
+     ReuseDetected(refresh) @ i ==>
+     Ex #j. FamilyRevoked('fam') @ j & #j = #i"
+
+lemma no_token_after_revoke:
+  "All at jkt user #i #j.
+     FamilyRevoked('fam') @ i & TokenIssued(at, jkt, user) @ j ==>
+     #j < #i"
+
+end
