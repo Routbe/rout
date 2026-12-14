@@ -1,0 +1,65 @@
+# ImprovMX + Brevo exit (Phase 6A) — staged, fail-closed
+
+Status: code/config/tests only. Nothing live changed: no DNS, MX, mail,
+Vercel or Infomaniak mutation. Defaults preserve today's behaviour, so
+merging this PR cannot break live auth mail; the exit itself is a later
+cutover with its own akkoord.
+
+## What exists after this PR
+
+1. **Uniform transport layer** (`src/emails/transport.ts`): exactly
+   `6a-direct` (own Stalwart submission) and `infomaniak-smtp`.
+   `MAIL_TRANSPORT`, when set, must be one of those two; `brevo`,
+   `postmark` or a typo refuse to send. A selected-but-incomplete
+   transport refuses; there is no cross-provider fallback. The Brevo
+   driver is reachable only via the legacy `MAIL_PROVIDER=brevo` while
+   `MAIL_TRANSPORT` is unset. An unrecognised legacy `MAIL_PROVIDER`
+   keeps today's infomaniak behaviour with a logged warning (production
+   currently carries such a value); setting `MAIL_TRANSPORT` removes
+   that leniency.
+2. **Stalwart engine config** (`infra/mail/`): annotated template +
+   intent (submission/MX/IMAP, DKIM per stream, DANE, MTA-STS, SRS).
+   Not booted; schema must be re-validated against the pinned version
+   on staging.
+3. **Alias engine** (`src/lib/mail/alias-engine.ts`): pure state machine
+   implementing the `formal/mail-6a/AliasLifecycle.tla` invariants
+   (60 s revocation bound, epoch tokens, tombstone-never-reissue,
+   breaker never touches system mail, SRS-verified bounces only) plus
+   an idempotent desired-vs-actual sync plan with conflict-never-
+   overwrite. `MAIL_ALIAS_PROVIDER=stalwart` routes alias operations to
+   the internal sidecar contract; default stays ImprovMX.
+4. **Opt-in OpenPGP/WKD** (`src/emails/pgp.ts`): per-mail
+   `pgp: { mode: "required" | "preferred", armoredPublicKey? }`.
+   WKD discovery (advanced then direct, HTTPS only, size-capped), key
+   validation (user-ID match, not revoked/expired, encryption subkey),
+   RFC 3156 PGP/MIME with a generic outer subject. `required` never
+   falls back to plaintext and never uses the Brevo route; `preferred`
+   downgrades only when no key is published, never on an invalid key.
+
+## Cutover sequence (later, each step own akkoord)
+
+1. Staging: boot pinned Stalwart, validate config schema, deliver to
+   test domains, prove DKIM/SPF/DMARC/DANE/MTA-STS with external
+   validators; rehearse alias sync plan against a directory snapshot.
+2. Set `MAIL_TRANSPORT=infomaniak-smtp` in production (removes legacy
+   leniency, proves the layer), then delete `MAIL_PROVIDER` + Brevo
+   names and revoke the Brevo key.
+3. Point `MAIL_TRANSPORT=6a-direct` at staging-proven submission for
+   system mail first, then auth mail; watch bounce/complaint rates.
+4. `MAIL_ALIAS_PROVIDER=stalwart` after MX cutover; export ImprovMX
+   aliases, reconcile with the sync plan (conflicts manual), then
+   remove ImprovMX DNS/API key.
+5. Deletion PR: remove `brevo-driver.ts`, DMARC-guard Brevo path,
+   ImprovMX client and their env names. Only after 2–4 are proven live.
+
+## Honest gaps
+
+- Stalwart itself is not deployed or boot-tested here; the template is
+  reviewed intent, and the sidecar that applies alias operations to the
+  Stalwart directory still has to be built against the pinned version.
+- PGP opt-in has no user-facing toggle yet; callers pass `pgp` options.
+  WKD publication for `@rout.be` addresses is a DNS/hosting step, not
+  part of this PR.
+- Brevo/ImprovMX code remains until the deletion PR in step 5; this PR
+  makes the exit possible and fail-closed, it does not claim the exit
+  already happened.

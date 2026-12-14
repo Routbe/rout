@@ -8,11 +8,13 @@
  *   - no List-Unsubscribe / List-* / Precedence / X-Campaign / X-Mailin-* headers, ever
  *   - unique cryptographic Message-ID <id@rout.be> + X-Entity-Ref-ID per mail
  *   - auth mail from auth@rout.be, system mail from system@rout.be, Reply-To hallo@rout.be
- * Temporary Phase 5 fallback: Brevo (MAIL_PROVIDER=brevo), strictly via the
- * DMARC guard (dmarc-guard.ts) which rewrites senders @rout.be ->
- * @send.rout.be where Brevo DKIM lives (Reply-To stays hallo@rout.be).
- * The legacy Postmark fallback was removed completely, not moved to
- * @send.rout.be: MAIL_PROVIDER=postmark fails closed with a clear error.
+ * Transport selection lives in transport.ts: the uniform sovereign layer
+ * is MAIL_TRANSPORT=6a-direct (own Stalwart submission) or
+ * infomaniak-smtp, fail-closed with no cross-provider fallback. The
+ * temporary Brevo driver remains reachable only through the legacy
+ * MAIL_PROVIDER=brevo while MAIL_TRANSPORT is unset (staged 6A exit);
+ * Postmark is removed and refuses. Opt-in OpenPGP encryption (pgp.ts)
+ * runs before any transport sees plaintext.
  *
  * Never throws: a failing mail must not break a webhook or a sign-up.
  */
@@ -20,8 +22,10 @@
 import { maskEmail } from "@/lib/security/redact";
 import { buildMimeMessage, newMessageId } from "./mime";
 import { sendViaSmtp, SmtpError } from "./smtp.server";
-import { buildBrevoPayload, mailProvider, sendViaBrevo } from "./brevo-driver";
+import { buildBrevoPayload, sendViaBrevo } from "./brevo-driver";
 import { brevoKeyStatus } from "@/lib/brevo-key";
+import { resolveMailTransport } from "./transport";
+import { encryptMailEntity, fetchWkdKey, PGP_OUTER_SUBJECT, type PgpOptions } from "./pgp";
 import type { EmailCategory } from "./template-ids";
 
 export const AUTH_SENDER = "ROUT Authentication <auth@rout.be>";
@@ -68,6 +72,8 @@ export interface MailOptions {
   htmlFirst?: boolean;
   skipAdminAlert?: boolean;
   correlationId?: string;
+  /** Opt-in OpenPGP encryption to the recipient (pgp.ts). Default off. */
+  pgp?: PgpOptions;
 }
 
 export interface AdminAlertParams {
@@ -96,9 +102,11 @@ function adminAddress(): string {
 }
 
 export function isMailConfigured(): boolean {
-  if (mailProvider() === "postmark") return false;
-  if (mailProvider() === "brevo") return brevoKeyStatus().key !== null;
-  return smtpAccount("auth") !== null || smtpAccount("system") !== null;
+  const auth = resolveMailTransport(process.env, "auth");
+  const system = resolveMailTransport(process.env, "system");
+  const usable = (r: typeof auth) =>
+    r.ok && (r.transport.kind !== "legacy-brevo" || brevoKeyStatus().key !== null);
+  return usable(auth) || usable(system);
 }
 
 function splitSender(sender: string): { name: string; email: string } {
@@ -173,18 +181,17 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   const correlationId = opts.correlationId ?? newCorrelationId();
   const sender = senderFor(opts.category, opts.tags);
   const box: Mailbox = sender === AUTH_SENDER ? "auth" : "system";
-  const provider = mailProvider();
-  if (provider === "postmark") {
-    const msg = "Mail geblokkeerd: MAIL_PROVIDER=postmark is verwijderd (legacy Postmark-fallback bestaat niet meer). Gebruik Infomaniak SMTP of MAIL_PROVIDER=brevo (@send.rout.be).";
-    console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
-    return { sent: false, error: msg };
+  const resolved = resolveMailTransport(process.env, box);
+  if (!resolved.ok) {
+    console.error(`[Mailer] ${resolved.error}`, { correlationId, to: maskEmail(opts.to) });
+    return { sent: false, error: resolved.error };
   }
-  const brevoKey = provider === "brevo" ? brevoKeyStatus().key : null;
-  const account = provider === "infomaniak" ? smtpAccount(box) : null;
-  if (!account && !brevoKey) {
-    const msg = provider === "brevo"
-      ? (brevoKeyStatus().error ?? "BREVO_API_KEY ontbreekt.")
-      : `E-mailverzending is niet geconfigureerd (SMTP_PASS_${box.toUpperCase()} ontbreekt).`;
+  if (resolved.warning) console.warn("[Mailer]", resolved.warning, { correlationId });
+  const provider = resolved.transport.kind;
+  const brevoKey = provider === "legacy-brevo" ? brevoKeyStatus().key : null;
+  const account = provider === "legacy-brevo" ? null : resolved.transport;
+  if (provider === "legacy-brevo" && !brevoKey) {
+    const msg = brevoKeyStatus().error ?? "BREVO_API_KEY ontbreekt.";
     console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
     return { sent: false, error: msg };
   }
@@ -202,11 +209,48 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   const text = opts.text ?? textFromHtml(html);
   const subject = opts.subject ?? "ROUT";
   const label = opts.category ?? "mail";
+
+  // Opt-in OpenPGP: encrypt before any transport sees the plaintext.
+  // "required" never falls back to plaintext; "preferred" downgrades only
+  // when no key is published, never when a published key is invalid.
+  let encryptedEntity: { contentType: string; body: string } | undefined;
+  let outerSubject = subject;
+  if (opts.pgp) {
+    if (provider === "legacy-brevo" && opts.pgp.mode === "required") {
+      const msg = "PGP-vereiste mail wordt niet via de legacy Brevo-route verstuurd; niets verzonden.";
+      console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+      return { sent: false, error: msg };
+    }
+    try {
+      const armored = opts.pgp.armoredPublicKey ?? (await fetchWkdKey(opts.to));
+      if (!armored) {
+        if (opts.pgp.mode === "required") {
+          const msg = "PGP vereist maar geen sleutel gepubliceerd (WKD); niets verzonden.";
+          console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+          return { sent: false, error: msg };
+        }
+        console.warn("[Mailer] PGP preferred but no WKD key; sending plaintext", { correlationId, to: maskEmail(opts.to) });
+      } else {
+        encryptedEntity = await encryptMailEntity({
+          to: opts.to, subject, text, html,
+          ...(opts.attachments ? { attachments: opts.attachments.map((f) => ({ ...f, contentType: mimeFor(f.name) })) } : {}),
+        }, armored);
+        outerSubject = PGP_OUTER_SUBJECT;
+      }
+    } catch (error) {
+      const msg = `PGP-versleuteling mislukt; niets verzonden (${error instanceof Error ? error.message : "onbekend"}).`;
+      console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+      return { sent: false, error: msg };
+    }
+  }
   console.info("[Mailer] sending", { correlationId, provider, to: maskEmail(opts.to), category: opts.category ?? "(none)", params: summariseParams(opts.params) });
 
   let result: { sent: boolean; error?: string } = { sent: false, error: "Mail provider not configured." };
   if (remaining() === 0) return { sent: false, error: "Mail delivery deadline exceeded." };
   if (brevoKey) {
+    if (encryptedEntity) {
+      return { sent: false, error: "Versleutelde mail wordt niet via de legacy Brevo-route verstuurd; niets verzonden." };
+    }
     try {
       const payload = buildBrevoPayload({
         from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
@@ -225,19 +269,24 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   if (account) {
     const from = splitSender(sender);
     const message = buildMimeMessage({
-      from: { name: from.name, email: account.user },
+      from: { name: from.name, email: account.fromEmail },
       to: opts.to,
       replyTo: opts.replyTo ?? REPLY_TO,
-      subject,
-      html,
-      text,
+      subject: outerSubject,
+      html: encryptedEntity ? "" : html,
+      text: encryptedEntity ? "" : text,
       messageId: newMessageId(),
       entityRefId: correlationId,
-      ...(opts.attachments ? { attachments: opts.attachments.map((f) => ({ ...f, contentType: mimeFor(f.name) })) } : {}),
+      ...(encryptedEntity
+        ? { encryptedEntity }
+        : opts.attachments ? { attachments: opts.attachments.map((f) => ({ ...f, contentType: mimeFor(f.name) })) } : {}),
     });
     try {
-      await sendViaSmtp({ ...account, timeoutMs: remaining() }, { from: account.user, to: opts.to }, message);
-      console.info(`[Mailer] ${label} sent via Infomaniak SMTP`, { correlationId });
+      await sendViaSmtp(
+        { host: account.host, port: account.port, user: account.user, pass: account.pass, timeoutMs: remaining() },
+        { from: account.fromEmail, to: opts.to }, message,
+      );
+      console.info(`[Mailer] ${label} sent via ${account.kind}`, { correlationId });
       result = { sent: true };
     } catch (error) {
       const transient = !(error instanceof SmtpError) || error.transient;
