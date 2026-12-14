@@ -66,13 +66,13 @@ describe("SECURITY DEFINER inventory is complete and exact", () => {
   });
 });
 
-describe("the 24 post-inventory definers (classes L/M/N) are guarded", () => {
+describe("the 35 post-inventory definers (classes L/M/N) are guarded", () => {
   const L = classEntries("L");
   const M = classEntries("M");
   const N = classEntries("N");
 
-  it("counts 9 system/admin-guarded, 6 caller-bound and 9 token/hash-bound", () => {
-    expect([L.length, M.length, N.length]).toEqual([9, 6, 9]);
+  it("counts 15 system/admin-guarded, 11 caller-bound and 9 token/hash-bound", () => {
+    expect([L.length, M.length, N.length]).toEqual([15, 11, 9]);
   });
 
   it("L/M bodies guard on rout_current_user_id with errcode 42501", () => {

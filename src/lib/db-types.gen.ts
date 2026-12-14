@@ -3040,6 +3040,43 @@ export interface PublicWorkspacesRow {
   "entity_type": string;
 }
 
+export interface PublicZkAuditAnchorsRow {
+  "id": string;
+  "day": string | Date;
+  "last_id": string;
+  "last_hash": string;
+  "disclosure_root": string;
+  "entry_hash": string;
+  "tlog_index": string | null;
+  "anchored_at": string | Date;
+}
+
+export interface PublicZkBlindIndexesRow {
+  "user_id": string;
+  "field": string;
+  "index_value": Uint8Array;
+  "index_version": number;
+  "created_at": string | Date;
+}
+
+export interface PublicZkSealedFieldsRow {
+  "user_id": string;
+  "field": string;
+  "ciphertext": string;
+  "updated_at": string | Date;
+}
+
+export interface PublicZkUserKeysRow {
+  "user_id": string;
+  "transit_key_name": string;
+  "wrapped_dek": string | null;
+  "transit_key_version": number | null;
+  "status": string;
+  "created_at": string | Date;
+  "shredding_at": string | Date | null;
+  "shredded_at": string | Date | null;
+}
+
 export interface StorageBucketsRow {
   "id": string;
   "name": string;
@@ -3305,6 +3342,10 @@ export interface DbTables {
   "public.workspace_trust_events": PublicWorkspaceTrustEventsRow;
   "public.workspace_work_emails": PublicWorkspaceWorkEmailsRow;
   "public.workspaces": PublicWorkspacesRow;
+  "public.zk_audit_anchors": PublicZkAuditAnchorsRow;
+  "public.zk_blind_indexes": PublicZkBlindIndexesRow;
+  "public.zk_sealed_fields": PublicZkSealedFieldsRow;
+  "public.zk_user_keys": PublicZkUserKeysRow;
   "storage.buckets": StorageBucketsRow;
   "storage.objects": StorageObjectsRow;
 }

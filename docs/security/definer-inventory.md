@@ -20,8 +20,8 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | I schrijvend, auth/sessie, zonder caller-check | 36 | caller-check of token-binding per functie, kleine PR |
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
 | K schrijvend, overig, zonder caller-check | 45 | caller-check per functie; cron/systeem-deel in 0313 |
-| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327) | 9 | klaar; guard + PUBLIC-revoke bij aanmaak |
-| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322) | 6 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
+| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327/0331) | 15 | klaar; guard + PUBLIC-revoke bij aanmaak |
+| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331) | 11 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
 | N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322) | 9 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
 Totaal: 584 (560 oorspronkelijk + 24 nieuw in L/M/N, incl. 0327 JAR jti-claim in L). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
@@ -631,7 +631,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `vault_enclave.register_server_key(p_kid bytea, p_public_key bytea, p_wrapped_seed bytea, p_kek_id bytea)`
 
 
-### L nieuw, systeem/admin-guard in de body (9)
+### L nieuw, systeem/admin-guard in de body (15)
 
 - `public.rout_agent_budget_consume(p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer)`
 - `public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)`
@@ -643,7 +643,14 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_device_poll(p_device_hash text, p_client text)`
 - `public.rout_oauth_jar_jti_claim(p_client text, p_jti_hash text, p_expires_at timestamp with time zone)`
 
-### M nieuw, caller-gebonden aan de sessie (6)
+- `public.rout_zk_anchor_latest()`
+- `public.rout_zk_anchor_record(p_day date, p_last_id bigint, p_last_hash text, p_disclosure_root text, p_entry_hash text, p_tlog_index bigint)`
+- `public.rout_zk_blind_lookup(p_field text, p_index bytea, p_version integer)`
+- `public.rout_zk_disclosure_heads()`
+- `public.rout_zk_shred_begin(p_user uuid)`
+- `public.rout_zk_shred_complete(p_user uuid)`
+
+### M nieuw, caller-gebonden aan de sessie (11)
 
 - `public.rout_agent_access_disabled(p_user uuid)`
 - `public.rout_agent_kill_switch_get()`
@@ -651,6 +658,12 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_code_issue_v2(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text)`
 - `public.rout_oauth_device_decide(p_user_hash text, p_approve boolean)`
 - `public.rout_oauth_device_lookup(p_user_hash text)`
+
+- `public.rout_zk_blind_put(p_user uuid, p_field text, p_index bytea, p_version integer)`
+- `public.rout_zk_key_get(p_user uuid)`
+- `public.rout_zk_key_register(p_user uuid, p_key_name text, p_wrapped_dek text, p_key_version integer)`
+- `public.rout_zk_sealed_get(p_user uuid, p_field text)`
+- `public.rout_zk_sealed_put(p_user uuid, p_field text, p_ciphertext text)`
 
 ### N nieuw, token/hash-gebonden (9)
 

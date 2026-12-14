@@ -2334,6 +2334,71 @@
    "vercelAdmin": false
   },
   {
+   "name": "OPENBAO_ADDR",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_CA_FILE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_ROLE_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_SECRET_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_TRANSIT_MOUNT",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "OWNER_EMAILS",
    "class": "required-config",
    "owner": "rout-app",
@@ -3007,6 +3072,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_TLOG_APPEND_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-anchor-worker.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_TREASURY_BIC",
    "class": "public-config",
    "owner": "rout-core",
@@ -3107,6 +3185,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_ZKDB_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/zkdb/transit.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
