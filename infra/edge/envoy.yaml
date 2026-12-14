@@ -1,0 +1,168 @@
+# ROUT own-edge Envoy variant (alternative to infra/edge/Caddyfile).
+#
+# Status: configuration only, nothing deployed. Caddy remains the chosen
+# edge; this file exists so the post-quantum + mTLS profile is proven
+# portable and not a single-vendor accident. Requires Envoy >= 1.40 with
+# the BoringSSL backend: X25519MLKEM768 entered the default ECDH curves
+# there, and is pinned explicitly below so a runtime-flag or version
+# change cannot silently drop it. The runtime flag
+# envoy.reloadable_features.pqc_default_ecdh_curves MUST NOT be set false.
+#
+# Own-edge dual-stack is definitive: one Envoy per edge node behind the
+# per-node floating IPv4+IPv6 pair, no Octavia amphorae on the public
+# path. Certificates/keys are file paths on tmpfs (SOPS-decrypted);
+# no key material lives in this repository.
+admin:
+  address:
+    socket_address: { address: 127.0.0.1, port_value: 9901 }
+
+static_resources:
+  listeners:
+    # Public surface: hybrid PQ key exchange first, classical fallback for
+    # clients without ML-KEM. TLS 1.3 only on the own edge; the PQ group
+    # is a TLS 1.3 group, and a 1.2 fallback would be a downgrade path.
+    - name: public_https
+      address:
+        socket_address: { address: "::", port_value: 443, ipv4_compat: true }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: public
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: public_routes
+                  virtual_hosts:
+                    - name: rout_public
+                      domains: ["rout.be", "www.rout.be", "edge.rout.be"]
+                      routes:
+                        - match: { prefix: "/api/internal" }
+                          direct_response: { status: 403 }
+                        - match: { prefix: "/admin" }
+                          direct_response: { status: 404 }
+                        - match: { prefix: "/" }
+                          route: { cluster: app }
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: [X25519MLKEM768, X25519, P-256]
+                tls_certificates:
+                  - certificate_chain: { filename: /run/rout-secrets/edge/public-chain.crt }
+                    private_key: { filename: /run/rout-secrets/edge/public.key }
+              # No client certificate on the public surface.
+              require_client_certificate: false
+
+    # Admin surface: mTLS client-certificate gate (dedicated admin client
+    # CA) before any HTTP is spoken, mirroring the Caddy require_and_verify
+    # contract. Passkeys remain mandatory inside the gate.
+    - name: admin_https
+      address:
+        socket_address: { address: "::", port_value: 8443, ipv4_compat: true }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: admin
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: admin_routes
+                  virtual_hosts:
+                    - name: rout_admin
+                      domains: ["rout.dlp.li"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: rout_admin }
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              require_client_certificate: true
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: [X25519MLKEM768, X25519, P-256]
+                tls_certificates:
+                  - certificate_chain: { filename: /run/rout-secrets/edge/admin-chain.crt }
+                    private_key: { filename: /run/rout-secrets/edge/admin.key }
+                validation_context:
+                  trusted_ca: { filename: /run/rout-secrets/admin-client-ca/chain.crt }
+                  # Revocation: CRL published by infra/pki gencrl.
+                  crl: { filename: /run/rout-secrets/admin-client-ca/crl.pem }
+
+  clusters:
+    # Internal service mTLS: edge presents a service-CA client certificate,
+    # upstream presents a service-CA server certificate, both legs pin the
+    # hybrid PQ group. A plain-HTTP upstream is not a valid configuration.
+    - name: app
+      type: STRICT_DNS
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: app
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: app-blue.app.internal, port_value: 3443 }
+              - endpoint:
+                  address:
+                    socket_address: { address: app-green.app.internal, port_value: 3443 }
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: app.app.internal
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_3
+              ecdh_curves: [X25519MLKEM768, X25519, P-256]
+            tls_certificates:
+              - certificate_chain: { filename: /run/rout-secrets/service-ca/client-rout_edge.crt }
+                private_key: { filename: /run/rout-secrets/service-ca/client-rout_edge.key }
+            validation_context:
+              trusted_ca: { filename: /run/rout-secrets/service-ca/chain.crt }
+              match_typed_subject_alt_names:
+                - san_type: DNS
+                  matcher: { exact: app.app.internal }
+
+    - name: rout_admin
+      type: STRICT_DNS
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: rout_admin
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: rout-admin-1.app.internal, port_value: 3443 }
+              - endpoint:
+                  address:
+                    socket_address: { address: rout-admin-2.app.internal, port_value: 3443 }
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: rout-admin.app.internal
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_3
+              ecdh_curves: [X25519MLKEM768, X25519, P-256]
+            tls_certificates:
+              - certificate_chain: { filename: /run/rout-secrets/service-ca/client-rout_edge.crt }
+                private_key: { filename: /run/rout-secrets/service-ca/client-rout_edge.key }
+            validation_context:
+              trusted_ca: { filename: /run/rout-secrets/service-ca/chain.crt }
+              match_typed_subject_alt_names:
+                - san_type: DNS
+                  matcher: { exact: rout-admin.app.internal }

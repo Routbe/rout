@@ -65,6 +65,12 @@ http:// {
 }
 
 {$PRIMARY_DOMAIN} {
+    tls {
+        # Hybrid post-quantum key exchange first (X25519MLKEM768, Caddy
+        # >= 2.10 / Go >= 1.24), classical fallback. Pinning the list
+        # explicitly keeps a future default change from dropping ML-KEM.
+        curves x25519mlkem768 x25519 secp256r1
+    }
     # Omni SSE stream: no buffering, long-lived. Ticket auth is enforced
     # by the worker; only the primary domain exposes it, never member
     # subdomains. Requires the omni-worker compose profile on this node.
@@ -87,6 +93,7 @@ http:// {
 https:// {
     tls {
         on_demand
+        curves x25519mlkem768 x25519 secp256r1
     }
     import rout_proxy
 }

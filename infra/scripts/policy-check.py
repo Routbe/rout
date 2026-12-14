@@ -87,6 +87,24 @@ def check(root: Path = ROOT) -> list[str]:
     need("ADMIN_CLIENT_CN" in caddy, "admin client allowlist missing")
     need("x25519mlkem768" in caddy, "hybrid PQ curve pin missing")
     need("protocols h1 h2" in caddy, "HTTP/3 must stay off until UDP proof")
+    # Post-quantum profile: hybrid group pinned on every leg, internal
+    # service-mTLS upstreams, Envoy variant at parity, root self-host
+    # Caddyfile pinned too. Own-edge is definitive (no Octavia amphorae).
+    need(caddy.count("tls_curves x25519mlkem768") == 2,
+         "internal mTLS legs must pin x25519mlkem768")
+    need(caddy.count("tls_client_auth") == 2,
+         "internal upstreams must present the rout_edge client certificate")
+    need("reverse_proxy app-blue:3000" not in caddy,
+         "plain-HTTP internal upstream found")
+    need("no Octavia amphorae" in caddy, "own-edge decision must stay explicit")
+    envoy = text("edge/envoy.yaml")
+    need(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]") == 4,
+         "Envoy variant must pin X25519MLKEM768 on all four TLS contexts")
+    need("require_client_certificate: true" in envoy,
+         "Envoy admin listener must require client certificates")
+    root_caddy = text("../Caddyfile")
+    need(root_caddy.count("curves x25519mlkem768") == 2,
+         "root self-host Caddyfile must pin x25519mlkem768 on both vhosts")
 
     # Secret manifest completeness.
     manifest_path = root / "secrets" / "rotation-manifest.json"
@@ -126,7 +144,7 @@ def main() -> int:
         for failure in failures:
             print(f"FAIL {failure}")
         return 1
-    print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, "
+    print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, PQ hybrid TLS, "
           "28-name manifest, no secret-shaped values")
     return 0
 
