@@ -69,8 +69,19 @@ jobs:
           tofu init -backend=false -input=false
           tofu validate
           # Provider schema gate: both providers must resolve their full
-          # schema offline; a partial/empty schema fails pre-apply.
-          tofu providers schema -json > "$RUNNER_TEMP/tofu-schema.json"
+          # schema; a partial/empty schema fails pre-apply. The schema
+          # command needs an initialized backend, so it runs on a temp
+          # copy with the s3 backend block stripped (no state contact).
+          schema_copy="$RUNNER_TEMP/tofu-schema-copy"
+          cp -r "$GITHUB_WORKSPACE/infra/opentofu" "$schema_copy"
+          python3 - "$schema_copy/environments/staging/versions.tf" <<'PYEOF'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          p.write_text(p.read_text().replace('backend "s3" {}', ""))
+          PYEOF
+          (cd "$schema_copy/environments/staging" && \
+            tofu init -backend=false -input=false >/dev/null && \
+            tofu providers schema -json > "$RUNNER_TEMP/tofu-schema.json")
           python3 - <<'PY'
           import json, os, sys
           doc = json.load(open(os.environ["RUNNER_TEMP"] + "/tofu-schema.json"))
