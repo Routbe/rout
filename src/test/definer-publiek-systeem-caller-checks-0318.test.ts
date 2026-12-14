@@ -32,7 +32,7 @@ const ALREADY_BOUND: Array<[string, string]> = [
   ["public.rout_lead_capture_insert", "contact_form"],
   ["public.rout_poll_vote", "poll_votes"],
   ["public.rout_protocol_dpop_spend", "protocol_dpop_jti"],
-  ["public.rout_rate_limit_check_and_increment", "rate_limits"],
+  // rout_rate_limit_check_and_increment was removed by db/0331 (zero-IP).
   ["public.submit_public_feedback", "feedback_form_is_public"],
   ["vault_enclave.register_server_key", "caller_user_id()"],
 ];

@@ -34,12 +34,11 @@ export async function getMember360(userId: string) {
   }));
 
   const sessions = email
-    ? ((await sql`select s."createdAt" as created_at, s."updatedAt" as updated_at, s."ipAddress" as ip, s."userAgent" as ua
+    ? ((await sql`select s."createdAt" as created_at, s."updatedAt" as updated_at, s."userAgent" as ua
           from neon_auth.session s join neon_auth."user" u on u.id = s."userId"
           where lower(u.email) = lower(${email}) order by s."updatedAt" desc limit 5`.catch(() => [])) as Row[]).map((r) => ({
         createdAt: iso(r["created_at"]),
         lastSeen: iso(r["updated_at"]),
-        ip: (r["ip"] as string | null) ?? null,
         userAgent: (r["ua"] as string | null) ?? null,
       }))
     : [];

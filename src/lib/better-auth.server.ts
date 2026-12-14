@@ -447,7 +447,13 @@ export function createRoutAuth(request?: Request) {
       ),
       // lax lets the top-level OAuth redirect back carry the state cookie.
       defaultCookieAttributes: AUTH_COOKIE_ATTRIBUTES,
-      ipAddress: { ipAddressHeaders: process.env["SELFHOST_ENABLED"] === "true" ? ["x-real-ip"] : ["x-real-ip", "x-vercel-forwarded-for"] },
+      // Zero-IP: Better Auth must never persist a client address on the
+      // session row (neon_auth.session."ipAddress"); db/0331 nulls the
+      // historical values and adds a CHECK that keeps the column null.
+      // Rate limiting reads the edge headers itself (client-ip.ts) and
+      // counts only in volatile sketches, so nothing needs the address
+      // stored. disableIpTracking also stops Better Auth deriving one.
+      ipAddress: { disableIpTracking: true },
       database: { generateId: () => crypto.randomUUID() },
     },
     telemetry: { enabled: false },
