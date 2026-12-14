@@ -1264,6 +1264,7 @@ export interface PublicOauthAuthCodesRow {
   "rich_identity": boolean;
   "auth_time": string | Date | null;
   "resource": string | null;
+  "dpop_jkt": string | null;
 }
 
 export interface PublicOauthClientAssertionJtiRow {
@@ -1421,6 +1422,9 @@ export interface PublicOauthRefreshTokensRow {
   "created_at": string | Date;
   "resource": string | null;
   "dpop_jkt": string | null;
+  "successor_hash": string | null;
+  "successor_sealed": string | null;
+  "grace_until": string | Date | null;
 }
 
 export interface PublicOauthSigningKeysRow {
