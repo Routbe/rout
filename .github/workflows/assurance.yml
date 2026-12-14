@@ -27,6 +27,7 @@ on:
       - "scripts/assurance-graph.mjs"
       - "scripts/assurance-graph-lib.mjs"
       - "scripts/normalize-dist.mjs"
+      - "scripts/repro-diff.py"
       - "src/test/assurance-graph.test.ts"
       - "docs/security/ASSURANCE-GRAPH.md"
       - ".github/workflows/assurance.yml"
@@ -88,10 +89,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar"
           if ! cmp "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar"; then
             echo "REPRODUCIBILITY FAILURE: OCI tars differ" >&2
-            for n in a b; do
-              echo "--- tar $n entries"; tar -tf "$RUNNER_TEMP/rout-app-$n.tar"
-              echo "--- tar $n index.json"; tar -xOf "$RUNNER_TEMP/rout-app-$n.tar" index.json; echo
-            done
+            python3 scripts/repro-diff.py "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar" || true
             exit 1
           fi
           A="$(node scripts/assurance-graph.mjs oci-digest --tar "$RUNNER_TEMP/rout-app-a.tar")"
