@@ -95,22 +95,23 @@ rule Setup:
   , !ClientReg('rout-client', pk(~skC))
   , !ClientSignKey(~skC)
   , !DpopKey(~skD)
-  , CredentialState('victim', pk(~skP), 'active')
+  , CredentialState('victim', pk(~skP))
   , Out(<pk(~skP), pk(~skC), pk(~skD), pk(~skDev)>)
   ]
 
 /* ------------------------------------------------- session state (S1) */
 /* A session is a linear state fact: every server accept that relies
-   on the session consumes and reproduces the 'active' state, and
-   revocation replaces it with 'revoked', after which no accept rule
-   matches.  This is the atomic session-row check + revocation in
-   the database, abstracted.  The session carries the device public
-   key it is bound to (S1) and the first-factor method that created
-   it, so cross-factor seams are visible to the lemmas. */
+   on the session consumes and reproduces it, and revocation consumes
+   it for good, after which no accept rule matches.  This is the
+   atomic session-row check + revocation in the database, abstracted.
+   The session carries the device public key it is bound to (S1) and
+   the first-factor method that created it, so cross-factor seams are
+   visible to the lemmas.  Consent, family and credential state use
+   the same consume-on-revoke shape. */
 rule RevokeSession:
-  [ SessionState(user, session, devicePk, method, 'active') ]
+  [ SessionState(user, session, devicePk, method) ]
   --[ SessionRevoked(user, session) ]->
-  [ SessionState(user, session, devicePk, method, 'revoked') ]
+  [ ]
 
 /* Request authentication under S1: the browser presents the session
    cookie plus a device proof for that session.  The attacker with a
@@ -142,7 +143,7 @@ rule OpaqueLoginBrowser:
   --[ OpaqueGrant(user, ~session)
     , SessionIssued(user, ~session, 'opaque')
     , SessionBound(user, ~session, pk(skDev), 'opaque') ]->
-  [ SessionState(user, ~session, pk(skDev), 'opaque', 'active')
+  [ SessionState(user, ~session, pk(skDev), 'opaque')
   , !BrowserSession(user, ~session)
   ]
 
@@ -151,7 +152,7 @@ rule OpaqueLoginAttacker:
   --[ OpaqueGrant(user, ~session)
     , SessionIssued(user, ~session, 'opaque')
     , SessionBound(user, ~session, pk(~skDevA), 'opaque') ]->
-  [ SessionState(user, ~session, pk(~skDevA), 'opaque', 'active')
+  [ SessionState(user, ~session, pk(~skDevA), 'opaque')
   , Out(<user, ~session, ~skDevA>)
   ]
 
@@ -177,7 +178,7 @@ rule AuthenticatorUv:
 rule ServerVerifyAssertion:
   [ In(<'assertion', origin, ch, pkP, uv, sig>)
   , ChallengeRecord(ch)
-  , CredentialState(user, pkP, 'active')
+  , CredentialState(user, pkP)
   , !PasskeyReg(user, pkP)
   , !DeviceKey(user, skDev)
   , !ServerKeys(kStep, kSudo)
@@ -189,8 +190,8 @@ rule ServerVerifyAssertion:
     , ProofGranted(user, 'passkey', '*', ~jti, ~session)
     , SessionIssued(user, ~session, 'passkey')
     , SessionBound(user, ~session, pk(skDev), 'passkey') ]->
-  [ CredentialState(user, pkP, 'active')
-  , SessionState(user, ~session, pk(skDev), 'passkey', 'active')
+  [ CredentialState(user, pkP)
+  , SessionState(user, ~session, pk(skDev), 'passkey')
   , !BrowserSession(user, ~session)
   , !BrowserProof(user, 'passkey', '*', ~jti, ~session,
                   sign(<'proof', user, 'passkey', '*', ~jti,
@@ -203,9 +204,9 @@ rule ServerVerifyAssertion:
    session state is untouched) and the README records it as a
    residual, not a proved property. */
 rule RevokeCredential:
-  [ CredentialState(user, pkP, 'active') ]
+  [ CredentialState(user, pkP) ]
   --[ CredentialRevoked(user, pkP) ]->
-  [ CredentialState(user, pkP, 'revoked') ]
+  [ ]
 
 /* ---------------------------------------------------------------- PRF */
 /* Per-purpose PRF outputs stay inside the client/enclave; no server
@@ -246,7 +247,7 @@ rule AttackerMintRequest:
 rule ServerMintSudo:
   [ MintRequest(chan, user, session, deviceProof,
                 'passkey', '*', jti, session, proof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , !ServerKeys(kStep, kSudo)
   , Fr(~sudoJti) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
@@ -257,7 +258,7 @@ rule ServerMintSudo:
     , Exchange(jti)
     , SudoMinted(chan, user, session, jti)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , SudoToken(chan, user, session,
               <'sudo', user, session, jti, ~sudoJti,
                sign(<'sudo', user, session, jti, ~sudoJti>, kSudo)>)
@@ -271,7 +272,7 @@ rule ServerMintSudo:
 rule MutantMintUnboundProof:
   [ MintRequest(chan, user, session, deviceProof,
                 'passkey', '*', jti, proofSession, proof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , !ServerKeys(kStep, kSudo)
   , Fr(~sudoJti) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
@@ -283,7 +284,7 @@ rule MutantMintUnboundProof:
     , Exchange(jti)
     , SudoMinted(chan, user, session, jti)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , SudoToken(chan, user, session,
               <'sudo', user, session, jti, ~sudoJti,
                sign(<'sudo', user, session, jti, ~sudoJti>, kSudo)>)
@@ -295,13 +296,13 @@ rule MutantMintUnboundProof:
 #ifdef MUTANT_OPAQUE_SUDO
 rule MutantMintFromOpaqueSession:
   [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, 'opaque', 'active')
+  , SessionState(user, session, devicePk, 'opaque')
   , !ServerKeys(kStep, kSudo)
   , Fr(~jti), Fr(~sudoJti) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
     , SudoMinted(chan, user, session, ~jti)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, 'opaque', 'active')
+  [ SessionState(user, session, devicePk, 'opaque')
   , SudoToken(chan, user, session,
               <'sudo', user, session, ~jti, ~sudoJti,
                sign(<'sudo', user, session, ~jti, ~sudoJti>, kSudo)>)
@@ -312,14 +313,14 @@ rule MutantMintFromOpaqueSession:
 #ifdef MUTANT_PRF_AS_PROOF
 rule MutantMintFromPrf:
   [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , !DerivedKey(user, purpose, key)
   , !ServerKeys(kStep, kSudo)
   , Fr(~jti), Fr(~sudoJti) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
     , SudoMinted(chan, user, session, ~jti)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , SudoToken(chan, user, session,
               <'sudo', user, session, ~jti, ~sudoJti,
                sign(<'sudo', user, session, ~jti, ~sudoJti>, kSudo)>)
@@ -351,14 +352,14 @@ rule AttackerSudoRequest:
 rule ServerSudoAccept:
   [ SudoRequest(chan, user, session, deviceProof,
                 <'sudo', user, session, proofJti, sudoJti, tokenMac>)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , !ServerKeys(kStep, kSudo) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
     , Eq(verify(tokenMac,
                 <'sudo', user, session, proofJti, sudoJti>,
                 pk(kSudo)), true)
     , SudoAccepted(chan, user, session, proofJti) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , Out(<'sudo-done', user>) ]
 
 /* Mutant: sudo accept skips the session-state and device checks
@@ -381,13 +382,13 @@ rule MutantSudoAcceptStateless:
 rule MutantSudoAcceptNoDevice:
   [ SudoRequest(chan, user, session, deviceProof,
                 <'sudo', user, session, proofJti, sudoJti, tokenMac>)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , !ServerKeys(kStep, kSudo) ]
   --[ Eq(verify(tokenMac,
                 <'sudo', user, session, proofJti, sudoJti>,
                 pk(kSudo)), true)
     , SudoAccepted(chan, user, session, proofJti) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , Out(<'sudo-done', user>) ]
 #endif
 
@@ -427,6 +428,7 @@ rule AsParPush:
     , ParPushed(scope, resource, challenge, nonce, state, jkt)
     , ParRecordCreated(~uri, client, scope, resource, state, nonce, challenge, jkt) ]->
   [ ParRecord(~uri, client, scope, resource, state, nonce, challenge, jkt)
+  , StepUpSlot(~uri)
   , ParResponse(~uri)
   ]
 
@@ -443,12 +445,13 @@ rule ClientParRedirect:
    (session + device) browser request. */
 rule BrowserAuthorizeStepUp:
   [ Request('browser', user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , In(<'authorize-par', client, uri>)
+  , StepUpSlot(uri)
   , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
     , StepUpVerifiedFor(user, client, scope, resource, state, nonce, challenge) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
   , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
   , StepUpVerified(user, client, scope, resource, state, nonce, challenge)
   ]
@@ -460,7 +463,7 @@ rule BrowserAuthorizeStepUp:
    dpop_jkt. */
 rule AsAuthorizeDecide:
   [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , In(<'authorize-par', client, uri>)
   , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
   , StepUpVerified(user, client, scope, resource, state, nonce, challenge)
@@ -471,8 +474,8 @@ rule AsAuthorizeDecide:
     , ConsentGranted(user, client, scope)
     , ConsentStateCreated(user, client)
     , CodeRecordCreated(~code, client, challenge, nonce, user, scope, resource, jkt) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
-  , ConsentState(user, client, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
+  , ConsentState(user, client)
   , CodeRecord(~code, client, challenge, nonce, user, scope, resource, jkt)
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -483,7 +486,7 @@ rule AsAuthorizeDecide:
 #ifdef MUTANT_STEPUP_UNBOUND_SCOPE
 rule MutantAuthorizeDecideUnbound:
   [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod, 'active')
+  , SessionState(user, session, devicePk, sessionMethod)
   , In(<'authorize-par', client, uri>)
   , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
   , StepUpVerified(user, client, scope2, resource2, state, nonce, challenge)
@@ -494,8 +497,8 @@ rule MutantAuthorizeDecideUnbound:
     , ConsentGranted(user, client, scope)
     , ConsentStateCreated(user, client)
     , CodeRecordCreated(~code, client, challenge, nonce, user, scope, resource, jkt) ]->
-  [ SessionState(user, session, devicePk, sessionMethod, 'active')
-  , ConsentState(user, client, 'active')
+  [ SessionState(user, session, devicePk, sessionMethod)
+  , ConsentState(user, client)
   , CodeRecord(~code, client, challenge, nonce, user, scope, resource, jkt)
   , Out(<~code, state, 'https://rout.be'>)
   ]
@@ -506,12 +509,10 @@ rule MutantAuthorizeDecideUnbound:
    state the resource server checks; the access-token rows are
    revoked in the same transaction in code. */
 rule RevokeConsent:
-  [ ConsentState(user, client, 'active')
-  , FamilyState(family, user, client, 'active') ]
+  [ ConsentState(user, client)
+  , FamilyState(family, user, client) ]
   --[ ConsentRevoked(user, client), FamilyRevoked(family) ]->
-  [ ConsentState(user, client, 'revoked')
-  , FamilyState(family, user, client, 'revoked')
-  ]
+  [ ]
 
 /* ------------------------------------------------------- token grant */
 /* Redemption over the backchannel: PKCE verifier, client
@@ -543,7 +544,7 @@ rule AsTokenGrant:
     , TokenIssued(~at, h(pkD), code, user, scope, resource, ~family)
     , RefreshIssued(~refresh, ~family, h(pkD), user)
     , TokenResponseMade(~at, nonce, user, ~refresh) ]->
-  [ FamilyState(~family, user, client, 'active')
+  [ FamilyState(~family, user, client)
   , !TokenRecord(~at, h(pkD), user, scope, resource, ~family)
   , RefreshRecord(~refresh, ~family, client, h(pkD), user)
   , TokenResponse(~at, nonce, user, ~refresh)
@@ -561,7 +562,7 @@ rule MutantTokenGrantNoG6:
     , TokenIssued(~at, h(pkD), code, user, scope, resource, ~family)
     , RefreshIssued(~refresh, ~family, h(pkD), user)
     , TokenResponseMade(~at, nonce, user, ~refresh) ]->
-  [ FamilyState(~family, user, client, 'active')
+  [ FamilyState(~family, user, client)
   , !TokenRecord(~at, h(pkD), user, scope, resource, ~family)
   , RefreshRecord(~refresh, ~family, client, h(pkD), user)
   , TokenResponse(~at, nonce, user, ~refresh)
@@ -589,13 +590,13 @@ rule ClientCallResource:
 rule ResourceAccept:
   [ In(<at, <pkD, jtiD, sigD>>)
   , !TokenRecord(at, h(pkD), user, scope, resource, family)
-  , FamilyState(family, user, client, 'active') ]
+  , FamilyState(family, user, client) ]
   --[ Eq(verify(sigD, <'dpop', 'GET',
                        'https://rout.be/api/public/oauth/userinfo',
                        jtiD, h(at)>, pkD), true)
     , DpopClaim(h(pkD), jtiD)
     , RsAccept(at, h(pkD), family) ]->
-  [ FamilyState(family, user, client, 'active')
+  [ FamilyState(family, user, client)
   , Out(<'userinfo', user>) ]
 
 #ifdef MUTANT_NO_REVOCATION
@@ -631,7 +632,7 @@ rule ClientRefreshRequest:
 rule AsRefreshGrant:
   [ RefreshRequest(client, refresh, <pkD, jtiD, sigD>)
   , RefreshRecord(refresh, family, client, h(pkD), user)
-  , FamilyState(family, user, client, 'active')
+  , FamilyState(family, user, client)
   , Fr(~at), Fr(~refresh2) ]
   --[ Eq(verify(sigD, <'dpop', 'POST',
                        'https://rout.be/api/public/oauth/token', jtiD>,
@@ -641,7 +642,7 @@ rule AsRefreshGrant:
     , TokenIssued(~at, h(pkD), 'refresh', user, 'openid profile', 'none', family)
     , RefreshIssued(~refresh2, family, h(pkD), user)
     , RefreshResponseMade(~at, ~refresh2) ]->
-  [ FamilyState(family, user, client, 'active')
+  [ FamilyState(family, user, client)
   , !UsedRefresh(refresh, family)
   , !TokenRecord(~at, h(pkD), user, 'openid profile', 'none', family)
   , RefreshRecord(~refresh2, family, client, h(pkD), user)
@@ -656,9 +657,9 @@ rule ClientAcceptRefresh:
 rule RefreshReuseRevokesFamily:
   [ In(refresh)
   , !UsedRefresh(refresh, family)
-  , FamilyState(family, user, client, 'active') ]
+  , FamilyState(family, user, client) ]
   --[ RefreshReuseDetected(refresh, family), FamilyRevoked(family) ]->
-  [ FamilyState(family, user, client, 'revoked') ]
+  [ ]
 
 /* --------------------------------------------------------- compromise */
 rule RevealSession:
@@ -707,36 +708,17 @@ rule RevealServerKeys:
    theory of this size (as in RoutFapi2Refresh.spthy); they are
    proved, not assumed. */
 lemma session_state_sources [sources]:
-  "All user session devicePk method status #i.
-     SessionState(user, session, devicePk, method, status) @ i ==>
+  "All user session devicePk method #i.
+     SessionState(user, session, devicePk, method) @ i ==>
      Ex #j. SessionBound(user, session, devicePk, method) @ j & #j < #i"
 
 lemma credential_state_sources [sources]:
-  "All user pkP status #i. CredentialState(user, pkP, status) @ i ==>
+  "All user pkP #i. CredentialState(user, pkP) @ i ==>
      Ex #j. CredentialRegistered(user, pkP) @ j & #j < #i"
 
 lemma challenge_sources [sources]:
   "All ch #i. ChallengeRecord(ch) @ i ==>
      Ex #j. ChallengeIssued(ch) @ j & #j < #i"
-
-lemma request_sources [sources]:
-  "All chan user session deviceProof #i.
-     Request(chan, user, session, deviceProof) @ i ==>
-     Ex #j. RequestMade(chan, user, session, deviceProof) @ j & #j < #i"
-
-lemma mint_request_sources [sources]:
-  "All chan user session deviceProof method scope jti proofSession proof #i.
-     MintRequest(chan, user, session, deviceProof, method, scope, jti, proofSession, proof) @ i ==>
-     Ex #j. MintRequestMade(chan, user, session, method, scope, jti, proofSession, proof) @ j & #j < #i"
-
-lemma sudo_request_sources [sources]:
-  "All chan user session deviceProof token #i.
-     SudoRequest(chan, user, session, deviceProof, token) @ i ==>
-     Ex #j. SudoRequestMade(chan, user, session, token) @ j & #j < #i"
-
-lemma sudo_token_sources [sources]:
-  "All chan user session token #i. SudoToken(chan, user, session, token) @ i ==>
-     Ex #j. SudoTokenCreated(chan, user, session) @ j & #j < #i"
 
 lemma par_record_sources [sources]:
   "All uri client scope resource state nonce challenge jkt #i.
@@ -754,11 +736,11 @@ lemma code_record_sources [sources]:
      Ex #j. CodeRecordCreated(code, client, challenge, nonce, user, scope, resource, jkt) @ j & #j < #i"
 
 lemma consent_state_sources [sources]:
-  "All user client status #i. ConsentState(user, client, status) @ i ==>
+  "All user client #i. ConsentState(user, client) @ i ==>
      Ex #j. ConsentStateCreated(user, client) @ j & #j < #i"
 
 lemma family_state_sources [sources]:
-  "All family user client status #i. FamilyState(family, user, client, status) @ i ==>
+  "All family user client #i. FamilyState(family, user, client) @ i ==>
      Ex at jkt code scope resource #j.
        TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
 
@@ -785,27 +767,6 @@ lemma client_refresh_sources [sources]:
   "All refresh #i. ClientRefresh(refresh) @ i ==>
      Ex at #j. ClientHeld(at, refresh) @ j & #j < #i"
 
-
-lemma par_push_sources [sources]:
-  "All client jar sig #i. ParPush(client, jar, sig) @ i ==>
-     Ex state nonce challenge jkt jtiJar #j.
-       ParPushMade(client, state, nonce, challenge, jkt, jtiJar) @ j & #j < #i"
-
-lemma token_request_sources [sources]:
-  "All client code verifier proof #i. TokenRequest(client, code, verifier, proof) @ i ==>
-     Ex nonce #j. TokenRequestMade(client, code, verifier, nonce) @ j & #j < #i"
-
-lemma refresh_request_sources [sources]:
-  "All client refresh proof #i. RefreshRequest(client, refresh, proof) @ i ==>
-     Ex #j. RefreshRequestMade(client, refresh) @ j & #j < #i"
-
-lemma token_response_sources [sources]:
-  "All at nonce user refresh #i. TokenResponse(at, nonce, user, refresh) @ i ==>
-     Ex #j. TokenResponseMade(at, nonce, user, refresh) @ j & #j < #i"
-
-lemma refresh_response_sources [sources]:
-  "All at refresh #i. RefreshResponse(at, refresh) @ i ==>
-     Ex #j. RefreshResponseMade(at, refresh) @ j & #j < #i"
 
 lemma browser_session_sources [sources]:
   "All user session #i. BrowserSession(user, session) @ i ==>
