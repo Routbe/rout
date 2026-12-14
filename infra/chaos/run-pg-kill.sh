@@ -66,9 +66,7 @@ docker run -d --name "$PRIMARY" --network "$NET" --network-alias primary \
   -e POSTGRES_HOST_AUTH_METHOD=trust \
   -v "$VOL_PRIMARY:/var/lib/postgresql/data" \
   "$IMAGE" postgres \
-    -c wal_level=replica -c max_wal_senders=10 -c hot_standby=on \
-    -c synchronous_standby_names=chaos_replica \
-    -c synchronous_commit=remote_apply >/dev/null
+    -c wal_level=replica -c max_wal_senders=10 -c hot_standby=on >/dev/null
 wait_ready "$PRIMARY"
 psql_primary "create table chaos_acked (id int primary key, note text not null)" >/dev/null
 log primary_up
@@ -86,7 +84,12 @@ docker run -d --name "$REPLICA" --network "$NET" --network-alias replica \
     -c "primary_conninfo=host=primary user=postgres application_name=chaos_replica" \
     -c hot_standby=on >/dev/null
 wait_ready "$REPLICA"
-# Synchronous standby registered and in sync state before any acked write.
+# Replica streaming, then arm strict sync (see primary start note).
+wait_sql "replica streaming" bash -c \
+  "docker exec $PRIMARY psql -U postgres -d rout -Atc \"select 1 from pg_stat_replication where application_name='chaos_replica' and state='streaming'\" | grep -qx 1"
+psql_primary "alter system set synchronous_standby_names = 'chaos_replica'" >/dev/null
+psql_primary "alter system set synchronous_commit = 'remote_apply'" >/dev/null
+psql_primary "select pg_reload_conf()" >/dev/null
 wait_sql "sync standby" bash -c \
   "docker exec $PRIMARY psql -U postgres -d rout -Atc \"select 1 from pg_stat_replication where application_name='chaos_replica' and sync_state='sync'\" | grep -qx 1"
 log sync_standby_registered

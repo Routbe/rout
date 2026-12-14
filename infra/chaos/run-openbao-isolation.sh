@@ -60,10 +60,10 @@ bao write transit/keys/rout-chaos type=aes256-gcm96 derived=true >/dev/null
 b64_plain="$(printf %s "$PLAINTEXT" | base64 -w0)"
 context_b64="$(printf %s rout-chaos-context | base64 -w0)"
 encrypt_out="$(bao write -format=json transit/encrypt/rout-chaos "plaintext=$b64_plain" "context=$context_b64")"
-ciphertext="$(printf %s "$encrypt_out" | sed -n 's/.*"ciphertext":"\([^"]*\)".*/\1/p')"
+ciphertext="$(printf %s "$encrypt_out" | sed -n 's/.*"ciphertext": *"\([^"]*\)".*/\1/p')"
 [ -n "$ciphertext" ] || fail "encrypt returned no ciphertext"
 decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64")"
-b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext":"\([^"]*\)".*/\1/p')"
+b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext": *"\([^"]*\)".*/\1/p')"
 [ "$(printf %s "$b64_back" | base64 -d)" = "$PLAINTEXT" ] || fail "round-trip mismatch"
 log transit_roundtrip
 
@@ -84,7 +84,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64")"
-b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext":"\([^"]*\)".*/\1/p')"
+b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext": *"\([^"]*\)".*/\1/p')"
 [ "$(printf %s "$b64_back" | base64 -d)" = "$PLAINTEXT" ] || fail "decrypt after reconnect mismatch"
 log reconnect_recovers
 
