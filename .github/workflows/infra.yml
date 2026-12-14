@@ -1,7 +1,10 @@
-# Phase 5 infrastructure validation: OpenTofu fmt/validate/test with
-# mock providers, tflint, checkov (fail-closed), unit/policy tests,
-# PKI issuance negatives, Caddy adapt and nftables syntax. No cloud
-# contact, no credentials, no plan against a real account, no apply.
+# Phase 5 infrastructure validation. The mandatory pre-apply gate
+# (infra/scripts/pre-apply-gate.sh: linux/amd64 supply-chain pins,
+# tofu fmt/validate/provider-schema/test, tflint, checkov, policy and
+# unit tests, all fail-closed) runs here exactly as an operator must
+# run it before any apply; a missing tool fails instead of skipping.
+# Plus PKI issuance negatives, Caddy adapt and nftables syntax. No
+# cloud contact, no credentials, no plan against a real account.
 name: Infra
 
 on:
@@ -9,11 +12,19 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/infra.yml"
+      - ".github/workflows/containers.yml"
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
   push:
     branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/infra.yml"
+      - ".github/workflows/containers.yml"
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,8 +45,8 @@ env:
 
 jobs:
   validate:
-    name: OpenTofu + policy validation
-    runs-on: ubuntu-latest
+    name: Pre-apply gate (tofu validate + schema/lint) + policy
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,38 +69,22 @@ jobs:
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
           ./tofu version && ./tflint --version && ./caddy version
 
-      - name: OpenTofu fmt, validate and mock-provider tests
-        run: |
-          set -euo pipefail
-          tofu fmt -check -recursive infra/opentofu
-          cd infra/opentofu/environments/staging
-          tofu init -backend=false -input=false
-          tofu validate
-          tofu test
+      - name: Install checkov (pinned version, gate input)
+        run: python3 -m pip install --quiet "checkov==${CHECKOV_VERSION}"
 
-      - name: tflint
-        run: |
-          set -euo pipefail
-          cd infra/opentofu
-          tflint --recursive --minimum-failure-severity=warning
+      - name: Mandatory pre-apply gate (fail-closed, same script as operators)
+        run: infra/scripts/pre-apply-gate.sh
 
-      - name: checkov (fail-closed)
+      - name: Host hardening dry-runs and shell syntax
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet "checkov==${CHECKOV_VERSION}"
-          checkov -d infra/opentofu --framework terraform --compact --quiet
-
-      - name: Unit and policy tests
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s infra/tests -v
-          python3 infra/scripts/policy-check.py
           for role in edge data witness admin; do
             ROLE=$role ROUT_HARDEN_DRY_RUN=1 infra/host/harden-node.sh
           done
           bash -n infra/pki/rout-pki.sh infra/host/harden-node.sh \
             infra/host/dm-verity/build-verity-root.sh \
-            infra/host/dm-verity/verify-verity.sh
+            infra/host/dm-verity/verify-verity.sh \
+            infra/scripts/pre-apply-gate.sh
 
       - name: PKI issuance and negative verification
         run: |

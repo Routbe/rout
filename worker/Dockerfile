@@ -1,6 +1,7 @@
 # Omni-worker image. Bun version is identical to the app image (1.3.3,
 # digest-pinned); Debian variant because FFmpeg and Chromium come from apt.
-FROM oven/bun:1.3.3-debian@sha256:3da1c52799fc527af4c5969876734cbaddbf3e49479c601cfebdb0d7cbcc61b4
+# linux/amd64 manifest digest, see infra/supply-chain/pins.json.
+FROM --platform=linux/amd64 oven/bun:1.3.3-debian@sha256:599ad8f1446d3c552b432b9f6748fb21ec9106939a41a9cb6da9b37b44cebff8
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg chromium ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

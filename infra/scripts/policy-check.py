@@ -189,7 +189,9 @@ def check(root: Path = ROOT) -> list[str]:
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix in (".pyc",):
             continue
-        if "tests" in path.parts:
+        if "tests" in path.parts or ".terraform" in path.parts:
+            # .terraform holds downloaded provider binaries after a
+            # gate init, not source; scanning them is memory, not proof.
             continue
         content = path.read_text(errors="ignore")
         for pattern in secret_patterns:

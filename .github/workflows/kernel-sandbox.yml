@@ -15,6 +15,9 @@ on:
       - "infra/host/dm-verity/**"
       - "infra/host/cloud-init.yaml.tftpl"
       - "infra/scripts/policy-check.py"
+      - "infra/supply-chain/**"
+      - "infra/scripts/supply-chain-check.py"
+      - "infra/scripts/pre-apply-gate.sh"
       - "infra/tests/test_kernel_sandbox.py"
       - ".github/workflows/kernel-sandbox.yml"
   push:
@@ -36,7 +39,7 @@ concurrency:
 jobs:
   parser-sandbox:
     name: Wasmtime parser sandbox
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -83,7 +86,7 @@ jobs:
 
   kernel-sandbox:
     name: Landlock, eBPF LSM and systemd profiles
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

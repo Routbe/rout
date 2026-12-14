@@ -86,3 +86,10 @@ the secrets tmpfs.
 - Confirm Landlock ABI and `CONFIG_BPF_LSM` on the Infomaniak
   Debian 12 image; if the stock kernel lacks either, the image
   pipeline builds the kernel config in, it does not weaken this.
+- Create the mirrored registry, mirror every linux/amd64 digest in
+  `../../supply-chain/pins.json` into it, sign each digest and attach
+  its CycloneDX SBOM attestation; until
+  `supply-chain-check.py --require-mirror` passes, no node pulls an
+  image and no apply happens. The pre-apply gate
+  (`../../scripts/pre-apply-gate.sh`) is likewise mandatory and
+  fail-closed before any `tofu apply`.
