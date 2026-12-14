@@ -31,7 +31,7 @@ cleanup() {
   docker network rm "$NET" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-trap 'docker logs --tail 30 "$BAO" >&2 2>&1 || true' ERR
+trap 'docker logs --tail 30 "$BAO" 2>&1 | grep -vE "Unseal Key|Root Token" >&2 || true' ERR
 
 # bao CLI from a throwaway client container on the same network.
 bao() {
@@ -51,17 +51,18 @@ for _ in $(seq 1 60); do
   if bao status >/dev/null 2>&1; then break; fi
   sleep 1
 done
-bao status -format=json | grep -q '"sealed": false' || fail "openbao never became healthy"
+bao status -format=json | grep -qE '"sealed": ?false' || fail "openbao never became healthy"
 log openbao_dev_up
 
 # Transit engine + key, then a round-trip.
 bao secrets enable transit >/dev/null 2>&1 || true
-bao write -f transit/keys/rout-chaos type=aes256-gcm96 derived=true >/dev/null
+bao write transit/keys/rout-chaos type=aes256-gcm96 derived=true >/dev/null
 b64_plain="$(printf %s "$PLAINTEXT" | base64 -w0)"
-encrypt_out="$(bao write -format=json transit/encrypt/rout-chaos "plaintext=$b64_plain")"
+context_b64="$(printf %s rout-chaos-context | base64 -w0)"
+encrypt_out="$(bao write -format=json transit/encrypt/rout-chaos "plaintext=$b64_plain" "context=$context_b64")"
 ciphertext="$(printf %s "$encrypt_out" | sed -n 's/.*"ciphertext":"\([^"]*\)".*/\1/p')"
 [ -n "$ciphertext" ] || fail "encrypt returned no ciphertext"
-decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext")"
+decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64")"
 b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext":"\([^"]*\)".*/\1/p')"
 [ "$(printf %s "$b64_back" | base64 -d)" = "$PLAINTEXT" ] || fail "round-trip mismatch"
 log transit_roundtrip
@@ -69,7 +70,7 @@ log transit_roundtrip
 # ---------- chaos: network isolation ----------
 docker network disconnect "$NET" "$BAO"
 start="$(date +%s)"
-if bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" > /tmp/chaos-bao-isolated.out 2>/dev/null; then
+if bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64" > /tmp/chaos-bao-isolated.out 2>/dev/null; then
   fail "decrypt succeeded while OpenBao was isolated"
 fi
 elapsed=$(( $(date +%s) - start ))
@@ -82,7 +83,7 @@ for _ in $(seq 1 30); do
   if bao status >/dev/null 2>&1; then break; fi
   sleep 1
 done
-decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext")"
+decrypt_out="$(bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64")"
 b64_back="$(printf %s "$decrypt_out" | sed -n 's/.*"plaintext":"\([^"]*\)".*/\1/p')"
 [ "$(printf %s "$b64_back" | base64 -d)" = "$PLAINTEXT" ] || fail "decrypt after reconnect mismatch"
 log reconnect_recovers
@@ -90,7 +91,7 @@ log reconnect_recovers
 # ---------- chaos: seal ----------
 bao operator seal >/dev/null || true
 sleep 1
-if bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" > /tmp/chaos-bao-sealed.out 2>/dev/null; then
+if bao write -format=json transit/decrypt/rout-chaos "ciphertext=$ciphertext" "context=$context_b64" > /tmp/chaos-bao-sealed.out 2>/dev/null; then
   fail "decrypt succeeded while OpenBao was sealed"
 fi
 grep -q "$PLAINTEXT" /tmp/chaos-bao-sealed.out && fail "plaintext leaked while sealed"

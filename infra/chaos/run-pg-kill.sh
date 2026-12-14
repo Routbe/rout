@@ -62,7 +62,7 @@ docker volume create "$VOL_REPLICA" >/dev/null
 
 # ---------- primary: strict sync, remote_apply ----------
 docker run -d --name "$PRIMARY" --network "$NET" --network-alias primary \
-  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout \
+  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout -e PGDATA=/var/lib/postgresql/data \
   -e POSTGRES_HOST_AUTH_METHOD=trust \
   -v "$VOL_PRIMARY:/var/lib/postgresql/data" \
   "$IMAGE" postgres \
@@ -80,7 +80,7 @@ docker run --rm --network "$NET" \
   "chown -R postgres:postgres /var/lib/postgresql/data && \
    su postgres -c 'pg_basebackup -h primary -U postgres -D /var/lib/postgresql/data -R -X stream'" >/dev/null
 docker run -d --name "$REPLICA" --network "$NET" --network-alias replica \
-  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout \
+  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout -e PGDATA=/var/lib/postgresql/data \
   -v "$VOL_REPLICA:/var/lib/postgresql/data" \
   "$IMAGE" postgres \
     -c "primary_conninfo=host=primary user=postgres application_name=chaos_replica" \
@@ -130,7 +130,7 @@ docker run --rm --network "$NET" \
   "chown -R postgres:postgres /var/lib/postgresql/data && \
    su postgres -c 'pg_basebackup -h replica -U postgres -D /var/lib/postgresql/data -R -X stream'" >/dev/null
 docker run -d --name "$PRIMARY" --network "$NET" --network-alias primary \
-  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout \
+  -e POSTGRES_PASSWORD=chaos-ci-only -e POSTGRES_DB=rout -e PGDATA=/var/lib/postgresql/data \
   -v "$VOL_PRIMARY:/var/lib/postgresql/data" \
   "$IMAGE" postgres \
     -c "primary_conninfo=host=replica user=postgres application_name=chaos_replica" \
