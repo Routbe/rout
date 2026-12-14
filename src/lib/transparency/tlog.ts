@@ -244,7 +244,7 @@ export function verifyInclusionProof(args: {
   }
   let fn = index;
   let sn = treeSize - 1;
-  let r = args.leafHash.slice();
+  let r: Uint8Array = args.leafHash.slice();
   for (const p of proof) {
     if (sn === 0) return false;
     if (fn % 2 === 1 || fn === sn) {
@@ -341,8 +341,8 @@ export function verifyConsistencyProof(args: {
     fn = Math.floor(fn / 2);
     sn = Math.floor(sn / 2);
   }
-  let fr = nodes[0]!.slice();
-  let sr = nodes[0]!.slice();
+  let fr: Uint8Array = nodes[0]!.slice();
+  let sr: Uint8Array = nodes[0]!.slice();
   for (const p of nodes.slice(1)) {
     if (sn === 0) return false;
     if (fn % 2 === 1 || fn === sn) {
