@@ -2,7 +2,7 @@
  * OpenBao Transit adapter for per-user keys (CEILING-4).
  *
  * Configuration (all fail-closed; anything missing or unknown refuses):
- *   ROUT_ZKDB_PROVIDER=openbao-transit   enables the ZK layer. Unset or
+ *   ROUT_KEK_PROVIDER=openbao-transit   enables the ZK layer. Unset or
  *                                        any other value = legacy mode,
  *                                        every operation refuses. There
  *                                        is no env-KEK fallback.
@@ -109,7 +109,7 @@ export class OpenBaoUserKeyTransit implements UserKeyTransitPort {
 
   constructor(env: Env = process.env, deps: { transport?: ZkTransitTransport; mode?: string } = {}) {
     if ((deps.mode ?? appMode()) === "admin") throw new ZkUnavailableError();
-    if (env["ROUT_ZKDB_PROVIDER"]?.trim() !== "openbao-transit") throw new ZkUnavailableError();
+    if (env["ROUT_KEK_PROVIDER"]?.trim() !== "openbao-transit") throw new ZkUnavailableError();
     let addr: URL;
     try {
       addr = new URL(env["OPENBAO_ADDR"]?.trim() ?? "");

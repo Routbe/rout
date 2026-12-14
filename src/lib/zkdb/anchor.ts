@@ -13,23 +13,18 @@
  * the public log: the anchor is the external witness the hash chain
  * alone cannot be.
  *
- * Entry encoding follows the transparency log's canonical form
- * (`rout-anchor/v1`, type line, `key=value` lines in fixed order, no
- * free-text field). NOTE: the log's entry allowlist must gain the
- * `audit-chain-head` type before this worker can append to the real log;
- * until then the append port fails closed and nothing is recorded as
- * anchored. Encoding a different type to sneak past the allowlist would
- * be a lie in a public log, so this module does not do that.
+ * Entries are the transparency log's allowlisted `audit-chain-head`
+ * type, encoded by the log engine itself (canonical `rout-anchor/v1`
+ * form, hashes and counts only — no user data can be encoded).
  *
  * Idempotency: the same (day, head, disclosure root) produces the same
  * entry hash; re-running records nothing new and appends nothing new
  * once recorded. A head that moves backwards versus the latest anchor
  * refuses (that is exactly the rewrite this exists to catch).
  */
-import { sha256 } from "@noble/hashes/sha2.js";
+import { encodeAnchorEntry, leafHash, merkleRoot } from "@/lib/transparency/tlog";
 import { ZkUnavailableError, type ZkAnchorRow, type ZkDbPort } from "./port";
 
-const enc = new TextEncoder();
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,30 +35,6 @@ export function toHex(bytes: Uint8Array): string {
 function fromHex(hex: string): Uint8Array {
   if (!HEX64_RE.test(hex)) throw new ZkUnavailableError();
   return Uint8Array.from({ length: 32 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16));
-}
-
-/** RFC 6962 leaf/node hashing, matching the tlog-tiles engine. */
-function leafHash(entry: Uint8Array): Uint8Array {
-  const buf = new Uint8Array(1 + entry.length);
-  buf[0] = 0x00;
-  buf.set(entry, 1);
-  return sha256(buf);
-}
-function nodeHash(left: Uint8Array, right: Uint8Array): Uint8Array {
-  const buf = new Uint8Array(1 + left.length + right.length);
-  buf[0] = 0x01;
-  buf.set(left, 1);
-  buf.set(right, 1 + left.length);
-  return sha256(buf);
-}
-
-/** Merkle root over leaf hashes (RFC 6962 split at largest power of two). */
-export function merkleRoot(leafHashes: readonly Uint8Array[]): Uint8Array {
-  if (leafHashes.length === 0) return sha256(new Uint8Array(0));
-  if (leafHashes.length === 1) return leafHashes[0]!;
-  let split = 1;
-  while (split * 2 < leafHashes.length) split *= 2;
-  return nodeHash(merkleRoot(leafHashes.slice(0, split)), merkleRoot(leafHashes.slice(split)));
 }
 
 /**
@@ -91,16 +62,18 @@ export function encodeAuditAnchorEntry(entry: AuditAnchorEntry): Uint8Array {
   if (!HEX64_RE.test(entry.lastHash) || !HEX64_RE.test(entry.disclosureRoot)) {
     throw new ZkUnavailableError();
   }
-  const lines = [
-    "rout-anchor/v1",
-    "audit-chain-head",
-    `day=${entry.day}`,
-    `lastId=${entry.lastId}`,
-    `lastHash=sha256:${entry.lastHash}`,
-    `rowCount=${entry.rowCount}`,
-    `disclosureRoot=sha256:${entry.disclosureRoot}`,
-  ];
-  return enc.encode(lines.join("\n") + "\n");
+  try {
+    return encodeAnchorEntry({
+      type: "audit-chain-head",
+      day: entry.day,
+      lastId: entry.lastId,
+      lastHash: `sha256:${entry.lastHash}`,
+      rowCount: entry.rowCount,
+      disclosureRoot: `sha256:${entry.disclosureRoot}`,
+    });
+  } catch {
+    throw new ZkUnavailableError();
+  }
 }
 
 export function auditAnchorEntryHash(entry: AuditAnchorEntry): string {

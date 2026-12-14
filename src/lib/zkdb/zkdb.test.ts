@@ -324,16 +324,16 @@ describe("audit anchoring", () => {
 
 describe("OpenBao adapter configuration (legacy/admin fail-closed)", () => {
   const base = {
-    ROUT_ZKDB_PROVIDER: "openbao-transit",
+    ROUT_KEK_PROVIDER: "openbao-transit",
     OPENBAO_ADDR: "https://10.10.2.21:8200",
     OPENBAO_ROLE_ID_FILE: "/run/rout/openbao-role-id",
     OPENBAO_SECRET_ID_FILE: "/run/rout/openbao-secret-id",
   };
   it("legacy mode (unset/unknown provider) refuses construction", () => {
-    expect(() => new OpenBaoUserKeyTransit({ ...base, ROUT_ZKDB_PROVIDER: undefined })).toThrow(
+    expect(() => new OpenBaoUserKeyTransit({ ...base, ROUT_KEK_PROVIDER: undefined })).toThrow(
       ZkUnavailableError,
     );
-    expect(() => new OpenBaoUserKeyTransit({ ...base, ROUT_ZKDB_PROVIDER: "env" })).toThrow(
+    expect(() => new OpenBaoUserKeyTransit({ ...base, ROUT_KEK_PROVIDER: "env" })).toThrow(
       ZkUnavailableError,
     );
   });

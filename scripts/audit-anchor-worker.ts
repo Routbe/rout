@@ -8,9 +8,7 @@
  *
  * Fail-closed: without ROUT_TLOG_APPEND_URL (https endpoint of the log's
  * append API) or a database, it exits non-zero and records nothing as
- * anchored. Until the log's entry allowlist gains `audit-chain-head`,
- * the append is refused by the log and this worker reports that plainly
- * instead of anchoring a mislabeled entry.
+ * anchored. Entries are the log's allowlisted `audit-chain-head` type.
  */
 import { runAuditAnchor, type TlogAppendPort } from "../src/lib/zkdb/anchor";
 import { zkDb } from "../src/lib/zkdb/db.server";

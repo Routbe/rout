@@ -31,7 +31,7 @@
 -- Voorbereid, NIET toegepast: toepassen op Neon alleen na expliciete
 -- akkoord van de eigenaar, met de exacte SQL vooraf getoond. Code die vóór
 -- deze migratie draait blijft werken: de ZK-laag staat uit tot
--- ROUT_ZKDB_PROVIDER=openbao-transit én deze migratie toegepast is.
+-- ROUT_KEK_PROVIDER=openbao-transit én deze migratie toegepast is.
 
 -- ------------------------------------------------------------------ tables
 create table if not exists public.zk_user_keys (

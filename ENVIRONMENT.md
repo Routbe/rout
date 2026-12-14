@@ -148,7 +148,10 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 ## Details
 
 ## PSP_ENCRYPTION_KEY
-Server-only. AES-256-GCM key material for creator PSP secrets (`psp_credentials`). At least 32 random characters.
+Server-only. AES-256-GCM key material for creator PSP secrets (`psp_credentials`). At least 32 random characters. Env-KEK mode only (Vercel bridge): in Phase 5 `openbao-transit` mode this variable must be absent and PSP secrets are DEK-enveloped under OpenBao Transit instead. Never set on the admin deployment. See `docs/security/OPENBAO-TRANSIT.md`.
+
+## ROUT_KEK_PROVIDER / OPENBAO_*
+Server-only key-custody switch (`src/lib/kek/kek-provider.server.ts`). Unset or `env` keeps the static `ROUT_VAULT_KEK` / `PSP_ENCRYPTION_KEY` behaviour (Vercel bridge). `openbao-transit` (Phase 5 only) envelope-encrypts via OpenBao Transit and refuses to run while a static KEK is still set; any other value refuses every KEK operation. Transit mode needs `OPENBAO_ADDR` (https origin, app-net), `OPENBAO_ROLE_ID_FILE` and `OPENBAO_SECRET_ID_FILE` (AppRole credentials on tmpfs, never env values), optionally `OPENBAO_TRANSIT_MOUNT` (default `transit`) and `OPENBAO_CA_FILE` (internal CA). None of these belong on Vercel or on the admin deployment. See `docs/security/OPENBAO-TRANSIT.md`.
 
 ## MIGRATION_URL
 Owner connection used only by the admin scripts (never at runtime or in a build).
@@ -223,9 +226,7 @@ Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add
 - `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also salts audit IP/UA hashes.
 - `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — preferred over the HMAC secret: Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints asymmetrically (M2). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
 - `ROUT_AUDIT_ANCHOR_URL` / `ROUT_AUDIT_ANCHOR_TOKEN` — optional external append-only anchor: the signed daily checkpoint is POSTed here (https, Bearer token when set) and the checkpoint run fails if anchoring fails. Point this at storage outside the production database (e.g. object storage with Object Lock).
-- `ROUT_ZKDB_PROVIDER` — ZK-database layer switch (db/0331, docs/security/ZK-DATABASE.md). Only `openbao-transit` enables per-user DEK sealing/blind indexes/crypto-shredding; unset or anything else is legacy mode and every ZK operation refuses (no env-KEK fallback). Requires migration 0331 applied.
-- `OPENBAO_ADDR` / `OPENBAO_TRANSIT_MOUNT` / `OPENBAO_ROLE_ID_FILE` / `OPENBAO_SECRET_ID_FILE` / `OPENBAO_CA_FILE` — OpenBao Transit connection for the ZK layer: https origin, mount (default `transit`), AppRole role/secret id files on tmpfs (never env values), optional internal CA file. Admin deployment must not set these.
-- `ROUT_TLOG_APPEND_URL` — https append endpoint of the C2SP transparency log for `scripts/audit-anchor-worker.ts`; without it the worker exits non-zero and anchors nothing.
+- `ROUT_TLOG_APPEND_URL` — https append endpoint of the C2SP transparency log for `scripts/audit-anchor-worker.ts` (audit-chain-head anchoring, db/0331); without it the worker exits non-zero and anchors nothing.
 
 - `STEAM_WEB_API_KEY` — optional; Steam live card. Without it the card stays hidden.
 
@@ -259,7 +260,7 @@ Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add
 
 Every value below is server-only, never `VITE_`-prefixed, and must stay identical across deployments that share the Neon database (changing it makes existing data unreadable or links invalid). Missing keys fail closed: the feature refuses, nothing falls back to a weaker key.
 
-- `ROUT_VAULT_KEK` — Master KEK of the server vault (`src/lib/vault/server-kek.ts`): 64–512 characters `[A-Za-z0-9]`. Only wraps the server vault's RVE1 seed (AES-256-GCM, `vault_enclave.server_keys`); `vtk_`/`sdm_` tokens cannot be opened without it. Missing → `vault_kek_missing`. Never rotate without a reviewed re-wrap.
+- `ROUT_VAULT_KEK` — Master KEK of the server vault (`src/lib/vault/server-kek.ts`): 64–512 characters `[A-Za-z0-9]`. Only wraps the server vault's RVE1 seed (AES-256-GCM, `vault_enclave.server_keys`); `vtk_`/`sdm_` tokens cannot be opened without it. Missing → `vault_kek_missing`. Never rotate without a reviewed re-wrap. Env-KEK mode only: Phase 5 `openbao-transit` mode must not carry it, and the admin deployment never does (`docs/security/OPENBAO-TRANSIT.md`).
 - `ROUT_RECOVERY_FACTOR_SECRET` — Server guardian factor of recovery (`src/lib/recovery/server-factor.server.ts`): 64–512 characters `[A-Za-z0-9]`, HKDF per member. Opens exactly one recovery share, never two. Missing → `recovery_factor_secret_missing`; changing it invalidates every server share.
 - `ROUT_SUBJECT_MASTER_KEY` — OAuth subject vault (`src/lib/oauth/subject-vault.server.ts`), at least 32 characters. Missing → `subject_master_missing`.
 - `SUBSCRIBER_ENCRYPTION_KEY` — Encrypts newsletter subscriber addresses outside the database (`src/lib/subscribers/subscriber-crypto.server.ts`).

@@ -1,14 +1,28 @@
 # No credentials or database connections are used while building.
 # Bun is pinned to 1.3.3 everywhere (app, worker, CI); see docs/SELFHOST.md.
 # Digest-pinned so a moved tag cannot change the build.
+#
+# Reproducible builds (docs/security/ASSURANCE-GRAPH.md): pass
+# --build-arg SOURCE_DATE_EPOCH=<commit time> and export with
+# rewrite-timestamp=true. The builder pins TZ/locale, touches the whole
+# source tree to SOURCE_DATE_EPOCH before building and dist/ after, and
+# build:selfhost normalizes Nitro's wall-clock stamps (dist/nitro.json
+# date, public-asset manifest mtimes). Two clean builds of
+# the same commit then produce bit-identical OCI tars; CI proves it.
 FROM oven/bun:1.3.3@sha256:fbf8e67e9d3b806c86be7a2f2e9bae801f2d9212a21db4dcf8cc9889f5a3c9c4 AS dependencies
+ARG SOURCE_DATE_EPOCH=0
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
-RUN bun install --frozen-lockfile --ignore-scripts
+RUN bun install --frozen-lockfile --ignore-scripts \
+ && find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
 FROM dependencies AS builder
+ARG SOURCE_DATE_EPOCH=0
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C
 COPY . .
-RUN bun run build:selfhost
+RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
+ && bun run build:selfhost \
+ && find /app/dist -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
 FROM oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556 AS runtime
 WORKDIR /app

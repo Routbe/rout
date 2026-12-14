@@ -1,7 +1,7 @@
 # ZK-database: per-user DEK, blind indexes, audit-anchoring (CEILING-4)
 
 Status: fundament, voorbereid in PR (migratie 0331 **niet toegepast**).
-De laag staat uit tot `ROUT_ZKDB_PROVIDER=openbao-transit` én 0331
+De laag staat uit tot `ROUT_KEK_PROVIDER=openbao-transit` én 0331
 toegepast is. Bestaande plaintext-kolommen zijn onaangeraakt; een kolom
 hierop migreren is per kolom een vervolgstap met eigen review.
 
@@ -83,14 +83,11 @@ inclusief een herstelde, bewerkte backup — niet meer met het publieke
 log. Append eerst, registreren daarna; zelfde head opnieuw = no-op;
 head die achteruit beweegt = weigeren.
 
-**Gap:** de entry-allowlist van het tlog kent `audit-chain-head` nog
-niet. Tot die uitbreiding landt, weigert het log de append en meldt de
-worker dat eerlijk; er wordt niets als geankerd geregistreerd en geen
-ander entry-type misbruikt om langs de allowlist te komen.
+De entry is het allowlisted `audit-chain-head`-type van de tlog-engine zelf; encodering en Merkle-root komen uit `src/lib/transparency/tlog.ts`, geen duplicatie.
 
 ## Fail-closed / legacy
 
-- `ROUT_ZKDB_PROVIDER` unset of onbekend = legacy: elke ZK-operatie
+- `ROUT_KEK_PROVIDER` unset of onbekend = legacy: elke ZK-operatie
   weigert. Geen env-KEK-fallback — die zou de shredding-belofte stil
   breken voor alles wat erdoorheen geseald wordt.
 - OpenBao onbereikbaar/sealed/policy-denied/wrong-context/vernietigde
