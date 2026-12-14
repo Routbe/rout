@@ -21,12 +21,12 @@ export const REQUIRED_EVIDENCE_KINDS = [
   "tla-mail-6a",
   "tamarin-fapi2",
   "pg18-replay",
-  "definer-584",
+  "definer-586",
   "chromium-auth-e2e",
 ];
 
 /** The definer inventory size this graph asserts (see definer-inventory.md). */
-export const EXPECTED_DEFINER_COUNT = 584;
+export const EXPECTED_DEFINER_COUNT = 586;
 
 const SHA40 = /^[0-9a-f]{40}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -90,7 +90,7 @@ export function evidenceProblems(ev, commit) {
   else
     for (const s of ev.sources)
       if (!isFileRecord(s)) problems.push(`bad source record: ${JSON.stringify(s)}`);
-  if (ev.kind === "definer-584") {
+  if (ev.kind === "definer-586") {
     const count = ev.facts?.definerCount;
     if (count !== EXPECTED_DEFINER_COUNT)
       problems.push(`definerCount must be ${EXPECTED_DEFINER_COUNT}, got ${count}`);
@@ -256,8 +256,8 @@ export function graphProblems(graph) {
     if (node.commit !== graph.commit) problems.push(`${kind}: evidence commit != graph commit`);
     if (node.conclusion !== "success") problems.push(`${kind}: conclusion is not success`);
     if (!SHA256.test(node.evidenceSha256 ?? "")) problems.push(`${kind}: evidenceSha256 malformed`);
-    if (kind === "definer-584" && node.facts?.definerCount !== EXPECTED_DEFINER_COUNT)
-      problems.push(`definer-584: definerCount must be ${EXPECTED_DEFINER_COUNT}`);
+    if (kind === "definer-586" && node.facts?.definerCount !== EXPECTED_DEFINER_COUNT)
+      problems.push(`definer-586: definerCount must be ${EXPECTED_DEFINER_COUNT}`);
   }
   const expectedRoot = sha256Hex(
     canonicalJson({
