@@ -19,6 +19,7 @@ import { SEO_KEYWORDS, knowledgeGraphScripts } from "@/lib/knowledge-graph";
 import { BRAND } from "@/lib/page-title";
 import { useRouterState } from "@tanstack/react-router";
 import { DevModeToggle } from "@/components/DevModeToggle";
+import { CspNonceProvider } from "@/components/DynStyle";
 
 import appCss from "../styles.css?url";
 import workSans400 from "@fontsource/work-sans/files/work-sans-latin-400-normal.woff2?url";
@@ -218,7 +219,7 @@ function DocumentShell({ internalUi, locale, children }: { internalUi: boolean; 
         <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
       </head>
       <body>
-        {children}
+        <CspNonceProvider nonce={nonce}>{children}</CspNonceProvider>
         <Scripts />
       </body>
     </html>

@@ -4,6 +4,7 @@ import { FileText, Play } from "lucide-react";
 
 import { parseMediaEmbedConfig } from "@/lib/media-embed";
 import { resolveMediaEmbed } from "@/lib/media-embed-parser";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Publieke renderer van het `media_embed`-blok: toont een inline,
@@ -23,7 +24,7 @@ export function MediaEmbedCard({ value, style }: { value: string; style?: CSSPro
 
   if (embed.kind === "document") {
     return (
-      <div className={frameClass} style={style}>
+      <DynStyle style={style}><div className={frameClass} >
         {config.caption && (
           <p className="border-b border-border/40 px-4 pt-3 text-sm font-medium">
             {config.caption}
@@ -45,7 +46,7 @@ export function MediaEmbedCard({ value, style }: { value: string; style?: CSSPro
           >
              {t("profile.viewPdf")} </a>
         </div>
-      </div>
+      </div></DynStyle>
     );
   }
 
@@ -59,7 +60,7 @@ export function MediaEmbedCard({ value, style }: { value: string; style?: CSSPro
         : "aspect-video";
 
   return (
-    <div className={frameClass} style={style}>
+    <DynStyle style={style}><div className={frameClass} >
       {config.caption && (
         <p className="border-b border-border/40 px-4 pt-3 text-sm font-medium">{config.caption}</p>
       )}
@@ -86,6 +87,6 @@ export function MediaEmbedCard({ value, style }: { value: string; style?: CSSPro
             {embed.label}  {t("profile.tapToPlay")} </span>
         </button>
       )}
-    </div>
+    </div></DynStyle>
   );
 }

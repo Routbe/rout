@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { OmniIngestPanel } from "@/components/dashboard/OmniIngestPanel";
 import { classifyOmniUrl, OMNI_CONTENT_TYPES } from "@/lib/omni-ingest";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Studio panel for the native Social Grid. Every change goes through the
@@ -258,8 +259,8 @@ export function SocialGridBlockSettings({
 
 function SortableCard({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("relative rounded-lg border border-border/60 bg-background", isDragging && "z-10 opacity-60")}>
+  return <DynStyle style={{ transform: CSS.Transform.toString(transform), transition }}><li ref={setNodeRef}  className={cn("relative rounded-lg border border-border/60 bg-background", isDragging && "z-10 opacity-60")}>
     <Button variant="ghost" size="icon" {...attributes} {...listeners} aria-label={label} title={label} className="absolute left-1 top-3 h-7 w-6 [touch-action:none] cursor-grab"><GripVertical className="h-4 w-4" /></Button>
     {children}
-  </li>;
+  </li></DynStyle>;
 }

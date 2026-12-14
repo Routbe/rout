@@ -4,6 +4,7 @@ import { analyzePageConversion, auditProfile, hasPrimaryAction, type ConversionF
 import type { ProfileBlock } from "@/lib/profile";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 const CTA_EFFECTS: { id: ProfileDisplayPrefs["ctaEffect"]; label: string }[] = [
   { id: "none", label: "Geen" },
@@ -100,10 +101,10 @@ export function ConversionCoachAccordion({
             aria-valuemax={100}
             aria-label="Conversiescore"
           >
-            <div
+            <DynStyle style={{ width: `${checklist.percent}%` }}><div
               className={"h-full bg-primary transition-all"}
-              style={{ width: `${checklist.percent}%` }}
-            />
+
+            /></DynStyle>
           </div>
         </section>
 

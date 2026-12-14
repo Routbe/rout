@@ -12,6 +12,7 @@ import { filterMastodonServers } from "@/lib/mastodon-servers";
 import { normalizeInstance } from "@/lib/mastodon-instance";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
+import { DynStyle } from "@/components/DynStyle";
 
 /** How a provider starts: Better Auth social, Better Auth generic OAuth, or our own fediverse flows. */
 export type ProviderKind = "social" | "generic" | "bluesky" | "mastodon";
@@ -76,9 +77,9 @@ export function ProviderMark({ id, className = "h-[18px] w-[18px] shrink-0", mon
   const icon = BRAND_ICONS[ICON_KEY[id] ?? id];
   if (!icon) return null;
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" style={mono ? undefined : { color: icon.color }} aria-hidden data-mark={mono ? "mono" : undefined}>
+    <DynStyle style={mono ? undefined : { color: icon.color }}><svg className={className} viewBox="0 0 24 24" fill="currentColor"  aria-hidden data-mark={mono ? "mono" : undefined}>
       <path d={icon.path} />
-    </svg>
+    </svg></DynStyle>
   );
 }
 

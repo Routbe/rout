@@ -13,6 +13,7 @@ import {
   visibleEvents,
   type EventListConfig,
 } from "@/lib/events";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publieke agenda: datumbadge, locatie, ticketknop en kalender-pill. */
 /**
@@ -61,9 +62,9 @@ export function EventListCard({
   if (!events.length && !liveEvents.length) return null;
 
   return (
-    <div
+    <DynStyle style={style}><div
       className="w-full overflow-hidden rounded-2xl border border-zinc-200/80 p-4 text-left shadow-sm"
-      style={style}
+
     >
       {config.title && <p className="text-sm font-semibold">{config.title}</p>}
       <ul className="mt-3 space-y-3">
@@ -172,6 +173,6 @@ export function EventListCard({
           );
         })}
       </ul>
-    </div>
+    </div></DynStyle>
   );
 }

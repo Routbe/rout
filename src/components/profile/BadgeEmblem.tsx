@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Award, Handshake, Shield, Sparkles } from "lucide-react";
+import { DynStyle } from "@/components/DynStyle";
 
 type Kind = "crest" | "emblem" | "award" | "partner";
 const ICONS = { crest: Shield, emblem: Sparkles, award: Award, partner: Handshake } as const;
@@ -22,7 +23,7 @@ export function BadgeEmblem({
   if (badge.imageUrl && badge.imageUrl !== failedUrl) {
     const url = badge.imageUrl;
     return (
-      <img
+      <DynStyle style={{ width: size, height: size, flexShrink: 0, background: "transparent" }}><img
         src={url}
         alt={badge.name}
         width={size}
@@ -31,8 +32,8 @@ export function BadgeEmblem({
         decoding="async"
         onError={() => setFailedUrl(url)}
         className="object-contain"
-        style={{ width: size, height: size, flexShrink: 0, background: "transparent" }}
-      />
+
+      /></DynStyle>
     );
   }
   const color = badge.accentColor ?? "hsl(var(--primary))";
@@ -50,13 +51,13 @@ export function BadgeEmblem({
   }
   const Icon = ICONS[kind];
   return (
-    <span
+    <DynStyle style={{ width: size, height: size, background: color, color: "hsl(var(--background))" }}><span
       role="img"
       aria-label={badge.name}
       className="grid place-items-center rounded-full"
-      style={{ width: size, height: size, background: color, color: "hsl(var(--background))" }}
+
     >
       <Icon className="h-1/2 w-1/2" aria-hidden />
-    </span>
+    </span></DynStyle>
   );
 }

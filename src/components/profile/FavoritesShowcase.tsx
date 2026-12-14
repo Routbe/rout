@@ -7,6 +7,7 @@ import {
   type ProfileFavorite,
 } from "@/lib/favorites";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 interface Props {
   favorites: ProfileFavorite[];
@@ -29,23 +30,23 @@ export function FavoritesShowcase({ favorites, theme: t, layout = "grid" }: Prop
 
   return (
     <section className="mt-6 w-full" aria-label={tx("profile.favoritesLabel")}>
-      <h2
+      <DynStyle style={{ color: t.muted }}><h2
         className="mb-2 text-center text-[10px] font-semibold uppercase tracking-widest"
-        style={{ color: t.muted }}
+
       >
-         {tx("profile.favoritesLabel")} </h2>
+         {tx("profile.favoritesLabel")} </h2></DynStyle>
       <ul className={listClass}>
         {favorites.map((fav, index) => {
           const hero = layout === "hero" && index === 0;
           const badgeStyle = FAVORITE_BADGE_STYLE[fav.badgeColor ?? "gold"];
           const inner = (
             <>
-              <div
+              <DynStyle style={{ background: t.border }}><div
                 className={cn(
                   "relative w-full overflow-hidden",
                   hero ? "aspect-[16/9]" : "aspect-[2/3]",
                 )}
-                style={{ background: t.border }}
+
               >
                 {fav.imageUrl ? (
                   <img
@@ -64,22 +65,22 @@ export function FavoritesShowcase({ favorites, theme: t, layout = "grid" }: Prop
                   </div>
                 )}
                 {fav.badge && (
-                  <span
+                  <DynStyle style={{ background: badgeStyle.bg, color: badgeStyle.fg }}><span
                     className="absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ background: badgeStyle.bg, color: badgeStyle.fg }}
+
                   >
                     {fav.badge}
-                  </span>
+                  </span></DynStyle>
                 )}
-              </div>
+              </div></DynStyle>
               <div className="p-2">
-                <p className="truncate text-xs font-medium" style={{ color: t.text }}>
+                <DynStyle style={{ color: t.text }}><p className="truncate text-xs font-medium" >
                   {fav.title}
-                </p>
-                <p className="truncate text-[10px]" style={{ color: t.muted }}>
+                </p></DynStyle>
+                <DynStyle style={{ color: t.muted }}><p className="truncate text-[10px]" >
                   {FAVORITE_KIND_EMOJI[fav.kind]} {FAVORITE_KIND_LABEL[fav.kind]}
                   {fav.note ? ` · ${fav.note}` : ""}
-                </p>
+                </p></DynStyle>
               </div>
             </>
           );
@@ -98,22 +99,22 @@ export function FavoritesShowcase({ favorites, theme: t, layout = "grid" }: Prop
               )}
             >
               {fav.url ? (
-                <a
+                <DynStyle style={{ border: `1px solid ${t.border}`, color: badgeStyle.bg }}><a
                   href={fav.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn("block transition-opacity hover:opacity-80", frameClass)}
-                  style={{ border: `1px solid ${t.border}`, color: badgeStyle.bg }}
+
                 >
                   {inner}
-                </a>
+                </a></DynStyle>
               ) : (
-                <div
+                <DynStyle style={{ border: `1px solid ${t.border}`, color: badgeStyle.bg }}><div
                   className={frameClass}
-                  style={{ border: `1px solid ${t.border}`, color: badgeStyle.bg }}
+
                 >
                   {inner}
-                </div>
+                </div></DynStyle>
               )}
             </li>
           );
