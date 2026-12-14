@@ -120,6 +120,11 @@ jobs:
       # Hard gate, same severity floor as dependency-review: a known
       # high/critical advisory in the locked tree fails the PR. Fix by
       # bumping/overriding, never by lowering this level.
+      # brace-expansion exists as 1.1.22 (eslint/minimatch@3) and 5.1.4
+      # (typescript-eslint/minimatch@11) in the lockfile; both are past
+      # the patched floors, so no ignore is needed. Do not add a single
+      # brace-expansion override: the pinned bun 1.3.3 has no scoped
+      # overrides and forcing one major breaks the other consumer.
       - name: Dependency audit (root)
         run: bun audit --audit-level=high
       - name: Dependency audit (worker)
