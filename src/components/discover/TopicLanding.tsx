@@ -10,6 +10,7 @@ import { discoverCopy } from "@/lib/discover/copy";
 import { TOPICS, TOPIC_SLUGS, type TopicSlug } from "@/lib/discover/topics";
 import { TopicVisual } from "./TopicVisual";
 import { LightBars } from "./LightBars";
+import { DynStyle } from "@/components/DynStyle";
 
 export function Reveal({ children, className, as: Tag = "div" }: { children: ReactNode; className?: string; as?: "div" | "section" | "li" }) {
   const { ref, visible } = useReveal<HTMLDivElement>();
@@ -89,11 +90,11 @@ export function TopicLanding({ slug }: { slug: TopicSlug }) {
             <h2 className="dsc-h2">{ui.stepsTitle}</h2>
             <ol className="dsc-steps">
               {c.steps.map((s, i) => (
-                <li key={s.title} style={{ transitionDelay: `${i * 140}ms` }}>
+                <DynStyle key={s.title} style={{ transitionDelay: `${i * 140}ms` }}><li  >
                   <span className="dsc-step-dot">{i + 1}</span>
                   <h3>{s.title}</h3>
                   <p>{s.text}</p>
-                </li>
+                </li></DynStyle>
               ))}
             </ol>
           </Reveal>

@@ -32,6 +32,7 @@ import {
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
 import { CARD_STYLES, themeOf } from "@/lib/profile";
+import { DynStyle } from "@/components/DynStyle";
 
 const AVATAR_SHAPE_LABELS: Record<string, string> = { circle: "Rond", rounded: "Afgerond", squircle: "Squircle", hexagon: "Zeshoek" };
 
@@ -342,16 +343,16 @@ export function ProfileThemePicker({
                           : "border-border",
                       )}
                     >
-                      <span
-                        aria-hidden
-                        className="h-7 w-10 shrink-0 rounded-md border border-border"
-                        style={{
+                      <DynStyle style={{
                           backgroundImage:
                             d.id === "radial"
                               ? `radial-gradient(circle at 50% 50%, ${from}, ${to})`
                               : `linear-gradient(${d.id}, ${from}, ${to})`,
-                        }}
-                      />
+                        }}><span
+                        aria-hidden
+                        className="h-7 w-10 shrink-0 rounded-md border border-border"
+
+                      /></DynStyle>
                       <span className="truncate">{d.label}</span>
                     </button>
                   );

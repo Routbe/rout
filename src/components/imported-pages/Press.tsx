@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { submitContactMessage } from "@/lib/contact.functions";
 import { RoutButtonKit } from "@/components/dev/RoutButtonKit";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 type Asset = {
   name: string;
@@ -246,7 +247,7 @@ export default function Press() {
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {COLORS.map((c) => (
               <div key={c.hex} className="overflow-hidden rounded-2xl border border-border bg-card">
-                <div className="h-20 border-b border-border" style={{ backgroundColor: c.hex }} />
+                <DynStyle style={{ backgroundColor: c.hex }}><div className="h-20 border-b border-border"  /></DynStyle>
                 <div className="space-y-2 p-3">
                   <div>
                     <p className="text-sm font-medium text-foreground">{c.name}</p>

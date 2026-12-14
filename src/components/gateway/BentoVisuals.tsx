@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BadgeCheck, Play } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Card wrapper with a cursor-following radial glow (CSS vars, no re-render). */
 export function GlowCard({ children, className }: { children: ReactNode; className?: string }) {
@@ -22,18 +23,18 @@ export function ProfileHubVisual() {
       <div className="relative h-56 w-32 shrink-0 rounded-[1.6rem] border border-border bg-background p-2 shadow-paper-xl">
         <div className="mx-auto mb-2 h-1 w-8 rounded-full bg-muted" />
         <div className="flex flex-col items-center gap-1.5 pt-2">
-          <div className="h-10 w-10 rounded-full" style={{ background: `linear-gradient(135deg, ${accent}, transparent)` }} />
+          <DynStyle style={{ background: `linear-gradient(135deg, ${accent}, transparent)` }}><div className="h-10 w-10 rounded-full"  /></DynStyle>
           <span className="flex items-center gap-1 text-[9px] font-medium text-foreground">
-            jona <BadgeCheck className="h-2.5 w-2.5" style={{ color: accent }} aria-hidden />
+            jona <DynStyle style={{ color: accent }}><BadgeCheck className="h-2.5 w-2.5"  aria-hidden /></DynStyle>
           </span>
           <span className="text-[7px] text-muted-foreground">rout.be/u/jona</span>
           <div className="mt-1 flex w-full items-center gap-1.5 rounded-md border border-border bg-card p-1.5">
-            <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: accent }}>
+            <DynStyle style={{ background: accent }}><span className="grid h-4 w-4 place-items-center rounded-full" >
               <Play className="h-2 w-2 text-background" aria-hidden />
-            </span>
+            </span></DynStyle>
             <span className="flex flex-1 items-end gap-[1.5px]" aria-hidden>
               {[3, 6, 4, 8, 5, 7, 3, 6, 4, 5, 7, 3].map((h, i) => (
-                <span key={i} className="w-[2px] rounded-full bg-muted-foreground/60" style={{ height: h }} />
+                <DynStyle key={i} style={{ height: h }}><span  className="w-[2px] rounded-full bg-muted-foreground/60"  /></DynStyle>
               ))}
             </span>
           </div>
@@ -44,15 +45,15 @@ export function ProfileHubVisual() {
       </div>
       <div className="flex flex-col gap-2 pb-2" role="group" aria-label="Kies een accentkleur">
         {ACCENTS.map((c) => (
-          <button
-            key={c}
+          <DynStyle key={c} style={{ background: c }}><button
+
             type="button"
             aria-label="Accentkleur kiezen"
             aria-pressed={accent === c}
             onClick={(e) => { e.preventDefault(); setAccent(c); }}
             className={cn("h-5 w-5 rounded-full border-2 transition-transform hover:scale-110", accent === c ? "border-foreground" : "border-transparent")}
-            style={{ background: c }}
-          />
+
+          /></DynStyle>
         ))}
       </div>
     </div>
@@ -83,7 +84,7 @@ export function WorkspaceVisual() {
       </p>
       <div className="flex items-center gap-1.5" aria-hidden>
         {[1, 1, 0.6, 1, 0.4, 1].map((o, i) => (
-          <span key={i} className="h-1.5 flex-1 rounded-full bg-primary" style={{ opacity: o * 0.7 }} />
+          <DynStyle key={i} style={{ opacity: o * 0.7 }}><span  className="h-1.5 flex-1 rounded-full bg-primary"  /></DynStyle>
         ))}
         <span className="ml-1 text-[10px] text-muted-foreground">Chronos</span>
       </div>

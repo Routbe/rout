@@ -68,6 +68,7 @@ import {
 } from "@/components/dashboard/InteractionBlockSettings";
 import { VCardBlockSettings } from "@/components/dashboard/VCardBlockSettings";
 import { NewsletterBlockSettings } from "@/components/dashboard/NewsletterBlockSettings";
+import { DynStyle } from "@/components/DynStyle";
 
 interface ProfileLinksManagerProps {
   blocks: ProfileBlock[];
@@ -238,8 +239,8 @@ export function ProfileLinksManager({
           const section = isProfileSectionKind(b.kind);
           const SectionIcon = b.kind === "widget:guestbook" ? MessageSquare : b.kind === "widget:badges" ? Award : Users;
           return (
-            <li
-              key={b.id}
+            <DynStyle key={b.id} style={{ borderLeft: `4px solid ${brandOf(b.kind)}` }}><li
+
               draggable
               onDragStart={() => {
                 dragId.current = b.id;
@@ -263,16 +264,16 @@ export function ProfileLinksManager({
                 dropTarget === b.id &&
                   "before:absolute before:inset-x-2 before:-top-px before:h-0.5 before:rounded-full before:bg-primary",
               )}
-              style={{ borderLeft: `4px solid ${brandOf(b.kind)}` }}
+
             >
               <div className="flex min-w-0 items-center gap-2">
                 <GripVertical
                   className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground"
                   aria-hidden
                 />
-                <span
+                <DynStyle style={{ color: brandOf(b.kind) }}><span
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40"
-                  style={{ color: brandOf(b.kind) }}
+
                 >
                   {section ? <SectionIcon className="h-4 w-4 text-current" aria-hidden /> : <SocialPlatformIcon
                     source={b.value?.trim() || b.kind}
@@ -280,7 +281,7 @@ export function ProfileLinksManager({
                     iconMode={b.iconMode}
                     className="h-4 w-4 text-current"
                   />}
-                </span>
+                </span></DynStyle>
                 <button
                   type="button"
                   onClick={() => onOpenBlockChange(open ? null : b.id)}
@@ -681,7 +682,7 @@ export function ProfileLinksManager({
                   </div>
                 </div>
               )}
-            </li>
+            </li></DynStyle>
           );
         })}
       </ul>

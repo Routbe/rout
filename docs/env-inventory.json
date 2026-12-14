@@ -352,6 +352,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ASSURANCE_CONCLUSION",
+   "class": "optional-config",
+   "owner": "rout-ci",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "AUTH_APPLE_ID",
    "class": "alias-deprecated",
    "owner": "rout-app",
@@ -1459,12 +1472,51 @@
    "vercelAdmin": false
   },
   {
+   "name": "GITHUB_RUN_ATTEMPT",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_RUN_ID",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "GITHUB_SECRET",
    "class": "alias-deprecated",
    "owner": "github",
    "rotation": "remove-at-cutover",
    "inCode": false,
    "codeFiles": [],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_SHA",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
    "inEnvironmentMd": false,
    "vercelRoutTargets": [],
    "vercelAdmin": false
@@ -1479,6 +1531,32 @@
     "src/lib/integrations.server.ts"
    ],
    "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_WORKFLOW",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "GITHUB_WORKFLOW_REF",
+   "class": "optional-config",
+   "owner": "github-actions",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/assurance-graph.mjs"
+   ],
+   "inEnvironmentMd": false,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -3796,6 +3874,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SOURCE_DATE_EPOCH",
+   "class": "optional-config",
+   "owner": "rout-ci",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/normalize-dist.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
