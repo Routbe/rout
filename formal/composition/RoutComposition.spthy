@@ -383,13 +383,11 @@ rule ClientParRedirect:
 rule BrowserAuthorizeStepUp:
   [ Request('browser', 'victim', session)
   , DeviceProof('browser', session, devicePk)
-  , SessionState('victim', session, devicePk, sessionMethod)
   , In(uri)
   , StepUpSlot(uri)
   , ParRecord(uri, state, nonce, challenge, jkt) ]
   --[ StepUpVerifiedFor('victim', 'rout-client', 'openid profile', 'none', state, nonce, challenge) ]->
-  [ SessionState('victim', session, devicePk, sessionMethod)
-  , ParRecord(uri, state, nonce, challenge, jkt)
+  [ ParRecord(uri, state, nonce, challenge, jkt)
   , StepUpVerified('openid profile', 'none', state, challenge)
   ]
 

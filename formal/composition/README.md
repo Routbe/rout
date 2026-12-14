@@ -125,7 +125,7 @@ their mutants are today's code:
 
 | Lemma | Property |
 |---|---|
-| `executable_composition`, `executable_opaque_and_refresh` | The full chain (passkey proof → sudo, PAR/JAR → step-up → code → DPoP resource call, OPAQUE session, refresh) is reachable; the passes are not vacuous. |
+| `executable_auth`, `executable_fapi`, `executable_opaque_and_refresh` | The full chain (passkey proof → sudo, PAR/JAR → step-up → code → DPoP resource call, OPAQUE session, refresh) is reachable; the passes are not vacuous. |
 | `sudo_traces_to_passkey` | Sudo mints only from a passkey proof for this member/session, or server-key compromise. An OPAQUE session, a PRF output and a stolen cookie do not mint sudo (`MUTANT_OPAQUE_SUDO`, `MUTANT_PRF_AS_PROOF`). |
 | `proof_session_binding` | The proof is spent in the session that earned it (S1 interface; `MUTANT_PROOF_UNBOUND` = main today). |
 | `proof_single_exchange` | One proof id, at most one exchange (the #93 spend, at the seam). |
