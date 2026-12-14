@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ cache: vi.fn(), validate: vi.fn(), body: vi.fn() }));
 vi.mock("@/lib/integrations/mastodon.server", () => ({ cachedRemoteImage: mocks.cache, limitedImageBody: mocks.body }));
-vi.mock("@/lib/security/ssrf-guard.server", () => ({ validateOutboundUrl: mocks.validate }));
+vi.mock("@/lib/security/ssrf-guard.server", () => ({ validateOutboundUrl: mocks.validate, pinnedOutboundFetch: async (url: string, init?: RequestInit) => { await mocks.validate(url); return fetch(url, { ...init, redirect: "error" }); } }));
 import { readPublicImage } from "@/lib/public-image.server";
 describe("optional public image caching", () => {
   beforeEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });

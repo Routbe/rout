@@ -4,8 +4,10 @@
  * Zero-trust rules:
  * - Agent scopes are delegated by a human on the consent screen and travel
  *   only in short-lived OAuth access tokens (at most AGENT_TOKEN_TTL_MAX_S).
- * - Static API keys and client_credentials (machine) tokens can never carry
- *   them: an agent always acts for a person who said yes.
+ * - client_credentials (machine) tokens can never carry them: an agent
+ *   always acts for a person who said yes. A personal access token
+ *   (rout_pat_, db/0322) may carry them only because the person issued it
+ *   themselves, with mandatory expiry and a global kill-switch.
  * - `identity:read_public` reads public verification status only — never
  *   identity relays, forwarding addresses or legal names.
  */

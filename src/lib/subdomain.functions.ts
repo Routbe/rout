@@ -39,7 +39,9 @@ export const testAtprotoDid = createServerFn({ method: "POST" })
     }
     const url = `https://${host}/.well-known/atproto-did`;
     try {
-      const res = await fetch(url, { headers: { accept: "text/plain" } });
+      // Even a verified domain can rebind later: pinned egress guard.
+      const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+      const res = await pinnedOutboundFetch(url, { headers: { accept: "text/plain" } }, { timeoutMs: 8000, maxBytes: 4096 });
       const body = (await res.text()).trim().slice(0, 200);
       return {
         url,
@@ -100,9 +102,11 @@ export const linkBlueskyHandle = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Dat lijkt geen geldige Bluesky-handle." };
     }
     try {
-      const res = await fetch(
+      const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+      const res = await pinnedOutboundFetch(
         `https://bsky.social/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
         { headers: { accept: "application/json" } },
+        { timeoutMs: 8000, maxBytes: 256 * 1024 },
       );
       if (!res.ok) {
         return { ok: false as const, error: `Bluesky kon @${handle} niet vinden.` };

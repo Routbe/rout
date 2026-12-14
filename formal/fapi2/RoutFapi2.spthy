@@ -1,0 +1,592 @@
+theory RoutFapi2
+begin
+
+/*
+  ROUT FAPI 2.0 authorization-code flow for a client with the
+  operator-assigned fapi2 profile (db/0328): a signed JAR request
+  object (RFC 9101) pushed inside a client-authenticated PAR request
+  (RFC 9126), PKCE S256 (RFC 7636), private_key_jwt client
+  authentication (RFC 7523), DPoP sender-constraining (RFC 9449).
+  Dolev-Yao network attacker.  See README.md for the code mapping and
+  assumptions.
+
+  Default build = the enforced profile: the ONLY carrier that can
+  mint a code for this client is PAR+JAR.  Plain browser parameters,
+  an unsigned PAR push and a browser-carried JAR object have no rule
+  at all, so the downgrade path does not exist in this build
+  (no_plain_downgrade, client_auth).  Mutant builds switch one
+  protection off and must falsify the lemma named in run-tamarin.sh;
+  MUTANT_PLAIN_DOWNGRADE re-adds the plain authorize rule that
+  falsified client_auth before per-client enforcement landed, which
+  proves the lemma still guards that path.  DPoP-bound refresh
+  rotation is the companion theory RoutFapi2Refresh.spthy (the
+  RefreshRecord loop makes proof search in a combined theory
+  explode); this theory proves the initial bound grant that theory
+  starts from.
+*/
+
+builtins: signing, hashing
+
+/* No user functions: the PAR request_uri is an opaque fresh value with a
+   server-side record (see AsParPush), which is attacker-equivalent to
+   ROUT's AES-256-GCM-sealed URI. */
+
+/* ---------------------------------------------------------------- setup */
+/* One confidential FAPI client and one DPoP key.
+   No compromise/reveal rules: every secrecy lemma is
+   conditional on key secrecy, stated in the README, not proved here. */
+rule Setup:
+  [ Fr(~skC), Fr(~skD) ]
+  --[ OnlyOnce() ]->
+  [ !ClientReg('rout-client', pk(~skC))
+  , !ClientSignKey(~skC)
+  , !DpopKey(~skD)
+  , Out(pk(~skC))
+  ]
+
+/* Signature checks are Eq(verify(...), true) actions, never sign(...)
+   patterns in premises (the latter makes proof search explode). */
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Atomic one-time jti claims in PostgreSQL (single INSERT on a primary
+   key: db/0327 JAR jti, the assertion-jti claim, the DPoP jti claim
+   db/0295) are modelled as uniqueness restrictions on the claim action.
+   The proof shows exactly which properties rest on that atomicity;
+   MUTANT_NO_REPLAY_CLAIM removes the restrictions (and makes the PAR
+   one-time fact persistent). */
+#ifdef MUTANT_NO_REPLAY_CLAIM
+#else
+restriction UniqueAssertionJti:
+  "All jti #i #j. AssertionClaim(jti) @ i & AssertionClaim(jti) @ j ==> #i = #j"
+restriction UniqueJarJti:
+  "All jti #i #j. JarClaim(jti) @ i & JarClaim(jti) @ j ==> #i = #j"
+restriction UniqueDpopJti:
+  "All jkt jti #i #j. DpopClaim(jkt, jti) @ i & DpopClaim(jkt, jti) @ j ==> #i = #j"
+#endif
+
+/* ------------------------------------------------------- client: start */
+/* The client signs the JAR object with its registered key and pushes
+   it over the TLS backchannel with a private_key_jwt assertion.
+   Backchannel messages (PAR push/response, token and refresh
+   request/response) are modelled as direct facts between client and
+   AS: TLS confidentiality, server authentication and the assertion
+   signature check are abstracted into the channel, while the
+   assertion jti claim stays explicit.  This is the standard FAPI
+   assumption (TLS per BCP 195); the frontchannel and the
+   resource-server call stay on the Dolev-Yao network.  PKCE S256 and
+   redirect_uri are mandatory inside the signed object (jar.ts), and
+   the object never travels through the browser, so its parameters
+   are not readable there either. */
+rule ClientStartParJar:
+  [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiA), Fr(~jtiJar)
+  , !ClientSignKey(skC)
+  ]
+  --[ SessionCreated(~verifier)
+    , ParSessionNonce(~nonce)
+    , ParPushedParams(h(~verifier), ~nonce, ~state)
+    , JarCreated(~jtiJar, h(~verifier), ~nonce, ~state)
+    ]->
+  [ !ClientSession(~state, ~nonce, ~verifier)
+  , ParPush('rout-client',
+            <'jar', 'rout-client', 'https://rout.be',
+             'https://client.example/cb', 'openid', ~state, ~nonce,
+             h(~verifier), ~jtiJar>,
+            sign(<'jar', 'rout-client', 'https://rout.be',
+                  'https://client.example/cb', 'openid', ~state, ~nonce,
+                  h(~verifier), ~jtiJar>, skC),
+            ~jtiA)
+  ]
+
+/* The client receives request_uri over TLS and sends the browser to
+   the authorization endpoint with client_id + request_uri only; every
+   other browser parameter is ignored by the AS (applyPushedParams). */
+rule ClientParRedirect:
+  [ ParResponse(uri) ]
+  -->
+  [ Out(<'authorize-par', 'rout-client', uri>) ]
+
+/* ------------------------------------------------------------ AS: PAR+JAR */
+/* Client-authenticated push only; the signed object is verified
+   against the registered key and its jti claimed atomically at push
+   time (par.server.ts, db/0327), so one object yields at most one
+   request_uri.  typ/aud/alg rules and the ban on embedded key
+   material (jar.ts) are abstracted by the signature check against
+   the registered key.  ROUT seals the parameters into the URI
+   (AES-256-GCM, client_id as AAD, signed-carrier flag inside the
+   sealed payload); the model uses an opaque fresh URI plus a
+   server-side ParRecord, which is attacker-equivalent (unreadable,
+   unforgeable, client-bound).  The 90 s expiry is abstracted away;
+   one-time use is consuming the linear ParRecord at decision time
+   (peek for the consent screen does not consume). */
+/* Tamarin's preprocessor has no nested #ifdef and no #ifndef, so the
+   three carrier variants are selected by exactly one -D define from
+   run-tamarin.sh: VARIANT_SEALED_SIGNED (the enforced profile),
+   VARIANT_NO_JAR_SIG, VARIANT_PAR_UNSEALED.  Running this file
+   without a variant define has no push rule and proves nothing;
+   always go through run-tamarin.sh.
+
+   AsParPushInjected models push-channel injection: an attacker who
+   can submit push messages (TLS/assertion layer compromised for
+   integrity, client keys still secret) but cannot forge signatures.
+   That is the layer the JAR signature protects; with the check on,
+   forged parameters are refused, with it off they are consumed. */
+#ifdef VARIANT_SEALED_SIGNED
+rule AsParPush:
+  [ ParPush(client,
+            <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA)
+  , !ClientReg(client, pkC)
+  , Fr(~jtiPar), Fr(~uri)
+  ]
+  --[ Eq(verify(sig,
+                <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>, pkC), true)
+    , AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  , ParResponse(~uri)
+  ]
+
+rule AsParPushInjected:
+  [ In(<'par-push-injected', <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA>)
+  , !ClientReg(client, pkC)
+  , Fr(~jtiPar), Fr(~uri)
+  ]
+  --[ Eq(verify(sig,
+                <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>, pkC), true)
+    , AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  , Out(~uri)
+  ]
+
+rule AsAuthorizePar:
+  [ In(<'authorize-par', client, uri>)
+  , ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , Fr(~code)
+  ]
+  --[ ParConsumed(jtiPar, challenge, nonce, state)
+    , JarConsumed(jtiJar, challenge, nonce, state)
+    , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    ]->
+  [ CodeRecord(~code, client, challenge,
+               'https://client.example/cb', nonce, 'victim')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
+#endif
+
+#ifdef VARIANT_NO_JAR_SIG
+rule AsParPush:
+  [ ParPush(client,
+            <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA)
+  , Fr(~jtiPar), Fr(~uri)
+  ]
+  --[ AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  , ParResponse(~uri)
+  ]
+
+rule AsParPushInjected:
+  [ In(<'par-push-injected', <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA>)
+  , Fr(~jtiPar), Fr(~uri)
+  ]
+  --[ AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  , Out(~uri)
+  ]
+
+rule AsAuthorizePar:
+  [ In(<'authorize-par', client, uri>)
+  , ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , Fr(~code)
+  ]
+  --[ ParConsumed(jtiPar, challenge, nonce, state)
+    , JarConsumed(jtiJar, challenge, nonce, state)
+    , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    ]->
+  [ CodeRecord(~code, client, challenge,
+               'https://client.example/cb', nonce, 'victim')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
+#endif
+
+#ifdef VARIANT_PAR_UNSEALED
+rule AsParPush:
+  [ ParPush(client,
+            <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA)
+  , !ClientReg(client, pkC)
+  , Fr(~jtiPar)
+  ]
+  --[ Eq(verify(sig,
+                <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>, pkC), true)
+    , AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ ParResponse(<'par-plain', client, 'https://client.example/cb',
+                 'openid', state, nonce, challenge, ~jtiPar, jtiJar>)
+  ]
+
+rule AsAuthorizePar:
+  [ In(<'authorize-par', client,
+        <'par-plain', client, 'https://client.example/cb', 'openid',
+         state, nonce, challenge, jtiPar, jtiJar>>)
+  , Fr(~code)
+  ]
+  --[ ParConsumed(jtiPar, challenge, nonce, state)
+    , JarConsumed(jtiJar, challenge, nonce, state)
+    , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    ]->
+  [ CodeRecord(~code, client, challenge,
+               'https://client.example/cb', nonce, 'victim')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
+#endif
+
+#ifdef MUTANT_NO_REPLAY_CLAIM
+/* Mutant overlay: the PAR record is persistent, so one request_uri
+   mints many codes, and the jti-claim restrictions are removed at
+   the top of this file; jar_replay_free is the named falsified
+   lemma.  The push rule above still creates the linear record; this
+   overlay rule additionally accepts a persistent copy created here
+   (signature still verified: replay, not forgery, is the mutant). */
+rule AsParPushReplayCopy:
+  [ ParPush(client,
+            <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>,
+            sig, jtiA)
+  , !ClientReg(client, pkC)
+  , Fr(~jtiPar), Fr(~uri)
+  ]
+  --[ Eq(verify(sig,
+                <'jar', client, 'https://rout.be',
+             'https://client.example/cb', 'openid', state, nonce,
+             challenge, jtiJar>, pkC), true)
+    , AssertionClaim(jtiA)
+    , JarClaim(jtiJar)
+    , ParPushed(~jtiPar, challenge, nonce, state)
+    ]->
+  [ !ParRecord(~uri, client, state, nonce, challenge, ~jtiPar, jtiJar)
+  , ParResponse(~uri)
+  ]
+
+rule AsAuthorizeParReplay:
+  [ In(<'authorize-par', client, uri>)
+  , !ParRecord(uri, client, state, nonce, challenge, jtiPar, jtiJar)
+  , Fr(~code)
+  ]
+  --[ ParConsumed(jtiPar, challenge, nonce, state)
+    , JarConsumed(jtiJar, challenge, nonce, state)
+    , CodeIssued('par-jar', ~code, challenge, nonce, 'victim')
+    ]->
+  [ CodeRecord(~code, client, challenge,
+               'https://client.example/cb', nonce, 'victim')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
+#endif
+
+#ifdef MUTANT_PLAIN_DOWNGRADE
+/* Mutant: plain authorize accepted for the FAPI client again (the
+   pre-enforcement ROUT), with the session parameters known to the
+   attacker -- as they were when a JAR object travelled through the
+   browser, or via any parameter leak.  The attacker consents with
+   their own account; the resulting code is bound to the attacker as
+   user and injected into the honest callback.  no_plain_downgrade
+   and client_auth must FAIL in this build: that counterexample is
+   exactly what per-client enforcement removed. */
+rule LeakSessionParams:
+  [ !ClientSession(state, nonce, verifier) ]
+  -->
+  [ Out(<'leaked-params', h(verifier), state, nonce>) ]
+rule AsAuthorizePlainAttacker:
+  [ In(<'authorize-plain', 'rout-client', challenge, state, nonce>)
+  , Fr(~code)
+  ]
+  --[ CodeIssued('plain', ~code, challenge, nonce, 'attacker') ]->
+  [ CodeRecord(~code, 'rout-client', challenge,
+               'https://client.example/cb', nonce, 'attacker')
+  , Out(<~code, state, 'https://rout.be'>)
+  ]
+#endif
+
+/* ------------------------------------------------- client: redemption */
+/* The callback checks state against the session (the session fact is
+   selected by state), then redeems over the TLS backchannel with the
+   session verifier, a fresh private_key_jwt assertion and a DPoP proof
+   for the token endpoint (htm/htu bound, no ath, fresh jti). */
+rule ClientRedeem:
+  [ In(<code, state, 'https://rout.be'>)
+  , !ClientSession(state, nonce, verifier)
+  , Fr(~jtiA), Fr(~jtiD)
+  , !DpopKey(skD)
+  ]
+  --[ ProofCreated(h(pk(skD)), ~jtiD, 'token') ]->
+  [ ClientPending(nonce)
+  , TokenRequest('rout-client', code, 'https://client.example/cb',
+                 verifier, ~jtiA,
+                 <pk(skD), ~jtiD,
+                  sign(<'dpop', 'POST',
+                        'https://rout.be/api/public/oauth/token', ~jtiD>,
+                       skD)>)
+  ]
+
+/* ----------------------------------------------------- AS: token grant */
+/* One atomic database consume burns the code on first presentation and
+   checks client, redirect and PKCE S256 there (db/0319
+   rout_oauth_code_consume_v2); modelled as consuming the linear
+   CodeRecord with challenge = h(verifier) in the pattern.  A failed
+   presentation also burns the code in reality, which is stronger than
+   this model (only successful redemption consumes here).
+   The DPoP proof presented here sender-constrains the minted tokens
+   (cnf.jkt); dpop_jkt pre-binding in PAR/JAR is refused by ROUT today (gap G6),
+   so binding is established exactly here, by the key that proves
+   possession at redemption -- the model claims nothing stronger. */
+#ifdef MUTANT_NO_PKCE
+rule AsTokenGrant:
+  [ TokenRequest(client, code, 'https://client.example/cb', verifier,
+                 jtiA,
+                 <pkD, jtiD, sigD>)
+  , CodeRecord(code, client, challenge,
+               'https://client.example/cb', nonce, user)
+  , Fr(~at), Fr(~refresh)
+  ]
+  --[ AssertionClaim(jtiA)
+    , DpopClaim(h(pkD), jtiD)
+    , Eq(verify(sigD, <'dpop', 'POST',
+                       'https://rout.be/api/public/oauth/token', jtiD>,
+                pkD), true)
+    , RedeemedWithVerifier(code, verifier)
+    , TokenIssued(~at, h(pkD), code, nonce, user)
+    , RefreshIssued(~refresh, h(pkD), user)
+    ]->
+  [ !TokenRecord(~at, h(pkD), user)
+  , TokenResponse(~at, nonce, user, ~refresh)
+  ]
+
+#else
+rule AsTokenGrant:
+  [ TokenRequest(client, code, 'https://client.example/cb', verifier,
+                 jtiA,
+                 <pkD, jtiD, sigD>)
+  , CodeRecord(code, client, h(verifier),
+               'https://client.example/cb', nonce, user)
+  , Fr(~at), Fr(~refresh)
+  ]
+  --[ AssertionClaim(jtiA)
+    , DpopClaim(h(pkD), jtiD)
+    , Eq(verify(sigD, <'dpop', 'POST',
+                       'https://rout.be/api/public/oauth/token', jtiD>,
+                pkD), true)
+    , RedeemedWithVerifier(code, verifier)
+    , TokenIssued(~at, h(pkD), code, nonce, user)
+    , RefreshIssued(~refresh, h(pkD), user)
+    ]->
+  [ !TokenRecord(~at, h(pkD), user)
+  , TokenResponse(~at, nonce, user, ~refresh)
+  ]
+
+#endif
+
+/* Client accepts only an id_token signed by the AS whose nonce equals
+   the session nonce; then it holds the access and refresh tokens. */
+rule ClientAcceptTokens:
+  [ TokenResponse(at, nonce, user, refresh)
+  , ClientPending(nonce)
+  ]
+  --[ ClientAccepts(at, nonce, user) ]->
+  [ ClientTokens(at) ]
+
+/* ------------------------------------------------------ resource server */
+/* Userinfo/agent resource: a cnf.jkt-bound token never works as plain
+   Bearer; a fresh DPoP proof from the bound key is required, with
+   htm/htu bound to this endpoint and ath = hash(access token)
+   (userinfo-handler.ts, eudi/dpop.ts).  iat window (60 s) is abstracted
+   by the one-time (jkt, jti) claim. */
+rule ClientCallResource:
+  [ ClientTokens(at), Fr(~jtiD), !DpopKey(skD) ]
+  --[ ProofCreated(h(pk(skD)), ~jtiD, h(at)) ]->
+  [ Out(<at, <pk(skD), ~jtiD,
+              sign(<'dpop', 'GET',
+                    'https://rout.be/api/public/oauth/userinfo',
+                    ~jtiD, h(at)>, skD)>>)
+  ]
+
+#ifdef MUTANT_NO_DPOP_BINDING
+/* Mutant: the resource server checks the proof signature and ath but not
+   that the proof key is the key bound in cnf.jkt.  A stolen token plus a
+   proof from the attacker's own key is accepted; token_binding must fail. */
+rule ResourceAccept:
+  [ In(<at, <pkD, jtiD, sigD>>)
+  , !TokenRecord(at, jkt, user)
+  ]
+  --[ Eq(verify(sigD, <'dpop', 'GET',
+                       'https://rout.be/api/public/oauth/userinfo',
+                       jtiD, h(at)>, pkD), true)
+    , DpopClaim(jkt, jtiD)
+    , RsAccept(at, jkt, jtiD)
+    ]->
+  [ Out(<'userinfo', user>) ]
+#else
+rule ResourceAccept:
+  [ In(<at, <pkD, jtiD, sigD>>)
+  , !TokenRecord(at, h(pkD), user)
+  ]
+  --[ Eq(verify(sigD, <'dpop', 'GET',
+                       'https://rout.be/api/public/oauth/userinfo',
+                       jtiD, h(at)>, pkD), true)
+    , DpopClaim(h(pkD), jtiD)
+    , RsAccept(at, h(pkD), jtiD)
+    ]->
+  [ Out(<'userinfo', user>) ]
+#endif
+
+/* ================================================================ lemmas */
+
+/* Executability witnesses: the passes below are not vacuous. */
+lemma executable_par_jar:
+  exists-trace
+  "Ex jtiPar challenge nonce state at #i #j.
+     ParConsumed(jtiPar, challenge, nonce, state) @ i &
+     ClientAccepts(at, nonce, 'victim') @ j"
+
+lemma executable_par_jar_and_resource:
+  exists-trace
+  "Ex jtiJar challenge nonce state at jkt jtiD #i #j #k.
+     JarConsumed(jtiJar, challenge, nonce, state) @ i &
+     ClientAccepts(at, nonce, 'victim') @ j &
+     RsAccept(at, jkt, jtiD) @ k"
+
+lemma secrecy_verifier:
+  "All verifier #i. SessionCreated(verifier) @ i ==>
+     not (Ex #j. K(verifier) @ j)"
+
+lemma secrecy_par_nonce:
+  "All nonce #i. ParSessionNonce(nonce) @ i ==>
+     not (Ex #j. K(nonce) @ j)"
+
+lemma secrecy_refresh:
+  "All refresh jkt user #i. RefreshIssued(refresh, jkt, user) @ i ==>
+     not (Ex #j. K(refresh) @ j)"
+
+lemma par_replay_free:
+  "All jti challenge nonce state #i #j.
+     ParConsumed(jti, challenge, nonce, state) @ i &
+     ParConsumed(jti, challenge, nonce, state) @ j ==> #i = #j"
+
+lemma jar_replay_free:
+  "All jti challenge nonce state #i #j.
+     JarConsumed(jti, challenge, nonce, state) @ i &
+     JarConsumed(jti, challenge, nonce, state) @ j ==> #i = #j"
+
+lemma code_single_redemption:
+  "All at1 jkt1 at2 jkt2 code nonce1 nonce2 user1 user2 #i #j.
+     TokenIssued(at1, jkt1, code, nonce1, user1) @ i &
+     TokenIssued(at2, jkt2, code, nonce2, user2) @ j &
+     not (code = 'refresh') ==> #i = #j"
+
+lemma dpop_proof_single_use:
+  "All jkt jti #i #j.
+     DpopClaim(jkt, jti) @ i & DpopClaim(jkt, jti) @ j ==> #i = #j"
+
+lemma assertion_single_use:
+  "All jti #i #j.
+     AssertionClaim(jti) @ i & AssertionClaim(jti) @ j ==> #i = #j"
+
+/* No downgrade carrier: every code for this client was issued via
+   the signed-PAR carrier.  There is no plain, unsigned-PAR or
+   browser-JAR rule in the default build, so this is a statement
+   about the rule set itself; MUTANT_PLAIN_DOWNGRADE falsifies it. */
+lemma no_plain_downgrade:
+  "All carrier code challenge nonce user #i.
+     CodeIssued(carrier, code, challenge, nonce, user) @ i ==>
+     carrier = 'par-jar'"
+
+/* Carrier integrity: consumed parameters are exactly the pushed/signed
+   parameters (no tampering with challenge, nonce or state in transit). */
+lemma par_integrity:
+  "All jti challenge nonce state #i.
+     ParConsumed(jti, challenge, nonce, state) @ i ==>
+     Ex #j. ParPushed(jti, challenge, nonce, state) @ j & #j < #i"
+
+lemma jar_integrity:
+  "All jti challenge nonce state #i.
+     JarConsumed(jti, challenge, nonce, state) @ i ==>
+     Ex #j. JarCreated(jti, challenge, nonce, state) @ j & #j < #i"
+
+/* PKCE binding: tokens are minted only for a code whose stored challenge
+   is the hash of the verifier presented at redemption.  Stated via the
+   issuance correspondence: every token grant traces to a code issued
+   with the same nonce and user, through the PAR+JAR carrier. */
+lemma token_traces_to_code:
+  "All at jkt code nonce user #i.
+     TokenIssued(at, jkt, code, nonce, user) @ i & not (code = 'refresh') ==>
+     Ex challenge #j.
+       CodeIssued('par-jar', code, challenge, nonce, user) @ j & #j < #i"
+
+/* PKCE binding proper: the verifier presented at redemption hashes to
+   the challenge stored with the code at issuance.  Deliberately
+   carrier-agnostic so the mutant discipline isolates the S256 check:
+   with MUTANT_PLAIN_DOWNGRADE alone this still holds (the attacker
+   must copy the honest challenge); adding MUTANT_NO_PKCE falsifies
+   it.  Carrier strictness is no_plain_downgrade above. */
+lemma pkce_binding:
+  "All code verifier #i.
+     RedeemedWithVerifier(code, verifier) @ i ==>
+     Ex carrier nonce user #j.
+       CodeIssued(carrier, code, h(verifier), nonce, user) @ j & #j < #i"
+
+/* Client authentication: a session that completes belongs to the victim
+   who consented through the signed-PAR carrier, with the session nonce.
+   This is the lemma MUTANT_PLAIN_DOWNGRADE falsifies (code injection
+   with copied parameters and the attacker's own account). */
+lemma client_auth:
+  "All at nonce user #i.
+     ClientAccepts(at, nonce, user) @ i ==>
+     user = 'victim' &
+     (Ex jkt code #j. TokenIssued(at, jkt, code, nonce, user) @ j & #j < #i)"
+
+/* Token binding: the resource server accepts a bound token only with a
+   proof created by the holder of the bound DPoP key for this token. */
+lemma token_binding:
+  "All at jkt jtiD #i.
+     RsAccept(at, jkt, jtiD) @ i ==>
+     (Ex code nonce user #j.
+        TokenIssued(at, jkt, code, nonce, user) @ j & #j < #i) &
+     (Ex #k. ProofCreated(jkt, jtiD, h(at)) @ k & #k < #i)"
+
+/* Refresh binding: a refresh token is used only by its bound key, once. */
+end

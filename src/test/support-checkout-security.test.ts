@@ -7,6 +7,7 @@ vi.mock("@/lib/altcha.server", () => ({ verifyAltcha: mocks.proof }));
 vi.mock("@/lib/auth/session.server", () => ({ currentUser: mocks.current }));
 vi.mock("@/lib/support/support.server", () => ({ startSupport: mocks.start }));
 vi.mock("@/lib/neon", () => ({ withDbContext: async (_context: unknown, run: () => Promise<unknown>) => run() }));
+vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test" }));
 import { Route } from "@/routes/api_.v1.support.checkout";
 const handler = (Route as unknown as { options: { server: { handlers: { POST: (arg: { request: Request }) => Promise<Response> } } } }).options.server.handlers.POST;
 const request = (origin = "https://rout.be", level = 2) => new Request("https://rout.be/api/v1/support/checkout", {
@@ -33,7 +34,7 @@ describe("public support checkout guards", () => {
   });
   it.each([2, 3])("allows intended anonymous privacy level %i only after the proof", async (level) => {
     expect((await handler({ request: request("https://rout.be", level) })).status).toBe(200);
-    expect(mocks.proof).toHaveBeenCalledWith("proof"); expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ signedIn: false, level }));
+    expect(mocks.proof).toHaveBeenCalledWith("proof", expect.objectContaining({ action: "form" })); expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ signedIn: false, level }));
   });
   it("requires sign-in for identity-linked level one", async () => {
     expect((await handler({ request: request("https://rout.be", 1) })).status).toBe(401);

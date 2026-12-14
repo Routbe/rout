@@ -7,6 +7,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { analyzePageConversion } from "@/lib/conversion-coach";
 import { cn } from "@/lib/utils";
 import { ConversionCoachAccordion } from "./ConversionCoachAccordion";
+import { DynStyle } from "@/components/DynStyle";
 
 type Props = ComponentProps<typeof ConversionCoachAccordion>;
 const HIDE_KEY = "rout.coachFab.hidden";
@@ -45,11 +46,11 @@ export function ConversionCoachFab(props: Props) {
   return (
     <>
       {hidden ? (
-        <button
+        <DynStyle style={bottom}><button
           type="button"
           onClick={() => { setHide(false); setOpen(true); }}
           aria-label={`Conversie Coach openen, ${score}% voltooid`}
-          style={bottom}
+
           className="fixed right-3 z-40 flex h-11 w-11 touch-manipulation items-center justify-center rounded-full border border-border bg-card shadow-md md:!bottom-5 md:right-5"
         >
           <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden>
@@ -59,13 +60,13 @@ export function ConversionCoachFab(props: Props) {
               strokeDasharray={2 * Math.PI * 17} strokeDashoffset={2 * Math.PI * 17 * (1 - Math.min(100, Math.max(0, score)) / 100)} />
           </svg>
           <span className="text-[10px] font-bold tabular-nums">{score}%</span>
-        </button>
+        </button></DynStyle>
       ) : (
-        <button
+        <DynStyle style={bottom}><button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Conversie Coach openen, score ${score} van 100`}
-          style={bottom}
+
           className={cn(
             "fixed right-3 z-40 flex min-h-12 touch-manipulation items-center gap-2 rounded-full border border-border bg-card p-2 shadow-lg transition-all md:!bottom-5 md:right-5 md:hover:scale-105",
             compact ? "p-1" : "pr-4",
@@ -83,7 +84,7 @@ export function ConversionCoachFab(props: Props) {
               : <Lightbulb className="h-4 w-4 text-primary" aria-hidden />}
           </span>
           {!compact && <span className="text-sm font-semibold tabular-nums">{score}% voltooid</span>}
-        </button>
+        </button></DynStyle>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent

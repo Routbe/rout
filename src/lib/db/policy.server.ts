@@ -107,8 +107,10 @@ const FUNCTIONS: Record<string, { auth: boolean }> = {
   manage_short_link: { auth: true },
   resolve_short_link: { auth: false },
   short_link_stats: { auth: false },
-  signin_guard_record: { auth: false },
-  signin_guard_status: { auth: false },
+  // signin_guard_record/status are deliberately absent (db/0321): a browser
+  // that can record sign-in outcomes for any identity hash can lock a victim
+  // out or clear their lockout. Recording is server-side only, after a proven
+  // sign-in (src/lib/signin-guard.server.ts).
   is_handle_available: { auth: false },
   get_public_profile: { auth: false },
   get_my_profile: { auth: true },

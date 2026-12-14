@@ -4,6 +4,8 @@ services:
     build: .
     image: rout-selfhost:local
     restart: unless-stopped
+    # SIGTERM -> draining (readyz 503) -> exit within the grace window.
+    stop_grace_period: 35s
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -14,7 +16,21 @@ services:
       CRON_SECRET: ${CRON_SECRET:?required}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
       ROUT_EVIDENCE_KEK: ${ROUT_EVIDENCE_KEK:?required}
-      ROUT_VAULT_KEK: ${ROUT_VAULT_KEK:?preserve existing vault key}
+      # Internal readiness shield: >=32 chars, healthcheck/LB bearer only.
+      READYZ_TOKEN: ${READYZ_TOKEN:?required, at least 32 characters}
+      # Key custody (docs/security/OPENBAO-TRANSIT.md): env mode (default)
+      # requires ROUT_VAULT_KEK + PSP_ENCRYPTION_KEY, enforced by
+      # selfhost-policy at startup; openbao-transit mode forbids both and
+      # uses AppRole files on tmpfs instead. Compose passes both shapes
+      # through empty rather than forcing one custody world.
+      ROUT_KEK_PROVIDER: ${ROUT_KEK_PROVIDER:-env}
+      ROUT_VAULT_KEK: ${ROUT_VAULT_KEK:-}
+      PSP_ENCRYPTION_KEY: ${PSP_ENCRYPTION_KEY:-}
+      OPENBAO_ADDR: ${OPENBAO_ADDR:-}
+      OPENBAO_TRANSIT_MOUNT: ${OPENBAO_TRANSIT_MOUNT:-transit}
+      OPENBAO_ROLE_ID_FILE: ${OPENBAO_ROLE_ID_FILE:-}
+      OPENBAO_SECRET_ID_FILE: ${OPENBAO_SECRET_ID_FILE:-}
+      OPENBAO_CA_FILE: ${OPENBAO_CA_FILE:-}
       ROUT_SUBJECT_MASTER_KEY: ${ROUT_SUBJECT_MASTER_KEY:?preserve existing subject key}
       # Optional internal-CA database TLS (verify-full + mTLS). Empty keeps
       # today's ssl "require" behaviour; see docs/SELFHOST.md. PEM values in

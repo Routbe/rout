@@ -24,6 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { nitroTarget } from "./scripts/nitro-target";
+import { buildMode, routeIgnorePattern } from "./src/lib/app-mode-routes";
 
 // The catalog is imported by both the browser and the SSR environment; a stale
 // SSR copy kept serving old page titles until the dev server restarted.
@@ -57,7 +58,12 @@ const docsCatalogPlugin: Plugin = {
     if (id !== "\0virtual:rout-docs") return;
     const sources: Record<string, string> = {};
     const visit = (dir: string, relative = "") => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      // Sorted by code point: readdir order is filesystem-dependent and
+      // would leak into the bundle bytes (reproducible builds).
+      const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+      );
+      for (const entry of entries) {
         const name = `${relative}${entry.name}`;
         if (entry.isDirectory()) visit(resolve(dir, entry.name), `${name}/`);
         else if (name.endsWith(".mdx"))
@@ -111,6 +117,10 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({
+        // Build-time isolation: a public build contains zero admin routes,
+        // an admin build only the portal + sign-in (no cron routes). The
+        // pattern is unit-tested against the real route filenames.
+        router: { routeFileIgnorePattern: routeIgnorePattern(buildMode(process.env)) },
         importProtection: {
           behavior: "error",
           client: { files: ["**/server/**"], specifiers: ["server-only"] },
@@ -126,10 +136,15 @@ export default defineConfig(({ command, mode }) => {
       // preset explicitly.
       ...(command === "build"
         ? [
+            // Self-host forces the node-server preset through the same
+            // nitroTarget() so worker-asset header rules/plugins apply
+            // identically on every target.
             nitro(
-              process.env["ROUT_SELFHOST_BUILD"] === "true"
-                ? { preset: "node-server", noExternals: true, output: { dir: "dist" } }
-                : nitroTarget(process.env),
+              nitroTarget(
+                process.env["ROUT_SELFHOST_BUILD"] === "true"
+                  ? { ...process.env, NITRO_PRESET: "node-server" }
+                  : process.env,
+              ),
             ),
           ]
         : []),

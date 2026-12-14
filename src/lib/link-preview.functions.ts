@@ -20,7 +20,7 @@ export const fetchLinkPreview = createServerFn({ method: "POST" })
     } catch {
       return { ok: false as const, reason: "invalid_url" as const };
     }
-    if (target.protocol !== "https:" && target.protocol !== "http:") {
+    if (target.protocol !== "https:") {
       return { ok: false as const, reason: "invalid_url" as const };
     }
     // Only well-known media/book/music sites may be previewed — no arbitrary outbound fetches.
@@ -34,13 +34,9 @@ export const fetchLinkPreview = createServerFn({ method: "POST" })
     if (!ALLOWED.some((d) => host === d || host.endsWith(`.${d}`))) {
       return { ok: false as const, reason: "blocked_host" as const };
     }
-    const { assertPublicHost, safePublicFetch } = await import("./safe-fetch.server");
-    if (!(await assertPublicHost(target.hostname))) {
-      return { ok: false as const, reason: "blocked_host" as const };
-    }
-
     try {
-      const res = await safePublicFetch(target, {
+      const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+      const res = await pinnedOutboundFetch(target.toString(), {
         headers: {
           // Browserachtige headers: IMDb, Goodreads en Spotify weigeren kale bots.
           "user-agent":
@@ -48,10 +44,18 @@ export const fetchLinkPreview = createServerFn({ method: "POST" })
           accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "accept-language": "nl,en;q=0.8",
         },
+      }, {
+        timeoutMs: 8000,
+        maxBytes: 1024 * 1024,
+        maxRedirects: 3,
+        // The allowlist must hold on every redirect hop, not just entry.
+        hopAllowed: (url) => {
+          const h = url.hostname.toLowerCase().replace(/\.$/, "");
+          return ALLOWED.some((d) => h === d || h.endsWith(`.${d}`));
+        },
       });
-      if (!res) return { ok: false as const, reason: "blocked_host" as const };
       if (!res.ok) return { ok: false as const, reason: "unreachable" as const };
-      const html = (await res.text()).slice(0, 600_000);
+      const html = await res.text();
 
       const meta = (names: string[]): string | null => {
         for (const name of names) {

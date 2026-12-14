@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT cleanup-assets — Expired assets/shared files, ALTCHA rows, security codes, DNS check
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@cleanup-assets.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,47 @@
+[package]
+name = "rout-verify"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT external verifier: read-only live checks (DNSSEC/CAA/DANE/TLS/headers/admin isolation) and Assurance Graph + provenance verification; fail-closed, JSON output"
+
+# Exact pins, like the wasm crates: the committed Cargo.lock is the
+# reproducible dependency set. Own code is #![forbid(unsafe_code)];
+# transitive crypto (ring via rustls) does contain unsafe/asm, see README.
+# The pure core (hex/base64, DER walker, check types) builds with
+# --no-default-features and zero dependencies; that is what Kani
+# verifies in CI, so the proofs never drag ring/rustls into the
+# model checker. The full CLI is the default feature.
+[features]
+default = ["full"]
+full = ["dep:rustls", "dep:webpki-roots", "dep:serde", "dep:serde_json", "dep:sha2", "dep:ed25519-dalek"]
+
+[[bin]]
+name = "rout-verify"
+path = "src/main.rs"
+required-features = ["full"]
+
+[[example]]
+name = "make_test_fixture"
+required-features = ["full"]
+
+[dependencies]
+rustls = { version = "=0.23.35", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+webpki-roots = { version = "=0.26.11", optional = true }
+serde = { version = "=1.0.228", features = ["derive"], optional = true }
+serde_json = { version = "=1.0.145", optional = true }
+sha2 = { version = "=0.10.9", optional = true }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"], optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

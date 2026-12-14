@@ -34,7 +34,7 @@ export function maskEmail(email: string): string {
 
 export async function issueSecurityCode(userId: string, purpose: SecurityPurpose, request?: Request | null) {
   const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
-  const limit = await hitRateLimit("security-code", `${userId}:${purpose}`, { limit: 5, windowSec: 15 * 60 });
+  const limit = await hitRateLimit("security-code", `${userId}:${purpose}`, { limit: 5, windowSec: 15 * 60 }, { failClosed: true });
   if (!limit.ok) return { ok: false as const, reason: "rate_limited" as const };
   const email = await emailOf(userId);
   if (!email) return { ok: false as const, reason: "no_email" as const };

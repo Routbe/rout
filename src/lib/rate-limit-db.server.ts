@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 import { clientIp } from "@/lib/client-ip";
 import { decideSlidingLimit, type RateRule } from "@/lib/rate-limit-rules";
 
@@ -27,7 +27,10 @@ export async function hitRateLimit(name: string, subject: string, rule: RateRule
     const bucket = await bucketFor(name, subject, Date.now());
     // 0232: one atomic database step on the database clock; it also clears the
     // bucket's older windows and now and then sweeps stale ones.
-    const rows = (await sql`select * from public.rout_rate_limit_check_and_increment(${bucket}, ${rule.windowSec})`) as {
+    // db/0321: system-or-admin definer; a signed-in session must not be able
+    // to spend another subject's bucket, so the call is context-less.
+    const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+      sql`select * from public.rout_rate_limit_check_and_increment(${bucket}, ${rule.windowSec})`)) as {
       hits: number;
       prev: number;
       now_ms: number | string;
@@ -44,7 +47,8 @@ export async function hitRateLimit(name: string, subject: string, rule: RateRule
 /** Hits of one limit in the last `sinceSec` seconds, without counting a new one. */
 export async function peekRateLimit(name: string, subject: string, sinceSec: number): Promise<number> {
   const bucket = await bucketFor(name, subject, Date.now());
-  const rows = (await sql`select public.rout_rate_limit_peek(${bucket}, ${sinceSec}) as hits`) as { hits: number }[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+    sql`select public.rout_rate_limit_peek(${bucket}, ${sinceSec}) as hits`)) as { hits: number }[];
   return Number(rows[0]?.hits ?? 0);
 }
 
@@ -52,8 +56,13 @@ export async function peekRateLimit(name: string, subject: string, sinceSec: num
 export { clientIp } from "@/lib/client-ip";
 
 /** Shared (all instances) sliding-window guard for public HTTP endpoints; null = allowed. */
-export async function guardShared(request: Request, name: string, rule: RateRule): Promise<Response | null> {
-  const r = await hitRateLimit(name, clientIp(request), rule);
+export async function guardShared(
+  request: Request,
+  name: string,
+  rule: RateRule,
+  options: { failClosed?: boolean } = {},
+): Promise<Response | null> {
+  const r = await hitRateLimit(name, clientIp(request), rule, options);
   if (r.ok) return null;
   const { tooManyRequests } = await import("@/lib/rate-limit-rules");
   return tooManyRequests(r.retryAfter);

@@ -23,6 +23,7 @@ import { CardSecurityPanel } from "./CardSecurityPanel";
 import type { WalletStatus } from "@/lib/wallet/wallet-pass";
 import { drawCardFaces, hasWebGL, type CardFaces } from "./card-faces";
 import type { CardFinish, LiveRef, SecureRef, TiltRef, ZoomRef, DragRef } from "./RoutCard3D";
+import { DynStyle } from "@/components/DynStyle";
 
 const RoutCard3D = lazy(() => import("./RoutCard3D"));
 
@@ -42,14 +43,14 @@ class GlBoundary extends Component<{ fallback: ReactNode; children: ReactNode },
 /** CSS 3D fallback with the exact same face images. */
 function FlatCard({ faces, flipped, tilt, onFlip }: { faces: { front: string; back: string }; flipped: boolean; tilt: { x: number; y: number }; onFlip: () => void }) {
   return (
-    <button type="button" onClick={onFlip} className="mx-auto block h-full max-h-[420px] [perspective:1200px]" style={{ aspectRatio: "1 / 1.588" }} aria-label="Kaart omdraaien">
-      <span
+    <button type="button" onClick={onFlip} className="mx-auto block aspect-[1/1.588] h-full max-h-[420px] [perspective:1200px]" aria-label="Kaart omdraaien">
+      <DynStyle style={{ transform: `rotateY(${(flipped ? 180 : 0) + tilt.x * 18}deg) rotateX(${-tilt.y * 12}deg)` }}><span
         className="relative block h-full w-full transition-transform duration-700 [transform-style:preserve-3d] motion-reduce:transition-none"
-        style={{ transform: `rotateY(${(flipped ? 180 : 0) + tilt.x * 18}deg) rotateX(${-tilt.y * 12}deg)` }}
+
       >
         <img src={faces.front} alt="" className="absolute inset-0 h-full w-full rounded-2xl shadow-2xl [backface-visibility:hidden]" />
         <img src={faces.back} alt="" className="absolute inset-0 h-full w-full rounded-2xl shadow-2xl [backface-visibility:hidden] [transform:rotateY(180deg)]" />
-      </span>
+      </span></DynStyle>
     </button>
   );
 }
@@ -571,7 +572,7 @@ export function RoutCardDialog({ open, onOpenChange, handle, space, inline = fal
           <DialogDescription>{vault === "key" ? t("card.descriptionKey", { defaultValue: "Je privé ROUT-kaart in 3D. Sleep of tik om te draaien; je beveiligde QR staat op de achterkant en verschijnt pas na bevestiging." }) : t("card.description")}</DialogDescription>
         </DialogHeader>
 
-        <div
+        <DynStyle style={{ cursor: zoomed ? "move" : "grab" }}><div
           className="relative h-[420px] w-full touch-none select-none overflow-hidden rounded-2xl bg-gradient-to-b from-muted/40 to-muted"
           onPointerMove={onPointer}
           onPointerDown={onGrab}
@@ -580,7 +581,7 @@ export function RoutCardDialog({ open, onOpenChange, handle, space, inline = fal
           onDoubleClick={() => { if (zoomed) zoom.pan = { x: 0, y: 0 }; setZoom(zoomed ? 0 : 0.75); }}
           ref={stage}
           data-interface-artwork
-          style={{ cursor: zoomed ? "move" : "grab" }}
+
           data-scene-ready={ready ? "true" : undefined}
           data-card-shown={shown ? "true" : undefined}
         >
@@ -618,7 +619,7 @@ export function RoutCardDialog({ open, onOpenChange, handle, space, inline = fal
             <div className="flex h-full items-center p-4">{flat}</div>
           )}
           </div>
-        </div>
+        </div></DynStyle>
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
           <Button type="button" size="sm" variant="ghost" className="gap-1.5" onClick={flip}><RotateCw className="h-3.5 w-3.5" aria-hidden /> {t("card.flip")}</Button>
@@ -729,7 +730,7 @@ export function RoutCardDialog({ open, onOpenChange, handle, space, inline = fal
                   onClick={() => pickMaterial(m)}
                   className={cn("flex items-center gap-2 rounded-xl border p-2 text-left text-xs transition-colors", material.id === m.id ? "border-foreground bg-muted" : "border-border hover:bg-muted/50")}
                 >
-                  <span aria-hidden className="h-7 w-7 shrink-0 rounded-md border border-border" style={{ background: `linear-gradient(135deg, ${m.baseHex}, ${m.finish === "holo" ? "#7dd3fc" : m.baseHex})` }} />
+                  <DynStyle style={{ background: `linear-gradient(135deg, ${m.baseHex}, ${m.finish === "holo" ? "#7dd3fc" : m.baseHex})` }}><span aria-hidden className="h-7 w-7 shrink-0 rounded-md border border-border"  /></DynStyle>
                   <span className="grid">
                     <span className="font-medium">{m.name}</span>
                     <span className="text-[10px] text-muted-foreground">M {m.metalness.toFixed(2)} · R {m.roughness.toFixed(2)}</span>

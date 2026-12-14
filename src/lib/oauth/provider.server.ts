@@ -82,6 +82,8 @@ export type OAuthClient = {
   tokenEndpointAuthMethod: "none" | "client_secret_post" | "client_secret_basic" | "private_key_jwt";
   /** Registered public keys for private_key_jwt (never private members). */
   jwks: { keys: import("./device-flow").ClientJwk[] } | null;
+  /** Operator-assigned enforcement profile (db/0328); never self-service. */
+  securityProfile: import("./fapi-profile").SecurityProfile;
   sectorId: string | null;
   postLogoutRedirectUris: string[];
 };
@@ -176,6 +178,8 @@ function toClient(row: Row): OAuthClient {
         ? (row["jwks"] as { keys: import("./device-flow").ClientJwk[] })
         : null,
     postLogoutRedirectUris: (row["post_logout_redirect_uris"] as string[] | null) ?? [],
+    // Pre-0328 rows have no column yet: standard, exactly today's behaviour.
+    securityProfile: row["security_profile"] === "fapi2" ? "fapi2" : "standard",
   };
 }
 
@@ -197,7 +201,7 @@ export async function listClients(ownerUserId: string, workspaceId: string | nul
  * so the owner-scoped table itself is not visible to them. Never the secret hash.
  */
 async function clientRowById(clientId: string): Promise<Row | null> {
-  const rows = (await sql`select public.rout_oauth_client_get(${clientId}) as c`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_client_get(${clientId}) as c`)) as Row[]; // db/0323
   const row = rows[0]?.["c"];
   if (!row || typeof row !== "object") return null;
   const r = row as Row;
@@ -206,7 +210,7 @@ async function clientRowById(clientId: string): Promise<Row | null> {
 
 /** Peppered client-secret hash of an active app, for client authentication only. */
 async function clientSecretHash(clientId: string): Promise<string | null> {
-  const rows = (await sql`select public.rout_oauth_client_secret_hash(${clientId}) as h`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_oauth_client_secret_hash(${clientId}) as h`)) as Row[]; // db/0323
   const hash = rows[0]?.["h"];
   return typeof hash === "string" ? hash : null;
 }
@@ -366,6 +370,9 @@ export async function updateClientSettings(
     allowedIps: s.allowedIps ?? c.allowedIps,
     accountDiscoveryEnabled: s.accountDiscoveryEnabled ?? c.accountDiscoveryEnabled,
   };
+  if (c.securityProfile === "fapi2" && !next.requirePkce) {
+    throw new OAuthError("invalid_settings", "PKCE uitzetten kan niet voor een FAPI-client.");
+  }
   if (!next.requirePkce && !c.hasSecret) {
     throw new OAuthError("invalid_settings", "PKCE uitzetten kan enkel voor apps met een clientsecret.");
   }
@@ -543,7 +550,10 @@ export async function deleteClient(actor: ClientActor, id: string): Promise<void
 }
 
 export async function rotateClientSecret(actor: ClientActor, id: string): Promise<string> {
-  await manageableClientRow(actor, id);
+  const row = await manageableClientRow(actor, id);
+  if (row["security_profile"] === "fapi2") {
+    throw new OAuthError("invalid_settings", "Een FAPI-client gebruikt geen clientsecret.");
+  }
   const clientSecret = generateClientSecret();
   const secretHash = await hashClientSecret(clientSecret, await secretPepper());
   const rows = (await sql`update public.oauth_clients
@@ -631,10 +641,10 @@ async function consumeCode(code: string, clientId: string, redirectUri: string, 
 
 export { publicJwks } from "./keys.server";
 
-export async function signJwt(payload: Record<string, unknown>): Promise<string> {
+export async function signJwt(payload: Record<string, unknown>, typ = "JWT"): Promise<string> {
   const { activeKey } = await import("./keys.server");
   const key = await activeKey();
-  const header = { alg: "ES256", typ: "JWT", kid: key.kid };
+  const header = { alg: "ES256", typ, kid: key.kid };
   const body = `${base64url(enc.encode(JSON.stringify(header)))}.${base64url(enc.encode(JSON.stringify(payload)))}`;
   const signature = new Uint8Array(
     await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key.privateKey, enc.encode(body) as BufferSource),
@@ -667,12 +677,19 @@ export async function exchangeAuthorizationCode(input: {
     ip: input.clientIp ?? null,
   });
   const secretVerified = client.tokenEndpointAuthMethod !== "none";
+  // FAPI: DPoP sender-constraining is mandatory, checked before the
+  // code is consumed so a Bearer downgrade attempt cannot burn it.
+  {
+    const { fapiTokenDecision } = await import("./fapi-profile");
+    const decision = fapiTokenDecision({ client, dpopJkt: input.dpopJkt ?? null });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
+  }
 
   const row = await consumeCode(input.code, input.clientId, input.redirectUri, input.codeVerifier);
   if (!redirectUrisMatch(String(row["redirect_uri"]), input.redirectUri)) {
     throw new OAuthError("invalid_grant", "De redirect-URI komt niet overeen.");
   }
-  if (row["has_pkce"] !== true && (client.requirePkce || !secretVerified)) {
+  if (row["has_pkce"] !== true && (client.securityProfile === "fapi2" || client.requirePkce || !secretVerified)) {
     // Zonder PKCE enkel voor vertrouwelijke apps die PKCE expliciet uitzetten.
     throw new OAuthError("invalid_grant", "PKCE is verplicht voor deze app.");
   }
@@ -796,6 +813,12 @@ export async function issueTokensForDeviceGrant(input: {
   authTime: string | null;
   dpopJkt?: string | null;
 }) {
+  // Device flow is not a FAPI grant, whatever proof accompanies it.
+  {
+    const { fapiGrantDecision } = await import("./fapi-profile");
+    const decision = fapiGrantDecision({ client: input.client, grant: "device_code" });
+    if (!decision.ok) throw new OAuthError(decision.error, decision.description);
+  }
   const row: Row = {
     scopes: input.scopes,
     resource: input.resource,
@@ -1251,6 +1274,16 @@ export async function authenticateTokenClient(input: {
     throw new OAuthError("invalid_client", "Ongeldige client.");
   }
   const method = client.tokenEndpointAuthMethod;
+  // FAPI clients authenticate only with private_key_jwt: a secret or
+  // public-client presentation is a downgrade, refused before any
+  // credential is checked. This one gate covers PAR, token, refresh,
+  // device and client_credentials, which all authenticate here.
+  if (client.securityProfile === "fapi2") {
+    const { fapiRegistrationDecision } = await import("./fapi-profile");
+    const decision = fapiRegistrationDecision(client);
+    if (!decision.ok) throw new OAuthError("invalid_client", decision.description);
+    if (input.clientSecret) throw new OAuthError("invalid_client", "Deze FAPI-client gebruikt geen clientsecret.");
+  }
   if (input.confidential && method === "none") {
     throw new OAuthError("invalid_client", "Vertrouwelijke client vereist.");
   }
@@ -1267,6 +1300,8 @@ export async function authenticateTokenClient(input: {
       tokenEndpoint: `${issuer()}/api/public/oauth/token`,
       jwks: client.jwks,
       nowSeconds: Math.floor(Date.now() / 1000),
+      // FAPI 2.0 (G4): assertion aud is exactly the issuer identifier.
+      strictAudience: client.securityProfile === "fapi2",
     });
     if (!decision.ok) throw new OAuthError("invalid_client", decision.error);
     const jtiHash = await sha256Base64Url(decision.jti);

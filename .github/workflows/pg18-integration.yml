@@ -1,0 +1,141 @@
+# Fase 5 / P1a: vanilla PostgreSQL 18 integration. Replays every db/
+# migration on an empty PG18, then proves the ROUT_DB_ROLE_SPLIT=1 role
+# model, internal-CA verify-full + mTLS fail-closed behaviour, the
+# dump/restore checksum cutover and the encrypted backup drill.
+# No production database, secret or network target is involved: the CA,
+# certificates, passwords and age keypair are throwaway CI material.
+name: PG18 integration
+
+on:
+  pull_request:
+    paths:
+      - "db/**"
+      - "scripts/pg18/**"
+      - "scripts/migrate.ts"
+      - "scripts/migration-plan.ts"
+      - "src/lib/neon.ts"
+      - "src/lib/db-tls.ts"
+      - ".github/workflows/pg18-integration.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pg18-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pg18:
+    name: PostgreSQL 18 replay + role probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Throwaway internal CA, server and client certificates
+        run: |
+          mkdir -p /tmp/pg18-tls && cd /tmp/pg18-tls
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+            -keyout ca.key -out ca.crt -days 2 -subj "/CN=rout-internal-ca" \
+            -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+          openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+            -keyout server.key -out server.csr -subj "/CN=localhost"
+          openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+            -out server.crt -days 2 -copy_extensions none \
+            -extfile <(printf "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n")
+          openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+            -keyout client.key -out client.csr -subj "/CN=rout-runtime"
+          openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+            -out client.crt -days 2 \
+            -extfile <(printf "extendedKeyUsage=clientAuth\n")
+          chmod 600 server.key client.key ca.key
+          cat > pg_hba.conf <<'HBA'
+          local all all trust
+          # Runner reaches the container via the docker bridge, so the
+          # source is the bridge gateway, not 127.0.0.1. mTLS + scram
+          # still gate every host connection; plaintext is rejected.
+          hostssl all all 0.0.0.0/0 scram-sha-256 clientcert=verify-ca
+          hostssl all all ::/0 scram-sha-256 clientcert=verify-ca
+          host all all 0.0.0.0/0 reject
+          host all all ::/0 reject
+          HBA
+          # The container runs postgres as uid 70; the key must be readable
+          # by it and by nobody else on this throwaway runner.
+          sudo chown -R 70:70 /tmp/pg18-tls
+          sudo chmod 700 /tmp/pg18-tls
+
+      - name: Start PostgreSQL 18 (TLS 1.3, mTLS required)
+        run: |
+          docker run -d --name rout-pg18 \
+            -e POSTGRES_PASSWORD=ci-owner-password \
+            -e POSTGRES_DB=rout \
+            -p 127.0.0.1:54329:5432 \
+            -v /tmp/pg18-tls:/run/tls:ro \
+            postgres:18.1-alpine \
+            postgres -c ssl=on \
+              -c ssl_cert_file=/run/tls/server.crt \
+              -c ssl_key_file=/run/tls/server.key \
+              -c ssl_ca_file=/run/tls/ca.crt \
+              -c ssl_min_protocol_version=TLSv1.3 \
+              -c hba_file=/run/tls/pg_hba.conf
+          for i in $(seq 1 60); do
+            docker exec rout-pg18 pg_isready -U postgres -d rout && break
+            sleep 2
+          done
+          docker exec rout-pg18 pg_isready -U postgres -d rout
+
+      - name: Replay all migrations + role/TLS probes
+        env:
+          MIGRATION_URL: postgresql://postgres:ci-owner-password@localhost:54329/rout
+        run: |
+          export DATABASE_TLS_CA_PEM="$(cat /tmp/pg18-tls/ca.crt 2>/dev/null || sudo cat /tmp/pg18-tls/ca.crt)"
+          export DATABASE_TLS_CERT_PEM="$(sudo cat /tmp/pg18-tls/client.crt)"
+          export DATABASE_TLS_KEY_PEM="$(sudo cat /tmp/pg18-tls/client.key)"
+          bun scripts/pg18/replay-and-probe.ts 2>&1 | tee "$RUNNER_TEMP/pg18-report.txt"
+
+      - name: Cutover dump/restore checksums + encrypted backup drill
+        run: |
+          docker exec rout-pg18 sh -c 'apk add --no-cache age >/dev/null 2>&1; age-keygen -o /tmp/age-key.txt 2>/tmp/age-pub.txt; cat /tmp/age-pub.txt'
+          docker cp scripts/pg18 rout-pg18:/tmp/pg18-scripts
+          docker exec rout-pg18 sh -c '
+            set -eu
+            export SOURCE_URL="postgresql://postgres@/rout?host=/var/run/postgresql"
+            /tmp/pg18-scripts/cutover.sh dump /tmp/rout.dump
+            psql "$SOURCE_URL" -c "create database rout_restored"
+            TARGET_URL="postgresql://postgres@/rout_restored?host=/var/run/postgresql" \
+              /tmp/pg18-scripts/cutover.sh restore /tmp/rout.dump
+            TARGET_URL="postgresql://postgres@/rout_restored?host=/var/run/postgresql" \
+              /tmp/pg18-scripts/cutover.sh verify /tmp/rout.dump
+            psql "$SOURCE_URL" -c "create database rout_drill"
+            AGE_RECIPIENT="$(sed -n "s/.*[Pp]ublic key: //p" /tmp/age-pub.txt)" \
+            AGE_IDENTITY=/tmp/age-key.txt \
+            DRILL_URL="postgresql://postgres@/rout_drill?host=/var/run/postgresql" \
+              /tmp/pg18-scripts/backup-drill.sh /tmp/rout.dump
+          '
+
+      - name: Assurance evidence (pg18-replay)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-pg18-replay"
+          mkdir -p "$DIR"
+          # This step only runs after the cutover/backup drill succeeded.
+          echo "cutover dump/restore checksums + encrypted backup drill: success" >> "$RUNNER_TEMP/pg18-report.txt"
+          cp "$RUNNER_TEMP/pg18-report.txt" "$DIR/"
+          node scripts/assurance-graph.mjs evidence --kind pg18-replay \
+            --out "$DIR/evidence.json" --report "$DIR/pg18-report.txt" \
+            --source-dir db --source scripts/pg18/replay-and-probe.ts \
+            --source .github/workflows/pg18-integration.yml \
+            --fact postgresImage=postgres:18.1-alpine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assurance-evidence-pg18-replay
+          path: ${{ runner.temp }}/assurance-evidence-pg18-replay/
+          retention-days: 90

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createHash } from "node:crypto";
 
 const state = vi.hoisted(() => ({ failNextInsert: false, unavailable: false, ddlCalls: 0 }));
 const used = new Set<string>();
 vi.mock("@/lib/neon", () => ({
+  withDbContext: (_ctx: unknown, fn: () => unknown) => fn(),
   sql: (strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?");
     if (/create table/i.test(q)) {
@@ -28,16 +28,14 @@ vi.mock("@/lib/neon", () => ({
 process.env["ALTCHA_HMAC_KEY"] = "test-key-test-key-test-key";
 const { createAltchaChallenge, verifyAltcha } = await import("@/lib/altcha.server");
 
-function solve(ch: { challenge: string; salt: string; signature: string; maxnumber: number }) {
-  for (let n = 0; n <= ch.maxnumber; n++) {
-    if (createHash("sha256").update(ch.salt + n).digest("hex") === ch.challenge) {
-      return Buffer.from(JSON.stringify({ algorithm: "SHA-256", challenge: ch.challenge, salt: ch.salt, signature: ch.signature, number: n })).toString("base64");
-    }
-  }
-  throw new Error("unsolved");
+async function solve(ch: { v: 2; algorithm: string; challenge: string; salt: string; signature: string; tier: 0 | 1 | 2 }) {
+  const { powSolve, POW_TIERS } = await import("@/lib/pow-wasm/host");
+  const nonce = await powSolve(Uint8Array.from(Buffer.from(ch.challenge, "hex")), POW_TIERS[ch.tier]!);
+  if (nonce === null) throw new Error("unsolved");
+  return Buffer.from(JSON.stringify({ v: 2, algorithm: ch.algorithm, challenge: ch.challenge, salt: ch.salt, signature: ch.signature, nonce: nonce.toString() })).toString("base64");
 }
 
-describe("altcha", () => {
+describe("memory-hard proof-of-work (altcha replay store)", () => {
   beforeEach(() => {
     used.clear();
     state.failNextInsert = false;
@@ -49,13 +47,13 @@ describe("altcha", () => {
     expect((await verifyAltcha("not-base64-json")).ok).toBe(false);
   });
   it("accepts a valid proof once, rejects replay", async () => {
-    const proof = solve(await createAltchaChallenge());
+    const proof = await solve(await createAltchaChallenge());
     expect(await verifyAltcha(proof)).toEqual({ ok: true });
     expect(await verifyAltcha(proof)).toEqual({ ok: false, reason: "replayed" });
     expect(state.ddlCalls).toBe(0);
   });
   it("rejects expired proof", async () => {
-    const proof = solve(await createAltchaChallenge());
+    const proof = await solve(await createAltchaChallenge());
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + 10 * 60_000);
     expect((await verifyAltcha(proof)).ok).toBe(false);
@@ -63,22 +61,37 @@ describe("altcha", () => {
   });
   it("rejects a tampered number and an easy proof when hard is required", async () => {
     const ch = await createAltchaChallenge();
-    const p = JSON.parse(Buffer.from(solve(ch), "base64").toString());
-    p.number = p.number + 1;
+    const p = JSON.parse(Buffer.from(await solve(ch), "base64").toString());
+    p.nonce = "999999999";
     expect((await verifyAltcha(Buffer.from(JSON.stringify(p)).toString("base64"))).ok).toBe(false);
-    expect(await verifyAltcha(solve(await createAltchaChallenge()), { requireHard: true })).toEqual({ ok: false, reason: "too_easy" });
+    expect(await verifyAltcha(await solve(await createAltchaChallenge()), { requireHard: true })).toEqual({ ok: false, reason: "too_easy" });
   });
   it("retries a transient replay-store failure once instead of failing the sign-in", async () => {
-    const proof = solve(await createAltchaChallenge());
+    const proof = await solve(await createAltchaChallenge());
     state.failNextInsert = true;
     expect(await verifyAltcha(proof)).toEqual({ ok: true });
   });
   it("never accepts a proof when replay protection cannot be persisted", async () => {
-    const proof = solve(await createAltchaChallenge());
+    const proof = await solve(await createAltchaChallenge());
     state.unavailable = true;
     expect(await verifyAltcha(proof)).toEqual({ ok: false, reason: "store_unavailable" });
     state.unavailable = false;
     expect(await verifyAltcha(proof)).toEqual({ ok: true });
     expect(await verifyAltcha(proof)).toEqual({ ok: false, reason: "replayed" });
+  });
+  it("binds the proof to origin host, action and egress bucket", async () => {
+    const { powBindingFor } = await import("@/lib/altcha.server");
+    const req = new Request("https://rout.be/login", { headers: { "x-real-ip": "198.51.100.7" } });
+    const binding = await powBindingFor(req, "auth");
+    const proof = await solve(await createAltchaChallenge({ binding }));
+    const otherHost = new Request("https://evil.example/login", { headers: { "x-real-ip": "198.51.100.7" } });
+    expect(await verifyAltcha(proof, { request: otherHost, action: "auth" })).toEqual({ ok: false, reason: "binding_mismatch" });
+    expect(await verifyAltcha(proof, { request: req, action: "form" })).toEqual({ ok: false, reason: "binding_mismatch" });
+    const otherNet = new Request("https://rout.be/login", { headers: { "x-real-ip": "203.0.113.9" } });
+    expect(await verifyAltcha(proof, { request: otherNet, action: "auth" })).toEqual({ ok: false, reason: "binding_mismatch" });
+    // Same /24 egress network, different host address: still valid, once.
+    const sameNet = new Request("https://rout.be/login", { headers: { "x-real-ip": "198.51.100.200" } });
+    expect(await verifyAltcha(proof, { request: sameNet, action: "auth" })).toEqual({ ok: true });
+    expect(await verifyAltcha(proof, { request: sameNet, action: "auth" })).toEqual({ ok: false, reason: "replayed" });
   });
 });

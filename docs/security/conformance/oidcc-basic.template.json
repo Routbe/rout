@@ -1,0 +1,12 @@
+{
+  "_comment": "OIDF suite template, placeholders only. First rung before FAPI plans. See README.md.",
+  "alias": "rout-oidcc-staging",
+  "description": "ROUT OIDC Basic + Config certification plans",
+  "plans": ["oidcc-config-certification-test-plan", "oidcc-basic-certification-test-plan"],
+  "server": { "discoveryUrl": "https://eu-staging.rout.be/.well-known/openid-configuration" },
+  "client": {
+    "client_id": "<test client>",
+    "scope": "openid profile email",
+    "redirect_uri": "https://www.certification.openid.net/test/a/rout-oidcc-staging/callback"
+  }
+}

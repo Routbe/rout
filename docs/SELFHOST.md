@@ -66,3 +66,11 @@ Chromium-render bewijzen op staging vóór productie: zet `OMNI_RENDER_HOSTS` op
 ## Verificatiegrens
 
 Tests dekken domeinweigeringen, loskoppeling, fail-closed gedrag, sleutelvoorwaarden, live-rolbeoordeling en CLI-foutstatus. Containerbouw, Caddy-certificaatuitgifte, back-upherstel en volledige doelhostacceptatie vereisen Docker en de ingerichte host. Een groene previewbouw bewijst die zaken niet.
+## Zero-Vercel runtime (P1b)
+
+- **Cron**: alle 15 `/api/public/cron/*`-jobs hebben een beoordeeld schema in `scripts/cron-schedule.ts` (voorheen alleen `cleanup-assets` in `vercel.json`). `scripts/cron-runner.ts <job>` roept de interne route aan met `CRON_SECRET`, overlap-lock en per-job timeout; `deploy/systemd/rout-cron@.service` + één `rout-cron-<job>.timer` per job (UTC) draaien ze op de host. Een test faalt als route, schema of timer ontbreekt.
+- **Health**: `/api/healthz` = liveness (alleen `{"status":"alive"}`, geen DB/schema/interne details), `/api/readyz` = readiness (DB + schema, 503 tijdens draining) achter een harde shield in de route zelf (`src/lib/readyz-guard.ts`): met `READYZ_TOKEN` gezet (>= 32 tekens, verplicht in compose) is een `Authorization: Bearer`-header verplicht voor élke caller — container-healthcheck en LB sturen hem mee; zonder token antwoordt alleen een self-host-node aan een strikt privaat/loopback-adres via de vertrouwde edge-header. Op Vercel (geen Caddy, geen self-host-vlag) is readyz zonder token dus altijd dicht, nooit een publiek orakel. Caddy blokkeert het pad publiek als tweede laag.
+- **SIGTERM**: de app flipt readyz naar 503 (draining) en sluit daarna; compose geeft 35s grace.
+- **Vertrouwde proxy**: alleen Caddy zet `X-Real-IP`; op self-host wordt `x-vercel-forwarded-for` volledig genegeerd (client-IP, Better Auth, MCP).
+- **Dev-origins**: localhost-callbacks alleen bij expliciete `NODE_ENV=development|test`, nooit op self-host (voorheen fail-open buiten Vercel-production).
+- **Containers**: app/worker/migrator zijn digest-gepind, non-root, read-only rootfs; CI (`.github/workflows/containers.yml`) bouwt ze met CycloneDX-SBOM en SLSA-provenance (attestatie op main). De compose-images caddy/postgres/valkey zijn nog tag-gepind; CI publiceert hun digests als artifact voor de pin-PR.

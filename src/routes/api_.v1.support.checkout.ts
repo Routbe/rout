@@ -25,10 +25,18 @@ export const Route = createFileRoute("/api_/v1/support/checkout")({
         const { guardRequest } = await import("@/lib/api-guard.server");
         const limited = guardRequest(request, "support-checkout", 10, 60_000);
         if (limited) return limited;
+        // Shared fail-closed DB cap next to the in-memory guard, so the
+        // limit holds across instances and during a counter outage.
+        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const dbLimit = await hitRateLimit("support-checkout", clientIp(request), { limit: 10, windowSec: 3600 }, { failClosed: true });
+        if (!dbLimit.ok) {
+          const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+          return tooManyRequests(dbLimit.retryAfter);
+        }
         const parsed = body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "invalid_input" }, { status: 400, headers: noStore });
         const { verifyAltcha } = await import("@/lib/altcha.server");
-        if (!(await verifyAltcha(parsed.data.altcha ?? null)).ok) return Response.json({ error: "bot_check" }, { status: 400, headers: noStore });
+        if (!(await verifyAltcha(parsed.data.altcha ?? null, { request, action: "form" })).ok) return Response.json({ error: "bot_check" }, { status: 400, headers: noStore });
 
         const { currentUser } = await import("@/lib/auth/session.server");
         const user = await currentUser().catch(() => null);

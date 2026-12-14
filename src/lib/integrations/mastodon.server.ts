@@ -1,4 +1,4 @@
-import { validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
+import { pinnedOutboundFetch } from "@/lib/security/ssrf-guard.server";
 import { putObject, presignedGetUrl, storageConfigured } from "@/lib/storage/s3.server";
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -15,9 +15,7 @@ export async function cachedMastodonAvatar(handle: string): Promise<Response> {
   const key = lookup.href;
   const existing = handles.get(key);
   if (existing && existing.expires > Date.now()) return readPublicImage(existing.image);
-  const signal = AbortSignal.timeout(IMAGE_TIMEOUT_MS);
-  const safe = await validateOutboundUrl(lookup.href, signal);
-  const response = await fetch(safe, { redirect: "error", signal, headers: { accept: "application/json" } });
+  const response = await pinnedOutboundFetch(lookup.href, { headers: { accept: "application/json" } }, { timeoutMs: IMAGE_TIMEOUT_MS, maxBytes: 128 * 1024 });
   if (!response.ok) return new Response("Avatar unavailable", { status: 502 });
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Empty account response");
@@ -94,9 +92,7 @@ async function readOrFetchImage(raw: string): Promise<Response> {
     console.error("[avatar-cache] storage_read_rejected", { status: cached.status });
     return new Response("Image cache unavailable", { status: 503 });
   }
-  const signal = AbortSignal.timeout(IMAGE_TIMEOUT_MS);
-  const target = await validateOutboundUrl(raw, signal);
-  const response = await fetch(target, { redirect: "error", signal, headers: { accept: "image/jpeg,image/png,image/webp", "user-agent": "ROUT image cache" } });
+  const response = await pinnedOutboundFetch(raw, { headers: { accept: "image/jpeg,image/png,image/webp", "user-agent": "ROUT image cache" } }, { timeoutMs: IMAGE_TIMEOUT_MS, maxBytes: IMAGE_MAX_BYTES });
   if (!response.ok) return new Response("Image unavailable", { status: 502 });
   const bytes = await limitedImageBody(response);
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();

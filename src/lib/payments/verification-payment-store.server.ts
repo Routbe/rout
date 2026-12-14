@@ -8,7 +8,7 @@
  * Plain reads of the member's own rows keep going through the table, which the
  * owner policy limits to the signed-in member.
  */
-import { sql } from "@/lib/neon";
+import { sql, withDbContext } from "@/lib/neon";
 
 export type PaymentRecord = {
   id: string;
@@ -75,17 +75,17 @@ export async function failOwnPayment(paymentId: string): Promise<boolean> {
 
 /** Service: one payment by id. */
 export async function getPayment(paymentId: string): Promise<PaymentRecord | null> {
-  return record((await sql`select public.rout_vp_get(${paymentId}) as p`) as Row[]);
+  return record((await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_vp_get(${paymentId}) as p`)) as Row[]); // db/0325
 }
 
 /** Service: newest payment for a bank reference code. */
 export async function findPaymentByReference(reference: string): Promise<PaymentRecord | null> {
-  return record((await sql`select public.rout_vp_find(${reference}, null) as p`) as Row[]);
+  return record((await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_vp_find(${reference}, null) as p`)) as Row[]); // db/0325
 }
 
 /** Service: newest payment for a provider reference (Stripe intent id). */
 export async function findPaymentByProviderRef(providerRef: string): Promise<PaymentRecord | null> {
-  return record((await sql`select public.rout_vp_find(null, ${providerRef}) as p`) as Row[]);
+  return record((await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_vp_find(null, ${providerRef}) as p`)) as Row[]); // db/0325
 }
 
 /** Service: the atomic "paid" transition. True only for the call that flipped the row. */
@@ -114,13 +114,13 @@ export async function endDonation(paymentId: string): Promise<boolean> {
 
 /** Service: open SEPA transfers whose expected total equals the received amount. */
 export async function sepaCandidates(amountCents: number): Promise<PaymentRecord[]> {
-  const rows = (await sql`select public.rout_vp_sepa_candidates(${amountCents}) as p`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_vp_sepa_candidates(${amountCents}) as p`)) as Row[]; // db/0325
   return rows.map((r) => r["p"] as PaymentRecord);
 }
 
 /** Service: position of a payment among all paid payments (invoice numbering). */
 export async function paidSequence(at: string): Promise<number> {
-  const rows = (await sql`select public.rout_vp_paid_sequence(${at}::timestamptz) as n`) as Row[];
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_vp_paid_sequence(${at}::timestamptz) as n`)) as Row[]; // db/0325
   return Number(rows[0]?.["n"] ?? 0);
 }
 

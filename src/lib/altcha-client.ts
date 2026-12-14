@@ -1,107 +1,148 @@
 /**
- * Browser side of the self-hosted ALTCHA bot check.
- * A proof is solved in the background as soon as a protected form is shown,
- * then taken (once) at submit. Each proof is single-use on the server, so a
- * new one is prepared right after taking.
+ * Browser side of the first-party memory-hard proof-of-work bot check.
+ * A proof is solved in the background as soon as a protected form is shown
+ * (on the auth card: at the e-mail field's first focus), then taken (once)
+ * at submit. Solving happens in the dedicated same-origin worker at the
+ * fixed path /workers/rout-pow.js — no third-party script, iframe or
+ * service, and no main-thread fallback: without the worker, the check
+ * fails closed and the form shows its retry line. Each proof is
+ * single-use and bound to host + action + egress bucket on the server, so
+ * the cache is per action class and a new proof is prepared after taking.
  */
 import { getAltchaChallenge } from "@/lib/altcha.functions";
 import { enclave } from "@/lib/crypto-enclave/client";
+import { trustedWorkerUrl } from "@/lib/trusted-types";
 
-type Challenge = { algorithm: string; challenge: string; salt: string; signature: string; maxnumber: number; hard: boolean };
+export type PowAction = "auth" | "form";
+
+type Challenge = {
+  v: 2;
+  algorithm: string;
+  challenge: string;
+  salt: string;
+  signature: string;
+  tier: 0 | 1 | 2;
+  expires: number;
+  hard: boolean;
+};
 
 const THROTTLE_SALT = "rout:signin-guard:v1";
-let cached: { proof: string; expiresAt: number } | null = null;
-let pending: Promise<string> | null = null;
+const POW_WORKER_PATH = "/workers/rout-pow.js";
+const cached = new Map<PowAction, { proof: string; expiresAt: number }>();
+const pending = new Map<PowAction, Promise<string>>();
 
 async function sha256Hex(value: string) {
   return enclave.hash.sha256Hex(value);
 }
 
-function solveInWorker(ch: Challenge): Promise<number | null> {
+function solveInWorker(ch: Challenge): Promise<string> {
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
-      worker = new Worker(new URL("./altcha.worker.ts", import.meta.url), { type: "module" });
+      // Exact-match TrustedScriptURL policy (rout-worker): the fixed
+      // first-party path is the only URL this constructor may receive.
+      worker = new Worker(trustedWorkerUrl(new URL(POW_WORKER_PATH, window.location.href)), {
+        type: "module",
+        name: "rout-pow",
+      });
     } catch (err) {
       reject(err);
       return;
     }
     const timer = setTimeout(() => {
       worker.terminate();
-      reject(new Error("altcha_worker_timeout"));
+      reject(new Error("pow_worker_timeout"));
     }, 120_000);
-    worker.onmessage = (e: MessageEvent<{ number: number | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ nonce?: string; error?: string }>) => {
       clearTimeout(timer);
       worker.terminate();
-      resolve(e.data.number);
+      if (typeof e.data?.nonce === "string") resolve(e.data.nonce);
+      else reject(new Error(e.data?.error ?? "pow_worker_unavailable"));
     };
     worker.onerror = worker.onmessageerror = () => {
       clearTimeout(timer);
       worker.terminate();
-      reject(new Error("altcha_worker_unavailable"));
+      reject(new Error("pow_worker_unavailable"));
     };
     try {
-      worker.postMessage({ challenge: ch.challenge, salt: ch.salt, maxnumber: ch.maxnumber });
+      worker.postMessage({ seedHex: ch.challenge, tier: ch.tier });
     } catch {
       clearTimeout(timer);
       worker.terminate();
-      reject(new Error("altcha_worker_unavailable"));
+      reject(new Error("pow_worker_unavailable"));
     }
   });
 }
 
 async function solve(ch: Challenge): Promise<string> {
-  const started = Date.now();
-  const number = await solveInWorker(ch);
-  if (number === null) throw new Error("altcha_unsolved");
-  const { hard: _hard, maxnumber: _max, ...rest } = ch;
-  return btoa(JSON.stringify({ ...rest, number, took: Date.now() - started }));
+  const nonce = await solveInWorker(ch);
+  return btoa(
+    JSON.stringify({
+      v: 2,
+      algorithm: ch.algorithm,
+      challenge: ch.challenge,
+      salt: ch.salt,
+      signature: ch.signature,
+      nonce,
+    }),
+  );
 }
 
-function expiryOf(ch: Challenge) {
-  const expires = Number(new URLSearchParams(ch.salt.split("?")[1] ?? "").get("expires"));
-  return expires * 1000 - 30_000; // keep a safety margin
-}
-
-/** Starts solving a default proof in the background (no-op if one is ready). */
-export function prefetchProof(): Promise<string> {
-  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.proof);
-  if (pending) return pending;
-  pending = (async () => {
-    const ch = (await getAltchaChallenge({ data: {} })) as Challenge;
-    const proof = await solve(ch);
-    cached = { proof, expiresAt: expiryOf(ch) };
-    return proof;
-  })().finally(() => {
-    pending = null;
-  });
-  return pending;
-}
-
-/**
- * Returns a single-use proof for the next request. With an e-mail address the
- * server may demand a harder proof (after repeated failed sign-ins).
- */
-export async function takeProof(email?: string): Promise<string> {
-  let proof: string;
-  if (email) {
-    const identityHash = await sha256Hex(`${THROTTLE_SALT}|${email.trim().toLowerCase()}`);
-    const ch = (await getAltchaChallenge({ data: { identityHash } })) as Challenge;
-    proof = ch.hard ? await solve(ch) : await prefetchProof().catch(() => solve(ch));
-  } else {
-    proof = await prefetchProof();
-  }
-  if (cached?.proof === proof) cached = null;
-  void prefetchProof().catch(() => null);
+async function fetchAndSolve(action: PowAction, identityHash?: string): Promise<string> {
+  const ch = (await getAltchaChallenge({
+    data: { ...(identityHash ? { identityHash } : {}), action },
+  })) as Challenge;
+  const proof = await solve(ch);
+  cached.set(action, { proof, expiresAt: ch.expires * 1000 - 30_000 });
   return proof;
 }
 
-/** Always solves a brand-new challenge (no cache) — used for one retry after a rejected proof. */
-export async function freshProof(email?: string): Promise<string> {
-  cached = null;
-  const identityHash = email ? await sha256Hex(`${THROTTLE_SALT}|${email.trim().toLowerCase()}`) : undefined;
-  const ch = (await getAltchaChallenge({ data: identityHash ? { identityHash } : {} })) as Challenge;
-  return solve(ch);
+/** Starts solving a proof for this action in the background (no-op if ready). */
+export function prefetchProof(action: PowAction = "form"): Promise<string> {
+  const hit = cached.get(action);
+  if (hit && hit.expiresAt > Date.now()) return Promise.resolve(hit.proof);
+  const inFlight = pending.get(action);
+  if (inFlight) return inFlight;
+  const promise = fetchAndSolve(action).finally(() => {
+    pending.delete(action);
+  });
+  pending.set(action, promise);
+  return promise;
+}
+
+/**
+ * Returns a single-use proof for the next request. With an e-mail address
+ * the server may demand a harder tier (after repeated failed sign-ins);
+ * an elevated tier always solves fresh instead of spending the cached
+ * tier-0 proof.
+ */
+export async function takeProof(email?: string, action?: PowAction): Promise<string> {
+  const act: PowAction = action ?? (email ? "auth" : "form");
+  let proof: string;
+  if (email) {
+    const identityHash = await sha256Hex(`${THROTTLE_SALT}|${email.trim().toLowerCase()}`);
+    const ch = (await getAltchaChallenge({ data: { identityHash, action: act } })) as Challenge;
+    if (ch.tier === 0) {
+      proof = await prefetchProof(act).catch(() => solve(ch));
+    } else {
+      proof = await solve(ch);
+    }
+  } else {
+    proof = await prefetchProof(act);
+  }
+  if (cached.get(act)?.proof === proof) cached.delete(act);
+  void prefetchProof(act).catch(() => null);
+  return proof;
+}
+
+/** Always solves a brand-new challenge (no cache) — one retry after a rejected proof. */
+export async function freshProof(email?: string, action?: PowAction): Promise<string> {
+  const act: PowAction = action ?? (email ? "auth" : "form");
+  cached.delete(act);
+  const identityHash = email
+    ? await sha256Hex(`${THROTTLE_SALT}|${email.trim().toLowerCase()}`)
+    : undefined;
+  return fetchAndSolve(act, identityHash);
 }
 
 /** True when an auth response was rejected by the bot check. */
@@ -111,8 +152,11 @@ export function isAltchaRejection(result: unknown): boolean {
 }
 
 /** Runs an auth call with a proof; retries once with a freshly solved proof if the bot check rejects it. */
-export async function withAltcha<T>(email: string | undefined, run: (proof: string) => Promise<T>): Promise<T> {
-  const first = await run(await takeProof(email));
+export async function withAltcha<T>(
+  email: string | undefined,
+  run: (proof: string) => Promise<T>,
+): Promise<T> {
+  const first = await run(await takeProof(email, "auth"));
   if (!isAltchaRejection(first)) return first;
-  return run(await freshProof(email));
+  return run(await freshProof(email, "auth"));
 }

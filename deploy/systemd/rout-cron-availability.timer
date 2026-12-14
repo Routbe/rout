@@ -1,0 +1,11 @@
+[Unit]
+Description=ROUT availability — Recompute booking availability
+
+[Timer]
+OnCalendar=hourly UTC
+Persistent=true
+RandomizedDelaySec=30
+Unit=rout-cron@availability.service
+
+[Install]
+WantedBy=timers.target

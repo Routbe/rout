@@ -362,6 +362,9 @@ export interface PublicApiKeysRow {
   "created_at": string | Date;
   "updated_at": string | Date;
   "workspace_id": string | null;
+  "key_id": string | null;
+  "expires_at": string | Date | null;
+  "rotated_from": string | null;
 }
 
 export interface PublicAppEmailAssignmentsRow {
@@ -773,6 +776,7 @@ export interface PublicContactSubmissionsRow {
   "attachment_name": string | null;
   "attachment_size": string | null;
   "attachment_mime": string | null;
+  "finish_token_hash": string | null;
 }
 
 export interface PublicCreatorDonationsRow {
@@ -1334,6 +1338,7 @@ export interface PublicOauthClientsRow {
   "client_metadata_url": string | null;
   "token_endpoint_auth_method": string;
   "jwks": JsonValue | null;
+  "security_profile": string;
 }
 
 export interface PublicOauthConsentsRow {
@@ -1390,6 +1395,12 @@ export interface PublicOauthEmailForwardingRulesRow {
   "status": string;
   "created_at": string | Date;
   "updated_at": string | Date;
+}
+
+export interface PublicOauthJarJtiRow {
+  "client_id": string;
+  "jti_hash": string;
+  "expires_at": string | Date;
 }
 
 export interface PublicOauthRefreshTokensRow {
@@ -2632,6 +2643,7 @@ export interface PublicUsersRow {
   "trust_healed_at": string | Date | null;
   "age_floor": number | null;
   "age_floor_at": string | Date | null;
+  "agent_disabled_at": string | Date | null;
 }
 
 export interface PublicVerificationPaymentsRow {
@@ -3163,6 +3175,7 @@ export interface DbTables {
   "public.oauth_device_authorizations": PublicOauthDeviceAuthorizationsRow;
   "public.oauth_email_deliveries": PublicOauthEmailDeliveriesRow;
   "public.oauth_email_forwarding_rules": PublicOauthEmailForwardingRulesRow;
+  "public.oauth_jar_jti": PublicOauthJarJtiRow;
   "public.oauth_refresh_tokens": PublicOauthRefreshTokensRow;
   "public.oauth_signing_keys": PublicOauthSigningKeysRow;
   "public.oauth_step_up_challenges": PublicOauthStepUpChallengesRow;

@@ -20,6 +20,7 @@ import {
   type FavoriteLayout,
   type ProfileFavorite,
 } from "@/lib/favorites";
+import { DynStyle } from "@/components/DynStyle";
 
 interface Props {
   favorites: ProfileFavorite[];
@@ -157,8 +158,8 @@ export function ProfileFavoritesAccordion({
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {FAVORITE_BADGE_COLORS.map((color) => (
-                    <button
-                      key={color}
+                    <DynStyle key={color} style={{ background: FAVORITE_BADGE_STYLE[color].bg }}><button
+
                       type="button"
                       aria-label={FAVORITE_BADGE_LABEL[color]}
                       aria-pressed={(fav.badgeColor ?? "gold") === color}
@@ -169,8 +170,8 @@ export function ProfileFavoritesAccordion({
                           ? "border-foreground"
                           : "border-transparent",
                       )}
-                      style={{ background: FAVORITE_BADGE_STYLE[color].bg }}
-                    />
+
+                    /></DynStyle>
                   ))}
                 </div>
                 <label className="flex items-center justify-between gap-3 text-xs">

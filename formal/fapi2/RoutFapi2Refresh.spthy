@@ -1,0 +1,121 @@
+theory RoutFapi2Refresh
+begin
+
+/*
+  DPoP-bound refresh rotation, split from RoutFapi2.spthy because the
+  RefreshRecord -> RefreshRecord loop makes proof search in the combined
+  theory explode.  The initial grant is abstracted as an issued refresh
+  token bound to the client's DPoP key (that issuance is proved in
+  RoutFapi2.spthy: token_traces_to_code / token_binding); everything
+  after it -- rotation, single use, bound-key-only refresh, secrecy --
+  is proved here.  See README.md.
+*/
+
+builtins: signing, hashing
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction UniqueAssertionJti:
+  "All jti #i #j. AssertionClaim(jti) @ i & AssertionClaim(jti) @ j ==> #i = #j"
+restriction UniqueDpopJti:
+  "All jkt jti #i #j. DpopClaim(jkt, jti) @ i & DpopClaim(jkt, jti) @ j ==> #i = #j"
+
+rule Setup:
+  [ Fr(~skD) ]
+  --[ OnlyOnce() ]->
+  [ !DpopKey(~skD) ]
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Initial DPoP-bound grant (abstracted; see header). */
+rule InitialGrant:
+  [ Fr(~refresh), !DpopKey(skD) ]
+  --[ RefreshIssued(~refresh, h(pk(skD)), 'victim') ]->
+  [ RefreshRecord(~refresh, 'rout-client', h(pk(skD)), 'victim')
+  , ClientRefresh(~refresh)
+  ]
+
+rule ClientRefreshRequest:
+  [ ClientRefresh(refresh), Fr(~jtiA), Fr(~jtiD)
+  , !DpopKey(skD)
+  ]
+  --[ ProofCreated(h(pk(skD)), ~jtiD, 'refresh') ]->
+  [ ClientRefreshPending()
+  , RefreshRequest('rout-client', refresh, ~jtiA,
+                   <pk(skD), ~jtiD,
+                    sign(<'dpop', 'POST',
+                          'https://rout.be/api/public/oauth/token',
+                          ~jtiD>, skD)>)
+  ]
+
+/* Rotation consumes the old token once; the proof must come from the
+   bound key (tokens.server.ts).  Family revocation on reuse is stronger
+   than this model and is not claimed.  The private_key_jwt assertion is
+   abstracted into the backchannel fact, its jti claim stays explicit. */
+rule AsRefreshGrant:
+  [ RefreshRequest(client, refresh, jtiA, <pkD, jtiD, sigD>)
+  , RefreshRecord(refresh, client, h(pkD), user)
+  , Fr(~at), Fr(~refresh2)
+  ]
+  --[ AssertionClaim(jtiA)
+    , Eq(verify(sigD, <'dpop', 'POST',
+                       'https://rout.be/api/public/oauth/token', jtiD>,
+                pkD), true)
+    , DpopClaim(h(pkD), jtiD)
+    , RefreshUsed(refresh, h(pkD), user)
+    , RefreshIssued(~refresh2, h(pkD), user)
+    , TokenIssued(~at, h(pkD), user)
+    ]->
+  [ RefreshRecord(~refresh2, client, h(pkD), user)
+  , !TokenRecord(~at, h(pkD), user)
+  , RefreshResponse(~at, ~refresh2)
+  ]
+
+rule ClientAcceptRefresh:
+  [ RefreshResponse(at, refresh)
+  , ClientRefreshPending()
+  ]
+  --[ ClientRefreshed(at) ]->
+  [ ClientRefresh(refresh) ]
+
+lemma refresh_record_sources [sources]:
+  "All refresh client jkt user #i.
+     RefreshRecord(refresh, client, jkt, user) @ i ==>
+     Ex #j. RefreshIssued(refresh, jkt, user) @ j & #j < #i"
+
+lemma client_refresh_sources [sources]:
+  "All refresh #i.
+     ClientRefresh(refresh) @ i ==>
+     Ex jkt user #j. RefreshIssued(refresh, jkt, user) @ j & #j < #i"
+
+lemma executable_refresh_twice:
+  exists-trace
+  "Ex refresh1 refresh2 jkt #i #j.
+     RefreshUsed(refresh1, jkt, 'victim') @ i &
+     RefreshUsed(refresh2, jkt, 'victim') @ j & #i < #j"
+
+lemma executable_refresh_used:
+  exists-trace
+  "Ex refresh jkt #i. RefreshUsed(refresh, jkt, 'victim') @ i"
+
+lemma refresh_single_use:
+  "All refresh jkt user #i #j.
+     RefreshUsed(refresh, jkt, user) @ i &
+     RefreshUsed(refresh, jkt, user) @ j ==> #i = #j"
+
+lemma refresh_traces_to_issue:
+  "All refresh jkt user #i.
+     RefreshUsed(refresh, jkt, user) @ i ==>
+     Ex #j. RefreshIssued(refresh, jkt, user) @ j & #j < #i"
+
+/* The refreshed access token is minted for the same bound key that
+   presented the refresh token; resource-server enforcement of that
+   binding is token_binding in RoutFapi2.spthy. */
+lemma refresh_keeps_binding:
+  "All at jkt user #i.
+     TokenIssued(at, jkt, user) @ i ==>
+     Ex refresh #j. RefreshUsed(refresh, jkt, user) @ j & #j = #i"
+
+end

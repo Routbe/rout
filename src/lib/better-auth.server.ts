@@ -447,7 +447,7 @@ export function createRoutAuth(request?: Request) {
       ),
       // lax lets the top-level OAuth redirect back carry the state cookie.
       defaultCookieAttributes: AUTH_COOKIE_ATTRIBUTES,
-      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-vercel-forwarded-for"] },
+      ipAddress: { ipAddressHeaders: process.env["SELFHOST_ENABLED"] === "true" ? ["x-real-ip"] : ["x-real-ip", "x-vercel-forwarded-for"] },
       database: { generateId: () => crypto.randomUUID() },
     },
     telemetry: { enabled: false },

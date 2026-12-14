@@ -26,7 +26,8 @@ export const getSocialFeed = createServerFn({ method: "GET" })
     try {
       if (data.platform === "bluesky") {
         if (!isBlueskyHandle(data.handle)) return { posts: [] };
-        const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(data.handle)}&limit=${data.count}&filter=posts_no_replies`, { signal: AbortSignal.timeout(6000) });
+        const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+        const res = await pinnedOutboundFetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(data.handle)}&limit=${data.count}&filter=posts_no_replies`, {}, { timeoutMs: 6000, maxBytes: 1024 * 1024 });
         if (!res.ok) return { posts: [] };
         const json = (await res.json()) as { feed?: { post: { uri: string; record?: { text?: string; createdAt?: string }; embed?: { images?: { thumb?: string }[] }; author?: { handle?: string } } }[] };
         posts = (json.feed ?? []).map(({ post }) => {

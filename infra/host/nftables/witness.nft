@@ -1,0 +1,32 @@
+#!/usr/sbin/nft -f
+# ROUT witness host firewall: default-deny ingress, egress and forward.
+# etcd third voter only; relay via the edge hosts, nothing else.
+table inet rout {}
+flush table inet rout
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip saddr { 10.10.2.21, 10.10.2.22 } tcp dport { 2379, 2380 } accept
+    ip saddr { 10.10.2.11, 10.10.2.12 } tcp dport 22 accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    ip saddr { 10.10.2.21, 10.10.2.22 } oifname "br-*" tcp dport { 2379, 2380 } accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport { 2379, 2380 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3142, 53 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
+  }
+}

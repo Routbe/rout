@@ -84,6 +84,18 @@
 .docs-callout-success > svg { color: var(--color-docs-link); }
 .docs-callout-danger > svg { color: var(--color-docs-danger); }
 .docs-code { background: var(--color-docs-code); }
+/* HtmlPreviewFrame: hidden until preview declarations land via CSSOM. */
+iframe[data-preview-ready="false"] { visibility: hidden; }
+/* ScrollArea (own implementation): thin native scrollbar, Radix look. */
+@keyframes rout-drawer-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes rout-drawer-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+.rout-drawer-content { animation: rout-drawer-in .5s cubic-bezier(.32,.72,0,1); }
+.rout-drawer-overlay { animation: rout-drawer-overlay-in .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rout-drawer-content, .rout-drawer-overlay { animation: none; } }
+.rout-scroll-area { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+.rout-scroll-area::-webkit-scrollbar { width: 10px; height: 10px; }
+.rout-scroll-area::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+.rout-scroll-area::-webkit-scrollbar-track { background: transparent; }
 .docs-code .shiki, .docs-code .shiki span { color: var(--shiki-light); }
 .dark .docs-code .shiki, .dark .docs-code .shiki span { color: var(--shiki-dark); }
 .docs-code pre { background: transparent !important; margin: 0; padding: 0; }
@@ -2077,4 +2089,53 @@ html[data-liquid]:not([data-theme="mechanical"]) [style*="--lg-filter"] { backdr
   .studio-switch-line {
     animation: fadeIn 0.2s ease-out reverse forwards;
   }
+}
+
+/* Brand marks painted through CSS masks (no inline style attributes, so
+   auth/secure documents can run style-src without 'unsafe-inline'). */
+.rout-logo-mark {
+  -webkit-mask-image: url(/logo.svg);
+  mask-image: url(/logo.svg);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.rout-brand-loader-mark {
+  -webkit-mask-image: url(/img/rout-bunny.png);
+  mask-image: url(/img/rout-bunny.png);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+/* react-colorful sizing, moved out of ColorPicker's inline <style>. */
+.color-picker-wrapper .react-colorful {
+  width: 100%;
+  height: 150px;
+}
+.color-picker-wrapper .react-colorful__saturation {
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.color-picker-wrapper .react-colorful__hue {
+  height: 14px;
+  border-radius: 7px;
+}
+.color-picker-wrapper .react-colorful__saturation-pointer,
+.color-picker-wrapper .react-colorful__hue-pointer {
+  width: 20px;
+  height: 20px;
+  border-width: 3px;
+}
+
+/* Radix toast viewport: same pointer-events the SSR style attribute sets,
+   so auth documents (style-src-attr hash-pinned) keep the behaviour even
+   if the attribute is refused. */
+[data-radix-aria-hidden-exclude] {
+  pointer-events: none;
 }

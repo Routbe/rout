@@ -20,16 +20,48 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
   script-response; `/secure/*` heeft geen wasm.
 - **Trusted Types afgedwongen**: `require-trusted-types-for 'script'` met
   alleen strikt benoemde policies `rout-svg rout-style rout-code
-  rout-preview` — bewust géén `default` policy en nergens `createScript`,
-  want een catch-all holt Trusted Types uit tot schijnveiligheid. Eigen
-  sinks (QR/frame-SVG, chart-CSS, Shiki-HTML, knop-preview) gebruiken de
-  benoemde policies; BOOT-script en JSON-LD zijn script-tekst met nonce.
-  De enige dynamische script-sink was Zod: de object-schema-JIT en de
-  `allowsEval`-probe roepen `new Function(...)` aan. Die is bij de bron
-  verwijderd door Zod globaal op `jitless` te zetten vóór elke parse
-  (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`), bewezen
-  met echte headless Chromium op homepage, profiel, passkey-login, OAuth
-  authorize en rout.dlp.li: 0 Trusted Types-/CSP-fouten.
+  rout-preview rout-worker` — bewust géén `default` policy en nergens
+  `createScript`, want een catch-all holt Trusted Types uit tot
+  schijnveiligheid. Eigen sinks (QR/frame-SVG, chart-CSS, Shiki-HTML,
+  knop-preview) gebruiken de benoemde policies; BOOT-script en JSON-LD
+  zijn script-tekst met nonce. De dynamische script-sink van Zod is bij
+  de bron verwijderd door Zod globaal op `jitless` te zetten vóór elke
+  parse (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`).
+- **Worker-sink (root cause 2026-12-13)**: de `Worker`-constructor is een
+  TrustedScriptURL-sink. Zonder createScriptURL-policy gooide elke
+  `new Worker(new URL(...))` een TypeError zodra een worker lui startte —
+  pagina-loads bleven schoon, maar de e-mailflow op `/login` brak bij de
+  eerste focus (proof-of-work-worker) en opnieuw bij submit
+  (crypto-enclave-worker voor de identity-hash), live gemeten in headless
+  Chromium: challenge-POST 200, daarna `This document requires
+  'TrustedScriptURL' assignment` uit de Altcha- en enclave-chunks, UI
+  "Security check could not load. Try again." Geen externe host, geen
+  iframe, COEP niet de blokkade (crossOriginIsolated, alles same-origin
+  200), backend niet de oorzaak (challenge werd uitgegeven; verify werd
+  nooit bereikt). Fix zonder verzwakking: policy `rout-worker` met een
+  exact-match allowlist van eigen worker-paden op dezelfde origin
+  (`src/lib/trusted-types.ts`), toegepast op enclave-, QR-, physics- en
+  pdf.js-workers; `worker-src 'self'` zonder `blob:`.
+- **Proof-of-work worker**: de botcontrole is een eigen memory-hard
+  Rust/WASM-engine (`wasm/rout-pow`, SHA-384-gepind, reproduceerbaar in
+  CI) in een dedicated same-origin worker op het vaste pad
+  `/workers/rout-pow.js`, geserveerd door de app met COEP require-corp,
+  CORP same-origin en worker-CSP `default-src 'none'; script-src 'self'
+  'wasm-unsafe-eval'; connect-src 'none'` — wasm-unsafe-eval bestaat
+  alleen in die worker, nooit op een document. Gehashte worker-assets
+  krijgen dezelfde isolatie via de Nitro Build Output config. De
+  challenge is getekend en gebonden aan origin-host, actieklasse,
+  egress-netwerkbucket, adaptieve tier (identiteit-failures +
+  egress-velocity) en 300 s TTL; elke signature wordt exact één keer
+  verbrand in de database. Het ongebruikte `altcha`-npm-pakket is
+  verwijderd; er is geen derde-partij script/iframe/service op auth.
+  Privacy Pass (RFC 9576–9578) is bewust uitgesteld:
+  `docs/security/privacy-pass-adr.md`.
+- **Auth E2E-gate**: `scripts/auth-e2e-chromium.mjs` +
+  `.github/workflows/auth-e2e.yml` drijven e-mailflow, passkey-knop en
+  OAuth-authorize in echte headless Chromium en falen op elke CSP-/
+  Trusted-Types-consolefout; de magic-link-submit wordt in de browser
+  onderschept (geen mail, geen database nodig).
 - **Framing**: `frame-ancestors 'none'` + `X-Frame-Options: DENY` op
   `/auth`, `/login`, `/settings`, `/studio`, `/admin`, `/console`,
   `/secure`. Publieke profiel-/tippagina's houden `'self'` + `SAMEORIGIN`:
@@ -98,9 +130,48 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
    moet de redirect in Vercel-instellingen worden vervangen door een
    vercel.json-redirect of de headers daar worden bevestigd. Live te
    verifiëren na deploy.
-4. **style-src houdt `'unsafe-inline'`.** React style-attributen kunnen
-   geen nonce dragen; script-src is wél strikt. Wegwerken vraagt
-   style-attributen vervangen door classes/CSS-variabelen in de hele app.
+4. **`style-src-attr 'none'` app-breed — geen style-attributen meer,
+   ook niet als hash-uitzondering.** `style-src`/`style-src-elem` zijn
+   `'self'` + per-request nonce overal. Dynamische styles (kleuren,
+   posities en afmetingen uit user-data; 285 `style={{`-sites op
+   2026-12-13, 397 `style={`-sites in totaal) lopen via `DynStyle`
+   (`src/components/DynStyle.tsx`): SSR/no-JS krijgt een nonce'd scoped
+   `<style>`-element met gegenereerde class (eerste paint identiek,
+   geen FOUC), na hydration en bij client-mounts landen dezelfde
+   declaraties via CSSOM in een layout-effect/ref-callback vóór paint
+   en verdwijnt het style-element — een client-gerenderd style-element
+   kan de per-request nonce niet dragen en zou door `style-src-elem`
+   geblokkeerd worden. In Chromium gemeten: style-attribuut in HTML,
+   `setAttribute('style')` en innerHTML-style worden geblokkeerd;
+   CSSOM (`el.style.*`, `setProperty`, constructable stylesheets) niet.
+   Waarden worden vóór beide paden gesanitized
+   (`src/lib/dynamic-style.ts`), zodat user-data nooit uit zijn
+   declaratie in het SSR-style-element kan breken. Statische sites zijn
+   Tailwind-classes; interne style-props (profielkaarten) landen op een
+   DynStyle-leaf en bereiken de DOM nooit als attribuut.
+   Library-residu is aan de bron gesloten, niet met hashes: de Radix-
+   primitieven die style-attributen in SSR-HTML zetten (accordion,
+   aspect-ratio, checkbox, collapsible, radio-group, scroll-area,
+   slider, switch, tabs, toggle-group) zijn vervangen door eigen
+   implementaties met dezelfde API/classes/data-state en a11y-
+   semantiek (`src/components/ui/primitives.test.tsx`,
+   `ssr-style-attr.test.tsx` rendert elke primitief via SSR en eist
+   nul style-attributen); vaul (injecteert een nonce-loos
+   `<style>`-element) is vervangen door een eigen drawer; ongebruikte
+   scaffold (input-otp, navigation-menu, resizable) is verwijderd en
+   de bijbehorende dependencies zijn uit package.json. Radix- en
+   Sonner-toasters mounten client-only (hun viewport/container draagt
+   een hardcoded style-attribuut in SSR; leeg tot de eerste toast),
+   Shiki-tokenstyles worden herschreven naar classes + CSSOM
+   (`src/lib/shiki-style.ts`), chart-variabelen gaan client-side via
+   een constructable stylesheet, en mail-/handtekeningpreviews
+   (srcDoc erft de CSP van de embedder) herschrijven hun preview-kopie
+   naar CSSOM (`src/lib/preview-html.ts`, `HtmlPreviewFrame`) — de
+   HTML die gebruikers kopiëren of versturen blijft ongewijzigd.
+   E-mailtemplates houden inline styles (mail-HTML, geen
+   browserdocument). De nulstand is afgedwongen door
+   `src/test/style-src-ratchet.test.ts` (AST-scan: geen style-prop op
+   een DOM-element, geen `<style>` zonder nonce).
 5. **frame-src/connect-src/img-src/media-src houden `https:`** op
    publieke pagina's: user-embeds (agenda/kaart/media) en user-media
    zijn per ontwerp willekeurige https-origins. Auth/secure zijn wél

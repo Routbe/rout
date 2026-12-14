@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { GiftCard3D } from "@/components/gift/GiftCard3D";
 import { startGiftCardPurchase } from "@/lib/gift-cards.functions";
+import { Altcha } from "@/components/Altcha";
+import { takeProof } from "@/lib/altcha-client";
 import {
   GIFT_DESIGNS,
   GIFT_MAX_CENTS,
@@ -19,6 +21,7 @@ import {
   euro,
 } from "@/lib/gift-cards";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publieke aankooppagina voor cadeaubonnen, met live 3D-voorbeeld. */
 export default function GiftCards() {
@@ -61,8 +64,10 @@ export default function GiftCards() {
     }
     setBusy(true);
     try {
+      const altcha = await takeProof(undefined, "form");
       const result = await buy({
         data: {
+          altcha,
           amountCents: effectiveAmount,
           purchaserEmail,
           purchaserName: purchaserName || null,
@@ -79,6 +84,8 @@ export default function GiftCards() {
         const messages: Record<string, string> = {
           shipping_country_unsupported: "Gratis fysieke levering geldt alleen binnen België.",
           shipping_address_incomplete: "Vul straat, postcode en gemeente in voor fysieke levering.",
+          bot_check: "Botcontrole mislukt. Herlaad de pagina en probeer opnieuw.",
+          payment_rate_limited: "Te veel aankoop-pogingen. Probeer het later opnieuw.",
           stripe_not_configured:
             "Betalen is tijdelijk niet beschikbaar. Probeer het later opnieuw.",
         };
@@ -143,10 +150,10 @@ export default function GiftCards() {
                       design === d.id ? "border-foreground" : "border-border text-muted-foreground"
                     }`}
                   >
-                    <span
+                    <DynStyle style={{ background: d.front, border: `1px solid ${d.accent}` }}><span
                       className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
-                      style={{ background: d.front, border: `1px solid ${d.accent}` }}
-                    />
+
+                    /></DynStyle>
                     {d.label}
                   </button>
                 ))}
@@ -242,6 +249,7 @@ export default function GiftCards() {
               ) : null}
             </section>
 
+            <Altcha action="form" />
             <Button onClick={submit} disabled={busy} size="lg">
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Bon van {euro(effectiveAmount)} kopen

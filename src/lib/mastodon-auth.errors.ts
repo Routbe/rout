@@ -16,6 +16,8 @@ export const MASTODON_ERROR_CODES = [
   "code_rejected",
   "account_unverified",
   "session_failed",
+  "registration_proof_required",
+  "registration_rate_limited",
   "unknown",
 ] as const;
 
@@ -33,6 +35,10 @@ const MESSAGES: Record<MastodonErrorCode, string> = {
   code_rejected: "Je server keurde de aanmelding af. Probeer opnieuw.",
   account_unverified: "Je account kon niet bevestigd worden op die server.",
   session_failed: "Je sessie kon niet gestart worden. Probeer opnieuw.",
+  registration_proof_required:
+    "Bevestig eerst op de ROUT-pagina dat je naar deze server wilt gaan.",
+  registration_rate_limited:
+    "Er zijn vandaag al te veel nieuwe Fediverse-servers aangemeld. Probeer het later opnieuw.",
   unknown: "Aanmelden via de Fediverse is mislukt. Probeer opnieuw.",
 };
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Loader2, Pause, Play } from "lucide-react";
 
 import { normalizeAudioBlockUrl, parseAudioBlockConfig } from "@/lib/audio-block";
+import { DynStyle } from "@/components/DynStyle";
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -71,7 +72,7 @@ export function AudioBlockCard({ value, style }: { value: string; style?: CSSPro
   };
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-border/60 bg-card/80 shadow-sm backdrop-blur" style={style}>
+    <DynStyle style={style}><div className="w-full overflow-hidden rounded-2xl border border-border/60 bg-card/80 shadow-sm backdrop-blur" >
       <div className="flex items-center gap-3 p-4">
         <button
           type="button"
@@ -99,7 +100,7 @@ export function AudioBlockCard({ value, style }: { value: string; style?: CSSPro
             onClick={seek}
             className="mt-1.5 h-1.5 w-full cursor-pointer rounded-full bg-muted"
           >
-            <div className="h-full rounded-full bg-primary transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
+            <DynStyle style={{ width: `${progress * 100}%` }}><div className="h-full rounded-full bg-primary transition-[width] duration-150"  /></DynStyle>
           </div>
         </div>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -111,6 +112,6 @@ export function AudioBlockCard({ value, style }: { value: string; style?: CSSPro
           {config.transcript}
         </p>
       )}
-    </div>
+    </div></DynStyle>
   );
 }

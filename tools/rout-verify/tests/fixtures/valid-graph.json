@@ -1,0 +1,54 @@
+{
+  "attestations": [
+    {
+      "public_key_ed25519_hex": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+      "signature_ed25519_hex": "6cb34f17ad9c891d1f11e2ad3a2f4009a2753dc86688c58d22747fc41b8fdfe40d1d41135bb842fa4343a03c409acc7784b405b63a7d253c1aff5bc88ea0f002",
+      "signed_digest_sha256": "3bbf9a54a62b54f540f8f004e69f74bb256e6362717dfc029bd7e7a614983838",
+      "signer_id": "fixture-test-key"
+    }
+  ],
+  "edges": [
+    {
+      "from": "rout-be-release",
+      "relation": "built-from",
+      "to": "source-tree"
+    },
+    {
+      "from": "rout-be-release",
+      "relation": "described-by",
+      "to": "sbom"
+    }
+  ],
+  "nodes": [
+    {
+      "digest_sha256": "dae4d47015d17e3956b3118323f4467ff2e7536149a7a09bee5b59bfe2947300",
+      "id": "rout-be-release",
+      "kind": "artifact"
+    },
+    {
+      "digest_sha256": "5a12510a7b615cb07b175063047adb4926a213fc5c602914c1665067c6fc000c",
+      "id": "source-tree",
+      "kind": "source"
+    },
+    {
+      "digest_sha256": "4b73800b7005a787f5deb34c47d69bdb7d2ca3c5c3b31db37aac6a0e323b1461",
+      "id": "sbom",
+      "kind": "sbom"
+    }
+  ],
+  "provenance": {
+    "build_type": "https://rout.be/build-types/fixture/v1",
+    "builder_id": "https://rout.be/builders/fixture",
+    "materials": [
+      {
+        "digest_sha256": "5a12510a7b615cb07b175063047adb4926a213fc5c602914c1665067c6fc000c",
+        "uri": "git+https://github.com/Routbe/rout"
+      }
+    ]
+  },
+  "schema": "rout.assurance-graph/v1",
+  "subject": {
+    "digest_sha256": "dae4d47015d17e3956b3118323f4467ff2e7536149a7a09bee5b59bfe2947300",
+    "id": "rout-be-release"
+  }
+}

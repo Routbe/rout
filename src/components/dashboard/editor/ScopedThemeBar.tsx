@@ -25,6 +25,7 @@ import {
   OVERRIDE_BUTTON_RADII,
 } from "@/lib/theme-engine";
 import { BUTTON_EFFECTS, BUTTON_RADII, BUTTON_SIZES, BUTTON_VARIANTS, FONT_PAIRINGS } from "@/lib/profile-design";
+import { DynStyle } from "@/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;
 
@@ -184,9 +185,9 @@ export function ScopedThemeBar({ prefs, setPref, scope = "all", showTypography =
                   onClick={() => patch({ buttonVariant: sp.buttonVariant, buttonRadius: sp.buttonRadius, glassStyle: sp.glassStyle })}
                   className={`relative overflow-hidden rounded-xl p-2.5 text-left transition-shadow ${active ? "ring-2 ring-primary" : "ring-1 ring-border"}`}>
                   <GlassBackdrop />
-                  <span className={`relative block px-3 py-2 text-center text-xs font-medium ${RADIUS_CLASS[sp.buttonRadius ?? "xl"]}`} style={look ?? undefined}>
+                  <DynStyle style={look ?? undefined}><span className={`relative block px-3 py-2 text-center text-xs font-medium ${RADIUS_CLASS[sp.buttonRadius ?? "xl"]}`} >
                     <span className={sp.glassStyle === "frosted-light" || sp.glassStyle === "prism" ? "text-foreground" : "text-primary-foreground"}>{sp.label}</span>
-                  </span>
+                  </span></DynStyle>
                 </button>
               );
             })}
@@ -249,7 +250,7 @@ export function ScopedThemeBar({ prefs, setPref, scope = "all", showTypography =
                 <GlassBackdrop detailed />
                 <div className="relative space-y-2.5">
                   {[t("studio.themeBar.sampleSite"), t("studio.themeBar.sampleBook")].map((label) => (
-                    <div key={label} className={`px-4 py-3 text-center text-sm font-medium ${RADIUS_CLASS[design.buttonRadius ?? "xl"]} ${tokens.glassStyle === "frosted-light" || tokens.glassStyle === "prism" ? "text-foreground" : "text-primary-foreground"}`} style={sample ?? undefined}>{label}</div>
+                    <DynStyle key={label} style={sample ?? undefined}><div  className={`px-4 py-3 text-center text-sm font-medium ${RADIUS_CLASS[design.buttonRadius ?? "xl"]} ${tokens.glassStyle === "frosted-light" || tokens.glassStyle === "prism" ? "text-foreground" : "text-primary-foreground"}`} >{label}</div></DynStyle>
                   ))}
                 </div>
                 <p className="relative mt-3 text-center text-[11px] text-primary-foreground/80">{t("studio.themeBar.hoverHint")}</p>

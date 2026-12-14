@@ -99,6 +99,8 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
           try {
             const { authenticateTokenClient, issuer, signJwt } = await import("@/lib/oauth/provider.server");
             const client = await authenticateTokenClient({ clientId: id, clientSecret: secret, clientAssertion, clientAssertionType, ip: clientIp(request), confidential: true });
+            if (client.securityProfile === "fapi2")
+              return fail("unauthorized_client", "Deze FAPI-client mag alleen de authorization-code flow gebruiken.", 400);
             const { m2mClaims, m2mScopes, M2M_TOKEN_TTL_SEC } = await import("@/lib/oauth/m2m-rules");
             const scopes = m2mScopes(form.get("scope"), client.scopes);
             if (!scopes) return fail("invalid_scope", "Deze scopes zijn niet toegestaan voor machine-toegang.");

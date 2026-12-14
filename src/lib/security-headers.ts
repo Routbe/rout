@@ -19,7 +19,8 @@
  *   same-origin (src/components/dashboard/ProfileEditor.tsx); the former
  *   cross-host ancestors (www/dlp.li) are gone.
  * - COOP same-origin everywhere; COEP require-corp enforced where no
- *   cross-origin embed can appear (auth/login/secure) and report-only
+ *   cross-origin embed can appear (auth/login/secure, and every response
+ *   of the admin build, which embeds nothing third-party) and report-only
  *   elsewhere, because public profiles embed third-party frames/media that
  *   do not all send CORP (blocker documented in BROWSER-HARDENING.md).
  * - CORP same-origin, except the explicitly public badge/OG asset routes
@@ -100,6 +101,10 @@ export const TRUSTED_TYPES_POLICIES = [
   "rout-style",
   "rout-code",
   "rout-preview",
+  // Exact-match createScriptURL allowlist for the app's own workers
+  // (src/lib/trusted-types.ts); the Worker constructor is a
+  // TrustedScriptURL sink, so without this every worker throws.
+  "rout-worker",
 ] as const;
 
 /**
@@ -119,14 +124,29 @@ export function buildContentSecurityPolicy(pathname: string, nonce?: string): st
   const directives = [
     "default-src 'self'",
     scriptSrc,
-    // React style attributes cannot carry nonces; style-src keeps
-    // 'unsafe-inline' (documented residual, script-src does not).
-    "style-src 'self' 'unsafe-inline'",
+    // style-src carries no 'unsafe-inline' anywhere, and style
+    // attributes are refused outright on every document — public,
+    // studio, auth/secure and the admin build alike. Dynamic styles
+    // (user colours, positions, sizes) are delivered by DynStyle: a
+    // nonce'd scoped <style> element for SSR/no-JS first paint, CSSOM
+    // after hydration and on client mounts (src/components/DynStyle.tsx,
+    // BROWSER-HARDENING.md). Style elements need 'self' or the
+    // per-request nonce.
+    `style-src 'self'${nonce ? ` 'nonce-${nonce}'` : ""}`,
+    // Sonner injects its stylesheet as a <style> element at runtime;
+    // pin its exact contents by hash (empty placeholder + toast CSS,
+    // measured in Chromium) instead of 'unsafe-inline'. A sonner upgrade
+    // that changes the CSS fails closed and shows up in the E2E gate.
+    `style-src-elem 'self'${nonce ? ` 'nonce-${nonce}'` : ""} 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='`,
+    "style-src-attr 'none'",
     secure ? "img-src 'self' data: blob:" : "img-src 'self' data: blob: https:",
     secure ? "media-src 'self' blob:" : "media-src 'self' blob: https:",
     "font-src 'self' data:",
     authOnly ? "connect-src 'self'" : "connect-src 'self' https: wss:",
-    "worker-src 'self' blob:",
+    // Workers are first-party files only (fixed /workers/rout-pow.js or
+    // hashed /assets/*.worker-*.js); blob: workers would bypass the
+    // TrustedScriptURL allowlist, so they are not allowed anywhere.
+    "worker-src 'self'",
     secure ? "frame-src 'none'" : `frame-src 'self' blob: https:`,
     authOnly ? "form-action 'self' https:" : "form-action 'self' https:",
     "manifest-src 'self'",
@@ -190,6 +210,12 @@ export const PERMISSIONS_POLICY = [
 export interface SecurityHeaderOptions {
   preview?: boolean;
   nonce?: string;
+  /**
+   * Admin build (rout.dlp.li): no third-party embed exists on that host,
+   * so COEP require-corp is enforced on every response — redirects,
+   * errors and /admin included — and report-only never appears.
+   */
+  adminMode?: boolean;
 }
 
 /** Route-aware headers for every response (documents, API, redirects, errors). */
@@ -214,7 +240,7 @@ export function securityHeaders(
     "X-Frame-Options": frameProof ? "DENY" : "SAMEORIGIN",
     "X-Permitted-Cross-Domain-Policies": "none",
   };
-  if (isCoepEnforcedPath(pathname)) {
+  if (options.adminMode || isCoepEnforcedPath(pathname)) {
     h["Cross-Origin-Embedder-Policy"] = "require-corp";
   } else {
     // Public/studio pages embed third-party frames and media without CORP;

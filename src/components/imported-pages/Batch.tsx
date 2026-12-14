@@ -19,6 +19,7 @@ import { DPISelector, mmToPx } from "@/components/DPISelector";
 import { getQRBlob, applyFilenameTokens } from "@/lib/qrGenerator";
 import { cn, errorMessage } from "@/lib/utils";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 interface BatchRow {
   value: string;
@@ -277,8 +278,8 @@ export default function Batch() {
             </SelectContent>
           </Select>
           <div className="flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
-            <span className="h-4 w-4 rounded border border-border" style={{ background: fg }} />
-            <span className="h-4 w-4 rounded border border-border" style={{ background: bg }} />
+            <DynStyle style={{ background: fg }}><span className="h-4 w-4 rounded border border-border"  /></DynStyle>
+            <DynStyle style={{ background: bg }}><span className="h-4 w-4 rounded border border-border"  /></DynStyle>
             <span className="font-mono">
               {fg} / {bg}
             </span>
@@ -336,16 +337,16 @@ export default function Batch() {
 
         {/* 4 — Live sample preview */}
         <div className={cn(card, "flex items-center gap-4")}>
-          <div
+          <DynStyle style={{ background: bg }}><div
             className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border border-border"
-            style={{ background: bg }}
+
           >
             {sample ? (
               <img src={sample} alt="Sample QR preview" className="h-20 w-20" />
             ) : (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             )}
-          </div>
+          </div></DynStyle>
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Sample preview

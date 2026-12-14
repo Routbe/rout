@@ -14,8 +14,12 @@ export function buildMode(env: Record<string, string | undefined>): BuildMode {
 /** Admin pages + raw admin API. */
 const ADMIN = String.raw`^(admin(?:\..+)?|api_?\.admin(?:\..+)?)$`;
 
-/** In admin mode keep only: shell, session gate, admin pages, sign-in and the few public endpoints it needs. */
-const ADMIN_KEEP = String.raw`^(?!(?:__root\.tsx$|_authenticated(?:\.tsx)?$|admin(?:\.|$)|auth(?:\.tsx|\.index\.tsx|\.\$authView\.tsx|_\.continue\.ts)$|api_\.auth\.|api_\.public\.(?:auth\.providers|session\.logout|altcha|cron\.[\w-]+|health|avatar|proxy-image)\.ts$)).+`;
+/** In admin mode keep only: shell, session gate, admin pages, sign-in and the few public endpoints it needs.
+ * Cron routes are deliberately NOT kept: scheduled work runs on the public
+ * deployment only, and the admin project has its crons disabled as well.
+ * The proof-of-work challenge + worker and the CSP report endpoint stay,
+ * because the admin sign-in and the browser-hardening headers need them. */
+const ADMIN_KEEP = String.raw`^(?!(?:__root\.tsx$|_authenticated(?:\.tsx)?$|admin(?:\.|$)|auth(?:\.tsx|\.index\.tsx|\.\$authView\.tsx|_\.continue\.ts)$|api_\.auth\.|api_\.public\.(?:auth\.providers|session\.logout|health|reports|avatar|proxy-image)\.ts$|api_\.v1\.pow\.challenge\.ts$|workers\.rout-pow\[\.\]js\.ts$|api_\.healthz\.ts$)).+`;
 
 export function routeIgnorePattern(mode: BuildMode): string | undefined {
   if (mode === "public") return ADMIN;

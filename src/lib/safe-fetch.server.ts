@@ -4,11 +4,11 @@
  * - lost de naam op via DNS-over-HTTPS en controleert elk antwoord
  * - volgt max. 3 redirects handmatig en controleert elke nieuwe host opnieuw
  *
- * `resolvePublicHost` returns the validated address set itself so a
- * caller that pins its connection to one of those addresses (CIMD, see
- * cimd.server.ts) closes the DNS-rebinding TOCTOU between check and
- * connect; `assertPublicHost` alone cannot, because a later fetch
- * resolves again.
+ * `resolvePublicHost` returns the validated address set itself; the
+ * central pinned egress guard (security/ssrf-guard.server.ts) connects
+ * only to that set, closing the DNS-rebinding TOCTOU between check and
+ * connect. `assertPublicHost` alone cannot, because a later fetch
+ * resolves again — it is a persist-time shape check, not a fetch path.
  */
 
 function ipv4Blocked(ip: string): boolean {
@@ -67,6 +67,9 @@ function ipv6Blocked(ip: string): boolean {
   if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true; // ::1 loopback
   // IPv4-mapped ::ffff:a.b.c.d and NAT64 64:ff9b::a.b.c.d reach the embedded v4.
   if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff)
+    return embeddedV4(g[6] ?? 0, g[7] ?? 0);
+  // IPv4-translated ::ffff:0:a.b.c.d (SIIT, ::ffff:0:0/96) reaches the v4 too.
+  if (g.slice(0, 4).every((x) => x === 0) && g[4] === 0xffff && g[5] === 0)
     return embeddedV4(g[6] ?? 0, g[7] ?? 0);
   if (a === 0x0064 && b === 0xff9b && c === 0 && d === 0) return embeddedV4(g[6] ?? 0, g[7] ?? 0);
   if (a === 0x0064 && b === 0xff9b && c === 0x0001) return true; // local-use NAT64
@@ -173,27 +176,24 @@ export async function validateOutboundUrl(raw: string | URL, signal?: AbortSigna
   return url;
 }
 
+/**
+ * HTTPS:443-only pinned fetch with bounded, revalidated redirects.
+ * Delegates to the central egress guard (dynamic import: the guard
+ * imports resolvePublicHost from here). Null = refused destination,
+ * oversized body or network failure; http and non-443 ports never fetch.
+ */
 export async function safePublicFetch(
   url: URL,
   init: { headers?: Record<string, string> } = {},
 ): Promise<Response | null> {
-  let current = url;
-  for (let hop = 0; hop <= 3; hop++) {
-    if (current.protocol !== "https:" && current.protocol !== "http:") return null;
-    if (!(await assertPublicHost(current.hostname))) return null;
-    const res = await fetch(current.toString(), {
-      method: "GET",
-      redirect: "manual",
-      headers: init.headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get("location");
-      if (!loc) return res;
-      current = new URL(loc, current);
-      continue;
-    }
-    return res;
+  try {
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    return await pinnedOutboundFetch(
+      url.toString(),
+      { method: "GET", headers: init.headers },
+      { timeoutMs: 8000, maxBytes: 1024 * 1024, maxRedirects: 3 },
+    );
+  } catch {
+    return null;
   }
-  return null;
 }

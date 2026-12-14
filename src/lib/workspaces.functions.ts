@@ -301,8 +301,8 @@ export const claimCleanWorkspaceSlug = createServerFn({ method: "POST" })
 
 /** Early Verified bonus of the workspace owner (PRO_FOR_LIFE override), mirrored by db/0122. */
 async function ownerEarlyVerified(workspaceId: string): Promise<boolean> {
-  const { sql } = await import("@/lib/neon");
-  const [r] = (await sql`select public.rout_workspace_owner_pro_for_life(${workspaceId}::uuid) as ok`) as { ok: boolean }[];
+  const { sql, withDbContext } = await import("@/lib/neon");
+  const [r] = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_workspace_owner_pro_for_life(${workspaceId}::uuid) as ok`)) as { ok: boolean }[]; // db/0325
   return r?.ok === true;
 }
 

@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { paginate } from "@/lib/paginate";
 import { Button } from "@/components/ui/button";
+import { DynStyle } from "@/components/DynStyle";
 
 type SpaceFilter = VisitSpace | "all";
 
@@ -36,10 +37,10 @@ function DayChart({ data, label }: { data: Array<{ date: string; visits: number 
     <div className="flex h-24 items-end gap-1" role="img" aria-label={label}>
       {data.map((d) => (
         <div key={d.date} className="group relative flex-1" title={`${d.date}: ${d.visits}`}>
-          <div
+          <DynStyle style={{ height: `${Math.max(4, (d.visits / max) * 96)}px` }}><div
             className="w-full rounded-t bg-primary/70 transition-colors group-hover:bg-primary"
-            style={{ height: `${Math.max(4, (d.visits / max) * 96)}px` }}
-          />
+
+          /></DynStyle>
         </div>
       ))}
     </div>
@@ -171,10 +172,10 @@ export function VisitorPanel({ defaultSpace = "all" }: { defaultSpace?: SpaceFil
               <li key={l.locale} className="flex items-center gap-2 text-xs">
                 <span className="w-24 shrink-0 truncate">{languageLabel(l.locale)}</span>
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  <span
+                  <DynStyle style={{ width: `${(l.visits / totalLangVisits) * 100}%` }}><span
                     className="block h-full rounded-full bg-primary/70"
-                    style={{ width: `${(l.visits / totalLangVisits) * 100}%` }}
-                  />
+
+                  /></DynStyle>
                 </span>
                 <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">
                   {l.visits}
@@ -288,7 +289,7 @@ function BarList({ title, empty, rows }: { title: string; empty: string; rows: A
             <li key={r.key} className="flex items-center gap-2 text-xs">
               <span className="w-28 shrink-0 truncate" title={r.label}>{r.label}</span>
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                <span className="block h-full rounded-full bg-primary/70" style={{ width: `${(r.value / max) * 100}%` }} />
+                <DynStyle style={{ width: `${(r.value / max) * 100}%` }}><span className="block h-full rounded-full bg-primary/70"  /></DynStyle>
               </span>
               <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">{r.value}</span>
             </li>

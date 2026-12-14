@@ -19,6 +19,7 @@ import { SEO_KEYWORDS, knowledgeGraphScripts } from "@/lib/knowledge-graph";
 import { BRAND } from "@/lib/page-title";
 import { useRouterState } from "@tanstack/react-router";
 import { DevModeToggle } from "@/components/DevModeToggle";
+import { CspNonceProvider } from "@/components/DynStyle";
 
 import appCss from "../styles.css?url";
 import workSans400 from "@fontsource/work-sans/files/work-sans-latin-400-normal.woff2?url";
@@ -138,7 +139,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: ({ match }) => ({
     meta: [
       { httpEquiv: "content-language", content: match.context.locale },
-      ...(isAdminMode() ? [{ name: "robots", content: "noindex, nofollow" }] : []),
+      ...(isAdminMode() ? [{ name: "robots", content: "noindex, nofollow, noarchive" }] : []),
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover" },
       { title: BRAND },
@@ -218,7 +219,7 @@ function DocumentShell({ internalUi, locale, children }: { internalUi: boolean; 
         <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
       </head>
       <body>
-        {children}
+        <CspNonceProvider nonce={nonce}>{children}</CspNonceProvider>
         <Scripts />
       </body>
     </html>

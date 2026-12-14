@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ admin: false, unavailable: false }));
-vi.mock("@/lib/neon", () => ({ sql: vi.fn(async () => {
+vi.mock("@/lib/neon", () => ({ withDbContext: (_ctx: unknown, fn: () => unknown) => fn(), sql: vi.fn(async () => {
   if (state.unavailable) throw new Error("database unavailable");
   return [{ ok: state.admin }];
 }), hasDatabase: () => true }));
@@ -10,7 +10,7 @@ vi.mock("@/lib/better-auth.server", () => ({
   resolveAuthSecret: () => "test-secret",
 }));
 vi.mock("@/lib/altcha.server", () => ({ verifyAltcha: async () => ({ ok: true }), identityNeedsHardChallenge: async () => false, throttleHashForEmail: () => "hash" }));
-vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test" }));
+vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test", sha256Hex: async (value: string) => `hash:${value}` }));
 import { canUseAdminEmail } from "@/lib/auth/owner-admin.server";
 import { handleAuthRequest } from "@/routes/api_.auth.$";
 beforeEach(() => {
