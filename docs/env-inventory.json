@@ -3047,6 +3047,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_SESSION_HARDENING",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/session-token-adapter.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_SUBJECT_MASTER_KEY",
    "class": "required-secret",
    "owner": "rout-core",
