@@ -2,6 +2,7 @@ import { PROFILE_THEMES } from "@/lib/profile";
 import { TYPOGRAPHY_STYLES, type Typography } from "@/lib/profile-display";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Stap 2: thema en lettertype — het voorbeeld verandert meteen mee. */
 export function TourDesignStep({
@@ -42,10 +43,10 @@ export function TourDesignStep({
                 theme === option.id ? "border-foreground" : "border-border hover:bg-muted/40",
               )}
             >
-              <span
+              <DynStyle style={{ background: option.bg, borderColor: option.border }}><span
                 className="mb-2 block h-10 w-full rounded-lg border"
-                style={{ background: option.bg, borderColor: option.border }}
-              />
+
+              /></DynStyle>
               <span className="text-xs font-medium">{option.label}</span>
             </button>
           ))}

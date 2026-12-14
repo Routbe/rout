@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Compacte voortgangsbalk boven de rondleiding — leesbaar vanaf 320 px breed. */
 export function TourProgress({ steps, current }: { steps: string[]; current: number }) {
@@ -9,10 +10,10 @@ export function TourProgress({ steps, current }: { steps: string[]; current: num
     <div className="space-y-3">
 
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div
+        <DynStyle style={{ width: `${pct}%` }}><div
           className="h-full rounded-full bg-foreground transition-all duration-300"
-          style={{ width: `${pct}%` }}
-        />
+
+        /></DynStyle>
       </div>
       <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {steps.map((label, index) => (

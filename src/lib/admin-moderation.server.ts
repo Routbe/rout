@@ -1460,7 +1460,7 @@ export type AdminKpis = {
  */
 export async function getAdminKpis(): Promise<AdminKpis> {
   const { dbAdmin } = await import("@/lib/db/admin.server");
-  const { improvmxKey } = await import("./alias.server");
+  const { aliasConfigured } = await import("./alias.server");
   const { sql } = await import("@/lib/neon");
 
   const [totalUsers, pendingUnique, incompletePayments, pendingSepaPayments, failedAliasSyncs] =
@@ -1499,7 +1499,7 @@ export async function getAdminKpis(): Promise<AdminKpis> {
     incompletePayments: incompletePayments.count ?? 0,
     pendingSepaPayments: pendingSepaPayments.count ?? 0,
     failedAliasSyncs: failedAliasSyncs.count ?? 0,
-    improvmxConfigured: Boolean(improvmxKey()),
+    improvmxConfigured: aliasConfigured(),
   };
 }
 

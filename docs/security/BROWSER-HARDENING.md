@@ -130,21 +130,48 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
    moet de redirect in Vercel-instellingen worden vervangen door een
    vercel.json-redirect of de headers daar worden bevestigd. Live te
    verifiëren na deploy.
-4. **style-src heeft geen `'unsafe-inline'` meer; style-attributen zijn
-   een geteld residu buiten auth/secure.** `style-src`/`style-src-elem`
-   zijn `'self'` + per-request nonce overal (chart-`<style>` draagt de
-   nonce; ColorPicker-CSS staat in `src/styles.css`). Auth/secure
-   documenten (`/login`, `/auth`, `/secure/*`) hebben
-   `style-src-attr` met alleen een hash-gepinde `pointer-events:none`
-   (Radix toast viewport SSR): hun componenten gebruiken Tailwind-classes
-   en stylesheet-masks (RoutLogo/BrandLoader/SecondFactorStep).
-   Elders blijft `style-src-attr 'unsafe-inline'` omdat React
-   style-attributen geen nonce kunnen dragen; dat residu is geteld en
-   geratchet (`src/test/style-src-ratchet.test.ts`, baseline 285 sites
-   op 2026-12-13, was 289) en mag alleen dalen. Volledige sluiting
-   vraagt de resterende dynamische style-attributen (kleuren, posities,
-   afmetingen uit user-data) om te zetten naar classes/CSS-variabelen
-   via CSSOM; dat is bewust geen big-bang in deze PR.
+4. **`style-src-attr 'none'` app-breed — geen style-attributen meer,
+   ook niet als hash-uitzondering.** `style-src`/`style-src-elem` zijn
+   `'self'` + per-request nonce overal. Dynamische styles (kleuren,
+   posities en afmetingen uit user-data; 285 `style={{`-sites op
+   2026-12-13, 397 `style={`-sites in totaal) lopen via `DynStyle`
+   (`src/components/DynStyle.tsx`): SSR/no-JS krijgt een nonce'd scoped
+   `<style>`-element met gegenereerde class (eerste paint identiek,
+   geen FOUC), na hydration en bij client-mounts landen dezelfde
+   declaraties via CSSOM in een layout-effect/ref-callback vóór paint
+   en verdwijnt het style-element — een client-gerenderd style-element
+   kan de per-request nonce niet dragen en zou door `style-src-elem`
+   geblokkeerd worden. In Chromium gemeten: style-attribuut in HTML,
+   `setAttribute('style')` en innerHTML-style worden geblokkeerd;
+   CSSOM (`el.style.*`, `setProperty`, constructable stylesheets) niet.
+   Waarden worden vóór beide paden gesanitized
+   (`src/lib/dynamic-style.ts`), zodat user-data nooit uit zijn
+   declaratie in het SSR-style-element kan breken. Statische sites zijn
+   Tailwind-classes; interne style-props (profielkaarten) landen op een
+   DynStyle-leaf en bereiken de DOM nooit als attribuut.
+   Library-residu is aan de bron gesloten, niet met hashes: de Radix-
+   primitieven die style-attributen in SSR-HTML zetten (accordion,
+   aspect-ratio, checkbox, collapsible, radio-group, scroll-area,
+   slider, switch, tabs, toggle-group) zijn vervangen door eigen
+   implementaties met dezelfde API/classes/data-state en a11y-
+   semantiek (`src/components/ui/primitives.test.tsx`,
+   `ssr-style-attr.test.tsx` rendert elke primitief via SSR en eist
+   nul style-attributen); vaul (injecteert een nonce-loos
+   `<style>`-element) is vervangen door een eigen drawer; ongebruikte
+   scaffold (input-otp, navigation-menu, resizable) is verwijderd en
+   de bijbehorende dependencies zijn uit package.json. Radix- en
+   Sonner-toasters mounten client-only (hun viewport/container draagt
+   een hardcoded style-attribuut in SSR; leeg tot de eerste toast),
+   Shiki-tokenstyles worden herschreven naar classes + CSSOM
+   (`src/lib/shiki-style.ts`), chart-variabelen gaan client-side via
+   een constructable stylesheet, en mail-/handtekeningpreviews
+   (srcDoc erft de CSP van de embedder) herschrijven hun preview-kopie
+   naar CSSOM (`src/lib/preview-html.ts`, `HtmlPreviewFrame`) — de
+   HTML die gebruikers kopiëren of versturen blijft ongewijzigd.
+   E-mailtemplates houden inline styles (mail-HTML, geen
+   browserdocument). De nulstand is afgedwongen door
+   `src/test/style-src-ratchet.test.ts` (AST-scan: geen style-prop op
+   een DOM-element, geen `<style>` zonder nonce).
 5. **frame-src/connect-src/img-src/media-src houden `https:`** op
    publieke pagina's: user-embeds (agenda/kaart/media) en user-media
    zijn per ontwerp willekeurige https-origins. Auth/secure zijn wél

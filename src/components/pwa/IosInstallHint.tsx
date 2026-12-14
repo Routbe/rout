@@ -34,7 +34,7 @@ export function IosInstallHint() {
   };
 
   return (
-    <div role="dialog" aria-label={t("pages.pwa.ios.title")} className="fixed inset-x-3 bottom-3 z-[60] select-none rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-2xl animate-in slide-in-from-bottom-4 fade-in" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+    <div role="dialog" aria-label={t("pages.pwa.ios.title")} className="fixed inset-x-3 bottom-3 z-[60] select-none rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-2xl animate-in slide-in-from-bottom-4 fade-in mb-[env(safe-area-inset-bottom)]">
       <div className="flex items-start gap-3">
         <img src="/logo.svg" alt="" className="h-10 w-10 shrink-0 rounded-2xl bg-background p-1.5 dark:invert" />
         <div className="min-w-0 flex-1">

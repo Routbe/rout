@@ -26,6 +26,7 @@ import {
 import { BlueskyIcon, MastodonIcon } from "@/components/SocialIcons";
 import { cn } from "@/lib/utils";
 import { lookupBrandIcon } from "@/utils/brandIcons";
+import { DynStyle } from "@/components/DynStyle";
 
 export type PlatformIcon = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
 
@@ -297,14 +298,14 @@ export function SocialPlatformIcon({
   if (brand) {
     // Officieel merkteken altijd tekenen, nooit een generieke wereldbol/link.
     return (
-      <svg
+      <DynStyle style={monochrome ? { fill: "currentColor" } : { fill: brand.color }}><svg
         viewBox={brand.viewBox ?? "0 0 24 24"}
         className={cn("h-5 w-5 shrink-0", monochrome ? "text-foreground" : "", className)}
-        style={monochrome ? { fill: "currentColor" } : { fill: brand.color }}
+
         aria-hidden
       >
         <path d={brand.path} />
-      </svg>
+      </svg></DynStyle>
     );
   }
   const host = Icon === Globe && iconMode !== "globe" ? websiteHost(source) : null;

@@ -3,6 +3,7 @@ import { BadgeDetailDialog } from "@/components/badges/BadgeDetailDialog";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
 import { fetchPublicUserBadges, formatSerial, type UnlockedBadge } from "@/lib/badges";
 import { useI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Public "Badges" strip under the profile header. Renders nothing when empty. */
 export function BadgeShowcase({
@@ -28,28 +29,28 @@ export function BadgeShowcase({
 
   return (
     <section className="mt-6 w-full" aria-label={t("badges.title")}>
-      <p
+      <DynStyle style={{ color: theme.muted }}><p
         className="mb-2 text-center text-[10px] font-semibold uppercase tracking-widest"
-        style={{ color: theme.muted }}
+
       >
         {t("badges.title")}
-      </p>
+      </p></DynStyle>
       <ul className="flex flex-wrap items-center justify-center gap-2">
         {badges.map((b) => {
           const serial = formatSerial(b.serial_number);
           return (
             <li key={b.id}>
-              <button
+              <DynStyle style={{
+                  border: `1px solid ${theme.border}`,
+                  background: theme.card,
+                  color: theme.text,
+                }}><button
                 type="button"
                 onClick={() => setSelected(b)}
                 title={b.description}
                 aria-label={t("badges.detail.open")}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-opacity hover:opacity-80"
-                style={{
-                  border: `1px solid ${theme.border}`,
-                  background: theme.card,
-                  color: theme.text,
-                }}
+
               >
                 <BadgeMedallion
                   icon={b.icon}
@@ -60,11 +61,11 @@ export function BadgeShowcase({
                 />
                 {b.name}
                 {serial ? (
-                  <span className="tabular-nums" style={{ color: theme.muted }}>
+                  <DynStyle style={{ color: theme.muted }}><span className="tabular-nums" >
                     {serial}
-                  </span>
+                  </span></DynStyle>
                 ) : null}
-              </button>
+              </button></DynStyle>
             </li>
           );
         })}

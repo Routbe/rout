@@ -170,6 +170,7 @@ import { SaveErrorDialog } from "@/components/dashboard/SaveErrorDialog";
 import { classifySaveError, type SaveErrorInfo } from "@/lib/save-errors";
 import { draftFingerprint, isUnreachableSaveError, localDraftOffer, saveIndicator, studioDraftKey } from "@/lib/local-first/studio-draft-rules";
 import { deleteStudioDraft, getStudioDraft, putStudioDraft } from "@/lib/local-first/studio-draft-store";
+import { DynStyle } from "@/components/DynStyle";
 
 export type ProfileVariant = "verified" | "alias" | "workspace";
 
@@ -1584,12 +1585,12 @@ export function ProfileEditor({ variant = "verified", pageMode = "profile", onPa
                             </td>
                             <td className="px-3 py-2">
                               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                                <div
-                                  className="h-full rounded-full bg-foreground"
-                                  style={{
+                                <DynStyle style={{
                                     width: `${row.scans === 0 ? 0 : Math.max(4, (row.scans / peak) * 100)}%`,
-                                  }}
-                                />
+                                  }}><div
+                                  className="h-full rounded-full bg-foreground"
+
+                                /></DynStyle>
                               </div>
                             </td>
                           </tr>
@@ -1617,10 +1618,10 @@ export function ProfileEditor({ variant = "verified", pageMode = "profile", onPa
                           <span className="shrink-0 text-muted-foreground">{t("studio.editor.clicks", { count: clicks })}</span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
+                          <DynStyle style={{ width: `${Math.max(4, (clicks / maxClicks) * 100)}%` }}><div
                             className="h-full rounded-full bg-foreground"
-                            style={{ width: `${Math.max(4, (clicks / maxClicks) * 100)}%` }}
-                          />
+
+                          /></DynStyle>
                         </div>
                       </li>
                     ))}

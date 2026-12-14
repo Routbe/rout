@@ -484,9 +484,9 @@ export const runAliasSync = createServerFn({ method: "POST" })
     await assertAdminRole(context.userId);
     const { drainAliasSyncQueue, retryFailedAliasJobs, aliasQueueSummary, requeueUserAlias } =
       await import("./alias-sync.server");
-    const { improvmxKey } = await import("./alias.server");
+    const { aliasConfigured } = await import("./alias.server");
 
-    if (!improvmxKey()) {
+    if (!aliasConfigured()) {
       return {
         ok: false as const,
         configured: false as const,
@@ -494,7 +494,7 @@ export const runAliasSync = createServerFn({ method: "POST" })
         done: 0,
         failed: 0,
         retrying: 0,
-        error: "IMPROVMX_API_KEY is not configured in the backend secrets.",
+        error: "Alias provider is not configured in the backend secrets.",
         queue: await aliasQueueSummary(),
       };
     }
@@ -807,11 +807,11 @@ export const retryVipAliasSync = createServerFn({ method: "POST" })
     const { assertVipConsoleRole, writeAudit } = await import("./admin.server");
     await assertVipConsoleRole(context.userId);
     const { requeueUserAlias } = await import("./alias-sync.server");
-    const { improvmxKey } = await import("./alias.server");
-    if (!improvmxKey()) {
+    const { aliasConfigured } = await import("./alias.server");
+    if (!aliasConfigured()) {
       return {
         ok: false as const,
-        error: "IMPROVMX_API_KEY is not configured in the backend secrets.",
+        error: "Alias provider is not configured in the backend secrets.",
       };
     }
     const result = await requeueUserAlias(data.userId);

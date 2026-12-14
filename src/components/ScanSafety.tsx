@@ -11,6 +11,7 @@ import { analyzeScanability, scanQuality, type ScanReport } from "@/lib/scanabil
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 export function useScanReport(
   fgColor: string,
@@ -146,16 +147,16 @@ export function ScanSafety({
         </span>
         {/* Ultra-thin embedded health line — feedback without expanding. */}
         <span className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-muted">
-          <span
+          <DynStyle style={{ width: `${Math.max(4, quality.score)}%` }}><span
             data-testid="scan-safety-bar"
             className={cn("block h-full rounded-full transition-all duration-300", s.bar)}
-            style={{ width: `${Math.max(4, quality.score)}%` }}
+
             role="progressbar"
             aria-valuenow={quality.score}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Scannability score"
-          />
+          /></DynStyle>
         </span>
       </button>
 

@@ -1,4 +1,5 @@
-/**
+
+import { DynStyle } from "@/components/DynStyle";/**
  * Minimalist symbol used to preview a theme: the three outer "finder" markers
  * every QR code has (top-left, top-right, bottom-left squares-in-squares).
  * Replaces the busy mini-QR module grid that used to fill theme cards.
@@ -29,12 +30,12 @@ export function FinderMarkGlyph({
   );
 
   return (
-    <span className={className} style={{ background: bg }} aria-hidden>
+    <DynStyle style={{ background: bg }}><span className={className}  aria-hidden>
       <svg viewBox="0 0 24 24" width="100%" height="100%" role="presentation">
         {finder(1, 1)}
         {finder(16, 1)}
         {finder(1, 16)}
       </svg>
-    </span>
+    </span></DynStyle>
   );
 }

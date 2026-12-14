@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { BadgeRarity } from "@/lib/badges";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Zichtbare badgevorm + logo.
@@ -112,7 +113,11 @@ export function BadgeMedallion({
   const glyph = size === "lg" ? "h-6 w-6" : size === "sm" ? "h-3.5 w-3.5" : "h-[18px] w-[18px]";
 
   return (
-    <span
+    <DynStyle style={{
+        background: `radial-gradient(circle at 30% 25%, color-mix(in oklab, ${tint} 45%, transparent), color-mix(in oklab, ${tint} 12%, transparent))`,
+        boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${tint} 55%, transparent)`,
+        color: tint,
+      }}><span
       aria-hidden
       className={cn(
         "inline-flex shrink-0 items-center justify-center",
@@ -121,13 +126,9 @@ export function BadgeMedallion({
         locked && "opacity-50 grayscale",
         className,
       )}
-      style={{
-        background: `radial-gradient(circle at 30% 25%, color-mix(in oklab, ${tint} 45%, transparent), color-mix(in oklab, ${tint} 12%, transparent))`,
-        boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${tint} 55%, transparent)`,
-        color: tint,
-      }}
+
     >
       <Icon className={glyph} strokeWidth={1.8} />
-    </span>
+    </span></DynStyle>
   );
 }

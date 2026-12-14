@@ -6,6 +6,7 @@ import { CloudSun, Music2, RefreshCw, ExternalLink, LockKeyhole, Users } from "l
 import { getDashboardMusic, getDashboardWeather } from "@/lib/dashboard-widgets.functions";
 import { getMyVisitStats } from "@/lib/visits.functions";
 import { Button } from "@/components/ui/button";
+import { DynStyle } from "@/components/DynStyle";
 
 const MUSIC_REASON: Record<string, string> = {
   not_connected: "Spotify is nog niet gekoppeld aan je ROUT-profiel.",
@@ -40,7 +41,7 @@ export function DashboardMusic({ userId }: { userId: string }) {
         <p className="break-words font-display text-2xl">{q.isPending ? "Laden…" : hasTrack ? d!.title : "Geen muziek actief"}</p>
         {hasTrack ? <p className="truncate text-sm text-muted-foreground">{d!.artist}{d!.album && d!.album !== d!.artist ? ` · ${d!.album}` : ""}{!d!.playing ? " · gepauzeerd" : ""}</p> : <p className="text-sm text-muted-foreground">{q.isError ? "Spotify is even niet bereikbaar." : MUSIC_REASON[d?.reason ?? ""] ?? ""}</p>}
         {hasTrack && d?.durationMs ? <div className="mt-2 space-y-1">
-          <div role="progressbar" aria-label="Voortgang nummer" aria-valuemin={0} aria-valuemax={Math.round(d.durationMs / 1000)} aria-valuenow={Math.round(position / 1000)} className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-1000 ease-linear motion-reduce:transition-none" style={{ width: `${pct}%` }} /></div>
+          <div role="progressbar" aria-label="Voortgang nummer" aria-valuemin={0} aria-valuemax={Math.round(d.durationMs / 1000)} aria-valuenow={Math.round(position / 1000)} className="h-1 overflow-hidden rounded-full bg-muted"><DynStyle style={{ width: `${pct}%` }}><div className="h-full bg-primary transition-[width] duration-1000 ease-linear motion-reduce:transition-none"  /></DynStyle></div>
           <p className="flex justify-between text-[11px] tabular-nums text-muted-foreground"><span>{formatTrackTime(position)}</span><span>{formatTrackTime(d.durationMs)}</span></p>
         </div> : null}
       </div>

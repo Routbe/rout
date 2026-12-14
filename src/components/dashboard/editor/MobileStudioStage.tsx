@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { StudioSectionIcon, type StudioSymbol } from "@/components/studio/StudioSectionIcon";
 import type { ProfileRecord } from "@/lib/profile";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Virtual phone viewport the profile is laid out in before it is scaled to the stage. */
 const PHONE_VIEWPORT = 390;
@@ -75,9 +76,9 @@ export function MobileStudioStage<T extends string>({ previewDraft, free, public
       {open && (
         <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background" data-interface-artwork>
           <div ref={frameRef} className="preview-noscroll absolute inset-0 overflow-y-auto overflow-x-hidden text-foreground">
-            <div style={{ width: PHONE_VIEWPORT, zoom: scale }}>
+            <DynStyle style={{ width: PHONE_VIEWPORT, zoom: scale }}><div >
               <ProfileView profile={previewDraft} free={free} publicPath={publicPath} preview />
-            </div>
+            </div></DynStyle>
           </div>
           <button type="button" onClick={onExpand} aria-label={t("studio.stage.expand")} title={t("studio.stage.expand")}
             className="absolute bottom-1.5 right-1.5 flex size-11 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm backdrop-blur">
