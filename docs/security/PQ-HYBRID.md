@@ -116,3 +116,30 @@ report `pq: false`; no hybrid verifier falls back to them.
 - Hybrid token size: an ML-DSA-65 signature is 3309 bytes (≈4.4 KB
   base64url) — header/cookie budgets must be checked before any token
   surface adopts the profile.
+
+## Supply-chain gates (recorded 2026-12-14, Jona)
+
+- **Exact digests for the target architecture.** The Swiss nodes run
+  `linux/amd64`; `infra/supply-chain/images.lock.json` locks every
+  third-party image by index digest *and* linux/amd64 platform digest
+  (caddy, postgres, valkey, bun bases) plus the linux/amd64 binary
+  digests for cosign/caddy/opentofu/tflint. Compose pins the same
+  digests with `platform: linux/amd64`; a digest for another
+  architecture is a policy failure, not a fallback. CI re-resolves the
+  locked references and fails on any mismatch.
+- **Mirrored registry + Cosign + SBOM is a hard gate.** The containers
+  workflow builds only `linux/amd64`, generates the CycloneDX SBOM per
+  image, and Cosign-signs (keyless, checksum-pinned cosign 3.1.6) and
+  verifies the SBOM + image-digest payload; missing or mismatched
+  signature/SBOM/digest fails the workflow — no warning-only path.
+  Production nodes pull only from the mirrored registry, only by
+  digest, only after `infra/scripts/verify-release-images.sh` verifies
+  the Cosign signature and CycloneDX attestation; the gate fails closed
+  while `ROUT_MIRRORED_REGISTRY` is unset (no mirror hostname is baked
+  in before the registry exists).
+- **OpenTofu pre-apply gate.** Wherever infra is touched, the infra
+  workflow is the mandatory pre-apply gate: `tofu fmt -check`,
+  `tofu validate`, provider schema resolution
+  (`tofu providers schema -json`, both providers non-empty), mock-provider
+  `tofu test`, `tflint` (warning = failure) and fail-closed `checkov`
+  must all pass before any apply is considered.

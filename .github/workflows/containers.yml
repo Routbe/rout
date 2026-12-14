@@ -3,6 +3,10 @@
 # bases, non-root, read-only rootfs at runtime via compose), generates a
 # CycloneDX SBOM per image and, on main, attests build provenance.
 # Nothing is pushed to a registry from PRs.
+# Supply-chain hard gate (Jona 2026-12-14): exact linux/amd64 digests for
+# the Swiss nodes (infra/supply-chain/images.lock.json), mirrored registry
+# + Cosign + CycloneDX SBOM. A missing/mismatched digest, signature or
+# SBOM fails this workflow; there is no warning-only path.
 name: Containers
 
 on:
@@ -12,6 +16,8 @@ on:
       - "worker/Dockerfile"
       - "docker-compose.yml"
       - "Caddyfile"
+      - "infra/supply-chain/**"
+      - "infra/scripts/verify-release-images.sh"
       - "package.json"
       - "bun.lock"
       - "worker/package.json"
@@ -31,6 +37,11 @@ on:
 
 permissions:
   contents: read
+
+env:
+  COSIGN_VERSION: "3.1.6"
+  COSIGN_SHA256: "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
+  TARGET_PLATFORM: "linux/amd64"
 
 concurrency:
   group: containers-${{ github.ref }}
@@ -71,6 +82,7 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           tags: ${{ matrix.image }}:ci
+          platforms: linux/amd64
           load: true
           sbom: true
           provenance: mode=max
@@ -98,13 +110,51 @@ jobs:
           subject-name: ${{ matrix.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: false
-      - name: Record third-party image digests (compose pinning input)
+      - name: Install pinned Cosign (checksum-verified, linux/amd64)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  $RUNNER_TEMP/cosign" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cosign"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cosign" version
+      - name: Hard gate — locked digests exact for linux/amd64
         if: matrix.image == 'rout-app'
         run: |
-          for img in caddy:2.10.2-alpine postgres:18.1-alpine valkey/valkey:8.1.4-alpine; do
-            docker buildx imagetools inspect "$img" --format '{{.Manifest.Digest}}' \
-              | sed "s#^#$img #"
-          done | tee third-party-digests.txt
+          set -euo pipefail
+          python3 - <<'PY' | tee third-party-digests.txt
+          import json, subprocess, sys
+          lock = json.load(open("infra/supply-chain/images.lock.json"))
+          assert lock["targetPlatform"] == "linux/amd64"
+          for img in lock["images"]:
+              ref = img["reference"]
+              out = subprocess.run(
+                  ["docker", "buildx", "imagetools", "inspect", ref, "--raw"],
+                  capture_output=True, check=True).stdout
+              import hashlib
+              index = "sha256:" + hashlib.sha256(out).hexdigest()
+              doc = json.loads(out)
+              amd64 = [m["digest"] for m in doc.get("manifests", [])
+                       if m.get("platform", {}).get("os") == "linux"
+                       and m.get("platform", {}).get("architecture") == "amd64"]
+              if index != img["indexDigest"] or amd64 != [img["platformDigest"]]:
+                  print(f"DIGEST MISMATCH {ref}: index={index} amd64={amd64}", file=sys.stderr)
+                  sys.exit(1)
+              print(ref, index, img["platformDigest"])
+          PY
+      - name: Hard gate — Cosign sign + verify SBOM and image digest
+        run: |
+          set -euo pipefail
+          test -s "sbom-${{ matrix.image }}.cyclonedx.json"
+          printf '%s %s %s\n' "${{ matrix.image }}" \
+            "${{ steps.build.outputs.digest }}" "$TARGET_PLATFORM" > release-digest.txt
+          cat sbom-${{ matrix.image }}.cyclonedx.json release-digest.txt > cosign-payload.txt
+          cosign sign-blob --yes --bundle cosign-bundle.json cosign-payload.txt
+          cosign verify-blob --bundle cosign-bundle.json \
+            --certificate-identity-regexp '^https://github.com/Routbe/rout/\.github/workflows/containers\.yml@.*$' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            cosign-payload.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.image == 'rout-app'
         with:

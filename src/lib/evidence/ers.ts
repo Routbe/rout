@@ -100,7 +100,7 @@ export function buildReducedHashTree(
     return { reducedHashTree: [[leafHashes[0]!.slice()]], root: leafHashes[0]!.slice() };
   }
   const partials: Uint8Array[][] = [];
-  let level = leafHashes.map((h) => h.slice());
+  let level: Uint8Array[] = leafHashes.map((h) => h.slice());
   let index = leafIndex;
   while (level.length > 1) {
     const groupStart = index - (index % 2);

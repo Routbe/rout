@@ -1,6 +1,9 @@
 # Phase 5 infrastructure validation: OpenTofu fmt/validate/test with
 # mock providers, tflint, checkov (fail-closed), unit/policy tests,
-# PKI issuance negatives, Caddy adapt and nftables syntax. No cloud
+# PKI issuance negatives, Caddy adapt and nftables syntax. This is the
+# mandatory pre-apply gate wherever infra is touched (Jona 2026-12-14):
+# tofu fmt + validate + provider schema + mock tests + tflint + checkov
+# must all pass before any apply is even considered. No cloud
 # contact, no credentials, no plan against a real account, no apply.
 name: Infra
 
@@ -65,6 +68,20 @@ jobs:
           cd infra/opentofu/environments/staging
           tofu init -backend=false -input=false
           tofu validate
+          # Provider schema gate: both providers must resolve their full
+          # schema offline; a partial/empty schema fails pre-apply.
+          tofu providers schema -json > "$RUNNER_TEMP/tofu-schema.json"
+          python3 - <<'PY'
+          import json, os, sys
+          doc = json.load(open(os.environ["RUNNER_TEMP"] + "/tofu-schema.json"))
+          schemas = doc.get("provider_schemas", {})
+          for needle in ("openstack", "aws"):
+              hits = [k for k in schemas if needle in k]
+              if not hits or not schemas[hits[0]].get("resource_schemas"):
+                  print(f"provider schema missing/empty: {needle}", file=sys.stderr)
+                  sys.exit(1)
+              print("schema OK", hits[0], len(schemas[hits[0]]["resource_schemas"]), "resources")
+          PY
           tofu test
 
       - name: tflint

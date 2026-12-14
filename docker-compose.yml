@@ -3,6 +3,7 @@ services:
   app:
     build: .
     image: rout-selfhost:local
+    platform: linux/amd64
     restart: unless-stopped
     # SIGTERM -> draining (readyz 503) -> exit within the grace window.
     stop_grace_period: 35s
@@ -56,6 +57,7 @@ services:
       context: .
       dockerfile: worker/Dockerfile
     image: rout-omni-worker:local
+    platform: linux/amd64
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -86,7 +88,8 @@ services:
 
 
   caddy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    platform: linux/amd64
     user: "1000:1000"
     restart: unless-stopped
     read_only: true
@@ -110,7 +113,8 @@ services:
   postgres:
     # Optional: existing Neon remains unchanged until an explicitly reviewed restore.
     profiles: [local-db]
-    image: postgres:18.1-alpine
+    image: postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+    platform: linux/amd64
     user: "70:70"
     restart: unless-stopped
     read_only: true
@@ -128,7 +132,8 @@ services:
     networks: [private]
 
   valkey:
-    image: valkey/valkey:8.1.4-alpine
+    image: valkey/valkey:8.1.4-alpine@sha256:e706d1213aaba6896c162bb6a3a9e1894e1a435f28f8f856d14fab2e10aa098b
+    platform: linux/amd64
     user: "999:999"
     restart: unless-stopped
     read_only: true

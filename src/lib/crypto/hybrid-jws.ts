@@ -373,7 +373,7 @@ export function hybridJwks(keys: readonly HybridTokenPublicKey[]): {
   keys: Record<string, string>[];
 } {
   return {
-    keys: keys.flatMap((k) => {
+    keys: keys.flatMap((k): Array<Record<string, string>> => {
       checkKid(k.kid);
       if (k.ed25519.length !== 32 || k.mldsa65.length !== ML_DSA65_PUBLIC_KEY_BYTES) {
         fail("bad-key", "hybrid key has wrong component lengths");
