@@ -66,52 +66,47 @@ expect_falsified() { # name lemma define
 SHARD="${1:-all}"
 want() { [ "$SHARD" = all ] || [ "$SHARD" = "$1" ]; }
 
-expect_lemma() { # lemma
-  local lemma="$1" log="$OUT/main-$1.log"
-  run "$log" --prove="$lemma" "$HERE/RoutComposition.spthy"
-  if grep -qE "^  $lemma \(all-traces\): verified" "$log" \
-     || grep -qE "^  $lemma \(exists-trace\): verified" "$log"; then
-    echo "PASS  main: $lemma verified." | tee -a "$SUMMARY"
-  else
-    echo "FAIL  main: $lemma not verified (see $log)" | tee -a "$SUMMARY"
-    grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
-    fail=1
-  fi
+expect_lemmas() { # shard lemma...
+  local shard="$1"; shift
+  local log="$OUT/$shard.log" args=() lemma
+  for lemma in "$@"; do args+=("--prove=$lemma"); done
+  run "$log" "${args[@]}" "$HERE/RoutComposition.spthy"
+  for lemma in "$@"; do
+    if grep -qE "^  $lemma \((all-traces|exists-trace)\): verified" "$log"; then
+      echo "PASS  main: $lemma verified." | tee -a "$SUMMARY"
+    else
+      echo "FAIL  main: $lemma not verified (see $log)" | tee -a "$SUMMARY"
+      grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
+      fail=1
+    fi
+  done
 }
 
 if want main-sources; then
   echo "== Main theory: sources lemmas" | tee -a "$SUMMARY"
-  for lemma in session_state_sources par_record_sources \
-      stepup_verified_sources code_record_sources consent_state_sources \
-      family_state_sources token_record_sources refresh_record_sources \
-      client_held_sources client_refresh_sources browser_proof_sources; do
-    expect_lemma "$lemma"
-  done
+  expect_lemmas main-sources session_state_sources par_record_sources \
+    stepup_verified_sources code_record_sources consent_state_sources \
+    family_state_sources token_record_sources refresh_record_sources \
+    client_held_sources client_refresh_sources browser_proof_sources
 fi
 if want main-auth; then
   echo "== Main theory: auth lemmas" | tee -a "$SUMMARY"
-  for lemma in executable_composition executable_opaque_and_refresh \
-      secrecy_password secrecy_device_key secrecy_prf_cred \
-      sudo_traces_to_passkey proof_session_binding \
-      proof_single_exchange sudo_accept_needs_device \
-      prf_purpose_separation opaque_session_method; do
-    expect_lemma "$lemma"
-  done
+  expect_lemmas main-auth executable_composition \
+    executable_opaque_and_refresh secrecy_password secrecy_device_key \
+    secrecy_prf_cred sudo_traces_to_passkey proof_session_binding \
+    proof_single_exchange sudo_accept_needs_device \
+    prf_purpose_separation opaque_session_method
 fi
 if want main-fapi; then
   echo "== Main theory: FAPI lemmas" | tee -a "$SUMMARY"
-  for lemma in stepup_scope_binding code_traces_to_stepup \
-      code_dpop_binding token_binding refresh_single_use \
-      dpop_proof_single_use jar_single_use; do
-    expect_lemma "$lemma"
-  done
+  expect_lemmas main-fapi stepup_scope_binding code_traces_to_stepup \
+    code_dpop_binding token_binding refresh_single_use \
+    dpop_proof_single_use jar_single_use
 fi
 if want main-revocation; then
   echo "== Main theory: revocation lemmas" | tee -a "$SUMMARY"
-  for lemma in no_sudo_after_session_revoke \
-      no_proof_after_credential_revoke no_rs_after_family_revoke; do
-    expect_lemma "$lemma"
-  done
+  expect_lemmas main-revocation no_sudo_after_session_revoke \
+    no_proof_after_credential_revoke no_rs_after_family_revoke
 fi
 
 echo "== Mutants (named lemma must be falsified)" | tee -a "$SUMMARY"
