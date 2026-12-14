@@ -1,0 +1,34 @@
+#!/usr/sbin/nft -f
+# ROUT admin host firewall: default-deny ingress, egress and forward.
+# The admin surface has no public listener. Inbound is the edge Caddy
+# pair (after the mTLS client-certificate gate) plus SSH jump; egress
+# is PgBouncer with the rout_admin mTLS identity plus proxy/relay.
+# The public app container has no path here in either direction.
+table inet rout {}
+flush table inet rout
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip saddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3000, 22 } accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    ip saddr { 10.10.2.11, 10.10.2.12 } oifname "br-*" tcp dport 3000 accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport 6432 accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3128, 3142, 53 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
+  }
+}

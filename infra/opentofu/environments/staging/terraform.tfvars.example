@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (gitignored). No secrets here, ever.
+# The Q7 values below are placeholders that intentionally fail
+# validation until ticket INK-WZY-83648-794 answers: this stack is
+# exit-ready, not apply-ready on assumption.
+environment = "staging"
+# dual_stack_mode            = "octavia" # or "own-edge", after Q7
+# q7_evidence_ref            = ""        # ticket answer reference
+# edge_ipv6_cidr             = ""        # tenant prefix from Q7
+# ipv6_ra_mode               = ""        # slaac | dhcpv6-stateful | dhcpv6-stateless
+# ipv6_address_mode          = ""        # must match RA mode
+# floating_ipv6_pool         = ""        # pool name from Q7
+# key_pair_name              = ""        # operator Ed25519 key pair
+# wireguard_admin_public_key = ""        # 44-char WireGuard PUBLIC key
+wal_egress_mode    = "allowlist-proxy"
+backup_bucket_name = "rout-pgbackrest-staging"
+object_lock_days   = 30

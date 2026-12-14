@@ -1,0 +1,3 @@
+# Kernel command line contract (values from the signed release set).
+# panic-on-corruption: a verified-boot failure must never serve.
+ro systemd.verity_root_data=/dev/disk/by-partlabel/root systemd.verity_root_hash=<root-hash-from-build> systemd.verity_root_options=panic-on-corruption
