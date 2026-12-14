@@ -365,3 +365,36 @@ begin
 end $function$;
 revoke all on function public.rout_zk_anchor_latest() from public;
 grant execute on function public.rout_zk_anchor_latest() to rout_app;
+
+-- Account-merge: een secondary met ZK-rijen blokkeert de merge (skip in
+-- account-merge-rules.ts). Sealed velden/blind indexes zijn aan de
+-- per-user DEK van de secondary gebonden; stil cascade-deleten of
+-- verplaatsen zonder gereviewde transfer/shred-strategie zou data
+-- vernietigen of onder de verkeerde sleutel zetten. Zelfde patroon als
+-- db/0289.
+do $own$ begin execute format('grant rout_merge_executor to %I with inherit true, set true', current_user); end $own$;
+grant create on schema public to rout_merge_executor;
+
+do $m$
+declare
+  v_def text;
+  v_new text;
+  v_table text;
+begin
+  select pg_get_functiondef('public.execute_account_merge(text,text,text,text)'::regprocedure) into v_def;
+  foreach v_table in array array['zk_user_keys', 'zk_sealed_fields', 'zk_blind_indexes'] loop
+    if position('merge_blocked:' || v_table || '''' in v_def) > 0 then
+      continue;
+    end if;
+    v_new := regexp_replace(v_def, E'([^\\n]*''merge_blocked:verified_identity_nullifiers''[^\\n]*\\n)',
+      E'\\1 perform public.rout_merge_assert((not exists (select 1 from public."' || v_table || E'" where "user_id" = v_secondary)), ''merge_blocked:' || v_table || E''');\n');
+    if v_new = v_def then
+      raise exception 'execute_account_merge: guard anchor merge_blocked:verified_identity_nullifiers not found';
+    end if;
+    v_def := v_new;
+  end loop;
+  execute v_def;
+end $m$;
+
+revoke create on schema public from rout_merge_executor;
+do $own$ begin execute format('revoke rout_merge_executor from %I', current_user); end $own$;

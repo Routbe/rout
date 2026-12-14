@@ -41,8 +41,9 @@ describe("db/0312 PUBLIC execute revoke", () => {
         from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
        where p.prosecdef and ns.nspname in ('public', 'vault_enclave')`)).rows[0]!;
     // 560 at 0312; +5 agent-lane phase 1 (0314), +7 phase 2 (0319), +7 phase 3 (0320),
-    // +4 PAT/kill-switch (0322), +1 JAR jti-claim (0327).
-    expect(r.total).toBe(584);
+    // +4 PAT/kill-switch (0322), +1 JAR jti-claim (0327), +11 ZK-database (0331,
+    // caller-checked, PUBLIC revoked at creation; see definer-inventory L/M).
+    expect(r.total).toBe(595);
     expect(r.n).toBe(0);
   });
 
