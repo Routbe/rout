@@ -22,6 +22,17 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role rout_app;
+    create role rout_merge_executor;
+    create function public.rout_merge_assert(p_ok boolean, p_code text) returns void
+      language plpgsql as $$ begin if not p_ok then raise exception '%', p_code; end if; end $$;
+    -- Minimal stand-in with the guard anchor 0331 patches (db/0289 pattern).
+    create function public.execute_account_merge(text, text, text, text) returns void
+      language plpgsql as $fn$
+      declare v_secondary uuid;
+      begin
+        perform public.rout_merge_assert((not exists (select 1 from public.users where id = v_secondary)), 'merge_blocked:verified_identity_nullifiers');
+        delete from public.users where id=v_secondary;
+      end $fn$;
     create table public.users (
       id uuid primary key,
       latest_audit_hash text check (latest_audit_hash is null or latest_audit_hash ~ '^[0-9a-f]{64}$')
