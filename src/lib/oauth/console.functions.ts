@@ -740,7 +740,15 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       };
     }
     const { authorizationRequestId } = await import("./step-up-binding");
-    const requestId = await authorizationRequestId(data);
+    // Bind the consumed step-up proof to what this decision actually grants:
+    // the validated requested scopes and resource, plus the response mode
+    // and step-up hints. A proof verified for narrower scopes or another
+    // resource derives a different request id and cannot be consumed here.
+    const requestId = await authorizationRequestId({
+      ...data,
+      scope: checked.scopes,
+      resource: checked.resource,
+    });
     if (stepUp && !(await consumeVerifiedStepUp(context.userId, client.clientId, requestId))) {
       return { error: "Bevestig eerst de verificatiecode." };
     }
@@ -867,6 +875,16 @@ const stepUpBindingSchema = z.object({
   state: z.string().max(300).nullable().optional(),
   nonce: z.string().max(300).nullable().optional(),
   codeChallenge: z.string().max(200),
+  // Everything that decides what the code may do or claim rides in the
+  // binding (step-up-binding.ts); missing fields fail closed at decision
+  // time because the derived request id will not match a wider grant.
+  codeChallengeMethod: z.string().max(10).nullable().optional(),
+  scope: z.string().max(200).nullable().optional(),
+  resource: z.string().max(300).nullable().optional(),
+  responseMode: z.string().max(20).nullable().optional(),
+  prompt: z.string().max(60).nullable().optional(),
+  maxAge: z.string().max(12).nullable().optional(),
+  acrValues: z.string().max(200).nullable().optional(),
 });
 
 /** Server-derived id of the authorization request a step-up proof is bound to. */

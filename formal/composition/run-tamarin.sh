@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Model-checks the cross-protocol composition theory
+# (formal/composition/RoutComposition.spthy) with Tamarin.
+#   1. The default build (current code + the specified G6 dpop_jkt
+#      and S1 device-bound-session interfaces) must verify every
+#      lemma against the Dolev-Yao attacker with explicit
+#      partial-compromise rules.
+#   2. Every mutant build (one protection switched off via -D,
+#      modelled as an added bypass rule) must FALSIFY the lemma
+#      named for it.  MUTANT_STEPUP_UNBOUND_SCOPE is the pre-fix
+#      authorize step-up binding (no scope/resource in the request
+#      id) fixed in src/lib/oauth/step-up-binding.ts;
+#      MUTANT_NO_G6 and MUTANT_PROOF_UNBOUND are main today and
+#      become regression witnesses once the parallel G6/S1 PRs land.
+# Usage: TAMARIN=/path/tamarin-prover MAUDE_LIB=/path/to/maude-files \
+#        PATH=/path/to/maude-bin:$PATH ./run-tamarin.sh
+set -euo pipefail
+export LANG="${LANG:-C.UTF-8}"
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TAMARIN="${TAMARIN:-tamarin-prover}"
+OUT="${TAMARIN_OUT:-${RUNNER_TEMP:-/tmp}/tamarin-composition}"
+rm -rf "$OUT" && mkdir -p "$OUT"
+SUMMARY="$OUT/summary.txt"
+: > "$SUMMARY"
+fail=0
+
+run() { # logfile args...
+  local log="$1"; shift
+  timeout "${TAMARIN_TIMEOUT:-1800}" "$TAMARIN" "$@" > "$log" 2>&1 || true
+}
+
+expect_all_verified() { # name theory
+  local name="$1" theory="$2" log="$OUT/$1.log"
+  run "$log" --prove "$HERE/$theory"
+  local verified falsified
+  verified="$(grep -cE ': verified \(' "$log" || true)"
+  falsified="$(grep -cE ': falsified' "$log" || true)"
+  if [ "$falsified" = 0 ] && [ "$verified" -gt 0 ] \
+     && grep -q "summary of summaries" "$log"; then
+    echo "PASS  $name: $verified lemmas verified, 0 falsified." | tee -a "$SUMMARY"
+    grep -E ': verified \(' "$log" | sed 's/^ */      /' >> "$SUMMARY"
+  else
+    echo "FAIL  $name: $verified verified, $falsified falsified (see $log)" | tee -a "$SUMMARY"
+    grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
+    fail=1
+  fi
+}
+
+expect_falsified() { # name lemma define
+  local name="$1" lemma="$2" define="$3"
+  local log="$OUT/$name.log"
+  run "$log" -D="$define" --prove="$lemma" "$HERE/RoutComposition.spthy"
+  if grep -qE "^  $lemma \(all-traces\): falsified" "$log"; then
+    echo "PASS  $name: $lemma falsified as required." | tee -a "$SUMMARY"
+  else
+    echo "FAIL  $name: expected $lemma falsified (see $log)" | tee -a "$SUMMARY"
+    grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
+    fail=1
+  fi
+}
+
+echo "== Main theory (every lemma must verify)" | tee -a "$SUMMARY"
+expect_all_verified RoutComposition RoutComposition.spthy
+
+echo "== Mutants (named lemma must be falsified)" | tee -a "$SUMMARY"
+# Pre-fix authorize step-up binding: scope/resource not in the
+# request id, verified proof reused for a wider grant.
+expect_falsified mutant-stepup-unbound-scope stepup_scope_binding MUTANT_STEPUP_UNBOUND_SCOPE
+# Current main (pre-G6): code redeemable by any DPoP key.
+expect_falsified mutant-no-g6 code_dpop_binding MUTANT_NO_G6
+# Current main (pre-S1 proof binding): copied proof mints sudo in
+# another session, e.g. one opened with a compromised password.
+expect_falsified mutant-proof-unbound proof_session_binding MUTANT_PROOF_UNBOUND
+# Pre-S1 bearer cookie: stolen session+sudo token, no device.
+expect_falsified mutant-no-device-binding sudo_accept_needs_device MUTANT_NO_DEVICE_BINDING
+# Stateless accepts: revocation does not reach sudo / resource server.
+expect_falsified mutant-no-revocation-sudo no_sudo_after_session_revoke MUTANT_NO_REVOCATION
+expect_falsified mutant-no-revocation-rs no_rs_after_family_revoke MUTANT_NO_REVOCATION
+# First-factor downgrade: OPAQUE session mints sudo, no passkey.
+expect_falsified mutant-opaque-sudo sudo_traces_to_passkey MUTANT_OPAQUE_SUDO
+# Purpose confusion: PRF output accepted as a step-up proof.
+expect_falsified mutant-prf-as-proof sudo_traces_to_passkey MUTANT_PRF_AS_PROOF
+
+if [ "$fail" != 0 ]; then
+  echo "TAMARIN COMPOSITION: FAIL" | tee -a "$SUMMARY"
+  exit 1
+fi
+echo "TAMARIN COMPOSITION: PASS" | tee -a "$SUMMARY"
