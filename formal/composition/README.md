@@ -37,10 +37,15 @@ state, so the attacker can carry values across every seam:
   sudo and the resource server.
 
 Cryptographic internals already proved in the companion theories
-(OPAQUE KE transcript and fake-record behaviour, PAR/JAR carrier
-integrity and replay claims, PRF derivation, refresh rotation loop)
-are abstracted to their interface facts; nothing here re-proves them,
-and no lemma here should be read as strengthening them.
+(OPAQUE KE transcript and fake-record behaviour, WebAuthn assertion
+origin/UV/challenge checks, PAR/JAR carrier integrity and replay
+claims, DPoP signature verification, PRF derivation) are abstracted
+to their interface facts — a DPoP proof, for example, is a fact only
+the holder of the bound key can create, bound to its context and
+consumed once with a `(jkt, jti)` claim. Nothing here re-proves those
+internals, and no lemma here should be read as strengthening them;
+what is proved is that the grants, bindings and revocation state
+compose across the seams.
 
 `run-tamarin.sh` requires every lemma to verify in the default build
 and every mutant (one protection removed, modelled as an added bypass

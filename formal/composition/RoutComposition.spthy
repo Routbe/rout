@@ -164,33 +164,23 @@ rule OpaqueLoginAttacker:
    device; the sudo/action rules below check that binding.
    MUTANT_PROOF_UNBOUND mints the current-code proof (no session or
    device in the payload) instead. */
-rule ServerChallenge:
-  [ Fr(~ch) ]
-  --[ ChallengeIssued(~ch) ]->
-  [ ChallengeRecord(~ch), Out(~ch) ]
-
-rule AuthenticatorUv:
-  [ In(<origin, ch>), !Authenticator(skP, user) ]
-  --[ AssertUv(user, origin, ch) ]->
-  [ Out(<'assertion', origin, ch, pk(skP), 'uv',
-         sign(<'assert', origin, ch, pk(skP), 'uv'>, skP)>) ]
-
-rule ServerVerifyAssertion:
-  [ In(<'assertion', origin, ch, pkP, uv, sig>)
-  , ChallengeRecord(ch)
-  , CredentialState(user, pkP)
-  , !PasskeyReg(user, pkP)
+/* Interface abstraction of RoutPasskeySudo.spthy: a UV assertion
+   for the ROUT origin over a single-use challenge, verified against
+   an active credential, grants the proof and session below (origin,
+   UV, challenge single-use and signature checks are proved there).
+   A compromised passkey lets the attacker drive the same grant;
+   that is what CompromisePasskey means at this seam. */
+rule PasskeyProofGrant:
+  [ !Authenticator(skP, user)
+  , CredentialState(user, pk(skP))
   , !DeviceKey(user, skDev)
   , !ServerKeys(kStep, kSudo)
   , Fr(~session), Fr(~jti) ]
-  --[ Eq(origin, 'https://rout.be')
-    , Eq(uv, 'uv')
-    , Eq(verify(sig, <'assert', origin, ch, pkP, uv>, pkP), true)
-    , ChallengeConsumed(ch)
+  --[ AssertUv(user, 'https://rout.be')
     , ProofGranted(user, 'passkey', '*', ~jti, ~session)
     , SessionIssued(user, ~session, 'passkey')
     , SessionBound(user, ~session, pk(skDev), 'passkey') ]->
-  [ CredentialState(user, pkP)
+  [ CredentialState(user, pk(skP))
   , SessionState(user, ~session, pk(skDev), 'passkey')
   , !BrowserSession(user, ~session)
   , !BrowserProof(user, 'passkey', '*', ~jti, ~session,
@@ -397,37 +387,22 @@ rule MutantSudoAcceptNoDevice:
    backchannel (channel abstraction as in RoutFapi2.spthy).  The
    object carries scope, resource and -- G6 -- dpop_jkt, the
    thumbprint of the key that must redeem the code. */
+/* Interface abstraction of RoutFapi2.spthy: the signed JAR object
+   pushed over the authenticated PAR backchannel, verified against
+   the registered client key with its jti claimed once, becomes a
+   one-time PAR record carrying scope, resource and -- G6 -- the
+   dpop_jkt that must redeem the code (carrier integrity, replay
+   claims and downgrade-freedom are proved there). */
 rule ClientStartParJar:
-  [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiJar)
+  [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiJar), Fr(~uri)
   , !ClientSignKey(skC), !DpopKey(skD) ]
   --[ JarCreated(~jtiJar, h(~verifier), ~nonce, ~state,
                  'openid profile', 'none', h(pk(skD)))
-    , ParPushMade('rout-client', ~state, ~nonce, h(~verifier), h(pk(skD)), ~jtiJar) ]->
+    , JarClaim(~jtiJar)
+    , ParPushed('openid profile', 'none', h(~verifier), ~nonce, ~state, h(pk(skD)))
+    , ParRecordCreated(~uri, 'rout-client', 'openid profile', 'none', ~state, ~nonce, h(~verifier), h(pk(skD))) ]->
   [ !ClientSession(~state, ~nonce, ~verifier)
-  , ParPush('rout-client',
-            <'jar', 'rout-client', 'https://client.example/cb',
-             'openid profile', 'none', ~state, ~nonce,
-             h(~verifier), h(pk(skD)), ~jtiJar>,
-            sign(<'jar', 'rout-client', 'https://client.example/cb',
-                  'openid profile', 'none', ~state, ~nonce,
-                  h(~verifier), h(pk(skD)), ~jtiJar>, skC))
-  ]
-
-rule AsParPush:
-  [ ParPush(client,
-            <'jar', client, 'https://client.example/cb',
-             scope, resource, state, nonce, challenge, jkt, jtiJar>,
-            sig)
-  , !ClientReg(client, pkC)
-  , Fr(~uri) ]
-  --[ Eq(verify(sig,
-                <'jar', client, 'https://client.example/cb',
-                 scope, resource, state, nonce, challenge, jkt, jtiJar>,
-                pkC), true)
-    , JarClaim(jtiJar)
-    , ParPushed(scope, resource, challenge, nonce, state, jkt)
-    , ParRecordCreated(~uri, client, scope, resource, state, nonce, challenge, jkt) ]->
-  [ ParRecord(~uri, client, scope, resource, state, nonce, challenge, jkt)
+  , ParRecord(~uri, ~state, ~nonce, h(~verifier), h(pk(skD)))
   , StepUpSlot(~uri)
   , ParResponse(~uri)
   ]
@@ -441,42 +416,46 @@ rule ClientParRedirect:
    verifies an OTP or passkey assertion for THIS authorization
    request.  The verified fact carries the full binding the fixed
    code hashes into the request id: client, redirect, state, nonce,
-   challenge, scope, resource.  Creating it needs an authenticated
+   challenge, 'openid profile', 'none'.  Creating it needs an authenticated
    (session + device) browser request. */
+/* One member and one client in this theory (as in the companion
+   theories); the step-up/decision rules name them literally, which
+   also keeps Tamarin precomputation from combining every session
+   state with every PAR record. */
 rule BrowserAuthorizeStepUp:
-  [ Request('browser', user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod)
-  , In(<'authorize-par', client, uri>)
+  [ Request('browser', 'victim', session, deviceProof)
+  , SessionState('victim', session, devicePk, sessionMethod)
+  , In(<'authorize-par', 'rout-client', uri>)
   , StepUpSlot(uri)
-  , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt) ]
+  , ParRecord(uri, state, nonce, challenge, jkt) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
-    , StepUpVerifiedFor(user, client, scope, resource, state, nonce, challenge) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
-  , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
-  , StepUpVerified(user, client, scope, resource, state, nonce, challenge)
+    , StepUpVerifiedFor('victim', 'rout-client', 'openid profile', 'none', state, nonce, challenge) ]->
+  [ SessionState('victim', session, devicePk, sessionMethod)
+  , ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified('openid profile', 'none', state, nonce, challenge)
   ]
 
 /* Consent decision: authenticated session+device, PAR record
    consumed once, verified step-up consumed once with the SAME
    scope+resource it was verified for.  The code record seals
-   client, PKCE challenge, nonce, user, scope, resource and the G6
+   client, PKCE challenge, nonce, user, 'openid profile', 'none' and the G6
    dpop_jkt. */
 rule AsAuthorizeDecide:
-  [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod)
-  , In(<'authorize-par', client, uri>)
-  , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
-  , StepUpVerified(user, client, scope, resource, state, nonce, challenge)
+  [ Request(chan, 'victim', session, deviceProof)
+  , SessionState('victim', session, devicePk, sessionMethod)
+  , In(<'authorize-par', 'rout-client', uri>)
+  , ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified('openid profile', 'none', state, nonce, challenge)
   , Fr(~code) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
-    , StepUpConsumed(user, client, scope, resource)
-    , CodeIssued(~code, client, scope, resource, nonce, user, jkt)
-    , ConsentGranted(user, client, scope)
-    , ConsentStateCreated(user, client)
-    , CodeRecordCreated(~code, client, challenge, nonce, user, scope, resource, jkt) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
-  , ConsentState(user, client)
-  , CodeRecord(~code, client, challenge, nonce, user, scope, resource, jkt)
+    , StepUpConsumed('victim', 'rout-client', 'openid profile', 'none')
+    , CodeIssued(~code, 'rout-client', 'openid profile', 'none', nonce, 'victim', jkt)
+    , ConsentGranted('victim', 'rout-client', scope)
+    , ConsentStateCreated('victim', 'rout-client')
+    , CodeRecordCreated(~code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) ]->
+  [ SessionState('victim', session, devicePk, sessionMethod)
+  , ConsentState()
+  , CodeRecord(~code, challenge, nonce, jkt)
   , Out(<~code, state, 'https://rout.be'>)
   ]
 
@@ -485,130 +464,148 @@ rule AsAuthorizeDecide:
    decision granting another.  stepup_scope_binding must fail. */
 #ifdef MUTANT_STEPUP_UNBOUND_SCOPE
 rule MutantAuthorizeDecideUnbound:
-  [ Request(chan, user, session, deviceProof)
-  , SessionState(user, session, devicePk, sessionMethod)
-  , In(<'authorize-par', client, uri>)
-  , ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt)
-  , StepUpVerified(user, client, scope2, resource2, state, nonce, challenge)
+  [ Request(chan, 'victim', session, deviceProof)
+  , SessionState('victim', session, devicePk, sessionMethod)
+  , In(<'authorize-par', 'rout-client', uri>)
+  , ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified(scope2, resource2, state, nonce, challenge)
   , Fr(~code) ]
   --[ Eq(verify(deviceProof, <'device', session>, devicePk), true)
-    , StepUpConsumed(user, client, scope, resource)
-    , CodeIssued(~code, client, scope, resource, nonce, user, jkt)
-    , ConsentGranted(user, client, scope)
-    , ConsentStateCreated(user, client)
-    , CodeRecordCreated(~code, client, challenge, nonce, user, scope, resource, jkt) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
-  , ConsentState(user, client)
-  , CodeRecord(~code, client, challenge, nonce, user, scope, resource, jkt)
+    , StepUpConsumed('victim', 'rout-client', 'openid profile', 'none')
+    , CodeIssued(~code, 'rout-client', 'openid profile', 'none', nonce, 'victim', jkt)
+    , ConsentGranted('victim', 'rout-client', scope)
+    , ConsentStateCreated('victim', 'rout-client')
+    , CodeRecordCreated(~code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) ]->
+  [ SessionState('victim', session, devicePk, sessionMethod)
+  , ConsentState()
+  , CodeRecord(~code, challenge, nonce, jkt)
   , Out(<~code, state, 'https://rout.be'>)
   ]
 #endif
 
 /* Consent revocation (connected-apps revoke): consent, refresh
-   family and access tokens die together.  Modelled at the family
-   state the resource server checks; the access-token rows are
-   revoked in the same transaction in code. */
-rule RevokeConsent:
-  [ ConsentState(user, client)
-  , FamilyState(family, user, client) ]
-  --[ ConsentRevoked(user, client), FamilyRevoked(family) ]->
+   family and access tokens die together.  Modelled as two rules
+   because linking consent state and family state in one rule makes
+   Tamarin precomputation explode: before a grant, revocation
+   consumes the consent state; after a grant, it consumes the
+   family state the resource server checks (in code both, plus the
+   access-token rows, die in one transaction). */
+rule RevokeConsentBeforeGrant:
+  [ ConsentState() ]
+  --[ ConsentRevoked('victim', 'rout-client') ]->
+  [ ]
+
+rule RevokeConsentAfterGrant:
+  [ FamilyState(family) ]
+  --[ ConsentRevoked('victim', 'rout-client'), FamilyRevoked(family) ]->
   [ ]
 
 /* ------------------------------------------------------- token grant */
 /* Redemption over the backchannel: PKCE verifier, client
    authentication abstracted into the channel, DPoP proof from the
    key the code was pre-bound to (G6).  MUTANT_NO_G6 is current
-   main: binding is established by whichever key redeems. */
+   main: binding is established by whichever key redeems.
+
+   DPoP signature verification itself is proved in
+   formal/fapi2/RoutFapi2.spthy; here a proof is an interface fact
+   DpopProof(jkt, jti, context) that only the holder of the key
+   with that thumbprint can create, bound to its context (code /
+   access token / refresh token, as htm/htu/ath bind it in code),
+   consumed once by the server with a (jkt, jti) claim.  The
+   attacker can replay a created proof once, in its context, and
+   can present any jkt value -- what it cannot do is create a proof
+   for a key it does not hold.  (Modelling the three DPoP
+   signatures as terms on top of the auth signatures makes Tamarin
+   precomputation explode; the interface fact is the composition
+   seam, and token_binding below pins it.) */
 rule ClientRedeem:
   [ In(<code, state, 'https://rout.be'>)
   , !ClientSession(state, nonce, verifier)
   , Fr(~jtiD), !DpopKey(skD) ]
-  --[ DpopProofCreated(h(pk(skD)), ~jtiD, 'token')
+  --[ DpopProofCreated(h(pk(skD)), ~jtiD, code)
     , TokenRequestMade('rout-client', code, verifier, nonce) ]->
   [ ClientPending(nonce)
-  , TokenRequest('rout-client', code, verifier,
-                 <pk(skD), ~jtiD,
-                  sign(<'dpop', 'POST',
-                        'https://rout.be/api/public/oauth/token', ~jtiD>,
-                       skD)>)
+  , DpopProof(h(pk(skD)), ~jtiD, code)
+  , TokenRequest(code, verifier, h(pk(skD)), ~jtiD)
   ]
 
+rule AttackerTokenRequest:
+  [ In(<code, verifier, jkt, jtiD>) ]
+  -->
+  [ TokenRequest(code, verifier, jkt, jtiD) ]
+
 rule AsTokenGrant:
-  [ TokenRequest(client, code, verifier, <pkD, jtiD, sigD>)
-  , CodeRecord(code, client, h(verifier), nonce, user, scope, resource, h(pkD))
+  [ TokenRequest(code, verifier, jkt, jtiD)
+  , DpopProof(jkt, jtiD, code)
+  , CodeRecord(code, h(verifier), nonce, jkt)
   , Fr(~at), Fr(~refresh), Fr(~family) ]
-  --[ Eq(verify(sigD, <'dpop', 'POST',
-                       'https://rout.be/api/public/oauth/token', jtiD>,
-                pkD), true)
-    , DpopClaim(h(pkD), jtiD)
-    , TokenIssued(~at, h(pkD), code, user, scope, resource, ~family)
-    , RefreshIssued(~refresh, ~family, h(pkD), user)
-    , TokenResponseMade(~at, nonce, user, ~refresh) ]->
-  [ FamilyState(~family, user, client)
-  , !TokenRecord(~at, h(pkD), user, scope, resource, ~family)
-  , RefreshRecord(~refresh, ~family, client, h(pkD), user)
-  , TokenResponse(~at, nonce, user, ~refresh)
+  --[ DpopClaim(jkt, jtiD)
+    , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
+    , RefreshIssued(~refresh, ~family, jkt, 'victim')
+    , TokenResponseMade(~at, nonce, 'victim', ~refresh) ]->
+  [ FamilyState(~family)
+  , !TokenRecord(~at, jkt, ~family)
+  , RefreshRecord(~refresh, ~family, jkt)
+  , TokenResponse(~at, nonce, 'victim', ~refresh)
   ]
 
 #ifdef MUTANT_NO_G6
 rule MutantTokenGrantNoG6:
-  [ TokenRequest(client, code, verifier, <pkD, jtiD, sigD>)
-  , CodeRecord(code, client, h(verifier), nonce, user, scope, resource, boundJkt)
+  [ TokenRequest(code, verifier, jkt, jtiD)
+  , DpopProof(jkt, jtiD, code)
+  , CodeRecord(code, h(verifier), nonce, boundJkt)
   , Fr(~at), Fr(~refresh), Fr(~family) ]
-  --[ Eq(verify(sigD, <'dpop', 'POST',
-                       'https://rout.be/api/public/oauth/token', jtiD>,
-                pkD), true)
-    , DpopClaim(h(pkD), jtiD)
-    , TokenIssued(~at, h(pkD), code, user, scope, resource, ~family)
-    , RefreshIssued(~refresh, ~family, h(pkD), user)
-    , TokenResponseMade(~at, nonce, user, ~refresh) ]->
-  [ FamilyState(~family, user, client)
-  , !TokenRecord(~at, h(pkD), user, scope, resource, ~family)
-  , RefreshRecord(~refresh, ~family, client, h(pkD), user)
-  , TokenResponse(~at, nonce, user, ~refresh)
+  --[ DpopClaim(jkt, jtiD)
+    , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
+    , RefreshIssued(~refresh, ~family, jkt, 'victim')
+    , TokenResponseMade(~at, nonce, 'victim', ~refresh) ]->
+  [ FamilyState(~family)
+  , !TokenRecord(~at, jkt, ~family)
+  , RefreshRecord(~refresh, ~family, jkt)
+  , TokenResponse(~at, nonce, 'victim', ~refresh)
   ]
 #endif
 
 rule ClientAcceptTokens:
-  [ TokenResponse(at, nonce, user, refresh), ClientPending(nonce) ]
-  --[ ClientAccepts(at, nonce, user), ClientHeld(at, refresh) ]->
+  [ TokenResponse(at, nonce, 'victim', refresh), ClientPending(nonce) ]
+  --[ ClientAccepts(at, nonce, 'victim'), ClientHeld(at, refresh) ]->
   [ ClientTokens(at), ClientRefresh(refresh) ]
 
 /* ---------------------------------------------------- resource server */
 rule ClientCallResource:
   [ ClientTokens(at), Fr(~jtiD), !DpopKey(skD) ]
-  --[ DpopProofCreated(h(pk(skD)), ~jtiD, h(at)) ]->
-  [ Out(<at, <pk(skD), ~jtiD,
-              sign(<'dpop', 'GET',
-                    'https://rout.be/api/public/oauth/userinfo',
-                    ~jtiD, h(at)>, skD)>>)
+  --[ DpopProofCreated(h(pk(skD)), ~jtiD, at) ]->
+  [ DpopProof(h(pk(skD)), ~jtiD, at)
+  , RsRequest(at, h(pk(skD)), ~jtiD)
   ]
 
-/* Accept requires the bound DPoP key, a fresh (jkt,jti) claim, and
-   the token family still active (revocation reaches the resource
-   server through the access-token row check in code). */
+rule AttackerRsRequest:
+  [ In(<at, jkt, jtiD>) ]
+  -->
+  [ RsRequest(at, jkt, jtiD) ]
+
+/* Accept requires a proof from the bound DPoP key for this token, a
+   fresh (jkt,jti) claim, and the token family still active
+   (revocation reaches the resource server through the access-token
+   row check in code). */
 rule ResourceAccept:
-  [ In(<at, <pkD, jtiD, sigD>>)
-  , !TokenRecord(at, h(pkD), user, scope, resource, family)
-  , FamilyState(family, user, client) ]
-  --[ Eq(verify(sigD, <'dpop', 'GET',
-                       'https://rout.be/api/public/oauth/userinfo',
-                       jtiD, h(at)>, pkD), true)
-    , DpopClaim(h(pkD), jtiD)
-    , RsAccept(at, h(pkD), family) ]->
-  [ FamilyState(family, user, client)
-  , Out(<'userinfo', user>) ]
+  [ RsRequest(at, jkt, jtiD)
+  , DpopProof(jkt, jtiD, at)
+  , !TokenRecord(at, jkt, family)
+  , FamilyState(family) ]
+  --[ DpopClaim(jkt, jtiD)
+    , RsAccept(at, jkt, family) ]->
+  [ FamilyState(family)
+  , Out(<'userinfo', 'victim'>) ]
 
 #ifdef MUTANT_NO_REVOCATION
 rule MutantResourceAcceptStateless:
-  [ In(<at, <pkD, jtiD, sigD>>)
-  , !TokenRecord(at, h(pkD), user, scope, resource, family) ]
-  --[ Eq(verify(sigD, <'dpop', 'GET',
-                       'https://rout.be/api/public/oauth/userinfo',
-                       jtiD, h(at)>, pkD), true)
-    , DpopClaim(h(pkD), jtiD)
-    , RsAccept(at, h(pkD), family) ]->
-  [ Out(<'userinfo', user>) ]
+  [ RsRequest(at, jkt, jtiD)
+  , DpopProof(jkt, jtiD, at)
+  , !TokenRecord(at, jkt, family) ]
+  --[ DpopClaim(jkt, jtiD)
+    , RsAccept(at, jkt, family) ]->
+  [ Out(<'userinfo', 'victim'>) ]
 #endif
 
 /* ------------------------------------------------------------ refresh */
@@ -619,33 +616,33 @@ rule MutantResourceAcceptStateless:
    here and no lemma claims it). */
 rule ClientRefreshRequest:
   [ ClientRefresh(refresh), Fr(~jtiD), !DpopKey(skD) ]
-  --[ DpopProofCreated(h(pk(skD)), ~jtiD, 'refresh')
+  --[ DpopProofCreated(h(pk(skD)), ~jtiD, refresh)
     , RefreshRequestMade('rout-client', refresh) ]->
   [ ClientRefreshPending()
-  , RefreshRequest('rout-client', refresh,
-                   <pk(skD), ~jtiD,
-                    sign(<'dpop', 'POST',
-                          'https://rout.be/api/public/oauth/token', ~jtiD>,
-                         skD)>)
+  , DpopProof(h(pk(skD)), ~jtiD, refresh)
+  , RefreshRequest(refresh, h(pk(skD)), ~jtiD)
   ]
 
+rule AttackerRefreshRequest:
+  [ In(<refresh, jkt, jtiD>) ]
+  -->
+  [ RefreshRequest(refresh, jkt, jtiD) ]
+
 rule AsRefreshGrant:
-  [ RefreshRequest(client, refresh, <pkD, jtiD, sigD>)
-  , RefreshRecord(refresh, family, client, h(pkD), user)
-  , FamilyState(family, user, client)
+  [ RefreshRequest(refresh, jkt, jtiD)
+  , DpopProof(jkt, jtiD, refresh)
+  , RefreshRecord(refresh, family, jkt)
+  , FamilyState(family)
   , Fr(~at), Fr(~refresh2) ]
-  --[ Eq(verify(sigD, <'dpop', 'POST',
-                       'https://rout.be/api/public/oauth/token', jtiD>,
-                pkD), true)
-    , DpopClaim(h(pkD), jtiD)
-    , RefreshUsed(refresh, family, h(pkD), user)
-    , TokenIssued(~at, h(pkD), 'refresh', user, 'openid profile', 'none', family)
-    , RefreshIssued(~refresh2, family, h(pkD), user)
+  --[ DpopClaim(jkt, jtiD)
+    , RefreshUsed(refresh, family, jkt, 'victim')
+    , TokenIssued(~at, jkt, 'refresh', 'victim', 'openid profile', 'none', family)
+    , RefreshIssued(~refresh2, family, jkt, 'victim')
     , RefreshResponseMade(~at, ~refresh2) ]->
-  [ FamilyState(family, user, client)
+  [ FamilyState(family)
   , !UsedRefresh(refresh, family)
-  , !TokenRecord(~at, h(pkD), user, 'openid profile', 'none', family)
-  , RefreshRecord(~refresh2, family, client, h(pkD), user)
+  , !TokenRecord(~at, jkt, family)
+  , RefreshRecord(~refresh2, family, jkt)
   , RefreshResponse(~at, ~refresh2)
   ]
 
@@ -657,7 +654,7 @@ rule ClientAcceptRefresh:
 rule RefreshReuseRevokesFamily:
   [ In(refresh)
   , !UsedRefresh(refresh, family)
-  , FamilyState(family, user, client) ]
+  , FamilyState(family) ]
   --[ RefreshReuseDetected(refresh, family), FamilyRevoked(family) ]->
   [ ]
 
@@ -716,43 +713,39 @@ lemma credential_state_sources [sources]:
   "All user pkP #i. CredentialState(user, pkP) @ i ==>
      Ex #j. CredentialRegistered(user, pkP) @ j & #j < #i"
 
-lemma challenge_sources [sources]:
-  "All ch #i. ChallengeRecord(ch) @ i ==>
-     Ex #j. ChallengeIssued(ch) @ j & #j < #i"
-
 lemma par_record_sources [sources]:
-  "All uri client scope resource state nonce challenge jkt #i.
-     ParRecord(uri, client, scope, resource, state, nonce, challenge, jkt) @ i ==>
-     Ex #j. ParRecordCreated(uri, client, scope, resource, state, nonce, challenge, jkt) @ j & #j < #i"
+  "All uri state nonce challenge jkt #i.
+     ParRecord(uri, state, nonce, challenge, jkt) @ i ==>
+     Ex #j. ParRecordCreated(uri, 'rout-client', 'openid profile', 'none', state, nonce, challenge, jkt) @ j & #j < #i"
 
 lemma stepup_verified_sources [sources]:
-  "All user client scope resource state nonce challenge #i.
-     StepUpVerified(user, client, scope, resource, state, nonce, challenge) @ i ==>
-     Ex #j. StepUpVerifiedFor(user, client, scope, resource, state, nonce, challenge) @ j & #j < #i"
+  "All scope resource state nonce challenge #i.
+     StepUpVerified(scope, resource, state, nonce, challenge) @ i ==>
+     Ex #j. StepUpVerifiedFor('victim', 'rout-client', scope, resource, state, nonce, challenge) @ j & #j < #i"
 
 lemma code_record_sources [sources]:
-  "All code client challenge nonce user scope resource jkt #i.
-     CodeRecord(code, client, challenge, nonce, user, scope, resource, jkt) @ i ==>
-     Ex #j. CodeRecordCreated(code, client, challenge, nonce, user, scope, resource, jkt) @ j & #j < #i"
+  "All code challenge nonce jkt #i.
+     CodeRecord(code, challenge, nonce, jkt) @ i ==>
+     Ex #j. CodeRecordCreated(code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) @ j & #j < #i"
 
 lemma consent_state_sources [sources]:
-  "All user client #i. ConsentState(user, client) @ i ==>
-     Ex #j. ConsentStateCreated(user, client) @ j & #j < #i"
+  "All #i. ConsentState() @ i ==>
+     Ex #j. ConsentStateCreated('victim', 'rout-client') @ j & #j < #i"
 
 lemma family_state_sources [sources]:
-  "All family user client #i. FamilyState(family, user, client) @ i ==>
-     Ex at jkt code scope resource #j.
-       TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
+  "All family #i. FamilyState(family) @ i ==>
+     Ex at jkt code #j.
+       TokenIssued(at, jkt, code, 'victim', 'openid profile', 'none', family) @ j & #j < #i"
 
 lemma token_record_sources [sources]:
-  "All at jkt user scope resource family #i.
-     TokenRecord(at, jkt, user, scope, resource, family) @ i ==>
-     Ex code #j. TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
+  "All at jkt family #i.
+     TokenRecord(at, jkt, family) @ i ==>
+     Ex code #j. TokenIssued(at, jkt, code, 'victim', 'openid profile', 'none', family) @ j & #j < #i"
 
 lemma refresh_record_sources [sources]:
-  "All refresh family client jkt user #i.
-     RefreshRecord(refresh, family, client, jkt, user) @ i ==>
-     Ex #j. RefreshIssued(refresh, family, jkt, user) @ j & #j < #i"
+  "All refresh family jkt #i.
+     RefreshRecord(refresh, family, jkt) @ i ==>
+     Ex #j. RefreshIssued(refresh, family, jkt, 'victim') @ j & #j < #i"
 
 lemma client_session_sources [sources]:
   "All state nonce verifier #i. ClientSession(state, nonce, verifier) @ i ==>
@@ -783,8 +776,8 @@ lemma browser_sudo_sources [sources]:
 
 lemma par_response_sources [sources]:
   "All uri #i. ParResponse(uri) @ i ==>
-     Ex client scope resource state nonce challenge jkt #j.
-       ParRecordCreated(uri, client, scope, resource, state, nonce, challenge, jkt) @ j & #j < #i"
+     Ex state nonce challenge jkt #j.
+       ParRecordCreated(uri, 'rout-client', 'openid profile', 'none', state, nonce, challenge, jkt) @ j & #j < #i"
 
 /* ================================================================ lemmas */
 
