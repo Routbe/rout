@@ -43,3 +43,12 @@ Exporteer per run de suite-JSON (secrets eruit), leg datum + commit +
 plan/variant vast in een gedateerd bestand naast dit runbook, en maak
 van elke failure een issue met module-naam. Een zelf-run is geen
 certificering; dat verleent alleen de OpenID Foundation.
+
+## Matrix (machine-checkbaar, in CI)
+
+`fapi2-matrix.json` in deze map is de levende matrix: per eisgebied
+(PAR/JAR/DPoP/PKCE/client-auth/anti-downgrade/…) wat lokaal bewezen is,
+wat alleen de externe suite kan bewijzen en wat nog een gat is.
+`bun scripts/conformance/check-matrix.ts` valideert hem tegen de
+repository en draait in CI (workflow `FAPI2 conformance matrix`).
+Een groene matrix is geen certificering.

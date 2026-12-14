@@ -1,0 +1,123 @@
+theory RoutOpaqueRegister
+begin
+
+/*
+  ROUT OPAQUE password registration/replacement for a signed-in member,
+  gated by a spent passkey step-up proof (password_set), against a
+  Dolev-Yao network attacker with explicit compromise rules.
+  Companion theory RoutOpaqueLogin.spthy covers KE1/KE2/KE3 sign-in
+  against the stored record; the two compose: replacement only under
+  the passkey proof (here), and a login grant traces to the client
+  holding the stored record's password (there).  See README.md for the
+  code mapping (file:line), abstractions and residuals.
+*/
+
+builtins: hashing, signing
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Atomic passkey proof spend (rout_card_token_use, db/0201) as a
+   uniqueness restriction. */
+restriction UniqueSpendProof:
+  "All jti #i #j. SpendProof(jti) @ i & SpendProof(jti) @ j ==> #i = #j"
+
+/* One member with an OPAQUE registration and a passkey step-up proof
+   for password_set already granted (full assertion chain in
+   RoutPasskeySudo.spthy). */
+rule Setup:
+  [ Fr(~serverSk), Fr(~pw), Fr(~skC), Fr(~kStep), Fr(~proofJti) ]
+  --[ OnlyOnce()
+    , SecretPassword('victim', ~pw)
+    , SecretClientStatic('victim', ~skC)
+    , RecordStored('victim', pk(~skC))
+    , ProofGranted('victim', 'password_set', ~proofJti) ]->
+  [ !Record('victim', pk(~skC), h(<'env', 'victim', ~skC, ~pw>))
+  , !Password('victim', ~pw)
+  , !ServerStatic(~serverSk)
+  , !ServerStaticPub(pk(~serverSk))
+  , !StepKey(~kStep)
+  , !BrowserProof('victim', 'password_set', ~proofJti,
+                  sign(<'proof', 'victim', 'password_set', ~proofJti>, ~kStep))
+  , Out(pk(~serverSk))
+  ]
+
+rule ClientRegisterNew:
+  [ !BrowserProof(user, 'password_set', jti, proof)
+  , Fr(~newPw), Fr(~newSkC) ]
+  --[ SecretPassword(user, ~newPw)
+    , SecretClientStatic(user, ~newSkC)
+    , RegisterPrepared(user, pk(~newSkC)) ]->
+  [ !Password(user, ~newPw)
+  , RegisterRequest('browser', user, pk(~newSkC),
+      h(<'env', user, ~newSkC, ~newPw>), jti, proof) ]
+
+rule AttackerRegisterRequest:
+  [ In(<user, pkCnew, envelope, jti, proof>) ]
+  -->
+  [ RegisterRequest('attacker', user, pkCnew, envelope, jti, proof) ]
+
+rule ServerStoreRecord:
+  [ RegisterRequest(chan, user, pkCnew, envelope, jti, proof)
+  , !Record(user, oldPk, oldEnvelope)
+  , !StepKey(kStep) ]
+  --[ Eq(verify(proof, <'proof', user, 'password_set', jti>, pk(kStep)), true)
+    , SpendProof(jti)
+    , RecordStored(user, pkCnew)
+    , RecordReplaced(chan, user, pkCnew) ]->
+  [ !Record(user, pkCnew, envelope) ]
+
+/* Mutant: registration store without the passkey proof gate, so an
+   attacker replaces the record with their own password. */
+#ifdef MUTANT_NO_REGISTRATION_GATE
+rule MutantStoreRecordNoGate:
+  [ RegisterRequest(chan, user, pkCnew, envelope, jti, proof)
+  , !Record(user, oldPk, oldEnvelope) ]
+  --[ RecordStored(user, pkCnew)
+    , RecordReplaced(chan, user, pkCnew) ]->
+  [ !Record(user, pkCnew, envelope) ]
+#endif
+
+rule RevealPassword:
+  [ !Password(user, pw) ]
+  --[ CompromisePassword(user) ]->
+  [ Out(pw) ]
+
+rule RevealRecord:
+  [ !Record(user, pkC, envelope) ]
+  --[ CompromiseRecord(user) ]->
+  [ Out(<pkC, envelope>) ]
+
+rule RevealProof:
+  [ !BrowserProof(user, 'password_set', jti, proof) ]
+  --[ CompromiseProof(user, jti) ]->
+  [ Out(<jti, proof>) ]
+
+rule RevealStepKey:
+  [ !StepKey(kStep) ]
+  --[ CompromiseStepKey() ]->
+  [ Out(kStep) ]
+
+/* ================================================================ lemmas */
+
+lemma executable_register:
+  exists-trace
+  "Ex user pkC #i. RecordReplaced('browser', user, pkC) @ i"
+
+lemma secrecy_password [reuse]:
+  "All user pw #i #j. SecretPassword(user, pw) @ i & K(pw) @ j ==>
+     Ex #k. CompromisePassword(user) @ k & #k < #j"
+
+lemma secrecy_client_static:
+  "All user skC #i #j. SecretClientStatic(user, skC) @ i & K(skC) @ j ==>
+     Ex #k. CompromisePassword(user) @ k & #k < #j"
+
+lemma record_replacement_gate:
+  "All chan user pkC #i. RecordReplaced(chan, user, pkC) @ i & chan = 'attacker' ==>
+     (Ex jti #k. CompromiseProof(user, jti) @ k & #k < #i) |
+     (Ex #k. CompromiseStepKey() @ k & #k < #i)"
+
+end
