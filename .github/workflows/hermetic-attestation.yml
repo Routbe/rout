@@ -1,0 +1,157 @@
+# Hermetic networkless build + external witness + runtime attestation
+# gate. Vendor phase (network, hash-pinned inputs) and build phase
+# (--network=none, bit-identical double build) are separate jobs so the
+# build job never runs fetch code. See
+# docs/security/HERMETIC-WITNESS-ATTESTATION.md. Nothing is pushed to a
+# registry, no witness is deployed, no key exists in this repo.
+name: Hermetic build + attestation gate
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile.hermetic"
+      - "Dockerfile.hermetic.dockerignore"
+      - "scripts/hermetic-vendor.sh"
+      - "scripts/hermetic-build.sh"
+      - "scripts/attestation-gate.ts"
+      - "scripts/tlog-witness.ts"
+      - "src/lib/transparency/**"
+      - "infra/attestation/**"
+      - "infra/witness/**"
+      - "deploy/systemd/rout-app.service"
+      - "deploy/systemd/rout-tlog-witness.service"
+      - "docs/security/HERMETIC-WITNESS-ATTESTATION.md"
+      - ".github/workflows/hermetic-attestation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile.hermetic"
+      - "scripts/hermetic-vendor.sh"
+      - "scripts/hermetic-build.sh"
+      - "src/lib/transparency/**"
+      - "infra/attestation/**"
+      - ".github/workflows/hermetic-attestation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hermetic-attestation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vendor:
+    name: Vendor inputs (hash-pinned fetch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Fetch and hash-pin every external input
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          scripts/hermetic-vendor.sh "$RUNNER_TEMP/vendor"
+          ls -lh "$RUNNER_TEMP/vendor"
+      # Positive control: the probe the build phase requires to FAIL
+      # succeeds here, where the network is allowed.
+      - name: Network probe positive control (vendor phase)
+        run: |
+          set -euo pipefail
+          docker run --rm rout-vendor/bun:1.3.3-slim \
+            bun -e 'const r = await fetch("https://registry-1.docker.io/v2/", {signal: AbortSignal.timeout(10000)}); console.log("probe reachable, HTTP", r.status); if (r.status !== 401) process.exit(1)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermetic-vendor
+          path: ${{ runner.temp }}/vendor/
+          retention-days: 7
+
+  hermetic-build:
+    name: Networkless double build (bit-identical)
+    needs: vendor
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          driver: docker
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: hermetic-vendor
+          path: ${{ runner.temp }}/vendor
+      - name: Two --network=none builds, cmp OCI tars, offline tofu
+        run: |
+          set -euo pipefail
+          chmod +x "$RUNNER_TEMP/vendor/tofu" "$RUNNER_TEMP/vendor/cosign"
+          scripts/hermetic-build.sh "$RUNNER_TEMP/vendor" "$RUNNER_TEMP/hermetic-out"
+          {
+            echo "### Hermetic networkless build"
+            echo '```json'
+            cat "$RUNNER_TEMP/hermetic-out/hermetic-result.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermetic-result
+          path: ${{ runner.temp }}/hermetic-out/hermetic-result.json
+          retention-days: 90
+
+  gate:
+    name: Attestation gate + witness tests (real Cosign)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Gate and witness unit tests (fail-closed negatives)
+        run: bunx vitest run src/lib/transparency/attestation-gate.test.ts
+      - name: Real Cosign round-trip with hash-pinned binary
+        run: |
+          set -euo pipefail
+          COSIGN_VERSION="$(python3 -c "import json; print(json.load(open('infra/attestation/toolchain.json'))['cosign']['version'])")"
+          COSIGN_SHA256="$(python3 -c "import json; print(json.load(open('infra/attestation/toolchain.json'))['cosign']['linuxAmd64Sha256'])")"
+          curl -fsSL -o "$RUNNER_TEMP/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  $RUNNER_TEMP/cosign" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cosign"
+          cd "$RUNNER_TEMP"
+          export COSIGN_PASSWORD=ci-throwaway-test-only
+          ./cosign generate-key-pair >/dev/null
+          ./cosign signing-config create --no-default-fulcio --no-default-oidc \
+            --no-default-rekor --no-default-tsa --out signing-config.json
+          echo "rout-release-manifest-test" > blob.txt
+          ./cosign sign-blob --key cosign.key --signing-config signing-config.json \
+            --bundle blob.bundle --yes blob.txt
+          ./cosign verify-blob --key cosign.pub --bundle blob.bundle \
+            --insecure-ignore-tlog blob.txt
+          echo "tampered" > blob-tampered.txt
+          if ./cosign verify-blob --key cosign.pub --bundle blob.bundle \
+               --insecure-ignore-tlog blob-tampered.txt; then
+            echo "cosign verified a tampered blob" >&2; exit 1
+          fi
+          echo "cosign round-trip OK, tamper refused"
+      - name: Systemd units keep the gate (no bypass)
+        run: |
+          set -euo pipefail
+          grep -q "ExecStartPre=.*attestation-gate.ts" deploy/systemd/rout-app.service
+          if grep -E "ExecStartPre=.*\|\| true" deploy/systemd/rout-app.service; then
+            echo "attestation gate bypass in systemd unit" >&2; exit 1
+          fi
+          grep -q "@sha256:" deploy/systemd/rout-app.service
+          grep -q "LoadCredential=witness-seed" deploy/systemd/rout-tlog-witness.service
+          bash -n scripts/hermetic-vendor.sh scripts/hermetic-build.sh
+          python3 -m json.tool infra/attestation/toolchain.json >/dev/null
+          python3 -m json.tool infra/attestation/attestation-policy.example.json >/dev/null
+          python3 -m json.tool infra/attestation/release-manifest.example.json >/dev/null
+          echo "systemd gate wiring OK"
