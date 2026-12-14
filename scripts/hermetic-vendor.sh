@@ -45,9 +45,10 @@ docker save -o "$VENDOR/base-images.tar" rout-vendor/bun:1.3.3 rout-vendor/bun:1
 
 echo "== node_modules (frozen lockfile, inside pinned Bun image) =="
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK" 2>/dev/null || true' EXIT
 cp package.json bun.lock bunfig.toml "$WORK/"
-docker run --rm -v "$WORK:/app" -w /app "$BUN_IMAGE" \
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$WORK:/app" -w /app "$BUN_IMAGE" \
   bun install --frozen-lockfile --ignore-scripts
 # Deterministic tar: sorted names, zero owners, SDE mtimes, gzip -n.
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SDE" \
@@ -62,6 +63,9 @@ install -m 0755 "$WORK/tofu" "$VENDOR/tofu"
 # Provider mirror: downloads exactly the providers the staging config
 # requires; versions and hashes are pinned by .terraform.lock.hcl and
 # re-verified by `tofu init` in the offline phase.
+# providers mirror needs the local modules installed first.
+"$VENDOR/tofu" -chdir=infra/opentofu/environments/staging \
+  init -backend=false -input=false >/dev/null
 "$VENDOR/tofu" -chdir=infra/opentofu/environments/staging \
   providers mirror -platform=linux_amd64 "$VENDOR/providers" >/dev/null
 cp infra/opentofu/environments/staging/.terraform.lock.hcl "$VENDOR/terraform.lock.hcl"
