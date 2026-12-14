@@ -49,9 +49,6 @@ begin
 
 builtins: signing, hashing
 
-restriction Eq:
-  "All x y #i. Eq(x, y) @ i ==> x = y"
-
 restriction OnlyOnce:
   "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
 
@@ -75,25 +72,16 @@ restriction UniqueDpopJti:
    Browser facts are delivered over TLS; the attacker obtains them
    only through the Reveal* compromise rules. */
 rule Setup:
-  [ Fr(~skP), Fr(~prfCred), Fr(~pw), Fr(~skOpaque), Fr(~skDev)
-  , Fr(~kStep), Fr(~kSudo), Fr(~skC), Fr(~skD) ]
+  [ Fr(~skP), Fr(~prfCred), Fr(~pw), Fr(~skDev), Fr(~skD) ]
   --[ OnlyOnce()
     , SecretPasskey(~skP)
     , SecretPrfCred(~prfCred)
     , SecretPassword('victim', ~pw)
     , SecretDeviceKey(~skDev)
-    , SecretServerKeys(~kStep, ~kSudo)
     , CredentialRegistered('victim', pk(~skP)) ]->
-  [ !PasskeyReg('victim', pk(~skP))
-  , !Authenticator(~skP, 'victim')
-  , !PrfCred('victim', ~prfCred)
+  [ !PrfCred('victim', ~prfCred)
   , !Password('victim', ~pw)
-  , !OpaqueRecord('victim', pk(~skOpaque),
-                  h(<'env', 'victim', ~skOpaque, ~pw>))
   , !DeviceKey('victim', ~skDev)
-  , !ServerKeys(~kStep, ~kSudo)
-  , !ClientReg('rout-client', pk(~skC))
-  , !ClientSignKey(~skC)
   , !DpopKey(~skD)
   , CredentialState('victim', pk(~skP))
   ]
@@ -178,16 +166,14 @@ rule OpaqueLoginAttacker:
    A compromised passkey lets the attacker drive the same grant;
    that is what CompromisePasskey means at this seam. */
 rule PasskeyProofGrant:
-  [ !Authenticator(skP, user)
-  , CredentialState(user, pk(skP))
+  [ CredentialState(user, pkP)
   , !DeviceKey(user, skDev)
-  , !ServerKeys(kStep, kSudo)
   , Fr(~session), Fr(~jti) ]
   --[ AssertUv(user, 'https://rout.be')
     , ProofGranted(user, 'passkey', '*', ~jti, ~session)
     , SessionIssued(user, ~session, 'passkey')
     , SessionBound(user, ~session, pk(skDev), 'passkey') ]->
-  [ CredentialState(user, pk(skP))
+  [ CredentialState(user, pkP)
   , SessionState(user, ~session, pk(skDev), 'passkey')
   , !BrowserSession(user, ~session)
   , !BrowserProof(user, 'passkey', '*', ~jti, ~session)
@@ -368,7 +354,7 @@ rule MutantSudoAcceptNoDevice:
    claims and downgrade-freedom are proved there). */
 rule ClientStartParJar:
   [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiJar), Fr(~uri)
-  , !ClientSignKey(skC), !DpopKey(skD) ]
+  , !DpopKey(skD) ]
   --[ JarCreated(~jtiJar, h(~verifier), ~nonce, ~state,
                  'openid profile', 'none', h(pk(skD)))
     , JarClaim(~jtiJar)
