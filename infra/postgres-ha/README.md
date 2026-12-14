@@ -176,8 +176,10 @@ zonder productiesecret of netwerkdoel:
    replicatie (`synchronous_commit=remote_apply`, `sync_state=sync`,
    tenant+audit-rij in één transactie direct zichtbaar op de replica
    zonder polling — polling zou ook onder async slagen), de
-   strict-blokkeerprobe (standby gestopt: commit blokkeert, begrensd
-   door `statement_timeout`, en landt niet als async-write; standby
+   strict-blokkeerprobe (standby gestopt: commit blokkeert in
+   `SyncRep`-wait, bewezen via `pg_stat_activity` — een
+   `statement_timeout` begrenst een synchrone-commit-wait niet — en
+   landt niet als async-write; standby
    terug: resync naar `sync` en commits stromen weer), promotie van
    de replica na stoppen van de primary met alle geackte rijen
    aanwezig, de fencing-probe (gepromoveerde primary met behouden

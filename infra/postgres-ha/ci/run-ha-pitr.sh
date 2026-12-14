@@ -236,6 +236,47 @@ poll_scalar() {
   fail "$label: verwacht '$want', kreeg '$got'"
 }
 
+# expect_commit_blocks <container> <payload> <label>
+# Runs an insert whose commit must block in SyncRep wait because no
+# synchronous standby can apply it, proves from pg_stat_activity
+# that the backend is really waiting (wait_event=SyncRep) and still
+# running seconds later, then cancels it and proves the row never
+# landed. statement_timeout does not bound a synchronous-commit
+# wait, so the probe must not rely on it. Non-strict degradation
+# would let the insert finish and this helper would fail.
+expect_commit_blocks() {
+  local name="$1" payload="$2" label="$3"
+  local exit_file="$WORK/block-probe-$payload.exit"
+  rm -f "$exit_file"
+  ( psql_local "$name" -c "insert into ha_probe.tenant_data (tenant_id, payload)
+        values ('tenant-a', '$payload')" >/dev/null 2>&1 </dev/null
+    echo $? > "$exit_file" ) &
+  local probe_pid=$!
+  local wait_event="" i
+  for i in $(seq 1 30); do
+    wait_event="$(scalar "$name" "select coalesce(wait_event,'') from pg_stat_activity where query like '%$payload%' and pid <> pg_backend_pid() and state='active'" 2>/dev/null || true)"
+    [ "$wait_event" = "SyncRep" ] && break
+    [ -f "$exit_file" ] && break
+    sleep 1
+  done
+  if [ "$wait_event" != "SyncRep" ]; then
+    kill "$probe_pid" 2>/dev/null || true
+    fail "$label: backend wacht niet in SyncRep (wait_event='$wait_event')"
+  fi
+  sleep 3
+  if [ -f "$exit_file" ]; then
+    fail "$label: commit eindigde zonder synchrone standby (async-degradatie)"
+  fi
+  [ "$(scalar "$name" "select pg_cancel_backend(pid) from pg_stat_activity where query like '%$payload%' and pid <> pg_backend_pid()")" = "t" ] \
+    || fail "$label: pg_cancel_backend faalde"
+  wait "$probe_pid" 2>/dev/null || true
+  [ -f "$exit_file" ] && [ "$(cat "$exit_file")" != "0" ] \
+    || fail "$label: geannuleerde commit rapporteerde succes"
+  [ "$(scalar "$name" "select count(*) from ha_probe.tenant_data where payload='$payload'")" = "0" ] \
+    || fail "$label: geblokkeerde probe staat toch in tenant_data"
+  log "$label"
+}
+
 # mTLS connection from inside the primary container (server SAN covers
 # pg-primary, localhost and 127.0.0.1).
 mtls() {
@@ -426,18 +467,10 @@ psql_local "$PRIMARY" -c "
 log "sync_row_visible_on_replica"
 
 # Strict probe: with the synchronous standby gone, a commit must
-# block (here bounded by statement_timeout) and must not land as an
-# async write. Non-strict degradation would let this insert succeed.
+# block in SyncRep wait and must not land as an async write.
 docker stop "$REPLICA" >/dev/null
-if psql_local "$PRIMARY" \
-     -c "set statement_timeout = '5s'" \
-     -c "insert into ha_probe.tenant_data (tenant_id, payload)
-           values ('tenant-a', 'strict-blocked-probe')" >/dev/null 2>&1; then
-  fail "commit zonder synchrone standby slaagde: async-degradatie"
-fi
-[ "$(scalar "$PRIMARY" "select count(*) from ha_probe.tenant_data where payload='strict-blocked-probe'")" = "0" ] \
-  || fail "geblokkeerde strict-probe staat toch op primary"
-log "strict_blocked_without_sync_standby"
+expect_commit_blocks "$PRIMARY" "strict-blocked-probe" \
+  "strict_blocked_without_sync_standby"
 
 # Standby returns: streaming resyncs to sync state and commits flow
 # again, still remote_apply-visible immediately.
@@ -504,15 +537,8 @@ log "promoted_replica_has_all_acked_rows"
 # commits block instead of running single-node async.
 psql_local "$REPLICA" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout_data_1)'" >/dev/null
 psql_local "$REPLICA" -Atc "select pg_reload_conf()" >/dev/null
-if psql_local "$REPLICA" \
-     -c "set statement_timeout = '5s'" \
-     -c "insert into ha_probe.tenant_data (tenant_id, payload)
-           values ('tenant-a', 'promoted-blocked-probe')" >/dev/null 2>&1; then
-  fail "gepromoveerde primary schreef zonder synchrone peer"
-fi
-[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload='promoted-blocked-probe'")" = "0" ] \
-  || fail "promoted-blocked-probe staat toch op gepromoveerde primary"
-log "promoted_primary_blocks_without_peer"
+expect_commit_blocks "$REPLICA" "promoted-blocked-probe" \
+  "promoted_primary_blocks_without_peer"
 
 # Clearing the name here only simulates the reviewed operator step
 # after the old primary is fenced and rejoined (or explicitly
