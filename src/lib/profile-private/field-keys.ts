@@ -175,3 +175,14 @@ export function openFieldKeyring(kek: FieldKek, stored: readonly StoredFieldKey[
     throw new FieldKeyError();
   }
 }
+
+const FIELD_CONTEXT_LABEL = new TextEncoder().encode("rout.profile.field-key.v2");
+
+/** Transit derived-key context binding an RFK2 wrap to its version and kid. */
+export function fieldKeyContext(version: number, kid: Uint8Array): Uint8Array {
+  const out = new Uint8Array(FIELD_CONTEXT_LABEL.length + 1 + kid.length);
+  out.set(FIELD_CONTEXT_LABEL);
+  out[FIELD_CONTEXT_LABEL.length] = version;
+  out.set(kid, FIELD_CONTEXT_LABEL.length + 1);
+  return out;
+}

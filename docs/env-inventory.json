@@ -2412,6 +2412,71 @@
    "vercelAdmin": false
   },
   {
+   "name": "OPENBAO_ADDR",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_CA_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_ROLE_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_SECRET_ID_FILE",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "OPENBAO_TRANSIT_MOUNT",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "OWNER_EMAILS",
    "class": "required-config",
    "owner": "rout-app",
@@ -2960,6 +3025,19 @@
     "src/server.ts"
    ],
    "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_KEK_PROVIDER",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/kek/kek-provider.server.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
