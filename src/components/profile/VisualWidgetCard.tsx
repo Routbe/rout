@@ -19,6 +19,7 @@ import { weatherStateFromCode } from "@/lib/ambient-weather";
 import { galleryImageSrc, proxied } from "@/lib/image-proxy-rules";
 import { getWidgetWeather } from "@/lib/visual-widgets.functions";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Visual profile widget (wg_*). Third-party players only load after the
@@ -41,9 +42,9 @@ export function VisualWidgetCard({ kind, label, value, style }: { kind: VisualWi
     }
   })();
   return (
-    <section data-widget={kind} className="flex h-full w-full flex-col overflow-hidden rounded-2xl text-left" style={style} aria-label={label}>
+    <DynStyle style={style}><section data-widget={kind} className="flex h-full w-full flex-col overflow-hidden rounded-2xl text-left"  aria-label={label}>
       {body}
-    </section>
+    </section></DynStyle>
   );
 }
 

@@ -18,6 +18,7 @@ import { joinNfcWaitlist } from "@/lib/nfc-waitlist.functions";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PROFILE_QR_STYLE, type ProfileQrStyle } from "@/lib/profile-qr";
 import { renderProfileQr } from "@/lib/profile-qr-render";
+import { DynStyle } from "@/components/DynStyle";
 
 type Props = {
   url: string;
@@ -121,15 +122,15 @@ export function ShareMenu({ url, handle, name, bio, avatarUrl, showNfc, qrStyle,
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <DynStyle style={style}><button
             type="button"
             data-tactile=""
             aria-label={t("profile.shareLabel")}
             title={t("profile.shareLabel")}
             className={cn(iconOnly ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border transition-colors hover:bg-muted" : "inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium transition-colors hover:bg-muted", className)}
-            style={style}
+
           >
-            <Share2 className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />{iconOnly ? null : <> {t("profile.shareLabel")} </>}</button>
+            <Share2 className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />{iconOnly ? null : <> {t("profile.shareLabel")} </>}</button></DynStyle>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuItem onSelect={() => setQrOpen(true)} className="justify-center p-3" aria-label={t("profile.fullscreenQr")}>

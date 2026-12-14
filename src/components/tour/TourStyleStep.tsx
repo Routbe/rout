@@ -3,6 +3,7 @@ import { ROUT_PRESETS } from "@/lib/profile-design";
 import { themeOf } from "@/lib/profile";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 const RADIUS: Record<string, string> = { sharp: "rounded-none", rounded: "rounded-md", pill: "rounded-full" };
 
@@ -32,39 +33,39 @@ export function TourStyleStep({ value, onChange }: { value: string; onChange: (i
           const active = value === p.id;
           const radius = RADIUS[p.design.buttonRadius ?? "rounded"] ?? "rounded-md";
           return (
-            <button
-              key={p.id}
+            <DynStyle key={p.id} style={{ animationDelay: `${i * 40}ms` }}><button
+
               type="button"
               role="radio"
               aria-checked={active}
               onClick={() => onChange(p.id)}
-              style={{ animationDelay: `${i * 40}ms` }}
+
               className={cn(
                 "group relative flex flex-col gap-2 rounded-2xl border bg-card p-2 text-left transition-all duration-200 animate-in fade-in zoom-in-95 fill-mode-both motion-reduce:animate-none",
                 "hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "border-foreground shadow-md" : "border-border",
               )}
             >
-              <span
+              <DynStyle style={{ background: canvasOf(p) }}><span
                 aria-hidden
                 className="flex h-24 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl px-4"
-                style={{ background: canvasOf(p) }}
+
               >
-                <span className="h-3 w-3 rounded-full" style={{ background: theme?.accent }} />
-                <span
+                <DynStyle style={{ background: theme?.accent }}><span className="h-3 w-3 rounded-full"  /></DynStyle>
+                <DynStyle style={{ borderColor: theme?.border, background: p.design.buttonVariant === "outline" ? "transparent" : theme?.card }}><span
                   className={cn("h-3.5 w-full border", radius)}
-                  style={{ borderColor: theme?.border, background: p.design.buttonVariant === "outline" ? "transparent" : theme?.card }}
-                />
-                <span
+
+                /></DynStyle>
+                <DynStyle style={{ borderColor: theme?.border, background: p.design.buttonVariant === "outline" ? "transparent" : theme?.card }}><span
                   className={cn("h-3.5 w-full border", radius)}
-                  style={{ borderColor: theme?.border, background: p.design.buttonVariant === "outline" ? "transparent" : theme?.card }}
-                />
-              </span>
+
+                /></DynStyle>
+              </span></DynStyle>
               <span className="flex items-center justify-between gap-1 px-1 pb-0.5 text-sm font-medium">
                 {p.label}
                 {active ? <Check className="h-4 w-4 shrink-0 animate-in zoom-in-50" aria-hidden /> : null}
               </span>
-            </button>
+            </button></DynStyle>
           );
         })}
       </div>

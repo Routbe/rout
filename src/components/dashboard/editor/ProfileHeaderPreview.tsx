@@ -3,6 +3,7 @@ import { Monitor, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import type { ProfileRecord } from "@/lib/profile";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Virtueel telefoonviewport (iPhone-breedte) en de schaal naar het frame. */
 const PHONE_VIEWPORT = 390;
@@ -94,9 +95,9 @@ export function ProfileHeaderPreview({ previewDraft, free, publicPath }: Profile
                 <div className="preview-noscroll h-full w-full overflow-y-auto overflow-x-hidden text-foreground">
                   {/* `zoom` (i.p.v. transform) schaalt óók de layouthoogte, zodat
                       het scrollen in het frame precies klopt. */}
-                  <div style={{ width: PHONE_VIEWPORT, zoom: PHONE_SCALE }}>
+                  <DynStyle style={{ width: PHONE_VIEWPORT, zoom: PHONE_SCALE }}><div >
                     <ProfileView profile={previewDraft} free={free} publicPath={publicPath} preview />
-                  </div>
+                  </div></DynStyle>
                 </div>
               </div>
             </div>
@@ -116,12 +117,12 @@ export function ProfileHeaderPreview({ previewDraft, free, publicPath }: Profile
                 >
                   {/* 1:1 desktopproporties: render in virtueel 1280×800-viewport en schaal
                   mee met de werkelijke containerbreedte via CSS-transform */}
-                  <div
+                  <DynStyle style={{ transform: `scale(${laptopScale})` }}><div
                     className="h-[800px] w-[1280px] origin-top-left"
-                    style={{ transform: `scale(${laptopScale})` }}
+
                   >
                     <ProfileView profile={previewDraft} free={free} publicPath={publicPath} layout="wide" preview />
-                  </div>
+                  </div></DynStyle>
                   {/* Diagonale glasglans over het scherm */}
                   <div
                     className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent"

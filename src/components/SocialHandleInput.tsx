@@ -8,6 +8,7 @@ import {
 } from "@/lib/social-handles";
 import { brandOf } from "@/lib/profile";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 interface Props {
   /** Platform-identifier, bv. "instagram". */
@@ -49,9 +50,9 @@ export function SocialHandleInput({
           className,
         )}
       >
-        <span className="shrink-0" style={{ color: brandOf(kind) }} aria-hidden>
+        <DynStyle style={{ color: brandOf(kind) }}><span className="shrink-0"  aria-hidden>
           <SocialPlatformIcon source={kind} className="h-4 w-4 text-current" />
-        </span>
+        </span></DynStyle>
         {prefix !== "@" && (
           <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground sm:inline">
             {prefix.replace(/@$/, "")}

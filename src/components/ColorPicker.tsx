@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HexColorPicker } from "react-colorful";
+import { DynStyle } from "@/components/DynStyle";
 
 interface ColorPickerProps {
   fgColor: string;
@@ -80,10 +81,10 @@ const ColorSwatch = ({
     )}
   >
     <SelectionIndicator visible={isSelected} />
-    <div
+    <DynStyle style={{ backgroundColor: color }}><div
       className={cn("w-full h-full rounded-full", color === "#ffffff" && "border border-border")}
-      style={{ backgroundColor: color }}
-    />
+
+    /></DynStyle>
   </button>
 );
 
@@ -98,11 +99,7 @@ const ColorPickerTriggerButton = forwardRef<
     aria-label="Aangepaste kleur kiezen"
     data-interface-color
     {...props}
-    className="w-9 h-9 rounded-full transition-all duration-200 flex items-center justify-center flex-shrink-0 border border-border overflow-hidden"
-    style={{
-      background:
-        "conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)",
-    }}
+    className="w-9 h-9 rounded-full transition-all duration-200 flex items-center justify-center flex-shrink-0 border border-border overflow-hidden bg-[conic-gradient(from_0deg,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000)]"
   />
 ));
 
@@ -140,13 +137,13 @@ function ColorPickerPopover({
             className="relative w-9 h-9 rounded-full border border-foreground flex items-center justify-center p-0.5 flex-shrink-0 overflow-visible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <SelectionIndicator visible />
-            <div
+            <DynStyle style={{ backgroundColor: currentColor }}><div
               className={cn(
                 "w-full h-full rounded-full",
                 currentColor === "#ffffff" && "border border-border",
               )}
-              style={{ backgroundColor: currentColor }}
-            />
+
+            /></DynStyle>
           </button>
         ) : (
           <ColorPickerTriggerButton currentColor={currentColor} />
@@ -200,10 +197,10 @@ function ColorPickerPopover({
 
               {/* Hex Input */}
               <div className="flex items-center gap-3">
-                <div
+                <DynStyle style={{ backgroundColor: currentColor }}><div
                   className="w-10 h-10 rounded-xl border border-border flex-shrink-0"
-                  style={{ backgroundColor: currentColor }}
-                />
+
+                /></DynStyle>
                 <Input
                   value={hexInput}
                   onChange={(e) => {

@@ -4,6 +4,7 @@ import { BarChart3 } from "lucide-react";
 
 import { getPollResults, votePoll } from "@/lib/interaction-votes.functions";
 import type { PollConfig } from "@/lib/interactions";
+import { DynStyle } from "@/components/DynStyle";
 
 const VOTER_STORAGE_KEY = "rout:poll-voter";
 
@@ -72,9 +73,9 @@ export function PollCard({
   };
 
   return (
-    <div
+    <DynStyle style={style}><div
       className="w-full overflow-hidden rounded-2xl border border-zinc-200/80 p-4 text-left shadow-sm"
-      style={style}
+
     >
       <p className="flex items-center gap-2 text-sm font-semibold">
         <BarChart3 className="h-4 w-4 shrink-0" aria-hidden />
@@ -93,11 +94,11 @@ export function PollCard({
               className="relative block w-full overflow-hidden rounded-xl border border-border px-3 py-2 text-left text-sm transition-opacity hover:opacity-90 disabled:cursor-default"
             >
               {voted && (
-                <span
+                <DynStyle style={{ width: `${pct}%` }}><span
                   className="absolute inset-y-0 left-0 bg-current opacity-10"
-                  style={{ width: `${pct}%` }}
+
                   aria-hidden
-                />
+                /></DynStyle>
               )}
               <span className="relative flex items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 truncate">{option}</span>
@@ -112,6 +113,6 @@ export function PollCard({
           {total} {total === 1 ? t("profile.vote") : t("profile.votes")}
         </p>
       )}
-    </div>
+    </div></DynStyle>
   );
 }

@@ -40,6 +40,7 @@ import {
   presetPrefEntries,
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
+import { DynStyle } from "@/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(
   key: K,
@@ -78,7 +79,7 @@ function AdvancedColorField({
             <span>{r.label}</span>
             <span className="font-mono">{hsl[r.k]}{r.k === "h" ? "°" : "%"}</span>
           </span>
-          <input
+          <DynStyle style={{ background: r.track }}><input
             type="range"
             min={0}
             max={r.max}
@@ -86,8 +87,8 @@ function AdvancedColorField({
             aria-label={r.label}
             onChange={(e) => set(r.k, Number(e.target.value))}
             className="h-2 w-full cursor-pointer appearance-none rounded-full accent-foreground"
-            style={{ background: r.track }}
-          />
+
+          /></DynStyle>
         </label>
       ))}
     </div>
@@ -191,26 +192,26 @@ export function DesignTile({
       aria-pressed={active}
       className="flex flex-col gap-2 text-left"
     >
-      <span
+      <DynStyle style={{ background }}><span
         className={cn(
           "relative flex aspect-square w-full flex-col justify-between overflow-hidden rounded-xl border p-1.5 transition-all sm:p-2",
           active ? "border-primary ring-2 ring-primary" : "border-border",
         )}
-        style={{ background }}
+
         aria-hidden
       >
-        <span className="text-xs font-semibold leading-none sm:text-sm" style={{ color: textColor }}>
+        <DynStyle style={{ color: textColor }}><span className="text-xs font-semibold leading-none sm:text-sm" >
           Aa
-        </span>
-        <span
-          className="block h-3 w-full border sm:h-4"
-          style={{
+        </span></DynStyle>
+        <DynStyle style={{
             background: buttonColor,
             borderColor: buttonTextColor ?? textColor,
             borderRadius: radius,
-          }}
-        />
-      </span>
+          }}><span
+          className="block h-3 w-full border sm:h-4"
+
+        /></DynStyle>
+      </span></DynStyle>
       <span className="truncate text-[10px] font-medium sm:text-[11px]">{label}</span>
     </button>
   );
@@ -405,11 +406,11 @@ export function DesignWallpaperSection({
                   : "border-border",
               )}
             >
-              <span
+              <DynStyle style={{ background: g.css }}><span
                 className="block h-10 w-full rounded-lg border border-border"
-                style={{ background: g.css }}
+
                 aria-hidden
-              />
+              /></DynStyle>
               <span className="text-xs font-medium">{g.label}</span>
             </button>
           ))}
@@ -432,11 +433,11 @@ export function DesignWallpaperSection({
                   prefs.wallpaperGradientDirection === d.id ? "border-primary ring-1 ring-primary" : "border-border",
                 )}
               >
-                <span
+                <DynStyle style={{ background: gradientCss(prefs.wallpaperGradient, d.id) }}><span
                   aria-hidden
                   className="block h-8 w-full rounded-md border border-border"
-                  style={{ background: gradientCss(prefs.wallpaperGradient, d.id) }}
-                />
+
+                /></DynStyle>
                 {d.label}
               </button>
             ))}
@@ -524,8 +525,8 @@ export function DesignButtonsTypographySection({
             <button key={id} type="button" role="radio" aria-checked={prefs.buttonShape === id} onClick={() => setPref("buttonShape", id)}
               className={cn("flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium", prefs.buttonShape === id ? "border-primary ring-1 ring-primary" : "border-border")}>
               <span className="flex h-9 w-full items-center justify-center gap-1.5">
-                {id !== "bar" && [0, 1, 2].map((i) => <span key={i} className="h-5 w-5 rounded-full" style={{ background: t.accent ?? t.text }} />)}
-                {id !== "icon" && <span className="h-5 flex-1 rounded-md border border-current" style={{ color: t.text }} />}
+                {id !== "bar" && [0, 1, 2].map((i) => <DynStyle key={i} style={{ background: t.accent ?? t.text }}><span  className="h-5 w-5 rounded-full"  /></DynStyle>)}
+                {id !== "icon" && <DynStyle style={{ color: t.text }}><span className="h-5 flex-1 rounded-md border border-current"  /></DynStyle>}
               </span>
               {label}
             </button>
@@ -542,9 +543,9 @@ export function DesignButtonsTypographySection({
             {BUTTON_VARIANTS.map((v) => (
               <button key={v.id} type="button" onClick={() => setPref("buttonVariant", v.id)} aria-pressed={prefs.buttonVariant === v.id}
                 className={cn("space-y-2 rounded-xl border p-2.5 text-left transition-colors", prefs.buttonVariant === v.id ? "border-primary ring-1 ring-primary" : "border-border")}>
-                <span className="flex h-12 items-center justify-center rounded-lg px-2" style={{ background: t.bg }} aria-hidden>
-                  <span className="flex h-7 w-full items-center justify-center text-[10px] font-medium" style={{ ...preview({ buttonVariant: v.id }), borderRadius: radiusPx(prefs.buttonRadius), border: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? `2px solid ${t.accent ?? t.text}` : "2px solid transparent", background: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? "transparent" : (t.accent ?? t.text), color: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? (t.accent ?? t.text) : t.bg }}>Link</span>
-                </span>
+                <DynStyle style={{ background: t.bg }}><span className="flex h-12 items-center justify-center rounded-lg px-2"  aria-hidden>
+                  <DynStyle style={{ ...preview({ buttonVariant: v.id }), borderRadius: radiusPx(prefs.buttonRadius), border: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? `2px solid ${t.accent ?? t.text}` : "2px solid transparent", background: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? "transparent" : (t.accent ?? t.text), color: v.id.toLowerCase().includes("outline") || v.id.toLowerCase().includes("ghost") ? (t.accent ?? t.text) : t.bg }}><span className="flex h-7 w-full items-center justify-center text-[10px] font-medium" >Link</span></DynStyle>
+                </span></DynStyle>
                 <span className="block text-xs font-medium">{v.label}</span>
                 <span className="block text-[10px] leading-snug text-muted-foreground">{v.note}</span>
               </button>
@@ -555,7 +556,7 @@ export function DesignButtonsTypographySection({
             {BUTTON_RADII.map((r) => (
               <button key={r.id} type="button" role="radio" aria-checked={prefs.buttonRadius === r.id} onClick={() => setPref("buttonRadius", r.id)}
                 className={cn("flex flex-col items-center gap-1.5 rounded-xl border p-2 text-[10px] font-medium", prefs.buttonRadius === r.id ? "border-primary ring-1 ring-primary" : "border-border")}>
-                <span className="block h-7 w-full border-2 border-current" style={{ borderRadius: r.px }} aria-hidden />
+                <DynStyle style={{ borderRadius: r.px }}><span className="block h-7 w-full border-2 border-current"  aria-hidden /></DynStyle>
                 {r.label}
               </button>
             ))}
@@ -594,8 +595,8 @@ export function DesignButtonsTypographySection({
             <SelectContent>{FONT_PAIRINGS.map((f) => <SelectItem key={f.id} value={f.id}>{f.label} — {f.note}</SelectItem>)}</SelectContent>
           </Select>
           <div className="rounded-xl border border-border p-3">
-            <p className="text-lg" style={{ fontFamily: fontPairingOf(prefs.fontPairing).heading }}>{fontPairingOf(prefs.fontPairing).label}</p>
-            <p className="mt-1 text-xs text-muted-foreground" style={{ fontFamily: fontPairingOf(prefs.fontPairing).body }}>Zo leest je bio en je knoptekst op het publieke profiel.</p>
+            <DynStyle style={{ fontFamily: fontPairingOf(prefs.fontPairing).heading }}><p className="text-lg" >{fontPairingOf(prefs.fontPairing).label}</p></DynStyle>
+            <DynStyle style={{ fontFamily: fontPairingOf(prefs.fontPairing).body }}><p className="mt-1 text-xs text-muted-foreground" >Zo leest je bio en je knoptekst op het publieke profiel.</p></DynStyle>
           </div>
           <div className="space-y-1.5"><p className="input-label">Tekstgrootte ({prefs.fontScale}%)</p><Slider value={[prefs.fontScale]} min={85} max={125} step={5} onValueChange={([v]) => setPref("fontScale", v ?? 100)} /></div>
           <div className="space-y-1.5"><p className="input-label">Titelgrootte ({prefs.titleScale}%)</p><Slider value={[prefs.titleScale]} min={80} max={180} step={5} onValueChange={([v]) => setPref("titleScale", v ?? 100)} /></div>

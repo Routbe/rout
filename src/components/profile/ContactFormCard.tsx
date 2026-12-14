@@ -7,6 +7,7 @@ import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
 import { submitLeadCapture } from "@/lib/lead-capture.functions";
 import { CONTACT_MESSAGE_MAX, type ContactFormConfig } from "@/lib/contact-form";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Publiek contactformulier / e-mailcapture met Brevo-notificatie voor de eigenaar. */
 export function ContactFormCard({
@@ -55,9 +56,9 @@ export function ContactFormCard({
   };
 
   return (
-    <div
+    <DynStyle style={style}><div
       className="w-full overflow-hidden rounded-2xl border border-zinc-200/80 p-4 text-left shadow-sm"
-      style={style}
+
     >
       <p className="flex items-center gap-2 text-sm font-semibold">
         <Mail className="h-4 w-4 shrink-0" aria-hidden />
@@ -109,7 +110,7 @@ export function ContactFormCard({
              {t("profile.send")} </button>
         </form>
       )}
-    </div>
+    </div></DynStyle>
   );
 }
 

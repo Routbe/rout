@@ -12,6 +12,7 @@ import { galleryImageSrc } from "@/lib/image-proxy-rules";
 import { storedPromptLabel } from "@/lib/qa/prompts";
 import { QaAskForm } from "./QaAskForm";
 import { PulseText } from "@/components/presence/PulseText";
+import { DynStyle } from "@/components/DynStyle";
 
 const STORY_MS = 6500;
 
@@ -92,8 +93,7 @@ export function QaStoryViewer({ stories, handle, space, displayName, avatarUrl, 
       ref={dialogRef}
       aria-modal="true"
       aria-label={t("pages.qa.story.open", { name })}
-      className="fixed inset-0 z-[110] flex touch-none select-none flex-col overflow-hidden bg-story-viewport text-story-card"
-      style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="fixed inset-0 z-[110] flex touch-none select-none flex-col overflow-hidden bg-story-viewport pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-story-card"
       onPointerDown={(e) => { pointer.current = { x: e.clientX, y: e.clientY }; suppressTap.current = false; setPaused(true); }}
       onPointerUp={(e) => {
         setPaused(false);
@@ -112,13 +112,13 @@ export function QaStoryViewer({ stories, handle, space, displayName, avatarUrl, 
             <span key={s.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-story-card/30">
               {i < index && <span className="block h-full w-full bg-story-card" />}
               {i === index && (
-                <span
-                  key={`${s.id}-${index}`}
+                <DynStyle key={`${s.id}-${index}`} style={{ ["--qa-story-ms" as string]: `${STORY_MS}ms` }}><span
+
                   className="qa-story-progress block h-full w-full bg-story-card"
                   data-paused={paused ? "true" : "false"}
-                  style={{ ["--qa-story-ms" as string]: `${STORY_MS}ms` }}
+
                   onAnimationEnd={next}
-                />
+                /></DynStyle>
               )}
             </span>
           ))}
