@@ -1,0 +1,137 @@
+# Phase 5 infrastructure validation: OpenTofu fmt/validate/test with
+# mock providers, tflint, checkov (fail-closed), unit/policy tests,
+# PKI issuance negatives, Caddy adapt and nftables syntax. No cloud
+# contact, no credentials, no plan against a real account, no apply.
+name: Infra
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOFU_VERSION: "1.10.6"
+  TOFU_SHA256: "15b7bed76420b50da3e121769c43341df8cd57d751ca14e6dbe9c850124c6dac"
+  TFLINT_VERSION: "0.59.1"
+  TFLINT_SHA256: "6108d84282292f11d793dc8038ce08fbc629dcd25324d6f13c63d8100b52e01f"
+  CADDY_VERSION: "2.10.2"
+  CADDY_SHA512: "747df7ee74de188485157a383633a1a963fd9233b71fbb4a69ddcbcc589ce4e2cc82dacf5dbbe136cb51d17e14c59daeb5d9bc92487610b0f3b93680b2646546"
+  CHECKOV_VERSION: "3.2.495"
+
+jobs:
+  validate:
+    name: OpenTofu + policy validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned tools (checksum-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o tofu.zip "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+          echo "${TOFU_SHA256}  tofu.zip" | sha256sum -c -
+          unzip -q tofu.zip tofu
+          curl -fsSL -o tflint.zip "https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          echo "${TFLINT_SHA256}  tflint.zip" | sha256sum -c -
+          unzip -q tflint.zip tflint
+          curl -fsSL -o caddy.tar.gz "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          echo "${CADDY_SHA512}  caddy.tar.gz" | sha512sum -c -
+          tar -xzf caddy.tar.gz caddy
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          ./tofu version && ./tflint --version && ./caddy version
+
+      - name: OpenTofu fmt, validate and mock-provider tests
+        run: |
+          set -euo pipefail
+          tofu fmt -check -recursive infra/opentofu
+          cd infra/opentofu/environments/staging
+          tofu init -backend=false -input=false
+          tofu validate
+          tofu test
+
+      - name: tflint
+        run: |
+          set -euo pipefail
+          cd infra/opentofu
+          tflint --recursive --minimum-failure-severity=warning
+
+      - name: checkov (fail-closed)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet "checkov==${CHECKOV_VERSION}"
+          checkov -d infra/opentofu --framework terraform --compact --quiet
+
+      - name: Unit and policy tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s infra/tests -v
+          python3 infra/scripts/policy-check.py
+          for role in edge data witness admin; do
+            ROLE=$role ROUT_HARDEN_DRY_RUN=1 infra/host/harden-node.sh
+          done
+          bash -n infra/pki/rout-pki.sh infra/host/harden-node.sh \
+            infra/host/dm-verity/build-verity-root.sh \
+            infra/host/dm-verity/verify-verity.sh
+
+      - name: PKI issuance and negative verification
+        run: |
+          set -euo pipefail
+          export ROUT_PKI_ALLOW_DISK=1
+          work="$RUNNER_TEMP/pki"
+          mkdir -p "$work"
+          infra/pki/rout-pki.sh init-service "$work/service"
+          infra/pki/rout-pki.sh init-admin "$work/admin"
+          infra/pki/rout-pki.sh issue-service-server "$work/service" pgbouncer \
+            pgbouncer.data.internal,rout-data-1.app.internal 10.10.2.21,10.10.2.22
+          infra/pki/rout-pki.sh issue-service-client "$work/service" rout_admin
+          infra/pki/rout-pki.sh issue-admin-client "$work/admin" ci-admin
+          infra/pki/rout-pki.sh verify "$work/service" "$work/service/certs/pgbouncer.crt" sslserver
+          infra/pki/rout-pki.sh verify "$work/service" "$work/service/certs/client-rout_admin.crt" sslclient
+          infra/pki/rout-pki.sh verify "$work/admin" "$work/admin/certs/ci-admin.crt" sslclient
+          # Negatives: cross-CA and wrong-purpose must fail closed.
+          if infra/pki/rout-pki.sh verify "$work/service" "$work/admin/certs/ci-admin.crt" sslclient; then
+            echo "admin certificate verified against service CA" >&2; exit 1
+          fi
+          if infra/pki/rout-pki.sh verify "$work/admin" "$work/admin/certs/ci-admin.crt" sslserver; then
+            echo "admin client certificate verified as server" >&2; exit 1
+          fi
+          infra/pki/rout-pki.sh revoke "$work/admin" "$work/admin/certs/ci-admin.crt"
+          infra/pki/rout-pki.sh gencrl "$work/admin"
+          echo "ADMIN_CA_FILE=$work/admin/chain.crt" >> "$GITHUB_ENV"
+
+      - name: Caddy adapt (admin mTLS gate present)
+        run: |
+          set -euo pipefail
+          ACME_EMAIL=ops@rout.be ADMIN_CLIENT_CN=ci-admin \
+            ADMIN_CLIENT_CA_FILE="$ADMIN_CA_FILE" \
+            caddy adapt --config infra/edge/Caddyfile --adapter caddyfile > "$RUNNER_TEMP/caddy.json"
+          grep -q require_and_verify "$RUNNER_TEMP/caddy.json"
+          grep -q x25519mlkem768 "$RUNNER_TEMP/caddy.json"
+          grep -q rout.dlp.li "$RUNNER_TEMP/caddy.json"
+
+      - name: nftables syntax (default-deny rulesets)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq nftables
+          for role in edge data witness admin; do
+            sudo nft -c -f "infra/host/nftables/$role.nft"
+            echo "nft OK $role"
+          done

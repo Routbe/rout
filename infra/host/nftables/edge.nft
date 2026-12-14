@@ -1,0 +1,56 @@
+#!/usr/sbin/nft -f
+# ROUT edge host firewall: default-deny ingress, egress and forward.
+# Mirrors the rout-edge security group (defense in depth) with fixed
+# IPs. Public 22 does not exist; SSH is WireGuard-interface only.
+# IPv6 parity with IPv4, ICMPv6 scoped to PMTUD/NDP/error types.
+# Docker bridge forwarding is explicit: published Caddy ports in,
+# egress-proxy pinned to tcp/443 + DNS, everything else drops.
+table inet rout {}
+flush table inet rout
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    tcp dport { 80, 443 } accept
+    udp dport 51820 accept
+    iifname "wg0" tcp dport 22 accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.41, 10.10.2.42 } tcp dport { 3128, 3142, 53 } accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.41, 10.10.2.42 } udp dport { 53, 123 } accept
+    ip saddr 10.10.2.31 tcp dport { 3142, 53 } accept
+    ip saddr 10.10.2.31 udp dport { 53, 123 } accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    # Published Caddy ports (host 80/443 DNAT to container 8080/8443).
+    oifname "br-*" tcp dport { 8080, 8443 } accept
+    # Egress-proxy container: tcp/443 + DNS only; Squid FQDN ACL is
+    # the hostname allowlist (s3.gva2.infomaniak.cloud:443 only).
+    ip saddr 172.30.4.10 tcp dport 443 accept
+    ip saddr 172.30.4.10 udp dport 53 accept
+    ip saddr 172.30.4.10 tcp dport 53 accept
+    ip saddr 172.30.4.10 drop
+    # App/worker containers: provider egress on 443 only.
+    iifname "br-*" tcp dport 443 accept
+    iifname "br-*" udp dport 53 accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+    # Provider/ACME/package egress, never into the internal nets.
+    meta nfproto ipv4 ip daddr != 10.10.0.0/16 tcp dport { 80, 443 } accept
+    meta nfproto ipv6 tcp dport { 80, 443 } accept
+    udp dport { 53, 123 } accept
+    tcp dport 53 accept
+    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport { 5432, 6432, 6380, 8008, 22 } accept
+    ip daddr 10.10.2.31 tcp dport 22 accept
+    ip daddr { 10.10.2.41, 10.10.2.42 } tcp dport { 3000, 22 } accept
+  }
+}

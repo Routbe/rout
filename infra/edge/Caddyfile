@@ -1,0 +1,155 @@
+# ROUT Phase 5 HA edge: one Caddy per edge node, identical config on
+# both, TCP-passthrough load balancing (or own-edge floating IPs) in
+# front. TLS terminates here on both families with the same profile,
+# so IPv4/IPv6 parity and the admin gate cannot drift per family.
+#
+# Admin gate (binding): rout.dlp.li requires a client certificate
+# chaining to the dedicated admin client CA (infra/pki) AND an
+# allowlisted subject, before the sign-in page is reachable. Passkeys
+# remain mandatory inside that gate; there is no password/OTP/e-mail
+# fallback around either layer. Turning the gate off, including for
+# debugging, needs explicit operator akkoord with an expiry.
+# Revocation: 30-day certificates plus allowlist removal at this
+# layer; the admin CA also publishes a CRL for other verifiers.
+{
+	admin off
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://app-blue:3000/api/internal/tls-allow
+	}
+	# HTTP/3 stays off until UDP is proven end-to-end on both
+	# families; no Alt-Svc claim before that proof.
+	servers {
+		protocols h1 h2
+	}
+}
+
+(tls-edge) {
+	tls {
+		# Hybrid post-quantum key exchange first, classical fallback.
+		curves x25519mlkem768 x25519 secp256r1
+	}
+}
+
+(security-headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)"
+		-Server
+	}
+}
+
+# Public surface. Admin routes are hard-blocked here; the public
+# build also excludes them (build-time isolation), this is the
+# network-layer second wall.
+{$PRIMARY_DOMAIN:rout.be}, www.{$PRIMARY_DOMAIN:rout.be}, edge.{$PRIMARY_DOMAIN:rout.be} {
+	import tls-edge
+	import security-headers
+	encode zstd gzip
+	@internal path /api/internal /api/internal/* /api/readyz
+	respond @internal 403
+	@admin path /admin /admin/* /api/admin /api/admin/*
+	respond @admin 404
+	handle {
+		reverse_proxy app-blue:3000 {
+			health_uri /api/health/ready
+			health_interval 10s
+			lb_try_duration 30s
+			header_up X-Real-IP {remote_host}
+			header_up -X-Forwarded-For
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+			# Visitor-supplied gate identity is never trusted.
+			header_up -X-Admin-Client-Subject
+			header_up -X-Admin-Client-Serial
+		}
+	}
+	log {
+		output file /var/log/caddy/access.log
+		format json
+	}
+}
+
+# Admin surface: mTLS client-certificate gate on top of passkeys.
+# require_and_verify fails the TLS handshake itself, so without a
+# valid hardware-backed client certificate the sign-in page, and
+# every other admin route, is unreachable. The upstream is the
+# dedicated admin pair on app-net; it is not in any public pool.
+rout.dlp.li {
+	tls {
+		curves x25519mlkem768 x25519 secp256r1
+		client_auth {
+			mode require_and_verify
+			trust_pool file {
+				pem_file {$ADMIN_CLIENT_CA_FILE:/run/rout-secrets/admin-client-ca/chain.crt}
+			}
+		}
+	}
+	import security-headers
+	header Cross-Origin-Embedder-Policy "require-corp"
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	encode zstd gzip
+	# Allowlisted gate identity only; a valid certificate for a
+	# non-admin identity still fails closed here.
+	@not-allowlisted expression !{http.request.tls.client.subject}.contains("CN={$ADMIN_CLIENT_CN}")
+	respond @not-allowlisted 403
+	@internal path /api/internal /api/internal/* /api/readyz
+	respond @internal 403
+	handle {
+		reverse_proxy rout-admin-1.app.internal:3000 rout-admin-2.app.internal:3000 {
+			lb_policy round_robin
+			health_uri /api/healthz
+			health_interval 10s
+			lb_try_duration 30s
+			header_up X-Real-IP {remote_host}
+			header_up -X-Forwarded-For
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+			# Gate identity for the app to bind to the passkey
+			# identity; set only here, stripped on the public vhost.
+			header_up X-Admin-Client-Subject {http.request.tls.client.subject}
+			header_up X-Admin-Client-Serial {http.request.tls.client.serial}
+		}
+	}
+	log {
+		output file /var/log/caddy/admin-access.log
+		format json
+	}
+}
+
+# Customer custom domains: on-demand TLS gated by tls-allow, separate
+# issuer path from rout.be names. No admin surface here either.
+https:// {
+	import tls-edge
+	tls {
+		on_demand
+	}
+	import security-headers
+	@internal path /api/internal /api/internal/* /api/readyz
+	respond @internal 403
+	@admin path /admin /admin/* /api/admin /api/admin/*
+	respond @admin 404
+	handle {
+		reverse_proxy app-blue:3000 {
+			health_uri /api/health/ready
+			header_up X-Real-IP {remote_host}
+			header_up -X-Forwarded-For
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+			header_up -X-Admin-Client-Subject
+			header_up -X-Admin-Client-Serial
+		}
+	}
+}
+
+http:// {
+	import security-headers
+	redir https://{host}{uri} permanent
+}

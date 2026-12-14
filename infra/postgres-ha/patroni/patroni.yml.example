@@ -1,0 +1,151 @@
+# Patroni config contract — PostgreSQL 18 HA (Fase 5).
+# Rendered at container start from tmpfs secrets (SOPS/age); ${...} values
+# never live in git. One file per data node; only name/connect_address and
+# the server certificate differ between rout-data-1 and rout-data-2.
+# Design decisions and activation gates: ../README.md.
+scope: rout
+namespace: /rout/
+name: ${NODE_NAME} # rout-data-1 | rout-data-2
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: ${NODE_NAME}.app.internal:8008
+  certfile: /run/secrets/patroni.crt
+  keyfile: /run/secrets/patroni.key
+  cafile: /run/secrets/internal-ca.crt
+  # HAProxy health checks present a client certificate (see
+  # ../haproxy/haproxy.cfg.example), so the REST API can require one.
+  # /primary, /synchronous and the config endpoint are not public.
+  verify_client: required
+
+etcd3:
+  hosts: rout-data-1.app.internal:2379,rout-data-2.app.internal:2379,rout-witness-1.app.internal:2379
+  protocol: https
+  cacert: /run/secrets/internal-ca.crt
+  cert: /run/secrets/etcd-client.crt
+  key: /run/secrets/etcd-client.key
+  # etcd auth user for Patroni only; password rendered from tmpfs.
+  username: patroni
+  password: ${ETCD_PATRONI_PASSWORD}
+
+bootstrap:
+  # Cluster-wide DCS config. Changing synchronous_mode* after bootstrap is
+  # a patronictl edit-config operation, reviewed like a migration.
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    # Leader keeps serving when etcd is unreachable but every replica
+    # confirms via REST that it is not leader. Without this, a DCS outage
+    # demotes a healthy primary; with it, split-brain still needs the
+    # replicas to lie, which the staging gate probes.
+    failsafe_mode: true
+    # Synchronous replication, degrade instead of blocking writes when
+    # the replica is gone (staging proposal, gate G9 in ../README.md).
+    # strict: true is the zero-loss alternative that makes the primary
+    # read-only during replica outage; that is Jona's explicit call.
+    synchronous_mode: true
+    # Patroni renders synchronous_standby_names itself; node names
+    # with hyphens must be double-quoted there (FIRST 1 ("rout-data-2")).
+    synchronous_mode_strict: false
+    # An async-degraded replica may lag at most 1 MiB and still be
+    # promoted; beyond that failover refuses rather than losing data
+    # silently.
+    maximum_lag_on_failover: 1048576
+    check_timeline: true
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        # logical: cutover rehearsal and future moves keep working;
+        # physical streaming is what HA itself uses.
+        wal_level: logical
+        max_wal_senders: 10
+        max_replication_slots: 10
+        wal_keep_size: 256MB
+        hot_standby: "on"
+        # Commit waits for WAL flush on the synchronous standby.
+        # remote_apply is deliberately not used (see ../README.md).
+        synchronous_commit: "on"
+        archive_mode: "on"
+        archive_command: "pgbackrest --stanza=rout archive-push %p"
+        # Bounds the WAL loss window if the primary dies before a
+        # segment fills; archiving itself is async via the spool.
+        archive_timeout: 60s
+        restore_command: "pgbackrest --stanza=rout archive-get %f %p"
+        # mTLS verify-full against the internal CA, TLS 1.3 only.
+        ssl: "on"
+        ssl_ca_file: /run/secrets/internal-ca.crt
+        ssl_cert_file: /run/secrets/postgres.crt
+        ssl_key_file: /run/secrets/postgres.key
+        ssl_min_protocol_version: TLSv1.3
+        ssl_ciphers: "HIGH:!aNULL"
+        password_encryption: scram-sha-256
+        # Data checksums are an initdb property (default on in PG18);
+        # pgBackRest validates them during backup.
+        log_min_duration_statement: 1000
+        log_lock_waits: "on"
+        log_checkpoints: "on"
+        idle_in_transaction_session_timeout: 60s
+        lock_timeout: 5s
+  initdb:
+    - encoding: UTF8
+    - locale: C.UTF-8
+    - data-checksums
+  # Cert auth only: client certificate CN must equal the role name
+  # (verify-full), issued by the internal CA. No passwords exist for
+  # these roles. App traffic arrives via PgBouncer (CN=rout_app is the
+  # PgBouncer server-side certificate of the app pool); admin, migrator
+  # and worker connect directly to the primary. Networks are the
+  # app-net (clients) and data-net (replication) from the staging plan.
+  pg_hba:
+    - local all postgres peer
+    - hostssl rout rout_app 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_app 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_auth 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_system 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_admin 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_migrator 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_omni_worker 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl replication replicator 10.10.3.0/24 cert clientcert=verify-full
+    - hostssl rout rout_rewind 10.10.3.0/24 cert clientcert=verify-full
+    # Everything else, plaintext or not, is refused. No trust, no md5,
+    # no password fallback.
+    - hostssl all all 0.0.0.0/0 reject
+    - hostssl all all ::/0 reject
+    - host all all 0.0.0.0/0 reject
+    - host all all ::/0 reject
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: ${NODE_NAME}.app.internal:5432
+  data_dir: /var/lib/postgresql/data
+  pgpass: /run/secrets/pgpass
+  authentication:
+    # Replication and rewind authenticate with client certificates
+    # (CN=replicator / CN=rout_rewind), verified against the internal
+    # CA with hostname checking. No replication password exists.
+    replication:
+      username: replicator
+      sslmode: verify-full
+      sslcert: /run/secrets/replicator.crt
+      sslkey: /run/secrets/replicator.key
+      sslrootcert: /run/secrets/internal-ca.crt
+    rewind:
+      username: rout_rewind
+      sslmode: verify-full
+      sslcert: /run/secrets/rout_rewind.crt
+      sslkey: /run/secrets/rout_rewind.key
+      sslrootcert: /run/secrets/internal-ca.crt
+    superuser:
+      username: postgres
+  callbacks:
+    # PgBouncer upstream follows the primary; contract in the staging
+    # tree (scripts/pgbouncer-follow-primary.sh), implemented by the
+    # custom image. HAProxy /primary routing is the second layer.
+    on_role_change: /usr/local/bin/pgbouncer-follow-primary.sh
+  create_replica_methods:
+    - basebackup
+  basebackup:
+    checkpoint: fast
+    max-rate: 100M

@@ -1,0 +1,59 @@
+# pgBackRest — encrypted off-site backup + WAL archiving (Fase 5).
+# Secrets never live in this file: repo passphrase and S3 keys arrive via
+# environment from tmpfs (SOPS/age):
+#   PGBACKREST_REPO1_CIPHER_PASS, PGBACKREST_REPO1_S3_KEY,
+#   PGBACKREST_REPO1_S3_KEY_SECRET
+# Losing the passphrase makes the repository unreadable; split custody
+# offline, drill with the real key only on the operator host.
+# Requires pgBackRest >= 2.55 (first release with PostgreSQL 18 support).
+[global]
+# Client-side encryption before anything leaves the data node.
+repo1-cipher-type=aes-256-cbc
+repo1-type=s3
+repo1-path=/rout
+repo1-s3-bucket=${BACKUP_BUCKET}
+repo1-s3-endpoint=s3.gva2.infomaniak.cloud
+# Region and URI style are Ceph facts to verify at bucket creation
+# (activation gate), not assumptions: fill from the Infomaniak console.
+repo1-s3-region=${S3_REGION}
+repo1-s3-uri-style=path
+repo1-s3-verify-tls=y
+# Object Lock COMPLIANCE 30 days is set on the bucket at creation;
+# pgBackRest cannot set it and expire cannot delete locked objects.
+# Retention below is chosen so expire only needs to delete after the
+# lock window; expire errors against locked objects are an alarm.
+repo1-retention-full-type=time
+repo1-retention-full=35
+repo1-retention-diff=14
+repo1-retention-archive-type=full
+repo1-retention-archive=2
+# Async archiving with a local spool: a slow S3 endpoint (reached only
+# via the allowlisted egress proxy or a verified private endpoint)
+# never blocks the primary. Spool lives on the DB volume.
+archive-async=y
+spool-path=/var/spool/pgbackrest
+compress-type=zst
+compress-level=3
+process-max=2
+log-level-console=info
+log-level-file=detail
+start-fast=y
+delta=y
+# Verify checksums on restore; a corrupt page fails the restore instead
+# of silently serving bad data.
+checksum-page=y
+
+[rout]
+pg1-path=/var/lib/postgresql/data
+pg1-socket-path=/var/run/postgresql
+pg1-user=postgres
+# Backups run from the synchronous replica so backup I/O never touches
+# the primary. pg2 is the other data node; whichever is replica serves.
+pg2-path=/var/lib/postgresql/data
+pg2-host=rout-data-2.app.internal
+pg2-host-user=postgres
+pg2-socket-path=/var/run/postgresql
+backup-standby=y
+# Weekly full + daily differential is the starting schedule (systemd
+# timers on the data nodes, overlap lock, exit-code alarm); WAL
+# archiving is continuous via archive_command in the Patroni config.
