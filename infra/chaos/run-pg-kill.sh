@@ -69,6 +69,11 @@ docker run -d --name "$PRIMARY" --network "$NET" --network-alias primary \
     -c wal_level=replica -c max_wal_senders=10 -c hot_standby=on >/dev/null
 wait_ready "$PRIMARY"
 psql_primary "create table chaos_acked (id int primary key, note text not null)" >/dev/null
+# The image entrypoint's trust line covers host connections, not the
+# replication pseudo-database; allow it inside this throwaway network.
+docker exec "$PRIMARY" sh -c \
+  'echo "host replication all all trust" >> /var/lib/postgresql/data/pg_hba.conf'
+psql_primary "select pg_reload_conf()" >/dev/null
 log primary_up
 
 # ---------- replica: base backup + streaming ----------
