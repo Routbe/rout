@@ -108,7 +108,7 @@ jobs:
           clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I"$work" \
             -c "$work/rout_lsm.bpf.c" -o "$work/rout_lsm.bpf.o"
           for hook in socket_connect socket_bind sb_mount kernel_load_data bpf ptrace_access_check; do
-            readelf -S "$work/rout_lsm.bpf.o" | grep -q "lsm/$hook" || {
+            readelf -W -S "$work/rout_lsm.bpf.o" | grep -q "lsm/$hook" || {
               echo "missing LSM section lsm/$hook" >&2; exit 1; }
           done
           echo "eBPF LSM object compiles with all hooks; loading is the staging gate"
