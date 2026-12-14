@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/better-auth.server", () => ({
   resolveAuthSecret: () => ({ secret: "test-secret-test-secret-test-secret" }),
 }));
 vi.mock("@/lib/audit-log.server", () => ({ recordSecurityEvent: vi.fn() }));
+const spentProofs = vi.hoisted(() => new Set<string>());
+vi.mock("@/lib/wallet/card-freeze.server", () => ({
+  useTokenNonce: async (n: string) => (spentProofs.has(n) ? false : (spentProofs.add(n), true)),
+}));
 
 import { hmacSha256Hex } from "@/lib/audit-chain";
 import { stepUpPayload, type StepUpAction, type StepUpMethod } from "./step-up-rules";
@@ -21,6 +25,8 @@ const USER = "6f1c2b9e-1d2a-4c3b-9a8f-0e1d2c3b4a59";
 const OTHER = "0a7d4c1e-2b3f-4e5a-8b9c-1d2e3f4a5b6c";
 const SESSION = "sessiontoken-aaaaaaaaaaaaaaaa";
 const T0 = 1_800_000_000;
+
+beforeEach(() => spentProofs.clear());
 
 async function stepUpCookie(
   userId: string,
@@ -104,6 +110,29 @@ describe("sudo mode: bound to member and session", () => {
     expect(
       await verifySudoToken(await stepUpCookie(USER, "passkey", T0), USER, SESSION, T0 + 1),
     ).toBeNull();
+  });
+});
+
+describe("sudo mode: one passkey proof, one exchange (formal/auth)", () => {
+  it("a copied proof cannot mint a second time, not even in another session", async () => {
+    const cookie = await stepUpCookie(USER, "passkey", T0);
+    expect(await mintSudoToken(USER, cookie, SESSION, T0)).not.toBeNull();
+    expect(await mintSudoToken(USER, cookie, SESSION, T0 + 1)).toBeNull();
+    expect(
+      await mintSudoToken(USER, cookie, "another-session-bbbbbbbbbbbb", T0 + 1),
+    ).toBeNull();
+  });
+  it("a proof already spent on a single-use action cannot mint sudo", async () => {
+    const cookie = await stepUpCookie(USER, "passkey", T0);
+    const jti = cookie.split(".")[5]!;
+    spentProofs.add(jti); // as ensureStepUpProof spends it for password_set etc.
+    expect(await mintSudoToken(USER, cookie, SESSION, T0)).toBeNull();
+  });
+  it("minting spends the proof id, so the single-use claim afterwards fails", async () => {
+    const cookie = await stepUpCookie(USER, "passkey", T0);
+    const jti = cookie.split(".")[5]!;
+    expect(await mintSudoToken(USER, cookie, SESSION, T0)).not.toBeNull();
+    expect(spentProofs.has(jti)).toBe(true);
   });
 });
 

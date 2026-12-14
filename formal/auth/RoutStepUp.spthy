@@ -1,0 +1,281 @@
+theory RoutStepUp
+begin
+
+/*
+  ROUT step-up factor grants and step-up actions: TOTP/card/e-mail
+  grants, general vs action-scoped proofs, card actions and passkey-only
+  single-use actions, against a Dolev-Yao network attacker with explicit
+  partial-compromise rules.  Companion theory RoutPasskeySudo.spthy
+  covers the passkey assertion -> proof -> Sudo Mode chain (split
+  because the combined theory makes Tamarin precomputation explode, as
+  with formal/fapi2 refresh).  See README.md for the code mapping
+  (file:line), abstractions and residuals.  The passkey proof here is
+  pre-granted in Setup; its assertion chain is proved in the companion.
+*/
+
+builtins: signing, hashing
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Atomic one-time proof-id claim in PostgreSQL (rout_card_token_use,
+   db/0201), as a uniqueness restriction on Spend. */
+restriction UniqueSpend:
+  "All jti #i #j. Spend(jti) @ i & Spend(jti) @ j ==> #i = #j"
+
+/* One member with a strong factor enrolled (passkey + TOTP/card/e-mail),
+   a sign-in session and a fresh general passkey step-up proof. */
+rule Setup:
+  [ Fr(~kStep), Fr(~kSudo), Fr(~totp), Fr(~card), Fr(~mailbox)
+  , Fr(~session0), Fr(~proofJti) ]
+  --[ OnlyOnce()
+    , SecretServerKeys(~kStep, ~kSudo)
+    , SessionIssued('victim', ~session0, 'first-factor')
+    , ProofGranted('victim', 'passkey', '*', ~proofJti)
+    , ProofSecret(~proofJti,
+        sign(<'proof', 'victim', 'passkey', '*', ~proofJti>, ~kStep)) ]->
+  [ !ServerKeys(~kStep, ~kSudo)
+  , !FactorSecrets('victim', ~totp, ~card, ~mailbox)
+  , !EnrolledStrong('victim')
+  , !ServerSession('victim', ~session0)
+  , !BrowserSession('victim', ~session0)
+  , !BrowserProof('victim', 'passkey', '*', ~proofJti,
+                  sign(<'proof', 'victim', 'passkey', '*', ~proofJti>, ~kStep))
+  ]
+
+rule BrowserTotpGeneral:
+  [ !BrowserSession(user, session), !FactorSecrets(user, totp, card, mailbox) ]
+  -->
+  [ GrantRequest('browser', user, session, 'totp', '*', sign(<'totp', user>, totp)) ]
+
+rule BrowserTotpCardScoped:
+  [ !BrowserSession(user, session), !FactorSecrets(user, totp, card, mailbox) ]
+  -->
+  [ GrantRequest('browser', user, session, 'totp', 'card_reveal',
+                 sign(<'totp', user>, totp)) ]
+
+rule BrowserCardGeneral:
+  [ !BrowserSession(user, session), !FactorSecrets(user, totp, card, mailbox) ]
+  -->
+  [ GrantRequest('browser', user, session, 'card', '*', sign(<'card', user>, card)) ]
+
+rule BrowserEmailGeneral:
+  [ !BrowserSession(user, session), !FactorSecrets(user, totp, card, mailbox) ]
+  -->
+  [ GrantRequest('browser', user, session, 'email', '*',
+                 sign(<'email-code', user>, mailbox)) ]
+
+rule AttackerGrantRequest:
+  [ In(<user, session, method, scope, code>) ]
+  -->
+  [ GrantRequest('attacker', user, session, method, scope, code) ]
+
+rule ServerGrantTotp:
+  [ GrantRequest(chan, user, session, 'totp', scope, code)
+  , !ServerSession(user, session)
+  , !FactorSecrets(user, totp, card, mailbox)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~jti) ]
+  --[ Eq(verify(code, <'totp', user>, pk(totp)), true)
+    , ProofGranted(user, 'totp', scope, ~jti)
+    , ProofSecret(~jti, sign(<'proof', user, 'totp', scope, ~jti>, kStep)) ]->
+  [ ProofIssue(chan, user, 'totp', scope, ~jti) ]
+
+rule ServerGrantCard:
+  [ GrantRequest(chan, user, session, 'card', '*', code)
+  , !ServerSession(user, session)
+  , !FactorSecrets(user, totp, card, mailbox)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~jti) ]
+  --[ Eq(verify(code, <'card', user>, pk(card)), true)
+    , ProofGranted(user, 'card', '*', ~jti)
+    , ProofSecret(~jti, sign(<'proof', user, 'card', '*', ~jti>, kStep)) ]->
+  [ ProofIssue(chan, user, 'card', '*', ~jti) ]
+
+/* E-mail fallback: policy premise !NoStrong(user).  The victim has a
+   strong factor enrolled, so this rule can never fire for them in the
+   default build; MUTANT_EMAIL_DOWNGRADE lets the attacker satisfy the
+   policy premise (downgrade check removed). */
+
+rule ServerGrantEmail:
+  [ GrantRequest(chan, user, session, 'email', '*', code)
+  , !ServerSession(user, session)
+  , !NoStrong(user)
+  , !FactorSecrets(user, totp, card, mailbox)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~jti) ]
+  --[ Eq(verify(code, <'email-code', user>, pk(mailbox)), true)
+    , ProofGranted(user, 'email', '*', ~jti)
+    , ProofSecret(~jti, sign(<'proof', user, 'email', '*', ~jti>, kStep)) ]->
+  [ ProofIssue(chan, user, 'email', '*', ~jti) ]
+
+#ifdef MUTANT_EMAIL_DOWNGRADE
+rule MutantEmailPolicy:
+  [ In(user) ]
+  -->
+  [ !NoStrong(user) ]
+#endif
+
+rule ProofIssueBrowser:
+  [ ProofIssue('browser', user, method, scope, jti)
+  , !ServerKeys(kStep, kSudo) ]
+  -->
+  [ !BrowserProof(user, method, scope, jti,
+                  sign(<'proof', user, method, scope, jti>, kStep)) ]
+
+rule ProofIssueAttacker:
+  [ ProofIssue('attacker', user, method, scope, jti)
+  , !ServerKeys(kStep, kSudo) ]
+  -->
+  [ Out(<user, method, scope, jti,
+         sign(<'proof', user, method, scope, jti>, kStep)>) ]
+
+rule BrowserGeneralRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proof) ]
+  -->
+  [ ActionRequest('browser', 'general', user, session, method, scope, jti, proof) ]
+
+rule BrowserPasskeyOnlyRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proof) ]
+  -->
+  [ ActionRequest('browser', 'passkey-only', user, session, method, scope, jti, proof) ]
+
+rule BrowserCardRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proof) ]
+  -->
+  [ ActionRequest('browser', 'card', user, session, method, scope, jti, proof) ]
+
+rule AttackerActionRequest:
+  [ In(<kind, user, session, method, scope, jti, proof>) ]
+  -->
+  [ ActionRequest('attacker', kind, user, session, method, scope, jti, proof) ]
+
+/* General sensitive action (proofCoversAction, non-single-use): general
+   scope only.  The method set is exactly the grantable set
+   {passkey, totp, card, email-if-policy} because the proof MAC can only
+   be minted by a grant rule (or a compromised server key).  General
+   proofs are reusable inside their 120 s window in code; no Spend. */
+
+rule ServerGeneralAction:
+  [ ActionRequest(chan, 'general', user, session, method, scope, jti, proof)
+  , !ServerSession(user, session)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, method, scope, jti>, pk(kStep)), true)
+    , Eq(scope, '*')
+    , GeneralAccepted(chan, user, method, scope, jti) ]->
+  [ Out(<'general-done', user>) ]
+
+/* Passkey-only single-use action (vault_token_read / password_set /
+   oauth_device_approve): passkey + general scope + atomic spend. */
+
+rule ServerPasskeyOnlyAction:
+  [ ActionRequest(chan, 'passkey-only', user, session, method, scope, jti, proof)
+  , !ServerSession(user, session)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, method, scope, jti>, pk(kStep)), true)
+    , Eq(method, 'passkey')
+    , Eq(scope, '*')
+    , Spend(jti)
+    , Exchange(jti)
+    , PasskeyOnlyAccepted(chan, user, jti) ]->
+  [ Out(<'passkey-only-done', user>) ]
+
+/* Card action (card_reveal/card_lifecycle): proof scoped to the action,
+   or a general passkey proof; atomic spend either way. */
+
+rule ServerCardActionScoped:
+  [ ActionRequest(chan, 'card', user, session, method, 'card_reveal', jti, proof)
+  , !ServerSession(user, session)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, method, 'card_reveal', jti>, pk(kStep)), true)
+    , Spend(jti)
+    , Exchange(jti)
+    , CardAccepted(chan, user, method, 'card_reveal', jti) ]->
+  [ Out(<'card-done', user>) ]
+
+rule ServerCardActionPasskey:
+  [ ActionRequest(chan, 'card', user, session, 'passkey', '*', jti, proof)
+  , !ServerSession(user, session)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, 'passkey', '*', jti>, pk(kStep)), true)
+    , Spend(jti)
+    , Exchange(jti)
+    , CardAccepted(chan, user, 'passkey', '*', jti) ]->
+  [ Out(<'card-done', user>) ]
+
+rule RevealSession:
+  [ !BrowserSession(user, session) ]
+  --[ CompromiseSession(user, session) ]->
+  [ Out(session) ]
+
+rule RevealProof:
+  [ !BrowserProof(user, method, scope, jti, proof) ]
+  --[ CompromiseProof(user, jti) ]->
+  [ Out(<user, method, scope, jti, proof>) ]
+
+rule RevealServerKeys:
+  [ !ServerKeys(kStep, kSudo) ]
+  --[ CompromiseServerKeys() ]->
+  [ Out(<kStep, kSudo>) ]
+
+/* ================================================================ lemmas */
+
+lemma executable_single_use_and_general:
+  exists-trace
+  "Ex user jti1 jti2 method #i #j.
+     PasskeyOnlyAccepted('browser', user, jti1) @ i &
+     GeneralAccepted('browser', user, method, '*', jti2) @ j"
+
+lemma executable_card_scoped:
+  exists-trace
+  "Ex user jti #i. CardAccepted('browser', user, 'totp', 'card_reveal', jti) @ i"
+
+lemma secrecy_proof [reuse]:
+  "All jti proof #i #j. ProofSecret(jti, proof) @ i & K(proof) @ j ==>
+     (Ex user #k. CompromiseProof(user, jti) @ k & #k < #j) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #j)"
+
+lemma proof_grant_traces [reuse]:
+  "All chan user method scope jti #i.
+     GeneralAccepted(chan, user, method, scope, jti) @ i ==>
+     (Ex #j. ProofGranted(user, method, scope, jti) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+lemma no_email_downgrade:
+  "All chan method scope jti #i.
+     GeneralAccepted(chan, 'victim', method, scope, jti) @ i & method = 'email' ==>
+     Ex #k. CompromiseServerKeys() @ k & #k < #i"
+
+lemma general_scope_only:
+  "All chan user method scope jti #i.
+     GeneralAccepted(chan, user, method, scope, jti) @ i ==> scope = '*'"
+
+lemma passkey_only_action_traces:
+  "All chan user jti #i. PasskeyOnlyAccepted(chan, user, jti) @ i ==>
+     (Ex #j. ProofGranted(user, 'passkey', '*', jti) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* The fix: one proof id, at most one exchange among {sudo mint,
+   passkey-only single-use action, card action}.  Pre-fix
+   (MUTANT_NO_SPEND_ON_MINT) this is falsified by mint + single-use,
+   and by two mints in two sessions. */
+
+lemma attacker_action_needs_proof:
+  "All user method scope jti #i.
+     GeneralAccepted('attacker', user, method, scope, jti) @ i ==>
+     (Ex #k. CompromiseProof(user, jti) @ k & #k < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* Single-use actions spend the proof id: at most one of {passkey-only
+   action, card action} per proof.  Sudo mint joins this exchange set in
+   RoutPasskeySudo.spthy (proof_single_exchange). */
+lemma single_use_exchange_once:
+  "All jti #i #j. Exchange(jti) @ i & Exchange(jti) @ j ==> #i = #j"
+
+end

@@ -1,0 +1,113 @@
+theory RoutPrf
+begin
+
+/*
+  WebAuthn PRF purpose separation against a Dolev-Yao attacker with
+  explicit per-purpose compromise.  Companion theory RoutOpaqueLogin.spthy
+  covers OPAQUE password sign-in.  See README.md for the code mapping
+  (file:line) and residuals.
+
+  PRF outputs are per-purpose secrets h(<'prf', credential secret,
+  purpose salt>); in code they are produced on the UI thread and
+  transferred straight into the crypto enclave, never sent to a server
+  and never stored.  No rule outputs them except explicit compromise
+  of that purpose.  There is no PRF<->OPAQUE binding in code and none
+  is claimed: OPAQUE registration is bound to a passkey assertion
+  proof, not to PRF output.
+*/
+
+builtins: hashing, signing
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+rule Setup:
+  [ Fr(~prfCred), Fr(~guestSk) ]
+  --[ OnlyOnce()
+    , SecretPrfCred('victim', ~prfCred) ]->
+  [ !PrfCred('victim', ~prfCred)
+  , !GuestCred('victim', ~guestSk)
+  ]
+
+/* Per-purpose PRF outputs (own salt per purpose in code: ledger,
+   recovery ceremony, pairwise, guest vault, e2ee).  Derived keys stay
+   inside the client/enclave.  MUTANT_PRF_SAME_SALT collapses every
+   salt to one. */
+#ifdef MUTANT_PRF_SAME_SALT
+rule PrfDeriveLedger:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'ledger', h(<'prf', prfCred, 'salt-shared'>)) ]->
+  [ !DerivedKey(user, 'ledger', h(<'prf', prfCred, 'salt-shared'>)) ]
+
+rule PrfDeriveCeremony:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'ceremony', h(<'prf', prfCred, 'salt-shared'>)) ]->
+  [ !DerivedKey(user, 'ceremony', h(<'prf', prfCred, 'salt-shared'>)) ]
+
+rule PrfDeriveGuest:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'guest', h(<'prf', prfCred, 'salt-shared'>)) ]->
+  [ !DerivedKey(user, 'guest', h(<'prf', prfCred, 'salt-shared'>)) ]
+#else
+rule PrfDeriveLedger:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'ledger', h(<'prf', prfCred, 'salt-ledger'>)) ]->
+  [ !DerivedKey(user, 'ledger', h(<'prf', prfCred, 'salt-ledger'>)) ]
+
+rule PrfDeriveCeremony:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'ceremony', h(<'prf', prfCred, 'salt-ceremony'>)) ]->
+  [ !DerivedKey(user, 'ceremony', h(<'prf', prfCred, 'salt-ceremony'>)) ]
+
+rule PrfDeriveGuest:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'guest', h(<'prf', prfCred, 'salt-guest'>)) ]->
+  [ !DerivedKey(user, 'guest', h(<'prf', prfCred, 'salt-guest'>)) ]
+#endif
+
+/* Guest-vault signature fallback: deterministic assertion signature as
+   key material, method-bound in the HKDF info in code, so it can never
+   equal the PRF-derived guest secret. */
+rule GuestSignatureKey:
+  [ !GuestCred(user, guestSk) ]
+  --[ SignatureDerived(user,
+        h(<'guest-derived', 'signature',
+           sign(<'guest-fallback-challenge'>, guestSk), user>)) ]->
+  [ !DerivedKey(user, 'guest-signature',
+        h(<'guest-derived', 'signature',
+           sign(<'guest-fallback-challenge'>, guestSk), user>)) ]
+
+rule RevealPrfCred:
+  [ !PrfCred(user, prfCred) ]
+  --[ CompromisePrf(user) ]->
+  [ Out(prfCred) ]
+
+rule RevealDerived:
+  [ !DerivedKey(user, purpose, key) ]
+  --[ CompromiseDerived(user, purpose) ]->
+  [ Out(key) ]
+
+/* ================================================================ lemmas */
+
+lemma executable_prf:
+  exists-trace
+  "Ex user key #i. PrfOutput(user, 'ledger', key) @ i"
+
+lemma secrecy_prf_cred [reuse]:
+  "All user prfCred #i #j. SecretPrfCred(user, prfCred) @ i & K(prfCred) @ j ==>
+     Ex #k. CompromisePrf(user) @ k & #k < #j"
+
+/* PRF purpose separation: one purpose output is known only if that
+   purpose or the credential itself was compromised. */
+lemma prf_purpose_separation:
+  "All user purpose key #i #j.
+     PrfOutput(user, purpose, key) @ i & K(key) @ j ==>
+     (Ex #k. CompromiseDerived(user, purpose) @ k & #k < #j) |
+     (Ex #k. CompromisePrf(user) @ k & #k < #j)"
+
+lemma guest_method_separation:
+  "All user key #i #j.
+     PrfOutput(user, 'guest', key) @ i &
+     SignatureDerived(user, key) @ j ==> F"
+
+end
