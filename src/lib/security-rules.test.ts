@@ -107,6 +107,16 @@ describe("security headers", () => {
       "require-corp",
     );
   });
+  it("admin mode enforces COEP on every path, public mode unchanged", () => {
+    for (const path of ["/", "/admin", "/admin/users", "/auth/sign-in", "/api/health", "/nope"]) {
+      const h = securityHeaders(true, path, { nonce: "n", adminMode: true });
+      expect(h["Cross-Origin-Embedder-Policy"], path).toBe("require-corp");
+      expect(h["Cross-Origin-Embedder-Policy-Report-Only"], path).toBeUndefined();
+    }
+    const pub = securityHeaders(true, "/admin", { nonce: "n" });
+    expect(pub["Cross-Origin-Embedder-Policy"]).toBeUndefined();
+    expect(pub["Cross-Origin-Embedder-Policy-Report-Only"]).toContain("require-corp");
+  });
   it("flags weak session cookies", () => {
     expect(
       sessionCookieProblems("__Host-rout_session=a; Path=/; HttpOnly; Secure; SameSite=Lax"),
