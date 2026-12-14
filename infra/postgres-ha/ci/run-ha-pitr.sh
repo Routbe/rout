@@ -149,7 +149,7 @@ CONF
 chmod 644 "$WORK/pgbackrest.conf"
 
 cat > "$WORK/replica-auto.conf" <<'CONF'
-primary_conninfo = 'host=pg-primary port=5432 user=replicator application_name=rout-data-2 sslmode=verify-full sslrootcert=/run/tls/ca.crt sslcert=/run/tls/client-replicator.crt sslkey=/run/tls/client-replicator.key'
+primary_conninfo = 'host=pg-primary port=5432 user=replicator application_name=rout_data_2 sslmode=verify-full sslrootcert=/run/tls/ca.crt sslcert=/run/tls/client-replicator.crt sslkey=/run/tls/client-replicator.key'
 primary_slot_name = 'rout_data_2'
 CONF
 chmod 644 "$WORK/replica-auto.conf"
@@ -356,7 +356,7 @@ docker run --rm --network "$NET" --user postgres \
   -e PGSSLROOTCERT=/run/tls/ca.crt \
   -e PGSSLCERT=/run/tls/client-replicator.crt \
   -e PGSSLKEY=/run/tls/client-replicator.key \
-  -e PGAPPNAME=rout-data-2 \
+  -e PGAPPNAME=rout_data_2 \
   -v "$VOL_REPLICA:/var/lib/postgresql/data" \
   -v "$TLS:/run/tls:ro" \
   "$IMAGE" pg_basebackup -h pg-primary -p 5432 -U replicator \
@@ -370,18 +370,20 @@ start_pg "$REPLICA" "$VOL_REPLICA" pg-replica on
 wait_ready "$REPLICA"
 poll_scalar "$REPLICA" "select pg_is_in_recovery()" "t" "replica_in_recovery"
 poll_scalar "$PRIMARY" \
-  "select count(*) from pg_stat_replication where application_name='rout-data-2'" \
+  "select count(*) from pg_stat_replication where application_name='rout_data_2'" \
   "1" "replica_streaming"
 
-# Patroni would manage synchronous_standby_names dynamically; here the
+# Application name uses an underscore: hyphenated names need quoting
+# in synchronous_standby_names and Patroni's rendering of that is a
+# staging check. Patroni would manage synchronous_standby_names dynamically; here the
 # same PostgreSQL mechanism is switched on once the replica streams,
 # exactly the state synchronous_mode=true maintains.
 # ALTER SYSTEM cannot run inside a transaction block, so it gets its
 # own -c (a multi-statement -c is one implicit transaction).
-psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 ("rout-data-2")'" >/dev/null
+psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout_data_2)'" >/dev/null
 psql_local "$PRIMARY" -Atc "select pg_reload_conf()" >/dev/null
 poll_scalar "$PRIMARY" \
-  "select sync_state from pg_stat_replication where application_name='rout-data-2'" \
+  "select sync_state from pg_stat_replication where application_name='rout_data_2'" \
   "sync" "synchronous_standby_sync_state"
 
 psql_local "$PRIMARY" -c "
