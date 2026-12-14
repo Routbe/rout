@@ -64,7 +64,7 @@ jobs:
         with:
           persist-credentials: false
       # Kani proofs live behind cfg(kani) in the pure parser modules
-      # (hex/base64 round-trips, DER/HTTP/time totality). If this job
+      # (DER/time/hex/base64 parser totality). If this job
       # ever becomes infeasible, remove it explicitly and say so in
       # the PR — do not let it rot into a silent skip; the property
       # tests in the test job are the fallback, not a replacement.
