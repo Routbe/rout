@@ -158,7 +158,8 @@ def static_failures(pins: dict) -> list[str]:
     need("built image platform" in containers_yml
          and '[ "$os" = "linux" ] && [ "$arch" = "amd64" ]' in containers_yml,
          "containers.yml must assert the built image is linux/amd64")
-    need("sbom: true" in containers_yml and "cyclonedx" in containers_yml,
+    need("anchore/sbom-action@" in containers_yml
+         and "format: cyclonedx-json" in containers_yml,
          "containers.yml must generate a CycloneDX SBOM per image")
     need("supply-chain-check.py" in containers_yml,
          "containers.yml must run the supply-chain gate")

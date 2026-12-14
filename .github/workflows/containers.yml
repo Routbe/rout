@@ -95,8 +95,14 @@ jobs:
           # and the gate step below asserting the built image is
           # linux/amd64 before anything else passes.
           load: true
-          sbom: true
-          provenance: mode=max
+          # In-build SBOM/provenance attestations make buildx export
+          # a manifest list, which the docker exporter refuses on
+          # load with the amd64 manifest-digest bases. They were
+          # never pushed anywhere; the SBOM that counts is the
+          # CycloneDX document below, cosign-signed and verified in
+          # this job, and provenance is attested on main below.
+          sbom: false
+          provenance: false
       - name: CycloneDX SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
