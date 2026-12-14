@@ -9,8 +9,12 @@
  *  2. Nitro's public-asset manifest in dist/server/index.mjs embeds the
  *     mtime of every copied public asset (the moment the build wrote it).
  *     The etags beside them are content hashes and already deterministic.
- * Rewrite both to SOURCE_DATE_EPOCH (commit time in CI/Docker, epoch 0
- * when unset) so the bytes depend only on the source. Fail-closed: a
+ *  3. The same manifest lists its entries in filesystem walk order,
+ *     which differs between clean build containers (measured in CI:
+ *     identical size, shuffled keys). Entries are sorted by path.
+ * Rewrite the stamps to SOURCE_DATE_EPOCH (commit time in CI/Docker,
+ * epoch 0 when unset) and sort the manifest so the bytes depend only
+ * on the source. Fail-closed: a
  * missing file, field, manifest segment or zero rewrites is an error,
  * never a silent skip — a Nitro upgrade that changes the shape must be
  * noticed here, not by a diverging image digest.
@@ -71,5 +75,64 @@ if (rewrites === 0) {
   console.error(`normalize-dist: no asset mtimes found in ${bundlePath} manifest segment`);
   process.exit(1);
 }
-writeFileSync(bundlePath, bundle.slice(0, segmentStart) + segment + bundle.slice(segmentEnd));
-console.log(`normalize-dist: ${bundlePath} ${rewrites} asset mtimes -> ${iso}`);
+
+// 3. Sort the manifest entries by path (codepoint order). The segment
+// shape is exact: a header line, the assignment line, then per entry a
+// `\t"<path>": {` line, inner `\t\t...` lines and a `\t}`/`\t},` line,
+// then `};`. Anything else is a shape change and fails closed.
+const lines = segment.split("\n");
+const header = lines.slice(0, 2);
+const footer = lines.slice(-2);
+if (header[1] !== "var public_assets_data_default = {" || footer[0] !== "};" || footer[1] !== "") {
+  console.error(`normalize-dist: unexpected public-assets segment shape in ${bundlePath}`);
+  process.exit(1);
+}
+const entries = [];
+let current = null;
+for (const line of lines.slice(2, -2)) {
+  if (line.startsWith('\t"')) {
+    if (current) {
+      console.error(`normalize-dist: unterminated manifest entry in ${bundlePath}`);
+      process.exit(1);
+    }
+    const match = /^\t("(?:[^"\\]|\\.)*"): \{$/.exec(line);
+    if (!match) {
+      console.error(`normalize-dist: unexpected manifest entry line: ${line}`);
+      process.exit(1);
+    }
+    current = { key: JSON.parse(match[1]), lines: [line] };
+  } else if (line === "\t}" || line === "\t},") {
+    if (!current) {
+      console.error(`normalize-dist: manifest entry close without open in ${bundlePath}`);
+      process.exit(1);
+    }
+    current.lines.push("\t}");
+    entries.push(current);
+    current = null;
+  } else if (current && line.startsWith("\t\t")) {
+    current.lines.push(line);
+  } else {
+    console.error(`normalize-dist: unexpected manifest line: ${line}`);
+    process.exit(1);
+  }
+}
+if (current || entries.length !== rewrites) {
+  console.error(
+    `normalize-dist: manifest entries ${entries.length} != mtime rewrites ${rewrites} in ${bundlePath}`,
+  );
+  process.exit(1);
+}
+entries.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+const sortedSegment = [
+  ...header,
+  ...entries.flatMap((entry, index) => [
+    ...entry.lines.slice(0, -1),
+    index === entries.length - 1 ? "\t}" : "\t},",
+  ]),
+  "};",
+  "",
+].join("\n");
+writeFileSync(bundlePath, bundle.slice(0, segmentStart) + sortedSegment + bundle.slice(segmentEnd));
+console.log(
+  `normalize-dist: ${bundlePath} ${rewrites} asset mtimes -> ${iso}, ${entries.length} manifest entries sorted`,
+);
