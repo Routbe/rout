@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Project RoutComposition.spthy onto a subsystem for the lemmas
 whose full-theory saturation exhausts CI runner memory
-(revocation + executable_fapi).  Same lemma statements, same
+(revocation + executable_fapi + refresh_single_use).  Same lemma statements, same
 rules for the subsystem under test; unrelated protocol sections
 and the lemmas that reference them are cut.  Cross-protocol
 lemmas always run on the full theory.  See README.md."""
