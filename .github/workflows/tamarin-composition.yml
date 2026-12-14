@@ -30,10 +30,38 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - main-sources
-          - main-auth
-          - main-fapi
-          - main-revocation
+          - session_state_sources
+          - par_record_sources
+          - stepup_verified_sources
+          - code_record_sources
+          - consent_state_sources
+          - family_state_sources
+          - token_record_sources
+          - refresh_record_sources
+          - client_held_sources
+          - client_refresh_sources
+          - browser_proof_sources
+          - executable_composition
+          - executable_opaque_and_refresh
+          - secrecy_password
+          - secrecy_device_key
+          - secrecy_prf_cred
+          - sudo_traces_to_passkey
+          - proof_session_binding
+          - proof_single_exchange
+          - sudo_accept_needs_device
+          - prf_purpose_separation
+          - opaque_session_method
+          - stepup_scope_binding
+          - code_traces_to_stepup
+          - code_dpop_binding
+          - token_binding
+          - refresh_single_use
+          - dpop_proof_single_use
+          - jar_single_use
+          - no_sudo_after_session_revoke
+          - no_proof_after_credential_revoke
+          - no_rs_after_family_revoke
           - mutant-stepup-unbound-scope
           - mutant-no-g6
           - mutant-proof-unbound
