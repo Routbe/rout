@@ -23,6 +23,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { useAuth } from "@/hooks/useAuth";
 import { i18n as trI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 interface Scan {
   scanned_at: string;
@@ -302,11 +303,7 @@ export default function Stats() {
         {data && (
           <div className="space-y-6">
             <div
-              className="rounded-2xl border border-border bg-card p-6"
-              style={{
-                boxShadow:
-                  "0 14px 8px 0 rgba(64, 64, 64, 0.04), 0 6px 6px 0 rgba(64, 64, 64, 0.07), 0 2px 3px 0 rgba(64, 64, 64, 0.08)",
-              }}
+              className="rounded-2xl border border-border bg-card p-6 shadow-[0_14px_8px_0_rgba(64,64,64,0.04),0_6px_6px_0_rgba(64,64,64,0.07),0_2px_3px_0_rgba(64,64,64,0.08)]"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -461,14 +458,14 @@ export default function Stats() {
                 {byDay.map((d) => (
                   <div key={d.date} className="flex-1 flex flex-col items-center gap-1">
                     <div className="w-full flex-1 flex items-end">
-                      <div
-                        className="w-full rounded-t bg-foreground/80"
-                        style={{
+                      <DynStyle style={{
                           height: `${(d.count / maxCount) * 100}%`,
                           minHeight: d.count > 0 ? 4 : 1,
-                        }}
+                        }}><div
+                        className="w-full rounded-t bg-foreground/80"
+
                         title={`${d.date}: ${d.count}`}
-                      />
+                      /></DynStyle>
                     </div>
                     <span className="text-[10px] text-muted-foreground">{d.date.slice(5)}</span>
                   </div>
@@ -536,7 +533,7 @@ function BreakdownCard({
                   </span>
                 </div>
                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full bg-foreground/70" style={{ width: `${pct}%` }} />
+                  <DynStyle style={{ width: `${pct}%` }}><div className="h-full bg-foreground/70"  /></DynStyle>
                 </div>
               </div>
             );

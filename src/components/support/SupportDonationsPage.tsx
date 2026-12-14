@@ -17,6 +17,7 @@ import type { DonationView, SupportOverview } from "@/lib/support/support.server
 import type { SignedReceipt } from "@/lib/support/receipt";
 import { VerifiedSupporterCrown } from "./VerifiedSupporterCrown";
 import { SupportNav } from "./SupportNav";
+import { DynStyle } from "@/components/DynStyle";
 
 const K = "pages.supportfund.";
 const card = "rounded-xl border border-border/60 bg-card p-5 shadow-sm";
@@ -76,7 +77,7 @@ function CoverageBar({ overview }: { overview: SupportOverview }) {
       ) : (
         <>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, c.percent)}>
-            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, c.percent)}%` }} />
+            <DynStyle style={{ width: `${Math.min(100, c.percent)}%` }}><div className="h-full rounded-full bg-primary transition-[width]"  /></DynStyle>
           </div>
           <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm">
             <span className="font-medium">{t("coverage.known", { percent: c.percent, cost: euro(c.costCents) })}</span>

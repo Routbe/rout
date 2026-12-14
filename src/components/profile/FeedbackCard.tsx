@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/lib/i18n";
 import { getPublicFeedback, sendFeedbackResponse } from "@/lib/feedback.functions";
 import { feedbackPath, validFeedbackAnswer, type PublicFeedback } from "@/lib/feedback";
+import { DynStyle } from "@/components/DynStyle";
 
 export function FeedbackCard({ item, style, preview = false }: { item: PublicFeedback; style?: CSSProperties; preview?: boolean }) {
   const { t } = useI18n();
@@ -26,7 +27,7 @@ export function FeedbackCard({ item, style, preview = false }: { item: PublicFee
   const max = form.type === "nps_10" ? 10 : form.type === "emoji_3" ? 3 : 5;
   const values = Array.from({ length: max + (form.type === "nps_10" ? 1 : 0) }, (_, i) => i + (form.type === "nps_10" ? 0 : 1));
   const review = featured[slide % Math.max(1, featured.length)];
-  return <article className="w-full space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground" style={style}>
+  return <DynStyle style={style}><article className="w-full space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground" >
     <h3 className="break-words text-base font-semibold">{form.title}</h3>
     {done ? <p role="status" className="flex items-center gap-2 text-sm"><Check className="size-4" />{t("feedback.thanks")}</p> : <form className="space-y-3" onSubmit={async e => {
       e.preventDefault();
@@ -56,7 +57,7 @@ export function FeedbackCard({ item, style, preview = false }: { item: PublicFee
       <div className="flex items-center justify-between gap-2"><span className="text-xs">{review.reviewerName || t("feedback.anonymous")}{review.rating != null && ` · ${review.rating} / ${max}`}</span>
       {featured.length > 1 && <div className="flex gap-1"><Button size="icon" variant="ghost" aria-label={t("feedback.previous")} onClick={() => setSlide((slide + featured.length - 1) % featured.length)}><ArrowLeft className="size-4" /></Button><Button size="icon" variant="ghost" aria-label={t("feedback.next")} onClick={() => setSlide((slide + 1) % featured.length)}><ArrowRight className="size-4" /></Button></div>}</div>
     </div>}
-  </article>;
+  </article></DynStyle>;
 }
 
 export function ProfileFeedback({ handle, space, formId, style }: { handle: string; space: "root" | "alias" | "workspace"; formId?: string; style?: CSSProperties }) {

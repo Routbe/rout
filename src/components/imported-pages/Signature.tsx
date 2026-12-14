@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { i18n as trI18n } from "@/lib/i18n";
+import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
 
 interface SigData {
   name: string;
@@ -147,11 +148,7 @@ export default function SignaturePage() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-white p-6">
             <p className="mb-3 text-xs uppercase tracking-widest text-neutral-500">Live view</p>
-            <iframe
-              title="Handtekening preview"
-              srcDoc={`<!doctype html><html><body style="margin:0;padding:4px;background:#ffffff;">${html}</body></html>`}
-              className="h-[160px] w-full border-0"
-            />
+            <HtmlPreviewFrame title="Handtekening preview" html={`<!doctype html><html><body style="margin:0;padding:4px;background:#ffffff;">${html}</body></html>`} className="h-[160px] w-full border-0" />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

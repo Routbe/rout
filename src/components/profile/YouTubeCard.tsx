@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { proxied } from "@/lib/image-proxy-rules";
 import { formatCount, type YouTubeCard as Card } from "@/lib/youtube-format";
+import { DynStyle } from "@/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 
@@ -11,9 +12,9 @@ export function YouTubeCardView({ card, theme, cardStyle, live }: { card: Card; 
   const { t } = useTranslation();
   const avatar = proxied(card.avatar);
   return (
-    <div
+    <DynStyle style={{ background: theme.card, borderColor: theme.border, color: theme.text, ...cardStyle }}><div
       className="w-full rounded-2xl border p-4 text-left"
-      style={{ background: theme.card, borderColor: theme.border, color: theme.text, ...cardStyle }}
+
     >
       {live && (
         <a
@@ -23,27 +24,27 @@ export function YouTubeCardView({ card, theme, cardStyle, live }: { card: Card; 
           className="mb-3 flex items-center gap-2 text-xs font-semibold"
         >
           <span className="relative flex h-2.5 w-2.5" aria-hidden>
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" style={{ background: YT_RED }} />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: YT_RED }} />
+            <DynStyle style={{ background: YT_RED }}><span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"  /></DynStyle>
+            <DynStyle style={{ background: YT_RED }}><span className="relative inline-flex h-2.5 w-2.5 rounded-full"  /></DynStyle>
           </span>
-          <span style={{ color: YT_RED }}>LIVE NOW</span>
-          <span className="truncate" style={{ color: theme.muted }}>{live.title}</span>
+          <DynStyle style={{ color: YT_RED }}><span >LIVE NOW</span></DynStyle>
+          <DynStyle style={{ color: theme.muted }}><span className="truncate" >{live.title}</span></DynStyle>
         </a>
       )}
       <a href={card.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3">
         {avatar ? (
           <img src={avatar} alt={t("image.profilePhotoOf", { name: card.title })} referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded-full object-cover" />
         ) : (
-          <span className="h-12 w-12 shrink-0 rounded-full" style={{ background: theme.border }} />
+          <DynStyle style={{ background: theme.border }}><span className="h-12 w-12 shrink-0 rounded-full"  /></DynStyle>
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{card.title}</p>
-          <p className="text-xs" style={{ color: theme.muted }}>
+          <DynStyle style={{ color: theme.muted }}><p className="text-xs" >
             {card.subscribers != null && <>{formatCount(card.subscribers)}  {t("profile.subscribersSuffix")} </>}
             {formatCount(card.views)}  {t("profile.views")} {card.videoCount != null && <> · {formatCount(card.videoCount)}  {t("profile.videos")} </>}
-          </p>
+          </p></DynStyle>
         </div>
-        <span className="flex items-center gap-1 text-xs font-medium" style={{ color: theme.muted }}><YouTubeMark /> ↗</span>
+        <DynStyle style={{ color: theme.muted }}><span className="flex items-center gap-1 text-xs font-medium" ><YouTubeMark /> ↗</span></DynStyle>
       </a>
       {card.videos.length > 0 && (
         <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -61,7 +62,7 @@ export function YouTubeCardView({ card, theme, cardStyle, live }: { card: Card; 
                       className="aspect-video w-full rounded-lg object-cover"
                     />
                   ) : (
-                    <span className="block aspect-video w-full rounded-lg" style={{ background: theme.border }} />
+                    <DynStyle style={{ background: theme.border }}><span className="block aspect-video w-full rounded-lg"  /></DynStyle>
                   )}
                   <span className="mt-1 line-clamp-2 block text-xs">{v.title}</span>
                 </a>
@@ -70,7 +71,7 @@ export function YouTubeCardView({ card, theme, cardStyle, live }: { card: Card; 
           })}
         </ul>
       )}
-    </div>
+    </div></DynStyle>
   );
 }
 

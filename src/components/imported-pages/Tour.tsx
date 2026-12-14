@@ -26,6 +26,7 @@ import { normalizeHandleForStorage } from "@/lib/handle-rules";
 import { strictHandleIssue } from "@/lib/handle-validation";
 import { DEFAULT_DISPLAY_PREFS } from "@/lib/profile-display";
 import { themeOf, type ProfileBlock, type ProfileRecord } from "@/lib/profile";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * /tour — de publieke rondleiding. Op desktop staan de vragen links en het
@@ -210,14 +211,14 @@ export default function Tour() {
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("tour.preview.label")}
               </p>
-              <div
+              <DynStyle style={{ background: themeOf(design.theme)?.bg }}><div
                 className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-lg transition-[background] duration-500"
-                style={{ background: themeOf(design.theme)?.bg }}
+
               >
                 <div className="max-h-[38vh] overflow-y-auto overscroll-contain lg:max-h-[70vh]">
                   <ProfileView profile={preview} free />
                 </div>
-              </div>
+              </div></DynStyle>
             </section>
           ) : null}
         </div>

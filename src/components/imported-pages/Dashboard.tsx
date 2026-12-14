@@ -37,6 +37,7 @@ import { db } from "@/lib/db/client";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardOverview } from "@/lib/dashboard.functions";
 import { toast } from "sonner";
+import { DynStyle } from "@/components/DynStyle";
 
 interface Totals {
   saved: number;
@@ -74,11 +75,11 @@ function Sparkline({ data }: { data: number[] }) {
   return (
     <div className="flex h-16 items-end gap-1" role="img" aria-label={t("studio.dashboard.trendLabel")}>
       {data.map((v, i) => (
-        <span
-          key={i}
+        <DynStyle key={i} style={{ height: `${Math.max(4, (v / max) * 100)}%` }}><span
+
           className="flex-1 rounded-sm bg-foreground/80"
-          style={{ height: `${Math.max(4, (v / max) * 100)}%` }}
-        />
+
+        /></DynStyle>
       ))}
     </div>
   );

@@ -3,6 +3,7 @@ import { useLiveFresh } from "@/hooks/useLiveFresh";
 import { useTranslation } from "react-i18next";
 import { proxied } from "@/lib/image-proxy-rules";
 import { LASTFM_IDLE, type LastfmStatus } from "@/lib/integrations/lastfm";
+import { DynStyle } from "@/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 
@@ -26,7 +27,7 @@ export function LastfmCard({ handle, theme }: { handle: string; theme: Theme }) 
     <>
       {art && <img src={art} alt={t("image.albumArt", { title: d.track })} className="h-10 w-10 rounded-lg object-cover" loading="lazy" />}
       <div className="min-w-0 flex-1 text-left">
-        <p className="truncate text-xs" style={{ color: theme.muted }}>{t("lastfm.now")}</p>
+        <DynStyle style={{ color: theme.muted }}><p className="truncate text-xs" >{t("lastfm.now")}</p></DynStyle>
         <p className="truncate text-sm font-medium">{d.track}{d.artist ? ` – ${d.artist}` : ""}</p>
       </div>
       <span className="rout-eq" aria-hidden><i /><i /><i /><i /></span>
@@ -35,8 +36,8 @@ export function LastfmCard({ handle, theme }: { handle: string; theme: Theme }) 
   const cls = "mx-auto flex w-full max-w-md items-center gap-3 rounded-2xl border px-3 py-2.5";
   const style = { background: theme.card, borderColor: theme.border, color: theme.text };
   return d.url ? (
-    <a href={d.url} target="_blank" rel="noopener noreferrer" className={cls} style={style} aria-label={`${t("lastfm.label")}: ${d.track}${d.artist ? ` – ${d.artist}` : ""}`}>{body}</a>
+    <DynStyle style={style}><a href={d.url} target="_blank" rel="noopener noreferrer" className={cls}  aria-label={`${t("lastfm.label")}: ${d.track}${d.artist ? ` – ${d.artist}` : ""}`}>{body}</a></DynStyle>
   ) : (
-    <div className={cls} style={style} aria-live="polite">{body}</div>
+    <DynStyle style={style}><div className={cls}  aria-live="polite">{body}</div></DynStyle>
   );
 }

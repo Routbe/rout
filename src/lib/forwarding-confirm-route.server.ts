@@ -7,17 +7,23 @@
  * confirmForwardingToken. Responses never echo the destination address.
  */
 
+// The one stylesheet is pinned by hash; no style attributes anywhere,
+// matching the app-wide style-src-attr 'none' (BROWSER-HARDENING.md).
+const PAGE_CSS =
+  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5}button{padding:.6rem 1.2rem;border-radius:999px;border:0;background:#111;color:#fff;cursor:pointer}";
+
 const HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
+  "content-security-policy":
+    "default-src 'none'; style-src-elem 'sha256-ukoMn/fwQBKpv9auA4oZsPTkvx5rlkMq4ll1T2CXeUg='; style-src-attr 'none'; form-action 'self'; base-uri 'none'",
   "x-content-type-options": "nosniff",
 } as const;
 
 function page(title: string, body: string, status = 200): Response {
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5">${body}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${PAGE_CSS}</style></head><body>${body}</body></html>`,
     { status, headers: HEADERS },
   );
 }
@@ -42,7 +48,7 @@ export function confirmForwardGet(request: Request): Response {
 <p>Confirm that this inbox should receive mail from your ROUT alias. Nothing changes until you press the button.</p>
 <form method="post" action="/api/public/email/confirm-forward">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
-<button type="submit" style="padding:.6rem 1.2rem;border-radius:999px;border:0;background:#111;color:#fff;cursor:pointer">Confirm this address</button>
+<button type="submit">Confirm this address</button>
 </form>
 <p>If you did not request this, close this page — no change will be made.</p>`,
   );
