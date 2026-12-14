@@ -61,7 +61,16 @@ console.log(`normalize-dist: ${nitroPath} date -> ${iso}`);
 const bundlePath = process.argv[3] ?? "dist/server/index.mjs";
 const bundle = read(bundlePath);
 const segmentStart = bundle.indexOf("#nitro/virtual/public-assets-data");
-const segmentEnd = segmentStart === -1 ? -1 : bundle.indexOf("//#endregion", segmentStart);
+// The bundler's section terminator changed with vite 8.4.2: older
+// bundles end the segment with `//#endregion`, newer ones start the
+// next Nitro virtual module directly. Accept exactly those two.
+const endMarkers =
+  segmentStart === -1
+    ? []
+    : ["//#endregion", "// #nitro/virtual/public-assets-node"]
+        .map((marker) => bundle.indexOf(marker, segmentStart))
+        .filter((index) => index !== -1);
+const segmentEnd = endMarkers.length ? Math.min(...endMarkers) : -1;
 if (segmentStart === -1 || segmentEnd === -1) {
   console.error(`normalize-dist: public-assets-data segment not found in ${bundlePath}`);
   process.exit(1);
