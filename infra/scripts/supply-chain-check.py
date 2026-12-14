@@ -153,8 +153,9 @@ def static_failures(pins: dict) -> list[str]:
          "containers.yml COSIGN_VERSION drifted from pins.json")
     need(cosign.get("sha256", "") in containers_yml,
          "containers.yml cosign checksum drifted from pins.json")
-    need("platforms: linux/amd64" in containers_yml,
-         "containers.yml must build for linux/amd64 only")
+    need("built image platform" in containers_yml
+         and '[ "$os" = "linux" ] && [ "$arch" = "amd64" ]' in containers_yml,
+         "containers.yml must assert the built image is linux/amd64")
     need("sbom: true" in containers_yml and "cyclonedx" in containers_yml,
          "containers.yml must generate a CycloneDX SBOM per image")
     need("supply-chain-check.py" in containers_yml,

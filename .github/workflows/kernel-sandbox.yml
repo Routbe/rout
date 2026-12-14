@@ -103,6 +103,7 @@ jobs:
       - name: Compile the eBPF LSM object and verify its hooks
         run: |
           set -euo pipefail
+          sudo add-apt-repository -y universe >/dev/null 2>&1 || true
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang libbpf-dev bpftool
           work="$RUNNER_TEMP/lsm" && mkdir -p "$work"

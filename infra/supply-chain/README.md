@@ -17,8 +17,9 @@ recorded alongside only as provenance. A pin that silently resolves
 through an index to whatever architecture a builder happens to be is
 exactly what this forbids. Dockerfiles state
 `FROM --platform=linux/amd64`, compose states `platform: linux/amd64`
-per service, and the containers workflow builds `platforms:
-linux/amd64` only, on a pinned `ubuntu-24.04` runner.
+per service, and the containers workflow builds on a pinned
+`ubuntu-24.04` (amd64) runner and asserts the built image really is
+`linux/amd64` before the SBOM/cosign gate passes.
 
 ## No floating tags
 
