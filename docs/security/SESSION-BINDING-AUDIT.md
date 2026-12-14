@@ -1,6 +1,6 @@
 # Sessie-binding audit — anti-cookie-theft / device-bound hardening
 
-Status: audit op `main` 0834ec5c, 2026-12-14 (nachtshift track 6).
+Status: audit op `main` 0834ec5c, 2026-12-14 (nachtshift track 6). S1 t/m S4 zijn uitgewerkt in de sessie-hardening-PR op main `00bb6481` (db/0331 voorbereid, niet toegepast); zie `SESSION-HARDENING.md` voor ontwerp, rollout en restrisico's.
 Scope: de Better Auth-sessiecookie (System A) en wat een gestolen cookie
 waard is. Geen gedragswijziging in deze PR: de gaten hieronder vragen
 eigen PR's met eigen akkoord, omdat ze inloggedrag raken.

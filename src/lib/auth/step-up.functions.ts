@@ -144,7 +144,9 @@ export const refreshSessionFreshness = createServerFn({ method: "POST" })
     const token = raw ? decodeURIComponent(raw).split(".")[0] : "";
     if (!token) throw new Error("Geen actieve sessie gevonden.");
     const { sql } = await import("@/lib/neon");
-    await sql`update neon_auth.session set "createdAt" = now() where token = ${token} and "expiresAt" > now()`;
+    // The database only holds the token's hash (S2); look up by stored form.
+    const { storedSessionToken } = await import("./session-token-hash");
+    await sql`update neon_auth.session set "createdAt" = now() where token = ${await storedSessionToken(token)} and "expiresAt" > now()`;
     return { ok: true as const };
   });
 
