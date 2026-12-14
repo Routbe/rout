@@ -4,13 +4,21 @@
 # Synthetic data only, throwaway CA/certificates/passphrase, no
 # production database, secret or network target. Proves at PostgreSQL
 # level: mTLS verify-full (positive and negative), deny-by-default role
-# probes, synchronous replication, replica promotion, pgBackRest
-# encrypted backup + WAL archiving, wrong-passphrase restore refusal,
+# probes, strict synchronous replication (remote_apply, commits
+# block without the synchronous standby instead of degrading to
+# async), replica promotion with the promoted primary still fenced
+# until its peer returns, pgBackRest encrypted backup + WAL
+# archiving, wrong-passphrase restore refusal,
 # and PITR restore to a timestamp between a before/after row with
 # row-count, hash-chain and RLS verification.
 #
-# Patroni/etcd orchestration itself is NOT proven here: the production
-# image (postgres + patroni + pgbackrest, digest-pinned and signed)
+# Patroni/etcd orchestration itself is NOT proven here: strict mode
+# in production is Patroni refusing to clear
+# synchronous_standby_names, quorum is etcd leader election, and
+# fencing is the watchdog reset; this script proves the PostgreSQL
+# mechanism those controls rely on (names retained => commits block,
+# remote_apply => acknowledged rows already applied on the standby).
+# The production image (postgres + patroni + pgbackrest, digest-pinned and signed)
 # does not exist yet, and a throwaway image would prove a different
 # stack. That is a staging acceptance gate; see ../README.md.
 set -eEuo pipefail
@@ -188,7 +196,9 @@ start_pg() {
     -c "archive_mode=$archive" \
     -c "archive_command=pgbackrest --stanza=rout archive-push %p" \
     -c archive_timeout=60 \
-    -c synchronous_commit=on \
+    -c synchronous_commit=remote_apply \
+    -c max_standby_streaming_delay=0 \
+    -c hot_standby_feedback=off \
     -c max_wal_senders=10 \
     -c max_replication_slots=10 \
     -c wal_keep_size=256MB \
@@ -375,9 +385,12 @@ poll_scalar "$PRIMARY" \
 
 # Application name uses an underscore: hyphenated names need quoting
 # in synchronous_standby_names and Patroni's rendering of that is a
-# staging check. Patroni would manage synchronous_standby_names dynamically; here the
-# same PostgreSQL mechanism is switched on once the replica streams,
-# exactly the state synchronous_mode=true maintains.
+# staging check. Patroni strict mode manages
+# synchronous_standby_names dynamically and never clears it when the
+# standby disappears; here the same PostgreSQL mechanism is switched
+# on once the replica streams and then deliberately retained while
+# the replica is stopped, exactly the state
+# synchronous_mode=true + synchronous_mode_strict=true maintains.
 # ALTER SYSTEM cannot run inside a transaction block, so it gets its
 # own -c (a multi-statement -c is one implicit transaction).
 psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout_data_2)'" >/dev/null
@@ -386,13 +399,59 @@ poll_scalar "$PRIMARY" \
   "select sync_state from pg_stat_replication where application_name='rout_data_2'" \
   "sync" "synchronous_standby_sync_state"
 
+[ "$(scalar "$PRIMARY" "show synchronous_commit")" = "remote_apply" ] \
+  || fail "synchronous_commit is geen remote_apply"
+[ "$(scalar "$PRIMARY" "show synchronous_standby_names")" = "FIRST 1 (rout_data_2)" ] \
+  || fail "synchronous_standby_names wijkt af van strict contract"
+[ "$(scalar "$PRIMARY" "show max_standby_streaming_delay")" = "0" ] \
+  || fail "max_standby_streaming_delay is geen 0"
+log "strict_remote_apply_configured"
+
+# One transaction carrying tenant + audit rows, like an
+# identity/session/audit write. remote_apply means the commit ack
+# already implies apply on the standby, so visibility is asserted
+# immediately, without polling: a poll would also pass under async.
 psql_local "$PRIMARY" -c "
   set role rout_migrator;
   insert into ha_probe.tenant_data (tenant_id, payload)
-    values ('tenant-a', 'sync-probe');" >/dev/null
-poll_scalar "$REPLICA" \
-  "select count(*) from ha_probe.tenant_data where payload='sync-probe'" \
-  "1" "sync_row_visible_on_replica"
+    values ('tenant-a', 'sync-probe');
+  insert into ha_probe.audit_chain (prev_hash, payload, hash)
+    select hash, 'event-6',
+           encode(sha256(convert_to(hash || 'event-6', 'UTF8')), 'hex')
+    from ha_probe.audit_chain order by id desc limit 1;" >/dev/null
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload='sync-probe'")" = "1" ] \
+  || fail "sync-probe niet direct zichtbaar op replica (geen remote_apply)"
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.audit_chain where payload='event-6'")" = "1" ] \
+  || fail "audit event-6 niet direct zichtbaar op replica (geen remote_apply)"
+log "sync_row_visible_on_replica"
+
+# Strict probe: with the synchronous standby gone, a commit must
+# block (here bounded by statement_timeout) and must not land as an
+# async write. Non-strict degradation would let this insert succeed.
+docker stop "$REPLICA" >/dev/null
+if psql_local "$PRIMARY" \
+     -c "set statement_timeout = '5s'" \
+     -c "insert into ha_probe.tenant_data (tenant_id, payload)
+           values ('tenant-a', 'strict-blocked-probe')" >/dev/null 2>&1; then
+  fail "commit zonder synchrone standby slaagde: async-degradatie"
+fi
+[ "$(scalar "$PRIMARY" "select count(*) from ha_probe.tenant_data where payload='strict-blocked-probe'")" = "0" ] \
+  || fail "geblokkeerde strict-probe staat toch op primary"
+log "strict_blocked_without_sync_standby"
+
+# Standby returns: streaming resyncs to sync state and commits flow
+# again, still remote_apply-visible immediately.
+docker start "$REPLICA" >/dev/null
+wait_ready "$REPLICA"
+poll_scalar "$PRIMARY" \
+  "select sync_state from pg_stat_replication where application_name='rout_data_2'" \
+  "sync" "strict_standby_resynced"
+psql_local "$PRIMARY" -c "
+  insert into ha_probe.tenant_data (tenant_id, payload)
+    values ('tenant-a', 'strict-recovered-probe');" >/dev/null
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload='strict-recovered-probe'")" = "1" ] \
+  || fail "strict-recovered-probe niet direct zichtbaar op replica"
+log "strict_recovers_with_sync_standby"
 
 # ---------- PITR: wrong passphrase must fail ----------
 init_volume "$VOL_WRONG"
@@ -432,8 +491,35 @@ log "pitr_verify_rows_hash_rls_roles"
 docker stop "$PRIMARY" >/dev/null
 psql_local "$REPLICA" -Atc "select pg_promote()" >/dev/null
 poll_scalar "$REPLICA" "select pg_is_in_recovery()" "f" "replica_promoted"
-[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload in ('sync-probe','after-target')")" = "2" ] \
-  || fail "gepromoveerde replica mist sync/after rijen"
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload in ('sync-probe','after-target','strict-recovered-probe')")" = "3" ] \
+  || fail "gepromoveerde replica mist sync/after/strict rijen"
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.audit_chain where payload='event-6'")" = "1" ] \
+  || fail "gepromoveerde replica mist audit event-6"
+log "promoted_replica_has_all_acked_rows"
+
+# Fencing state after failover under strict mode: the promoted
+# primary still requires its peer as synchronous standby (Patroni
+# keeps the name; the old primary must be fenced and rejoined via
+# pg_rewind before writes flow). Simulate that retained name here:
+# commits block instead of running single-node async.
+psql_local "$REPLICA" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout_data_1)'" >/dev/null
+psql_local "$REPLICA" -Atc "select pg_reload_conf()" >/dev/null
+if psql_local "$REPLICA" \
+     -c "set statement_timeout = '5s'" \
+     -c "insert into ha_probe.tenant_data (tenant_id, payload)
+           values ('tenant-a', 'promoted-blocked-probe')" >/dev/null 2>&1; then
+  fail "gepromoveerde primary schreef zonder synchrone peer"
+fi
+[ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload='promoted-blocked-probe'")" = "0" ] \
+  || fail "promoted-blocked-probe staat toch op gepromoveerde primary"
+log "promoted_primary_blocks_without_peer"
+
+# Clearing the name here only simulates the reviewed operator step
+# after the old primary is fenced and rejoined (or explicitly
+# accepted as gone); production never does this automatically. It
+# proves the promoted node itself is writable once reconfigured.
+psql_local "$REPLICA" -c "alter system set synchronous_standby_names = ''" >/dev/null
+psql_local "$REPLICA" -Atc "select pg_reload_conf()" >/dev/null
 psql_local "$REPLICA" -c "
   insert into ha_probe.tenant_data (tenant_id, payload)
     values ('tenant-a', 'promoted-write');" >/dev/null

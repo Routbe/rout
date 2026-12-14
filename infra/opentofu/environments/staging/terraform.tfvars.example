@@ -14,3 +14,10 @@ environment = "staging"
 wal_egress_mode    = "allowlist-proxy"
 backup_bucket_name = "rout-pgbackrest-staging"
 object_lock_days   = 30
+
+# Gate G9 strict PostgreSQL HA: these are the only accepted values;
+# anything weaker fails validation (see variables.tf).
+pg_synchronous_mode_strict = true
+pg_synchronous_commit       = "remote_apply"
+pg_fencing_mode             = "watchdog-required"
+pg_etcd_voter_count         = 3
