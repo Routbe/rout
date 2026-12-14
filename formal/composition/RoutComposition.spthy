@@ -430,6 +430,22 @@ rule AsAuthorizeDecide:
    or resource, so a proof verified for one grant is consumed by a
    decision granting another.  stepup_scope_binding must fail. */
 #ifdef MUTANT_STEPUP_UNBOUND_SCOPE
+/* The member verifies a benign-scope step-up; the pre-fix binding
+   does not record that scope, so the decision below can consume it
+   for the wider grant. */
+rule MutantAuthorizeStepUpBenign:
+  [ Request('browser', 'victim', session)
+  , DeviceProof('browser', session, devicePk)
+  , SessionState('victim', session, devicePk, sessionMethod)
+  , In(uri)
+  , StepUpSlot(uri)
+  , ParRecord(uri, state, nonce, challenge, jkt) ]
+  --[ StepUpVerifiedFor('victim', 'rout-client', 'openid', 'none', state, nonce, challenge) ]->
+  [ SessionState('victim', session, devicePk, sessionMethod)
+  , ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified('openid', 'none', state, challenge)
+  ]
+
 rule MutantAuthorizeDecideUnbound:
   [ ParRecord(uri, state, nonce, challenge, jkt)
   , StepUpVerified(scope2, resource2, state, challenge)
@@ -698,15 +714,15 @@ lemma executable_opaque_and_refresh:
      OpaqueGrant(user, session) @ i &
      RefreshUsed(refresh, family, jkt, user) @ j"
 
-lemma secrecy_password [reuse]:
+lemma secrecy_password:
   "All user pw #i #j. SecretPassword(user, pw) @ i & K(pw) @ j ==>
      Ex #k. CompromisePassword(user) @ k & #k < #j"
 
-lemma secrecy_device_key [reuse]:
+lemma secrecy_device_key:
   "All skDev #i #j. SecretDeviceKey(skDev) @ i & K(skDev) @ j ==>
      Ex user #k. CompromiseDevice(user) @ k & #k < #j"
 
-lemma secrecy_prf_cred [reuse]:
+lemma secrecy_prf_cred:
   "All prfCred #i #j. SecretPrfCred(prfCred) @ i & K(prfCred) @ j ==>
      F"
 
@@ -715,7 +731,7 @@ lemma secrecy_prf_cred [reuse]:
    stolen session cookie do not appear in the conclusion: none of
    them mints sudo.  MUTANT_OPAQUE_SUDO and MUTANT_PRF_AS_PROOF
    falsify this lemma. */
-lemma sudo_traces_to_passkey [reuse]:
+lemma sudo_traces_to_passkey:
   "All chan user session jti #i. SudoMinted(chan, user, session, jti) @ i ==>
      (Ex #j. ProofGranted(user, 'passkey', '*', jti, session) @ j & #j < #i) |
      (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
