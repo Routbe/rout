@@ -1,0 +1,411 @@
+theory RoutPasskeySudo
+begin
+
+/*
+  ROUT passkey assertion -> step-up proof -> Sudo Mode chain, against a
+  Dolev-Yao network attacker with explicit partial-compromise rules.
+  Companion theory RoutStepUp.spthy covers weaker-factor grants and
+  general/card step-up actions (split because the combined theory makes
+  Tamarin precomputation explode, as with formal/fapi2 refresh).
+  See README.md for the code mapping (file:line), abstractions and
+  residuals.
+
+  Default build = current code INCLUDING the proof-spend on sudo mint
+  (sudo.server.ts mintSudoToken spends the proof id atomically, the same
+  one-time claim ensureStepUpProof uses for single-use actions).
+  MUTANT_NO_SPEND_ON_MINT removes that spend and reproduces the pre-fix
+  behaviour: one passkey proof could mint sudo repeatedly, in a second
+  session, and still spend on a single-use passkey-only action.
+  Every other mutant switches off exactly one named protection and must
+  falsify its lemma in run-tamarin.sh.
+*/
+
+builtins: signing, hashing
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Atomic one-time proof-id claim in PostgreSQL (rout_card_token_use,
+   db/0201: insert-on-conflict-do-nothing on used_nonces).  Modelled as a
+   uniqueness restriction on Spend; the lemmas show which properties rest
+   on that atomicity. */
+restriction UniqueSpend:
+  "All jti #i #j. Spend(jti) @ i & Spend(jti) @ j ==> #i = #j"
+
+/* ---------------------------------------------------------------- setup */
+/* One member ('victim') with a passkey and TOTP/card/e-mail factors
+   enrolled (strong factor present, so e-mail step-up is policy-refused),
+   one pre-existing sign-in session (password/e-mail sign-in: no step-up
+   proof), server HMAC keys for step-up proofs and sudo tokens (distinct
+   labels in code: stepup:<secret> / sudo:<secret>).  Session and proof
+   cookies are browser facts, delivered over TLS; the attacker obtains
+   them only through the explicit Reveal* compromise rules below. */
+rule Setup:
+  [ Fr(~skP), Fr(~kStep), Fr(~kSudo), Fr(~totp), Fr(~card), Fr(~mailbox)
+  , Fr(~session0) ]
+  --[ OnlyOnce()
+    , SecretPasskey(~skP)
+    , SecretServerKeys(~kStep, ~kSudo)
+    , SessionIssued('victim', ~session0, 'first-factor') ]->
+  [ !PasskeyReg('victim', pk(~skP))
+  , !Authenticator(~skP, 'victim')
+  , !ServerKeys(~kStep, ~kSudo)
+  , !FactorSecrets('victim', ~totp, ~card, ~mailbox)
+  , !EnrolledStrong('victim')
+  , !PolicyOrigin('https://rout.be')
+  , !PolicyUv('uv')
+  , !PolicySudoMethod('passkey')
+  , !ServerSession('victim', ~session0)
+  , !BrowserSession('victim', ~session0)
+  , Out(pk(~skP))
+  ]
+
+rule ServerChallenge:
+  [ Fr(~ch) ]
+  --[ ChallengeIssued(~ch) ]->
+  [ ChallengeRecord(~ch), Out(~ch) ]
+
+/* Mutant: challenge record never consumed (replayable assertion). */
+#ifdef MUTANT_CHALLENGE_REPLAY
+rule MutantChallengeDuplicate:
+  [ ChallengeRecord(ch) ]
+  -->
+  [ ChallengeRecord(ch), ChallengeRecord(ch) ]
+#endif
+
+/* Authenticator oracle: signs <origin, challenge, credential, uv>.
+   The UV variant is a user-verifying tap (biometric/PIN); the no-UV
+   variant is a presence-only assertion.  Origin/RP binding is inside
+   the signed data, as in WebAuthn clientData/authenticatorData. */
+
+rule AuthenticatorUv:
+  [ In(<origin, ch>), !Authenticator(skP, user) ]
+  --[ AssertUv(user, origin, ch) ]->
+  [ Out(<'assertion', origin, ch, pk(skP), 'uv',
+         sign(<'assert', origin, ch, pk(skP), 'uv'>, skP)>) ]
+
+rule AuthenticatorNoUv:
+  [ In(<origin, ch>), !Authenticator(skP, user) ]
+  --[ AssertNoUv(user, origin, ch) ]->
+  [ Out(<'assertion', origin, ch, pk(skP), 'no-uv',
+         sign(<'assert', origin, ch, pk(skP), 'no-uv'>, skP)>) ]
+
+/* Verification hook (better-auth.server.ts passkey authentication
+   afterVerification): signature against the registered credential,
+   credential -> member lookup, UV required, origin/RP checked by the
+   WebAuthn library; only then a general ('*') passkey step-up proof is
+   granted and a fresh session issued.  Session/proof are delivered to
+   the submitting browser (browser facts); a relayed assertion is
+   measured by the grant trace itself. */
+
+rule ServerVerifyAssertion:
+  [ In(<'assertion', origin, ch, pkP, uv, sig>)
+  , ChallengeRecord(ch)
+  , !PolicyOrigin(origin)
+  , !PolicyUv(uv)
+  , !PasskeyReg(user, pkP)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~session), Fr(~jti) ]
+  --[ Eq(verify(sig, <'assert', origin, ch, pkP, uv>, pkP), true)
+    , ChallengeConsumed(ch)
+    , PasskeyProofGranted(user, ~jti, ch, origin, uv)
+    , ProofGranted(user, 'passkey', '*', ~jti)
+    , ProofSecret(~jti, sign(<'proof', user, 'passkey', '*', ~jti>, kStep))
+    , SessionIssued(user, ~session, 'passkey') ]->
+  [ !ServerSession(user, ~session)
+  , !BrowserSession(user, ~session)
+  , !BrowserProof(user, 'passkey', '*', ~jti,
+                  sign(<'proof', user, 'passkey', '*', ~jti>, kStep))
+  ]
+
+/* Mutants: origin/RP check or UV check removed, so any origin / any uv
+   value satisfies the policy premise (phishing relay / presence-only
+   assertion grants a proof). */
+#ifdef MUTANT_NO_ORIGIN
+rule MutantOriginPolicy:
+  [ In(origin) ]
+  -->
+  [ !PolicyOrigin(origin) ]
+#endif
+
+#ifdef MUTANT_NO_UV
+rule MutantUvPolicy:
+  [ In(uv) ]
+  -->
+  [ !PolicyUv(uv) ]
+#endif
+
+rule BrowserTotpGeneral:
+  [ !BrowserSession(user, session), !FactorSecrets(user, totp, card, mailbox) ]
+  -->
+  [ GrantRequest('browser', user, session, 'totp', '*', sign(<'totp', user>, totp)) ]
+
+rule AttackerGrantRequest:
+  [ In(<user, session, method, scope, code>) ]
+  -->
+  [ GrantRequest('attacker', user, session, method, scope, code) ]
+
+rule ServerGrantTotp:
+  [ GrantRequest(chan, user, session, 'totp', scope, code)
+  , !ServerSession(user, session)
+  , !FactorSecrets(user, totp, card, mailbox)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~jti) ]
+  --[ Eq(verify(code, <'totp', user>, pk(totp)), true)
+    , ProofGranted(user, 'totp', scope, ~jti)
+    , ProofSecret(~jti, sign(<'proof', user, 'totp', scope, ~jti>, kStep)) ]->
+  [ ProofIssue(chan, user, 'totp', scope, ~jti) ]
+
+rule ProofIssueBrowser:
+  [ ProofIssue('browser', user, method, scope, jti)
+  , !ServerKeys(kStep, kSudo) ]
+  -->
+  [ !BrowserProof(user, method, scope, jti,
+                  sign(<'proof', user, method, scope, jti>, kStep)) ]
+
+rule ProofIssueAttacker:
+  [ ProofIssue('attacker', user, method, scope, jti)
+  , !ServerKeys(kStep, kSudo) ]
+  -->
+  [ Out(<user, method, scope, jti,
+         sign(<'proof', user, method, scope, jti>, kStep)>) ]
+
+rule BrowserMintRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proof) ]
+  -->
+  [ MintRequest('browser', user, session, method, scope, jti, proof) ]
+
+rule AttackerMintRequest:
+  [ In(<user, session, method, scope, jti, proof>) ]
+  -->
+  [ MintRequest('attacker', user, session, method, scope, jti, proof) ]
+
+/* mintSudoToken: proof MAC + method passkey + scope '*' (proofOpensSudo),
+   then the atomic proof-id spend (the fix), then a sudo token bound to
+   member + session binding h(<kSudo, session>) (128-bit truncated HMAC
+   in code).  Window arithmetic (120 s proof / 300 s sudo from the
+   passkey verification) is code-checked, not modelled as time here. */
+
+rule ServerMintCheck:
+  [ MintRequest(chan, user, session, method, scope, jti, proof)
+  , !ServerSession(user, session)
+  , !PolicySudoMethod(method)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, method, scope, jti>, pk(kStep)), true)
+    , Eq(scope, '*') ]->
+  [ MintChecked(chan, user, session, jti) ]
+
+rule ServerMintSpend:
+  [ MintChecked(chan, user, session, jti) ]
+  --[ Spend(jti)
+    , Exchange(jti)
+    , SudoMinted(chan, user, session, jti) ]->
+  [ MintApproved(chan, user, session, jti) ]
+
+/* Mutant (pre-fix code): mint without spending the proof id. */
+#ifdef MUTANT_NO_SPEND_ON_MINT
+rule MutantMintSkipSpend:
+  [ MintChecked(chan, user, session, jti) ]
+  --[ Exchange(jti)
+    , SudoMinted(chan, user, session, jti) ]->
+  [ MintApproved(chan, user, session, jti) ]
+#endif
+
+/* Mutant: sudo method check removed (TOTP/card proof opens sudo). */
+#ifdef MUTANT_SUDO_WEAK_METHOD
+rule MutantSudoMethodPolicy:
+  [ In(method) ]
+  -->
+  [ !PolicySudoMethod(method) ]
+#endif
+
+rule SudoIssueBrowser:
+  [ MintApproved('browser', user, session, jti)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~sudoJti) ]
+  --[ SudoIssued(user, session, jti) ]->
+  [ !BrowserSudo(user, session,
+      <'sudo', user, h(<'bind', kSudo, session>), jti, ~sudoJti,
+       sign(<'sudo', user, h(<'bind', kSudo, session>), jti, ~sudoJti>, kSudo)>)
+  , !SudoBinding(user, session, h(<'bind', kSudo, session>), jti) ]
+
+rule SudoIssueAttacker:
+  [ MintApproved('attacker', user, session, jti)
+  , !ServerKeys(kStep, kSudo)
+  , Fr(~sudoJti) ]
+  --[ SudoIssued(user, session, jti) ]->
+  [ Out(<'sudo', user, h(<'bind', kSudo, session>), jti, ~sudoJti,
+         sign(<'sudo', user, h(<'bind', kSudo, session>), jti, ~sudoJti>, kSudo)>)
+  , !SudoBinding(user, session, h(<'bind', kSudo, session>), jti) ]
+
+rule BrowserPasskeyOnlyRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proof) ]
+  -->
+  [ ActionRequest('browser', 'passkey-only', user, session, method, scope, jti, proof) ]
+
+rule AttackerActionRequest:
+  [ In(<kind, user, session, method, scope, jti, proof>) ]
+  -->
+  [ ActionRequest('attacker', kind, user, session, method, scope, jti, proof) ]
+
+/* General sensitive action (proofCoversAction, non-single-use): general
+   scope only.  The method set is exactly the grantable set
+   {passkey, totp, card, email-if-policy} because the proof MAC can only
+   be minted by a grant rule (or a compromised server key).  General
+   proofs are reusable inside their 120 s window in code; no Spend. */
+
+rule ServerPasskeyOnlyAction:
+  [ ActionRequest(chan, 'passkey-only', user, session, method, scope, jti, proof)
+  , !ServerSession(user, session)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(proof, <'proof', user, method, scope, jti>, pk(kStep)), true)
+    , Eq(method, 'passkey')
+    , Eq(scope, '*')
+    , Spend(jti)
+    , Exchange(jti)
+    , PasskeyOnlyAccepted(chan, user, jti) ]->
+  [ Out(<'passkey-only-done', user>) ]
+
+/* Card action (card_reveal/card_lifecycle): proof scoped to the action,
+   or a general passkey proof; atomic spend either way. */
+
+rule BrowserSudoRequest:
+  [ !BrowserSession(user, session), !BrowserSudo(user, session, token) ]
+  -->
+  [ SudoRequest('browser', user, session, token) ]
+
+rule AttackerSudoRequest:
+  [ In(<user, session, token>) ]
+  -->
+  [ SudoRequest('attacker', user, session, token) ]
+
+/* verifySudoToken + ensureSudo: token MAC under the sudo label, member
+   match, session-binding match.  Bearer inside its 300 s window by
+   design; the binding is what a stolen token cannot cross. */
+
+rule ServerSudoAction:
+  [ SudoRequest(chan, user, session,
+      <'sudo', user, bind, proofJti, sudoJti, tokenMac>)
+  , !ServerSession(user, session)
+  , !SudoBinding(user, session, bind, proofJti)
+  , !ServerKeys(kStep, kSudo) ]
+  --[ Eq(verify(tokenMac, <'sudo', user, bind, proofJti, sudoJti>, pk(kSudo)), true)
+    , SudoAccepted(chan, user, session, proofJti) ]->
+  [ Out(<'sudo-done', user>) ]
+
+/* Mutant: session-binding check removed, so a binding record for any
+   session can be asserted (stolen sudo token works in another session). */
+#ifdef MUTANT_NO_SESSION_BINDING
+rule MutantBindingRecord:
+  [ In(<user, session, bind, proofJti>) ]
+  -->
+  [ !SudoBinding(user, session, bind, proofJti) ]
+#endif
+
+rule RevealSession:
+  [ !BrowserSession(user, session) ]
+  --[ CompromiseSession(user, session) ]->
+  [ Out(session) ]
+
+rule RevealProof:
+  [ !BrowserProof(user, method, scope, jti, proof) ]
+  --[ CompromiseProof(user, jti) ]->
+  [ Out(<user, method, scope, jti, proof>) ]
+
+rule RevealSudo:
+  [ !BrowserSudo(user, session, token) ]
+  --[ CompromiseSudo(user, session) ]->
+  [ Out(token) ]
+
+rule RevealServerKeys:
+  [ !ServerKeys(kStep, kSudo) ]
+  --[ CompromiseServerKeys() ]->
+  [ Out(<kStep, kSudo>) ]
+
+rule RevealPasskey:
+  [ !Authenticator(skP, user) ]
+  --[ CompromisePasskey(user) ]->
+  [ Out(skP) ]
+
+/* ================================================================ lemmas */
+
+lemma executable_sudo_chain:
+  exists-trace
+  "Ex user session jti #i #j #k.
+     ProofGranted(user, 'passkey', '*', jti) @ i &
+     SudoMinted('browser', user, session, jti) @ j &
+     SudoAccepted('browser', user, session, jti) @ k"
+
+lemma executable_single_use:
+  exists-trace
+  "Ex user jti #i. PasskeyOnlyAccepted('browser', user, jti) @ i"
+
+lemma secrecy_passkey [reuse]:
+  "All skP #i #j. SecretPasskey(skP) @ i & K(skP) @ j ==>
+     Ex user #k. CompromisePasskey(user) @ k & #k < #j"
+
+lemma secrecy_server_keys [reuse]:
+  "All kStep kSudo #i #j. SecretServerKeys(kStep, kSudo) @ i & K(kStep) @ j ==>
+     Ex #k. CompromiseServerKeys() @ k & #k < #j"
+
+lemma secrecy_session [reuse]:
+  "All user session kind #i #j.
+     SessionIssued(user, session, kind) @ i & K(session) @ j ==>
+     Ex #k. CompromiseSession(user, session) @ k & #k < #j"
+
+lemma secrecy_proof [reuse]:
+  "All jti proof #i #j. ProofSecret(jti, proof) @ i & K(proof) @ j ==>
+     (Ex user #k. CompromiseProof(user, jti) @ k & #k < #j) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #j)"
+
+lemma challenge_single_use:
+  "All ch #i #j. ChallengeConsumed(ch) @ i & ChallengeConsumed(ch) @ j ==> #i = #j"
+
+lemma assertion_origin_binding:
+  "All user jti ch origin uv #i.
+     PasskeyProofGranted(user, jti, ch, origin, uv) @ i ==>
+     origin = 'https://rout.be'"
+
+lemma assertion_uv_required:
+  "All user jti ch origin uv #i.
+     PasskeyProofGranted(user, jti, ch, origin, uv) @ i ==> uv = 'uv'"
+
+lemma sudo_passkey_only [reuse]:
+  "All chan user session jti #i. SudoMinted(chan, user, session, jti) @ i ==>
+     (Ex #j. ProofGranted(user, 'passkey', '*', jti) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+lemma passkey_only_action_traces:
+  "All chan user jti #i. PasskeyOnlyAccepted(chan, user, jti) @ i ==>
+     (Ex #j. ProofGranted(user, 'passkey', '*', jti) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* The fix: one proof id, at most one exchange among {sudo mint,
+   passkey-only single-use action, card action}.  Pre-fix
+   (MUTANT_NO_SPEND_ON_MINT) this is falsified by mint + single-use,
+   and by two mints in two sessions. */
+
+lemma proof_single_exchange:
+  "All jti #i #j. Exchange(jti) @ i & Exchange(jti) @ j ==> #i = #j"
+
+lemma sudo_session_binding:
+  "All chan user session proofJti #i.
+     SudoAccepted(chan, user, session, proofJti) @ i ==>
+     (Ex mintChan #j. SudoMinted(mintChan, user, session, proofJti) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* KCI: a stolen session alone never mints sudo.  An attacker-channel
+   mint needs the proof itself (compromised proof cookie) or the server
+   HMAC keys; CompromiseSession does not appear in the conclusion. */
+
+lemma attacker_mint_needs_proof:
+  "All user session jti #i. SudoMinted('attacker', user, session, jti) @ i ==>
+     (Ex #k. CompromiseProof(user, jti) @ k & #k < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+end
