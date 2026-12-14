@@ -13,7 +13,7 @@ import { betterAuthDatabase } from "@/lib/neon-kysely.server";
 import { APP_DOMAINS } from "@/lib/app-domains";
 import { canonicalAppUrl, isApprovedHost } from "@/lib/app-url";
 import { EXPLICIT_ACCOUNT_LINKING } from "@/lib/identity/link-rules";
-import { SESSION_MAX_AGE_SEC, SESSION_REFRESH_AFTER_SEC } from "@/lib/auth/session-policy";
+import { SESSION_FRESH_AGE_SEC, SESSION_MAX_AGE_SEC, SESSION_REFRESH_AFTER_SEC, TRUST_DEVICE_MAX_AGE_SEC } from "@/lib/auth/session-policy";
 import { AUTH_COOKIE_ATTRIBUTES, configuredAuthOrigin , chooseAuthBaseUrl } from "@/lib/auth-origin";
 import { logServerError } from "@/lib/security/safe-errors";
 import { fediverseSession } from "@/lib/auth/fediverse-session";
@@ -298,6 +298,8 @@ export function createRoutAuth(request?: Request) {
     twoFactor({
       issuer: "ROUT",
       allowPasswordless: true,
+      // Explicit trusted-device lifetime (audit S3): 30 days, then 2FA again.
+      trustDeviceMaxAge: TRUST_DEVICE_MAX_AGE_SEC,
       otpOptions: {
         digits: 6,
         period: 5,
@@ -365,14 +367,26 @@ export function createRoutAuth(request?: Request) {
     user: { modelName: "neon_auth.user" },
     session: {
       modelName: "neon_auth.session",
+      // 7-day idle window, hourly sliding refresh (= token rotation once
+      // hardening is on), 30-day absolute cap in the database (S1).
       expiresIn: SESSION_MAX_AGE_SEC,
       updateAge: SESSION_REFRESH_AFTER_SEC,
+      // Explicit fresh age (audit S4): sensitive auth operations need a
+      // session younger than an hour, never a plugin default.
+      freshAge: SESSION_FRESH_AGE_SEC,
     },
     account: {
       modelName: "neon_auth.account",
       accountLinking: EXPLICIT_ACCOUNT_LINKING,
+      // Provider access/refresh/id tokens are encrypted at rest, never raw
+      // (S2); db/0331 nulls the rows written before this was on.
+      encryptOAuthTokens: true,
     },
-    verification: { modelName: "neon_auth.verification" },
+    verification: {
+      modelName: "neon_auth.verification",
+      // Magic-link/state identifiers are stored as SHA-256 digests only.
+      storeIdentifier: "hashed",
+    },
     databaseHooks: {
       user: {
         create: {

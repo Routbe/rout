@@ -10,11 +10,59 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
     const decision = fapiTokenDecision({ client, dpopJkt: input.dpopJkt ?? null });
     if (!decision.ok) throw new OAuthError(decision.error, decision.description);
   }
-  const next = crypto.randomUUID() + crypto.randomUUID();
-  const rows = await sql`select * from public.rotate_oauth_refresh_v3(${await sha256Base64Url(input.token)},${client.clientId},${await sha256Base64Url(next)})`;
+  // G8: atomic rotation with a narrow idempotency retry-grace
+  // (db/0332 rotate_oauth_refresh_v4). The successor candidate is
+  // sealed (AES-GCM, code-binding.ts) before the call; the database
+  // stores only its hash plus the ciphertext on the predecessor row
+  // for REFRESH_GRACE_SECONDS. A retry with the same token, same
+  // client and same DPoP key inside that window — while the successor
+  // is still unused — returns the SAME successor instead of rotating
+  // again or revoking the family (lost-response retry, FAPI 2.0).
+  // Reuse after the window, or after the successor was used, revokes
+  // the whole family immediately inside the same transaction. The
+  // DPoP-binding and resource checks happen inside v4 BEFORE any
+  // mutation, so a wrong-key attempt cannot burn the token.
+  // Pre-0332 deploy: v4 does not exist (42883) and the v3 path below
+  // keeps exactly today's behaviour (no grace) until the migration
+  // is applied; nothing is silently weakened by the fallback.
+  const predecessorHash = await sha256Base64Url(input.token);
+  let next = crypto.randomUUID() + crypto.randomUUID();
+  const { sealRefreshSuccessor, openRefreshSuccessor, REFRESH_GRACE_SECONDS } =
+    await import("./code-binding");
+  const secret = process.env["BETTER_AUTH_SECRET"] ?? "";
+  let rows: Record<string, unknown>[];
+  try {
+    // No usable server secret = no grace ciphertext; rotation itself
+    // must not break (the retry then follows the reuse path, as today).
+    const sealed =
+      secret.length >= 32
+        ? await sealRefreshSuccessor(next, { clientId: client.clientId, predecessorHash }, secret)
+        : null;
+    rows = await sql`select * from public.rotate_oauth_refresh_v4(${predecessorHash},${client.clientId},${await sha256Base64Url(next)},${sealed},${input.dpopJkt ?? null},${input.resource ?? null},${REFRESH_GRACE_SECONDS})`;
+  } catch (e) {
+    if ((e as { code?: unknown })?.code !== "42883") throw e;
+    rows = await sql`select * from public.rotate_oauth_refresh_v3(${predecessorHash},${client.clientId},${await sha256Base64Url(next)})`;
+  }
   const row = rows[0];
-  if (!row || row["result"] !== "ok") throw new OAuthError("invalid_grant", "Refresh token is ongeldig of hergebruikt.");
+  if (row?.["result"] === "grace") {
+    // Idempotent retry: hand back the successor minted by the first
+    // rotation. The candidate generated above is discarded; no new
+    // rotation happened and the grace window was not extended.
+    const sealed = typeof row["successor_sealed"] === "string" ? row["successor_sealed"] : null;
+    const successor = sealed
+      ? await openRefreshSuccessor(sealed, { clientId: client.clientId, predecessorHash }, secret)
+      : null;
+    if (!successor || (await sha256Base64Url(successor)) !== row["successor_hash"])
+      throw new OAuthError("invalid_grant", "Refresh token is ongeldig of hergebruikt.");
+    next = successor;
+  } else if (row?.["result"] === "invalid_target") {
+    throw new OAuthError("invalid_target", "De resource komt niet overeen met de oorspronkelijke grant.");
+  } else if (!row || row["result"] !== "ok") {
+    throw new OAuthError("invalid_grant", "Refresh token is ongeldig of hergebruikt.");
+  }
   // RFC 8707: a resource repeated at refresh must match the bound one.
+  // (v4 already enforced this pre-rotation; repeated here for the v3
+  // fallback path and as a belt-and-braces check on the returned row.)
   if (input.resource && input.resource !== (typeof row["resource"] === "string" ? row["resource"] : null)) {
     throw new OAuthError("invalid_target", "De resource komt niet overeen met de oorspronkelijke grant.");
   }

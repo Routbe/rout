@@ -6,7 +6,9 @@
 #   2. Every mutant build (one protection switched off via -D) must
 #      FALSIFY the lemma named for it, which proves that lemma actually
 #      guards that protection and is not vacuous.
-#   3. MUTANT_PLAIN_DOWNGRADE re-adds the plain authorize rule that
+#   3. G6/G7/G8 mutants: no code binding, no response_type check,
+#      no grace, grace for any key, reuse without revocation.
+#   4. MUTANT_PLAIN_DOWNGRADE re-adds the plain authorize rule that
 #      per-client FAPI enforcement (db/0328) removed: no_plain_downgrade
 #      and client_auth must be falsified there, proving those lemmas
 #      guard the downgrade path that no longer exists in the default
@@ -59,6 +61,19 @@ expect_falsified() { # name lemma defines...
   fi
 }
 
+expect_falsified_in() { # name theory lemma defines...
+  local name="$1" theory="$2" lemma="$3"; shift 3
+  local log="$OUT/$name.log"
+  run "$name" "$log" "$@" --prove="$lemma" "$HERE/$theory"
+  if grep -qE "^  $lemma \((all|exists)-traces?\): falsified" "$log"; then
+    echo "PASS  $name: $lemma falsified as required." | tee -a "$SUMMARY"
+  else
+    echo "FAIL  $name: expected $lemma falsified (see $log)" | tee -a "$SUMMARY"
+    grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
+    fail=1
+  fi
+}
+
 expect_verified() { # name lemma defines...
   local name="$1" lemma="$2"; shift 2
   local log="$OUT/$name.log"
@@ -75,6 +90,7 @@ expect_verified() { # name lemma defines...
 echo "== Main theories (every lemma must verify)" | tee -a "$SUMMARY"
 expect_all_verified RoutFapi2 RoutFapi2.spthy -D=VARIANT_SEALED_SIGNED
 expect_all_verified RoutFapi2Refresh RoutFapi2Refresh.spthy
+expect_all_verified RoutFapi2Grace RoutFapi2Grace.spthy
 
 echo "== Mutants (named lemma must be falsified)" | tee -a "$SUMMARY"
 # No atomic jti claims / persistent PAR record: JAR object replays.
@@ -96,6 +112,16 @@ expect_falsified mutant-no-pkce pkce_binding -D=VARIANT_SEALED_SIGNED -D=MUTANT_
 # rule does not exist; see README.md.
 expect_falsified mutant-plain-downgrade no_plain_downgrade -D=VARIANT_SEALED_SIGNED -D=MUTANT_PLAIN_DOWNGRADE
 expect_falsified mutant-plain-downgrade-client-auth client_auth -D=VARIANT_SEALED_SIGNED -D=MUTANT_PLAIN_DOWNGRADE
+# G6: /token ignores dpop_jkt stored with the code -> wrong key redeems.
+expect_falsified mutant-no-code-binding code_binding -D=VARIANT_SEALED_SIGNED -D=MUTANT_NO_CODE_BINDING
+# G7: response_type not enforced server-side -> hybrid mints a code.
+expect_falsified mutant-response-type response_type_code_only -D=VARIANT_SEALED_SIGNED -D=MUTANT_RESPONSE_TYPE
+# G8: no retry-grace -> lost-response retry cannot succeed.
+expect_falsified_in mutant-no-grace RoutFapi2Grace.spthy executable_grace_retry -D=MUTANT_NO_GRACE
+# G8: grace accepted from any key -> stolen token without bound key wins.
+expect_falsified_in mutant-grace-any-key RoutFapi2Grace.spthy grace_same_key -D=MUTANT_GRACE_ANY_KEY
+# G8: reuse returns successor instead of revoking the family.
+expect_falsified_in mutant-no-reuse-revoke RoutFapi2Grace.spthy reuse_revokes_family -D=MUTANT_NO_REUSE_REVOKE
 
 if [ "$fail" != 0 ]; then
   echo "TAMARIN FAPI2: FAIL" | tee -a "$SUMMARY"
