@@ -75,6 +75,17 @@ eerstvolgende migratie. De FAPI-migratie uit #108 is hernummerd naar
    plaats, pint de opgeslagen vorm met een check-constraint, verkort de
    cap-trigger naar 30 dagen, nullt provider-tokens, leegt verification,
    maakt `session_bindings` + 2 definers (inventaris 584 → 586, klasse M).
+   De cap-backfill draait met de db/0306-trigger uitgeschakeld, uitsluitend
+   binnen de migratietransactie: ingeschakeld herstelt die trigger
+   `OLD.absolute_expires_at` bij elke UPDATE en draaide hij de herankering
+   stilzwijgend terug (dry-run 2026-12-14: alle 41 sessies bleven op
+   90 dagen; productie is toen niet aangeraakt). Direct na de backfill
+   bewijst een fail-closed assertie dat geen rij voorbij creatie + 30 dagen
+   zit en wordt de 30-dagen-trigger opnieuw aangemaakt en als enabled
+   (`tgenabled = 'O'`) geasserteerd, vóór de transactie kan committen.
+   Regressiebewijs: `src/test/session-binding-0331.test.ts` zet de echte
+   90-dagen-trigger in de fixture en bewijst daarna dat normale UPDATEs de
+   cap niet meer kunnen verplaatsen.
 3. **`ROUT_SESSION_HARDENING=1` zetten**: rotatie + context-binding aan.
    Met de vlag aan en zonder schema falen sessiechecks gesloten.
 4. Verifiëren: aanmelden, `listSessions` toont hashes, refresh roteert,
