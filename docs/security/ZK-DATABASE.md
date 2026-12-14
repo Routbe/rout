@@ -108,3 +108,12 @@ De entry is het allowlisted `audit-chain-head`-type van de tlog-engine zelf; enc
 - Blind-index-frequentie en sealed-veld-lengte lekken metadata.
 - OpenBao zelf wordt vertrouwd voor key-custody; Shamir-unseal/HSM en
   witness-quorum zijn de pinnacle-vervolgstappen, geen onderdeel hiervan.
+
+## Doelarchitectuur-gates (deployment)
+
+- OpenBao- en anchor-worker-images alleen op digest gepind (nooit tag),
+  gespiegeld naar de eigen registry, met Cosign-handtekening en SBOM als
+  harde CI-gate: unsigned of digest-mismatch = deploy geweigerd.
+- OpenBao-policies/rollen en de worker-timer worden via OpenTofu
+  uitgerold; `tofu validate` + schema-/lint-check is een verplichte
+  pre-apply gate in CI, apply alleen na akkoord met het exacte plan.
