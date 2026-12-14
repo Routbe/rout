@@ -18,6 +18,20 @@ restapi:
   # /primary, /synchronous and the config endpoint are not public.
   verify_client: required
 
+# Automatic fencing (gate G9, resolved strict 2026-12-14): Patroni
+# refuses to start without a working watchdog device, and the
+# watchdog resets the node if Patroni cannot renew the leader lock
+# within the TTL. A partitioned ex-primary is therefore fenced by
+# hardware/OS reset instead of continuing to accept writes next to a
+# newly elected primary. /dev/watchdog availability on the
+# Infomaniak VMs (softdog or hypervisor watchdog) is a staging
+# acceptance proof, not an assumption: mode required fails closed
+# when the device is absent.
+watchdog:
+  mode: required
+  device: /dev/watchdog
+  safety_margin: 5
+
 etcd3:
   hosts: rout-data-1.app.internal:2379,rout-data-2.app.internal:2379,rout-witness-1.app.internal:2379
   protocol: https
@@ -35,22 +49,36 @@ bootstrap:
     ttl: 30
     loop_wait: 10
     retry_timeout: 10
-    # Leader keeps serving when etcd is unreachable but every replica
-    # confirms via REST that it is not leader. Without this, a DCS outage
-    # demotes a healthy primary; with it, split-brain still needs the
-    # replicas to lie, which the staging gate probes.
-    failsafe_mode: true
-    # Synchronous replication, degrade instead of blocking writes when
-    # the replica is gone (staging proposal, gate G9 in ../README.md).
-    # strict: true is the zero-loss alternative that makes the primary
-    # read-only during replica outage; that is Jona's explicit call.
+    # Gate G9 resolved strict (Jona, 2026-12-14): committed
+    # identity/session/audit data is never lost on failover, and the
+    # price is write unavailability instead of silent degradation.
+    # No failsafe: when the etcd quorum (2 of 3 voters: both data
+    # nodes plus the witness) is unreachable, the leader demotes
+    # instead of serving on replica REST confirmations, and the
+    # watchdog above fences it if demotion itself hangs.
+    failsafe_mode: false
+    # Strict synchronous replication: Patroni never clears
+    # synchronous_standby_names when the synchronous standby
+    # disappears, so commits block (and time out at the client)
+    # rather than degrading to async. There is no automatic
+    # override; relaxing this is a reviewed patronictl edit-config
+    # operation with explicit data-loss risk acceptance, never a
+    # runtime fallback.
     synchronous_mode: true
     # Patroni renders synchronous_standby_names itself; node names
     # with hyphens must be double-quoted there (FIRST 1 ("rout-data-2")).
-    synchronous_mode_strict: false
-    # An async-degraded replica may lag at most 1 MiB and still be
-    # promoted; beyond that failover refuses rather than losing data
-    # silently.
+    synchronous_mode_strict: true
+    # Exactly one synchronous standby: the other data node. With two
+    # data nodes a higher count could never be satisfied and would
+    # block all writes permanently.
+    synchronous_node_count: 1
+    # Bounds only uncommitted WAL lag of the synchronous standby at
+    # promotion time (vacuum, large in-flight transactions). It is
+    # not a committed-data loss allowance: under strict mode only
+    # the synchronous standby is a failover candidate, and
+    # remote_apply below means every acknowledged commit is already
+    # applied there. Zero would block promotion on harmless
+    # uncommitted lag without strengthening the guarantee.
     maximum_lag_on_failover: 1048576
     check_timeline: true
     postgresql:
@@ -64,9 +92,21 @@ bootstrap:
         max_replication_slots: 10
         wal_keep_size: 256MB
         hot_standby: "on"
-        # Commit waits for WAL flush on the synchronous standby.
-        # remote_apply is deliberately not used (see ../README.md).
-        synchronous_commit: "on"
+        # Commit is acknowledged only after the synchronous standby
+        # has applied (replayed and made visible) the transaction,
+        # not merely flushed its WAL. A promoted standby therefore
+        # contains every acknowledged identity/session/audit write,
+        # readable immediately. Cost: commit latency includes
+        # standby replay, and an apply conflict on the standby
+        # blocks commits instead of losing data (see ../README.md).
+        synchronous_commit: "remote_apply"
+        # Standby reads never delay apply: a conflicting replica
+        # query is cancelled instead of holding back the commit ack
+        # (default would wait up to 30s). Replica reads must retry;
+        # identity/session/audit commit latency wins. Feedback off
+        # so standby snapshots cannot hold back vacuum either.
+        max_standby_streaming_delay: 0
+        hot_standby_feedback: "off"
         archive_mode: "on"
         archive_command: "pgbackrest --stanza=rout archive-push %p"
         # Bounds the WAL loss window if the primary dies before a

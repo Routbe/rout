@@ -28,6 +28,8 @@ export type PushedParams = {
   acrValues: string | null;
   loginHint: string | null;
   resource: string | null;
+  /** RFC 9449 §10.1: DPoP key thumbprint the code will be bound to. */
+  dpopJkt: string | null;
   /** True only when the parameters arrived as a verified signed JAR
    *  object inside this push (FAPI carrier); sealed with the payload,
    *  so the browser cannot upgrade an unsigned push by claiming it. */
@@ -49,9 +51,11 @@ const MAX: Record<string, number> = {
 /**
  * RFC 9126 §2.1 + FAPI 2.0: response_type=code only, redirect_uri and
  * PKCE S256 are mandatory in a pushed request, unknown/oversized values
- * fail closed. `dpop_jkt` (RFC 9449 §10.1 code binding) is refused until
- * the code table can carry the binding — accepting and ignoring it would
- * silently drop a sender-constraining promise.
+ * fail closed. `dpop_jkt` (RFC 9449 §10.1 code binding, gap G6) is
+ * accepted only as a well-formed RFC 7638 SHA-256 thumbprint and is
+ * sealed with the payload, so the browser cannot strip or swap the
+ * binding between push and consent; the code row carries it to /token
+ * (db/0332). A malformed thumbprint is refused, never ignored.
  */
 export function validatePushedParams(form: URLSearchParams): ParValidation {
   const get = (k: string) => form.get(k);
@@ -62,8 +66,9 @@ export function validatePushedParams(form: URLSearchParams): ParValidation {
   }
   if (get("request_uri") || get("request"))
     return { ok: false, error: "invalid_request", description: "request/request_uri mag niet in een ongetekende PAR-request." };
-  if (get("dpop_jkt"))
-    return { ok: false, error: "invalid_request", description: "dpop_jkt code-binding wordt nog niet ondersteund." };
+  const dpopJkt = get("dpop_jkt");
+  if (dpopJkt !== null && !/^[A-Za-z0-9_-]{43}$/.test(dpopJkt))
+    return { ok: false, error: "invalid_request", description: "dpop_jkt moet een RFC 7638 SHA-256 thumbprint zijn." };
   const clientId = get("client_id");
   if (!clientId) return { ok: false, error: "invalid_client", description: "client_id ontbreekt." };
   if (get("response_type") !== "code")
@@ -89,6 +94,7 @@ export function validatePushedParams(form: URLSearchParams): ParValidation {
       acrValues: get("acr_values"),
       loginHint: get("login_hint"),
       resource: get("resource"),
+      dpopJkt,
     },
   };
 }
@@ -178,6 +184,11 @@ export async function openPushedParams(
     if (o.clientId !== clientId || typeof o.exp !== "number" || o.exp <= nowSeconds) return null;
     if (typeof o.jti !== "string" || !o.jti || typeof o.redirectUri !== "string") return null;
     if (o.signedRequestObject !== undefined && typeof o.signedRequestObject !== "boolean") return null;
+    // Payloads sealed before G6 have no dpopJkt field: that is "unbound",
+    // exactly what those pushes promised. A present-but-malformed value
+    // can only be tampering or a bug: fail closed.
+    if (o.dpopJkt === undefined) o.dpopJkt = null;
+    if (o.dpopJkt !== null && !/^[A-Za-z0-9_-]{43}$/.test(o.dpopJkt)) return null;
     return o;
   } catch {
     return null;

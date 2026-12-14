@@ -76,6 +76,20 @@ write_files:
       Options=size=16m,mode=0700,nosuid,nodev,noexec
       [Install]
       WantedBy=multi-user.target
+%{ if role == "data" || role == "witness" }
+  # Gate G9 strict PostgreSQL HA policy as rendered by OpenTofu.
+  # The bundle bootstrap must refuse to start Patroni/etcd when this
+  # file disagrees with the reviewed patroni.yml (strict mode,
+  # remote_apply, watchdog-required fencing, failsafe off); it is a
+  # cross-check, not a second source of truth.
+  - path: /etc/rout/pg-ha-policy.env
+    permissions: "0644"
+    content: |
+      PG_SYNCHRONOUS_MODE_STRICT=${pg_sync_strict}
+      PG_SYNCHRONOUS_COMMIT=${pg_sync_commit}
+      PG_FENCING_MODE=${pg_fencing_mode}
+      PG_ETCD_VOTER_COUNT=${pg_etcd_voters}
+%{ endif }
 %{ if role != "edge" }
   - path: /etc/apt/apt.conf.d/99rout-proxy
     content: |

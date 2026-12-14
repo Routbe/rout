@@ -78,7 +78,15 @@ the mail-unification name set is already machine-checked here.
    leaves from the service CA, server/client EKU separation.
 6. Read-only dm-verity root per node; updates are image
    replacements, writable state only on explicit mounts/tmpfs.
-7. Secrets rotate at migration, never copy: the 28-name manifest
+7. PostgreSQL HA is strict synchronous (gate G9, resolved
+   2026-12-14): `synchronous_mode_strict`, `remote_apply`, 3-voter
+   etcd quorum, watchdog-required fencing, failsafe off. Committed
+   identity/session/audit data is never lost on failover; replica
+   or quorum loss blocks writes instead of degrading to async.
+   OpenTofu variable validations accept exactly the strict values,
+   and policy-check cross-verifies Patroni, OpenTofu, cloud-init
+   and the CI probes encode the same policy.
+8. Secrets rotate at migration, never copy: the 28-name manifest
    plus fresh-admin continuity copies, KEK-class via split-custody
    re-wrap ceremony, Brevo names deleted and key revoked in 6A.
 

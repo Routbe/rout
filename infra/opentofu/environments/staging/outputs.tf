@@ -26,3 +26,8 @@ output "staging_hostname" {
   description = "Staging hostname; DNS is added only after apply, live rout.be stays untouched."
   value       = "eu-staging.rout.be"
 }
+
+output "pg_ha_policy" {
+  description = "Gate G9 strict PostgreSQL HA policy: strict synchronous replication, remote_apply, watchdog-required fencing, 3-voter etcd quorum. Non-strict values fail variable validation."
+  value       = local.pg_ha_policy
+}
