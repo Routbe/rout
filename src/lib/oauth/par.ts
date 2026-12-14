@@ -55,7 +55,7 @@ const MAX: Record<string, number> = {
  * accepted only as a well-formed RFC 7638 SHA-256 thumbprint and is
  * sealed with the payload, so the browser cannot strip or swap the
  * binding between push and consent; the code row carries it to /token
- * (db/0331). A malformed thumbprint is refused, never ignored.
+ * (db/0332). A malformed thumbprint is refused, never ignored.
  */
 export function validatePushedParams(form: URLSearchParams): ParValidation {
   const get = (k: string) => form.get(k);

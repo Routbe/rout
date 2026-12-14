@@ -1,4 +1,4 @@
--- 0331: FAPI 2.0 gaps G6 (DPoP code binding) + G8 (refresh retry grace).
+-- 0332: FAPI 2.0 gaps G6 (DPoP code binding) + G8 (refresh retry grace).
 -- (G7 response_type is app-code only; see src/lib/oauth/code-binding.ts.)
 --
 -- G6 — Authorization Code Binding to DPoP Key (RFC 9449 §10.1):

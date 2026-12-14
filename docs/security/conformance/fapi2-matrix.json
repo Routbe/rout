@@ -91,16 +91,16 @@
         "src/lib/oauth/par.ts",
         "src/lib/oauth/jar.ts",
         "src/lib/oauth/provider.server.ts",
-        "db/0331_fapi_code_binding_refresh_grace.sql"
+        "db/0332_fapi_code_binding_refresh_grace.sql"
       ],
       "id": "dpop",
-      "notes": "G6 closed in code + db/0331 (prepared, not yet applied to Neon; separate owner akkoord): dpop_jkt in unsigned PAR, signed JAR and plain authorize binds the code (oauth_auth_codes.dpop_jkt); /token demands a proof from exactly that key, refresh inherits the binding. Pre-migration issuance of a bound code fails closed.",
+      "notes": "G6 closed in code + db/0332 (prepared, not yet applied to Neon; separate owner akkoord): dpop_jkt in unsigned PAR, signed JAR and plain authorize binds the code (oauth_auth_codes.dpop_jkt); /token demands a proof from exactly that key, refresh inherits the binding. Pre-migration issuance of a bound code fails closed.",
       "requirement": "Sender-constrained tokens only for FAPI clients: DPoP (RFC 9449) proof required at token endpoint and refresh, cnf.jkt binding checked at resource",
       "status": "implemented",
       "tests": [
         "src/lib/oauth/code-binding.test.ts",
         "src/lib/oauth/fapi-profile.test.ts",
-        "src/test/migration-0331.test.ts"
+        "src/test/migration-0332.test.ts"
       ]
     },
     {
@@ -198,15 +198,15 @@
       "evidence": [
         "src/lib/oauth/tokens.server.ts",
         "src/lib/oauth/code-binding.ts",
-        "db/0331_fapi_code_binding_refresh_grace.sql"
+        "db/0332_fapi_code_binding_refresh_grace.sql"
       ],
       "id": "refresh-rotation",
-      "notes": "G8 closed in code + db/0331 (prepared, not yet applied to Neon; separate owner akkoord): rotate_oauth_refresh_v4 is atomic, checks DPoP/resource before mutation, 30s idempotent retry-grace returns the same sealed successor to same client+key while successor unused; reuse after grace or after successor use revokes the whole family immediately. Pre-migration refresh falls back to v3 (no grace).",
+      "notes": "G8 closed in code + db/0332 (prepared, not yet applied to Neon; separate owner akkoord): rotate_oauth_refresh_v4 is atomic, checks DPoP/resource before mutation, 30s idempotent retry-grace returns the same sealed successor to same client+key while successor unused; reuse after grace or after successor use revokes the whole family immediately. Pre-migration refresh falls back to v3 (no grace).",
       "requirement": "Refresh token rotation must tolerate a lost response (retry grace) or not rotate",
       "status": "implemented",
       "tests": [
         "src/lib/oauth/code-binding.test.ts",
-        "src/test/migration-0331.test.ts"
+        "src/test/migration-0332.test.ts"
       ]
     },
     {

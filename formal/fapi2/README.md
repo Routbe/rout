@@ -109,9 +109,9 @@ and proves nothing; always go through the script.
 | Bound token refused as plain Bearer at userinfo | `src/lib/oauth/userinfo-handler.ts:62` |
 | DPoP proof check htm/htu/iat/ath, one-time (jkt, jti) | `src/lib/eudi/dpop.ts:105`, `:140` |
 | Refresh bound to same DPoP key | `src/lib/oauth/tokens.server.ts` (`boundJkt` check) |
-| G6 `dpop_jkt` PAR/JAR/plain → code row → /token proof key | `src/lib/oauth/code-binding.ts`, `par.ts`, `jar.ts`, `console.functions.ts`, `provider.server.ts`, `db/0331` issue/consume v3 |
+| G6 `dpop_jkt` PAR/JAR/plain → code row → /token proof key | `src/lib/oauth/code-binding.ts`, `par.ts`, `jar.ts`, `console.functions.ts`, `provider.server.ts`, `db/0332` issue/consume v3 |
 | G7 `response_type` exact `code`, server-side, all carriers | `src/lib/oauth/code-binding.ts` (`responseTypeDecision`), `console.functions.ts` `checkRequest` |
-| G8 atomic rotation + 30 s sealed-successor grace + family revoke | `db/0331` `rotate_oauth_refresh_v4`, `src/lib/oauth/tokens.server.ts`, `code-binding.ts` seal/open |
+| G8 atomic rotation + 30 s sealed-successor grace + family revoke | `db/0332` `rotate_oauth_refresh_v4`, `src/lib/oauth/tokens.server.ts`, `code-binding.ts` seal/open |
 
 ## Assumptions and deliberate abstractions
 
@@ -146,20 +146,20 @@ and proves nothing; always go through the script.
   key material and `crit` are abstracted by the signature check
   against the registered key; the allowlist itself is unit-tested
   in `jar.test.ts` / `par.test.ts`, not proved here.
-- **Code binding (G6, db/0331).** `dpop_jkt` in the signed object
+- **Code binding (G6, db/0332).** `dpop_jkt` in the signed object
   (or unsigned PAR / plain authorize for standard clients) is stored
   on the code row; /token demands a proof from exactly that key.
   The model carries the bound thumbprint from the JAR tuple through
   ParRecord/CodeRecord into the redemption pattern. Codes issued
   without `dpop_jkt` keep binding-at-redemption behaviour for
   standard clients; the model is the FAPI profile, where the client
-  names its key up front. db/0331 is prepared, not yet applied to
+  names its key up front. db/0332 is prepared, not yet applied to
   Neon (separate owner akkoord); pre-migration, bound issuance fails
   closed and refresh falls back to the no-grace v3 path.
 - **Grace window is abstracted (G8).** The 30 s window is
   GraceWindow/GraceClosed; the AES-GCM sealed successor is the
   server-side UsedRecord. Wrong-key presentation inside the window
-  has no rule (refused without revocation in db/0331), which is
+  has no rule (refused without revocation in db/0332), which is
   what keeps the legitimate retry alive.
 - **DPoP is required, Bearer does not exist for this client.** The
   token and refresh gates refuse a missing proof before consuming

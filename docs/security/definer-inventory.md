@@ -1,6 +1,6 @@
 # SECURITY DEFINER-inventaris (S1, 2026-12-12; geregenereerd 2026-12-13)
 
-Basis: main `894e52ba`, `db/schema.snapshot.json` (584 definers: 501 public, 83 vault_enclave; +1 in 0327, JAR jti-claim).
+Basis: main `894e52ba`, `db/schema.snapshot.json` (587 definers: 504 public, 83 vault_enclave; +1 in 0327, JAR jti-claim; +3 in 0332, FAPI code-binding/refresh-grace in M/N).
 De oorspronkelijke inventaris op main `44c2a906` telde 560 definers (477 public, 83 vault_enclave);
 app-verwijzingen gezocht in `src/` en `worker/` (tests uitgezonderd), interne aanroepers uit andere
 functiebodies, policy/trigger/constraint-verwijzingen uit de snapshot. Vervolg op 0309 (PR #29).
@@ -21,10 +21,10 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
 | K schrijvend, overig, zonder caller-check | 45 | caller-check per functie; cron/systeem-deel in 0313 |
 | L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327) | 9 | klaar; guard + PUBLIC-revoke bij aanmaak |
-| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331) | 7 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
-| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0331) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
+| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0332) | 7 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
+| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0332) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
-Totaal: 584 (560 oorspronkelijk + 24 nieuw in L/M/N, incl. 0327 JAR jti-claim in L). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
+Totaal: 587 (560 oorspronkelijk + 27 nieuw in L/M/N, incl. 0327 JAR jti-claim in L en 0332 FAPI in M/N). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
 
 Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314: 5, 0319/0320: 14, 0322: 4) staan nu in klasse L/M/N hieronder, en de in 0321 gewijzigde signatuur van `rout_contact_submission_finish` (extra eenmalig finish-token) is bijgewerkt. Alle 23 zijn bij aanmaak gebouwd met `SET search_path TO 'pg_catalog', 'pg_temp'`, `revoke ... from public` en `grant execute ... to rout_app` (0322 ook `rout_system` indien aanwezig) in hun eigen migratie; L/M dragen een guard op `rout_current_user_id` met errcode 42501, N verifieert een token/hash-argument in de body (refresh-token-hash + client, idempotency scope/key/request-hash, sandbox key/PoW-hash, code-hash + PKCE-verifier, PAT key-id + secret-hash met expiry/revoke/kill-switch). `src/test/definer-inventory.test.ts` faalt zodra snapshot en deze inventaris uiteenlopen: een nieuwe, verwijderde of hernoemde SECURITY DEFINER zonder classificatie hier kan niet meer ongemerkt mergen.
 

@@ -2,7 +2,7 @@ theory RoutFapi2Grace
 begin
 
 /*
-  G8 refresh retry-grace + reuse revocation (db/0331
+  G8 refresh retry-grace + reuse revocation (db/0332
   rotate_oauth_refresh_v4), as a bounded companion to
   RoutFapi2Refresh.spthy: that theory proves rotation itself, this
   one starts exactly where a rotation just happened -- predecessor
@@ -17,7 +17,7 @@ begin
   after the window, or after the successor was used, revokes the
   family in the same step and nothing is minted afterwards.  A
   wrong-key retry has no rule in the default build (refused without
-  revocation in db/0331, so the legitimate retry stays alive).
+  revocation in db/0332, so the legitimate retry stays alive).
   DPoP proof cryptography is abstracted to its thumbprint here (proved in RoutFapi2/RoutFapi2Refresh); the 30 s window is GraceWindow/GraceClosed; the AES-GCM sealed
   successor is abstracted by the server-side UsedRecord (the
   database never holds the plaintext successor).

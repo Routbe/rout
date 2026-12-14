@@ -18,7 +18,7 @@ Dit profiel is strenger dan FAPI 2.0 Security Profile `plain_fapi`
 (dat ongetekende PAR accepteert) en is geen volledige Message
 Signing (JARM via PAR en signed introspection ontbreken nog).
 Update 2026-12-14 (G6/G7/G8-PR): G6, G7 en G8 zijn in code +
-db/0331 gesloten (migratie voorbereid, NIET toegepast op Neon —
+db/0332 gesloten (migratie voorbereid, NIET toegepast op Neon —
 apart eigenaar-akkoord; expand-veilig: vóór toepassing faalt
 gebonden code-uitgifte gesloten, refresh valt terug op v3 zonder
 grace, ongebonden flows ongewijzigd). G6: `dpop_jkt` in unsigned

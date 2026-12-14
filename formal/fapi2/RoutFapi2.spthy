@@ -18,7 +18,7 @@ begin
   protection off and must falsify the lemma named in run-tamarin.sh;
   MUTANT_PLAIN_DOWNGRADE re-adds the plain authorize rule that
   falsified client_auth before per-client enforcement landed, which
-  proves the lemma still guards that path.  G6/G7 (db/0331): the signed object carries response_type='code'
+  proves the lemma still guards that path.  G6/G7 (db/0332): the signed object carries response_type='code'
   and dpop_jkt = h(pk(skD)); the AS patterns below accept exactly
   that response_type, the code record carries the bound thumbprint,
   and redemption requires a proof from the bound key
@@ -412,7 +412,7 @@ rule ClientRedeemAltKey:
    presentation also burns the code in reality, which is stronger than
    this model (only successful redemption consumes here).
    The DPoP proof presented here sender-constrains the minted tokens
-   (cnf.jkt) and, since G6 (db/0331), must come from the key named by
+   (cnf.jkt) and, since G6 (db/0332), must come from the key named by
    dpop_jkt in the authorization request: the CodeRecord pattern
    h(pkD) is that check.  MUTANT_NO_CODE_BINDING drops it. */
 #ifdef MUTANT_NO_PKCE

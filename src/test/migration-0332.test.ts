@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db/0331 on an offline replay of db/: G6 DPoP code binding
+ * db/0332 on an offline replay of db/: G6 DPoP code binding
  * (issue_v3/consume_v3, consume_v2 refuses bound codes) and G8 atomic
  * refresh rotation with narrow retry-grace (rotate_oauth_refresh_v4):
  * idempotent same-successor retry inside the window, wrong key refused
@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { replayDb } from "../../scripts/formal-rls/replay";
 
-const MEMBER = "00000000-0000-4000-8000-000000033101";
+const MEMBER = "00000000-0000-4000-8000-000000033201";
 const CLIENT = "rout_dcr_g678";
 const REDIRECT = "https://agent.example/cb";
 const JKT = "a".repeat(43);
@@ -22,7 +22,7 @@ let db: PGlite;
 beforeAll(async () => {
   db = await replayDb(() => true);
   await db.exec(`
-    insert into public.users (id, email) values ('${MEMBER}', 'member-0331@example.test')
+    insert into public.users (id, email) values ('${MEMBER}', 'member-0332@example.test')
     on conflict (id) do nothing;`);
   await asApp(
     null,
@@ -85,13 +85,13 @@ async function seedFamily(familyId: string, tokenHash: string, jkt: string | nul
   await db.query(
     `insert into public.oauth_refresh_tokens
        (family_id, token_hash, client_id, user_id, scopes, expires_at, subject, dpop_jkt)
-     values ($1, $2, $3, $4, $5, now() + interval '30 days', 'sub-0331', $6)`,
+     values ($1, $2, $3, $4, $5, now() + interval '30 days', 'sub-0332', $6)`,
     [familyId, tokenHash, CLIENT, MEMBER, ["openid", "offline_access"], jkt],
   );
   await db
     .query(
       `insert into public.oauth_access_tokens (token_hash, client_id, user_id, subject, scopes, family_id, expires_at)
-     values ($1, $2, $3, 'sub-0331', $4, $5, now() + interval '1 hour')`,
+     values ($1, $2, $3, 'sub-0332', $4, $5, now() + interval '1 hour')`,
       [hash("z"), CLIENT, MEMBER, ["openid"], familyId],
     )
     .catch(() => undefined);
@@ -126,7 +126,7 @@ const familyState = async (familyId: string) =>
     )
   ).rows;
 
-describe("db/0331 G6 code binding", () => {
+describe("db/0332 G6 code binding", () => {
   it("issue_v3 stores the binding and consume_v3 returns it exactly once", async () => {
     expect((await issueBound(hash("c"), JKT))["ok"]).toBe(true);
     const row = await consume("rout_oauth_code_consume_v3", hash("c"));
@@ -162,11 +162,11 @@ describe("db/0331 G6 code binding", () => {
   });
 });
 
-describe("db/0331 G8 refresh grace", () => {
-  const FAM1 = "00000000-0000-4000-8000-0000000331f1";
-  const FAM2 = "00000000-0000-4000-8000-0000000331f2";
-  const FAM3 = "00000000-0000-4000-8000-0000000331f3";
-  const FAM4 = "00000000-0000-4000-8000-0000000331f4";
+describe("db/0332 G8 refresh grace", () => {
+  const FAM1 = "00000000-0000-4000-8000-0000000332f1";
+  const FAM2 = "00000000-0000-4000-8000-0000000332f2";
+  const FAM3 = "00000000-0000-4000-8000-0000000332f3";
+  const FAM4 = "00000000-0000-4000-8000-0000000332f4";
 
   it("retry inside grace returns the same sealed successor, no second rotation", async () => {
     await seedFamily(FAM1, hash("g"), JKT);

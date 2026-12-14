@@ -98,7 +98,7 @@ if (command === "evidence") {
     const raw = fact.slice(eq + 1);
     facts[fact.slice(0, eq)] = /^-?\d+$/.test(raw) ? Number(raw) : raw;
   }
-  if (kind === "definer-584") {
+  if (kind === "definer-587") {
     const snapshot = JSON.parse(readFileSync("db/schema.snapshot.json", "utf8"));
     facts.definerCount = countDefiners(snapshot);
     if (facts.definerCount !== EXPECTED_DEFINER_COUNT)

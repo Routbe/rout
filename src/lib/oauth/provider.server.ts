@@ -578,7 +578,7 @@ export async function issueAuthorizationCode(input: {
   resource?: string | null;
   /** Blind Hash Matching: sealed into the code itself, never stored in a column. */
   disclosure?: import("./blind-hash").BhmIdentity | null;
-  /** RFC 9449 §10.1 (G6): DPoP thumbprint bound to this code (db/0331). */
+  /** RFC 9449 §10.1 (G6): DPoP thumbprint bound to this code (db/0332). */
   dpopJkt?: string | null;
 }): Promise<string> {
   let code = randomToken(32);
@@ -589,7 +589,7 @@ export async function issueAuthorizationCode(input: {
   const hash = await sha256Base64Url(code);
   // The database binds the code to the signed-in member and re-checks the app and
   // its registered redirect URI (db/0228); input.userId must be that member.
-  // G6: a DPoP-bound code goes through issue_v3 (db/0331). Before that
+  // G6: a DPoP-bound code goes through issue_v3 (db/0332). Before that
   // migration is applied the function does not exist and issuance fails
   // closed — a bound code is never silently issued unbound. Unbound
   // codes keep the v2 path, so deploy-before-migration changes nothing
@@ -628,11 +628,11 @@ export async function grantedScopesOf(userId: string, clientId: string): Promise
  */
 async function consumeCode(code: string, clientId: string, redirectUri: string, codeVerifier: string | null) {
   const hash = await sha256Base64Url(code);
-  // consume_v3 (db/0331) also returns the G6 dpop_jkt binding. The
+  // consume_v3 (db/0332) also returns the G6 dpop_jkt binding. The
   // 42883 fallback to v2 is safe only because both functions land in
   // the same migration: before it, issue_v3 cannot have created a
   // bound code, so v2 has no binding to drop. After it, v3 exists.
-  // (db/0331 also redefines v2 to refuse bound codes, so a rolling
+  // (db/0332 also redefines v2 to refuse bound codes, so a rolling
   // old instance cannot consume one unchecked.)
   let rows: Row[];
   try {

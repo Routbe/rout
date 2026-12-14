@@ -1,0 +1,62 @@
+# Stalwart Mail — Phase 6A template. PLACEHOLDERS ONLY, no secrets.
+# Validate against the pinned Stalwart version on staging before use;
+# the schema evolves between releases (see infra/mail/README.md).
+
+[server]
+hostname = "mx1.rout.be"
+
+# Reception (MX) and submission. Submission requires auth + TLS;
+# port 25 never accepts submission credentials.
+[[server.listener]]
+protocol = "smtp"
+bind = ["[::]:25", "0.0.0.0:25"]
+
+[[server.listener]]
+protocol = "submission"
+bind = ["[::]:587", "0.0.0.0:587"]
+tls.implicit = false
+
+[[server.listener]]
+protocol = "submissions"
+bind = ["[::]:465", "0.0.0.0:465"]
+tls.implicit = true
+
+[[server.listener]]
+protocol = "imap"
+bind = ["[::]:993", "0.0.0.0:993"]
+tls.implicit = true
+
+[certificate.default]
+# Issued by the internal ACME flow; DANE TLSA 3 1 1 pins the SPKI.
+cert = "%{file:/run/secrets/mail/tls.crt}%"
+private-key = "%{file:/run/secrets/mail/tls.key}%"
+
+[authentication]
+# App mailboxes auth@rout.be / system@rout.be are separate principals
+# with separate credentials (MAIL_6A_PASS_AUTH / MAIL_6A_PASS_SYSTEM);
+# a compromised system credential can never send as auth@.
+mechanisms = ["PLAIN"]
+require-tls = true
+
+[dkim]
+# One selector per stream so auth and system reputation stay separable.
+sign = ["auth", "system"]
+# Keys live in OpenBao-backed secret files, rotated via dual-selector
+# publication (same discipline as the DANE rollover).
+
+[smtp.outbound]
+# Direct delivery from own IPs with PTR + SPF + DKIM + DMARC alignment.
+# No relay through Brevo/ImprovMX/Infomaniak in 6a-direct mode.
+require-tls = false
+dane = true
+mta-sts = true
+
+[smtp.inbound]
+# Alias forwarding rewrites the envelope with SRS; bounces count toward
+# the circuit breaker only with a valid SRS HMAC (alias-engine inv. 6).
+srs = true
+max-message-size = 26214400
+
+[limits]
+# Per-stream rate limits; the alias stream throttles/pauses on verified
+# bounces, the system stream alarms only (alias-engine inv. 4).

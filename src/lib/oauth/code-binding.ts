@@ -5,7 +5,7 @@
  * client names the DPoP key thumbprint (`dpop_jkt`) in the
  * authorization request (PAR push, signed JAR object, or plain
  * authorize); the issued code carries that binding server-side
- * (db/0331) and the token endpoint accepts the code only together
+ * (db/0332) and the token endpoint accepts the code only together
  * with a DPoP proof from exactly that key. Accepting the parameter
  * and ignoring it would silently drop a sender-constraining promise,
  * so every malformed value fails closed at the carrier that received
@@ -21,7 +21,7 @@
  * trusted (it is replaced by the carrier value, which is `code`).
  *
  * G8: refresh rotation retry grace. The atomic state machine lives in
- * PostgreSQL (db/0331 `rotate_oauth_refresh_v4`); this module holds
+ * PostgreSQL (db/0332 `rotate_oauth_refresh_v4`); this module holds
  * the shared constants and the sealed-successor codec so the database
  * never stores a plaintext refresh token: the successor is AES-256-GCM
  * sealed under an HKDF key derived from the server secret (same
@@ -90,7 +90,7 @@ export function responseTypeDecision(value: unknown): CodeBindingDecision {
   };
 }
 
-/** Refresh retry-grace window (db/0331 enforces the same bound). */
+/** Refresh retry-grace window (db/0332 enforces the same bound). */
 export const REFRESH_GRACE_SECONDS = 30;
 
 const SEAL_LABEL = "rout-refresh-grace-v1";

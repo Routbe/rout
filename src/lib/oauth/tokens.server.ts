@@ -11,7 +11,7 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
     if (!decision.ok) throw new OAuthError(decision.error, decision.description);
   }
   // G8: atomic rotation with a narrow idempotency retry-grace
-  // (db/0331 rotate_oauth_refresh_v4). The successor candidate is
+  // (db/0332 rotate_oauth_refresh_v4). The successor candidate is
   // sealed (AES-GCM, code-binding.ts) before the call; the database
   // stores only its hash plus the ciphertext on the predecessor row
   // for REFRESH_GRACE_SECONDS. A retry with the same token, same
@@ -22,7 +22,7 @@ export async function exchangeRefreshToken(input: { token: string; clientId: str
   // the whole family immediately inside the same transaction. The
   // DPoP-binding and resource checks happen inside v4 BEFORE any
   // mutation, so a wrong-key attempt cannot burn the token.
-  // Pre-0331 deploy: v4 does not exist (42883) and the v3 path below
+  // Pre-0332 deploy: v4 does not exist (42883) and the v3 path below
   // keeps exactly today's behaviour (no grace) until the migration
   // is applied; nothing is silently weakened by the fallback.
   const predecessorHash = await sha256Base64Url(input.token);

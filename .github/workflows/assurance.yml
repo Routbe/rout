@@ -6,7 +6,7 @@
 # same image digest, or this workflow fails. The graph job then binds the
 # commit SHA cryptographically to that digest, the CycloneDX SBOM, the
 # SLSA provenance statement and the evidence records of the TLA+ (x2),
-# Tamarin, PG18 replay, 584-definer and Chromium gates at the same commit
+# Tamarin, PG18 replay, 587-definer and Chromium gates at the same commit
 # (hashes of reports and sources; scripts/assurance-graph.mjs verify
 # re-hashes everything and fails on any mismatch or missing evidence).
 #
@@ -215,8 +215,8 @@ jobs:
     permissions:
       contents: read
 
-  definer-584:
-    name: SECURITY DEFINER inventory (584)
+  definer-587:
+    name: SECURITY DEFINER inventory (587)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -232,13 +232,13 @@ jobs:
           set -euo pipefail
           bunx vitest run src/test/definer-inventory.test.ts 2>&1 \
             | tee "$RUNNER_TEMP/definer-report.txt"
-      - name: Assurance evidence (definer-584)
+      - name: Assurance evidence (definer-587)
         run: |
           set -euo pipefail
-          DIR="$RUNNER_TEMP/assurance-evidence-definer-584"
+          DIR="$RUNNER_TEMP/assurance-evidence-definer-587"
           mkdir -p "$DIR"
           cp "$RUNNER_TEMP/definer-report.txt" "$DIR/"
-          node scripts/assurance-graph.mjs evidence --kind definer-584 \
+          node scripts/assurance-graph.mjs evidence --kind definer-587 \
             --out "$DIR/evidence.json" --report "$DIR/definer-report.txt" \
             --source db/schema.snapshot.json \
             --source docs/security/definer-inventory.md \
@@ -246,8 +246,8 @@ jobs:
             --source .github/workflows/assurance.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: assurance-evidence-definer-584
-          path: ${{ runner.temp }}/assurance-evidence-definer-584/
+          name: assurance-evidence-definer-587
+          path: ${{ runner.temp }}/assurance-evidence-definer-587/
           retention-days: 90
 
   assurance-graph:
@@ -259,7 +259,7 @@ jobs:
       - tamarin-fapi2
       - pg18-replay
       - chromium-auth-e2e
-      - definer-584
+      - definer-587
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
