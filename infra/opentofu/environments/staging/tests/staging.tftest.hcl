@@ -64,3 +64,65 @@ run "missing_q7_evidence_rejected" {
   }
   expect_failures = [var.q7_evidence_ref]
 }
+
+# Gate G9 strict (2026-12-14): the plan must carry the strict policy,
+# and every weaker value must fail variable validation. There is no
+# selectable non-strict mode.
+run "pg_strict_sync_policy" {
+  command = plan
+  variables {
+    dual_stack_mode = "octavia"
+  }
+  assert {
+    condition     = output.pg_ha_policy.synchronous_mode == true && output.pg_ha_policy.synchronous_mode_strict == true
+    error_message = "strict synchronous replication must be on (gate G9)"
+  }
+  assert {
+    condition     = output.pg_ha_policy.synchronous_commit == "remote_apply" && output.pg_ha_policy.synchronous_node_count == 1
+    error_message = "commit ack must imply apply on the single synchronous standby"
+  }
+  assert {
+    condition     = output.pg_ha_policy.failsafe_mode == false && output.pg_ha_policy.fencing_mode == "watchdog-required"
+    error_message = "quorum loss must demote and watchdog fencing must be required"
+  }
+  assert {
+    condition     = output.pg_ha_policy.etcd_voter_count == 3 && output.pg_ha_policy.etcd_quorum == 2
+    error_message = "etcd must be 3 voters with quorum 2 (data-1, data-2, witness)"
+  }
+}
+
+run "pg_non_strict_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode            = "octavia"
+    pg_synchronous_mode_strict = false
+  }
+  expect_failures = [var.pg_synchronous_mode_strict]
+}
+
+run "pg_weak_synchronous_commit_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode       = "octavia"
+    pg_synchronous_commit = "on"
+  }
+  expect_failures = [var.pg_synchronous_commit]
+}
+
+run "pg_fencing_off_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode = "octavia"
+    pg_fencing_mode = "off"
+  }
+  expect_failures = [var.pg_fencing_mode]
+}
+
+run "pg_two_etcd_voters_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode     = "octavia"
+    pg_etcd_voter_count = 2
+  }
+  expect_failures = [var.pg_etcd_voter_count]
+}

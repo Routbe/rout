@@ -8,7 +8,7 @@ const SECRET = "test-secret-that-is-at-least-32-chars-long";
 const PARAMS: PushedParams = {
   clientId: "client-1", redirectUri: "https://app.example.com/cb", scope: "openid profile",
   state: "s1", nonce: "n1", codeChallenge: "a".repeat(43), codeChallengeMethod: "S256",
-  prompt: null, maxAge: null, acrValues: null, loginHint: null, resource: null,
+  prompt: null, maxAge: null, acrValues: null, loginHint: null, resource: null, dpopJkt: null,
 };
 const form = (over: Record<string, string> = {}) => new URLSearchParams({
   client_id: "client-1", response_type: "code", redirect_uri: "https://app.example.com/cb",
@@ -28,10 +28,24 @@ describe("PAR parameter validation (RFC 9126 / FAPI 2.0)", () => {
     const noPkce = form(); noPkce.delete("code_challenge");
     expect(validatePushedParams(noPkce).ok).toBe(false);
   });
-  it("refuses nested request/request_uri and unimplemented dpop_jkt", () => {
+  it("refuses nested request/request_uri; dpop_jkt only as a real thumbprint (G6)", () => {
     expect(validatePushedParams(form({ request_uri: "urn:x" })).ok).toBe(false);
     expect(validatePushedParams(form({ request: "a.b.c" })).ok).toBe(false);
     expect(validatePushedParams(form({ dpop_jkt: "abc" })).ok).toBe(false);
+    expect(validatePushedParams(form({ dpop_jkt: "a".repeat(44) })).ok).toBe(false);
+    const bound = validatePushedParams(form({ dpop_jkt: "a".repeat(43) }));
+    expect(bound.ok).toBe(true);
+    if (bound.ok) expect(bound.params.dpopJkt).toBe("a".repeat(43));
+    const unbound = validatePushedParams(form());
+    expect(unbound.ok).toBe(true);
+    if (unbound.ok) expect(unbound.params.dpopJkt).toBeNull();
+  });
+  it("response_type must be exactly code in a push (G7)", () => {
+    for (const rt of ["token", "id_token", "code token", "code id_token", "none", ""]) {
+      expect(validatePushedParams(form({ response_type: rt })).ok, rt).toBe(false);
+    }
+    const missing = form(); missing.delete("response_type");
+    expect(validatePushedParams(missing).ok).toBe(false);
   });
   it("signed PAR form carries only client_id, request and client auth", () => {
     const signed = new URLSearchParams({

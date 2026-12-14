@@ -23,6 +23,8 @@ export interface MimeInput {
   date?: Date;
   extraHeaders?: Record<string, string>;
   attachments?: { name: string; contentBase64: string; contentType: string }[];
+  /** Pre-built PGP/MIME entity (pgp.ts); replaces the plaintext body. */
+  encryptedEntity?: { contentType: string; body: string };
 }
 
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
@@ -83,9 +85,12 @@ export function buildHeaders(input: MimeInput): [string, string][] {
 
 /** Full RFC 5322 message with CRLF line endings. */
 export function buildMimeMessage(input: MimeInput): string {
+  const lines = buildHeaders(input).map(([n, v]) => `${n}: ${v}`);
+  if (input.encryptedEntity) {
+    return [...lines, `Content-Type: ${input.encryptedEntity.contentType}`, "", input.encryptedEntity.body].join("\r\n");
+  }
   const boundary = `rout_${cryptoId(12)}`;
   const alt = `alt_${cryptoId(12)}`;
-  const lines = buildHeaders(input).map(([n, v]) => `${n}: ${v}`);
   const altPart = [
     `--${alt}`,
     "Content-Type: text/plain; charset=UTF-8",

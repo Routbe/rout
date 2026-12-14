@@ -59,6 +59,7 @@ export async function createPushedAuthorizationRequest(input: {
       acrValues: null,
       loginHint: null,
       resource: null,
+      dpopJkt: null,
       signedRequestObject: true,
     };
   } else {

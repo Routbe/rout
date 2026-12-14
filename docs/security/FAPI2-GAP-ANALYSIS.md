@@ -17,8 +17,26 @@ Standaardclients blijven ongewijzigd; de globale discovery-waarden
 Dit profiel is strenger dan FAPI 2.0 Security Profile `plain_fapi`
 (dat ongetekende PAR accepteert) en is geen volledige Message
 Signing (JARM via PAR en signed introspection ontbreken nog).
-Open blijven o.a. G6 (`dpop_jkt` code-binding), G7
-(`response_type` server-side) en G8 (refresh-grace). Formeel bewijs:
+Update 2026-12-14 (G6/G7/G8-PR): G6, G7 en G8 zijn in code +
+db/0332 gesloten (migratie voorbereid, NIET toegepast op Neon —
+apart eigenaar-akkoord; expand-veilig: vóór toepassing faalt
+gebonden code-uitgifte gesloten, refresh valt terug op v3 zonder
+grace, ongebonden flows ongewijzigd). G6: `dpop_jkt` in unsigned
+PAR, signed JAR én plain authorize, verzegeld in de PAR-payload,
+op de code-rij (`oauth_auth_codes.dpop_jkt`, issue/consume v3;
+consume_v2 weigert gebonden codes zodat een rollende oude instance
+nooit ongecontroleerd inwissel), /token eist proof van exact die
+sleutel, refresh erft de binding. G7: `response_type` server-side
+exact `code` in `checkRequest` voor elke carrier (PAR/JAR-waarde
+vervangt de browserwaarde), ontbrekend/token/id_token/hybrid =
+`unsupported_response_type` error-redirect met `iss`. G8:
+`rotate_oauth_refresh_v4` atomair, DPoP/resource-check vóór mutatie,
+30 s idempotente retry-grace met AES-GCM-verzegelde successor
+(geen plaintext in DB), zelfde client+sleutel+successor-ongebruikt
+geeft dezelfde successor terug; hergebruik na grace of na
+successor-gebruik revoket onmiddellijk de hele familie;
+verkeerde sleutel binnen grace wordt geweigerd zónder revoke.
+Formeel bewijs:
 `formal/fapi2/` (`no_plain_downgrade` + `client_auth` verified,
 `MUTANT_PLAIN_DOWNGRADE` falsifieert beide).
 Basis: `main` op `a9601c2` (#49 fase 2, #51 fase 3 gemerged; #62 PAT en

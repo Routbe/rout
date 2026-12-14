@@ -316,6 +316,12 @@ const authorizeSchema = z.object({
   responseMode: z.string().max(20).nullable().optional(),
   /** RFC 9126: one-time pushed request_uri; parameters come from the push, not the browser. */
   parRequestUri: z.string().max(4096).nullable().optional(),
+  /** G7: enforced server-side in checkRequest; exactly "code" or refusal. */
+  responseType: z.string().max(60).nullable().optional(),
+  /** RFC 9449 §10.1 (G6): DPoP thumbprint the code is bound to. For
+   *  PAR/JAR carriers the pushed/signed value replaces this browser
+   *  value; it is only honoured on the plain carrier. */
+  dpopJkt: z.string().max(100).nullable().optional(),
 });
 type AuthorizeInput = z.infer<typeof authorizeSchema>;
 
@@ -416,6 +422,20 @@ async function checkRequest(data: AuthorizeInput, carrier: import("./fapi-profil
   if (!redirectAllowed(client, data.redirectUri)) {
     return await fail("invalid_redirect_uri", "Het terugkeeradres van deze app klopt niet.");
   }
+  // G7: response_type is enforced here, server-side, for every
+  // carrier — exactly "code". Missing/hybrid/implicit values are
+  // refused before consent or code issuance; the redirect URI is
+  // already validated above, so the refusal can travel back as a
+  // standard error redirect (with iss, RFC 9207). For PAR/JAR the
+  // effective value was set from the pushed/signed parameters by
+  // applyAuthorizeParams, never from the browser.
+  {
+    const { responseTypeDecision, isValidDpopJkt } = await import("./code-binding");
+    const decision = responseTypeDecision(data.responseType ?? null);
+    if (!decision.ok) return await fail(decision.error, decision.description, decision.error);
+    if (data.dpopJkt != null && !isValidDpopJkt(data.dpopJkt))
+      return await fail("invalid_request", "dpop_jkt moet een RFC 7638 SHA-256 thumbprint zijn.", "invalid_request");
+  }
   // Per-client FAPI 2.0 downgrade gate (fapi-profile.ts): a fapi2
   // client reaches consent only via a signed JAR object pushed over
   // PAR, with PKCE S256. Plain browser parameters, unsigned PAR and
@@ -498,6 +518,10 @@ async function applyPushedParams<T extends AuthorizeInput>(
     acrValues: pushed.acrValues,
     loginHint: pushed.loginHint,
     resource: pushed.resource,
+    // The push validated response_type=code and sealed dpop_jkt; the
+    // browser values next to request_uri are ignored (RFC 9126 §2.2).
+    responseType: "code",
+    dpopJkt: pushed.dpopJkt,
     },
   };
 }
@@ -547,7 +571,9 @@ async function applyRequestObject<T extends AuthorizeInput>(data: T, consume = f
     if (!claimed) return null;
   }
   const { jti: _jti, exp: _exp, ...params } = decision.params;
-  return { ...data, ...params };
+  // verifyRequestObject already required response_type=code inside the
+  // signed object; the browser value next to `request` is not trusted.
+  return { ...data, ...params, responseType: "code" };
 }
 
 /** Consent screen bootstrap for JAR: resolve the request object to display params. */
@@ -713,7 +739,10 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
     if ("error" in applied) return { error: applied.error };
     data = applied.data;
     const checked = await checkRequest(data, applied.carrier);
-    if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
+    if ("error" in checked)
+      return "redirectTo" in checked && checked.redirectTo
+        ? { redirectTo: checked.redirectTo }
+        : { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, stepUp: baseStepUp } = checked;
     const { applyConsentToggles } = await import("./scope-rules");
     const scopes = applyConsentToggles(checked.scopes, data.declinedScopes);
@@ -786,6 +815,7 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
       codeChallenge: data.codeChallenge,
       nonce: data.nonce ?? null,
       resource: checked.resource,
+      dpopJkt: data.dpopJkt ?? null,
     });
     const { hasConsent: hadConsent } = await import("./provider.server");
     const firstTime = !(await hadConsent(context.userId, client.clientId, scopes).catch(() => true));
@@ -815,7 +845,10 @@ export const silentAuthorize = createServerFn({ method: "POST" })
     if ("error" in applied) return { error: applied.error };
     const data = applied.data;
     const checked = await checkRequest(data, applied.carrier);
-    if ("error" in checked) return { error: checked.error ?? "Ongeldige aanvraag." };
+    if ("error" in checked)
+      return "redirectTo" in checked && checked.redirectTo
+        ? { redirectTo: checked.redirectTo }
+        : { error: checked.error ?? "Ongeldige aanvraag." };
     const { client, scopes, stepUp } = checked;
     const fail = async (error: string, description: string) => ({
       redirectTo: await authRedirect(data, { error, error_description: description }),
@@ -850,6 +883,7 @@ export const silentAuthorize = createServerFn({ method: "POST" })
       codeChallenge: data.codeChallenge,
       nonce: data.nonce ?? null,
       resource: checked.resource,
+      dpopJkt: data.dpopJkt ?? null,
     });
     const { issuer } = await import("./provider.server");
     return { redirectTo: await authRedirect(data, { code, iss: issuer() }) };

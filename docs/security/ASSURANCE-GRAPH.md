@@ -80,7 +80,7 @@ zelf). Verplichte kinds, elk exact één keer:
 | `tla-mail-6a`       | TLC mail 6A                                            |
 | `tamarin-fapi2`     | Tamarin FAPI 2.0 (theorieën, mutanten, gap-witness)    |
 | `pg18-replay`       | PG18 replay van alle migraties + rol/TLS-probes        |
-| `definer-584`       | SECURITY DEFINER-inventaris exact 584, geclassificeerd |
+| `definer-589`       | SECURITY DEFINER-inventaris exact 589, geclassificeerd |
 | `chromium-auth-e2e` | echte Chromium auth-gate op lokale build               |
 
 De assurance-workflow roept die workflows als reusable workflows aan
@@ -92,7 +92,7 @@ root-hash over schema + commit + image-digest + alle node-hashes.
 
 Fail-closed, overal: ontbrekend of dubbel bewijs, een andere commit, een
 niet-`success` conclusie, afwijkende build-digests/tar-bytes, een
-niet-CycloneDX SBOM, een definer-telling ≠ 584, een ontbrekend/leeg
+niet-CycloneDX SBOM, een definer-telling ≠ 589, een ontbrekend/leeg
 rapport of een hash-mismatch bij het opnieuw hashen van rapporten,
 bronnen, SBOM, provenance en evidence-records laat
 `scripts/assurance-graph.mjs build|verify` met exit 1 falen. Er wordt geen

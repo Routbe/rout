@@ -26,7 +26,7 @@ async function fixture() {
     create table public.admin_bootstrap_tokens (consumed_by uuid);
     create table public.merged_auth_account_archive (primary_user_id uuid, secret text);
     create table neon_auth."user" (id uuid primary key, email text);
-    create table neon_auth.verification (identifier text);
+    create table neon_auth.verification (identifier text, value text, "expiresAt" timestamptz);
     create table public.oauth_access_tokens (user_id uuid references users(id) on delete cascade, token text);
     create table public.oauth_refresh_tokens (user_id uuid references users(id) on delete cascade, token text);`);
   for (const table of PURGE_OWNER_TABLES) await db.exec(`create table public.${table} (user_id uuid, secret text)`);
