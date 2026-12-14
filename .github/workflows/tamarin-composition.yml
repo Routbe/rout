@@ -30,17 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - session_state_sources
-          - par_record_sources
-          - stepup_verified_sources
-          - code_record_sources
-          - consent_state_sources
-          - family_state_sources
-          - token_record_sources
-          - refresh_record_sources
-          - client_held_sources
-          - client_refresh_sources
-          - browser_proof_sources
+          - main-sources
+          - main-trivial
           - executable_composition
           - executable_opaque_and_refresh
           - secrecy_password
@@ -48,7 +39,6 @@ jobs:
           - secrecy_prf_cred
           - sudo_traces_to_passkey
           - proof_session_binding
-          - proof_single_exchange
           - sudo_accept_needs_device
           - prf_purpose_separation
           - opaque_session_method
@@ -56,9 +46,6 @@ jobs:
           - code_traces_to_stepup
           - code_dpop_binding
           - token_binding
-          - refresh_single_use
-          - dpop_proof_single_use
-          - jar_single_use
           - no_sudo_after_session_revoke
           - no_proof_after_credential_revoke
           - no_rs_after_family_revoke
