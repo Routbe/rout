@@ -48,7 +48,10 @@ export function accountPurgeStatements(userId: string, authId: string, opts: { a
     ...["passkey", "twoFactor", "session", "account"].map((table) => ({
       query: `delete from neon_auth."${table}" where "userId"::text = $1`, params: [authId],
     })),
-    { query: `delete from neon_auth.verification where identifier in (select email from neon_auth."user" where id::text = $1)`, params: [authId] },
+    // Verification identifiers are hashed (S2), so match the e-mail inside
+    // the JSON value (magic-link rows) and sweep expired rows along.
+    { query: `delete from neon_auth.verification where "expiresAt" < now()
+        or (value like '{%' and (value::jsonb->>'email') in (select email from neon_auth."user" where id::text = $1))`, params: [authId] },
     { query: `delete from neon_auth."user" where id::text = $1`, params: [authId] },
     // The database re-checks that this deletion is due (db/0273, rout_purge_due).
     ...(opts.anonBooking ? [{ query: `select public.rout_anon_booking_purge($1::uuid)`, params }] : []),

@@ -1017,6 +1017,22 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "prev_token_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "token_rotated_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -1026,9 +1042,19 @@
           "def": "PRIMARY KEY (id)"
         },
         {
+          "name": "session_prev_token_stored_form",
+          "kind": "c",
+          "def": "CHECK (((prev_token_hash IS NULL) OR (prev_token_hash ~ '^sha256:[A-Za-z0-9_-]{43}$'::text)))"
+        },
+        {
           "name": "session_token_key",
           "kind": "u",
           "def": "UNIQUE (token)"
+        },
+        {
+          "name": "session_token_stored_form",
+          "kind": "c",
+          "def": "CHECK ((token ~ '^sha256:[A-Za-z0-9_-]{43}$'::text))"
         },
         {
           "name": "session_userId_fkey",
@@ -1037,7 +1063,8 @@
         }
       ],
       "indexes": [
-        "CREATE INDEX \"session_userId_idx\" ON neon_auth.session USING btree (\"userId\")"
+        "CREATE INDEX \"session_userId_idx\" ON neon_auth.session USING btree (\"userId\")",
+        "CREATE INDEX session_prev_token_hash_idx ON neon_auth.session USING btree (prev_token_hash) WHERE (prev_token_hash IS NOT NULL)"
       ],
       "triggers": [
         "CREATE TRIGGER rout_session_absolute_cap BEFORE INSERT OR UPDATE ON neon_auth.session FOR EACH ROW EXECUTE FUNCTION rout_session_absolute_cap()"
@@ -22740,6 +22767,127 @@
     },
     {
       "schema": "public",
+      "name": "session_bindings",
+      "columns": [
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "auth_user_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "anchor_ip_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "anchor_ua_family",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "drift_state",
+          "type": "text",
+          "notNull": true,
+          "default": "'ok'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "drift_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "notified_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "reanchored_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "session_bindings_anchor_ip_hash_check",
+          "kind": "c",
+          "def": "CHECK (((anchor_ip_hash IS NULL) OR ((char_length(anchor_ip_hash) >= 20) AND (char_length(anchor_ip_hash) <= 100))))"
+        },
+        {
+          "name": "session_bindings_anchor_ua_family_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(anchor_ua_family) >= 1) AND (char_length(anchor_ua_family) <= 64)))"
+        },
+        {
+          "name": "session_bindings_drift_state_check",
+          "kind": "c",
+          "def": "CHECK ((drift_state = ANY (ARRAY['ok'::text, 'soft'::text, 'hard'::text])))"
+        },
+        {
+          "name": "session_bindings_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (session_id)"
+        },
+        {
+          "name": "session_bindings_session_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (session_id) REFERENCES neon_auth.session(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX session_bindings_auth_user_idx ON public.session_bindings USING btree (auth_user_id)"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "shadow_mutes",
       "columns": [
         {
@@ -39320,7 +39468,19 @@
       "schema": "public",
       "name": "rout_session_absolute_cap",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_session_absolute_cap()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if tg_op = 'INSERT' then\n    -- Never trust a supplied value: the cap is derived from creation time.\n    new.absolute_expires_at := coalesce(new.\"createdAt\", now()) + interval '90 days';\n  else\n    -- Immutable after creation (also against the step-up createdAt reset).\n    new.absolute_expires_at := old.absolute_expires_at;\n  end if;\n  if new.\"expiresAt\" > new.absolute_expires_at then\n    new.\"expiresAt\" := least(new.\"expiresAt\", new.absolute_expires_at);\n  end if;\n  return new;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_session_absolute_cap()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if tg_op = 'INSERT' then\n    -- Never trust a supplied value: the cap is derived from creation time.\n    new.absolute_expires_at := coalesce(new.\"createdAt\", now()) + interval '30 days';\n  else\n    -- Immutable after creation (also against the step-up createdAt reset).\n    new.absolute_expires_at := old.absolute_expires_at;\n  end if;\n  if new.\"expiresAt\" > new.absolute_expires_at then\n    new.\"expiresAt\" := least(new.\"expiresAt\", new.absolute_expires_at);\n  end if;\n  return new;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_session_binding_read",
+      "args": "p_session_id uuid",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_session_binding_read(p_session_id uuid)\n RETURNS TABLE(anchor_ip_hash text, anchor_ua_family text, drift_state text, notified_at timestamp with time zone, absolute_expires_at timestamp with time zone)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_owner uuid;\nbegin\n  select s.\"userId\" into v_owner from neon_auth.session s where s.id = p_session_id;\n  if v_owner is null then\n    return;\n  end if;\n  if public.rout_current_user_id() is not null\n     and not public.rout_caller_is_admin()\n     and not exists (\n       select 1 from public.users u\n        where u.id = public.rout_current_user_id()\n          and coalesce(u.auth_user_id::text, u.user_metadata->>'neon_auth_id') = v_owner::text\n     ) then\n    raise exception 'rout_session_binding_read: session owner only' using errcode = '42501';\n  end if;\n  return query\n    select b.anchor_ip_hash, b.anchor_ua_family, b.drift_state, b.notified_at,\n           s.absolute_expires_at\n      from neon_auth.session s\n      left join public.session_bindings b on b.session_id = s.id\n     where s.id = p_session_id;\nend\n$function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_session_binding_write",
+      "args": "p_session_id uuid, p_anchor_ip_hash text, p_anchor_ua_family text, p_drift_state text, p_reanchor boolean, p_mark_notified boolean",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_session_binding_write(p_session_id uuid, p_anchor_ip_hash text, p_anchor_ua_family text, p_drift_state text, p_reanchor boolean, p_mark_notified boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_owner uuid;\nbegin\n  if p_drift_state not in ('ok', 'soft', 'hard')\n     or p_anchor_ua_family is null\n     or pg_catalog.length(p_anchor_ua_family) not between 1 and 64\n     or (p_anchor_ip_hash is not null\n         and pg_catalog.length(p_anchor_ip_hash) not between 20 and 100) then\n    raise exception 'invalid session binding' using errcode = '22023';\n  end if;\n  select s.\"userId\" into v_owner from neon_auth.session s where s.id = p_session_id;\n  if v_owner is null then\n    return false;\n  end if;\n  if public.rout_current_user_id() is not null\n     and not public.rout_caller_is_admin()\n     and not exists (\n       select 1 from public.users u\n        where u.id = public.rout_current_user_id()\n          and coalesce(u.auth_user_id::text, u.user_metadata->>'neon_auth_id') = v_owner::text\n     ) then\n    raise exception 'rout_session_binding_write: session owner only' using errcode = '42501';\n  end if;\n  insert into public.session_bindings as b (\n    session_id, auth_user_id, anchor_ip_hash, anchor_ua_family, drift_state,\n    drift_since, notified_at, reanchored_at\n  ) values (\n    p_session_id, v_owner, p_anchor_ip_hash, p_anchor_ua_family, p_drift_state,\n    case when p_drift_state = 'ok' then null else now() end,\n    case when p_mark_notified then now() else null end,\n    case when p_reanchor then now() else null end\n  )\n  on conflict (session_id) do update set\n    anchor_ip_hash = case when p_reanchor then excluded.anchor_ip_hash else b.anchor_ip_hash end,\n    anchor_ua_family = case when p_reanchor then excluded.anchor_ua_family else b.anchor_ua_family end,\n    drift_state = excluded.drift_state,\n    drift_since = case\n      when excluded.drift_state = 'ok' then null\n      when b.drift_state = 'ok' then now()\n      else b.drift_since\n    end,\n    notified_at = case\n      when p_mark_notified then now()\n      when excluded.drift_state = 'ok' then null\n      else b.notified_at\n    end,\n    reanchored_at = case when p_reanchor then now() else b.reanchored_at end,\n    updated_at = now();\n  return true;\nend\n$function$"
     },
     {
       "schema": "public",
