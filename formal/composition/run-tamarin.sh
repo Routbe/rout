@@ -73,14 +73,15 @@ want() { [ "$SHARD" = all ] || [ "$SHARD" = "$1" ]; }
 expect_lemmas() { # shard lemma...
   local shard="$1"; shift
   local log="$OUT/$shard.log" args=() lemma theory="$HERE/RoutComposition.spthy"
-  # Revocation / executable_fapi lemmas run on a subsystem
-  # projection of the same theory (full-theory saturation OOMs
-  # the CI runner); see make-subtheory.py and README.md.
+  # Revocation / executable_fapi / refresh_single_use lemmas run
+  # on a subsystem projection of the same theory (full-theory
+  # saturation OOMs the CI runner); see make-subtheory.py and
+  # README.md.  Lemma statements are unchanged.
   case "$shard" in
     main-no_sudo_after_session_revoke|main-no_proof_after_credential_revoke)
       theory="$OUT/auth2-only.spthy"
       python3 "$HERE/make-subtheory.py" auth2 "$HERE/RoutComposition.spthy" "$theory" ;;
-    main-no_rs_after_family_revoke|main-executable_fapi)
+    main-no_rs_after_family_revoke|main-executable_fapi|main-refresh_single_use)
       theory="$OUT/fapi-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory" ;;
   esac
@@ -120,7 +121,18 @@ for lemma in $MAIN_LEMMAS; do
   case "$lemma" in *_sources) continue;; esac
   if want "$lemma"; then
     echo "== Main theory: $lemma" | tee -a "$SUMMARY"
-    expect_lemmas "main-$lemma" "$lemma"
+    # The [reuse] helper lemmas are assumptions for later lemmas in
+    # Tamarin, so prove each helper in the same shard (same
+    # projection) as the revocation lemma that relies on it;
+    # otherwise it would be assumed without ever being proved.
+    case "$lemma" in
+      no_sudo_after_session_revoke)
+        expect_lemmas "main-$lemma" sudo_accept_traces_session "$lemma" ;;
+      no_rs_after_family_revoke)
+        expect_lemmas "main-$lemma" rs_accept_traces_family "$lemma" ;;
+      *)
+        expect_lemmas "main-$lemma" "$lemma" ;;
+    esac
   fi
 done
 

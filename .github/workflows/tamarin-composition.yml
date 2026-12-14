@@ -26,6 +26,11 @@ jobs:
     name: tamarin-composition (${{ matrix.shard }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    # Every shard runs on ubuntu-latest: this repository is public,
+    # so the standard runner is already 4 vCPU / 16 GB.  The
+    # ubuntu-latest-4-cores larger-runner label is not provisioned
+    # for this organization (jobs queued indefinitely on
+    # 2026-12-14) and would give the same 4 vCPU / 16 GB anyway.
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +46,7 @@ jobs:
           - shard: dpop_proof_single_use
             runner: ubuntu-latest
           - shard: refresh_single_use
-            runner: ubuntu-latest-4-cores
+            runner: ubuntu-latest
           - shard: proof_single_exchange
             runner: ubuntu-latest
           - shard: executable_opaque_and_refresh
@@ -71,11 +76,11 @@ jobs:
           - shard: token_binding
             runner: ubuntu-latest
           - shard: no_sudo_after_session_revoke
-            runner: ubuntu-latest-4-cores
+            runner: ubuntu-latest
           - shard: no_proof_after_credential_revoke
-            runner: ubuntu-latest-4-cores
+            runner: ubuntu-latest
           - shard: no_rs_after_family_revoke
-            runner: ubuntu-latest-4-cores
+            runner: ubuntu-latest
           - shard: mutant-stepup-unbound-scope
             runner: ubuntu-latest
           - shard: mutant-no-g6
