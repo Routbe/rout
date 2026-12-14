@@ -25,11 +25,15 @@ describe("admin build output routes (static assets bypass the app handler)", () 
     expect(routes[0]?.missing).toEqual([{ type: "host", value: "rout.dlp.li" }]);
     expect(routes[0]?.continue).toBeUndefined();
     expect(routes[0]?.headers?.["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    expect(routes[0]?.headers?.["cross-origin-embedder-policy"]).toBe("require-corp");
+    expect(routes[0]?.headers?.["cross-origin-embedder-policy-report-only"]).toBeUndefined();
   });
-  it("stamps X-Robots-Tag on every allowed-host response", () => {
+  it("stamps X-Robots-Tag and enforced COEP on every allowed-host response", () => {
     const routes = vercelRoutes({ VITE_APP_MODE: "admin" });
     expect(routes[1]?.continue).toBe(true);
     expect(routes[1]?.headers?.["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    expect(routes[1]?.headers?.["cross-origin-embedder-policy"]).toBe("require-corp");
+    expect(routes[1]?.headers?.["cross-origin-embedder-policy-report-only"]).toBeUndefined();
   });
   it("public build carries no admin host gate", () => {
     const routes = vercelRoutes({ VITE_APP_MODE: "public" });

@@ -145,7 +145,10 @@ export function withEdgeHeaders(
     const https = requestProto(request, url) === "https";
     const preview = !(host === CANONICAL_HOST || host.endsWith(`.${CANONICAL_HOST}`));
     const nonce = options.nonce ?? requestNonce(request);
-    for (const [k, v] of Object.entries(securityHeaders(https, url.pathname, { preview, nonce }))) {
+    const adminMode = options.mode === "admin";
+    for (const [k, v] of Object.entries(
+      securityHeaders(https, url.pathname, { preview, nonce, adminMode }),
+    )) {
       // HSTS is forced to the preload value; route-specific stricter values
       // for the other headers (e.g. a default-src 'none' confirm page) stay.
       // A route that already enforces COEP (the proof-of-work worker) must
@@ -158,6 +161,14 @@ export function withEdgeHeaders(
       }
       if (k === "Strict-Transport-Security" || !headers.has(k)) headers.set(k, v);
     }
+  }
+  if (options.mode === "admin") {
+    // Zero-compromise on the admin host: COEP require-corp enforced on
+    // every response (302 sign-in redirects, /admin, errors, /secure
+    // included), no report-only left, and a route-level weaker COEP
+    // value never survives — same override rule as the robots stamp.
+    headers.delete("Cross-Origin-Embedder-Policy-Report-Only");
+    headers.set("Cross-Origin-Embedder-Policy", "require-corp");
   }
   return new Response(response.body, {
     status: response.status,

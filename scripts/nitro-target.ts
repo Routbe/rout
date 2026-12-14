@@ -54,6 +54,10 @@ export function nitroTarget(env: Record<string, string | undefined>) {
   // Output routes. A request whose host is not rout.dlp.li (every
   // *.vercel.app deployment host included) terminates with 421 before
   // the filesystem; the allowed host gets X-Robots-Tag on every response.
+  // COEP require-corp is enforced on every admin response too (the admin
+  // host embeds nothing third-party; no report-only anywhere), including
+  // static assets and the 421 itself — the app edge sets the same value
+  // on handler responses, so the two layers agree.
   const adminRoutes =
     env["VITE_APP_MODE"] === "admin" || env["APP_MODE"] === "admin"
       ? [
@@ -63,6 +67,7 @@ export function nitroTarget(env: Record<string, string | undefined>) {
             status: 421,
             headers: {
               "x-robots-tag": "noindex, nofollow, noarchive",
+              "cross-origin-embedder-policy": "require-corp",
               "cache-control": "no-store",
               "x-content-type-options": "nosniff",
               "referrer-policy": "no-referrer",
@@ -70,7 +75,10 @@ export function nitroTarget(env: Record<string, string | undefined>) {
           } as never,
           {
             src: "^/.*$",
-            headers: { "x-robots-tag": "noindex, nofollow, noarchive" },
+            headers: {
+              "x-robots-tag": "noindex, nofollow, noarchive",
+              "cross-origin-embedder-policy": "require-corp",
+            },
             continue: true,
           },
         ]
