@@ -2068,123 +2068,6 @@
    "vercelAdmin": false
   },
   {
-   "name": "MAIL_6A_ALIAS_ENDPOINT",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/lib/alias.server.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_ALIAS_TOKEN",
-   "class": "optional-secret",
-   "owner": "rout-app",
-   "rotation": "generate-new-at-cutover",
-   "inCode": true,
-   "codeFiles": [
-    "src/lib/alias.server.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_PASS_AUTH",
-   "class": "optional-secret",
-   "owner": "rout-app",
-   "rotation": "generate-new-at-cutover",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_PASS_SYSTEM",
-   "class": "optional-secret",
-   "owner": "rout-app",
-   "rotation": "generate-new-at-cutover",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_SMTP_HOST",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_SMTP_PORT",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_USER_AUTH",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_6A_USER_SYSTEM",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_ALIAS_PROVIDER",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/lib/alias.server.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
-   "vercelAdmin": false
-  },
-  {
    "name": "MAIL_PROVIDER",
    "class": "optional-config",
    "owner": "rout-app",
@@ -2200,19 +2083,6 @@
      "production"
     ]
    ],
-   "vercelAdmin": false
-  },
-  {
-   "name": "MAIL_TRANSPORT",
-   "class": "optional-config",
-   "owner": "rout-app",
-   "rotation": "recreate-config",
-   "inCode": true,
-   "codeFiles": [
-    "src/emails/transport.ts"
-   ],
-   "inEnvironmentMd": true,
-   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
@@ -3083,6 +2953,19 @@
    "inCode": true,
    "codeFiles": [
     "src/lib/neon.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_DEVICE_BINDING",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/device-binding.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [],

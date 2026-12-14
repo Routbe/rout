@@ -83,7 +83,29 @@ export async function handlePostAuth(request: Request): Promise<Response> {
     else if (result === "applied") next = "/studio";
   }
 
-  return seeOther(postAuthDestination(mode, next), draftToken ? [clearNext, clearDraft] : [clearNext]);
+  const response = seeOther(postAuthDestination(mode, next), draftToken ? [clearNext, clearDraft] : [clearNext]);
+  // Native DBSC (CEILING-6): advertise registration on the post-login landing
+  // when enforcement is on. The challenge is a signed enrolment token bound to
+  // this member/session; browsers without DBSC ignore the header and use the
+  // WebCrypto fallback. Failure here must never break sign-in.
+  try {
+    const { deviceBindingEnforced, deviceRequestContext, mintDbscEnrollChallenge } =
+      await import("@/lib/auth/device-binding.server");
+    if (deviceBindingEnforced()) {
+      const ctx = await deviceRequestContext(request);
+      if (ctx) {
+        const { dbscRegistrationHeader, enrollmentAuthorized } = await import("@/lib/auth/device-binding");
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (enrollmentAuthorized({ sessionCreatedAtSec: ctx.sessionCreatedAtSec, stepUpVerifiedAtSec: ctx.stepUpVerifiedAtSec, nowSec })) {
+          const challenge = await mintDbscEnrollChallenge({ userId: ctx.userId, sessionBinding: ctx.sessionBinding, nowSec });
+          response.headers.set("secure-session-registration", dbscRegistrationHeader(challenge));
+        }
+      }
+    }
+  } catch {
+    /* DBSC advertisement is additive; sign-in continues without it */
+  }
+  return response;
 }
 
 export const Route = createFileRoute("/auth_/continue")({
