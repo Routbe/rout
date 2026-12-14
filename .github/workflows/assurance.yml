@@ -69,6 +69,11 @@ jobs:
         run: |
           set -euo pipefail
           SDE="$(git log -1 --format=%ct)"
+          # BuildKit's rewrite-timestamp and the image config "created"
+          # timestamp read SOURCE_DATE_EPOCH from the buildx client
+          # environment, not from the build-arg; export it or the two
+          # builds embed their own wall-clock times and the tars differ.
+          export SOURCE_DATE_EPOCH="$SDE"
           echo "commit $GITHUB_SHA sourceDateEpoch $SDE"
           for n in a b; do
             docker buildx create --name "repro-$n" --driver docker-container >/dev/null
@@ -81,8 +86,14 @@ jobs:
               .
           done
           sha256sum "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar"
-          cmp "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar" \
-            || { echo "REPRODUCIBILITY FAILURE: OCI tars differ" >&2; exit 1; }
+          if ! cmp "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar"; then
+            echo "REPRODUCIBILITY FAILURE: OCI tars differ" >&2
+            for n in a b; do
+              echo "--- tar $n entries"; tar -tf "$RUNNER_TEMP/rout-app-$n.tar"
+              echo "--- tar $n index.json"; tar -xOf "$RUNNER_TEMP/rout-app-$n.tar" index.json; echo
+            done
+            exit 1
+          fi
           A="$(node scripts/assurance-graph.mjs oci-digest --tar "$RUNNER_TEMP/rout-app-a.tar")"
           B="$(node scripts/assurance-graph.mjs oci-digest --tar "$RUNNER_TEMP/rout-app-b.tar")"
           echo "build A: $A"
@@ -129,6 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           SDE="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH="$SDE"
           docker buildx build --builder repro-b \
             --platform linux/amd64 --target runtime --file Dockerfile \
             --build-arg "SOURCE_DATE_EPOCH=$SDE" \

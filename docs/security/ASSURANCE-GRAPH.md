@@ -37,6 +37,9 @@ Lokaal reproduceren (vereist Docker/BuildKit):
 
 ```sh
 SDE=$(git log -1 --format=%ct)
+# Exporteren is verplicht: rewrite-timestamp en de config-"created"
+# lezen SOURCE_DATE_EPOCH uit de buildx-client-env, niet de build-arg.
+export SOURCE_DATE_EPOCH=$SDE
 docker buildx build --no-cache --platform linux/amd64 --target runtime \
   --build-arg SOURCE_DATE_EPOCH=$SDE --provenance=false --sbom=false \
   --output type=oci,dest=rout-app.tar,rewrite-timestamp=true .
