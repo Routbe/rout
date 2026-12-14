@@ -9,12 +9,12 @@
 # endpoint. The OpenTofu state bucket is deliberately not created
 # here: a state cannot create its own backend bucket.
 #
-#checkov:skip=CKV_AWS_18:Access logging to a second bucket is not available on the Ceph endpoint design; bucket access is credential-scoped and WAL objects are client-side encrypted.
-#checkov:skip=CKV_AWS_144:Cross-region replication would copy backups outside the chosen Swiss/EU boundary; durability is Ceph + Object Lock COMPLIANCE.
-#checkov:skip=CKV_AWS_145:pgBackRest encrypts client-side before upload; provider SSE-KMS is not part of the Infomaniak Ceph contract and must not become a key-custody dependency.
-#checkov:skip=CKV2_AWS_62:Event notifications have no consumer in this design; adding one widens the egress surface.
-#checkov:skip=CKV2_AWS_61:Lifecycle expiry would fight Object Lock COMPLIANCE retention; retention is pgBackRest policy plus the lock.
 resource "aws_s3_bucket" "backups" {
+  #checkov:skip=CKV_AWS_18:Access logging to a second bucket is not part of the Ceph endpoint design; access is credential-scoped and WAL objects are client-side encrypted.
+  #checkov:skip=CKV_AWS_144:Cross-region replication would copy backups outside the chosen Swiss/EU boundary; durability is Ceph plus Object Lock COMPLIANCE.
+  #checkov:skip=CKV_AWS_145:pgBackRest encrypts client-side before upload; provider SSE-KMS is not part of the Infomaniak Ceph contract and must not become a key-custody dependency.
+  #checkov:skip=CKV2_AWS_62:Event notifications have no consumer in this design; adding one widens the egress surface.
+  #checkov:skip=CKV2_AWS_61:Lifecycle expiry would fight Object Lock COMPLIANCE retention; retention is pgBackRest policy plus the lock.
   bucket              = var.backup_bucket_name
   object_lock_enabled = true
   tags                = var.tags
