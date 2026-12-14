@@ -120,10 +120,31 @@ docker buildx build \
   --output "type=docker,dest=$OUT/rout-app-hermetic-docker.tar,rewrite-timestamp=true" \
   . 2>&1 | tail -n 3
 docker load -i "$OUT/rout-app-hermetic-docker.tar" >/dev/null
-LOADED_ID="$(docker image inspect rout-app:hermetic --format '{{.Id}}')"
-EXPECTED_ID="$(printf '%s' "$DIGEST_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
-echo "loaded $LOADED_ID expected $EXPECTED_ID"
-[ "$LOADED_ID" = "$EXPECTED_ID" ] || { echo "loaded image != hermetic OCI digest" >&2; exit 1; }
+# Bind the loaded image to the hermetic OCI digest by layer digests:
+# the docker exporter may rewrite config metadata, but every layer
+# blob must be identical to the OCI manifest's layers, in order.
+python3 - "$OUT/rout-app-hermetic-a.tar" "$OUT/rout-app-hermetic-docker.tar" <<'PYEOF'
+import json, sys, tarfile
+oci = tarfile.open(sys.argv[1])
+index = json.load(oci.extractfile("index.json"))
+manifest_digest = index["manifests"][0]["digest"].removeprefix("sha256:")
+manifest = json.load(oci.extractfile(f"blobs/sha256/{manifest_digest}"))
+oci_layers = [layer["digest"] for layer in manifest["layers"]]
+docker = tarfile.open(sys.argv[2])
+docker_manifest = json.load(docker.extractfile("manifest.json"))[0]
+docker_layers = []
+for layer_path in docker_manifest["Layers"]:
+    # blobs/sha256/<digest> or <digest>/layer.tar layouts
+    parts = layer_path.split("/")
+    digest = parts[2] if parts[0] == "blobs" else parts[0]
+    docker_layers.append(f"sha256:{digest}")
+print("oci layers   ", oci_layers)
+print("docker layers", docker_layers)
+assert docker_layers == oci_layers, "loaded image layers != hermetic OCI layers"
+print("loaded image layers identical to hermetic OCI digest")
+PYEOF
+user="$(docker image inspect rout-app:hermetic --format '{{.Config.User}}')"
+[ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "0" ]
 
 echo "== OpenTofu pre-apply gate offline (fmt/validate/test/schema/lint) =="
 mkdir -p "$OUT/tofu-home"
