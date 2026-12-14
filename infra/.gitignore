@@ -1,0 +1,11 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+backend.hcl
+crash.log
+*.key
+*.crt
+*.csr
+crl.pem
+__pycache__/

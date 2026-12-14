@@ -2,7 +2,10 @@
  * Sudo Mode on the server. A sudo token is minted only from a fresh, general passkey step-up proof
  * (granted by the verified WebAuthn hook in better-auth.server.ts), lives exactly SUDO_TTL_SEC from
  * that passkey verification, is HMAC-signed under its own key label and bound to the member and the
- * current sign-in session. Nothing is stored server-side; ending sudo clears the cookie.
+ * current sign-in session. Minting spends the proof id atomically (the same one-time claim the
+ * single-use step-up actions use), so one passkey tap yields at most one of {sudo mint, single-use
+ * action} and can never mint again in a second session. The sudo token itself stays stateless;
+ * ending sudo clears the cookie. Formal model: formal/auth/RoutPasskeySudo.spthy.
  */
 import { hmacSha256Hex } from "@/lib/audit-chain";
 import {
@@ -59,6 +62,9 @@ export async function verifySudoToken(
 /**
  * Exchanges the step-up cookie for a sudo token. Only a general passkey proof of this member
  * opens sudo; the window ends SUDO_TTL_SEC after the passkey was verified, however late the exchange.
+ * The proof id is spent atomically before minting (fail closed): a copied proof cannot mint a
+ * second time, in this or another session, and a proof already spent on a single-use action
+ * (password_set, vault_token_read, oauth_device_approve, card actions) cannot mint at all.
  */
 export async function mintSudoToken(
   userId: string,
@@ -70,7 +76,14 @@ export async function mintSudoToken(
   const { verifyStepUpProof } = await import("./step-up.server");
   const proof = await verifyStepUpProof(stepUpRaw, userId, nowSec);
   if (!proofOpensSudo(proof)) return null;
-  const { newStepUpJti } = await import("./step-up-rules");
+  const { newStepUpJti, STEP_UP_MAX_AGE_SEC } = await import("./step-up-rules");
+  const { useTokenNonce } = await import("@/lib/wallet/card-freeze.server");
+  // Same expiry shape as ensureStepUpProof: the claim row outlives the proof
+  // (rows are kept at least 5 min past expiry), and the definer refuses
+  // expiries more than 60 s out.
+  const expMs = Math.min(nowSec + 55, proof!.verifiedAtSec + STEP_UP_MAX_AGE_SEC + 5) * 1000;
+  const first = await useTokenNonce(proof!.jti, expMs).catch(() => null);
+  if (first !== true) return null;
   const binding = await sessionBinding(sessionToken);
   const payload = sudoPayload(userId, binding, proof!.verifiedAtSec, newStepUpJti());
   const claims = parseSudoPayload(payload, userId, binding, nowSec);

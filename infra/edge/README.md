@@ -1,0 +1,45 @@
+# HA edge (Caddy)
+
+One identical Caddy per edge node behind the paired Octavia load
+balancers or the own-edge floating-IP pair (OpenTofu edge module).
+Envoy was considered and not chosen: Caddy is already the edge in the
+self-host stack, terminates the admin mTLS gate natively, and a second
+proxy technology would be operational surface without a security gain.
+
+## Admin gate contract
+
+1. TLS handshake on `rout.dlp.li` requires a client certificate
+   chaining to the dedicated admin client CA (`require_and_verify`).
+   No certificate, revoked/expired certificate or a certificate from
+   the service CA fails the handshake; the sign-in page is never
+   reached.
+2. The certificate subject must match the allowlisted admin identity
+   (`ADMIN_CLIENT_CN`); valid-but-not-allowlisted fails closed with
+   403 and is logged.
+3. Passkey sign-in remains mandatory inside the gate, gate identity
+   and passkey identity must be the same person (the app binds
+   `X-Admin-Client-Subject`, which only this vhost sets and the
+   public/customer vhosts strip), sensitive actions keep step-up
+   passkey re-authentication.
+4. Upstream is the dedicated admin pair (`rout-admin-1/2` on app-net),
+   never the public app container and never a public LB pool member.
+5. Header/TLS parity: admin imports the same security-headers and
+   curves as public, plus enforced COEP and noindex on every
+   response. The compliance gate proves admin is equal-or-stronger
+   over IPv4 and IPv6 separately.
+6. Gate-off (including debugging) needs explicit operator akkoord
+   with an expiry; there is no fallback login path.
+
+## Activation gates (staging proof, not assumed)
+
+- CA-staging issuance for the public profile (P-384/6-day/ARI) and
+  shared certificate storage across both edge nodes before the
+  short-lived profile is enabled; customer on-demand issuance stays a
+  separate path/account.
+- Negative tests: no cert, service-CA cert, expired cert,
+  non-allowlisted admin cert, valid gate + wrong passkey, valid
+  passkey without gate; admin routes 404 on public hostnames, public
+  routes absent on the admin hostname, admin port unreachable from
+  the public container and from the internet.
+- A+AAAA parity per family (same SANs/HSTS/health) via
+  `infra/scripts/verify-dns-cutover.py` before any AAAA is published.
