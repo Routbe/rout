@@ -39,10 +39,18 @@ state, so the attacker can carry values across every seam:
 Cryptographic internals already proved in the companion theories
 (OPAQUE KE transcript and fake-record behaviour, WebAuthn assertion
 origin/UV/challenge checks, PAR/JAR carrier integrity and replay
-claims, DPoP signature verification, PRF derivation) are abstracted
-to their interface facts — a DPoP proof, for example, is a fact only
-the holder of the bound key can create, bound to its context and
-consumed once with a `(jkt, jti)` claim. Nothing here re-proves those
+claims, DPoP signature verification, PRF derivation, the
+label-separated proof/sudo HMACs and the S1 device proof) are
+abstracted to their interface facts — a DPoP proof, for example, is
+a fact only the holder of the bound key can create, bound to its
+context and consumed once with a `(jkt, jti)` claim; a step-up proof
+fact can only be created by the passkey grant and a sudo fact only
+by minting, and the attacker obtains either only through an explicit
+compromise rule. Code redemption is likewise an interface step:
+tokens mint only for the `jkt` sealed into the code (PKCE verifier
+and client authentication are companion-theory internals), and the
+consent decision consumes the step-up fact that only an
+authenticated session+device request can create. Nothing here re-proves those
 internals, and no lemma here should be read as strengthening them;
 what is proved is that the grants, bindings and revocation state
 compose across the seams.
@@ -155,6 +163,21 @@ their mutants are today's code:
   one transaction).
 - Session lifetime/revocation: `src/lib/auth/session-policy.ts`,
   Better Auth session rows; S1 device binding is the parallel PR.
+
+## Deployment assumptions (target architecture)
+
+The lemmas assume the state checks they model are atomic in
+deployment: session, consent, family and one-time-claim state is one
+logical store, even when the app runs on the Swiss (Infomaniak
+Geneva) nodes of the target architecture — a revocation or spend
+that is only eventually consistent across nodes would not satisfy
+the linear-state abstraction above. Keeping that true is a hard
+deployment gate, not something this theory proves: container images
+are digest-pinned and mirrored, with Cosign signature verification
+and an SBOM check as hard CI gates before deploy, and infrastructure
+changes pass `tofu validate` plus schema/lint checks as a pre-apply
+gate. The Tamarin/Maude binaries in this workflow are likewise
+SHA-256-pinned release assets, verified before use.
 
 ## Residuals, honestly
 
