@@ -39,7 +39,7 @@ PGBACKREST_REPO1_CIPHER_PASS="$(openssl rand -hex 32)"
 export POSTGRES_PASSWORD PGBACKREST_REPO1_CIPHER_PASS
 
 log() { echo "ok $*"; }
-fail() { echo "FAIL $*" >&2; exit 1; }
+fail() { echo "FAIL $*" >&2; on_error; exit 1; }
 
 cleanup() {
   docker rm -f "$PRIMARY" "$REPLICA" "$RESTORE" >/dev/null 2>&1 || true
@@ -49,6 +49,9 @@ cleanup() {
   sudo rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK" 2>/dev/null || true
 }
 on_error() {
+  echo "--- spool + archiver ---" >&2
+  docker exec "$PRIMARY" sh -c 'find /var/spool/pgbackrest -type f 2>/dev/null; ls -la /var/log/pgbackrest/ 2>/dev/null; tail -n 30 /var/log/pgbackrest/*archive-push* 2>/dev/null' >&2 2>&1 || true
+  docker exec "$PRIMARY" psql -U postgres -d rout -Atc "select archived_count, last_archived_wal, failed_count, last_failed_wal from pg_stat_archiver" >&2 2>&1 || true
   echo "--- primary logs ---" >&2
   docker logs --tail 50 "$PRIMARY" >&2 2>&1 || true
   echo "--- replica logs ---" >&2
@@ -327,12 +330,15 @@ psql_local "$PRIMARY" -c "
 psql_local "$PRIMARY" -Atc "select pg_switch_wal()" >/dev/null
 docker exec -u postgres "$PRIMARY" pgbackrest --stanza=rout check >/dev/null
 # Async archiving: wait until the spool drains into the repository.
+SPOOL="?"
 for _ in $(seq 1 45); do
-  SPOOL="$(docker exec "$PRIMARY" sh -c 'find /var/spool/pgbackrest -type f 2>/dev/null | wc -l' | tr -d ' ')"
+  SPOOL="$(docker exec "$PRIMARY" sh -c 'find /var/spool/pgbackrest -name "*.ready" 2>/dev/null | wc -l' | tr -d ' ')"
+  ERRORS="$(docker exec "$PRIMARY" sh -c 'find /var/spool/pgbackrest -name "*.error" 2>/dev/null | wc -l' | tr -d ' ')"
+  [ "$ERRORS" != "0" ] && fail "pgbackrest async archive-push heeft error-bestanden in spool"
   [ "$SPOOL" = "0" ] && break
   sleep 2
 done
-[ "${SPOOL:-1}" = "0" ] || fail "pgbackrest spool loopt niet leeg"
+[ "${SPOOL:-1}" = "0" ] || fail "pgbackrest spool loopt niet leeg (ready=$SPOOL)"
 log "wal_archived target_time_captured"
 
 # Repository must not contain plaintext synthetic data (encrypted +
