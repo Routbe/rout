@@ -179,6 +179,22 @@ changes pass `tofu validate` plus schema/lint checks as a pre-apply
 gate. The Tamarin/Maude binaries in this workflow are likewise
 SHA-256-pinned release assets, verified before use.
 
+## CI projection for revocation lemmas
+
+The full theory saturates, but proving the revocation lemmas
+(`no_sudo_after_session_revoke`, `no_proof_after_credential_revoke`,
+`no_rs_after_family_revoke`), `executable_fapi` and the
+`MUTANT_NO_REVOCATION` resource-server mutant on the full theory
+exhausts CI runner memory (runner shutdown, not a falsification).
+Those five shards therefore run on a subsystem projection of the
+same theory (`make-subtheory.py`: auth-only or FAPI-only sections,
+same lemma statements and same subsystem rules). Every
+cross-protocol lemma runs on the full theory. The residual is
+explicit: a revocation bypass that only exists through interaction
+with the cut protocol section would not be caught by those five
+shards; it would have to surface in a cross-protocol lemma or in
+review. Raising runner memory removes the need for the projection.
+
 ## Residuals, honestly
 
 - **Credential deletion does not revoke existing sessions** in current

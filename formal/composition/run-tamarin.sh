@@ -49,8 +49,12 @@ expect_all_verified() { # name theory
 
 expect_falsified() { # name lemma define
   local name="$1" lemma="$2" define="$3"
-  local log="$OUT/$name.log"
-  run "$log" -D="$define" --prove="$lemma" "$HERE/RoutComposition.spthy"
+  local log="$OUT/$name.log" theory="$HERE/RoutComposition.spthy"
+  if [ "$name" = mutant-no-revocation-rs ]; then
+    theory="$OUT/fapi-only.spthy"
+    python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory"
+  fi
+  run "$log" -D="$define" --prove="$lemma" "$theory"
   if grep -qE "^  $lemma \(all-traces\): falsified" "$log"; then
     echo "PASS  $name: $lemma falsified as required." | tee -a "$SUMMARY"
   else
@@ -68,9 +72,20 @@ want() { [ "$SHARD" = all ] || [ "$SHARD" = "$1" ]; }
 
 expect_lemmas() { # shard lemma...
   local shard="$1"; shift
-  local log="$OUT/$shard.log" args=() lemma
+  local log="$OUT/$shard.log" args=() lemma theory="$HERE/RoutComposition.spthy"
+  # Revocation / executable_fapi lemmas run on a subsystem
+  # projection of the same theory (full-theory saturation OOMs
+  # the CI runner); see make-subtheory.py and README.md.
+  case "$shard" in
+    main-no_sudo_after_session_revoke|main-no_proof_after_credential_revoke)
+      theory="$OUT/auth-only.spthy"
+      python3 "$HERE/make-subtheory.py" auth "$HERE/RoutComposition.spthy" "$theory" ;;
+    main-no_rs_after_family_revoke|main-executable_fapi)
+      theory="$OUT/fapi-only.spthy"
+      python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory" ;;
+  esac
   for lemma in "$@"; do args+=("--prove=$lemma"); done
-  run "$log" "${args[@]}" "$HERE/RoutComposition.spthy"
+  run "$log" "${args[@]}" "$theory"
   for lemma in "$@"; do
     if grep -qE "^  $lemma \((all-traces|exists-trace)\): verified" "$log"; then
       echo "PASS  main: $lemma verified." | tee -a "$SUMMARY"
