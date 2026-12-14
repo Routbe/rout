@@ -21,7 +21,12 @@ const b64url = (bytes: Uint8Array) => {
 };
 const unb64url = (s: string) => {
   const pad = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
-  return Uint8Array.from(atob(pad), (c) => c.charCodeAt(0));
+  const raw = Uint8Array.from(atob(pad), (c) => c.charCodeAt(0));
+  // Canonical form only: the final character carries unused trailing
+  // bits, so without this check an "altered" reference can decode to
+  // the identical bytes and still open (measured flake in CI).
+  if (b64url(raw) !== s) throw new Error("non-canonical base64url");
+  return raw;
 };
 
 async function refKey(secret: string, purpose = "aes-gcm:v1"): Promise<CryptoKey> {
