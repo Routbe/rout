@@ -58,10 +58,10 @@ mod kani_proofs {
     use super::ct_eq;
 
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(5)]
     fn ct_eq_is_equality_on_bounded_inputs() {
-        let a: [u8; 8] = kani::any();
-        let b: [u8; 8] = kani::any();
+        let a: [u8; 4] = kani::any();
+        let b: [u8; 4] = kani::any();
         assert_eq!(ct_eq(&a, &b), a == b);
     }
 

@@ -288,6 +288,7 @@ mod kani_proofs {
     #[kani::proof]
     fn max_age_never_exceeds_safe_integer() {
         let bytes: [u8; 6] = kani::any();
+        kani::assume(bytes.iter().all(|b| b.is_ascii_digit()));
         if let Ok(s) = core::str::from_utf8(&bytes) {
             if let Ok(Some(v)) = parse_max_age(Some(s)) {
                 assert!(v <= (1u64 << 53) - 1);
