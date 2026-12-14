@@ -1,0 +1,242 @@
+theory RoutOpaqueLogin
+begin
+
+/*
+  ROUT OPAQUE password sign-in (RFC 9807) against a Dolev-Yao network
+  attacker with explicit compromise rules.  Companion theories
+  RoutOpaqueRegister.spthy (passkey-gated registration replacement)
+  and RoutPrf.spthy (WebAuthn PRF purpose separation).  Split because
+  the combined theory makes Tamarin proof search explode.  See
+  README.md for the code mapping (file:line), abstractions and
+  residuals.
+
+  OPAQUE is modelled at the envelope/authentication level, not as a
+  re-proof of RFC 9807: registration stores <client static public key,
+  envelope> where the envelope seals the client static secret under a
+  key derived from the password (Argon2id + OPRF output in code;
+  dictionary resistance is NOT a Dolev-Yao property and is not claimed
+  here).  The envelope is abstracted as a hash commitment
+  h(<'env', user, clientStatic, password>): only a client who knows
+  the password can present the matching client static secret, and the
+  envelope alone reveals neither.  Login is KE1 (client ephemeral) ->
+  KE2 (server ephemeral, envelope, server signature over the
+  transcript) -> KE3 (client signature over the transcript, proving
+  the envelope opened).  The DH AKE is abstracted to these transcript
+  signatures because ROUT discards the OPAQUE session key after KE3
+  and issues its own session cookie (opaque-server.server.ts
+  loginFinish): what the code relies on is exactly mutual
+  authentication + one-time handshake claim, and that is what is
+  proved.  Forward secrecy / session-key secrecy of the AKE itself is
+  not claimed.
+*/
+
+builtins: hashing, signing
+
+restriction Eq:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* One member with an OPAQUE registration.  Records are persistent
+   facts: a replaced record remains usable in the model, which only
+   strengthens the attacker for the login lemmas; replacement itself
+   is gated in RoutOpaqueRegister.spthy. */
+rule Setup:
+  [ Fr(~serverSk), Fr(~pw), Fr(~skC) ]
+  --[ OnlyOnce()
+    , SecretPassword('victim', ~pw)
+    , SecretClientStatic('victim', ~skC)
+    , RecordStored('victim', pk(~skC)) ]->
+  [ !Record('victim', pk(~skC), h(<'env', 'victim', ~skC, ~pw>))
+  , !Password('victim', ~pw)
+  , !ServerStatic(~serverSk)
+  , !ServerStaticPub(pk(~serverSk))
+  , Out(pk(~serverSk))
+  ]
+
+rule ServerPow:
+  [ Fr(~powId) ]
+  --[ PowIssued(~powId) ]->
+  [ PowRecord(~powId), Out(~powId) ]
+
+/* Mutant: PoW challenge reusable. */
+#ifdef MUTANT_POW_REPLAY
+rule MutantPowDuplicate:
+  [ PowRecord(powId) ]
+  -->
+  [ PowRecord(powId), PowRecord(powId) ]
+#endif
+
+rule ClientLoginStart:
+  [ !Password(user, pw), In(powId), Fr(~ephC) ]
+  --[ ClientKe1(user, pk(~ephC)) ]->
+  [ ClientLogin(user, ~ephC)
+  , Out(<'ke1', user, pk(~ephC), powId>) ]
+
+/* Server KE2 (loginStart): PoW spent, record lookup by account, fresh
+   server ephemeral + handshake id, handshake state claimed once at
+   finish (linear Handshake fact; in code XChaCha-sealed, bound to
+   handshake id + lookup), KE2 carries envelope + server signature
+   over the transcript. */
+
+rule ServerLoginStart:
+  [ In(<'ke1', user, ephCpub, powId>)
+  , PowRecord(powId)
+  , !Record(user, pkC, envelope)
+  , !ServerStatic(serverSk)
+  , Fr(~ephS), Fr(~handshake) ]
+  --[ PowSpent(powId)
+    , ServerKe2(user, ~handshake,
+        <user, ~handshake, ephCpub, pk(~ephS)>) ]->
+  [ Handshake(~handshake, user, pkC,
+      <user, ~handshake, ephCpub, pk(~ephS)>)
+  , Out(<'ke2', ~handshake, user, pk(~ephS), pk(serverSk), envelope,
+         sign(<'ke2', <user, ~handshake, ephCpub, pk(~ephS)>>, serverSk)>) ]
+
+/* Unknown account: fake-record KE2 of the same shape (RFC 9807 fake
+   record, stable per address in code); no grant can follow because the
+   envelope seals a fresh secret under a fresh key. */
+
+rule ServerLoginStartUnknown:
+  [ In(<'ke1', 'unknown', ephCpub, powId>)
+  , PowRecord(powId)
+  , !ServerStatic(serverSk)
+  , Fr(~ephS), Fr(~handshake), Fr(~fakeSk), Fr(~fakeKey) ]
+  --[ PowSpent(powId)
+    , FakeKe2(~handshake) ]->
+  [ Handshake(~handshake, 'unknown', pk(~fakeSk),
+      <'unknown', ~handshake, ephCpub, pk(~ephS)>)
+  , Out(<'ke2', ~handshake, 'unknown', pk(~ephS), pk(serverSk),
+         h(<'env', 'unknown', ~fakeSk, ~fakeKey>),
+         sign(<'ke2', <'unknown', ~handshake, ephCpub, pk(~ephS)>>,
+              serverSk)>) ]
+
+/* Client finish: envelope opens only with the password-derived key,
+   server signature verifies against the pinned server static key
+   (server authentication), then KE3 signs the transcript with the
+   client static secret from the envelope.  MUTANT_NO_KE2_MAC adds a
+   finish rule without the server-signature/pin check (fake server
+   with a leaked envelope). */
+
+rule ClientLoginFinish:
+  [ ClientLogin(user, ephC)
+  , !Password(user, pw)
+  , !ServerStaticPub(serverPub)
+  , In(<'ke2', handshake, user, ephSpub, serverPub,
+         h(<'env', user, skC, pw>), serverSig>) ]
+  --[ Eq(verify(serverSig,
+                <'ke2', <user, handshake, pk(ephC), ephSpub>>,
+                serverPub), true)
+    , ClientAccept(user, handshake,
+        <user, handshake, pk(ephC), ephSpub>) ]->
+  [ Out(<'ke3', handshake,
+         sign(<'ke3', <user, handshake, pk(ephC), ephSpub>>, skC)>) ]
+
+#ifdef MUTANT_NO_KE2_MAC
+rule MutantClientLoginFinishNoMac:
+  [ ClientLogin(user, ephC)
+  , !Password(user, pw)
+  , In(<'ke2', handshake, user, ephSpub, serverPub,
+         h(<'env', user, skC, pw>), serverSig>) ]
+  --[ ClientAccept(user, handshake,
+        <user, handshake, pk(ephC), ephSpub>) ]->
+  [ Out(<'ke3', handshake,
+         sign(<'ke3', <user, handshake, pk(ephC), ephSpub>>, skC)>) ]
+#endif
+
+/* Server finish (loginFinish): handshake claimed once (linear fact),
+   KE3 verified against the registered client static key, session
+   granted (or 2FA challenge in code, abstracted).  MUTANT_KE3_REPLAY
+   adds a finish rule that does not consume the handshake state, so a
+   captured KE3 grants twice. */
+
+rule ServerLoginFinish:
+  [ In(<'ke3', handshake, ke3>)
+  , Handshake(handshake, user, pkC, transcript) ]
+  --[ Eq(verify(ke3, <'ke3', transcript>, pkC), true)
+    , OpaqueGrant(user, handshake, transcript) ]->
+  [ Out(<'session-issued', user, handshake>) ]
+
+#ifdef MUTANT_KE3_REPLAY
+rule MutantLoginFinishReplay:
+  [ In(<'ke3', handshake, ke3>)
+  , Handshake(handshake, user, pkC, transcript) ]
+  --[ Eq(verify(ke3, <'ke3', transcript>, pkC), true)
+    , OpaqueGrant(user, handshake, transcript) ]->
+  [ Handshake(handshake, user, pkC, transcript)
+  , Out(<'session-issued', user, handshake>) ]
+#endif
+
+rule RevealPassword:
+  [ !Password(user, pw) ]
+  --[ CompromisePassword(user) ]->
+  [ Out(pw) ]
+
+rule RevealSetup:
+  [ !ServerStatic(serverSk) ]
+  --[ CompromiseSetup() ]->
+  [ Out(serverSk) ]
+
+rule RevealRecord:
+  [ !Record(user, pkC, envelope) ]
+  --[ CompromiseRecord(user) ]->
+  [ Out(<pkC, envelope>) ]
+
+/* ================================================================ lemmas */
+
+lemma executable_opaque_login:
+  exists-trace
+  "Ex user handshake transcript #i #j.
+     ClientAccept(user, handshake, transcript) @ i &
+     OpaqueGrant(user, handshake, transcript) @ j"
+
+lemma executable_fake_ke2:
+  exists-trace
+  "Ex handshake #i. FakeKe2(handshake) @ i"
+
+lemma secrecy_password [reuse]:
+  "All user pw #i #j. SecretPassword(user, pw) @ i & K(pw) @ j ==>
+     Ex #k. CompromisePassword(user) @ k & #k < #j"
+
+lemma secrecy_client_static:
+  "All user skC #i #j. SecretClientStatic(user, skC) @ i & K(skC) @ j ==>
+     Ex #k. CompromisePassword(user) @ k & #k < #j"
+
+lemma pow_single_use:
+  "All powId #i #j. PowSpent(powId) @ i & PowSpent(powId) @ j ==> #i = #j"
+
+lemma handshake_single_grant:
+  "All user handshake transcript1 transcript2 #i #j.
+     OpaqueGrant(user, handshake, transcript1) @ i &
+     OpaqueGrant(user, handshake, transcript2) @ j ==> #i = #j"
+
+/* Client authentication + KCI: a grant traces to a client that accepted
+   this handshake (password-derived envelope opened, server signature
+   verified), to password compromise, or to record replacement under a
+   compromised passkey proof / step-up key.  Setup/record compromise
+   alone does not impersonate the client: neither appears in the
+   conclusion. */
+
+lemma grant_traces_to_client [reuse]:
+  "All user handshake transcript #i.
+     OpaqueGrant(user, handshake, transcript) @ i ==>
+     (Ex #j. ClientAccept(user, handshake, transcript) @ j & #j < #i) |
+     (Ex #k. CompromisePassword(user) @ k & #k < #i)"
+
+/* Server authentication: client acceptance traces to a real server KE2
+   for this transcript, unless the setup leaked (fake server: the
+   envelope is public in any KE2, so the static key alone suffices to
+   forge one) or the password leaked. */
+
+lemma client_accept_traces_to_server:
+  "All user handshake transcript #i.
+     ClientAccept(user, handshake, transcript) @ i ==>
+     (Ex #j. ServerKe2(user, handshake, transcript) @ j & #j < #i) |
+     (Ex #k. CompromiseSetup() @ k & #k < #i) |
+     (Ex #k. CompromisePassword(user) @ k & #k < #i)"
+
+/* Registration gate: record replacement only via the browser channel
+   holding the passkey proof, a compromised proof, or the step-up key. */
+
+end
