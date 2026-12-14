@@ -238,10 +238,10 @@ rule BrowserMintRequest:
   , DeviceProof('browser', session, pk(skDev)) ]
 
 rule AttackerMintRequest:
-  [ In(<user, session, method, scope, jti, proofSession>)
+  [ In(session)
   , !CompromisedProof(user, jti, proofSession) ]
   -->
-  [ MintRequest('attacker', user, session, method, scope, jti, proofSession) ]
+  [ MintRequest('attacker', user, session, 'passkey', '*', jti, proofSession) ]
 
 rule ServerMintSudo:
   [ MintRequest(chan, user, session, 'passkey', '*', jti, session)
@@ -323,8 +323,7 @@ rule BrowserSudoRequest:
   , DeviceProof('browser', session, pk(skDev)) ]
 
 rule AttackerSudoRequest:
-  [ In(<user, session, proofJti>)
-  , !CompromisedSudo(user, session, proofJti) ]
+  [ !CompromisedSudo(user, session, proofJti) ]
   -->
   [ SudoRequest('attacker', user, session, proofJti) ]
 
