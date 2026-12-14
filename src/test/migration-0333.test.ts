@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db/0331 over the real SQL (PGlite): ZK tables closed to rout_app,
+ * db/0333 over the real SQL (PGlite): ZK tables closed to rout_app,
  * caller checks on every definer, anti-resurrection tombstone,
  * shredding state machine, blind lookup system-only, anchor idempotency.
  */
@@ -25,7 +25,7 @@ beforeAll(async () => {
     create role rout_merge_executor;
     create function public.rout_merge_assert(p_ok boolean, p_code text) returns void
       language plpgsql as $$ begin if not p_ok then raise exception '%', p_code; end if; end $$;
-    -- Minimal stand-in with the guard anchor 0331 patches (db/0289 pattern).
+    -- Minimal stand-in with the guard anchor 0333 patches (db/0289 pattern).
     create function public.execute_account_merge(text, text, text, text) returns void
       language plpgsql as $fn$
       declare v_secondary uuid;
@@ -46,12 +46,12 @@ beforeAll(async () => {
       language sql stable as $$ select coalesce(current_setting('rout.test_admin', true), '') = '1' $$;
   `);
   await db.exec(
-    readFileSync(new URL("../../db/0331_zk_user_keys_blind_index_anchor.sql", import.meta.url), "utf8"),
+    readFileSync(new URL("../../db/0333_zk_user_keys_blind_index_anchor.sql", import.meta.url), "utf8"),
   );
 }, 30_000);
 afterAll(async () => db?.close());
 
-describe("db/0331 zk user keys, blind index, anchor", () => {
+describe("db/0333 zk user keys, blind index, anchor", () => {
   it("registers a key only under its deterministic name", async () => {
     expect(
       (await q(`select public.rout_zk_key_register('${ALICE}', 'rout-user-${ALICE}', '${WRAPPED}', 1) as r`))[0]!["r"],

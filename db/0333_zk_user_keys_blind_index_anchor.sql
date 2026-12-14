@@ -1,4 +1,4 @@
--- 0331: ZK-database-fundament — per-user DEK-envelope, blind indexes,
+-- 0333: ZK-database-fundament — per-user DEK-envelope, blind indexes,
 -- audit-anchoring (CEILING-4).
 --
 -- Ontwerp (docs/security/ZK-DATABASE.md): elke gebruiker krijgt een eigen

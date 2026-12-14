@@ -87,7 +87,7 @@ export const MERGE_TABLES: Readonly<Record<string, MergeTableRule>> = {
   // Never moved or silently dropped.
   recovery_ceremonies: r("skip"),
   rout_card_generations: r("skip"),
-  // ZK-database (0331): sealed fields/blind indexes are bound to the
+  // ZK-database (0333): sealed fields/blind indexes are bound to the
   // secondary's own per-user DEK/Transit key. Block the merge until a
   // transfer-or-shred strategy is reviewed; never cascade silently.
   zk_user_keys: r("skip"),

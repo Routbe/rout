@@ -1,6 +1,6 @@
 /**
  * ZK-database service: per-user DEK envelope + blind indexes +
- * crypto-shredding orchestration (CEILING-4, db/0331).
+ * crypto-shredding orchestration (CEILING-4, db/0333).
  *
  * Lifecycle:
  *   provision  create per-user Transit key, generate DEK, store only the

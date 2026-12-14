@@ -1,5 +1,5 @@
 /**
- * Postgres adapter for the ZK layer: only the db/0331 SECURITY DEFINER
+ * Postgres adapter for the ZK layer: only the db/0333 SECURITY DEFINER
  * functions, never direct table access (tables are revoked from
  * rout_app; caller checks live in the function bodies).
  */

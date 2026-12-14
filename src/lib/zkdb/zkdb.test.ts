@@ -28,7 +28,7 @@ import { OpenBaoUserKeyTransit } from "./transit.server";
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
 
-/** In-memory ZkDbPort mirroring db/0331 semantics, incl. tombstones. */
+/** In-memory ZkDbPort mirroring db/0333 semantics, incl. tombstones. */
 class MemoryDb implements ZkDbPort {
   keys = new Map<string, ZkKeyRow>();
   sealed = new Map<string, string>();

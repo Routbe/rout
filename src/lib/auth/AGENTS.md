@@ -12,3 +12,7 @@
 
 ## Recovery mailbox proof
 - Recovery filing consumes a domain-separated, request-and-mailbox-bound OTP before calling rout_recovery_request_file; its immutable email/note come from the confirmation store, with database-clock expiry and single-use enforcement. Why: a typed email alone must never occupy another member's recovery queue; administrator identity verification remains mandatory.
+
+## Session binding and token storage
+- Better Auth session tokens reach Postgres only as `sha256:` digests through the gateway rewrite in session-token-adapter.ts (fail closed on unrecognised session SQL); provider tokens are encrypted and verification identifiers hashed. Why: a database read must never yield a usable session or refresh token, and listSessions must show hashes only.
+- With ROUT_SESSION_HARDENING=1 (after db/0331) refresh rotates the session token with a 5-minute prev-token grace and reuse revokes the session, and the bridge checks every request against the session context anchor (IP prefix + UA family; hard drift needs a fresh step-up). Why: a stolen cookie must die at the victim's next refresh and stay worthless from another browser, without hard IP binding breaking mobile use.

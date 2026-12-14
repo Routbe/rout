@@ -66,3 +66,17 @@ export async function notifyNewSignIn(authUserId: string, sessionId: string, use
   });
   await sendSiteMail(email, mail, ["security", "new-sign-in"]);
 }
+
+/** Soft context-drift notice (S1): an existing session moved network. */
+export async function notifySessionDrift(publicUserId: string, userAgent: string | null) {
+  const r = await recipient(publicUserId);
+  const { sessionDriftMail } = await import("@/emails/site-mails");
+  const mail = sessionDriftMail({
+    lang: r.lang,
+    name: r.name,
+    device: describeDevice(userAgent),
+    when: new Date().toLocaleString("nl-BE", { timeZone: "Europe/Brussels" }),
+    securityUrl: `${siteOrigin()}/dashboard`,
+  });
+  await sendSiteMail(r.email, mail, ["security", "session-drift"]);
+}

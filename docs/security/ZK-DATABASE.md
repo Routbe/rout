@@ -1,7 +1,7 @@
 # ZK-database: per-user DEK, blind indexes, audit-anchoring (CEILING-4)
 
-Status: fundament, voorbereid in PR (migratie 0331 **niet toegepast**).
-De laag staat uit tot `ROUT_KEK_PROVIDER=openbao-transit` én 0331
+Status: fundament, voorbereid in PR (migratie 0333 **niet toegepast**).
+De laag staat uit tot `ROUT_KEK_PROVIDER=openbao-transit` én 0333
 toegepast is. Bestaande plaintext-kolommen zijn onaangeraakt; een kolom
 hierop migreren is per kolom een vervolgstap met eigen review.
 
@@ -94,7 +94,7 @@ De entry is het allowlisted `audit-chain-head`-type van de tlog-engine zelf; enc
   sleutel: éénzelfde `zkdb_unavailable`, geen oracle.
 - Admin-mode weigert altijd.
 - Tabellen dicht (RLS aan, geen policies, revoke public/rout_app);
-  toegang alleen via de 0331-definers met caller-checks (0309
+  toegang alleen via de 0333-definers met caller-checks (0309
   deny-by-default blijft staan).
 
 ## Eerlijke grenzen

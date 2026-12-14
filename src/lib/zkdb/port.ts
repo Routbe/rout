@@ -27,7 +27,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const FIELD_RE = /^[a-z][a-z0-9_]{0,63}$/;
 export const TRANSIT_CIPHERTEXT_RE = /^vault:v([1-9][0-9]{0,9}):[A-Za-z0-9+/=_-]{16,4096}$/;
 
-/** Deterministic per-user Transit key name; db/0331 enforces the same rule. */
+/** Deterministic per-user Transit key name; db/0333 enforces the same rule. */
 export function userTransitKeyName(userId: string): string {
   if (!UUID_RE.test(userId)) throw new ZkUnavailableError();
   return `rout-user-${userId}`;
@@ -81,7 +81,7 @@ export interface ZkAnchorRow {
   tlogIndex: number | null;
 }
 
-/** Database surface (db/0331 definers in production; in-memory in tests). */
+/** Database surface (db/0333 definers in production; in-memory in tests). */
 export interface ZkDbPort {
   registerKey(userId: string, keyName: string, wrappedDek: string, keyVersion: number): Promise<"registered" | "exists">;
   getKey(userId: string): Promise<ZkKeyRow | null>;
