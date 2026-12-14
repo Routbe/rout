@@ -82,32 +82,24 @@ expect_lemmas() { # shard lemma...
   done
 }
 
-if want main-sources; then
-  echo "== Main theory: sources lemmas" | tee -a "$SUMMARY"
-  expect_lemmas main-sources session_state_sources par_record_sources \
-    stepup_verified_sources code_record_sources consent_state_sources \
-    family_state_sources token_record_sources refresh_record_sources \
-    client_held_sources client_refresh_sources browser_proof_sources
-fi
-if want main-auth; then
-  echo "== Main theory: auth lemmas" | tee -a "$SUMMARY"
-  expect_lemmas main-auth executable_composition \
-    executable_opaque_and_refresh secrecy_password secrecy_device_key \
-    secrecy_prf_cred sudo_traces_to_passkey proof_session_binding \
-    proof_single_exchange sudo_accept_needs_device \
-    prf_purpose_separation opaque_session_method
-fi
-if want main-fapi; then
-  echo "== Main theory: FAPI lemmas" | tee -a "$SUMMARY"
-  expect_lemmas main-fapi stepup_scope_binding code_traces_to_stepup \
-    code_dpop_binding token_binding refresh_single_use \
-    dpop_proof_single_use jar_single_use
-fi
-if want main-revocation; then
-  echo "== Main theory: revocation lemmas" | tee -a "$SUMMARY"
-  expect_lemmas main-revocation no_sudo_after_session_revoke \
-    no_proof_after_credential_revoke no_rs_after_family_revoke
-fi
+MAIN_LEMMAS="session_state_sources par_record_sources \
+  stepup_verified_sources code_record_sources consent_state_sources \
+  family_state_sources token_record_sources refresh_record_sources \
+  client_held_sources client_refresh_sources browser_proof_sources \
+  executable_composition executable_opaque_and_refresh \
+  secrecy_password secrecy_device_key secrecy_prf_cred \
+  sudo_traces_to_passkey proof_session_binding proof_single_exchange \
+  sudo_accept_needs_device prf_purpose_separation opaque_session_method \
+  stepup_scope_binding code_traces_to_stepup code_dpop_binding \
+  token_binding refresh_single_use dpop_proof_single_use \
+  jar_single_use no_sudo_after_session_revoke \
+  no_proof_after_credential_revoke no_rs_after_family_revoke"
+for lemma in $MAIN_LEMMAS; do
+  if want "$lemma"; then
+    echo "== Main theory: $lemma" | tee -a "$SUMMARY"
+    expect_lemmas "main-$lemma" "$lemma"
+  fi
+done
 
 echo "== Mutants (named lemma must be falsified)" | tee -a "$SUMMARY"
 # Pre-fix authorize step-up binding: scope/resource not in the

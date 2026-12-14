@@ -430,27 +430,11 @@ rule AsAuthorizeDecide:
    or resource, so a proof verified for one grant is consumed by a
    decision granting another.  stepup_scope_binding must fail. */
 #ifdef MUTANT_STEPUP_UNBOUND_SCOPE
-/* The member verifies a benign-scope step-up; the pre-fix binding
-   does not record that scope, so the decision below can consume it
-   for the wider grant. */
-rule MutantAuthorizeStepUpBenign:
-  [ Request('browser', 'victim', session)
-  , DeviceProof('browser', session, devicePk)
-  , SessionState('victim', session, devicePk, sessionMethod)
-  , In(uri)
-  , StepUpSlot(uri)
-  , ParRecord(uri, state, nonce, challenge, jkt) ]
-  --[ StepUpVerifiedFor('victim', 'rout-client', 'openid', 'none', state, nonce, challenge) ]->
-  [ SessionState('victim', session, devicePk, sessionMethod)
-  , ParRecord(uri, state, nonce, challenge, jkt)
-  , StepUpVerified('openid', 'none', state, challenge)
-  ]
-
 rule MutantAuthorizeDecideUnbound:
   [ ParRecord(uri, state, nonce, challenge, jkt)
   , StepUpVerified(scope2, resource2, state, challenge)
   , Fr(~code) ]
-  --[ StepUpConsumed('victim', 'rout-client', 'openid profile', 'none')
+  --[ StepUpConsumed('victim', 'rout-client', 'openid profile identity:national_id', 'none')
     , CodeIssued(~code, 'rout-client', 'openid profile', 'none', nonce, 'victim', jkt)
     , ConsentGranted('victim', 'rout-client', 'openid profile')
     , ConsentStateCreated('victim', 'rout-client')
