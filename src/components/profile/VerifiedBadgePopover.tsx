@@ -1,6 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
+import { DynStyle } from "@/components/DynStyle";
 
 /** "Maart 2026" in de actieve taal; leeg wanneer de datum ontbreekt. */
 export function monthYear(value: string | null | undefined, locale: string): string {
@@ -47,12 +48,10 @@ export function VerifiedBadgePopover({
           />
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      <DynStyle style={cardBg ? { background: cardBg, borderColor: cardBorder, color: textColor } : undefined}><PopoverContent
         align="center"
         className="w-72 rounded-xl border p-4 text-left"
-        style={
-          cardBg ? { background: cardBg, borderColor: cardBorder, color: textColor } : undefined
-        }
+
       >
         <div className="flex items-start gap-2">
           <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1d9bf0]" aria-hidden />
@@ -61,19 +60,19 @@ export function VerifiedBadgePopover({
               {t("profile.verified_badge_title")}
             </p>
             {on && (
-              <p className="text-xs" style={mutedColor ? { color: mutedColor } : undefined}>
+              <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p className="text-xs" >
                 {t("profile.verified_on")} {on}
-              </p>
+              </p></DynStyle>
             )}
-            <p
+            <DynStyle style={mutedColor ? { color: mutedColor } : undefined}><p
               className="text-xs leading-relaxed"
-              style={mutedColor ? { color: mutedColor } : undefined}
+
             >
               {t("profile.verified_badge_body")}
-            </p>
+            </p></DynStyle>
           </div>
         </div>
-      </PopoverContent>
+      </PopoverContent></DynStyle>
     </Popover>
   );
 }

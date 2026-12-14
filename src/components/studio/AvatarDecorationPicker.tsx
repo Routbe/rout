@@ -9,6 +9,7 @@ import {
   type PresenceStatus,
 } from "@/lib/avatar-decorations";
 import type { AvatarFrame, FrameTheme } from "@/lib/avatar-frames";
+import { DynStyle } from "@/components/DynStyle";
 
 /**
  * Discord-achtige avatardecoraties + aanwezigheidsstatus, met live voorbeeld
@@ -46,7 +47,7 @@ export function AvatarDecorationPicker({
             {avatarUrl ? (
               <img src={avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" aria-hidden />
             ) : (
-              <span className="block h-10 w-10 rounded-full" style={{ background: theme.card }} aria-hidden />
+              <DynStyle style={{ background: theme.card }}><span className="block h-10 w-10 rounded-full"  aria-hidden /></DynStyle>
             )}
           </AvatarFrameWrapper>
         )}

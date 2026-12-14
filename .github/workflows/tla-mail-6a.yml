@@ -11,12 +11,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tla-mail-6a-${{ github.ref }}
+  group: tla-mail-6a-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -67,3 +68,23 @@ jobs:
             ${{ runner.temp }}/tlc-mail-6a/*.log
             ${{ runner.temp }}/tlc-mail-6a/summary.txt
           retention-days: 30
+
+      # Assurance Graph evidence (docs/security/ASSURANCE-GRAPH.md): only
+      # runs when every step above succeeded, binds report + source hashes
+      # to this commit. The assurance workflow refuses a graph without it.
+      - name: Assurance evidence (tla-mail-6a)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-tla-mail-6a"
+          mkdir -p "$DIR"
+          cp "$RUNNER_TEMP"/tlc-mail-6a/*.log "$RUNNER_TEMP"/tlc-mail-6a/summary.txt "$DIR/"
+          reports=()
+          for f in "$DIR"/*; do reports+=(--report "$f"); done
+          node scripts/assurance-graph.mjs evidence --kind tla-mail-6a \
+            --out "$DIR/evidence.json" "${reports[@]}" \
+            --source-dir formal/mail-6a --source .github/workflows/tla-mail-6a.yml --fact "tlaToolsSha256=$TLA_TOOLS_SHA256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assurance-evidence-tla-mail-6a
+          path: ${{ runner.temp }}/assurance-evidence-tla-mail-6a/
+          retention-days: 90

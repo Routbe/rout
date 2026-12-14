@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { galleryLinkHref, type GalleryConfig, type GalleryItem } from "@/lib/gallery";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Lazy-loaded foto met blur-up placeholder. */
 function GalleryImage({
@@ -64,7 +65,7 @@ export function GalleryCard({ config, style }: { config: GalleryConfig; style: C
   const hero = items[Math.min(featured, items.length - 1)]!;
 
   return (
-    <div style={style} className="w-full overflow-hidden p-4 text-left">
+    <DynStyle style={style}><div  className="w-full overflow-hidden p-4 text-left">
       {config.title.trim() !== "" && (
         <h3 className="mb-3 text-sm font-semibold tracking-tight">{config.title}</h3>
       )}
@@ -166,6 +167,6 @@ export function GalleryCard({ config, style }: { config: GalleryConfig; style: C
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </div></DynStyle>
   );
 }

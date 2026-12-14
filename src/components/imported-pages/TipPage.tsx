@@ -15,6 +15,7 @@ import { fetchTipSocialImages, getPublicTipPage, startTipPayment } from "@/lib/t
 import { ExternalTipButton } from "@/components/tip/ExternalTipButton";
 import { proxied } from "@/lib/image-proxy-rules";
 import { TIP_MAX_IMAGES } from "@/lib/tip-rules";
+import { DynStyle } from "@/components/DynStyle";
 const StripeEmbeddedPay = lazy(() => import("@/components/tip/StripeEmbeddedPay"));
 import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
 import { cn } from "@/lib/utils";
@@ -190,7 +191,7 @@ export default function TipPage() {
               {tooLow && <p className="text-xs text-destructive">Minimum is {euro(page.minCents)}.</p>}
             </div>
 
-            <div className="space-y-3" style={{ order: order.indexOf("transfer") + 1 }}>
+            <DynStyle style={{ order: order.indexOf("transfer") + 1 }}><div className="space-y-3" >
               <p className="flex items-center gap-2 text-sm font-medium">
                 <Landmark className="h-4 w-4" aria-hidden /> Scan met je bank-app
               </p>
@@ -208,19 +209,19 @@ export default function TipPage() {
                 <CopyRow label="Bedrag" value={(cents / 100).toFixed(2).replace(".", ",")} display={euro(cents)} />
                 <CopyRow label="Mededeling" value={reference} />
               </div>
-            </div>
+            </div></DynStyle>
 
             {page.externalLinks.length > 0 && (
-              <div className="space-y-2 border-t border-border pt-5" style={{ order: order.indexOf("links") + 1 }}>
+              <DynStyle style={{ order: order.indexOf("links") + 1 }}><div className="space-y-2 border-t border-border pt-5" >
                 <p className="text-sm font-medium">Steun via</p>
                 {page.externalLinks.map((l) => (
                   <ExternalTipButton key={l.kind} kind={l.kind} value={l.value} />
                 ))}
-              </div>
+              </div></DynStyle>
             )}
 
             {page.psp && (
-              <div className="space-y-3 border-t border-border pt-5" style={{ order: order.indexOf("psp") + 1 }}>
+              <DynStyle style={{ order: order.indexOf("psp") + 1 }}><div className="space-y-3 border-t border-border pt-5" >
                 <p className="text-sm font-medium">Betaal direct</p>
                 {embedded ? (
                   <Suspense fallback={<Loader2 className="mx-auto h-5 w-5 animate-spin" />}>
@@ -251,7 +252,7 @@ export default function TipPage() {
                 <p className="text-center text-[11px] text-muted-foreground">
                   Verwerkt door de eigen betaalprovider van {title}. ROUT is geen betaalverwerker en neemt geen commissie.
                 </p>
-              </div>
+              </div></DynStyle>
             )}
           </section>
         )}

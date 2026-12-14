@@ -8,6 +8,7 @@ import { Loader2, Pin } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getPinnedNotes, postGuestbookNote } from "@/lib/guestbook.functions";
 import { GUESTBOOK_MAX } from "@/lib/guestbook-rules";
+import { DynStyle } from "@/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 
@@ -47,22 +48,22 @@ export function ProfileGuestbook({ handle, theme }: { handle: string; theme: The
   };
 
   return (
-    <section className="mt-4 w-full max-w-sm rounded-2xl p-3 text-left" style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.text }} aria-label={t("profile.guestbookTitle")}>
-      <h2 className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider" style={{ color: theme.muted }}>
-        <Pin className="h-3 w-3" aria-hidden />  {t("profile.guestbookTitle")} </h2>
+    <DynStyle style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.text }}><section className="mt-4 w-full max-w-sm rounded-2xl p-3 text-left"  aria-label={t("profile.guestbookTitle")}>
+      <DynStyle style={{ color: theme.muted }}><h2 className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider" >
+        <Pin className="h-3 w-3" aria-hidden />  {t("profile.guestbookTitle")} </h2></DynStyle>
       {notes.length > 0 && (
         <ul className="mt-2 grid gap-2 sm:grid-cols-2">
           {notes.map((n, i) => (
-            <li key={n.id} className="rounded-xl p-2.5 text-sm" style={{ border: `1px dashed ${theme.border}`, transform: `rotate(${i % 2 ? 1 : -1}deg)` }}>
+            <DynStyle key={n.id} style={{ border: `1px dashed ${theme.border}`, transform: `rotate(${i % 2 ? 1 : -1}deg)` }}><li  className="rounded-xl p-2.5 text-sm" >
               <p className="break-words">{n.body}</p>
-              {n.author.username && <p className="mt-1 text-[11px]" style={{ color: theme.muted }}>— @{n.author.username}</p>}
-            </li>
+              {n.author.username && <DynStyle style={{ color: theme.muted }}><p className="mt-1 text-[11px]" >— @{n.author.username}</p></DynStyle>}
+            </li></DynStyle>
           ))}
         </ul>
       )}
       {user ? (
         <form onSubmit={submit} className="mt-2 flex flex-col gap-1.5">
-          <textarea
+          <DynStyle style={{ border: `1px solid ${theme.border}` }}><textarea
             value={body}
             onChange={(e) => setBody(e.target.value.slice(0, GUESTBOOK_MAX))}
             maxLength={GUESTBOOK_MAX}
@@ -70,18 +71,18 @@ export function ProfileGuestbook({ handle, theme }: { handle: string; theme: The
             placeholder={t("profile.leaveMessage")}
             aria-label={t("profile.guestbookMessage")}
             className="w-full resize-none rounded-lg bg-transparent px-2.5 py-1.5 text-sm outline-none"
-            style={{ border: `1px solid ${theme.border}` }}
-          />
-          <span className="flex items-center justify-between text-[11px]" style={{ color: theme.muted }}>
+
+          /></DynStyle>
+          <DynStyle style={{ color: theme.muted }}><span className="flex items-center justify-between text-[11px]" >
             {body.length}/{GUESTBOOK_MAX}
-            <button type="submit" disabled={busy || !body.trim()} className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-50" style={{ background: theme.text, color: theme.card }}>
-              {busy && <Loader2 className="h-3 w-3 animate-spin" />}  {t("profile.post")} </button>
-          </span>
+            <DynStyle style={{ background: theme.text, color: theme.card }}><button type="submit" disabled={busy || !body.trim()} className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-50" >
+              {busy && <Loader2 className="h-3 w-3 animate-spin" />}  {t("profile.post")} </button></DynStyle>
+          </span></DynStyle>
         </form>
       ) : (
-        <p className="mt-2 text-xs" style={{ color: theme.muted }}>
-          <Link to="/auth" className="underline"> {t("profile.loginRout")} </Link>  {t("profile.toLeaveMessage")} </p>
+        <DynStyle style={{ color: theme.muted }}><p className="mt-2 text-xs" >
+          <Link to="/auth" className="underline"> {t("profile.loginRout")} </Link>  {t("profile.toLeaveMessage")} </p></DynStyle>
       )}
-    </section>
+    </section></DynStyle>
   );
 }

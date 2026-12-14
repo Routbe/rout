@@ -1,4 +1,5 @@
-/**
+
+import { DynStyle } from "@/components/DynStyle";/**
  * One avatar for every surface: the provider image when we have one
  * (Google / GitHub `avatar_url` or `picture`), a calm initials fallback
  * with a deterministic tint otherwise.
@@ -47,15 +48,15 @@ export function UserAvatar({
   }
   const hue = hueFrom(label || "rout");
   return (
-    <span
-      aria-hidden
-      className={`${className} ${rounded} ${textClassName} flex shrink-0 select-none items-center justify-center border border-border/60 font-medium tracking-tight`}
-      style={{
+    <DynStyle style={{
         background: `oklch(0.32 0.06 ${hue})`,
         color: `oklch(0.96 0.02 ${hue})`,
-      }}
+      }}><span
+      aria-hidden
+      className={`${className} ${rounded} ${textClassName} flex shrink-0 select-none items-center justify-center border border-border/60 font-medium tracking-tight`}
+
     >
       {initialsFrom(label)}
-    </span>
+    </span></DynStyle>
   );
 }

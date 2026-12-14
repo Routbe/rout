@@ -24,7 +24,7 @@ export function SketchArrow({ className, flip }: SketchArrowProps) {
         strokeWidth="1.6"
         strokeLinecap="round"
         fill="none"
-        style={{ strokeDasharray: "0.1 0" }}
+        strokeDasharray="0.1 0"
       />
       <path
         d="M47 25.5c3.2 2.6 6 4.6 9 6.6-3.4 1.4-6.3 3.2-9.4 5.6"

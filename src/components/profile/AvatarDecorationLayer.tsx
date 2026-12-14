@@ -12,7 +12,7 @@ export function AvatarDecorationLayer({ decoration }: { decoration: AvatarDecora
   const def = avatarDecorationDef(decoration);
   const cls = `pointer-events-none absolute inset-0 h-full w-full ${def.animation ?? ""}`;
   const svg = (children: React.ReactNode) => (
-    <svg viewBox="0 0 100 100" className={cls} style={{ overflow: "visible" }} aria-hidden>
+    <svg viewBox="0 0 100 100" className={`${cls} overflow-visible`} aria-hidden>
       {children}
     </svg>
   );

@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { DynStyle } from "@/components/DynStyle";
 
 /** Stap 3: 🖼️ Achtergrond & Visual FX — thema, achtergrondstijl en wallpaper. */
 export function TourBackgroundStep({
@@ -62,10 +63,10 @@ export function TourBackgroundStep({
                 theme === option.id ? "border-foreground" : "border-border hover:bg-muted/40",
               )}
             >
-              <span
+              <DynStyle style={{ background: option.bg, borderColor: option.border }}><span
                 className="mb-2 block h-10 w-full rounded-lg border"
-                style={{ background: option.bg, borderColor: option.border }}
-              />
+
+              /></DynStyle>
               <span className="text-xs font-medium">{option.label}</span>
             </button>
           ))}
@@ -151,7 +152,7 @@ export function TourBackgroundStep({
                   wallpaperGradient === g.id ? "border-foreground" : "border-border",
                 )}
               >
-                <span className="mb-1 block h-8 w-full rounded-lg" style={{ background: g.css }} />
+                <DynStyle style={{ background: g.css }}><span className="mb-1 block h-8 w-full rounded-lg"  /></DynStyle>
                 <span className="text-[11px]">{g.label}</span>
               </button>
             ))}
