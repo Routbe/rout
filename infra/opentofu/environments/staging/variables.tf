@@ -126,3 +126,49 @@ variable "tags" {
   description = "Common tags/metadata."
   default     = { project = "rout", phase = "5", managed-by = "opentofu", ha = "2-node" }
 }
+
+# Gate G9 resolved strict (Jona, 2026-12-14): these variables exist
+# so the policy is explicit in every plan, and their validations
+# accept exactly one value each. Non-strict synchronous replication
+# is not selectable through OpenTofu; relaxing it requires a code
+# change with explicit data-loss risk acceptance, reviewed like a
+# migration. The runtime enforcement itself lives in
+# infra/postgres-ha/patroni/patroni.yml.example (strict mode,
+# remote_apply, watchdog-required fencing, failsafe off) and is
+# cross-checked by infra/scripts/policy-check.py.
+variable "pg_synchronous_mode_strict" {
+  type        = bool
+  description = "Strict synchronous replication: commits block without the synchronous standby, never degrade to async. Only true is accepted."
+  default     = true
+  validation {
+    condition     = var.pg_synchronous_mode_strict == true
+    error_message = "pg_synchronous_mode_strict must be true (gate G9 strict); async degradation is not selectable."
+  }
+}
+variable "pg_synchronous_commit" {
+  type        = string
+  description = "PostgreSQL synchronous_commit level. Only remote_apply is accepted: commit ack implies apply on the synchronous standby."
+  default     = "remote_apply"
+  validation {
+    condition     = var.pg_synchronous_commit == "remote_apply"
+    error_message = "pg_synchronous_commit must be remote_apply (gate G9 strict)."
+  }
+}
+variable "pg_fencing_mode" {
+  type        = string
+  description = "Automatic fencing for a partitioned ex-primary. Only watchdog-required is accepted: Patroni refuses to start without /dev/watchdog."
+  default     = "watchdog-required"
+  validation {
+    condition     = var.pg_fencing_mode == "watchdog-required"
+    error_message = "pg_fencing_mode must be watchdog-required (gate G9 strict)."
+  }
+}
+variable "pg_etcd_voter_count" {
+  type        = number
+  description = "etcd voters for Patroni leader election: both data nodes plus the witness. Only 3 is accepted; 2 cannot form a safe quorum."
+  default     = 3
+  validation {
+    condition     = var.pg_etcd_voter_count == 3
+    error_message = "pg_etcd_voter_count must be 3 (data-1, data-2, witness) for quorum."
+  }
+}

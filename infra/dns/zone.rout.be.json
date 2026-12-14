@@ -1,0 +1,32 @@
+{
+  "zone": "rout.be",
+  "comment": "DNS-as-code desired state for DANE. Hashes are placeholders until the 6A MX hosts exist; the controller refuses to plan on placeholders. No live DNS is changed by this file.",
+  "mx_hosts": [
+    {
+      "name": "mx1.rout.be",
+      "tlsa_name": "_25._tcp.mx1.rout.be",
+      "ttl": 3600,
+      "tlsa": [
+        { "usage": 3, "selector": 1, "matching": 1, "cert_sha256": "REPLACE_WITH_SPKI_SHA256" }
+      ]
+    },
+    {
+      "name": "mx2.rout.be",
+      "tlsa_name": "_25._tcp.mx2.rout.be",
+      "ttl": 3600,
+      "tlsa": [
+        { "usage": 3, "selector": 1, "matching": 1, "cert_sha256": "REPLACE_WITH_SPKI_SHA256" }
+      ]
+    }
+  ],
+  "https_hosts": [
+    {
+      "name": "rout.be",
+      "tlsa_name": "_443._tcp.rout.be",
+      "ttl": 3600,
+      "tlsa": [
+        { "usage": 3, "selector": 1, "matching": 1, "cert_sha256": "REPLACE_WITH_SPKI_SHA256" }
+      ]
+    }
+  ]
+}

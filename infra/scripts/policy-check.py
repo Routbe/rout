@@ -37,6 +37,13 @@ def check(root: Path = ROOT) -> list[str]:
     edge_vars = text("opentofu/modules/edge/variables.tf")
     compute = text("opentofu/modules/compute/main.tf")
     staging_vars = text("opentofu/environments/staging/variables.tf")
+    staging_main = text("opentofu/environments/staging/main.tf")
+    staging_outputs = text("opentofu/environments/staging/outputs.tf")
+    cloud_init = text("host/cloud-init.yaml.tftpl")
+    patroni = text("postgres-ha/patroni/patroni.yml.example")
+    roles_sql = text("postgres-ha/postgres/roles.sql")
+    etcd = text("postgres-ha/etcd/etcd.yml.example")
+    ha_ci = text("postgres-ha/ci/run-ha-pitr.sh")
     caddy = text("edge/Caddyfile")
 
     # Dual-stack: both shapes, no IPv4-only mode, Q7 proof required.
@@ -80,6 +87,72 @@ def check(root: Path = ROOT) -> list[str]:
                  f"{role}.nft {chain} chain is not default-deny")
         need(not re.search(r"^\s+tcp dport 22 accept", rules, re.M),
              f"{role}.nft accepts unscoped tcp/22")
+
+    # Gate G9 strict PostgreSQL HA (2026-12-14): strict synchronous
+    # replication with remote_apply, etcd quorum, watchdog fencing.
+    # The Patroni contract, the OpenTofu validations and the CI
+    # probes must all encode the same policy; any weaker value in
+    # any of them fails here, before review.
+    for needle, message in [
+        ("synchronous_mode: true", "Patroni synchronous_mode must be true"),
+        ("synchronous_mode_strict: true",
+         "Patroni synchronous_mode_strict must be true (gate G9 strict)"),
+        ("synchronous_node_count: 1",
+         "exactly one synchronous standby must be configured"),
+        ('synchronous_commit: "remote_apply"',
+         "synchronous_commit must be remote_apply"),
+        ("failsafe_mode: false",
+         "failsafe serving without etcd quorum must be off"),
+        ("mode: required", "watchdog fencing must be required"),
+        ("device: /dev/watchdog", "watchdog device must be configured"),
+        ("max_standby_streaming_delay: 0",
+         "standby reads must not delay apply (remote_apply ack)"),
+    ]:
+        need(needle in patroni, message)
+    need(not re.search(r"synchronous_mode_strict:\s*false", patroni),
+         "non-strict sync degradation found in Patroni config")
+    need(not re.search(r'synchronous_commit:\s*"?(on|off|local|remote_write)"?\s*$',
+                       patroni, re.M),
+         "synchronous_commit weaker than remote_apply in Patroni config")
+    need(not re.search(r"failsafe_mode:\s*true", patroni),
+         "failsafe_mode true found in Patroni config")
+    need(not re.search(r"^\s+mode:\s*(off|automatic)\s*$", patroni, re.M),
+         "watchdog fencing not required in Patroni config")
+    need(roles_sql.count("SET synchronous_commit = 'remote_apply'") >= 6,
+         "every login role must default to remote_apply in roles.sql")
+    need(not re.search(r"SET synchronous_commit = '(on|off|local|remote_write)'",
+                       roles_sql),
+         "weaker per-role synchronous_commit default in roles.sql")
+    # etcd quorum: three named voters, witness included.
+    for voter in ("rout-data-1", "rout-data-2", "rout-witness-1"):
+        need(voter in etcd, f"etcd voter {voter} missing (quorum needs 3)")
+    # OpenTofu accepts exactly the strict values, nothing weaker.
+    for needle, message in [
+        ("var.pg_synchronous_mode_strict == true",
+         "OpenTofu must reject non-strict synchronous replication"),
+        ('var.pg_synchronous_commit == "remote_apply"',
+         "OpenTofu must reject synchronous_commit weaker than remote_apply"),
+        ('var.pg_fencing_mode == "watchdog-required"',
+         "OpenTofu must reject fencing weaker than watchdog-required"),
+        ("var.pg_etcd_voter_count == 3",
+         "OpenTofu must reject an etcd voter count other than 3"),
+    ]:
+        need(needle in staging_vars, message)
+    need("pg_ha_policy" in staging_main and "pg_ha_policy" in staging_outputs,
+         "strict PG HA policy must be rendered and output by OpenTofu")
+    need("pg-ha-policy.env" in cloud_init,
+         "data/witness nodes must receive the strict PG HA policy file")
+    # CI must keep proving the strict mechanism, not just sync happy path.
+    for needle, message in [
+        ("synchronous_commit=remote_apply", "CI must run remote_apply"),
+        ("strict_blocked_without_sync_standby",
+         "CI strict block probe missing"),
+        ("strict_recovers_with_sync_standby",
+         "CI strict recovery probe missing"),
+        ("promoted_primary_blocks_without_peer",
+         "CI promoted-primary fencing probe missing"),
+    ]:
+        need(needle in ha_ci, message)
 
     # Admin mTLS gate in the edge config.
     need("rout.dlp.li" in caddy, "admin vhost missing from Caddyfile")
@@ -127,7 +200,7 @@ def main() -> int:
             print(f"FAIL {failure}")
         return 1
     print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, "
-          "28-name manifest, no secret-shaped values")
+          "strict PG sync (gate G9), 28-name manifest, no secret-shaped values")
     return 0
 
 
