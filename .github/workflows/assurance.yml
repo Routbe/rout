@@ -133,7 +133,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Load the same layers into Docker for the SBOM scan and prove the
-      # loaded image config is the config inside the reproducible OCI tar.
+      # loaded image manifest is the manifest inside the reproducible OCI tar.
       # --load does not apply rewrite-timestamp (the loaded config then
       # carries the wall-clock build time), so export a docker tar with
       # rewrite-timestamp=true and load that instead.
@@ -151,8 +151,12 @@ jobs:
           docker load -i "$RUNNER_TEMP/rout-app-docker.tar"
           ID="$(docker image inspect rout-app:assurance --format '{{.Id}}')"
           echo "loaded image id: $ID created: $(docker image inspect rout-app:assurance --format '{{.Created}}')"
-          [ "$ID" = "${{ steps.builds.outputs.config }}" ] \
-            || { echo "loaded image config != reproducible OCI config" >&2; exit 1; }
+          # With the containerd image store, .Id is the manifest digest
+          # (measured in CI: it equals the OCI manifest digest, not the
+          # config digest). Manifest equality binds the config and every
+          # layer, so compare against the reproducible digest.
+          [ "$ID" = "${{ steps.builds.outputs.digest }}" ] \
+            || { echo "loaded image manifest != reproducible OCI manifest" >&2; exit 1; }
           user="$(docker image inspect rout-app:assurance --format '{{.Config.User}}')"
           [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "0" ]
 
