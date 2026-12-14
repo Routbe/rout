@@ -86,3 +86,16 @@ roteren daarvan maakt data onleesbaar en is een apart, gepland traject.
 - [ ] Admin-project (`rout.dlp.li`, oude snapshot) meenemen in rotatie of uitzetten
 - [ ] age/SOPS-recipients: split custody offline, drill met nieuwe sleutel bewezen
 - [ ] Na cutover: Neon/Vercel-tokens intrekken, `DATABASE_URL` nergens meer naar Neon wijzend, audit-head + rij-aantallen opnieuw verifiëren
+
+## HA + PITR (Patroni/etcd, pgBackRest)
+
+De HA-laag bovenop deze cutover staat inert in `infra/postgres-ha/`:
+Patroni + etcd (3 voters) met synchrone replicatie, mTLS verify-full met
+cert-CN = rolnaam, clusterrollen `rout_migrator` (DDL) en `rout_admin`
+(append-only) naast het bestaande capability-model, en pgBackRest met
+versleutelde off-site repo naar Ceph S3 gva2. CI
+(`.github/workflows/pg18-ha-pitr.yml`) bewijst op synthetische data de
+PostgreSQL-laag: sync replicatie, promotie, encrypted backup en PITR naar
+een tijdstip met rij/hash/RLS-verificatie. Patroni-failover zelf is een
+staging-acceptatiegate; zie `infra/postgres-ha/README.md` voor keuzes,
+risico's en gates. Niets hiervan is gedeployed of raakt Neon aan.
