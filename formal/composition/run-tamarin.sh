@@ -60,27 +60,92 @@ expect_falsified() { # name lemma define
   fi
 }
 
-echo "== Main theory (every lemma must verify)" | tee -a "$SUMMARY"
-expect_all_verified RoutComposition RoutComposition.spthy
+# Optional shard filter (CI runs shards in parallel; no argument
+# runs everything sequentially): main-sources, main-auth, main-fapi,
+# main-revocation, or a mutant name below.
+SHARD="${1:-all}"
+want() { [ "$SHARD" = all ] || [ "$SHARD" = "$1" ]; }
+
+expect_lemma() { # lemma
+  local lemma="$1" log="$OUT/main-$1.log"
+  run "$log" --prove="$lemma" "$HERE/RoutComposition.spthy"
+  if grep -qE "^  $lemma \(all-traces\): verified" "$log" \
+     || grep -qE "^  $lemma \(exists-trace\): verified" "$log"; then
+    echo "PASS  main: $lemma verified." | tee -a "$SUMMARY"
+  else
+    echo "FAIL  main: $lemma not verified (see $log)" | tee -a "$SUMMARY"
+    grep -E ': (verified|falsified)' "$log" | tee -a "$SUMMARY" || true
+    fail=1
+  fi
+}
+
+if want main-sources; then
+  echo "== Main theory: sources lemmas" | tee -a "$SUMMARY"
+  for lemma in session_state_sources par_record_sources \
+      stepup_verified_sources code_record_sources consent_state_sources \
+      family_state_sources token_record_sources refresh_record_sources \
+      client_held_sources client_refresh_sources browser_proof_sources; do
+    expect_lemma "$lemma"
+  done
+fi
+if want main-auth; then
+  echo "== Main theory: auth lemmas" | tee -a "$SUMMARY"
+  for lemma in executable_composition executable_opaque_and_refresh \
+      secrecy_password secrecy_device_key secrecy_prf_cred \
+      sudo_traces_to_passkey proof_session_binding \
+      proof_single_exchange sudo_accept_needs_device \
+      prf_purpose_separation opaque_session_method; do
+    expect_lemma "$lemma"
+  done
+fi
+if want main-fapi; then
+  echo "== Main theory: FAPI lemmas" | tee -a "$SUMMARY"
+  for lemma in stepup_scope_binding code_traces_to_stepup \
+      code_dpop_binding token_binding refresh_single_use \
+      dpop_proof_single_use jar_single_use; do
+    expect_lemma "$lemma"
+  done
+fi
+if want main-revocation; then
+  echo "== Main theory: revocation lemmas" | tee -a "$SUMMARY"
+  for lemma in no_sudo_after_session_revoke \
+      no_proof_after_credential_revoke no_rs_after_family_revoke; do
+    expect_lemma "$lemma"
+  done
+fi
 
 echo "== Mutants (named lemma must be falsified)" | tee -a "$SUMMARY"
 # Pre-fix authorize step-up binding: scope/resource not in the
 # request id, verified proof reused for a wider grant.
+if want mutant-stepup-unbound-scope; then
 expect_falsified mutant-stepup-unbound-scope stepup_scope_binding MUTANT_STEPUP_UNBOUND_SCOPE
+fi
 # Current main (pre-G6): code redeemable by any DPoP key.
 expect_falsified mutant-no-g6 code_dpop_binding MUTANT_NO_G6
 # Current main (pre-S1 proof binding): copied proof mints sudo in
 # another session, e.g. one opened with a compromised password.
+if want mutant-proof-unbound; then
 expect_falsified mutant-proof-unbound proof_session_binding MUTANT_PROOF_UNBOUND
+fi
 # Pre-S1 bearer cookie: stolen session+sudo token, no device.
+if want mutant-no-device-binding; then
 expect_falsified mutant-no-device-binding sudo_accept_needs_device MUTANT_NO_DEVICE_BINDING
+fi
 # Stateless accepts: revocation does not reach sudo / resource server.
+if want mutant-no-revocation-sudo; then
 expect_falsified mutant-no-revocation-sudo no_sudo_after_session_revoke MUTANT_NO_REVOCATION
+fi
+if want mutant-no-revocation-rs; then
 expect_falsified mutant-no-revocation-rs no_rs_after_family_revoke MUTANT_NO_REVOCATION
+fi
 # First-factor downgrade: OPAQUE session mints sudo, no passkey.
+if want mutant-opaque-sudo; then
 expect_falsified mutant-opaque-sudo sudo_traces_to_passkey MUTANT_OPAQUE_SUDO
+fi
 # Purpose confusion: PRF output accepted as a step-up proof.
+if want mutant-prf-as-proof; then
 expect_falsified mutant-prf-as-proof sudo_traces_to_passkey MUTANT_PRF_AS_PROOF
+fi
 
 if [ "$fail" != 0 ]; then
   echo "TAMARIN COMPOSITION: FAIL" | tee -a "$SUMMARY"
