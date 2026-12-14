@@ -378,7 +378,7 @@ poll_scalar "$PRIMARY" \
 # exactly the state synchronous_mode=true maintains.
 # ALTER SYSTEM cannot run inside a transaction block, so it gets its
 # own -c (a multi-statement -c is one implicit transaction).
-psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout-data-2)'" >/dev/null
+psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 ("rout-data-2")'" >/dev/null
 psql_local "$PRIMARY" -Atc "select pg_reload_conf()" >/dev/null
 poll_scalar "$PRIMARY" \
   "select sync_state from pg_stat_replication where application_name='rout-data-2'" \

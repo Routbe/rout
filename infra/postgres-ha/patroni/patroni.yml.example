@@ -45,6 +45,8 @@ bootstrap:
     # strict: true is the zero-loss alternative that makes the primary
     # read-only during replica outage; that is Jona's explicit call.
     synchronous_mode: true
+    # Patroni renders synchronous_standby_names itself; node names
+    # with hyphens must be double-quoted there (FIRST 1 ("rout-data-2")).
     synchronous_mode_strict: false
     # An async-degraded replica may lag at most 1 MiB and still be
     # promoted; beyond that failover refuses rather than losing data
