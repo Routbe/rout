@@ -13,7 +13,7 @@ import {
   runAuditAnchor,
 } from "./anchor";
 import { blindIndex, normalizeBlindValue } from "./blind-index";
-import { FakeUserKeyTransit } from "./fake-transit";
+import { FakeUserKeyTransit } from "./fake-user-key-transit";
 import {
   ZkUnavailableError,
   userTransitKeyName,

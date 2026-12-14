@@ -26,7 +26,7 @@ async function derivedKey(master: Uint8Array, userId: string): Promise<CryptoKey
     {
       name: "HKDF",
       hash: "SHA-256",
-      salt: enc.encode("rout-zkdb-fake-transit-v1") as BufferSource,
+      salt: enc.encode("rout-zkdb-test-double-v1") as BufferSource,
       info: enc.encode(`rout-zkdb-dek-wrap-v1|${userId}`) as BufferSource,
     },
     base,

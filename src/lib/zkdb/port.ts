@@ -39,7 +39,7 @@ export function isUserId(value: string): boolean {
 
 /**
  * Narrow OpenBao Transit surface the ZK layer needs. The production
- * adapter is transit.server.ts; tests use fake-transit.ts, whose key
+ * adapter is transit.server.ts; tests use an in-memory double, whose key
  * destruction is real (derived key material is dropped, so previously
  * wrapped DEKs stop opening — the backup-restore proof).
  */
