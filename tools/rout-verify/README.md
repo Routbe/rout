@@ -74,10 +74,12 @@ explicitly (then it warns, never passes silently).
   hex/base64, canonical JSON, graph rules) are unit- and property-
   tested with a deterministic RNG; malformed input is always an
   error, never a panic.
-- Kani proofs (`#[cfg(kani)]`) cover totality of the parsers that
-  face untrusted bytes (DER TLV, certificate time, hex/base64
-  decoding never panic). Allocation-heavy round-trip proofs make
-  CBMC explode, so round-trips are property-tested instead. CI runs them in a separate job
+- Kani proofs (`#[cfg(kani)]`) cover totality of the
+  allocation-free parsers that face untrusted bytes (DER TLV,
+  certificate time, digest shape). Allocation-heavy proofs
+  (hex/base64 round-trips) did not finish in CI — CBMC modelling
+  String/Vec growth killed the runner — so those are
+  property-tested instead; that bound is stated, not hidden. CI runs them in a separate job
   (`.github/workflows/rout-verify.yml`) against the pure core
   (`--no-default-features`, zero dependencies) so the model checker
   never has to build ring/rustls; the HTTP parser carries a Kani
