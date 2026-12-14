@@ -13231,9 +13231,22 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "dpop_jkt",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
+        {
+          "name": "oauth_auth_codes_dpop_jkt_check",
+          "kind": "c",
+          "def": "CHECK (((dpop_jkt IS NULL) OR (dpop_jkt ~ '^[A-Za-z0-9_-]{43}$'::text)))"
+        },
         {
           "name": "oauth_auth_codes_pkey",
           "kind": "p",
@@ -14855,6 +14868,30 @@
           "default": null,
           "identity": null,
           "generated": null
+        },
+        {
+          "name": "successor_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "successor_sealed",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "grace_until",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
         }
       ],
       "constraints": [
@@ -14877,6 +14914,16 @@
           "name": "oauth_refresh_tokens_resource_check",
           "kind": "c",
           "def": "CHECK (((resource IS NULL) OR (char_length(resource) <= 300)))"
+        },
+        {
+          "name": "oauth_refresh_tokens_successor_hash_check",
+          "kind": "c",
+          "def": "CHECK (((successor_hash IS NULL) OR ((char_length(successor_hash) >= 20) AND (char_length(successor_hash) <= 100))))"
+        },
+        {
+          "name": "oauth_refresh_tokens_successor_sealed_check",
+          "kind": "c",
+          "def": "CHECK (((successor_sealed IS NULL) OR (char_length(successor_sealed) <= 1024)))"
         },
         {
           "name": "oauth_refresh_tokens_token_hash_key",
@@ -37128,6 +37175,12 @@
     },
     {
       "schema": "public",
+      "name": "rotate_oauth_refresh_v4",
+      "args": "old_hash text, target_client text, new_hash text, new_sealed text, presented_jkt text, presented_resource text, grace_seconds integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rotate_oauth_refresh_v4(old_hash text, target_client text, new_hash text, new_sealed text, presented_jkt text, presented_resource text, grace_seconds integer)\n RETURNS TABLE(result text, user_id uuid, subject text, scopes text[], family_id uuid, auth_time timestamp with time zone, acr text, resource text, dpop_jkt text, successor_hash text, successor_sealed text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  old public.oauth_refresh_tokens%rowtype;\n  succ public.oauth_refresh_tokens%rowtype;\n  v_grace integer := least(greatest(coalesce(grace_seconds, 0), 0), 60);\nbegin\n  if old_hash is null or pg_catalog.length(old_hash) not between 20 and 100\n     or new_hash is null or pg_catalog.length(new_hash) not between 20 and 100\n     or (new_sealed is not null and pg_catalog.length(new_sealed) > 1024)\n     or (presented_jkt is not null and presented_jkt !~ '^[A-Za-z0-9_-]{43}$')\n     or (presented_resource is not null and pg_catalog.length(presented_resource) > 300) then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], null::uuid, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n  select * into old from public.oauth_refresh_tokens t\n   where t.token_hash = old_hash and t.client_id = target_client for update;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], null::uuid, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(old.family_id::text, 0));\n  -- Re-read under the family lock: a concurrent rotation/revocation\n  -- may have committed between the row lock and here.\n  select * into old from public.oauth_refresh_tokens t where t.id = old.id for update;\n\n  if old.used_at is not null then\n    -- Idempotent retry-grace: same client (row lookup above), same\n    -- DPoP key as the grant binding, inside the window, successor\n    -- still unused, family alive. Anything else is reuse.\n    if old.grace_until is not null and old.grace_until > now()\n       and old.successor_hash is not null and old.successor_sealed is not null\n       and old.revoked_at is null then\n      if old.dpop_jkt is not null and presented_jkt is distinct from old.dpop_jkt then\n        -- Wrong/absent key inside the window: refuse, do NOT revoke,\n        -- so the legitimate retry can still succeed.\n        return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n        return;\n      end if;\n      if presented_resource is not null and presented_resource is distinct from old.resource then\n        return query select 'invalid_target'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n        return;\n      end if;\n      select * into succ from public.oauth_refresh_tokens t\n       where t.token_hash = old.successor_hash and t.family_id = old.family_id for update;\n      if found and succ.used_at is null and succ.revoked_at is null\n         and not exists (select 1 from public.oauth_refresh_tokens t\n                          where t.family_id = old.family_id and t.revoked_at is not null) then\n        return query select 'grace'::text, old.user_id, old.subject, old.scopes, old.family_id,\n          old.auth_time, old.acr, old.resource, old.dpop_jkt,\n          old.successor_hash, old.successor_sealed;\n        return;\n      end if;\n    end if;\n    -- Reuse outside the narrow grace: revoke the whole family and\n    -- its access tokens immediately, wipe any sealed successor.\n    update public.oauth_refresh_tokens t\n       set revoked_at = coalesce(t.revoked_at, now()), successor_sealed = null\n     where t.family_id = old.family_id;\n    update public.oauth_access_tokens t set revoked_at = coalesce(t.revoked_at, now())\n     where t.family_id = old.family_id;\n    return query select 'reuse'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n\n  if old.revoked_at is not null or old.expires_at <= now()\n    or exists (select 1 from public.oauth_refresh_tokens t where t.family_id = old.family_id and t.revoked_at is not null)\n    or not exists (select 1 from public.oauth_consents c where c.user_id = old.user_id and c.client_id = target_client and c.revoked_at is null and 'offline_access' = any (c.scopes))\n    or not exists (select 1 from public.users u where u.id = old.user_id and not u.is_disabled and u.account_status = 'active')\n    or not exists (select 1 from public.oauth_clients c where c.client_id = target_client and c.status = 'active') then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n  -- Binding checks BEFORE mutation: a wrong-key or wrong-resource\n  -- attempt leaves the token fully usable by its rightful holder.\n  if old.dpop_jkt is not null and presented_jkt is distinct from old.dpop_jkt then\n    return query select 'invalid'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n  if presented_resource is not null and presented_resource is distinct from old.resource then\n    return query select 'invalid_target'::text, null::uuid, null::text, null::text[], old.family_id, null::timestamptz, null::text, null::text, null::text, null::text, null::text;\n    return;\n  end if;\n\n  -- Wipe expired sealed successors elsewhere in this family, and the\n  -- sealed copy that pointed at the token now being rotated.\n  update public.oauth_refresh_tokens t set successor_sealed = null\n   where t.family_id = old.family_id and t.successor_sealed is not null\n     and (t.grace_until is null or t.grace_until <= now() or t.successor_hash = old_hash);\n\n  update public.oauth_refresh_tokens t\n     set used_at = now(),\n         successor_hash = new_hash,\n         successor_sealed = new_sealed,\n         grace_until = case when v_grace > 0 and new_sealed is not null\n                            then now() + pg_catalog.make_interval(secs => v_grace)\n                            else null end\n   where t.id = old.id;\n  insert into public.oauth_refresh_tokens (family_id, token_hash, client_id, user_id, scopes, expires_at, subject, auth_time, acr, resource, dpop_jkt)\n  values (old.family_id, new_hash, old.client_id, old.user_id, old.scopes,\n          old.expires_at, old.subject, old.auth_time, old.acr, old.resource,\n          coalesce(old.dpop_jkt, presented_jkt));\n  return query select 'ok'::text, old.user_id, old.subject, old.scopes, old.family_id, old.auth_time, old.acr, old.resource, old.dpop_jkt, new_hash, null::text;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_accept_workspace_invites",
       "args": "p_email text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_accept_workspace_invites(p_email text)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare uid uuid := public.rout_current_user_id(); n integer := 0;\nbegin\n  if uid is null then return 0; end if;\n  with inv as (\n    update public.workspace_invites set status = 'accepted'\n    where status = 'pending'\n      and (invited_user_id = uid or (coalesce(p_email, '') <> '' and invited_user_id is null and lower(email) = lower(p_email)))\n    returning workspace_id, role\n  )\n  insert into public.workspace_members (workspace_id, user_id, role)\n  select distinct on (workspace_id) workspace_id, uid, role from inv\n  on conflict do nothing;\n  get diagnostics n = row_count;\n  return n;\nend $function$"
@@ -38402,7 +38455,13 @@
       "schema": "public",
       "name": "rout_oauth_code_consume_v2",
       "args": "p_code_hash text, p_client text, p_redirect text, p_verifier text",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_consume_v2(p_code_hash text, p_client text, p_redirect text, p_verifier text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], nonce text, acr text, auth_time timestamp with time zone, rich_identity boolean, redirect_uri text, has_pkce boolean, resource text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare r public.oauth_auth_codes%rowtype;\nbegin\n  update public.oauth_auth_codes c set consumed_at = now()\n   where c.code_hash = p_code_hash and c.consumed_at is null and c.expires_at > now()\n  returning c.* into r;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.client_id is distinct from p_client then\n    return query select 'client_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.redirect_uri is distinct from p_redirect then\n    return query select 'redirect_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, r.redirect_uri, null::boolean, null::text;\n    return;\n  end if;\n  if coalesce(r.code_challenge, '') <> '' then\n    if coalesce(p_verifier, '') = '' then\n      return query select 'pkce_missing'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n    if public.rout_oauth_b64url_sha256(p_verifier) <> r.code_challenge then\n      return query select 'pkce_failed'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n  end if;\n  return query select 'ok'::text, r.user_id, r.scopes, r.nonce, r.acr, r.auth_time, r.rich_identity, r.redirect_uri,\n    coalesce(r.code_challenge, '') <> '', r.resource;\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_consume_v2(p_code_hash text, p_client text, p_redirect text, p_verifier text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], nonce text, acr text, auth_time timestamp with time zone, rich_identity boolean, redirect_uri text, has_pkce boolean, resource text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare r public.oauth_auth_codes%rowtype;\nbegin\n  update public.oauth_auth_codes c set consumed_at = now()\n   where c.code_hash = p_code_hash and c.consumed_at is null and c.expires_at > now()\n  returning c.* into r;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.dpop_jkt is not null then\n    return query select 'dpop_bound'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.client_id is distinct from p_client then\n    return query select 'client_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text;\n    return;\n  end if;\n  if r.redirect_uri is distinct from p_redirect then\n    return query select 'redirect_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, r.redirect_uri, null::boolean, null::text;\n    return;\n  end if;\n  if coalesce(r.code_challenge, '') <> '' then\n    if coalesce(p_verifier, '') = '' then\n      return query select 'pkce_missing'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n    if public.rout_oauth_b64url_sha256(p_verifier) <> r.code_challenge then\n      return query select 'pkce_failed'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text;\n      return;\n    end if;\n  end if;\n  return query select 'ok'::text, r.user_id, r.scopes, r.nonce, r.acr, r.auth_time, r.rich_identity, r.redirect_uri,\n    coalesce(r.code_challenge, '') <> '', r.resource;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_code_consume_v3",
+      "args": "p_code_hash text, p_client text, p_redirect text, p_verifier text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_consume_v3(p_code_hash text, p_client text, p_redirect text, p_verifier text)\n RETURNS TABLE(result text, user_id uuid, scopes text[], nonce text, acr text, auth_time timestamp with time zone, rich_identity boolean, redirect_uri text, has_pkce boolean, resource text, dpop_jkt text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare r public.oauth_auth_codes%rowtype;\nbegin\n  update public.oauth_auth_codes c set consumed_at = now()\n   where c.code_hash = p_code_hash and c.consumed_at is null and c.expires_at > now()\n  returning c.* into r;\n  if not found then\n    return query select 'invalid'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text, null::text;\n    return;\n  end if;\n  if r.client_id is distinct from p_client then\n    return query select 'client_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, null::boolean, null::text, null::text;\n    return;\n  end if;\n  if r.redirect_uri is distinct from p_redirect then\n    return query select 'redirect_mismatch'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, r.redirect_uri, null::boolean, null::text, null::text;\n    return;\n  end if;\n  if coalesce(r.code_challenge, '') <> '' then\n    if coalesce(p_verifier, '') = '' then\n      return query select 'pkce_missing'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text, null::text;\n      return;\n    end if;\n    if public.rout_oauth_b64url_sha256(p_verifier) <> r.code_challenge then\n      return query select 'pkce_failed'::text, null::uuid, null::text[], null::text, null::text, null::timestamptz, null::boolean, null::text, true, null::text, null::text;\n      return;\n    end if;\n  end if;\n  return query select 'ok'::text, r.user_id, r.scopes, r.nonce, r.acr, r.auth_time, r.rich_identity, r.redirect_uri,\n    coalesce(r.code_challenge, '') <> '', r.resource, r.dpop_jkt;\nend $function$"
     },
     {
       "schema": "public",
@@ -38415,6 +38474,12 @@
       "name": "rout_oauth_code_issue_v2",
       "args": "p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_issue_v2(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid := public.rout_current_user_id();\nbegin\n  if v_user is null then raise exception 'forbidden' using errcode = '42501'; end if;\n  if p_code_hash is null or pg_catalog.length(p_code_hash) not between 20 and 200 then return false; end if;\n  if p_resource is not null and pg_catalog.length(p_resource) > 300 then return false; end if;\n  if not exists (select 1 from public.oauth_clients c where c.client_id = p_client and c.status = 'active'\n                   and p_redirect = any (c.redirect_uris)) then\n    return false;\n  end if;\n  insert into public.oauth_auth_codes (code_hash, client_id, user_id, redirect_uri, scopes, code_challenge,\n    nonce, expires_at, acr, rich_identity, resource)\n  values (p_code_hash, p_client, v_user, p_redirect, coalesce(p_scopes, '{}'), coalesce(p_challenge, ''),\n    p_nonce, now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 60), 1), 600)),\n    p_acr, coalesce(p_rich, false), p_resource);\n  return true;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_oauth_code_issue_v3",
+      "args": "p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text, p_dpop_jkt text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_oauth_code_issue_v3(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text, p_dpop_jkt text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid := public.rout_current_user_id();\nbegin\n  if v_user is null then raise exception 'forbidden' using errcode = '42501'; end if;\n  if p_code_hash is null or pg_catalog.length(p_code_hash) not between 20 and 200 then return false; end if;\n  if p_resource is not null and pg_catalog.length(p_resource) > 300 then return false; end if;\n  if p_dpop_jkt is null or p_dpop_jkt !~ '^[A-Za-z0-9_-]{43}$' then return false; end if;\n  if not exists (select 1 from public.oauth_clients c where c.client_id = p_client and c.status = 'active'\n                   and p_redirect = any (c.redirect_uris)) then\n    return false;\n  end if;\n  insert into public.oauth_auth_codes (code_hash, client_id, user_id, redirect_uri, scopes, code_challenge,\n    nonce, expires_at, acr, rich_identity, resource, dpop_jkt)\n  values (p_code_hash, p_client, v_user, p_redirect, coalesce(p_scopes, '{}'), coalesce(p_challenge, ''),\n    p_nonce, now() + pg_catalog.make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 60), 1), 600)),\n    p_acr, coalesce(p_rich, false), p_resource, p_dpop_jkt);\n  return true;\nend $function$"
     },
     {
       "schema": "public",

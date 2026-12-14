@@ -21,8 +21,8 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
 | K schrijvend, overig, zonder caller-check | 45 | caller-check per functie; cron/systeem-deel in 0313 |
 | L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327) | 9 | klaar; guard + PUBLIC-revoke bij aanmaak |
-| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322) | 6 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
-| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322) | 9 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
+| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331) | 7 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
+| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0331) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
 Totaal: 584 (560 oorspronkelijk + 24 nieuw in L/M/N, incl. 0327 JAR jti-claim in L). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
 
@@ -643,23 +643,26 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_device_poll(p_device_hash text, p_client text)`
 - `public.rout_oauth_jar_jti_claim(p_client text, p_jti_hash text, p_expires_at timestamp with time zone)`
 
-### M nieuw, caller-gebonden aan de sessie (6)
+### M nieuw, caller-gebonden aan de sessie (7)
 
 - `public.rout_agent_access_disabled(p_user uuid)`
 - `public.rout_agent_kill_switch_get()`
 - `public.rout_agent_kill_switch_set(p_disabled boolean)`
 - `public.rout_oauth_code_issue_v2(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text)`
+- `public.rout_oauth_code_issue_v3(p_code_hash text, p_client text, p_redirect text, p_scopes text[], p_challenge text, p_nonce text, p_acr text, p_rich boolean, p_ttl_seconds integer, p_resource text, p_dpop_jkt text)`
 - `public.rout_oauth_device_decide(p_user_hash text, p_approve boolean)`
 - `public.rout_oauth_device_lookup(p_user_hash text)`
 
-### N nieuw, token/hash-gebonden (9)
+### N nieuw, token/hash-gebonden (11)
 
 - `public.rotate_oauth_refresh_v2(old_hash text, target_client text, new_hash text)`
 - `public.rotate_oauth_refresh_v3(old_hash text, target_client text, new_hash text)`
+- `public.rotate_oauth_refresh_v4(old_hash text, target_client text, new_hash text, new_sealed text, presented_jkt text, presented_resource text, grace_seconds integer)`
 - `public.rout_agent_idempotency_claim(p_scope_hash text, p_key_hash text, p_request_hash text)`
 - `public.rout_agent_idempotency_complete(p_scope_hash text, p_key_hash text, p_sandbox_id uuid, p_workspace_id uuid, p_slug text, p_expires_at timestamp with time zone)`
 - `public.rout_agent_idempotency_release(p_scope_hash text, p_key_hash text)`
 - `public.rout_agent_sandbox_register_v2(p_key_hash text, p_pow_hash text, p_network_bucket text, p_egress_bucket text, p_lane text, p_agent_name text)`
 - `public.rout_agent_sandbox_rotate_claim(p_key_hash text, p_token_hash text, p_code_hash text, p_draft jsonb)`
 - `public.rout_oauth_code_consume_v2(p_code_hash text, p_client text, p_redirect text, p_verifier text)`
+- `public.rout_oauth_code_consume_v3(p_code_hash text, p_client text, p_redirect text, p_verifier text)`
 - `public.rout_pat_authenticate(p_key_id text, p_secret_hash text)`
