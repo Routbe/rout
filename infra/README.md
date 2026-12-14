@@ -35,6 +35,10 @@ the mail-unification name set is already machine-checked here.
 - `host/` — cloud-init template, default-deny nftables per role
   (ingress, egress and forward), node hardening, read-only
   dm-verity root build/verify tooling.
+- `host/kernel-sandbox/` — per-service kernel profiles: eBPF LSM
+  deny flags, Landlock launcher, systemd seccomp/socket/FS
+  drop-ins, all cross-checked against `policy.json`; the Wasmtime
+  parser sandbox lives in `tools/parser-sandbox/`.
 - `pki/` — separate service mTLS CA and admin client CA tooling
   (offline roots, short-lived leaves, CRL revocation rehearsal).
 - `scripts/verify-dns-cutover.py` — automated A+AAAA parity, TTL,
