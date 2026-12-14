@@ -96,9 +96,7 @@ export async function planSessionQuery(
   let tokenRefs = 0;
 
   if (verb === "insert") {
-    const cols = new RegExp(
-      `insert into ${TABLE.replace(/\./g, "\\.")} \\(([^)]*)\\) values \\(([^)]*)\\)`,
-    ).exec(sql);
+    const cols = /^insert into "neon_auth"\."session" \(([^)]*)\) values \(([^)]*)\)/.exec(sql);
     if (!cols) throw new UnrecognisedSessionQueryError(sql);
     const columns = cols[1]!.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
     const placeholders = cols[2]!.split(",").map((p) => p.trim());

@@ -46,6 +46,15 @@ export async function storedSessionToken(presented: string): Promise<string> {
 /** A fresh raw session token for rotation; same shape Better Auth mints. */
 export function newRawSessionToken(): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
+  // Rejection sampling: 248 = 4 * 62 is the largest multiple of the
+  // alphabet size that fits in a byte, so accepted bytes are unbiased.
+  let token = "";
+  while (token.length < 32) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
+      if (byte >= 248) continue;
+      token += alphabet[byte % alphabet.length];
+      if (token.length === 32) break;
+    }
+  }
+  return token;
 }
