@@ -90,7 +90,7 @@ jobs:
           # No platforms: input here: with load + SBOM/provenance
           # attestations buildx would export a manifest list, which
           # the docker exporter refuses. The architecture is still
-          # explicit and enforced: FROM --platform=linux/amd64 in
+          # explicit and enforced: the amd64 manifest digest in
           # every Dockerfile, the pinned ubuntu-24.04 (amd64) runner,
           # and the gate step below asserting the built image is
           # linux/amd64 before anything else passes.

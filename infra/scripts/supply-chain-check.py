@@ -103,11 +103,13 @@ def static_failures(pins: dict) -> list[str]:
             need(image.get("index_digest", "x") not in text,
                  f"{rel} uses the multi-arch index digest for {name}")
     for rel in ("Dockerfile", "worker/Dockerfile", "infra/postgres-ha/ci/Dockerfile"):
+        # The amd64 manifest digest itself is the architecture pin; a
+        # FROM --platform flag on top makes buildx export a manifest
+        # list, which the docker exporter refuses with attestations.
+        need("linux/amd64" in read(rel),
+             f"{rel}: linux/amd64 target must be stated explicitly")
         for line in read(rel).splitlines():
-            if line.startswith("FROM ") and "@sha256:" in line:
-                need("--platform=linux/amd64" in line,
-                     f"{rel}: FROM without --platform=linux/amd64: {line.strip()}")
-            elif line.startswith("FROM ") and " AS " not in line and line.strip() != "FROM dependencies AS builder":
+            if line.startswith("FROM ") and " AS " not in line and line.strip() != "FROM dependencies AS builder":
                 need("@sha256:" in line,
                      f"{rel}: floating FROM without digest: {line.strip()}")
     compose = read("docker-compose.yml")
