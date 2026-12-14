@@ -13,7 +13,7 @@
 # image (postgres + patroni + pgbackrest, digest-pinned and signed)
 # does not exist yet, and a throwaway image would prove a different
 # stack. That is a staging acceptance gate; see ../README.md.
-set -euo pipefail
+set -eEuo pipefail
 umask 077
 
 HA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -376,9 +376,10 @@ poll_scalar "$PRIMARY" \
 # Patroni would manage synchronous_standby_names dynamically; here the
 # same PostgreSQL mechanism is switched on once the replica streams,
 # exactly the state synchronous_mode=true maintains.
-psql_local "$PRIMARY" -c "
-  alter system set synchronous_standby_names = 'FIRST 1 (rout-data-2)';
-  select pg_reload_conf();" >/dev/null
+# ALTER SYSTEM cannot run inside a transaction block, so it gets its
+# own -c (a multi-statement -c is one implicit transaction).
+psql_local "$PRIMARY" -c "alter system set synchronous_standby_names = 'FIRST 1 (rout-data-2)'" >/dev/null
+psql_local "$PRIMARY" -Atc "select pg_reload_conf()" >/dev/null
 poll_scalar "$PRIMARY" \
   "select sync_state from pg_stat_replication where application_name='rout-data-2'" \
   "sync" "synchronous_standby_sync_state"
