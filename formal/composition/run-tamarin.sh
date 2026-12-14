@@ -116,7 +116,9 @@ if want mutant-stepup-unbound-scope; then
 expect_falsified mutant-stepup-unbound-scope stepup_scope_binding MUTANT_STEPUP_UNBOUND_SCOPE
 fi
 # Current main (pre-G6): code redeemable by any DPoP key.
+if want mutant-no-g6; then
 expect_falsified mutant-no-g6 code_dpop_binding MUTANT_NO_G6
+fi
 # Current main (pre-S1 proof binding): copied proof mints sudo in
 # another session, e.g. one opened with a compromised password.
 if want mutant-proof-unbound; then
