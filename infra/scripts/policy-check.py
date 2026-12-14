@@ -100,8 +100,11 @@ def check(root: Path = ROOT) -> list[str]:
         failures.append("secrets/rotation-manifest.json missing")
 
     # No secret-shaped values in infra/ (names and placeholders only).
+    # A pure command substitution ("$(openssl rand ...)") is generated
+    # throwaway material, not a literal value, so it is not flagged;
+    # every literal quoted value still is.
     secret_patterns = [
-        re.compile(r"(?i)(password|secret|token|api[_-]?key)\s*=\s*\"[^\"]{8,}\""),
+        re.compile(r"(?i)(password|secret|token|api[_-]?key)\s*=\s*\"(?!\$\()[^\"]{8,}\""),
         re.compile(r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"),
         re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     ]
