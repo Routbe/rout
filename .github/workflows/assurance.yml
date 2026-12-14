@@ -1,0 +1,293 @@
+# Reproducible production container + fail-closed Assurance Graph.
+#
+# Two clean, cache-free builds of the production image (separate BuildKit
+# builders, digest-pinned bases, SOURCE_DATE_EPOCH = commit time,
+# rewrite-timestamp export) must produce bit-identical OCI tars and the
+# same image digest, or this workflow fails. The graph job then binds the
+# commit SHA cryptographically to that digest, the CycloneDX SBOM, the
+# SLSA provenance statement and the evidence records of the TLA+ (x2),
+# Tamarin, PG18 replay, 584-definer and Chromium gates at the same commit
+# (hashes of reports and sources; scripts/assurance-graph.mjs verify
+# re-hashes everything and fails on any mismatch or missing evidence).
+#
+# Signing: no secrets in the repo. On pushes to main the image digest and
+# the graph file are attested keylessly (GitHub OIDC -> Sigstore) with
+# actions/attest-build-provenance. On pull requests the provenance
+# statement is present but unsigned; the graph says so (attested: false).
+# Nothing is pushed to a registry.
+name: Assurance (reproducible build + graph)
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - "vite.config.ts"
+      - "package.json"
+      - "bun.lock"
+      - "scripts/assurance-graph.mjs"
+      - "scripts/assurance-graph-lib.mjs"
+      - "scripts/normalize-dist.mjs"
+      - "src/test/assurance-graph.test.ts"
+      - "docs/security/ASSURANCE-GRAPH.md"
+      - ".github/workflows/assurance.yml"
+      - ".github/workflows/tla-recovery-v4.yml"
+      - ".github/workflows/tla-mail-6a.yml"
+      - ".github/workflows/tamarin-fapi2.yml"
+      - ".github/workflows/pg18-integration.yml"
+      - ".github/workflows/auth-e2e.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assurance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reproducible-container:
+    name: Double clean build (bit-identical)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Two clean builds, compare OCI tars bit-for-bit
+        id: builds
+        env:
+          TZ: UTC
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          SDE="$(git log -1 --format=%ct)"
+          echo "commit $GITHUB_SHA sourceDateEpoch $SDE"
+          for n in a b; do
+            docker buildx create --name "repro-$n" --driver docker-container >/dev/null
+            docker buildx build --builder "repro-$n" \
+              --no-cache --pull --platform linux/amd64 \
+              --target runtime --file Dockerfile \
+              --build-arg "SOURCE_DATE_EPOCH=$SDE" \
+              --provenance=false --sbom=false \
+              --output "type=oci,dest=$RUNNER_TEMP/rout-app-$n.tar,rewrite-timestamp=true" \
+              .
+          done
+          sha256sum "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar"
+          cmp "$RUNNER_TEMP/rout-app-a.tar" "$RUNNER_TEMP/rout-app-b.tar" \
+            || { echo "REPRODUCIBILITY FAILURE: OCI tars differ" >&2; exit 1; }
+          A="$(node scripts/assurance-graph.mjs oci-digest --tar "$RUNNER_TEMP/rout-app-a.tar")"
+          B="$(node scripts/assurance-graph.mjs oci-digest --tar "$RUNNER_TEMP/rout-app-b.tar")"
+          echo "build A: $A"
+          echo "build B: $B"
+          [ "$A" = "$B" ] || { echo "REPRODUCIBILITY FAILURE: digests differ" >&2; exit 1; }
+          DIGEST="$(printf '%s' "$A" | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
+          CONFIG="$(printf '%s' "$A" | python3 -c 'import json,sys; print(json.load(sys.stdin)["configDigest"])')"
+          TAR_A="$(sha256sum "$RUNNER_TEMP/rout-app-a.tar" | cut -d' ' -f1)"
+          TAR_B="$(sha256sum "$RUNNER_TEMP/rout-app-b.tar" | cut -d' ' -f1)"
+          mkdir -p "$RUNNER_TEMP/assurance-container"
+          python3 - "$GITHUB_SHA" "$SDE" "$DIGEST" "$TAR_A" "$TAR_B" <<'PY'
+          import json, os, sys
+          commit, sde, digest, tar_a, tar_b = sys.argv[1:6]
+          data = {
+              "commit": commit,
+              "sourceDateEpoch": int(sde),
+              "image": "rout-app",
+              "digest": digest,
+              "buildDigests": [digest, digest],
+              "tarSha256": [tar_a, tar_b],
+              "platform": "linux/amd64",
+              "baseImages": [
+                  "oven/bun:1.3.3@sha256:fbf8e67e9d3b806c86be7a2f2e9bae801f2d9212a21db4dcf8cc9889f5a3c9c4",
+                  "oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556",
+              ],
+              "attested": os.environ.get("GITHUB_EVENT_NAME") == "push",
+          }
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "assurance-container", "digests.json"), "w") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PY
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "config=$CONFIG" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Reproducible container build"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- image digest: \`$DIGEST\`"
+            echo "- OCI tar sha256 (both builds): \`$TAR_A\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Load the same layers into Docker for the SBOM scan and prove the
+      # loaded image config is the config inside the reproducible OCI tar.
+      - name: Load image and bind it to the OCI config digest
+        run: |
+          set -euo pipefail
+          SDE="$(git log -1 --format=%ct)"
+          docker buildx build --builder repro-b \
+            --platform linux/amd64 --target runtime --file Dockerfile \
+            --build-arg "SOURCE_DATE_EPOCH=$SDE" \
+            --provenance=false --sbom=false \
+            --tag rout-app:assurance --load .
+          ID="$(docker image inspect rout-app:assurance --format '{{.Id}}')"
+          echo "loaded image id: $ID"
+          [ "$ID" = "${{ steps.builds.outputs.config }}" ] \
+            || { echo "loaded image config != reproducible OCI config" >&2; exit 1; }
+          user="$(docker image inspect rout-app:assurance --format '{{.Config.User}}')"
+          [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "0" ]
+
+      - name: CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: rout-app:assurance
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/assurance-container/sbom-rout-app.cyclonedx.json
+          upload-artifact: false
+
+      - name: SLSA provenance statement (unsigned on PRs)
+        run: |
+          node scripts/assurance-graph.mjs provenance \
+            --container "$RUNNER_TEMP/assurance-container/digests.json" \
+            --out "$RUNNER_TEMP/assurance-container/provenance.json"
+
+      # Keyless (OIDC/Sigstore) attestation, main only. No signing secret
+      # exists in this repository; the subject is the reproducible digest.
+      - name: Keyless SLSA attestation (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: rout-app
+          subject-digest: ${{ steps.builds.outputs.digest }}
+          push-to-registry: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assurance-container
+          path: ${{ runner.temp }}/assurance-container/
+          retention-days: 90
+
+  tla-recovery-v4:
+    uses: ./.github/workflows/tla-recovery-v4.yml
+    permissions:
+      contents: read
+
+  tla-mail-6a:
+    uses: ./.github/workflows/tla-mail-6a.yml
+    permissions:
+      contents: read
+
+  tamarin-fapi2:
+    uses: ./.github/workflows/tamarin-fapi2.yml
+    permissions:
+      contents: read
+
+  pg18-replay:
+    uses: ./.github/workflows/pg18-integration.yml
+    permissions:
+      contents: read
+
+  chromium-auth-e2e:
+    uses: ./.github/workflows/auth-e2e.yml
+    permissions:
+      contents: read
+
+  definer-584:
+    name: SECURITY DEFINER inventory (584)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Definer inventory gate
+        run: |
+          set -euo pipefail
+          bunx vitest run src/test/definer-inventory.test.ts 2>&1 \
+            | tee "$RUNNER_TEMP/definer-report.txt"
+      - name: Assurance evidence (definer-584)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-definer-584"
+          mkdir -p "$DIR"
+          cp "$RUNNER_TEMP/definer-report.txt" "$DIR/"
+          node scripts/assurance-graph.mjs evidence --kind definer-584 \
+            --out "$DIR/evidence.json" --report "$DIR/definer-report.txt" \
+            --source db/schema.snapshot.json \
+            --source docs/security/definer-inventory.md \
+            --source src/test/definer-inventory.test.ts \
+            --source .github/workflows/assurance.yml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assurance-evidence-definer-584
+          path: ${{ runner.temp }}/assurance-evidence-definer-584/
+          retention-days: 90
+
+  assurance-graph:
+    name: Assurance Graph (fail-closed)
+    needs:
+      - reproducible-container
+      - tla-recovery-v4
+      - tla-mail-6a
+      - tamarin-fapi2
+      - pg18-replay
+      - chromium-auth-e2e
+      - definer-584
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: assurance-*
+          path: ${{ runner.temp }}/assurance-inputs
+      - name: Build and verify the graph (re-hash everything)
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/assurance-inputs"
+          ls -R "$IN"
+          node scripts/assurance-graph.mjs build \
+            --container "$IN/assurance-container/digests.json" \
+            --sbom "$IN/assurance-container/sbom-rout-app.cyclonedx.json" \
+            --provenance "$IN/assurance-container/provenance.json" \
+            --evidence-dir "$IN" \
+            --out "$RUNNER_TEMP/assurance-graph.json"
+          node scripts/assurance-graph.mjs verify \
+            --graph "$RUNNER_TEMP/assurance-graph.json" \
+            --sbom "$IN/assurance-container/sbom-rout-app.cyclonedx.json" \
+            --provenance "$IN/assurance-container/provenance.json" \
+            --evidence-dir "$IN"
+          {
+            echo "### Assurance Graph"
+            echo '```json'
+            python3 -c "import json,os; g=json.load(open(os.environ['RUNNER_TEMP']+'/assurance-graph.json')); print(json.dumps({'commit':g['commit'],'imageDigest':g['imageDigest'],'root':g['root'],'nodes':[n['id'] for n in g['nodes']]},indent=2))"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keyless attestation of the graph (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/assurance-graph.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assurance-graph
+          path: |
+            ${{ runner.temp }}/assurance-graph.json
+            ${{ runner.temp }}/assurance-inputs/assurance-container/digests.json
+            ${{ runner.temp }}/assurance-inputs/assurance-container/sbom-rout-app.cyclonedx.json
+            ${{ runner.temp }}/assurance-inputs/assurance-container/provenance.json
+          retention-days: 90

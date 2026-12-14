@@ -58,7 +58,12 @@ const docsCatalogPlugin: Plugin = {
     if (id !== "\0virtual:rout-docs") return;
     const sources: Record<string, string> = {};
     const visit = (dir: string, relative = "") => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      // Sorted by code point: readdir order is filesystem-dependent and
+      // would leak into the bundle bytes (reproducible builds).
+      const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+      );
+      for (const entry of entries) {
         const name = `${relative}${entry.name}`;
         if (entry.isDirectory()) visit(resolve(dir, entry.name), `${name}/`);
         else if (name.endsWith(".mdx"))
