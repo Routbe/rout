@@ -237,13 +237,19 @@ poll_scalar() {
 }
 
 # expect_commit_blocks <container> <payload> <label>
-# Runs an insert whose commit must block in SyncRep wait because no
-# synchronous standby can apply it, proves from pg_stat_activity
-# that the backend is really waiting (wait_event=SyncRep) and still
-# running seconds later, then cancels it and proves the row never
-# landed. statement_timeout does not bound a synchronous-commit
-# wait, so the probe must not rely on it. Non-strict degradation
-# would let the insert finish and this helper would fail.
+# Runs an insert whose commit ack must block in SyncRep wait
+# because no synchronous standby can apply it, proves from
+# pg_stat_activity that the backend is really waiting
+# (wait_event=SyncRep) and still running seconds later, then
+# cancels the wait. Cancelling a synchronous-commit wait does not
+# abort the transaction: PostgreSQL warns it has already committed
+# locally but might not have been replicated, psql exits 0 and the
+# row is present locally exactly once. That is the strict contract
+# precisely: the ack is withheld, the outcome is uncertain to the
+# client, and nothing acknowledged is ever lost. statement_timeout
+# does not bound a synchronous-commit wait, so the probe must not
+# rely on it. Non-strict degradation would ack immediately and
+# this helper would fail.
 expect_commit_blocks() {
   local name="$1" payload="$2" label="$3"
   local exit_file="$WORK/block-probe-$payload.exit"
@@ -270,10 +276,10 @@ expect_commit_blocks() {
   [ "$(scalar "$name" "select pg_cancel_backend(pid) from pg_stat_activity where query like '%$payload%' and pid <> pg_backend_pid()")" = "t" ] \
     || fail "$label: pg_cancel_backend faalde"
   wait "$probe_pid" 2>/dev/null || true
-  [ -f "$exit_file" ] && [ "$(cat "$exit_file")" != "0" ] \
-    || fail "$label: geannuleerde commit rapporteerde succes"
-  [ "$(scalar "$name" "select count(*) from ha_probe.tenant_data where payload='$payload'")" = "0" ] \
-    || fail "$label: geblokkeerde probe staat toch in tenant_data"
+  [ -f "$exit_file" ] && [ "$(cat "$exit_file")" = "0" ] \
+    || fail "$label: cancel van SyncRep-wait gaf geen lokale commit"
+  [ "$(scalar "$name" "select count(*) from ha_probe.tenant_data where payload='$payload'")" = "1" ] \
+    || fail "$label: lokaal gecommitte probe ontbreekt of is dubbel"
   log "$label"
 }
 
@@ -466,8 +472,8 @@ psql_local "$PRIMARY" -c "
   || fail "audit event-6 niet direct zichtbaar op replica (geen remote_apply)"
 log "sync_row_visible_on_replica"
 
-# Strict probe: with the synchronous standby gone, a commit must
-# block in SyncRep wait and must not land as an async write.
+# Strict probe: with the synchronous standby gone, the commit ack
+# must block in SyncRep wait instead of acking an async write.
 docker stop "$REPLICA" >/dev/null
 expect_commit_blocks "$PRIMARY" "strict-blocked-probe" \
   "strict_blocked_without_sync_standby"
@@ -484,6 +490,9 @@ psql_local "$PRIMARY" -c "
     values ('tenant-a', 'strict-recovered-probe');" >/dev/null
 [ "$(scalar "$REPLICA" "select count(*) from ha_probe.tenant_data where payload='strict-recovered-probe'")" = "1" ] \
   || fail "strict-recovered-probe niet direct zichtbaar op replica"
+poll_scalar "$REPLICA" \
+  "select count(*) from ha_probe.tenant_data where payload='strict-blocked-probe'" \
+  "1" "strict_blocked_row_replicated_after_return"
 log "strict_recovers_with_sync_standby"
 
 # ---------- PITR: wrong passphrase must fail ----------

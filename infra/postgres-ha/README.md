@@ -176,10 +176,11 @@ zonder productiesecret of netwerkdoel:
    replicatie (`synchronous_commit=remote_apply`, `sync_state=sync`,
    tenant+audit-rij in één transactie direct zichtbaar op de replica
    zonder polling — polling zou ook onder async slagen), de
-   strict-blokkeerprobe (standby gestopt: commit blokkeert in
+   strict-blokkeerprobe (standby gestopt: de commit-ack blokkeert in
    `SyncRep`-wait, bewezen via `pg_stat_activity` — een
-   `statement_timeout` begrenst een synchrone-commit-wait niet — en
-   landt niet als async-write; standby
+   `statement_timeout` begrenst een synchrone-commit-wait niet;
+   cancel van de wait commit lokaal zonder ack, precies de onzekere
+   uitkomst, en de rij repliceert alsnog bij terugkeer; standby
    terug: resync naar `sync` en commits stromen weer), promotie van
    de replica na stoppen van de primary met alle geackte rijen
    aanwezig, de fencing-probe (gepromoveerde primary met behouden
@@ -243,6 +244,9 @@ promotie in CI bewijst alleen dat de sync-replica promoveerbaar is met data.
   zijn; een geblokkeerde commit is geen verloren commit, maar de
   client weet bij timeout niet of hij alsnog landt zodra de standby
   terug is (standaard onzekere uitkomst, idempotentie blijft nodig).
+  Een client die tijdens de SyncRep-wait afbreekt of timeout krijgt
+  geen ack maar de transactie kan lokaal al gecommit zijn en later
+  alsnog repliceren — nooit geackt-en-dan-verloren, wel onzeker.
   Geblokkeerde commits houden PgBouncer-connecties vast; pool-
   uitputting tijdens replica-uitval is het verwachte faalsignaal,
   geen reden om async te degraderen.
