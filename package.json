@@ -23,8 +23,15 @@
     "env:check": "bun scripts/check-env-inventory.ts"
   },
   "overrides": {
+    "brace-expansion@^1.1.7": ">=1.1.17 <2",
+    "cross-spawn": ">=7.1.0 <8",
+    "dompurify": ">=3.5.0 <4",
+    "js-yaml": ">=4.3.1 <5",
+    "launch-editor": ">=2.14.2 <3",
     "rolldown": "1.2.1",
-    "shell-quote": ">=1.11.0"
+    "shell-quote": ">=1.11.0",
+    "source-map-js": ">=1.2.2 <2",
+    "ws": ">=8.23.0 <9"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",
@@ -151,7 +158,9 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "esbuild": "^0.28.0",
     "eslint": "^9.32.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.5.8",
