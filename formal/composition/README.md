@@ -1,0 +1,175 @@
+# Cross-protocol composition — formal model (Tamarin / Dolev-Yao)
+
+One theory, `RoutComposition.spthy`, model-checks ROUT's protocols
+**together** against an active Dolev-Yao network attacker with explicit
+partial-compromise rules (stolen session cookie, copied step-up proof,
+stolen sudo token, compromised password, compromised device key,
+per-purpose PRF compromise, server-key compromise), in CI on every PR
+and push to main (`.github/workflows/tamarin-composition.yml`, Tamarin
+1.12.0 + Maude 3.5.1, SHA-256-pinned, same discipline as
+`formal/auth` and `formal/fapi2`).
+
+The companion theories prove each protocol in isolation, with its own
+session, keys and attacker. Composition failures live in the seams
+they abstract away: a proof minted in one protocol consumed in
+another, a session from a weaker first factor opening a stronger
+gate, a verified step-up reused for a wider grant, a revoked family
+whose access token still works, a PRF output presented as a proof.
+This theory therefore models each protocol at its interface — the
+grant it produces, the binding it carries, the state it checks — but
+with **shared** principals, keys, sessions, device and revocation
+state, so the attacker can carry values across every seam:
+
+- FAPI 2.0 PAR + signed JAR + PKCE, with the **G6** `dpop_jkt`
+  pre-binding inside the signed object, sealed into the code;
+- OAuth authorize step-up (OTP / passkey) bound to the full request;
+- OPAQUE sign-in producing a session (interface abstraction of
+  `RoutOpaqueLogin.spthy`);
+- WebAuthn passkey assertion → general step-up proof → Sudo Mode
+  mint/use, proof id spent once (the #93 fix);
+- WebAuthn PRF per-purpose outputs, never consumed by any server rule;
+- the **S1** device-bound session: a request is authenticated only
+  with a device proof for that session, and the step-up proof is
+  bound to the session+device that earned it;
+- refresh rotation, reuse detection revoking the family, consent
+  revocation, session revocation, credential revocation — as linear
+  state every accept rule must match, so revocation provably reaches
+  sudo and the resource server.
+
+Cryptographic internals already proved in the companion theories
+(OPAQUE KE transcript and fake-record behaviour, PAR/JAR carrier
+integrity and replay claims, PRF derivation, refresh rotation loop)
+are abstracted to their interface facts; nothing here re-proves them,
+and no lemma here should be read as strengthening them.
+
+`run-tamarin.sh` requires every lemma to verify in the default build
+and every mutant (one protection removed, modelled as an added bypass
+rule) to falsify its named lemma.
+
+## The gap this found, and the fix in the same PR
+
+The authorize step-up request id (`src/lib/oauth/step-up-binding.ts`)
+bound a verified OTP/passkey proof to client, redirect URI, state,
+nonce and PKCE challenge — but **not to scope, RFC 8707 resource,
+response mode, or the prompt/max_age/acr_values hints** that trigger
+step-up and the strict `acr` claim. The decision
+(`decideAuthorizeRequest`, `src/lib/oauth/console.functions.ts`)
+consumed the proof by that id and then granted whatever scopes and
+resource the decision request carried. A proof verified for a benign
+request (`openid profile`) could therefore be consumed by a decision
+escalating to e.g. `identity:national_id` or an agent resource under
+the same client/redirect/state/nonce/challenge — by a malicious
+client steering the member through a benign-looking verification, or
+by anyone holding the member's session in the window after a genuine
+verification. `MUTANT_STEPUP_UNBOUND_SCOPE` is that code and falsifies
+`stepup_scope_binding`.
+
+Fix: the binding now covers `codeChallengeMethod`, the canonicalised
+requested scope set (sorted, de-duplicated, implicit `openid` — the
+same normalisation `validateRequestedScopes` applies, so the consent
+screen and the decision derive the same id for the same request while
+any added scope derives a different one), `resource`, `responseMode`,
+`prompt`, `maxAge` and `acrValues`; the decision derives the id from
+the validated scopes and resource it is about to grant, and the
+consent screen sends the same fields with every step-up call.
+Declining a scope at consent only narrows the grant and does not
+change the binding. A client that does not send the new fields fails
+closed (its proof will not match a wider decision). Regression tests:
+`src/lib/oauth/step-up-binding.test.ts` ("differs when the decision
+escalates scope, resource or step-up hints").
+
+## Specified interfaces: what is not on main yet
+
+Two parts of the default build are **specified interfaces landing in
+parallel PRs**, modelled here so the composition lemmas pin down what
+those PRs must deliver. They are not claims about main today, and
+their mutants are today's code:
+
+- **G6 `dpop_jkt`** — main still refuses `dpop_jkt` in PAR
+  (`src/lib/oauth/par.ts`) and JAR (`src/lib/oauth/jar.ts`); binding
+  is established by whichever key redeems the code.
+  `MUTANT_NO_G6` falsifies `code_dpop_binding`. When the G6 PR lands,
+  this mutant becomes its regression witness; the binding must also
+  join the authorize step-up request id above.
+- **S1 device-bound sessions + proof binding** — main's session is a
+  bearer cookie (90-day absolute cap, `src/lib/auth/session-policy.ts`)
+  and the step-up proof payload binds user+method+scope+jti only
+  (`src/lib/auth/step-up-rules.ts`). The passkey proof is granted in
+  the Better Auth `afterVerification` hook
+  (`src/lib/better-auth.server.ts`), which runs **before** the new
+  session is created, so the proof cannot be bound to that session at
+  grant time in current code; it needs the S1 device key (present
+  before and after sign-in) or a proof re-issue flow after sign-in.
+  `MUTANT_PROOF_UNBOUND` (copied proof mints sudo in a second session,
+  e.g. one opened with a compromised OPAQUE password) falsifies
+  `proof_session_binding`, and `MUTANT_NO_DEVICE_BINDING` (stolen
+  cookie + sudo token, no device) falsifies `sudo_accept_needs_device`.
+  Until S1 lands, the residual from `formal/auth/README.md` stands:
+  whoever holds a copied proof plus any session of the member can make
+  the first exchange; after that the proof is dead.
+
+## What is proved
+
+| Lemma | Property |
+|---|---|
+| `executable_composition`, `executable_opaque_and_refresh` | The full chain (passkey proof → sudo, PAR/JAR → step-up → code → DPoP resource call, OPAQUE session, refresh) is reachable; the passes are not vacuous. |
+| `sudo_traces_to_passkey` | Sudo mints only from a passkey proof for this member/session, or server-key compromise. An OPAQUE session, a PRF output and a stolen cookie do not mint sudo (`MUTANT_OPAQUE_SUDO`, `MUTANT_PRF_AS_PROOF`). |
+| `proof_session_binding` | The proof is spent in the session that earned it (S1 interface; `MUTANT_PROOF_UNBOUND` = main today). |
+| `proof_single_exchange` | One proof id, at most one exchange (the #93 spend, at the seam). |
+| `sudo_accept_needs_device` | Attacker-channel sudo accept needs the device key or server keys (S1; `MUTANT_NO_DEVICE_BINDING` = bearer cookie). |
+| `no_sudo_after_session_revoke` | Session revocation reaches sudo (`MUTANT_NO_REVOCATION`). |
+| `no_proof_after_credential_revoke` | Deleting the passkey stops new proofs. |
+| `stepup_scope_binding` | A consumed authorize step-up was verified for exactly the scope+resource granted (the fix above; `MUTANT_STEPUP_UNBOUND_SCOPE` = pre-fix code). |
+| `code_traces_to_stepup` | Every code was issued with a consumed step-up for its grant. |
+| `code_dpop_binding` | Tokens mint only for the DPoP key pre-bound in the signed object (G6; `MUTANT_NO_G6` = main today). |
+| `token_binding` | Resource accept traces to a token issued for that bound key. |
+| `no_rs_after_family_revoke` | Family revocation (consent revoke or refresh reuse) reaches the resource server (`MUTANT_NO_REVOCATION`). |
+| `refresh_single_use`, `dpop_proof_single_use`, `jar_single_use` | One-time claims hold across the seams. |
+| `prf_purpose_separation`, `secrecy_*` | PRF outputs, password, device key and PRF credential stay secret absent their named compromise. |
+| `opaque_session_method` | An OPAQUE-method session exists only via the OPAQUE grant. |
+
+## Code mapping
+
+- Passkey proof grant: `src/lib/better-auth.server.ts`
+  (`afterVerification`, UV required), `src/lib/auth/step-up.server.ts`
+  (`grantStepUp`), payload in `src/lib/auth/step-up-rules.ts`.
+- Sudo mint/use: `src/lib/auth/sudo.server.ts` (`mintSudoToken` spends
+  the proof id, `verifySudoToken` binds member+session).
+- OPAQUE session: `src/lib/auth/opaque-password-plugin.ts`,
+  `src/lib/auth/opaque-server.server.ts`; KE detail in
+  `formal/auth/RoutOpaqueLogin.spthy`.
+- Authorize step-up binding: `src/lib/oauth/step-up-binding.ts`,
+  decision in `src/lib/oauth/console.functions.ts`
+  (`decideAuthorizeRequest`), consent screen
+  `src/routes/oauth.authorize.tsx`.
+- PAR/JAR/PKCE/DPoP: `src/lib/oauth/par.server.ts`,
+  `src/lib/oauth/jar.ts`, `src/lib/oauth/tokens.server.ts`,
+  `src/lib/eudi/dpop.ts`; carrier detail in `formal/fapi2`.
+- Consent revocation: `src/lib/oauth/connected-apps.functions.ts`
+  (`revokeConnectedApp` revokes consent + refresh + access tokens in
+  one transaction).
+- Session lifetime/revocation: `src/lib/auth/session-policy.ts`,
+  Better Auth session rows; S1 device binding is the parallel PR.
+
+## Residuals, honestly
+
+- **Credential deletion does not revoke existing sessions** in current
+  code (the Better Auth passkey row is deleted; sessions it created
+  live on). The model keeps that behaviour: `no_proof_after_credential_revoke`
+  covers new proofs only. Revoking sessions (and sudo/step-up cookies'
+  usefulness) on credential deletion is a follow-up, ideally with S1.
+- **G8 refresh grace** (idempotent retry of the same successor inside
+  a short window) is the parallel FAPI PR's interface and is not
+  modelled here; reuse outside that window revoking the family is.
+- Time windows (120 s proof, 300 s sudo, DPoP `iat`, PAR/code expiry)
+  are abstracted by one-time claims and state facts, as in the
+  companion theories; the arithmetic is code-checked and unit-tested.
+- The authorize step-up creation rule abstracts OTP vs passkey
+  verification to "authenticated browser verified for this request";
+  the OTP hash binding and WebAuthn challenge checks are in
+  `src/lib/oauth/step-up-binding.ts` / `provider.server.ts` and their
+  tests. What is proved here is the binding composition, which is
+  where the gap was.
+- One member, one client, one device: multi-device and multi-client
+  confusion beyond the named bindings is out of scope, as in the
+  companion theories.

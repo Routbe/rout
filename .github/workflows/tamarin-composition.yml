@@ -1,0 +1,84 @@
+# Model-checks the cross-protocol composition theory
+# (formal/composition: FAPI2 + G6 dpop_jkt, OPAQUE, WebAuthn PRF,
+# passkey step-up proof, Sudo Mode, S1 device-bound sessions,
+# authorize step-up binding, revocation) with Tamarin on every pull
+# request and every push to main.  Fails when a lemma breaks or when
+# a mutant (one protection removed, incl. the pre-fix authorize
+# step-up binding without scope/resource) no longer produces its
+# counterexample.
+name: Tamarin Composition
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tamarin-composition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tamarin-composition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Tamarin 1.12.0 + Maude 3.5.1, immutable release assets, pinned
+      # by SHA-256 (same pinning discipline as tla2tools in tla-*.yml).
+      TAMARIN_URL: https://github.com/tamarin-prover/tamarin-prover/releases/download/1.12.0/tamarin-prover-1.12.0-linux64-ubuntu.tar.gz
+      TAMARIN_SHA256: 201be06f469e47cff554df6ca93db8366fc2c69d70c61fcbd1370a1074b469c6
+      MAUDE_URL: https://github.com/maude-lang/Maude/releases/download/Maude3.5.1/Maude-3.5.1-linux-x86_64.zip
+      MAUDE_SHA256: 72ed1ca87e3b3d0dfc6ee1436baf154bf04c45ff97d521bec040c5e8dfc8f92c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify Tamarin + Maude
+        run: |
+          mkdir -p "$RUNNER_TEMP/tamarin-tools/maude"
+          curl --fail --silent --show-error --location --retry 3 \
+            -o "$RUNNER_TEMP/tamarin.tgz" "$TAMARIN_URL"
+          echo "$TAMARIN_SHA256  $RUNNER_TEMP/tamarin.tgz" | sha256sum --check --strict
+          tar xzf "$RUNNER_TEMP/tamarin.tgz" --no-same-owner \
+            -C "$RUNNER_TEMP/tamarin-tools"
+          curl --fail --silent --show-error --location --retry 3 \
+            -o "$RUNNER_TEMP/maude.zip" "$MAUDE_URL"
+          echo "$MAUDE_SHA256  $RUNNER_TEMP/maude.zip" | sha256sum --check --strict
+          python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \
+            "$RUNNER_TEMP/maude.zip" "$RUNNER_TEMP/tamarin-tools/maude"
+          chmod +x "$RUNNER_TEMP/tamarin-tools/tamarin-prover" \
+                   "$RUNNER_TEMP/tamarin-tools/maude/maude"
+
+      - name: Run Tamarin (main theories, mutants, gap witness)
+        env:
+          TAMARIN: ${{ runner.temp }}/tamarin-tools/tamarin-prover
+          MAUDE_LIB: ${{ runner.temp }}/tamarin-tools/maude
+          TAMARIN_OUT: ${{ runner.temp }}/tamarin-composition
+        run: |
+          export PATH="$RUNNER_TEMP/tamarin-tools/maude:$PATH"
+          "$TAMARIN" --version | head -1
+          formal/composition/run-tamarin.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### Tamarin Composition'
+            echo '```'
+            cat "$RUNNER_TEMP/tamarin-composition/summary.txt" 2>/dev/null || echo 'no summary'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Tamarin logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tamarin-composition
+          path: |
+            ${{ runner.temp }}/tamarin-composition/*.log
+            ${{ runner.temp }}/tamarin-composition/summary.txt
+          retention-days: 30
