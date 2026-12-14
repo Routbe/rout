@@ -33,6 +33,22 @@ the Dockerfile. This adds the hermetic split:
   vendored provider mirror in a `--network none` container, so
   provider hash pins are exercised without registry contact.
 
+Target architecture is exact: `linux/amd64` (the Swiss nodes'
+x86_64 flavors) is pinned in `toolchain.json`; the vendor phase pulls
+bases for that platform and refuses any other architecture, the build
+phase asserts the OCI image config is `linux/amd64`, and the result
+manifest records `targetPlatform`. Mirrored inputs, Cosign and SBOM
+are hard CI gates, not reports: the hermetic job generates a
+CycloneDX SBOM of the exact loaded digest (component-count floor),
+binds its sha256 into the result manifest, and signs + verifies that
+manifest with the vendored hash-pinned Cosign binary (tamper negative
+mandatory; release signing itself stays keyless on main, #96). The
+offline phase also runs the OpenTofu pre-apply gate
+(`scripts/tofu-preapply-gate.sh`): `fmt -check`, `validate`, `test`,
+provider-schema assertions and `tflint` (hash-pinned binary), with
+`dual_stack_mode` required to be exactly `own-edge` — Octavia is
+refused before any apply.
+
 Honesty bound: a GitHub-hosted runner still has a network for checkout
 and artifact download. The proof is that every build container runs
 with `network=none` and the probe fails; on a self-hosted builder the

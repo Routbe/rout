@@ -27,6 +27,7 @@ import hashlib, json, os, sys
 vendor = sys.argv[1]
 manifest = json.load(open(os.path.join(vendor, "manifest.json")))
 assert manifest["schema"] == "rout-hermetic-vendor/v1", manifest["schema"]
+assert manifest.get("targetPlatform") == "linux/amd64", manifest.get("targetPlatform")
 def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 for rel, expected in manifest["files"].items():
@@ -93,8 +94,38 @@ if ! cmp "$OUT/rout-app-hermetic-a.tar" "$OUT/rout-app-hermetic-b.tar"; then
 fi
 DIGEST_JSON="$(node scripts/assurance-graph.mjs oci-digest --tar "$OUT/rout-app-hermetic-a.tar")"
 echo "hermetic image: $DIGEST_JSON"
+echo "== image config architecture must be exactly linux/amd64 =="
+python3 - "$OUT/rout-app-hermetic-a.tar" <<'PYEOF'
+import json, sys, tarfile
+tar = tarfile.open(sys.argv[1])
+index = json.load(tar.extractfile("index.json"))
+manifest_digest = index["manifests"][0]["digest"].removeprefix("sha256:")
+manifest = json.load(tar.extractfile(f"blobs/sha256/{manifest_digest}"))
+config_digest = manifest["config"]["digest"].removeprefix("sha256:")
+config = json.load(tar.extractfile(f"blobs/sha256/{config_digest}"))
+assert config.get("architecture") == "amd64", config.get("architecture")
+assert config.get("os") == "linux", config.get("os")
+print("image platform OK: linux/amd64")
+PYEOF
+echo "== docker tar of the same digest (for SBOM scan) =="
+docker buildx build \
+  --network=none \
+  --platform linux/amd64 \
+  --file Dockerfile.hermetic \
+  --build-arg "SOURCE_DATE_EPOCH=$SDE" \
+  --build-arg "BUN_IMAGE=rout-vendor/bun:1.3.3" \
+  --build-arg "BUN_SLIM_IMAGE=rout-vendor/bun:1.3.3-slim" \
+  --provenance=false --sbom=false \
+  --tag rout-app:hermetic \
+  --output "type=docker,dest=$OUT/rout-app-hermetic-docker.tar,rewrite-timestamp=true" \
+  . 2>&1 | tail -n 3
+docker load -i "$OUT/rout-app-hermetic-docker.tar" >/dev/null
+LOADED_ID="$(docker image inspect rout-app:hermetic --format '{{.Id}}')"
+EXPECTED_ID="$(printf '%s' "$DIGEST_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
+echo "loaded $LOADED_ID expected $EXPECTED_ID"
+[ "$LOADED_ID" = "$EXPECTED_ID" ] || { echo "loaded image != hermetic OCI digest" >&2; exit 1; }
 
-echo "== OpenTofu validate offline (provider mirror, network=none) =="
+echo "== OpenTofu pre-apply gate offline (fmt/validate/test/schema/lint) =="
 mkdir -p "$OUT/tofu-home"
 cat > "$OUT/tofu-home/cli.tfrc" <<EOF
 provider_installation {
@@ -104,13 +135,13 @@ provider_installation {
 }
 EOF
 docker run --rm --network none \
-  -v "$ROOT/infra:/infra:ro" \
+  -v "$ROOT:/repo:ro" \
   -v "$VENDOR:/vendor:ro" \
   -v "$OUT/tofu-home:/tofu-home" \
   -e TF_CLI_CONFIG_FILE=/tofu-home/cli.tfrc \
   -e HOME=/tofu-home \
   rout-vendor/bun:1.3.3-slim \
-  sh -c 'cp -r /infra/opentofu /tmp/opentofu && cd /tmp/opentofu/environments/staging && /vendor/tofu init -backend=false -input=false && /vendor/tofu validate && /vendor/tofu test'
+  sh -c 'printf "dual_stack_mode = \"own-edge\"\n" > /tmp/target.tfvars && /repo/scripts/tofu-preapply-gate.sh --tofu /vendor/tofu --tflint /vendor/tflint --tfvars /tmp/target.tfvars --root /repo'
 
 python3 - "$OUT" "$SDE" "$DIGEST_JSON" <<'PY'
 import hashlib, json, sys
@@ -125,6 +156,7 @@ result = {
     "configDigest": digest_json["configDigest"],
     "ociTarSha256": [sha("rout-app-hermetic-a.tar"), sha("rout-app-hermetic-b.tar")],
     "bitIdentical": sha("rout-app-hermetic-a.tar") == sha("rout-app-hermetic-b.tar"),
+    "targetPlatform": "linux/amd64",
 }
 assert result["bitIdentical"]
 with open(f"{out}/hermetic-result.json", "w") as f:

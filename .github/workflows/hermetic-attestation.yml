@@ -13,6 +13,7 @@ on:
       - "Dockerfile.hermetic.dockerignore"
       - "scripts/hermetic-vendor.sh"
       - "scripts/hermetic-build.sh"
+      - "scripts/tofu-preapply-gate.sh"
       - "scripts/attestation-gate.ts"
       - "scripts/tlog-witness.ts"
       - "src/lib/transparency/**"
@@ -88,7 +89,7 @@ jobs:
       - name: Two --network=none builds, cmp OCI tars, offline tofu
         run: |
           set -euo pipefail
-          chmod +x "$RUNNER_TEMP/vendor/tofu" "$RUNNER_TEMP/vendor/cosign"
+          chmod +x "$RUNNER_TEMP/vendor/tofu" "$RUNNER_TEMP/vendor/cosign" "$RUNNER_TEMP/vendor/tflint"
           scripts/hermetic-build.sh "$RUNNER_TEMP/vendor" "$RUNNER_TEMP/hermetic-out"
           {
             echo "### Hermetic networkless build"
@@ -96,10 +97,65 @@ jobs:
             cat "$RUNNER_TEMP/hermetic-out/hermetic-result.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # SBOM is a hard gate on the exact hermetic digest (loaded image
+      # ID was verified against the OCI digest in hermetic-build.sh).
+      - name: CycloneDX SBOM of the hermetic image (hard gate)
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: rout-app:hermetic
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/hermetic-out/sbom-rout-app.cyclonedx.json
+          upload-artifact: false
+      - name: Bind SBOM to digest, Cosign sign + verify (hard gate)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/hermetic-out"
+          python3 - <<'PY'
+          import hashlib, json
+          result = json.load(open("hermetic-result.json"))
+          assert result["targetPlatform"] == "linux/amd64", result
+          assert result["bitIdentical"] is True
+          sbom = json.load(open("sbom-rout-app.cyclonedx.json"))
+          assert sbom.get("bomFormat") == "CycloneDX", sbom.get("bomFormat")
+          components = sbom.get("components", [])
+          assert len(components) > 100, f"SBOM suspiciously small: {len(components)}"
+          result["sbomSha256"] = hashlib.sha256(
+              open("sbom-rout-app.cyclonedx.json", "rb").read()).hexdigest()
+          result["sbomComponents"] = len(components)
+          with open("hermetic-result.json", "w") as f:
+              json.dump(result, f, indent=2)
+              f.write("\n")
+          print(f"SBOM OK: {len(components)} components, sha256 {result['sbomSha256']}")
+          print(f"digest {result['imageDigest']} platform {result['targetPlatform']}")
+          PY
+          # Vendored, hash-verified cosign binary signs the result
+          # manifest (digest + SBOM hash) with a throwaway CI key;
+          # verification and a tamper negative are mandatory. Release
+          # signing itself is keyless on main (#96), never a CI key.
+          COSIGN="$RUNNER_TEMP/vendor/cosign"
+          export COSIGN_PASSWORD=ci-throwaway-test-only
+          "$COSIGN" generate-key-pair >/dev/null
+          "$COSIGN" signing-config create --no-default-fulcio --no-default-oidc \
+            --no-default-rekor --no-default-tsa --out signing-config.json
+          "$COSIGN" sign-blob --key cosign.key --signing-config signing-config.json \
+            --bundle hermetic-result.bundle --yes hermetic-result.json
+          "$COSIGN" verify-blob --key cosign.pub --bundle hermetic-result.bundle \
+            --insecure-ignore-tlog hermetic-result.json
+          cp hermetic-result.json hermetic-result-tampered.json
+          echo " " >> hermetic-result-tampered.json
+          if "$COSIGN" verify-blob --key cosign.pub --bundle hermetic-result.bundle \
+               --insecure-ignore-tlog hermetic-result-tampered.json; then
+            echo "cosign verified a tampered result manifest" >&2; exit 1
+          fi
+          rm -f cosign.key cosign.pub hermetic-result-tampered.json
+          echo "cosign sign/verify OK, tamper refused"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hermetic-result
-          path: ${{ runner.temp }}/hermetic-out/hermetic-result.json
+          path: |
+            ${{ runner.temp }}/hermetic-out/hermetic-result.json
+            ${{ runner.temp }}/hermetic-out/sbom-rout-app.cyclonedx.json
+            ${{ runner.temp }}/hermetic-out/hermetic-result.bundle
           retention-days: 90
 
   gate:
