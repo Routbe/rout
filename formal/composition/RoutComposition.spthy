@@ -669,11 +669,15 @@ lemma browser_proof_sources [sources]:
 
 /* ================================================================ lemmas */
 
-lemma executable_composition:
+lemma executable_auth:
   exists-trace
-  "Ex user session jti code nonce jkt at family #i #j #k #l.
+  "Ex user session jti #i #j.
      ProofGranted(user, 'passkey', '*', jti, session) @ i &
-     SudoAccepted('browser', user, session, jti) @ j &
+     SudoAccepted('browser', user, session, jti) @ j"
+
+lemma executable_fapi:
+  exists-trace
+  "Ex user code nonce jkt at family #k #l.
      CodeIssued(code, 'rout-client', 'openid profile', 'none',
                 nonce, user, jkt) @ k &
      RsAccept(at, jkt, family) @ l"
@@ -726,6 +730,17 @@ lemma sudo_accept_needs_device:
      SudoAccepted('attacker', user, session, proofJti) @ i ==>
      (Ex #k. CompromiseDevice(user) @ k & #k < #i) |
      (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* Helper traces for the revocation lemmas below. */
+lemma sudo_accept_traces_session [reuse]:
+  "All chan user session proofJti #i.
+     SudoAccepted(chan, user, session, proofJti) @ i ==>
+     Ex method #j. SessionIssued(user, session, method) @ j & #j < #i"
+
+lemma rs_accept_traces_family [reuse]:
+  "All at jkt family #i. RsAccept(at, jkt, family) @ i ==>
+     Ex code user scope resource #j.
+       TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
 
 /* Revocation reaches sudo: no accept after the session is revoked.
    MUTANT_NO_REVOCATION falsifies this. */
