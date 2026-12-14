@@ -24,43 +24,74 @@ concurrency:
 jobs:
   tamarin-composition:
     name: tamarin-composition (${{ matrix.shard }})
-    runs-on: ubuntu-latest-4-cores
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard:
-          - main-sources
-          - executable_auth
-          - executable_fapi
-          - jar_single_use
-          - dpop_proof_single_use
-          - refresh_single_use
-          - proof_single_exchange
-          - executable_opaque_and_refresh
-          - secrecy_password
-          - secrecy_device_key
-          - secrecy_prf_cred
-          - sudo_traces_to_passkey
-          - proof_session_binding
-          - sudo_accept_needs_device
-          - prf_purpose_separation
-          - opaque_session_method
-          - stepup_scope_binding
-          - code_traces_to_stepup
-          - code_dpop_binding
-          - token_binding
-          - no_sudo_after_session_revoke
-          - no_proof_after_credential_revoke
-          - no_rs_after_family_revoke
-          - mutant-stepup-unbound-scope
-          - mutant-no-g6
-          - mutant-proof-unbound
-          - mutant-no-device-binding
-          - mutant-no-revocation-sudo
-          - mutant-no-revocation-rs
-          - mutant-opaque-sudo
-          - mutant-prf-as-proof
+        include:
+          - shard: main-sources
+            runner: ubuntu-latest
+          - shard: executable_auth
+            runner: ubuntu-latest
+          - shard: executable_fapi
+            runner: ubuntu-latest
+          - shard: jar_single_use
+            runner: ubuntu-latest
+          - shard: dpop_proof_single_use
+            runner: ubuntu-latest
+          - shard: refresh_single_use
+            runner: ubuntu-latest-4-cores
+          - shard: proof_single_exchange
+            runner: ubuntu-latest
+          - shard: executable_opaque_and_refresh
+            runner: ubuntu-latest
+          - shard: secrecy_password
+            runner: ubuntu-latest
+          - shard: secrecy_device_key
+            runner: ubuntu-latest
+          - shard: secrecy_prf_cred
+            runner: ubuntu-latest
+          - shard: sudo_traces_to_passkey
+            runner: ubuntu-latest
+          - shard: proof_session_binding
+            runner: ubuntu-latest
+          - shard: sudo_accept_needs_device
+            runner: ubuntu-latest
+          - shard: prf_purpose_separation
+            runner: ubuntu-latest
+          - shard: opaque_session_method
+            runner: ubuntu-latest
+          - shard: stepup_scope_binding
+            runner: ubuntu-latest
+          - shard: code_traces_to_stepup
+            runner: ubuntu-latest
+          - shard: code_dpop_binding
+            runner: ubuntu-latest
+          - shard: token_binding
+            runner: ubuntu-latest
+          - shard: no_sudo_after_session_revoke
+            runner: ubuntu-latest-4-cores
+          - shard: no_proof_after_credential_revoke
+            runner: ubuntu-latest-4-cores
+          - shard: no_rs_after_family_revoke
+            runner: ubuntu-latest-4-cores
+          - shard: mutant-stepup-unbound-scope
+            runner: ubuntu-latest
+          - shard: mutant-no-g6
+            runner: ubuntu-latest
+          - shard: mutant-proof-unbound
+            runner: ubuntu-latest
+          - shard: mutant-no-device-binding
+            runner: ubuntu-latest
+          - shard: mutant-no-revocation-sudo
+            runner: ubuntu-latest
+          - shard: mutant-no-revocation-rs
+            runner: ubuntu-latest
+          - shard: mutant-opaque-sudo
+            runner: ubuntu-latest
+          - shard: mutant-prf-as-proof
+            runner: ubuntu-latest
     env:
       # Tamarin 1.12.0 + Maude 3.5.1, immutable release assets, pinned
       # by SHA-256 (same pinning discipline as tla2tools in tla-*.yml).
