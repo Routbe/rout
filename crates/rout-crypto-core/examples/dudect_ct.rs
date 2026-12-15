@@ -4,9 +4,14 @@
 //! the signature-fallback stability check).
 //!
 //! Method (Reparaz et al., dudect): two input classes — fixed secret
-//! vs. itself (all bytes match, the worst case for an early-exit
-//! compare) and fixed secret vs. random (mismatch at a random
-//! position) — timed in interleaved batches, Welch's t-test on the
+//! vs. copies of itself (all bytes match, the worst case for an
+//! early-exit compare) and fixed secret vs. random candidates
+//! (mismatch at a random position). Both classes cycle through a
+//! pre-generated candidate pool of the same shape, so pointer
+//! identity and cache behaviour cannot differ between classes —
+//! comparing a slice with itself would let the compiler specialise
+//! the fixed class and manufacture a false leak. Timed in
+//! interleaved batches, Welch's t-test on the
 //! per-batch cycle counts, with the top percentile cropped to blunt
 //! scheduler noise. |t| above the threshold fails the gate.
 //!
@@ -75,10 +80,13 @@ fn crop(mut xs: Vec<f64>) -> Vec<f64> {
 /// so thermal/scheduler drift hits both. Returns Welch t.
 fn measure<F: Fn(&[u8], &[u8]) -> bool>(name: &str, secret: &[u8], compare: F) -> f64 {
     let mut rng = Rng(0x853c_49e6_748f_ea9b);
-    // Pre-generate the random-class candidates: generating them
-    // inside the timed region would bias that class slower and
-    // manufacture a false leak.
-    let pool: Vec<Vec<u8>> = (0..256)
+    // Pre-generate both classes' candidate pools: generating them
+    // inside the timed region would bias that class slower, and
+    // comparing the secret with itself (same pointer) would let
+    // the compiler specialise the fixed class. Equal-shape pools
+    // keep the only difference the byte content.
+    let equal_pool: Vec<Vec<u8>> = (0..256).map(|_| secret.to_vec()).collect();
+    let random_pool: Vec<Vec<u8>> = (0..256)
         .map(|_| {
             let mut candidate = vec![0u8; secret.len()];
             rng.fill(&mut candidate);
@@ -99,12 +107,13 @@ fn measure<F: Fn(&[u8], &[u8]) -> bool>(name: &str, secret: &[u8], compare: F) -
             let fixed_class = (batch % 2 == 0) == (class == 0);
             let start = Instant::now();
             let mut acc = false;
+            let pool = if fixed_class {
+                &equal_pool
+            } else {
+                &random_pool
+            };
             for i in 0..PER_BATCH {
-                if fixed_class {
-                    acc ^= compare(black_box(secret), black_box(secret));
-                } else {
-                    acc ^= compare(black_box(secret), black_box(&pool[i % pool.len()]));
-                }
+                acc ^= compare(black_box(secret), black_box(&pool[i % pool.len()]));
             }
             black_box(acc);
             let elapsed = start.elapsed().as_nanos() as f64 / PER_BATCH as f64;
