@@ -25,12 +25,25 @@ fi
 # bypass. The hash itself is compared when the caller supplies it.
 [ -r "$CMDLINE" ] || fail "cannot read kernel command line"
 grep -q 'systemd.verity_root_hash=' "$CMDLINE" || fail "no systemd.verity_root_hash on kernel command line"
+grep -q 'systemd.verity_root_data=' "$CMDLINE" || fail "no systemd.verity_root_data on kernel command line"
 grep -Eq '(^| )ro( |$)' "$CMDLINE" || fail "kernel command line does not mount root ro"
-if grep -Eq 'verity.*(ignore_corruption|restart_on_corruption=0)' "$CMDLINE"; then
+if grep -Eq '(^| )rw( |$)' "$CMDLINE"; then
+  fail "kernel command line mounts root rw"
+fi
+# Corruption handling must be panic, explicitly: merely not weakening
+# it leaves the kernel default (restart) in charge of a tampered root.
+grep -q 'systemd.verity_root_options=panic-on-corruption' "$CMDLINE" ||
+  fail "systemd.verity_root_options=panic-on-corruption is required"
+if grep -Eq 'ignore_corruption|restart_on_corruption' "$CMDLINE"; then
   fail "kernel command line weakens verity corruption handling"
 fi
+# The root hash is a SHA-256: exactly 64 lowercase hex characters.
+LIVE_HASH="$(tr ' ' '\n' < "$CMDLINE" | sed -n 's/^systemd.verity_root_hash=//p' | head -n1)"
+case "$LIVE_HASH" in
+  *[!0-9a-f]*|'') fail "systemd.verity_root_hash is not lowercase hex" ;;
+esac
+[ "${#LIVE_HASH}" = 64 ] || fail "systemd.verity_root_hash is not a SHA-256 (64 hex chars)"
 if [ -n "${EXPECTED_ROOT_HASH:-}" ]; then
-  LIVE_HASH="$(tr ' ' '\n' < "$CMDLINE" | sed -n 's/^systemd.verity_root_hash=//p' | head -n1)"
   [ "$LIVE_HASH" = "$EXPECTED_ROOT_HASH" ] || fail "live root hash does not match the release manifest"
 fi
 echo "verity OK: root read-only, dm-verity active${EXPECTED_ROOT_HASH:+ , root hash matches manifest}"
