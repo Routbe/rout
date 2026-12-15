@@ -15,10 +15,14 @@ description = "ROUT crypto core: consolidated DPoP/OPAQUE/PRF/token/RVE1-envelop
 #   what Kani proves symbolically and cargo-fuzz differentials run —
 #   curve/KEM arithmetic would make bounded model checking vacuous.
 # - `primitives`: the real audited crates (RustCrypto AEADs, dalek,
-#   fips204, p256, cms/x509-cert, ml-kem, x25519-dalek, sha3,
-#   opaque-ke + argon2). wasm/rout-crypto and wasm/rout-opaque enable
-#   it; CI tests/builds --all-features. Nothing in production runs
-#   the default build.
+#   fips204, p256, cms/x509-cert, ml-kem, x25519-dalek, sha3) plus
+#   `opaque-engine`. wasm/rout-crypto enables it.
+# - `opaque-engine`: opaque-ke + argon2 only. wasm/rout-opaque
+#   enables just this, so its reproducible module carries no
+#   unrelated primitive graph (P-256/hash2curve codegen differed
+#   between local and CI runners and broke byte reproducibility).
+# CI tests/builds --all-features. Nothing in production runs the
+# default build.
 [dependencies]
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
@@ -45,7 +49,9 @@ argon2 = { version = "=0.6.0", default-features = false, optional = true }
 [features]
 default = []
 ed25519-verify = ["dep:ed25519-dalek"]
+opaque-engine = ["dep:opaque-ke", "dep:argon2"]
 primitives = [
+    "opaque-engine",
     "ed25519-verify",
     "dep:aes-gcm-siv",
     "dep:aes-gcm",
@@ -58,8 +64,6 @@ primitives = [
     "dep:cms",
     "dep:x509-cert",
     "dep:der",
-    "dep:opaque-ke",
-    "dep:argon2",
 ]
 
 [profile.release]

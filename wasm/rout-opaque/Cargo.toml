@@ -12,7 +12,7 @@ path = "src/lib.rs"
 
 # Exact versions: the committed .wasm is reproducible only from this lock.
 [dependencies]
-rout-crypto-core = { path = "../../crates/rout-crypto-core", features = ["primitives"] }
+rout-crypto-core = { path = "../../crates/rout-crypto-core", features = ["opaque-engine"] }
 zeroize = { version = "=1.8.2", default-features = false }
 
 [profile.release]

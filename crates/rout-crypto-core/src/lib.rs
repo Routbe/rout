@@ -52,7 +52,7 @@ pub mod envelope;
 pub mod fapi;
 pub mod hash;
 pub mod opaque;
-#[cfg(feature = "primitives")]
+#[cfg(feature = "opaque-engine")]
 pub mod opaque_engine;
 #[cfg(feature = "primitives")]
 pub mod pades_cms;
