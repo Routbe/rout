@@ -118,7 +118,9 @@ rds = {"resources": [{
     "name": "public_routes",
     "virtual_hosts": [{
         "name": "public_routes", "domains": ["*"],
-        "routes": [{"match": {"prefix": "/"}, "route": {
+        "routes": [{"match": {"prefix": "/"},
+                    "request_headers_to_remove": ["x-forwarded-for", "x-real-ip"],
+                    "route": {
             "weighted_clusters": {"total_weight": 100, "clusters": [
                 {"name": "app_blue", "weight": blue},
                 {"name": "app_green", "weight": green}]},

@@ -337,11 +337,25 @@ def render_rds(green_pct: int) -> dict:
                 {"name": f"{prefix}_green", "weight": green_pct},
             ]}}
 
+    # Header stripping is a Route field in Envoy (HCM has no
+    # request_headers_to_remove; real validate rejects it there).
+    # Public also strips spoofed admin-identity headers; admin
+    # strips forwarding headers (XFCC is set by Envoy itself).
+    strip = {
+        "app": ["x-forwarded-for", "x-real-ip", "cf-connecting-ip",
+                "x-vercel-forwarded-for", "x-admin-client-subject",
+                "x-admin-client-serial"],
+        "rout_admin": ["x-forwarded-for", "x-real-ip",
+                       "cf-connecting-ip", "x-vercel-forwarded-for"],
+    }
+
     def route_config(name: str, domains: list[str], prefix: str,
                      blocked: list[str]) -> dict:
         routes = [{"match": {"prefix": p},
+                   "request_headers_to_remove": strip[prefix],
                    "direct_response": {"status": 404}} for p in blocked]
         routes.append({"match": {"prefix": "/"},
+                       "request_headers_to_remove": strip[prefix],
                        "route": {**weighted(prefix),
                                  "timeout": "30s",
                                  "retry_policy": {

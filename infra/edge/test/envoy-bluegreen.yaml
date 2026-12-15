@@ -23,7 +23,8 @@ static_resources:
                 stat_prefix: public
                 use_remote_address: false
                 skip_xff_append: true
-                request_headers_to_remove: [x-forwarded-for, x-real-ip]
+                # Header stripping lives on the RDS route (write_rds in
+                # run-bluegreen.sh): HCM has no such field.
                 http_filters:
                   - name: envoy.filters.http.router
                     typed_config:

@@ -50,7 +50,8 @@ static_resources:
                 stat_prefix: public
                 use_remote_address: false
                 skip_xff_append: true
-                request_headers_to_remove: [x-forwarded-for, x-real-ip, cf-connecting-ip, x-vercel-forwarded-for, x-admin-client-subject, x-admin-client-serial]
+                # Header stripping lives on RDS routes (release_engine render_rds):
+                # HCM has no request_headers_to_remove field.
                 access_log:
                   - name: envoy.access_loggers.file
                     typed_config:
@@ -103,7 +104,8 @@ static_resources:
                 stat_prefix: admin
                 use_remote_address: false
                 skip_xff_append: true
-                request_headers_to_remove: [x-forwarded-for, x-real-ip, cf-connecting-ip, x-vercel-forwarded-for]
+                # Header stripping lives on RDS routes (release_engine render_rds):
+                # HCM has no request_headers_to_remove field.
                 forward_client_cert_details: SANITIZE_SET
                 set_current_client_cert_details: { subject: true }
                 access_log:
