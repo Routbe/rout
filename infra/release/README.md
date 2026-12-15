@@ -73,12 +73,16 @@ and one canary decision that refuse every drift between them.
 
 ## Privacy Pass / memory-hard PoW (zero-IP)
 
-Sketch only, hard-off: `src/lib/pow-wasm/privacy-pass-sketch.ts`
-(v3 envelope, RFC 9577 header shape, RFC 9578 token types) next to
-the live v2 memory-hard PoW. The v3 challenge binds origin, action,
-tier and expiry only; any address-derived field is refused.
-`docs/security/privacy-pass-adr.md` holds the decision and the
-revisit conditions (independent attester/issuer or HSM custody).
+Hard-off, but no longer sketch-only: `crates/rout-privacy-pass`
+proves real RFC 9578 issuance/redemption/replay for both token
+types (VOPRF P-384 `0x0001`, blind RSA `0x0002`) with throwaway
+keys in CI, next to the v3 envelope in
+`src/lib/pow-wasm/privacy-pass-sketch.ts` and the live v2
+memory-hard PoW. The production gate refuses issuer construction,
+issuance and redemption; upstream `privacypass` is not
+independently audited and no independent attester/issuer or HSM
+custody exists yet (`docs/security/privacy-pass-adr.md`,
+`crates/rout-privacy-pass/README.md`).
 
 ## What CI proves here
 
@@ -88,9 +92,19 @@ and drift refusal, Cosign sign/verify/tamper-negative over the
 manifest digest with the hash-pinned binary, canary promotion walk,
 per-gate rollback, subsecond atomic flip, Envoy config invariants
 (6 TLS contexts, clusters, RDS, unix admin, zero-IP log) and the
-kernel-sandbox separation policy. The required checks (Type check,
-Tests, Build, ...) run as usual; the Privacy Pass sketch tests ride
-the normal test suite.
+kernel-sandbox separation policy. Rework proofs in the same
+workflow: the digest-pinned Envoy container validates the
+production config (`--mode validate`, broken-config negative) and
+serves live blue/green traffic through RDS flips, a killed green
+fault and rollback (`infra/edge/test/run-bluegreen.sh`); the
+seccomp deny set is installed as a real BPF filter and forbidden
+syscalls are attempted (EPERM + SIGSYS,
+`infra/host/kernel-sandbox/test/seccomp-proof.c`); dm-verity
+format/verify/tamper runs on a throwaway image and loopback
+device (`infra/host/dm-verity/test/verity-proof.sh`); and
+`crates/rout-privacy-pass` runs its issuance/redemption/replay
+tests. The required checks (Type check, Tests, Build, ...) run as
+usual.
 
 ## What still waits (honest)
 
@@ -104,7 +118,8 @@ the normal test suite.
 - **Registry mirror:** mirrored linux/amd64 digests + Cosign/SBOM
   attestations (`supply-chain-check.py --require-mirror`) before
   any node pulls an image.
-- **Envoy binary pin:** no Envoy image/binary is pinned in
-  `infra/supply-chain/pins.json` yet, so CI validates the config
-  structurally, not with `envoy --mode validate`. Pinning it is a
-  reviewed supply-chain change with mirror + SBOM, not a drive-by.
+- **Envoy mirror/SBOM:** the Envoy v1.40.0 linux/amd64 digest is
+  now pinned in `infra/supply-chain/pins.json` and CI validates +
+  drives traffic with it, but the mirrored-registry copy and
+  Cosign/SBOM attestations still gate any node pull, as for every
+  image.

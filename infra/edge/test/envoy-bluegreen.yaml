@@ -1,0 +1,97 @@
+# CI traffic-proof variant of infra/edge/envoy.yaml: same blue/green
+# weighted-cluster + filesystem-RDS mechanics, plain HTTP on loopback
+# so CI can drive real traffic through the real Envoy binary.
+# Production config itself is validated separately (--mode validate
+# with throwaway certs) by run-bluegreen.sh; nothing here deploys.
+admin:
+  address:
+    pipe: { path: /tmp/rout-envoy-test/admin.sock, mode: 384 }
+
+dynamic_resources:
+  rds_config:
+    path: /tmp/rout-envoy-test/rds.json
+
+static_resources:
+  listeners:
+    - name: public_http
+      address:
+        socket_address: { address: 127.0.0.1, port_value: 10000 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: public
+                use_remote_address: false
+                skip_xff_append: true
+                request_headers_to_remove: [x-forwarded-for, x-real-ip]
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                rds:
+                  route_config_name: public_routes
+                  config_source: { path: /tmp/rout-envoy-test/rds.json }
+  clusters:
+    - name: app_blue
+      type: STATIC
+      lb_policy: ROUND_ROBIN
+      connect_timeout: 1s
+      circuit_breakers:
+        thresholds:
+          - priority: DEFAULT
+            max_connections: 256
+            max_pending_requests: 256
+            max_requests: 1024
+            max_retries: 3
+      outlier_detection:
+        consecutive_5xx_errors: { value: 3 }
+        interval: 5s
+        base_ejection_time: 10s
+        max_ejection_percent: 100
+      health_checks:
+        - timeout: 1s
+          interval: 1s
+          unhealthy_threshold: { value: 1 }
+          healthy_threshold: { value: 1 }
+          http_health_check:
+            path: /health
+            expected_statuses: [{ start: 200, end: 201 }]
+      load_assignment:
+        cluster_name: app_blue
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: 127.0.0.1, port_value: 18081 }
+    - name: app_green
+      type: STATIC
+      lb_policy: ROUND_ROBIN
+      connect_timeout: 1s
+      circuit_breakers:
+        thresholds:
+          - priority: DEFAULT
+            max_connections: 256
+            max_pending_requests: 256
+            max_requests: 1024
+            max_retries: 3
+      outlier_detection:
+        consecutive_5xx_errors: { value: 3 }
+        interval: 5s
+        base_ejection_time: 10s
+        max_ejection_percent: 100
+      health_checks:
+        - timeout: 1s
+          interval: 1s
+          unhealthy_threshold: { value: 1 }
+          healthy_threshold: { value: 1 }
+          http_health_check:
+            path: /health
+            expected_statuses: [{ start: 200, end: 201 }]
+      load_assignment:
+        cluster_name: app_green
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: 127.0.0.1, port_value: 18082 }

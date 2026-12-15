@@ -60,6 +60,22 @@ Do not adopt Privacy Pass now. Reasons, in order:
   keep proof-of-work as the fallback for clients without tokens, and
   never let token redemption bypass the single-use burn.
 
+## Issuance/redemption proven in CI (still hard-off)
+
+`crates/rout-privacy-pass` now proves the real mechanics with
+throwaway keys: RFC 9578 VOPRF P-384 (`0x0001`) and blind RSA
+(`0x0002`) issuance, challenge-bound redemption, forged-token
+refusal without nonce burn, and atomic single-use replay burn
+(exactly one of 32 concurrent reserves wins). Protocol crypto is
+the `privacypass` crate, which upstream states has **not been
+independently audited**; no audited Rust Privacy Pass crate was
+found, and `rsa`/`pkcs1` need release-candidate pins to build.
+That keeps this a CI-proven seam, not a production issuer: the
+decision above stands until an independent attester/issuer (or
+OpenBao/HSM custody) **and** an audited implementation exist.
+`Gate::production()` refuses issuer construction, issuance and
+redemption; only CI constructs `Gate::ci_proof_only()`.
+
 ## Sketch landed (still hard-off)
 
 `src/lib/pow-wasm/privacy-pass-sketch.ts` makes the seam concrete:

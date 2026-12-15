@@ -18,6 +18,9 @@ on:
       - "deploy/systemd/rout-app.service"
       - "deploy/systemd/rout-admin.service"
       - "deploy/systemd/envoy.service"
+      - "crates/rout-privacy-pass/**"
+      - "infra/host/dm-verity/**"
+      - "infra/supply-chain/pins.json"
       - "src/lib/pow-wasm/privacy-pass-sketch.ts"
       - "src/lib/pow-wasm/privacy-pass-sketch.test.ts"
       - ".github/workflows/release-engine.yml"
@@ -196,3 +199,69 @@ jobs:
             echo "vault KEK named in admin unit" >&2; exit 1
           fi
           echo "systemd units OK"
+
+  privacy-pass:
+    name: Privacy Pass issuance/redemption/replay (hard-off gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-privacy-pass
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format + clippy (warnings are failures)
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+      - name: VOPRF + blind RSA issuance, redemption, replay, forgery
+        run: cargo test --locked
+
+  envoy-proof:
+    name: Envoy validate + live blue/green fault/rollback traffic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Envoy container validates prod config, drives traffic
+        run: bash infra/edge/test/run-bluegreen.sh
+
+  kernel-proof:
+    name: Seccomp EPERM/SIGSYS runtime + dm-verity tamper loopback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install veritysetup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cryptsetup-bin
+      - name: Seccomp deny set matches systemd profiles, then really denies
+        run: |
+          set -euo pipefail
+          for conf in infra/host/kernel-sandbox/systemd/envoy.50-kernel-sandbox.conf \
+                      infra/host/kernel-sandbox/systemd/rout-app.50-kernel-sandbox.conf \
+                      infra/host/kernel-sandbox/systemd/rout-admin.50-kernel-sandbox.conf; do
+            grep -q "SystemCallErrorNumber=EPERM" "$conf"
+            grep -q "~@mount" "$conf"
+            grep -q "~@module" "$conf"
+            grep -q "~@debug" "$conf"
+            grep -q "~@privileged" "$conf"
+          done
+          gcc -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/seccomp-proof" \
+            infra/host/kernel-sandbox/test/seccomp-proof.c
+          "$RUNNER_TEMP/seccomp-proof" eperm
+          "$RUNNER_TEMP/seccomp-proof" sigsys
+      - name: dm-verity format, verify, tamper refusal, loopback
+        env:
+          REQUIRE_LOOPBACK: "1"
+        run: bash infra/host/dm-verity/test/verity-proof.sh
