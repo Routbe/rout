@@ -205,12 +205,13 @@ jobs:
           import json, subprocess, sys
           lock = json.load(open("infra/supply-chain/images.lock.json"))
           assert lock["targetPlatform"] == "linux/amd64"
-          pins = {i["name"]: i for i in json.load(open("infra/supply-chain/pins.json"))["images"]}
+          pins = json.load(open("infra/supply-chain/pins.json"))["images"]
           for img in lock["images"]:
               ref = img["reference"]
               # Both locks must agree on index and amd64 platform digest.
-              pin = pins.get(img["name"]) or pins.get(img["name"] + "-alpine")
-              assert pin is not None, f"no pins.json entry for {img['name']}"
+              # Match on the exact tagged reference (postgres vs postgres-alpine).
+              pin = next((i for i in pins if i["reference"].startswith(ref + "@")), None)
+              assert pin is not None, f"no pins.json entry for {ref}"
               assert pin["index_digest"] == img["indexDigest"], f"lock/pins index drift {ref}"
               assert pin["digest"] == img["platformDigest"], f"lock/pins platform drift {ref}"
               out = subprocess.run(
