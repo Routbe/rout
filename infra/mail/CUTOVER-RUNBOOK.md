@@ -82,3 +82,22 @@ state lives in `domains.json` + `dns-desired.json`; the gate is
   OpenBao, delivered as tmpfs files.
 - No bulk alias overwrite: conflicts are manual, tombstoned aliases
   are never reissued.
+
+## Verplicht staging-runbook (gate vóór activatie, 2026-12-15)
+
+De CI-containerproof draaide Stalwart met een **self-signed ephemeral
+certificaat** en zonder extern port-25/PTR-bewijs. Dat zijn expliciete
+gaps, geen activatiebewijs. Vóór enige MX-/transportwijziging moet op
+staging, met bewijs in het activatiedossier, worden aangetoond:
+
+1. Echt CA-certificaat (ACME) op mx1/mx2, DANE TLSA 3 1 1 matcht de
+   echte SPKI, MTA-STS `enforce` door de staging-container geserveerd.
+2. Inbound én outbound port 25 + forward-confirmed PTR (Infomaniak
+   dc4-a antwoord of WireGuard-relay), externe SMTP-handshake
+   STARTTLS TLSv1.3, 465/587, dual DKIM (Ed25519 + RSA) cryptografisch
+   geverifieerd door een externe validator, DMARC-alignment.
+3. Geen placeholders (`REPLACE_*`) in dns-desired; recovery-admin
+   alleen via tmpfs/secret, niet als blijvende env.
+
+Zolang een punt openstaat blijft mail op het huidige pad; geen
+DNS-, MX- of providerwijziging zonder apart akkoord per punt.
