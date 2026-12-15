@@ -56,8 +56,11 @@ automatisch.
 
 ## Stap 2 — provisioning-backfill (eigen akkoord)
 
-- Per bestaande gebruiker: per-user key provisioneren + wrapped DEK
-  registreren via de 0333-definers. Idempotent en hervatbaar:
+- Per bestaande gebruiker: per-user key provisioneren door de
+  provision/shred-worker (de app-rol is read-only op keys; een
+  update-grant zou via glob-prefix ook `/config` en `/rotate`
+  raken) inclusief `deletion_allowed` via het config-endpoint,
+  daarna wrapped DEK registreren via de 0333-definers. Idempotent en hervatbaar:
   opnieuw draaien slaat bestaande registraties over en rapporteert
   tellingen (geprovisioned / overgeslagen / gefaald); één falende
   gebruiker stopt de batch zichtbaar, geen stille skip.

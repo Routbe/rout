@@ -184,6 +184,10 @@ PKI/Database-engines, AppRole, repo-policies verbatim geladen):
   per-user Transit-key, wrapped DEK, `zk1.`-sealed veld,
   Argon2id(HMAC-Transit) blind index — de wrapped DEK repliceert
   dus mee met de rest van het schema;
+- subscriber-voorbereiding: migratie-seedrijen (229 in 6 tabellen,
+  o.a. promo_codes/handle_registry) worden op de subscriber
+  verwijderd en leegte exact geassert — initial copy insert en
+  sterft anders op unique constraints; publisher onaangeroerd;
 - logische replicatie van **alle 285 tabellen** (expliciete
   publicatielijst) als dynamische replicatie-lease, onder 4
   gelijktijdige schrijvers op echte tabellen
