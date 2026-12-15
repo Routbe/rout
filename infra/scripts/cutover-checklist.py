@@ -65,6 +65,16 @@ GATES = [
      "Sequence-sync bewezen op staging: elke sequence > max(id) na sync"),
     ("rowcount-audit-baseline", "data", 1,
      "Rij-aantallen per tabel + audit-hash-chain-head baseline vastgelegd"),
+    ("merkle-zero-drift", "data", 1,
+     "Merkle-rijchecksum Neon vs Swiss exact 0 drift, identieke "
+     "globale root (infra/neon-exit, NEON-EXIT-ENGINE.md)"),
+    ("drain-under-5s", "data", 24 * 7,
+     "Drain na write-freeze geoefend en gemeten < 5s tot exacte "
+     "LSN-gelijkheid; overschrijding = abort R1, nooit verlengen"),
+    ("mtls-scram-plus-15min", "data", 24,
+     "Doel-auth bewezen: mTLS verify-full met 15-minuten OpenBao-PKI-"
+     "cert + SCRAM-SHA-256-PLUS (channel_binding=require), wachtwoord "
+     "elke 15 min geroteerd door OpenBao, geen statisch DB-wachtwoord"),
     ("openbao-rewrap-zero", "data", 24,
      "OpenBao rewrap-sweep: legacy-tellingen 0 in alle tabellen, "
      "tweede sweep 0 wijzigingen (scripts/kek-rewrap.ts dry-run)"),
@@ -129,6 +139,13 @@ REPO_REFS = [
     "scripts/verify-selfhost.ts",
     "tools/rout-verify/README.md",
     "deploy/openbao/policies/rout-kek-rewrap.hcl",
+    "docs/security/NEON-EXIT-ENGINE.md",
+    "docs/security/NEON-DECOMMISSION.md",
+    "docs/security/ZK-ACTIVATION-REWRAP.md",
+    "infra/neon-exit/neon_exit.py",
+    "infra/neon-exit/merkle_checksum.py",
+    "infra/neon-exit/pg_hba.conf.template",
+    "deploy/openbao/policies/rout-db-lease.hcl",
 ]
 
 PHASE_ORDER = ["dependencies", "staging", "data", "dns", "ops"]

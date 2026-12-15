@@ -1,0 +1,107 @@
+# Exit C: Neon exit engine proof. Two throwaway PostgreSQL 18
+# containers (publisher = Neon stand-in with wal_level=logical,
+# subscriber = Swiss stand-in), mTLS verify-full + SCRAM-SHA-256
+# (channel_binding=require = SCRAM-SHA-256-PLUS) with 15-minute
+# client certificates, logical replication under concurrent write
+# load, <5s drain after freeze, Merkle row-checksum verification
+# at exactly 0 drift, tamper negative, and an abort/R1 rollback
+# drill. No production database, secret or network target: the CA,
+# certificates and passwords are throwaway CI material, and the
+# engine's plan-only entry point is asserted to refuse execution.
+name: Neon exit engine
+
+on:
+  pull_request:
+    paths:
+      - "infra/neon-exit/**"
+      - "infra/tests/test_neon_exit.py"
+      - "infra/scripts/cutover-checklist.py"
+      - "deploy/openbao/policies/rout-db-lease.hcl"
+      - "docs/EXIT-CUTOVER-RUNBOOK.md"
+      - "docs/security/NEON-EXIT-ENGINE.md"
+      - "docs/security/NEON-DECOMMISSION.md"
+      - "docs/security/ZK-ACTIVATION-REWRAP.md"
+      - ".github/workflows/neon-exit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-exit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  neon-exit:
+    name: Two PG18 logical replication + Merkle 0-drift + drain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Unit tests + plan-only refusal
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s infra/tests -p 'test_neon_exit.py' -v
+          echo '[{"schema":"public","table":"exit_users","pk_columns":["id"]}]' \
+            > "$RUNNER_TEMP/tables.json"
+          python3 infra/neon-exit/neon_exit.py plan \
+            --tables "$RUNNER_TEMP/tables.json" > "$RUNNER_TEMP/plan.json"
+          grep -q "plan-only" "$RUNNER_TEMP/plan.json"
+          if python3 infra/neon-exit/neon_exit.py plan \
+              --tables "$RUNNER_TEMP/tables.json" --execute; then
+            echo "plan entry point executed: must refuse" >&2; exit 1
+          fi
+          bash -n infra/neon-exit/ci-certs.sh
+
+      - name: Throwaway internal CA + 15-minute client certificates
+        run: bash infra/neon-exit/ci-certs.sh "$RUNNER_TEMP/exit-tls"
+
+      - name: Start two PostgreSQL 18 containers (TLS 1.3, mTLS required)
+        run: |
+          set -euo pipefail
+          docker network create rout-exit-net
+          for side in src dst; do
+            docker run -d --name "rout-exit-$side" \
+              --network rout-exit-net \
+              --network-alias "rout-exit-$side" \
+              -e POSTGRES_PASSWORD=ci-owner-password \
+              -e POSTGRES_DB=rout \
+              -v "$RUNNER_TEMP/exit-tls:/run/tls:ro" \
+              --platform linux/amd64 \
+              postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462 \
+              postgres -c wal_level=logical \
+                -c max_replication_slots=4 -c max_wal_senders=4 \
+                -c max_logical_replication_workers=4 \
+                -c wal_receiver_status_interval=1s -c wal_sender_timeout=10s \
+                -c password_encryption=scram-sha-256 \
+                -c ssl=on \
+                -c ssl_cert_file=/run/tls/server-$side.crt \
+                -c ssl_key_file=/run/tls/server-$side.key \
+                -c ssl_ca_file=/run/tls/ca.crt \
+                -c ssl_min_protocol_version=TLSv1.3 \
+                -c hba_file=/run/tls/pg_hba.conf
+          done
+          for side in src dst; do
+            for i in $(seq 1 60); do
+              docker exec "rout-exit-$side" pg_isready -U postgres -d rout && break
+              sleep 2
+            done
+            docker exec "rout-exit-$side" pg_isready -U postgres -d rout
+          done
+
+      - name: Write-load replication + drain + Merkle + abort drill
+        env:
+          EXIT_VERDICT: ${{ runner.temp }}/neon-exit-verdict.json
+        run: python3 infra/neon-exit/ci_harness.py
+
+      - name: Upload verdict evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: neon-exit-verdict
+          path: ${{ runner.temp }}/neon-exit-verdict.json
+          retention-days: 90
+          if-no-files-found: ignore
