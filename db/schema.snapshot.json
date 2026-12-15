@@ -1037,6 +1037,11 @@
       ],
       "constraints": [
         {
+          "name": "session_ipaddress_always_null",
+          "kind": "c",
+          "def": "CHECK ((\"ipAddress\" IS NULL))"
+        },
+        {
           "name": "session_pkey",
           "kind": "p",
           "def": "PRIMARY KEY (id)"
@@ -10858,7 +10863,7 @@
         {
           "name": "ip_hash",
           "type": "text",
-          "notNull": true,
+          "notNull": false,
           "default": null,
           "identity": null,
           "generated": null
@@ -10887,9 +10892,9 @@
           "def": "CHECK (((char_length(client_id) >= 1) AND (char_length(client_id) <= 200)))"
         },
         {
-          "name": "identity_disclosure_logs_ip_hash_check",
+          "name": "identity_disclosure_logs_ip_hash_always_null",
           "kind": "c",
-          "def": "CHECK (((char_length(ip_hash) >= 1) AND (char_length(ip_hash) <= 128)))"
+          "def": "CHECK ((ip_hash IS NULL)) NOT VALID"
         },
         {
           "name": "identity_disclosure_logs_pkey",
@@ -11087,6 +11092,11 @@
           "name": "identity_link_events_event_hash_check",
           "kind": "c",
           "def": "CHECK ((octet_length(event_hash) = 32))"
+        },
+        {
+          "name": "identity_link_events_ip_hash_always_null",
+          "kind": "c",
+          "def": "CHECK ((ip_hash IS NULL)) NOT VALID"
         },
         {
           "name": "identity_link_events_link_id_fkey",
@@ -21199,51 +21209,6 @@
     },
     {
       "schema": "public",
-      "name": "rate_limits",
-      "columns": [
-        {
-          "name": "bucket",
-          "type": "text",
-          "notNull": true,
-          "default": null,
-          "identity": null,
-          "generated": null
-        },
-        {
-          "name": "window_start",
-          "type": "timestamp with time zone",
-          "notNull": true,
-          "default": null,
-          "identity": null,
-          "generated": null
-        },
-        {
-          "name": "hits",
-          "type": "integer",
-          "notNull": true,
-          "default": "0",
-          "identity": null,
-          "generated": null
-        }
-      ],
-      "constraints": [
-        {
-          "name": "rate_limits_pkey",
-          "kind": "p",
-          "def": "PRIMARY KEY (bucket, window_start)"
-        }
-      ],
-      "indexes": [
-        "CREATE INDEX rate_limits_window_idx ON public.rate_limits USING btree (window_start)"
-      ],
-      "triggers": [],
-      "rls": true,
-      "forceRls": false,
-      "policies": [],
-      "grants": {}
-    },
-    {
-      "schema": "public",
       "name": "recovery_ceremonies",
       "columns": [
         {
@@ -22344,6 +22309,11 @@
           "name": "security_audit_logs_event_type_check",
           "kind": "c",
           "def": "CHECK (((char_length(event_type) >= 1) AND (char_length(event_type) <= 80)))"
+        },
+        {
+          "name": "security_audit_logs_ip_hash_always_null",
+          "kind": "c",
+          "def": "CHECK ((ip_hash IS NULL)) NOT VALID"
         },
         {
           "name": "security_audit_logs_pkey",
@@ -25524,59 +25494,6 @@
     },
     {
       "schema": "public",
-      "name": "upload_rate_limits",
-      "columns": [
-        {
-          "name": "client_ip",
-          "type": "text",
-          "notNull": true,
-          "default": null,
-          "identity": null,
-          "generated": null
-        },
-        {
-          "name": "upload_count",
-          "type": "integer",
-          "notNull": true,
-          "default": "0",
-          "identity": null,
-          "generated": null
-        },
-        {
-          "name": "window_start",
-          "type": "timestamp with time zone",
-          "notNull": true,
-          "default": "now()",
-          "identity": null,
-          "generated": null
-        },
-        {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "notNull": true,
-          "default": "now()",
-          "identity": null,
-          "generated": null
-        }
-      ],
-      "constraints": [
-        {
-          "name": "upload_rate_limits_pkey",
-          "kind": "p",
-          "def": "PRIMARY KEY (client_ip)"
-        }
-      ],
-      "indexes": [],
-      "triggers": [
-        "CREATE TRIGGER upload_rate_limits_touch_updated_at BEFORE UPDATE ON public.upload_rate_limits FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
-      ],
-      "rls": true,
-      "forceRls": false,
-      "policies": [],
-      "grants": {}
-    },
-    {
-      "schema": "public",
       "name": "used_nonces",
       "columns": [
         {
@@ -27976,6 +27893,11 @@
         }
       ],
       "constraints": [
+        {
+          "name": "user_sessions_ip_hash_always_null",
+          "kind": "c",
+          "def": "CHECK ((ip_hash IS NULL))"
+        },
         {
           "name": "user_sessions_pkey",
           "kind": "p",
@@ -38035,7 +37957,7 @@
       "schema": "public",
       "name": "rout_audit_write",
       "args": "p_event_type text, p_user text, p_actor text, p_ip_hash text, p_ua_hash text, p_payload jsonb",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_audit_write(p_event_type text, p_user text, p_actor text, p_ip_hash text, p_ua_hash text, p_payload jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_caller uuid := public.rout_current_user_id();\nbegin\n  if v_caller is not null and not public.rout_caller_is_admin()\n     and ((p_actor is not null and p_actor <> v_caller::text)\n       or (p_user is not null and p_user <> v_caller::text)) then\n    raise exception 'rout_audit_write: caller may only audit itself' using errcode = '42501';\n  end if;\n  if p_event_type is null or p_event_type !~ '^[A-Za-z0-9_.:-]{1,80}$'\n     or coalesce(pg_catalog.length(p_user), 0) > 80 or coalesce(pg_catalog.length(p_actor), 0) > 80\n     or (p_ip_hash is not null and p_ip_hash !~ '^[0-9a-f]{1,64}$')\n     or (p_ua_hash is not null and p_ua_hash !~ '^[0-9a-f]{1,64}$')\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 16384 then\n    raise exception 'invalid audit entry' using errcode = '22023';\n  end if;\n  insert into public.security_audit_logs (event_type, user_id, actor_id, ip_hash, user_agent_hash, payload_json, prev_hash, current_hash)\n  values (p_event_type, p_user, p_actor, p_ip_hash, p_ua_hash, coalesce(p_payload, '{}'::jsonb), '', '');\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_audit_write(p_event_type text, p_user text, p_actor text, p_ip_hash text, p_ua_hash text, p_payload jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_caller uuid := public.rout_current_user_id();\nbegin\n  if p_ip_hash is not null then\n    raise exception 'rout_audit_write: ip_hash is never stored (zero-IP)' using errcode = '22023';\n  end if;\n  if v_caller is not null and not public.rout_caller_is_admin()\n     and ((p_actor is not null and p_actor <> v_caller::text)\n       or (p_user is not null and p_user <> v_caller::text)) then\n    raise exception 'rout_audit_write: caller may only audit itself' using errcode = '42501';\n  end if;\n  if p_event_type is null or p_event_type !~ '^[A-Za-z0-9_.:-]{1,80}$'\n     or coalesce(pg_catalog.length(p_user), 0) > 80 or coalesce(pg_catalog.length(p_actor), 0) > 80\n     or (p_ua_hash is not null and p_ua_hash !~ '^[0-9a-f]{1,64}$')\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 16384 then\n    raise exception 'invalid audit entry' using errcode = '22023';\n  end if;\n  insert into public.security_audit_logs (event_type, user_id, actor_id, ip_hash, user_agent_hash, payload_json, prev_hash, current_hash)\n  values (p_event_type, p_user, p_actor, null, p_ua_hash, coalesce(p_payload, '{}'::jsonb), '', '');\nend $function$"
     },
     {
       "schema": "public",
@@ -39643,7 +39565,7 @@
       "schema": "public",
       "name": "rout_qa_maintenance",
       "args": "",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_qa_maintenance()\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_abuse int; v_quar int; v_charges int; v_healed int; v_users int; v_rl int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_qa_maintenance: system or admin only' using errcode = '42501';\n  end if;\n  update public.profile_questions set abuse_key = null, abuse_key_until = null\n   where abuse_key is not null and abuse_key_until < now();\n  get diagnostics v_abuse = row_count;\n  delete from public.profile_questions\n   where is_quarantined and quarantine_reason in ('local_mute', 'global_ban') and created_at < now() - interval '30 days';\n  get diagnostics v_quar = row_count;\n  delete from public.qa_trust_charges where charged_at < now() - interval '90 days';\n  get diagnostics v_charges = row_count;\n  update public.qa_guest_trust set trust_score = least(100, trust_score + 10), updated_at = now()\n   where trust_score < 100 and updated_at < now() - interval '7 days';\n  get diagnostics v_healed = row_count;\n  delete from public.qa_guest_trust where trust_score >= 100 and (ban_until is null or ban_until < now());\n  update public.users set trust_score = least(100, trust_score + 10), trust_healed_at = now()\n   where trust_score < 100 and coalesce(trust_healed_at, '-infinity'::timestamptz) < now() - interval '7 days';\n  get diagnostics v_users = row_count;\n  delete from public.rate_limits where window_start < now() - interval '1 day';\n  get diagnostics v_rl = row_count;\n  return jsonb_build_object('abuseKeysExpired', v_abuse, 'quarantineDeleted', v_quar, 'chargesExpired', v_charges,\n                            'guestsHealed', v_healed, 'usersHealed', v_users, 'rateLimitsDeleted', v_rl);\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.rout_qa_maintenance()\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_abuse int; v_quar int; v_charges int; v_healed int; v_users int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_qa_maintenance: system or admin only' using errcode = '42501';\n  end if;\n  update public.profile_questions set abuse_key = null, abuse_key_until = null\n   where abuse_key is not null and abuse_key_until < pg_catalog.now();\n  get diagnostics v_abuse = row_count;\n  delete from public.profile_questions\n   where is_quarantined and quarantine_reason in ('local_mute', 'global_ban')\n     and created_at < pg_catalog.now() - interval '30 days';\n  get diagnostics v_quar = row_count;\n  delete from public.qa_trust_charges where charged_at < pg_catalog.now() - interval '90 days';\n  get diagnostics v_charges = row_count;\n  update public.qa_guest_trust set trust_score = least(100, trust_score + 10), updated_at = pg_catalog.now()\n   where trust_score < 100 and updated_at < pg_catalog.now() - interval '7 days';\n  get diagnostics v_healed = row_count;\n  delete from public.qa_guest_trust where trust_score >= 100 and (ban_until is null or ban_until < pg_catalog.now());\n  update public.users set trust_score = least(100, trust_score + 10), trust_healed_at = pg_catalog.now()\n   where trust_score < 100 and coalesce(trust_healed_at, '-infinity'::timestamptz) < pg_catalog.now() - interval '7 days';\n  get diagnostics v_users = row_count;\n  return pg_catalog.jsonb_build_object('abuseKeysExpired', v_abuse, 'quarantineDeleted', v_quar,\n    'chargesExpired', v_charges, 'guestsHealed', v_healed, 'usersHealed', v_users,\n    'rateLimitsDeleted', 0);\nend $function$"
     },
     {
       "schema": "public",
@@ -39686,18 +39608,6 @@
       "name": "rout_qa_unmute",
       "args": "p_action_id uuid",
       "def": "CREATE OR REPLACE FUNCTION public.rout_qa_unmute(p_action_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_me uuid := public.rout_current_user_id();\n  v_source uuid;\nbegin\n  if v_me is null then return false; end if;\n  delete from public.qa_mute_actions where id = p_action_id and recipient_id = v_me\n  returning source_question_id into v_source;\n  if not found then return false; end if;\n  if v_source is not null then\n    update public.profile_questions\n       set is_quarantined = false, quarantine_reason = null\n     where id = v_source and owner_id = v_me and quarantine_reason = 'muted_by_owner';\n  end if;\n  return true;\nend $function$"
-    },
-    {
-      "schema": "public",
-      "name": "rout_rate_limit_check_and_increment",
-      "args": "p_bucket text, p_window_sec integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_rate_limit_check_and_increment(p_bucket text, p_window_sec integer)\n RETURNS TABLE(hits integer, prev integer, now_ms bigint)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_now timestamptz := pg_catalog.now();\n  v_start timestamptz;\n  v_hits int;\n  v_prev int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_rate_limit_check_and_increment: system or admin only' using errcode = '42501';\n  end if;\n  if p_bucket is null or p_bucket !~ '^[a-z][a-z0-9_-]{0,63}:[0-9a-f]{64}$'\n     or p_window_sec is null or p_window_sec not between 1 and 86400 then\n    raise exception 'invalid rate limit' using errcode = '22023';\n  end if;\n  v_start := pg_catalog.to_timestamp(pg_catalog.floor(extract(epoch from v_now) / p_window_sec) * p_window_sec);\n  insert into public.rate_limits as r (bucket, window_start, hits) values (p_bucket, v_start, 1)\n  on conflict (bucket, window_start) do update set hits = r.hits + 1\n  returning r.hits into v_hits;\n  select r.hits into v_prev from public.rate_limits r\n   where r.bucket = p_bucket and r.window_start = v_start - pg_catalog.make_interval(secs => p_window_sec);\n  delete from public.rate_limits r\n   where r.bucket = p_bucket and r.window_start < v_start - pg_catalog.make_interval(secs => p_window_sec);\n  if pg_catalog.random() < 0.02 then\n    delete from public.rate_limits r\n     where r.ctid = any (array(select x.ctid from public.rate_limits x\n                                where x.window_start < v_now - interval '1 day' limit 500));\n  end if;\n  hits := v_hits;\n  prev := coalesce(v_prev, 0);\n  now_ms := (extract(epoch from v_now) * 1000)::bigint;\n  return next;\nend $function$"
-    },
-    {
-      "schema": "public",
-      "name": "rout_rate_limit_peek",
-      "args": "p_bucket text, p_since_sec integer",
-      "def": "CREATE OR REPLACE FUNCTION public.rout_rate_limit_peek(p_bucket text, p_since_sec integer)\n RETURNS integer\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v int;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_rate_limit_peek: system or admin only' using errcode = '42501';\n  end if;\n  if p_bucket is null or p_bucket !~ '^[a-z][a-z0-9_-]{0,63}:[0-9a-f]{64}$'\n     or p_since_sec is null or p_since_sec not between 1 and 172800 then\n    raise exception 'invalid rate limit' using errcode = '22023';\n  end if;\n  select coalesce(sum(r.hits), 0)::int into v from public.rate_limits r\n   where r.bucket = p_bucket and r.window_start > pg_catalog.now() - pg_catalog.make_interval(secs => p_since_sec);\n  return v;\nend $function$"
     },
     {
       "schema": "public",

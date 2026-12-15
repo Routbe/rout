@@ -9,15 +9,16 @@ export interface SecurityEvent {
   eventType: string;
   userId?: string | null;
   actorId?: string | null;
-  ip?: string | null;
   userAgent?: string | null;
   payload?: Record<string, unknown>;
 }
 
 /**
- * Visitor IP/user-agent hashes use a server-only key: the dedicated audit secret,
- * else a domain-separated derivation of the auth secret. Without either, the
- * values are not stored at all (a public fallback key would make them reversible).
+ * Zero-IP: no client address or address hash is ever written to the audit
+ * log (db/0334 makes the definer refuse a non-null ip_hash). The
+ * user-agent hash uses a server-only key: the dedicated audit secret,
+ * else a domain-separated derivation of the auth secret. Without either,
+ * it is not stored at all (a public fallback key would make it reversible).
  */
 async function auditSalt(): Promise<string | null> {
   const dedicated = process.env["ROUT_AUDIT_SIGNING_SECRET"];
@@ -40,7 +41,7 @@ export async function recordSecurityEvent(e: SecurityEvent): Promise<void> {
     // The database computes the hash chain; the table itself is closed to the app (db/0234).
     await sql`
       select public.rout_audit_write(${e.eventType}, ${e.userId ?? null}, ${e.actorId ?? e.userId ?? null},
-        ${await salted(e.ip)}, ${await salted(e.userAgent)}, ${JSON.stringify(e.payload ?? {})}::jsonb)`;
+        ${null}, ${await salted(e.userAgent)}, ${JSON.stringify(e.payload ?? {})}::jsonb)`;
   } catch (err) {
     console.warn("[audit] write failed", { eventType: e.eventType, error: (err as Error).message });
   }

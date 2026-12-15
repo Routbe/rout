@@ -1,4 +1,3 @@
-import { trustedClientIp } from "@/lib/client-ip";
 import { sql } from "@/lib/neon";
 import { createRevokeToken, verifyRevokeToken } from "./link-token";
 
@@ -73,10 +72,14 @@ function eventSql(linkId: string, authId: string, event: EventName, actor: Actor
 }
 
 async function clientHashes(request?: Request | null) {
+  // Zero-IP: the event ledger stores no address and no address hash
+  // (the old value was an unkeyed SHA-256 of the IPv4 address, which a
+  // dictionary over the address space reverses). db/0334 enforces
+  // ip_hash is null for new rows; historical rows keep theirs because
+  // the hash chain commits to them.
   if (!request) return { ip: null, ua: null };
-  const ip = trustedClientIp(request.headers);
   const ua = request.headers.get("user-agent");
-  return { ip: ip ? hex(await sha(`ip:${ip}`)) : null, ua: ua ? hex(await sha(`ua:${ua}`)) : null };
+  return { ip: null, ua: ua ? hex(await sha(`ua:${ua}`)) : null };
 }
 
 export async function listLinks(userId: string): Promise<IdentityLink[]> {

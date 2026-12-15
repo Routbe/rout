@@ -50,11 +50,6 @@ export class ScopeForbiddenError extends Error {
   }
 }
 
-async function hashIp(ip: string | null): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${sybilPepper()}|${ip ?? "unknown"}`));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
-}
-
 /** Full userinfo body. Throws ScopeForbiddenError (403) for a national_id request that fails its rules. */
 export async function generateUserInfoResponse(
   userId: string,
@@ -111,8 +106,10 @@ export async function generateUserInfoResponse(
   const disclosed = [...disclosedSensitive(grantedScopes, id.tier), ...osDisclosed];
   if (disclosed.length) {
     // No sensitive claims may leave ROUT without their disclosure record.
+    // Zero-IP: the disclosure ledger records what was disclosed, never
+    // from which address (db/0334 enforces ip_hash is null).
     await sql`insert into public.identity_disclosure_logs (user_id, client_id, disclosed_scopes, ip_hash)
-      values (${userId}, ${clientId}, ${disclosed}, ${await hashIp(opts.ip ?? null)})`;
+      values (${userId}, ${clientId}, ${disclosed}, ${null})`;
     const { appendEncryptedUserEvent } = await import("@/lib/ledger/ledger.server");
     await appendEncryptedUserEvent(userId, { event_type: "identity_disclosure", app_name: client?.name ?? clientId, scopes: disclosed, timestamp: new Date().toISOString() });
   }

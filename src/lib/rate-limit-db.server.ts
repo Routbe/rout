@@ -1,11 +1,18 @@
-import { sql, withDbContext } from "@/lib/neon";
 import { clientIp } from "@/lib/client-ip";
-import { decideSlidingLimit, type RateRule } from "@/lib/rate-limit-rules";
+import { sketchHit, sketchPeek } from "@/lib/rate-limit-sketch.server";
+import type { RateRule } from "@/lib/rate-limit-rules";
 
 /**
- * Database-backed limits (db/64) so every server instance shares one counter.
- * A database failure lets the request through with a warning: a broken
- * counter must never lock everybody out of sign-in.
+ * Rate limits are volatile Count-Min Sketches in process RAM
+ * (rate-limit-sketch.server.ts): daily-rotating keyed HMAC, no subject
+ * stored anywhere, nothing in Postgres or on disk. This module keeps
+ * the historical import path and contract; the database counter it
+ * used to call (db/64, db/0232) is removed by db/0334.
+ *
+ * An internal failure lets the request through with a warning unless
+ * the caller opted into failClosed: a broken counter must never lock
+ * everybody out of sign-in, and must never wave through paid or
+ * public-submission abuse either.
  */
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -13,49 +20,24 @@ export async function sha256Hex(value: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Keyed, purpose-separated and rotated daily: an IP cannot be recovered from a
- * bucket, and buckets of different limits cannot be linked to each other.
- */
-async function bucketFor(name: string, subject: string, nowMs: number): Promise<string> {
-  const { rateLimitKey } = await import("@/lib/qa/privacy-keys.server");
-  return `${name}:${await rateLimitKey(name, subject, nowMs)}`;
-}
-
 export async function hitRateLimit(name: string, subject: string, rule: RateRule, options: { failClosed?: boolean } = {}) {
   try {
-    const bucket = await bucketFor(name, subject, Date.now());
-    // 0232: one atomic database step on the database clock; it also clears the
-    // bucket's older windows and now and then sweeps stale ones.
-    // db/0321: system-or-admin definer; a signed-in session must not be able
-    // to spend another subject's bucket, so the call is context-less.
-    const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
-      sql`select * from public.rout_rate_limit_check_and_increment(${bucket}, ${rule.windowSec})`)) as {
-      hits: number;
-      prev: number;
-      now_ms: number | string;
-    }[];
-    const row = rows[0];
-    const dbNow = Number(row?.now_ms);
-    return decideSlidingLimit(Number(row?.prev ?? 0), Number(row?.hits ?? 1), rule, Number.isFinite(dbNow) ? dbNow : Date.now());
+    return sketchHit(name, subject, rule);
   } catch (error) {
     console.warn(`[rate-limit] ${name} skipped:`, (error as Error)?.message);
     return options.failClosed ? { ok: false, retryAfter: rule.windowSec } : { ok: true, retryAfter: 0 };
   }
 }
 
-/** Hits of one limit in the last `sinceSec` seconds, without counting a new one. */
+/** Approximate hits of one limit in the last `sinceSec` seconds, without counting a new one. */
 export async function peekRateLimit(name: string, subject: string, sinceSec: number): Promise<number> {
-  const bucket = await bucketFor(name, subject, Date.now());
-  const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
-    sql`select public.rout_rate_limit_peek(${bucket}, ${sinceSec}) as hits`)) as { hits: number }[];
-  return Number(rows[0]?.hits ?? 0);
+  return sketchPeek(name, subject, sinceSec);
 }
 
 /** Edge-verified client IP (trusted-proxy rule in `@/lib/client-ip`). */
 export { clientIp } from "@/lib/client-ip";
 
-/** Shared (all instances) sliding-window guard for public HTTP endpoints; null = allowed. */
+/** Sliding-window guard for public HTTP endpoints; null = allowed. */
 export async function guardShared(
   request: Request,
   name: string,

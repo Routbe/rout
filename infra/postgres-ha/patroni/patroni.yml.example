@@ -123,6 +123,14 @@ bootstrap:
         password_encryption: scram-sha-256
         # Data checksums are an initdb property (default on in PG18);
         # pgBackRest validates them during backup.
+        # Zero-IP: connection logs must never write a client address
+        # to disk. App connections arrive over mTLS from the app nodes;
+        # their addresses are infrastructure, not visitor data, and
+        # still do not belong in a retained log.
+        log_connections: "off"
+        log_disconnections: "off"
+        log_hostname: "off"
+        log_line_prefix: "%m [%p] %u@%d "
         log_min_duration_statement: 1000
         log_lock_waits: "on"
         log_checkpoints: "on"

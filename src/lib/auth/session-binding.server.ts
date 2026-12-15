@@ -70,7 +70,13 @@ export async function enforceSessionBinding(
     row.anchor_ua_family !== null
       ? { ipPrefixHash: row.anchor_ip_hash, uaFamily: row.anchor_ua_family }
       : {
-          ipPrefixHash: await prefixHash(session.ipAddress),
+          // Zero-IP (db/0334): Better Auth stores no session address
+          // (disableIpTracking), so a new session has nothing to anchor
+          // from. Anchor the first enforced request's prefix hash
+          // instead — keyed HMAC of the /24-/48 only, never an address
+          // at rest; the UA-family anchor still comes from creation.
+          // Sessions created before zero-IP keep their recorded anchor.
+          ipPrefixHash: (await prefixHash(session.ipAddress)) ?? current.ipPrefixHash,
           uaFamily: userAgentFamily(session.userAgent),
         };
   const verdict: DriftVerdict = classifyDrift(anchor, current);
@@ -87,7 +93,6 @@ export async function enforceSessionBinding(
       void recordSecurityEvent({
         eventType: "session.context_drift_hard",
         userId: publicUserId,
-        ip: currentIp,
         userAgent: currentUa,
         payload: {
           sessionId: session.id,
@@ -107,7 +112,6 @@ export async function enforceSessionBinding(
     void recordSecurityEvent({
       eventType: "session.context_reanchored",
       userId: publicUserId,
-      ip: currentIp,
       userAgent: currentUa,
       payload: { sessionId: session.id, method: proof },
     });
@@ -122,7 +126,6 @@ export async function enforceSessionBinding(
     void recordSecurityEvent({
       eventType: "session.context_drift_soft",
       userId: publicUserId,
-      ip: currentIp,
       userAgent: currentUa,
       payload: { sessionId: session.id },
     });

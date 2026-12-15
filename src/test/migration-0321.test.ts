@@ -1,8 +1,9 @@
 // @vitest-environment node
 /**
- * db/0321 on an offline replay of db/: the three public writing definers
- * (signin_guard_record, rout_contact_submission_finish,
- * rout_rate_limit_check_and_increment) plus their neighbours refuse a
+ * db/0321 on an offline replay of db/: the public writing definers
+ * (signin_guard_record, rout_contact_submission_finish; the
+ * rout_rate_limit_* pair was removed by db/0334 zero-IP and is covered
+ * by migration-0334.test.ts) plus their neighbours refuse a
  * signed-in non-admin context, keep working context-less (system) and for
  * an admin, and contact-finish additionally needs the one-time token only
  * the create caller received. Neon is not touched.
@@ -14,7 +15,6 @@ import { replayDb } from "../../scripts/formal-rls/replay";
 const MEMBER = "00000000-0000-4000-8000-0000000000f1";
 const ADMIN = "00000000-0000-4000-8000-0000000000f2";
 const HASH = "b".repeat(64);
-const BUCKET = `login:${"a".repeat(64)}`;
 const GUARD = /system or admin only/;
 
 let db: PGlite;
@@ -42,13 +42,11 @@ const q = async (sql: string, params: unknown[] = []) =>
   (await db.query(sql, params)).rows as Array<Record<string, unknown>>;
 
 describe("db/0321 public writing definers hardening", () => {
-  it("a signed-in non-admin cannot lock/clear a victim, spend their bucket, or finish their submission", async () => {
+  it("a signed-in non-admin cannot lock/clear a victim or finish their submission", async () => {
     const attacks: Array<[string, unknown[]]> = [
       [`select public.signin_guard_record('${HASH}', false)`, []],
       [`select public.signin_guard_record('${HASH}', true)`, []],
       [`select public.signin_guard_status('${HASH}')`, []],
-      [`select * from public.rout_rate_limit_check_and_increment('${BUCKET}', 60)`, []],
-      [`select public.rout_rate_limit_peek('${BUCKET}', 60)`, []],
       ["select public.rout_contact_submission_finish($1::uuid, $2, 'failed', 'x')",
         ["00000000-0000-4000-8000-0000000000ff", HASH]],
       [`select * from public.rout_contact_submission_create('N','n@example.test','S','M','nl',null,'general','Algemeen','Normaal','{}'::jsonb,null,null,null,null)`, []],
@@ -60,19 +58,15 @@ describe("db/0321 public writing definers hardening", () => {
     }
   });
 
-  it("system and admin keep working; malformed hash/bucket/window are refused", async () => {
+  it("system and admin keep working; malformed hash is refused", async () => {
     for (const caller of [null, ADMIN]) {
       await asApp(caller, async () => {
         expect((await q(`select public.signin_guard_record('${HASH}', false) as r`))[0]!["r"])
           .toMatchObject({ locked: false });
-        expect((await q(`select * from public.rout_rate_limit_check_and_increment('${BUCKET}', 60)`))[0])
-          .toMatchObject({ hits: 1, prev: 0 });
       });
     }
     const malformed: Array<[string, RegExp]> = [
       ["select public.signin_guard_record('not-a-hash', true)", /invalid identity hash/],
-      ["select * from public.rout_rate_limit_check_and_increment('login:abc', 60)", /invalid rate limit/],
-      [`select * from public.rout_rate_limit_check_and_increment('${BUCKET}', 604800)`, /invalid rate limit/],
     ];
     for (const [sql, pattern] of malformed) {
       await asApp(null, async () => {
@@ -104,8 +98,6 @@ describe("db/0321 public writing definers hardening", () => {
     const fns = [
       "public.signin_guard_record(text, boolean)",
       "public.signin_guard_status(text)",
-      "public.rout_rate_limit_check_and_increment(text, integer)",
-      "public.rout_rate_limit_peek(text, integer)",
       "public.rout_contact_submission_finish(uuid, text, text, text)",
     ];
     for (const f of fns) {

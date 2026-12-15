@@ -1,0 +1,60 @@
+# Chaos suite: failure contracts in ephemeral CI containers.
+# PostgreSQL primary SIGKILL under strict synchronous replication
+# (RPO=0 + promotion + rejoin), OpenBao network isolation and seal
+# (fail closed), DNSSEC fault injection (bogus never validates).
+# Synthetic data only; no live DNS, Vercel, Neon or Infomaniak target,
+# no credential. Patroni/etcd orchestration, Shamir unseal and a real
+# validating resolver remain staging gates — see infra/chaos/README.md.
+name: Chaos
+
+on:
+  pull_request:
+    paths:
+      - "infra/chaos/**"
+      - ".github/workflows/chaos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chaos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pg-kill:
+    name: PG primary kill (RPO=0 failover)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell syntax
+        run: bash -n infra/chaos/run-pg-kill.sh
+      - name: SIGKILL primary, promote replica, rejoin
+        run: bash infra/chaos/run-pg-kill.sh
+
+  openbao-isolation:
+    name: OpenBao isolation + seal (fail closed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell syntax
+        run: bash -n infra/chaos/run-openbao-isolation.sh
+      - name: Isolate, reconnect, seal
+        run: bash infra/chaos/run-openbao-isolation.sh
+
+  dnssec-fault:
+    name: DNSSEC fault injection (bogus never validates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fault injection scenarios
+        run: python3 infra/chaos/dnssec_fault.py

@@ -1036,7 +1036,7 @@ export interface PublicIdentityDisclosureLogsRow {
   "client_id": string;
   "disclosed_scopes": Array<string>;
   "disclosed_at": string | Date;
-  "ip_hash": string;
+  "ip_hash": string | null;
   "previous_hash": string;
   "entry_hash": string;
 }
@@ -1990,12 +1990,6 @@ export interface PublicQrScansRow {
   "user_agent": string | null;
 }
 
-export interface PublicRateLimitsRow {
-  "bucket": string;
-  "window_start": string | Date;
-  "hits": number;
-}
-
 export interface PublicRecoveryCeremoniesRow {
   "user_id": string;
   "ceremony_id": string;
@@ -2381,13 +2375,6 @@ export interface PublicTrustEvidenceReviewsRow {
   "decided_by": string | null;
   "decided_at": string | Date | null;
   "decision_code": string | null;
-}
-
-export interface PublicUploadRateLimitsRow {
-  "client_ip": string;
-  "upload_count": number;
-  "window_start": string | Date;
-  "updated_at": string | Date;
 }
 
 export interface PublicUsedNoncesRow {
@@ -3275,7 +3262,6 @@ export interface DbTables {
   "public.qa_mute_actions": PublicQaMuteActionsRow;
   "public.qa_trust_charges": PublicQaTrustChargesRow;
   "public.qr_scans": PublicQrScansRow;
-  "public.rate_limits": PublicRateLimitsRow;
   "public.recovery_ceremonies": PublicRecoveryCeremoniesRow;
   "public.referrals": PublicReferralsRow;
   "public.reserved_brand_releases": PublicReservedBrandReleasesRow;
@@ -3308,7 +3294,6 @@ export interface DbTables {
   "public.treasury_merkle_nodes": PublicTreasuryMerkleNodesRow;
   "public.treasury_roots": PublicTreasuryRootsRow;
   "public.trust_evidence_reviews": PublicTrustEvidenceReviewsRow;
-  "public.upload_rate_limits": PublicUploadRateLimitsRow;
   "public.used_nonces": PublicUsedNoncesRow;
   "public.user_assets": PublicUserAssetsRow;
   "public.user_badges": PublicUserBadgesRow;

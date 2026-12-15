@@ -211,7 +211,7 @@ export interface UserInsight {
   country: string | null;
   city: string | null;
   locationAt: string | null;
-  sessions: { device: string | null; lastSeen: string | null; ipHash: string | null }[];
+  sessions: { device: string | null; lastSeen: string | null }[];
   socialAccounts: { provider: string; handle: string | null; verified: boolean }[];
   blocks: { feature: string; reason: string | null; until: string | null }[];
 }
@@ -237,7 +237,7 @@ export async function getUserInsight(userId: string): Promise<UserInsight | null
   let sessions: UserInsight["sessions"] = [];
   try {
     const s = (await sql`
-      select user_agent, ip_hash, created_at
+      select user_agent, created_at
         from public.sessions
        where user_id = ${userId}
        order by created_at desc
@@ -246,7 +246,6 @@ export async function getUserInsight(userId: string): Promise<UserInsight | null
     sessions = s.map((r) => ({
       device: (r["user_agent"] as string | null) ?? null,
       lastSeen: (r["created_at"] as string | null) ?? null,
-      ipHash: (r["ip_hash"] as string | null) ?? null,
     }));
   } catch {
     sessions = [];

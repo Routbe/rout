@@ -23,6 +23,21 @@
 	servers {
 		protocols h1 h2
 	}
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Real-Ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>Cf-Connecting-Ip delete
+				request>headers>X-Vercel-Forwarded-For delete
+			}
+		}
+	}
 }
 
 (tls-edge) {
@@ -103,7 +118,21 @@
 	}
 	log {
 		output file /var/log/caddy/access.log
-		format json
+		# Zero-IP: access logs on disk carry no client address,
+		# no forwarding headers, no credentials.
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Real-Ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>Cf-Connecting-Ip delete
+				request>headers>X-Vercel-Forwarded-For delete
+			}
+		}
 	}
 }
 
@@ -152,7 +181,21 @@ rout.dlp.li {
 	}
 	log {
 		output file /var/log/caddy/admin-access.log
-		format json
+		# Zero-IP: access logs on disk carry no client address,
+		# no forwarding headers, no credentials.
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Real-Ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>Cf-Connecting-Ip delete
+				request>headers>X-Vercel-Forwarded-For delete
+			}
+		}
 	}
 }
 

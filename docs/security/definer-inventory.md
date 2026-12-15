@@ -1,6 +1,6 @@
 # SECURITY DEFINER-inventaris (S1, 2026-12-12; geregenereerd 2026-12-13)
 
-Basis: main `894e52ba`, `db/schema.snapshot.json` (600 definers: 517 public, 83 vault_enclave; +1 in 0327, JAR jti-claim; +2 in 0331, sessie-binding read/write in klasse M; +3 in 0332, FAPI code-binding/refresh-grace in M/N; +11 in 0333, ZK-database in L/M, voorbereid en niet toegepast).
+Basis: main `894e52ba`, `db/schema.snapshot.json` (598 definers: 515 public, 83 vault_enclave; +1 in 0327, JAR jti-claim; +2 in 0331, sessie-binding read/write in klasse M; +3 in 0332, FAPI code-binding/refresh-grace in M/N; +11 in 0333, ZK-database in L/M; -2 in 0334, rate-limit-definers verwijderd in G/K).
 De oorspronkelijke inventaris op main `44c2a906` telde 560 definers (477 public, 83 vault_enclave);
 app-verwijzingen gezocht in `src/` en `worker/` (tests uitgezonderd), interne aanroepers uit andere
 functiebodies, policy/trigger/constraint-verwijzingen uit de snapshot. Vervolg op 0309 (PR #29).
@@ -15,16 +15,16 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | D policy/trigger/constraint-helper zonder app-aanroeper (rout_app-EXECUTE nodig) | 20 | laten; rout_app nodig voor policy/constraint-evaluatie |
 | E app-entry met caller-check in de body | 148 | klaar; alleen PUBLIC-revoke (0312) |
 | F token-gebonden app-entry (token/hash in argumenten) | 76 | token verifieert de aanroeper; alleen PUBLIC-revoke (0312) |
-| G read-only app-entry zonder caller-check | 122 | PUBLIC-revoke (0312); caller-check alleen waar de read gevoelig is |
+| G read-only app-entry zonder caller-check | 121 | PUBLIC-revoke (0312); caller-check alleen waar de read gevoelig is |
 | H schrijvend, geld/ledger, zonder caller-check | 12 | caller-check per functie (zelf/systeem/admin), kleine PR |
 | I schrijvend, auth/sessie, zonder caller-check | 36 | caller-check of token-binding per functie, kleine PR |
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
-| K schrijvend, overig, zonder caller-check | 45 | caller-check per functie; cron/systeem-deel in 0313 |
+| K schrijvend, overig, zonder caller-check | 44 | caller-check per functie; cron/systeem-deel in 0313 |
 | L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327/0333) | 15 | klaar; guard + PUBLIC-revoke bij aanmaak |
 | M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331/0332/0333) | 14 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
 | N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0332) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
-Totaal: 600 (560 oorspronkelijk + 40 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M, 0332 FAPI in M/N en 0333 ZK-database in L/M). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
+Totaal: 598 (560 oorspronkelijk + 40 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M, 0332 FAPI in M/N en 0333 ZK-database in L/M; -2 rate-limit-definers verwijderd in 0334 zero-IP, klasse G/K). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
 
 Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314: 5, 0319/0320: 14, 0322: 4) staan nu in klasse L/M/N hieronder, en de in 0321 gewijzigde signatuur van `rout_contact_submission_finish` (extra eenmalig finish-token) is bijgewerkt. Alle 23 zijn bij aanmaak gebouwd met `SET search_path TO 'pg_catalog', 'pg_temp'`, `revoke ... from public` en `grant execute ... to rout_app` (0322 ook `rout_system` indien aanwezig) in hun eigen migratie; L/M dragen een guard op `rout_current_user_id` met errcode 42501, N verifieert een token/hash-argument in de body (refresh-token-hash + client, idempotency scope/key/request-hash, sandbox key/PoW-hash, code-hash + PKCE-verifier, PAT key-id + secret-hash met expiry/revoke/kill-switch). `src/test/definer-inventory.test.ts` faalt zodra snapshot en deze inventaris uiteenlopen: een nieuwe, verwijderde of hernoemde SECURITY DEFINER zonder classificatie hier kan niet meer ongemerkt mergen.
 
@@ -396,7 +396,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `vault_enclave.store_opaque_token(p_token_type text, p_encrypted_payload bytea)`
 - `vault_enclave.store_pake_registration(p_lookup bytea, p_credential_id bytea, p_record bytea, p_setup_kid bytea, p_step_up_proof_id uuid)`
 
-### G read-only app-entry zonder caller-check (122)
+### G read-only app-entry zonder caller-check (121)
 
 - `public.contact_submissions_recent_count(_sender_hash text, _window_minutes integer)`
 - `public.email_freeze_owner(token_hash text)`
@@ -480,7 +480,6 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_public_ws_support(p_slug text)`
 - `public.rout_purge_due(p_user uuid)`
 - `public.rout_qa_public(p_handle text, p_space text)`
-- `public.rout_rate_limit_peek(p_bucket text, p_since_sec integer)`
 - `public.rout_referral_counts(p_inviter uuid)`
 - `public.rout_reviewer_admin_id()`
 - `public.rout_subscriber_platform_counts()`
@@ -582,7 +581,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_trust_domain_report(p_id uuid, p_present boolean)`
 - `public.rout_trust_maintenance()`
 
-### K schrijvend, overig, zonder caller-check (45)
+### K schrijvend, overig, zonder caller-check (44)
 
 - `public.delete_account()`
 - `public.log_qr_scan(_tracked_qr_id uuid, _device text, _country text, _browser text, _os text)`
@@ -616,7 +615,6 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_protocol_dpop_spend(p_jkt text, p_jti text, p_expires_at timestamp with time zone)`
 - `public.rout_purge_expired_ephemeral_vaults()`
 - `public.rout_qa_maintenance()`
-- `public.rout_rate_limit_check_and_increment(p_bucket text, p_window_sec integer)`
 - `public.rout_security_event_write(p_user uuid, p_kind text, p_severity text, p_message text, p_details jsonb)`
 - `public.rout_subscriber_sync_result(p_id uuid, p_ok boolean, p_error text)`
 - `public.rout_telegram_contact_remember(p_chat_id bigint, p_phone_enc text)`

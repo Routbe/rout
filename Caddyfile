@@ -4,6 +4,23 @@
     http_port 8080
     https_port 8443
     auto_https disable_redirects
+    # Zero-IP: the default (error) logger never writes a client
+    # address, forwarding headers or credentials to disk/stdout.
+    log {
+        format filter {
+            wrap json
+            fields {
+                request>remote_ip delete
+                request>remote_port delete
+                request>headers>Cookie delete
+                request>headers>Authorization delete
+                request>headers>X-Real-Ip delete
+                request>headers>X-Forwarded-For delete
+                request>headers>Cf-Connecting-Ip delete
+                request>headers>X-Vercel-Forwarded-For delete
+            }
+        }
+    }
     on_demand_tls {
         ask http://app:3000/api/internal/tls-allow
     }

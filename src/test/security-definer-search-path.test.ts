@@ -281,15 +281,20 @@ describe("migration files from 0255 on", () => {
     // Only the borrowed owner role around execute_account_merge, as in 0215/0242.
     expect(all.filter((s) => OWN.test(s))).toHaveLength(2);
     const statements = all.filter((s) => !OWN.test(s));
-    // 0321 dropped rout_contact_submission_finish/3 for the token-bound /4,
-    // so one 0258 statement names a signature that no longer exists.
-    expect(definersUpTo0258).toHaveLength(347);
-    expect(statements).toHaveLength(definersUpTo0258.length + 1);
+    // 0321 dropped rout_contact_submission_finish/3 for the token-bound /4 and
+    // 0334 dropped both rout_rate_limit_* definers (zero-IP), so three 0258
+    // statements name signatures that no longer exist.
+    expect(definersUpTo0258).toHaveLength(345);
+    expect(statements).toHaveLength(definersUpTo0258.length + 3);
     const keys = statements.map((s) => s.match(/^alter function (.+) set search_path = pg_catalog, pg_temp$/)?.[1]);
     expect(keys.every(Boolean)).toBe(true);
     const dropped = keys.filter((k) => !definersUpTo0258.some((f) => f.key === k));
-    expect(dropped).toEqual(["public.rout_contact_submission_finish(p_id uuid, p_status text, p_error text)"]);
-    expect(keys.filter((k) => k !== dropped[0]).sort()).toEqual(definersUpTo0258.map((f) => f.key).sort());
+    expect(dropped.sort()).toEqual([
+      "public.rout_contact_submission_finish(p_id uuid, p_status text, p_error text)",
+      "public.rout_rate_limit_check_and_increment(p_bucket text, p_window_sec integer)",
+      "public.rout_rate_limit_peek(p_bucket text, p_since_sec integer)",
+    ]);
+    expect(keys.filter((k) => !dropped.includes(k)).sort()).toEqual(definersUpTo0258.map((f) => f.key).sort());
   });
 
   it("every function that became a definer after 0258 does so, pinned, in the migration listed for it", () => {
@@ -638,10 +643,14 @@ describe("batch 4 and pg_temp after 0258 (all migrations replayed)", () => {
         if (step.action === "run" && step.file !== REST) await db.exec(`begin;\n${readFileSync(join(DB_DIR, step.file), "utf8")}\n;commit;`);
       }
       const before = await definerDefs();
-      // 0321 dropped rout_contact_submission_finish/3 (token-bound /4 now);
-      // its 0258 alter names a signature that no longer exists at replay end.
+      // 0321 dropped rout_contact_submission_finish/3 (token-bound /4 now) and
+      // 0334 dropped both rout_rate_limit_* definers; their 0258 alters name
+      // signatures that no longer exist at replay end.
       const rest = readFileSync(join(DB_DIR, REST), "utf8")
-        .split(/;\n/).filter((st) => !st.includes("rout_contact_submission_finish(p_id uuid, p_status text, p_error text)")).join(";\n");
+        .split(/;\n/).filter((st) =>
+          !st.includes("rout_contact_submission_finish(p_id uuid, p_status text, p_error text)") &&
+          !st.includes("rout_rate_limit_check_and_increment") &&
+          !st.includes("rout_rate_limit_peek")).join(";\n");
       await db.exec(`begin;\n${rest}\n;commit;`);
       const after = await definerDefs();
       expect(after.size).toBe(before.size);

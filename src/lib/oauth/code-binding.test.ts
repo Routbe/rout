@@ -106,7 +106,10 @@ describe("G8 sealed refresh successor", () => {
   it("tampered or malformed ciphertext opens to null, never throws", async () => {
     const sealed = await sealRefreshSuccessor("successor-token-value-123456", binding, SECRET);
     const [iv, ct] = sealed.split(".");
-    const flipped = `${iv}.${ct!.slice(0, -2)}${ct!.endsWith("A") ? "B" : "A"}${ct!.slice(-1)}`;
+    // Flip the FIRST ciphertext character: every bit of it is significant.
+    // (Flipping near the end can touch only base64url padding bits and
+    // decode to the identical bytes, making this test flaky.)
+    const flipped = `${iv}.${ct!.startsWith("A") ? "B" : "A"}${ct!.slice(1)}`;
     await expect(openRefreshSuccessor(flipped, binding, SECRET)).resolves.toBeNull();
     for (const bad of ["", "no-dot", "a.b.c", ".", "x".repeat(2000)]) {
       await expect(openRefreshSuccessor(bad, binding, SECRET)).resolves.toBeNull();

@@ -250,7 +250,7 @@ function MemberSheet({ userId, myId, onClose, onChanged }: { userId: string | nu
                 <ul className="space-y-2">
                   {m.sessions.map((s, i) => (
                     <li key={i} className="rounded-lg border border-border p-2 text-xs">
-                      <p>{fmt(s.lastSeen)} · {s.ip ?? "onbekend IP"}</p>
+                      <p>{fmt(s.lastSeen)}</p>
                       <p className="truncate text-muted-foreground">{s.userAgent ?? ""}</p>
                     </li>
                   ))}
