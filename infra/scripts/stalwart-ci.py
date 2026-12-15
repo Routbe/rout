@@ -446,6 +446,31 @@ def build_plan(reg, domains):
         "@type": "upsert", "object": "DkimSignature",
         "matchOn": ["domainId", "selector"], "value": dkim,
     })
+    # Manual Certificate object (File refs into the same secrets
+    # mount as DKIM keys). Without it Stalwart loads zero
+    # certificates and every TLS listener is dead; the cert covers
+    # the default hostname so it becomes the default certificate.
+    ops.append({
+        "@type": "upsert", "object": "Certificate",
+        "matchOn": ["subjectAlternativeNames"],
+        "value": {"cert-ci": {
+            "certificate": {"@type": "File",
+                            "filePath": "/run/secrets/dkim/tls.crt"},
+            "privateKey": {"@type": "File",
+                           "filePath": "/run/secrets/dkim/tls.key"},
+        }},
+    })
+    # Default install has no 587 listener; submission STARTTLS is
+    # an explicit NetworkListener (useTls, not implicit).
+    ops.append({
+        "@type": "upsert", "object": "NetworkListener",
+        "matchOn": ["name"],
+        "value": {"listener-submission": {
+            "name": "submission", "protocol": "smtp",
+            "bind": {"[::]:587": True},
+            "useTls": True, "implicitTls": False,
+        }},
+    })
     return ops
 
 
@@ -538,6 +563,20 @@ def cmd_generate(args):
         for alg in ("ed25519", "rsa"):
             public_keys[(dom, SELECTORS[alg])] = (
                 alg, generate_dkim_keypair(key_dir, dom, alg))
+
+    # Ephemeral TLS certificate (EC P-256, like ACME issuance)
+    # covering MX + MTA-STS hosts for every domain.
+    sans = ["mx1.rout.be", "mx2.rout.be"]
+    for dom in domains:
+        sans += [dom, f"mta-sts.{dom}"]
+    _openssl("req", "-x509", "-newkey", "ec",
+             "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+             "-days", "2", "-subj", f"/CN={HOSTNAME}",
+             "-addext", "subjectAltName=" + ",".join(
+                 f"DNS:{s}" for s in sans),
+             "-keyout", str(key_dir / "tls.key"),
+             "-out", str(key_dir / "tls.crt"))
+    (key_dir / "tls.key").chmod(0o644)
 
     # Desired DNS with ephemeral public keys filled in: exactly the
     # records that would be published for these keys.
