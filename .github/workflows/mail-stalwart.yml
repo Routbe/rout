@@ -171,6 +171,24 @@ jobs:
             done
             echo "port $port up"
           done
+          # TCP-open via the docker proxy is not SMTP-ready: wait
+          # for real banners on 25/587 before verifying.
+          python3 - <<'PYEOF'
+          import smtplib, time, sys
+          for port in (12025, 12587):
+              for attempt in range(60):
+                  try:
+                      with smtplib.SMTP("127.0.0.1", port, timeout=5) as s:
+                          code, _ = s.ehlo("ci.local")
+                      if code == 250:
+                          print(f"smtp banner+ehlo ok port {port}")
+                          break
+                  except Exception as exc:
+                      if attempt == 59:
+                          print(f"smtp port {port} never ready: {exc}", file=sys.stderr)
+                          sys.exit(1)
+                      time.sleep(2)
+          PYEOF
 
       - name: Verify SMTP/TLS/DKIM/alias/MTA-STS/DANE/DMARC live
         run: |
