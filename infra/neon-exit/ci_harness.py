@@ -186,6 +186,19 @@ def bao_wait() -> None:
     raise RuntimeError("openbao never answered sys/health")
 
 
+def wait_unsealed() -> dict:
+    """Raft leader election lags unseal; health 429 = standby."""
+    for _ in range(60):
+        try:
+            status, health = bao.call("GET", "sys/health", token="")
+            if status == 200 and not health.get("sealed"):
+                return health
+        except Exception:
+            pass
+        time.sleep(1)
+    raise RuntimeError("openbao never became active/unsealed")
+
+
 def write_file(path: Path, content: str, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
@@ -243,8 +256,8 @@ ui = false
     unseal_key = init["keys_base64"][0]
     REDACT.append(unseal_key)
     bao.must("POST", "sys/unseal", {"key": unseal_key}, token="")
-    status, health = bao.call("GET", "sys/health", token="")
-    check("openbao non-dev init+unseal", status == 200 and not health.get("sealed"),
+    health = wait_unsealed()
+    check("openbao non-dev init+unseal", not health.get("sealed"),
           f"version={health.get('version')}")
 
     for mount, mtype in (("transit", "transit"), ("pki_int", "pki"),
@@ -302,9 +315,9 @@ ui = false
     bao.ctx = ssl.create_default_context(cafile=str(TLS / "ca.crt"))
     bao_wait()
     bao.must("POST", "sys/unseal", {"key": unseal_key}, token="")
-    status, health = bao.call("GET", "sys/health", token="")
+    health = wait_unsealed()
     check("openbao https listener (pki cert, tls1.3) unsealed",
-          status == 200 and not health.get("sealed"))
+          not health.get("sealed"))
 
     approles = {
         "rout-db-lease": "deploy/openbao/policies/rout-db-lease.hcl",
