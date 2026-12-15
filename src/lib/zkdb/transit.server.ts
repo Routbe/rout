@@ -193,16 +193,26 @@ export class OpenBaoUserKeyTransit implements UserKeyTransitPort {
 
   async provisionUserKey(userId: string): Promise<void> {
     const name = userTransitKeyName(userId);
-    await this.#call("POST", `keys/${name}`, {
-      type: "aes256-gcm96",
-      derived: true,
-      deletion_allowed: true,
-      exportable: false,
-      allow_plaintext_backup: false,
-    });
+    // Idempotent without update rights: the app policy grants
+    // create+read on user keys, never update/config/delete, so a
+    // retry after a crashed provision must not POST over the
+    // existing key (that needs the update capability). Read first;
+    // only create when absent, then verify either way.
+    const existing = await this.#call("GET", `keys/${name}`, null, [200, 404]);
+    if (existing.status === 404) {
+      await this.#call("POST", `keys/${name}`, {
+        type: "aes256-gcm96",
+        derived: true,
+        deletion_allowed: true,
+        exportable: false,
+        allow_plaintext_backup: false,
+      });
+    }
     // Read back and verify the properties shredding relies on; a key that
     // is exportable or backup-able would silently void the promise.
-    const { data } = await this.#call("GET", `keys/${name}`, null);
+    const { data } = existing.status === 200
+      ? existing
+      : await this.#call("GET", `keys/${name}`, null);
     if (
       !data ||
       data["deletion_allowed"] !== true ||
