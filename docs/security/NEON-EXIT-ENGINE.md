@@ -161,7 +161,7 @@ deny — inclusief transit en server-certificaten).
 
 `.github/workflows/neon-exit.yml` draait de echte state machine
 tegen twee gepinde PG18.1-containers plus een gepinde
-OpenBao-container (non-dev: file storage, init + unseal, Transit/
+OpenBao-container (non-dev: raft-storage, init + unseal, Transit/
 PKI/Database-engines, AppRole, repo-policies verbatim geladen):
 
 - beide containers replayen **alle** `db/`-migraties in runner-
@@ -206,7 +206,7 @@ PKI/Database-engines, AppRole, repo-policies verbatim geladen):
 
 Wat CI bewust **niet** bewijst: Neon als publisher (wal_level,
 replicatierol, netwerkroute), productie-datavolumes, OpenBao als
-Shamir-5/3-Raft-cluster (CI is single-node file storage met 1-of-1
+Shamir-5/3-Raft-cluster (CI is single-node raft met 1-of-1
 unseal), de least-privilege CREATEROLE-root voor de database-engine
 (CI gebruikt de throwaway postgres-superuser), en de lease-agent.
 Dat zijn staging-gates in het runbook (`merkle-zero-drift`,

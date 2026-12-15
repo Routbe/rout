@@ -8,7 +8,7 @@ and the OpenBao chaos drill) and removed at the end.
 
 What is proven, in order, fail-closed (any failure exits non-zero):
 
-  1. A real OpenBao server (non-dev: file storage, init + unseal)
+  1. A real OpenBao server (non-dev: raft storage, init + unseal)
      with Transit, PKI and Database secrets engines and AppRole
      auth. The repo policies (rout-db-lease, rout-zkdb-app,
      rout-zkdb-shred, rout-kek-rewrap) are loaded verbatim and the
@@ -55,7 +55,7 @@ What is proven, in order, fail-closed (any failure exits non-zero):
      subscription/slot/publication, publisher writable again,
      dynamic leases revoked and their roles gone.
 
-Honest limits: OpenBao runs single-node with file storage and a
+Honest limits: OpenBao runs single-node raft with a
 1-of-1 unseal in CI (production is the Shamir 5/3 Raft ceremony);
 its database-engine root credential in CI is the throwaway
 postgres superuser (production needs the least-privilege
@@ -217,23 +217,24 @@ def start_openbao() -> None:
         d.mkdir(parents=True, exist_ok=True)
         d.chmod(0o777)
     write_file(config_dir / "config.hcl", """\
-storage "file" { path = "/openbao/data" }
+storage "raft" { path = "/rout-data" node_id = "rout-exit-ci" }
 listener "tcp" {
   address = "0.0.0.0:8200"
   tls_disable = 1
 }
 api_addr = "http://127.0.0.1:8200"
+cluster_addr = "http://127.0.0.1:8201"
 disable_mlock = true
 ui = false
 """)
     docker("run", "-d", "--name", BAO, "--network", NET,
            "--network-alias", "openbao",
            "-p", "127.0.0.1:8200:8200",
-           "-v", f"{config_dir}:/openbao/config:ro",
-           "-v", f"{data_dir}:/openbao/data",
-           "-v", f"{TLS}:/openbao/tls:ro",
+           "-v", f"{config_dir}:/rout-config:ro",
+           "-v", f"{data_dir}:/rout-data",
+           "-v", f"{TLS}:/rout-tls:ro",
            "--platform", "linux/amd64", BAO_IMAGE,
-           "server", "-config=/openbao/config/config.hcl")
+           "server", "-config=/rout-config/config.hcl")
     bao_wait()
     init = bao.must("POST", "sys/init",
                     {"secret_shares": 1, "secret_threshold": 1}, token="")
@@ -284,14 +285,15 @@ ui = false
     issue_cert("rout-db-client", "postgres", 900, "client-postgres")
 
     write_file(config_dir / "config.hcl", """\
-storage "file" { path = "/openbao/data" }
+storage "raft" { path = "/rout-data" node_id = "rout-exit-ci" }
 listener "tcp" {
   address = "0.0.0.0:8200"
-  tls_cert_file = "/openbao/tls/server.crt"
-  tls_key_file = "/openbao/tls/server.key"
+  tls_cert_file = "/rout-tls/server.crt"
+  tls_key_file = "/rout-tls/server.key"
   tls_min_version = "tls13"
 }
 api_addr = "https://127.0.0.1:8200"
+cluster_addr = "https://127.0.0.1:8201"
 disable_mlock = true
 ui = false
 """)
@@ -528,9 +530,9 @@ def configure_database_engine() -> None:
             "connection_url":
                 "postgresql://{{username}}:{{password}}@"
                 f"{host}:5432/rout?sslmode=verify-full"
-                "&sslrootcert=/openbao/tls/ca.crt"
-                "&sslcert=/openbao/tls/client-postgres.crt"
-                "&sslkey=/openbao/tls/client-postgres.key"
+                "&sslrootcert=/rout-tls/ca.crt"
+                "&sslcert=/rout-tls/client-postgres.crt"
+                "&sslkey=/rout-tls/client-postgres.key"
                 "&channel_binding=require",
             "username": "postgres", "password": OWNER_PW,
             "username_template": "routdb-{{.RoleName}}-{{random 16}}"})
