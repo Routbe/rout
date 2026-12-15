@@ -1,1 +1,66 @@
-{"_comment":"OpenBao database secrets engine, DYNAMIC roles for the Swiss PG18 logins (Exit C). Apply per role with: bao write database/roles/<role> @<entry> — operator step under akkoord, never from CI. Every lease creates a brand-new login (username_template routdb-<role>-<random>) with default_ttl = max_ttl = 900s and VALID UNTIL at lease expiry; revocation drops the role. There is no static login and no static password to leak, copy from Vercel/Neon, or find in an env file: a stolen credential dies within 15 minutes and revocation kills it immediately. The lease agent then issues the mTLS client certificate with CN = the dynamic username (openbao-pki-db-role.json), so pg_hba clientcert=verify-full binds cert and login. password_encryption is scram-sha-256, so only SCRAM verifiers rest in pg_authid. Capability roles (rout_app/rout_auth/rout_system) stay NOLOGIN with PASSWORD NULL; dynamic logins are NOINHERIT members of exactly one capability role. The replicator role exists only for the exit window on the publisher config and is revoked at decommission. The database/config root credential must be a least-privilege CREATEROLE login (staging gate), never the postgres superuser used in CI.","default_ttl_seconds":900,"max_ttl_seconds":900,"roles":[{"creation_statements":["CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_app"],"db_name":"rout-swiss-pg18","default_ttl":"900s","max_ttl":"900s","name":"rout-runtime-app","revocation_statements":["DROP ROLE IF EXISTS \"{{name}}\""]},{"creation_statements":["CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_auth"],"db_name":"rout-swiss-pg18","default_ttl":"900s","max_ttl":"900s","name":"rout-runtime-auth","revocation_statements":["DROP ROLE IF EXISTS \"{{name}}\""]},{"creation_statements":["CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_system"],"db_name":"rout-swiss-pg18","default_ttl":"900s","max_ttl":"900s","name":"rout-runtime-system","revocation_statements":["DROP ROLE IF EXISTS \"{{name}}\""]},{"creation_statements":["CREATE ROLE \"{{name}}\" LOGIN REPLICATION BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'","GRANT USAGE ON SCHEMA auth, neon_auth, public, storage, vault_enclave TO \"{{name}}\"","GRANT SELECT ON ALL TABLES IN SCHEMA auth TO \"{{name}}\"","GRANT SELECT ON ALL TABLES IN SCHEMA neon_auth TO \"{{name}}\"","GRANT SELECT ON ALL TABLES IN SCHEMA public TO \"{{name}}\"","GRANT SELECT ON ALL TABLES IN SCHEMA storage TO \"{{name}}\"","GRANT SELECT ON ALL TABLES IN SCHEMA vault_enclave TO \"{{name}}\""],"db_name":"rout-publisher","default_ttl":"900s","max_ttl":"900s","name":"rout-replicator","revocation_statements":["DROP ROLE IF EXISTS \"{{name}}\""]}],"username_template":"routdb-{{.RoleName}}-{{random 16}}"}
+{
+  "_comment": "OpenBao database secrets engine, DYNAMIC roles for the Swiss PG18 logins (Exit C). Apply per role with: bao write database/roles/<role> @<entry> \u2014 operator step under akkoord, never from CI. Every lease creates a brand-new login (username_template routdb-<role>-<random>) with default_ttl = max_ttl = 900s and VALID UNTIL at lease expiry; revocation drops owned objects/privileges then the role. There is no static login and no static password to leak, copy from Vercel/Neon, or find in an env file: a stolen credential dies within 15 minutes and revocation kills it immediately. The lease agent then issues the mTLS client certificate with CN = the dynamic username (openbao-pki-db-role.json), so pg_hba clientcert=verify-full binds cert and login. password_encryption is scram-sha-256, so only SCRAM verifiers rest in pg_authid. Capability roles (rout_app/rout_auth/rout_system) stay NOLOGIN with PASSWORD NULL; dynamic logins are NOINHERIT members of exactly one capability role. The replicator role exists only for the exit window on the publisher config and is revoked at decommission. The database/config root credential must be a least-privilege CREATEROLE login (staging gate), never the postgres superuser used in CI.",
+  "default_ttl_seconds": 900,
+  "max_ttl_seconds": 900,
+  "roles": [
+    {
+      "creation_statements": [
+        "CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_app"
+      ],
+      "db_name": "rout-swiss-pg18",
+      "default_ttl": "900s",
+      "max_ttl": "900s",
+      "name": "rout-runtime-app",
+      "revocation_statements": [
+        "DROP OWNED BY \"{{name}}\"",
+        "DROP ROLE IF EXISTS \"{{name}}\""
+      ]
+    },
+    {
+      "creation_statements": [
+        "CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_auth"
+      ],
+      "db_name": "rout-swiss-pg18",
+      "default_ttl": "900s",
+      "max_ttl": "900s",
+      "name": "rout-runtime-auth",
+      "revocation_statements": [
+        "DROP OWNED BY \"{{name}}\"",
+        "DROP ROLE IF EXISTS \"{{name}}\""
+      ]
+    },
+    {
+      "creation_statements": [
+        "CREATE ROLE \"{{name}}\" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE rout_system"
+      ],
+      "db_name": "rout-swiss-pg18",
+      "default_ttl": "900s",
+      "max_ttl": "900s",
+      "name": "rout-runtime-system",
+      "revocation_statements": [
+        "DROP OWNED BY \"{{name}}\"",
+        "DROP ROLE IF EXISTS \"{{name}}\""
+      ]
+    },
+    {
+      "creation_statements": [
+        "CREATE ROLE \"{{name}}\" LOGIN REPLICATION BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'",
+        "GRANT USAGE ON SCHEMA auth, neon_auth, public, storage, vault_enclave TO \"{{name}}\"",
+        "GRANT SELECT ON ALL TABLES IN SCHEMA auth TO \"{{name}}\"",
+        "GRANT SELECT ON ALL TABLES IN SCHEMA neon_auth TO \"{{name}}\"",
+        "GRANT SELECT ON ALL TABLES IN SCHEMA public TO \"{{name}}\"",
+        "GRANT SELECT ON ALL TABLES IN SCHEMA storage TO \"{{name}}\"",
+        "GRANT SELECT ON ALL TABLES IN SCHEMA vault_enclave TO \"{{name}}\""
+      ],
+      "db_name": "rout-publisher",
+      "default_ttl": "900s",
+      "max_ttl": "900s",
+      "name": "rout-replicator",
+      "revocation_statements": [
+        "DROP OWNED BY \"{{name}}\"",
+        "DROP ROLE IF EXISTS \"{{name}}\""
+      ]
+    }
+  ],
+  "username_template": "routdb-{{.RoleName}}-{{random 16}}"
+}

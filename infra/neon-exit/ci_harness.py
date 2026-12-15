@@ -568,7 +568,8 @@ def configure_database_engine() -> None:
             "NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION "
             "PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' "
             "IN ROLE rout_app"],
-        "revocation_statements": ["DROP ROLE IF EXISTS \"{{name}}\""]})
+        "revocation_statements": ["DROP OWNED BY \"{{name}}\"",
+                                 "DROP ROLE IF EXISTS \"{{name}}\""]})
     bao.must("POST", "database/roles/rout-probe-short", {
         "db_name": "rout-exit-dst", "default_ttl": "3s", "max_ttl": "3s",
         "creation_statements": [
@@ -576,7 +577,8 @@ def configure_database_engine() -> None:
             "NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION "
             "PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' "
             "IN ROLE rout_app"],
-        "revocation_statements": ["DROP ROLE IF EXISTS \"{{name}}\""]})
+        "revocation_statements": ["DROP OWNED BY \"{{name}}\"",
+                                 "DROP ROLE IF EXISTS \"{{name}}\""]})
     grants = [f'GRANT USAGE ON SCHEMA "{s}" TO "{{{{name}}}}"'
               for s in SCHEMAS]
     grants += [f'GRANT SELECT ON ALL TABLES IN SCHEMA "{s}" TO "{{{{name}}}}"'
@@ -589,7 +591,8 @@ def configure_database_engine() -> None:
             "NOSUPERUSER NOCREATEDB NOCREATEROLE "
             "PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'",
             *grants],
-        "revocation_statements": ["DROP ROLE IF EXISTS \"{{name}}\""]})
+        "revocation_statements": ["DROP OWNED BY \"{{name}}\"",
+                                 "DROP ROLE IF EXISTS \"{{name}}\""]})
     check("openbao database engine configured (dynamic roles, 900s)",
           True, "rout-runtime-app, rout-replicator, rout-probe-short(ci)")
 
