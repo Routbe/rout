@@ -15,6 +15,19 @@ path "transit/keys/rout-user-*" {
   capabilities = ["create", "read", "update"]
 }
 
+# The glob above also matches sub-paths, so the endpoints that
+# would let the app reconfigure or rotate a user key are denied
+# explicitly (deny wins over the glob grant).
+path "transit/keys/rout-user-*/config" {
+  capabilities = ["deny"]
+}
+path "transit/keys/rout-user-*/rotate" {
+  capabilities = ["deny"]
+}
+path "transit/keys/rout-user-*/trim" {
+  capabilities = ["deny"]
+}
+
 path "transit/encrypt/rout-user-*" {
   capabilities = ["update"]
 }

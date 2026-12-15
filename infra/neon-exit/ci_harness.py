@@ -721,6 +721,10 @@ def policy_negatives(lease_token: str) -> None:
                          {"deletion_allowed": True}, token=app)
     check("policy zkdb-app cannot config/delete user keys",
           status == 403, str(status))
+    status, _ = bao.call("POST", f"transit/keys/rout-user-{ZK_USER}/rotate",
+                         {}, token=app)
+    check("policy zkdb-app cannot rotate user keys",
+          status == 403, str(status))
     shred = approle_token("rout-zkdb-shred")
     status, _ = bao.call("POST", f"transit/encrypt/rout-user-{ZK_USER}",
                          {"plaintext": "aGVsbG8="}, token=shred)
