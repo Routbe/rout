@@ -1129,7 +1129,11 @@ def main() -> int:
               probe["exportable"] is False
               and probe["allow_plaintext_backup"] is False
               and probe["derived"] is True
-              and probe["deletion_allowed"] is True)
+              and probe["deletion_allowed"] is True,
+              json.dumps({k: probe.get(k) for k in
+                          ("derived", "deletion_allowed", "exportable",
+                           "allow_plaintext_backup", "type",
+                           "latest_version")}))
         zk_phase("provision",
                  f"postgresql://postgres:"
                  f"{urllib.parse.quote(OWNER_PW, safe='')}"
