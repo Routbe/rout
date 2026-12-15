@@ -28,10 +28,9 @@ BAO="backup-diode-openbao-$SUFFIX"
 VGW="backup-diode-versitygw-$SUFFIX"
 # Same digest-pinned OpenBao as infra/chaos/run-openbao-isolation.sh.
 BAO_IMAGE="openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
-# TODO(pin): resolve to tag@sha256 after first CI run records the
-# digest (script prints RepoDigests below); tag is immutable
-# upstream but the repo convention is digest pins.
-VGW_IMAGE="${VGW_IMAGE:-versity/versitygw:v1.9.0}"
+# Digest recorded from the first CI run (RepoDigests print below
+# stays as a drift check).
+VGW_IMAGE="${VGW_IMAGE:-versity/versitygw:v1.9.0@sha256:eb7f786fcd91e72194e48fcf1ac16302d686bf8e3a71434bdbc067a6efd3fdc7}"
 ROOT_TOKEN="ci-root-$(openssl rand -hex 16)"
 export S3_ACCESS_KEY="ciwriter$(openssl rand -hex 4)"
 export S3_SECRET_KEY="$(openssl rand -hex 24)"
@@ -72,7 +71,7 @@ export BAO_ADDR="127.0.0.1:$(docker port "$BAO" 8200/tcp | sed 's/.*://')"
 export S3_ADDR="127.0.0.1:$(docker port "$VGW" 7070/tcp | sed 's/.*://')"
 
 bao() {
-  docker run --rm --network "$NET" \
+  docker run --rm -i --network "$NET" \
     -e BAO_ADDR=http://openbao:8200 -e BAO_TOKEN="$ROOT_TOKEN" \
     --entrypoint bao "$BAO_IMAGE" "$@"
 }
