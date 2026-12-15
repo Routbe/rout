@@ -133,7 +133,9 @@ class LandlockExecTest(unittest.TestCase):
 class SystemdDropInTest(unittest.TestCase):
     def test_policy_services_all_have_drop_ins(self):
         policy = json.loads((KS / "policy.json").read_text())["services"]
-        self.assertEqual(len(policy), 8)
+        # 8 original services + envoy (blue/green canary variant).
+        self.assertEqual(len(policy), 9)
+        self.assertIn("envoy", policy)
         for service in policy:
             self.assertTrue(
                 (KS / "systemd" / f"{service}.50-kernel-sandbox.conf").exists(),

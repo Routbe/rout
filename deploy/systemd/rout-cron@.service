@@ -7,8 +7,8 @@ Wants=network-online.target
 Type=oneshot
 # The runner calls the internal app route with CRON_SECRET from the same
 # SOPS/tmpfs runtime env the compose stack uses; adjust paths per host.
-EnvironmentFile=/run/rout/runtime.env
-ExecStart=/usr/bin/docker compose --env-file /run/rout/runtime.env exec -T app bun scripts/cron-runner.ts %i
+EnvironmentFile=/run/rout-app/runtime.env
+ExecStart=/usr/bin/docker compose --env-file /run/rout-app/runtime.env exec -T app bun scripts/cron-runner.ts %i
 TimeoutStartSec=20min
 # A failed job must alarm, not pass silently: wire OnFailure to the
 # operator alert unit on the host.
