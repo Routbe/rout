@@ -1,31 +1,21 @@
 # rout-zkdb-app: running app, ZK-database layer (CEILING-4).
-# Encrypt/decrypt under per-user keys + blind-index HMAC, plus key
-# provisioning. The Transit create-key endpoint requires the update
-# capability (create alone is refused by a real OpenBao — proven in
-# the neon-exit CI), so update is granted on the key path itself;
-# deliberately NO config path and NO delete capability: the app can
-# never destroy a user key or reconfigure it through
-# keys/<name>/config, that is rout-zkdb-shred's alone. A key
-# created with weaker properties (e.g. exportable) is caught by
-# provision's read-back verification, which refuses to register
-# it — fail-closed, at worst a provisioning DoS.
+# Encrypt/decrypt under per-user keys + blind-index HMAC, plus
+# read-only key metadata for provision read-back verification.
+# Key CREATION belongs to the provision/shred worker
+# (rout-zkdb-shred): the Transit create-key endpoint requires the
+# update capability, and an update grant on transit/keys/rout-user-*
+# would also match the /config and /rotate sub-paths (glob prefix
+# matching; an explicit deny there does not win — proven against a
+# real OpenBao in the neon-exit CI), letting a compromised app
+# reconfigure or rotate every user key. Read-only here keeps that
+# boundary exact: the app can never create, reconfigure, rotate or
+# destroy a user key. Provisioning therefore pre-creates the key
+# under the provision/shred role, then the app wraps + registers
+# the DEK; if the key is absent the app fails closed.
 # See docs/security/ZK-DATABASE.md.
 
 path "transit/keys/rout-user-*" {
-  capabilities = ["create", "read", "update"]
-}
-
-# The glob above also matches sub-paths, so the endpoints that
-# would let the app reconfigure or rotate a user key are denied
-# explicitly (deny wins over the glob grant).
-path "transit/keys/rout-user-*/config" {
-  capabilities = ["deny"]
-}
-path "transit/keys/rout-user-*/rotate" {
-  capabilities = ["deny"]
-}
-path "transit/keys/rout-user-*/trim" {
-  capabilities = ["deny"]
+  capabilities = ["read"]
 }
 
 path "transit/encrypt/rout-user-*" {

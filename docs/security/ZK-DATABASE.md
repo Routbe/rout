@@ -44,9 +44,11 @@ maakt het af, en niemand krijgt te horen dat data weg is terwijl dat
 niet zo is. OpenBao onbereikbaar tijdens shred = fout, geen complete.
 
 Rollenscheiding (`deploy/openbao/policies/`): `rout-zkdb-app`
-(create/read/update op de key-path — het Transit-create-endpoint
-vereist update — plus encrypt/decrypt/hmac, géén delete en
-config/rotate/trim expliciet deny) versus
+(read-only key-metadata plus encrypt/decrypt/hmac; key-creatie
+hoort bij de provision/shred-worker, want het Transit-create-
+endpoint vereist update en een update-grant op
+`transit/keys/rout-user-*` matcht via glob-prefix ook `/config`
+en `/rotate` — tegen een echte OpenBao bewezen in de neon-exit-CI) versus
 `rout-zkdb-shred` (create/read/update/delete + config, géén
 encrypt/decrypt). Alleen de purge-worker houdt de shred-rol;
 rout-admin houdt geen van beide en de code weigert in admin-mode.

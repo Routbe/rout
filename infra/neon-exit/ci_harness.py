@@ -1104,28 +1104,32 @@ def main() -> int:
         policy_negatives(lease_token)
 
         seed_publisher()
-        # Transit provisioning under the app AppRole on a throwaway
-        # user key, including the weaken attempt the update
-        # capability must not allow to stick.
+        # Key creation belongs to the provision/shred role; the app
+        # role is read-only on keys (an update grant would also
+        # match /config and /rotate through glob prefix matching).
         app_token = approle_token("rout-zkdb-app")
-        probe_key = "rout-user-11111111-1111-4111-8111-111111111111"
-        status, _ = bao.call("POST", f"transit/keys/{probe_key}",
-                             {"type": "aes256-gcm96", "derived": True,
-                              "deletion_allowed": True,
-                              "exportable": False,
-                              "allow_plaintext_backup": False},
-                             token=app_token)
-        check("transit app can provision user key", status in (200, 204),
+        shred_token = approle_token("rout-zkdb-shred")
+        status, _ = bao.call(
+            "POST", f"transit/keys/rout-user-{ZK_USER}",
+            {"type": "aes256-gcm96", "derived": True,
+             "deletion_allowed": True, "exportable": False,
+             "allow_plaintext_backup": False}, token=app_token)
+        check("transit app cannot create user keys", status == 403,
               str(status))
-        bao.call("POST", f"transit/keys/{probe_key}",
-                 {"exportable": True, "allow_plaintext_backup": True},
-                 token=app_token)
-        probe = bao.must("GET", f"transit/keys/{probe_key}",
+        status, _ = bao.call(
+            "POST", f"transit/keys/rout-user-{ZK_USER}",
+            {"type": "aes256-gcm96", "derived": True,
+             "deletion_allowed": True, "exportable": False,
+             "allow_plaintext_backup": False}, token=shred_token)
+        check("transit provision/shred role creates user key",
+              status in (200, 204), str(status))
+        probe = bao.must("GET", f"transit/keys/rout-user-{ZK_USER}",
                          token=app_token)["data"]
-        check("transit app cannot weaken key properties",
+        check("transit app reads key metadata, properties exact",
               probe["exportable"] is False
               and probe["allow_plaintext_backup"] is False
-              and probe["derived"] is True)
+              and probe["derived"] is True
+              and probe["deletion_allowed"] is True)
         zk_phase("provision",
                  f"postgresql://postgres:"
                  f"{urllib.parse.quote(OWNER_PW, safe='')}"

@@ -193,11 +193,13 @@ export class OpenBaoUserKeyTransit implements UserKeyTransitPort {
 
   async provisionUserKey(userId: string): Promise<void> {
     const name = userTransitKeyName(userId);
-    // Idempotent without update rights: the app policy grants
-    // create+read on user keys, never update/config/delete, so a
-    // retry after a crashed provision must not POST over the
-    // existing key (that needs the update capability). Read first;
-    // only create when absent, then verify either way.
+    // Idempotent and least-privilege: the app policy is read-only
+    // on user keys (key creation belongs to the provision/shred
+    // role; an update grant would also match /config and /rotate
+    // through glob prefix matching). Read first; only create when
+    // absent — under the app role that fails closed, which is the
+    // signal provisioning skipped the provision worker — then
+    // verify the properties either way.
     const existing = await this.#call("GET", `keys/${name}`, null, [200, 404]);
     if (existing.status === 404) {
       await this.#call("POST", `keys/${name}`, {
