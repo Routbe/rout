@@ -167,7 +167,7 @@ static_resources:
             max_requests: 4096
             max_retries: 3
       outlier_detection:
-        consecutive_5xx_errors: { value: 5 }
+        consecutive_5xx: { value: 5 }
         interval: 10s
         base_ejection_time: 30s
         max_ejection_percent: 50
@@ -221,7 +221,7 @@ static_resources:
             max_requests: 4096
             max_retries: 3
       outlier_detection:
-        consecutive_5xx_errors: { value: 5 }
+        consecutive_5xx: { value: 5 }
         interval: 10s
         base_ejection_time: 30s
         max_ejection_percent: 50
@@ -275,7 +275,7 @@ static_resources:
             max_requests: 4096
             max_retries: 3
       outlier_detection:
-        consecutive_5xx_errors: { value: 5 }
+        consecutive_5xx: { value: 5 }
         interval: 10s
         base_ejection_time: 30s
         max_ejection_percent: 50
@@ -329,7 +329,7 @@ static_resources:
             max_requests: 4096
             max_retries: 3
       outlier_detection:
-        consecutive_5xx_errors: { value: 5 }
+        consecutive_5xx: { value: 5 }
         interval: 10s
         base_ejection_time: 30s
         max_ejection_percent: 50
