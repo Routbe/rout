@@ -612,8 +612,17 @@ def network_connect(from_container: str, host: str, user: str,
            "-e", "PGSSLROOTCERT=/run/tls/ca.crt",
            "-e", f"PGCHANNELBINDING={channel_binding}"]
     if cert:
-        env += ["-e", f"PGSSLCERT=/run/tls/{cert}.crt",
-                "-e", f"PGSSLKEY=/run/tls/{cert}.key"]
+        # libpq refuses a client key with group/world access unless
+        # root-owned 0640; the bind-mounted throwaway keys are
+        # runner-owned 0644 (the OpenBao plugin needs to read its
+        # copy), so stage a 0600 root-owned copy inside the
+        # container for this connection.
+        run(["docker", "exec", from_container, "sh", "-c",
+             f"cp /run/tls/{cert}.crt /tmp/ci-client.crt && "
+             f"cp /run/tls/{cert}.key /tmp/ci-client.key && "
+             "chmod 600 /tmp/ci-client.key"], timeout=30)
+        env += ["-e", "PGSSLCERT=/tmp/ci-client.crt",
+                "-e", "PGSSLKEY=/tmp/ci-client.key"]
     else:
         env += ["-e", "PGSSLCERT=/nonexistent.crt",
                 "-e", "PGSSLKEY=/nonexistent.key"]
@@ -872,6 +881,12 @@ def replication_round(specs: list[TableSpec], lease_token: str) -> dict:
     ruser, rpw = repl["data"]["username"], repl["data"]["password"]
     issue_cert("rout-db-client", ruser, 900, "client-replicator",
                token=lease_token)
+    # The subscriber apply worker (postgres, uid 70) reads this key
+    # through the subscription conninfo: same ownership rule as
+    # the server key.
+    (TLS / "client-replicator.key").chmod(0o600)
+    run(["sudo", "chown", "70:70", str(TLS / "client-replicator.key")],
+        check_rc=False, timeout=30)
     ok, out = network_connect(
         DST, SRC, ruser, rpw, "client-replicator",
         sql="SELECT ssl || ':' || coalesce(client_dn, 'none') "
