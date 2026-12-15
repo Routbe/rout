@@ -3,7 +3,7 @@
  * Fail-closed Assurance Graph: a graph may only exist when both clean
  * container builds agree bit-for-bit, the SBOM is CycloneDX, the SLSA
  * provenance subject is the image digest, and every required evidence
- * kind (TLA+ x2, Tamarin, PG18 replay, 589 definers, Chromium) is present
+ * kind (TLA+ x2, Tamarin, PG18 replay, 600 definers, Chromium) is present
  * exactly once, successful and bound to the same commit. Tampering with
  * any node or the root must be detected.
  */
@@ -32,7 +32,7 @@ function evidence(kind: string, overrides: Record<string, unknown> = {}) {
     runId: "123",
     runAttempt: "1",
     conclusion: "success",
-    facts: kind === "definer-589" ? { definerCount: 589 } : {},
+    facts: kind === "definer-600" ? { definerCount: 600 } : {},
     reports: [file(`${kind}-report.txt`)],
     sources: [file(`formal/${kind}.tla`)],
     ...overrides,
@@ -105,11 +105,11 @@ describe("assurance graph construction (fail-closed)", () => {
     expect(() => buildGraph(input({ evidence: foreign }))).toThrow(/!= graph commit/);
   });
 
-  it("refuses a definer count other than 589 and a non-CycloneDX SBOM", () => {
+  it("refuses a definer count other than 600 and a non-CycloneDX SBOM", () => {
     const all = REQUIRED_EVIDENCE_KINDS.map((kind: string) =>
-      kind === "definer-589" ? evidence(kind, { facts: { definerCount: 586 } }) : evidence(kind),
+      kind === "definer-600" ? evidence(kind, { facts: { definerCount: 586 } }) : evidence(kind),
     );
-    expect(() => buildGraph(input({ evidence: all }))).toThrow(/definerCount must be 589/);
+    expect(() => buildGraph(input({ evidence: all }))).toThrow(/definerCount must be 600/);
     expect(() =>
       buildGraph(input({ sbom: { ...file("sbom.json"), format: "SPDX", specVersion: "2.3" } })),
     ).toThrow(/CycloneDX/);
