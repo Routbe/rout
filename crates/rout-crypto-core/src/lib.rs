@@ -14,14 +14,24 @@
 //! - a [`session::Session`] is `Active`, `Revoked` or `Expired`; only
 //!   `Active` exposes authorization, and revocation/expiry consume it.
 //!
+//! Exit-A consolidation modules: [`hash`] (SHA-2/HMAC/HKDF/base64url),
+//! [`token_mint`] (mint + stored-hash forms), [`dpop_verify`] (full
+//! RFC 9449 parsing/binding; Ed25519 via ed25519-dalek
+//! `verify_strict` behind feature `ed25519-verify`), [`opaque`]
+//! (RFC 9807 state machine + setup-key derivation), [`prf_kdf`]
+//! (WebAuthn-PRF guest/recovery derivation), [`envelope`] (RVE1
+//! framing + kind/holder policy) and [`pades_ers`] (RFC 4998 hash
+//! trees, strict DER, hybrid PAdES signer policy). KEM/AEAD/OPAQUE
+//! engine primitives with an existing audited home stay behind
+//! traits; everything around them is owned here.
+//!
 //! The crate is `no_std` (+ `alloc`), forbids unsafe code, zeroizes
 //! secret material on drop and compares secrets/identifiers that must
-//! not leak through timing with `subtle` constant-time equality.
-//! Signature primitives stay with the caller behind the
-//! [`SignatureVerifier`] trait; this crate owns the state machines
-//! around them. Kani harnesses (`cfg(kani)`) prove the pure predicates
-//! over bounded inputs, and the `fuzz/` cargo-fuzz targets differential-
-//! test the parsers against independent reference implementations.
+//! not leak through timing with `subtle` constant-time equality
+//! (dudect timing-leak gate in CI: `examples/dudect_ct.rs`). Kani
+//! harnesses (`cfg(kani)`) prove the pure predicates over bounded
+//! inputs, and the `fuzz/` cargo-fuzz targets differential-test the
+//! parsers against independent reference implementations.
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -29,11 +39,18 @@
 extern crate alloc;
 
 pub mod dpop;
+pub mod dpop_verify;
+pub mod envelope;
 pub mod fapi;
+pub mod hash;
+pub mod opaque;
+pub mod pades_ers;
 pub mod pkce;
+pub mod prf_kdf;
 pub mod secret;
 pub mod session;
 pub mod token;
+pub mod token_mint;
 
 /// A signature check supplied by the caller (Ed25519/ES256 in the
 /// enclave or server today). Returning `true` is the *only* way a

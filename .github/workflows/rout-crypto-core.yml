@@ -1,9 +1,10 @@
-# rout-crypto-core (crates/rout-crypto-core): the pure validation core
-# must itself stay verifiable — fmt, clippy -D warnings, unit tests,
-# native + wasm32 release builds, Kani bounded proofs and short
-# cargo-fuzz differential runs. Path-filtered so unrelated PRs do not
-# pay for it; this workflow is not a required check and must not
-# become one without Jona's akkoord.
+# rout-crypto-core (crates/rout-crypto-core): the consolidated crypto
+# core must itself stay verifiable — fmt, clippy -D warnings, unit
+# tests (all features, incl. ed25519-dalek verify), native + wasm32
+# release builds, Kani bounded proofs, short cargo-fuzz differential
+# runs and the dudect timing-leak gate. Path-filtered so unrelated
+# PRs do not pay for it; this workflow is not a required check and
+# must not become one without Jona's akkoord.
 name: rout-crypto-core
 
 on:
@@ -46,14 +47,14 @@ jobs:
       - name: Format check
         run: cargo fmt --check
       - name: Clippy (warnings are failures)
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
       - name: Tests (unit + TS-mirror vectors)
-        run: cargo test --locked
+        run: cargo test --all-features --locked
       - name: Native release build
-        run: cargo build --release --locked
+        run: cargo build --release --all-features --locked
       - name: WASM release build (no_std proof)
         run: |
-          cargo build --release --locked --target wasm32-unknown-unknown
+          cargo build --release --all-features --locked --target wasm32-unknown-unknown
           ls -la target/wasm32-unknown-unknown/release/librout_crypto_core.rlib
 
   kani:
@@ -96,7 +97,31 @@ jobs:
       - name: Differential fuzz runs (60 s per target)
         run: |
           set -euo pipefail
-          for target in fuzz_token_policy fuzz_dpop_fapi fuzz_prompt_pkce; do
+          for target in fuzz_token_policy fuzz_dpop_fapi fuzz_prompt_pkce fuzz_dpop_parse fuzz_envelope_ers fuzz_token_opaque; do
             echo "== $target =="
             cargo +nightly fuzz run "$target" -- -max_total_time=60 -timeout=10
           done
+
+  dudect:
+    name: rout-crypto-core dudect timing-leak gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-crypto-core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustc -vV
+      # Statistical gate (Welch t, |t| <= 10): the self-test must
+      # detect an artificially leaky compare, then the real
+      # constant-time paths must show no leak. See
+      # examples/dudect_ct.rs for method and honest limits.
+      - name: dudect self-test (harness sensitivity)
+        run: cargo run --release --locked --example dudect_ct -- --self-test
+      - name: dudect constant-time paths
+        run: cargo run --release --locked --example dudect_ct

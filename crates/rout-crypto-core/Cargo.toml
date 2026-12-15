@@ -4,17 +4,30 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "AGPL-3.0-only"
-description = "ROUT pure validation core: token/session/DPoP/FAPI policy as compile-time type-state machines (no_std, forbid unsafe, zeroize, constant-time, Kani + cargo-fuzz verified)"
+description = "ROUT crypto core: token/session/DPoP/FAPI policy type-state machines plus consolidated hash/KDF, token mint/hash, DPoP verify, OPAQUE state, WebAuthn-PRF KDF, RVE1 envelope and PAdES-LTA/ERS primitives (no_std, forbid unsafe, zeroize, constant-time, Kani + cargo-fuzz + dudect verified)"
 
 # Exact pins, like the wasm crates and tools/rout-verify: the committed
 # Cargo.lock is the reproducible dependency set. The crate is no_std
-# (+ alloc) and builds for wasm32-unknown-unknown; signature primitives
-# stay with the caller (ed25519 in TS/enclave today), this crate owns
-# the policy state machines around them so an unverified token or a
-# consumed jti is unrepresentable as valid.
+# (+ alloc) and builds for wasm32-unknown-unknown.
+#
+# Exit-A consolidation: SHA-2 (RustCrypto), HMAC/HKDF constructions,
+# token mint/hash, full DPoP parsing/binding, OPAQUE state, PRF KDF,
+# RVE1 envelope framing/policy and PAdES/ERS tree/DER primitives live
+# here. Curve/KEM/AEAD primitives that already have an audited home
+# (noble ML-KEM/XChaCha in the enclave, pinned OPAQUE Wasm engine)
+# stay behind traits; Ed25519 verification is available in-crate
+# behind the `ed25519-verify` feature (ed25519-dalek verify_strict),
+# kept optional so Kani/fuzz policy builds stay free of curve
+# arithmetic. CI builds and tests --all-features.
 [dependencies]
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"], optional = true }
+
+[features]
+default = []
+ed25519-verify = ["dep:ed25519-dalek"]
 
 [profile.release]
 opt-level = 3
