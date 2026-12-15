@@ -77,7 +77,8 @@ python3 "$REPO/infra/release/release_engine.py" render-rds \
   --green-pct 0 --out "$RUNTIME/rds.json"
 # mktemp -d is 0700; the Envoy container user must traverse it to
 # read the throwaway certs (else: "incomplete private key").
-chmod 755 "$WORK" "$SECRETS" "$SECRETS"/* "$RUNTIME" "$LOGS"
+chmod 755 "$WORK" "$SECRETS" "$SECRETS"/* "$RUNTIME"
+chmod 777 "$LOGS" # container user writes access.log (throwaway)
 chmod 644 "$SECRETS"/*/* "$RUNTIME/rds.json"
 find "$SECRETS" -type f -printf "%p %s bytes\n" | sort
 

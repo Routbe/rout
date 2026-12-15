@@ -77,7 +77,7 @@ static_resources:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
                 rds:
                   route_config_name: public_routes
-                  config_source: { path: /run/rout-envoy/rds.json }
+                  config_source: { path_config_source: { path: /run/rout-envoy/rds.json } }
           transport_socket:
             name: envoy.transport_sockets.tls
             typed_config:
@@ -133,7 +133,7 @@ static_resources:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
                 rds:
                   route_config_name: admin_routes
-                  config_source: { path: /run/rout-envoy/rds.json }
+                  config_source: { path_config_source: { path: /run/rout-envoy/rds.json } }
           transport_socket:
             name: envoy.transport_sockets.tls
             typed_config:

@@ -71,7 +71,7 @@ class TestPqEdge(unittest.TestCase):
         for listener in listeners:
             hcm = listener["filter_chains"][0]["filters"][0]["typed_config"]
             self.assertNotIn("request_headers_to_remove", hcm)
-            self.assertEqual(hcm["rds"]["config_source"]["path"],
+            self.assertEqual(hcm["rds"]["config_source"]["path_config_source"]["path"],
                              "/run/rout-envoy/rds.json")
         self.assertEqual(doc["admin"]["address"]["pipe"]["path"],
                          "/run/rout-envoy/admin.sock")

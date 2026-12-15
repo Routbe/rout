@@ -35,7 +35,7 @@ static_resources:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
                 rds:
                   route_config_name: public_routes
-                  config_source: { path: /tmp/rout-envoy-test/rds.json }
+                  config_source: { path_config_source: { path: /tmp/rout-envoy-test/rds.json } }
   clusters:
     - name: app_blue
       type: STATIC
