@@ -12,7 +12,7 @@
 //!
 //! Every coefficient and intermediate lives on the stack of this module and is
 //! zeroized before return; the host zero-fills the whole linear memory after.
-use sha2::{Digest, Sha256};
+use rout_crypto_core::hash::sha256;
 use zeroize::Zeroize;
 
 pub const MAX_SECRET: usize = 64;
@@ -51,13 +51,20 @@ pub fn gf_inv(a: u8) -> u8 {
 }
 
 pub fn commitment(ctx: &[u8], x: u8, y: &[u8], out: &mut [u8; COMMIT_LEN]) {
-    let mut h = Sha256::new();
-    h.update(b"rout.sss.commit.v1");
-    h.update([ctx.len() as u8]);
-    h.update(ctx);
-    h.update([x]);
-    h.update(y);
-    out.copy_from_slice(&h.finalize());
+    // SHA-256 from rout-crypto-core (same bytes as before).
+    let mut input = [0u8; 18 + 1 + CONTEXT_MAX + 1 + MAX_SECRET];
+    let mut n = 0usize;
+    input[n..n + 18].copy_from_slice(b"rout.sss.commit.v1");
+    n += 18;
+    input[n] = ctx.len() as u8;
+    n += 1;
+    input[n..n + ctx.len()].copy_from_slice(ctx);
+    n += ctx.len();
+    input[n] = x;
+    n += 1;
+    input[n..n + y.len()].copy_from_slice(y);
+    n += y.len();
+    out.copy_from_slice(&sha256(&input[..n]));
 }
 
 fn ct_eq(a: &[u8], b: &[u8]) -> u8 {
@@ -69,15 +76,31 @@ fn ct_eq(a: &[u8], b: &[u8]) -> u8 {
 }
 
 pub fn args_ok(len: usize, k: usize, n: usize, ctx: usize) -> bool {
-    len >= 1 && len <= MAX_SECRET && k >= 2 && k <= n && n <= MAX_SHARES && ctx >= 1 && ctx <= CONTEXT_MAX
+    (1..=MAX_SECRET).contains(&len)
+        && k >= 2
+        && k <= n
+        && n <= MAX_SHARES
+        && (1..=CONTEXT_MAX).contains(&ctx)
 }
 
 /// Splits `secret` into n shares of threshold k. `random` must hold
 /// (k - 1) * len fresh random bytes (the coefficients); it is zeroized here.
 /// `shares` gets n * (1 + len) bytes, `commits` n * 32.
-pub fn split(secret: &[u8], k: usize, n: usize, ctx: &[u8], random: &mut [u8], shares: &mut [u8], commits: &mut [u8]) -> bool {
+pub fn split(
+    secret: &[u8],
+    k: usize,
+    n: usize,
+    ctx: &[u8],
+    random: &mut [u8],
+    shares: &mut [u8],
+    commits: &mut [u8],
+) -> bool {
     let len = secret.len();
-    if !args_ok(len, k, n, ctx.len()) || random.len() != (k - 1) * len || shares.len() != n * (1 + len) || commits.len() != n * COMMIT_LEN {
+    if !args_ok(len, k, n, ctx.len())
+        || random.len() != (k - 1) * len
+        || shares.len() != n * (1 + len)
+        || commits.len() != n * COMMIT_LEN
+    {
         random.zeroize();
         return false;
     }
@@ -110,8 +133,21 @@ pub const E_COMMIT: i32 = -6;
 
 /// Lagrange interpolation at 0 over m >= k shares (each 1 + len bytes) whose
 /// commitments must all match. Writes len bytes to `out`.
-pub fn combine(shares: &[u8], m: usize, len: usize, k: usize, commits: &[u8], ctx: &[u8], out: &mut [u8]) -> Result<(), i32> {
-    if !args_ok(len, k, MAX_SHARES, ctx.len()) || m > MAX_SHARES || shares.len() != m * (1 + len) || commits.len() != m * COMMIT_LEN || out.len() != len {
+pub fn combine(
+    shares: &[u8],
+    m: usize,
+    len: usize,
+    k: usize,
+    commits: &[u8],
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), i32> {
+    if !args_ok(len, k, MAX_SHARES, ctx.len())
+        || m > MAX_SHARES
+        || shares.len() != m * (1 + len)
+        || commits.len() != m * COMMIT_LEN
+        || out.len() != len
+    {
         return Err(-1);
     }
     if m < k {
@@ -124,8 +160,8 @@ pub fn combine(shares: &[u8], m: usize, len: usize, k: usize, commits: &[u8], ct
         if x == 0 {
             return Err(-1);
         }
-        for l in 0..i {
-            if xs[l] == x {
+        for prev in xs.iter().take(i) {
+            if *prev == x {
                 return Err(-1);
             }
         }

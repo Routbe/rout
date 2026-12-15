@@ -1,0 +1,1255 @@
+//! Hybrid PAdES-LTA CMS engine (feature `primitives`), consolidated
+//! from `src/lib/sign/pades/hybrid-lta.ts` + `src/lib/evidence/rfc3161.ts`.
+//!
+//! Profile (ETSI EN 319 142-1 shape, ROUT strictness): one detached
+//! CMS SignedData carrying exactly two SignerInfos — Ed25519 and
+//! ML-DSA-65 — over the same PDF ByteRange digest, each with a
+//! signature-time-stamp unsigned attribute (B-T), plus RFC 3161
+//! document-timestamp verification (B-LTA archive stamp). Both
+//! signatures are required; a classical-only CMS is a downgrade and
+//! is refused, never negotiated down. Signer and TSA certificates
+//! are pinned by SPKI SHA-256 fingerprint.
+//!
+//! Structure is validated twice: by the `cms`/`x509-cert` crates
+//! (RFC 5652 / RFC 5280 types) and by this module's strict DER walk
+//! over the raw bytes (signedAttrs must be DER-sorted and are
+//! verified over their exact SET OF encoding — re-encoding parsed
+//! attributes would be a different, weaker check).
+//!
+//! Signature algorithms in profile: Ed25519, ML-DSA-65 and P-256
+//! ECDSA (TSA signers). RSA / P-384 / P-521 CMS signatures are
+//! refused fail-closed (`bad-signature`): the consolidated core
+//! carries no RSA verifier, and silently keeping a TS fallback for
+//! them would defeat the consolidation. That is a profile decision
+//! to revisit with a QTSP adapter, documented in the PR.
+//!
+//! Honest scope: cryptographic profile engine only — not a
+//! PAdES/qualified signature service (QTSP adapter, DSS validation
+//! data and PDF incremental-update plumbing are not claimed).
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use crate::hash::{hex_encode, sha256};
+use crate::pades_ers::{
+    der_children, der_parse, der_read, der_sort_set, der_tlv, DerNode, HashAlgorithm,
+};
+use crate::primitives::{
+    ed25519_sign, ed25519_verify_strict, mldsa65_sign, mldsa65_verify, p256_verify_digest,
+};
+
+/// OID constants of the profile (mirror of TS `OID` in der.ts).
+pub mod oid {
+    /// id-data.
+    pub const DATA: &str = "1.2.840.113549.1.7.1";
+    /// id-signedData.
+    pub const SIGNED_DATA: &str = "1.2.840.113549.1.7.2";
+    /// contentType attribute.
+    pub const CONTENT_TYPE: &str = "1.2.840.113549.1.9.3";
+    /// messageDigest attribute.
+    pub const MESSAGE_DIGEST: &str = "1.2.840.113549.1.9.4";
+    /// signingTime attribute.
+    pub const SIGNING_TIME: &str = "1.2.840.113549.1.9.5";
+    /// signature-time-stamp token attribute.
+    pub const SIGNATURE_TIMESTAMP: &str = "1.2.840.113549.1.9.16.2.14";
+    /// id-ct-TSTInfo.
+    pub const TST_INFO: &str = "1.2.840.113549.1.9.16.1.4";
+    /// Ed25519.
+    pub const ED25519: &str = "1.3.101.112";
+    /// ML-DSA-65 (RFC 9881, parameters MUST be absent).
+    pub const ML_DSA_65: &str = "2.16.840.1.101.3.4.3.18";
+    /// ecPublicKey.
+    pub const EC_PUBLIC_KEY: &str = "1.2.840.10045.2.1";
+    /// ecdsa-with-SHA256.
+    pub const ECDSA_SHA256: &str = "1.2.840.10045.4.3.2";
+    /// ecdsa-with-SHA384.
+    pub const ECDSA_SHA384: &str = "1.2.840.10045.4.3.3";
+    /// ecdsa-with-SHA512.
+    pub const ECDSA_SHA512: &str = "1.2.840.10045.4.3.4";
+    /// prime256v1.
+    pub const P256: &str = "1.2.840.10045.3.1.7";
+}
+
+/// Evidence failure: stable code + message, mirroring TS
+/// `EvidenceError` so callers/tests keep matching on both.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PadesError {
+    /// Stable machine code (`bad-cms`, `downgrade`, ...).
+    pub code: &'static str,
+    /// Human message (contains the TS keywords tests match on).
+    pub message: String,
+}
+
+fn fail<T>(code: &'static str, message: impl Into<String>) -> Result<T, PadesError> {
+    Err(PadesError {
+        code,
+        message: message.into(),
+    })
+}
+
+// ------------------------------------------------------------------ DER helpers
+
+fn content<'a>(bytes: &'a [u8], node: &DerNode) -> &'a [u8] {
+    &bytes[node.start + node.header_len..node.start + node.header_len + node.len]
+}
+
+fn raw<'a>(bytes: &'a [u8], node: &DerNode) -> &'a [u8] {
+    &bytes[node.start..node.start + node.header_len + node.len]
+}
+
+fn children(bytes: &[u8], node: &DerNode, code: &'static str) -> Result<Vec<DerNode>, PadesError> {
+    der_children(bytes, node).map_err(|_| PadesError {
+        code,
+        message: "malformed DER structure".to_string(),
+    })
+}
+
+fn expect_tag(node: &DerNode, tag: u8, code: &'static str, what: &str) -> Result<(), PadesError> {
+    if node.tag != tag {
+        return fail(
+            code,
+            format!("{what}: unexpected DER tag 0x{:02x}", node.tag),
+        );
+    }
+    Ok(())
+}
+
+fn oid_string(bytes: &[u8], node: &DerNode) -> Result<String, PadesError> {
+    if node.tag != 0x06 {
+        return fail("bad-cms", "expected OID");
+    }
+    let c = content(bytes, node);
+    if c.is_empty() {
+        return fail("bad-cms", "empty OID");
+    }
+    let mut parts: Vec<u64> = Vec::new();
+    let mut x: u64 = 0;
+    for &b in c {
+        x = x
+            .checked_shl(7)
+            .and_then(|v| v.checked_add((b & 0x7f) as u64))
+            .ok_or(PadesError {
+                code: "bad-cms",
+                message: "OID arc overflow".to_string(),
+            })?;
+        if b & 0x80 == 0 {
+            parts.push(x);
+            x = 0;
+        }
+    }
+    if c[c.len() - 1] & 0x80 != 0 {
+        return fail("bad-cms", "truncated OID arc");
+    }
+    let first = parts.remove(0);
+    let (a, b) = if first < 80 {
+        (first / 40, first % 40)
+    } else {
+        (2, first - 80)
+    };
+    let mut out = format!("{a}.{b}");
+    for part in parts {
+        out.push_str(&format!(".{part}"));
+    }
+    Ok(out)
+}
+
+/// Non-negative INTEGER as u128 (serials/nonces in profile fit;
+/// larger values are refused rather than truncated).
+fn integer_u128(bytes: &[u8], node: &DerNode) -> Result<u128, PadesError> {
+    if node.tag != 0x02 {
+        return fail("bad-cms", "expected INTEGER");
+    }
+    let c = content(bytes, node);
+    if c.is_empty() || c.len() > 17 || (c.len() == 17 && c[0] != 0) {
+        return fail("bad-cms", "INTEGER out of profile range");
+    }
+    if c[0] & 0x80 != 0 {
+        return fail("bad-cms", "negative INTEGER out of profile");
+    }
+    let mut v: u128 = 0;
+    for &b in c {
+        v = (v << 8) | b as u128;
+    }
+    Ok(v)
+}
+
+fn oid_der(dotted: &str) -> Vec<u8> {
+    let parts: Vec<u64> = dotted
+        .split('.')
+        .map(|p| p.parse().expect("static OID"))
+        .collect();
+    let mut body = Vec::new();
+    let mut arcs = alloc::vec![parts[0] * 40 + parts[1]];
+    arcs.extend_from_slice(&parts[2..]);
+    for arc in arcs {
+        let mut stack = alloc::vec![(arc & 0x7f) as u8];
+        let mut x = arc >> 7;
+        while x > 0 {
+            stack.push(((x & 0x7f) as u8) | 0x80);
+            x >>= 7;
+        }
+        stack.reverse();
+        body.extend_from_slice(&stack);
+    }
+    der_tlv(0x06, &body)
+}
+
+fn int_der(v: u64) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut x = v;
+    loop {
+        bytes.push((x & 0xff) as u8);
+        x >>= 8;
+        if x == 0 {
+            break;
+        }
+    }
+    bytes.reverse();
+    if bytes[0] & 0x80 != 0 {
+        bytes.insert(0, 0);
+    }
+    der_tlv(0x02, &bytes)
+}
+
+fn seq(parts: &[Vec<u8>]) -> Vec<u8> {
+    der_tlv(0x30, &parts.concat())
+}
+
+fn set_of(parts: &[Vec<u8>]) -> Vec<u8> {
+    der_tlv(0x31, &der_sort_set(parts).concat())
+}
+
+fn algorithm_identifier(oid_str: &str) -> Vec<u8> {
+    seq(&[oid_der(oid_str)])
+}
+
+// ------------------------------------------------------------------ time
+
+/// Days-from-civil (Howard Hinnant's algorithm) -> unix seconds.
+fn unix_from_civil(y: i64, m: u32, d: u32, hh: u32, mm: u32, ss: u32) -> Option<i64> {
+    if !(1..=12).contains(&m) || d == 0 || d > 31 || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    let y_adj = if m <= 2 { y - 1 } else { y };
+    let era = if y_adj >= 0 { y_adj } else { y_adj - 399 } / 400;
+    let yoe = y_adj - era * 400;
+    let mp = if m > 2 { m - 3 } else { m + 9 } as i64;
+    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hh as i64 * 3600 + mm as i64 * 60 + ss as i64)
+}
+
+fn civil_from_unix(unix: i64) -> (i64, u32, u32, u32, u32, u32) {
+    let days = unix.div_euclid(86_400);
+    let secs = unix.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (
+        if m <= 2 { y + 1 } else { y },
+        m,
+        d,
+        (secs / 3600) as u32,
+        ((secs % 3600) / 60) as u32,
+        (secs % 60) as u32,
+    )
+}
+
+fn generalized_time_der(unix: i64) -> Vec<u8> {
+    let (y, m, d, hh, mm, ss) = civil_from_unix(unix);
+    der_tlv(
+        0x18,
+        format!("{y:04}{m:02}{d:02}{hh:02}{mm:02}{ss:02}Z").as_bytes(),
+    )
+}
+
+/// Parse UTCTime (0x17) / GeneralizedTime (0x18), UTC `Z` form only
+/// (fractional seconds tolerated and truncated, offsets refused —
+/// the profile's issuers emit Z; guessing offsets is how validity
+/// windows get bypassed).
+fn parse_time(bytes: &[u8], node: &DerNode) -> Result<i64, PadesError> {
+    let text = core::str::from_utf8(content(bytes, node)).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "time is not ASCII".to_string(),
+    })?;
+    let digits = |s: &str| -> Result<i64, PadesError> {
+        s.parse().map_err(|_| PadesError {
+            code: "bad-cert",
+            message: "malformed time".to_string(),
+        })
+    };
+    match node.tag {
+        0x17 => {
+            // YYMMDDHHMMSSZ
+            if text.len() != 13 || !text.ends_with('Z') {
+                return fail("bad-cert", "UTCTime must be YYMMDDHHMMSSZ");
+            }
+            let yy = digits(&text[0..2])?;
+            let year = if yy >= 50 { 1900 + yy } else { 2000 + yy };
+            unix_from_civil(
+                year,
+                digits(&text[2..4])? as u32,
+                digits(&text[4..6])? as u32,
+                digits(&text[6..8])? as u32,
+                digits(&text[8..10])? as u32,
+                digits(&text[10..12])? as u32,
+            )
+            .ok_or(PadesError {
+                code: "bad-cert",
+                message: "invalid UTCTime".to_string(),
+            })
+        }
+        0x18 => {
+            // YYYYMMDDHHMMSS[.fff]Z
+            let core = text.strip_suffix('Z').ok_or(PadesError {
+                code: "bad-cert",
+                message: "GeneralizedTime must be UTC Z".to_string(),
+            })?;
+            let core = core.split('.').next().unwrap_or(core);
+            if core.len() != 14 {
+                return fail("bad-cert", "GeneralizedTime must be YYYYMMDDHHMMSSZ");
+            }
+            unix_from_civil(
+                digits(&core[0..4])?,
+                digits(&core[4..6])? as u32,
+                digits(&core[6..8])? as u32,
+                digits(&core[8..10])? as u32,
+                digits(&core[10..12])? as u32,
+                digits(&core[12..14])? as u32,
+            )
+            .ok_or(PadesError {
+                code: "bad-cert",
+                message: "invalid GeneralizedTime".to_string(),
+            })
+        }
+        _ => fail("bad-cert", "expected UTCTime/GeneralizedTime"),
+    }
+}
+
+// ------------------------------------------------------------------ certificates
+
+/// Parsed signer/TSA certificate (profile fields only).
+#[derive(Debug, Clone)]
+pub struct ParsedCertificate {
+    /// Full DER.
+    pub raw: Vec<u8>,
+    /// Issuer Name DER (sid binding).
+    pub issuer_raw: Vec<u8>,
+    /// Serial number.
+    pub serial: u128,
+    /// Validity start (unix seconds).
+    pub not_before: i64,
+    /// Validity end (unix seconds).
+    pub not_after: i64,
+    /// SubjectPublicKeyInfo DER (pin input).
+    pub spki_raw: Vec<u8>,
+    /// SPKI algorithm OID.
+    pub spki_algorithm_oid: String,
+    /// SPKI parameters OID (curve), if present and an OID.
+    pub spki_parameters_oid: Option<String>,
+    /// Subject public key bytes (BIT STRING payload).
+    pub public_key_bytes: Vec<u8>,
+}
+
+impl ParsedCertificate {
+    /// SPKI SHA-256 fingerprint, lowercase hex (pin form).
+    pub fn spki_sha256(&self) -> String {
+        hex_encode(&sha256(&self.spki_raw))
+    }
+}
+
+/// Parse a certificate: `x509-cert` crate validates the RFC 5280
+/// structure; the strict DER walk extracts exact raw slices
+/// (issuer, SPKI) the pin/sid checks compare byte-for-byte.
+pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
+    use der::Decode;
+    // Structural validation by the x509-cert crate. ML-DSA SPKIs are
+    // generic AlgorithmIdentifiers there, so the hybrid profile
+    // parses; anything it refuses, we refuse.
+    let _cert = x509_cert::Certificate::from_der(der).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "certificate does not parse as X.509".to_string(),
+    })?;
+    let node = der_parse(der).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "certificate DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-cert", "certificate")?;
+    let parts = children(der, &node, "bad-cert")?;
+    if parts.len() != 3 {
+        return fail(
+            "bad-cert",
+            "certificate must have tbs/signatureAlgorithm/signatureValue",
+        );
+    }
+    expect_tag(&parts[0], 0x30, "bad-cert", "tbsCertificate")?;
+    let fields = children(der, &parts[0], "bad-cert")?;
+    let mut i = 0;
+    if fields.first().map(|f| f.tag) == Some(0xa0) {
+        i = 1; // version [0] EXPLICIT
+    }
+    if fields.len() < i + 6 {
+        return fail("bad-cert", "tbsCertificate too short");
+    }
+    let serial = integer_u128(der, &fields[i])?;
+    let issuer = fields[i + 2];
+    let validity = children(der, &fields[i + 3], "bad-cert")?;
+    if validity.len() != 2 {
+        return fail("bad-cert", "validity must have notBefore/notAfter");
+    }
+    let spki = fields[i + 5];
+    expect_tag(&spki, 0x30, "bad-cert", "subjectPublicKeyInfo")?;
+    let spki_parts = children(der, &spki, "bad-cert")?;
+    if spki_parts.len() != 2 {
+        return fail("bad-cert", "malformed subjectPublicKeyInfo");
+    }
+    let (spki_algorithm_oid, spki_parameters_oid) = algorithm_oid(der, &spki_parts[0])?;
+    expect_tag(&spki_parts[1], 0x03, "bad-cert", "subjectPublicKey")?;
+    let bit_content = content(der, &spki_parts[1]);
+    if bit_content.is_empty() || bit_content[0] != 0 {
+        return fail("bad-cert", "subjectPublicKey must have zero unused bits");
+    }
+    Ok(ParsedCertificate {
+        raw: der.to_vec(),
+        issuer_raw: raw(der, &issuer).to_vec(),
+        serial,
+        not_before: parse_time(der, &validity[0])?,
+        not_after: parse_time(der, &validity[1])?,
+        spki_raw: raw(der, &spki).to_vec(),
+        spki_algorithm_oid,
+        spki_parameters_oid,
+        public_key_bytes: bit_content[1..].to_vec(),
+    })
+}
+
+/// AlgorithmIdentifier -> (oid, parameters-oid if the parameters are
+/// a bare OID, e.g. a named curve).
+fn algorithm_oid(bytes: &[u8], node: &DerNode) -> Result<(String, Option<String>), PadesError> {
+    expect_tag(node, 0x30, "bad-cms", "algorithmIdentifier")?;
+    let parts = children(bytes, node, "bad-cms")?;
+    if parts.is_empty() || parts.len() > 2 {
+        return fail("bad-cms", "malformed algorithmIdentifier");
+    }
+    let oid_str = oid_string(bytes, &parts[0])?;
+    let params = if parts.len() == 2 && parts[1].tag == 0x06 {
+        Some(oid_string(bytes, &parts[1])?)
+    } else {
+        None
+    };
+    Ok((oid_str, params))
+}
+
+fn algorithm_has_parameters(bytes: &[u8], node: &DerNode) -> Result<bool, PadesError> {
+    let parts = children(bytes, node, "bad-cms")?;
+    Ok(parts.len() == 2)
+}
+
+// ------------------------------------------------------------------ CMS signature
+
+/// Verify a CMS signature over `signed_bytes` (the SET OF encoding
+/// of signedAttrs, or the eContent when unsigned-attrs-only).
+/// In-profile algorithms only; anything else is `false`.
+pub fn verify_cms_signature(
+    signature_algorithm_oid: &str,
+    signature_has_parameters: bool,
+    digest_algorithm: HashAlgorithm,
+    signed_bytes: &[u8],
+    signature: &[u8],
+    cert: &ParsedCertificate,
+) -> bool {
+    match signature_algorithm_oid {
+        oid::ED25519 => {
+            cert.spki_algorithm_oid == oid::ED25519
+                && ed25519_verify_strict(&cert.public_key_bytes, signed_bytes, signature)
+        }
+        oid::ML_DSA_65 => {
+            // RFC 9881: parameters absent.
+            !signature_has_parameters
+                && cert.spki_algorithm_oid == oid::ML_DSA_65
+                && mldsa65_verify(&cert.public_key_bytes, signed_bytes, signature)
+        }
+        oid::ECDSA_SHA256 | oid::ECDSA_SHA384 | oid::ECDSA_SHA512 => {
+            let expected = match signature_algorithm_oid {
+                oid::ECDSA_SHA256 => HashAlgorithm::Sha256,
+                oid::ECDSA_SHA384 => HashAlgorithm::Sha384,
+                _ => HashAlgorithm::Sha512,
+            };
+            expected == digest_algorithm
+                && cert.spki_algorithm_oid == oid::EC_PUBLIC_KEY
+                && cert.spki_parameters_oid.as_deref() == Some(oid::P256)
+                && p256_verify_digest(
+                    &cert.public_key_bytes,
+                    &digest_algorithm.digest(signed_bytes),
+                    signature,
+                )
+        }
+        _ => false,
+    }
+}
+
+// ------------------------------------------------------------------ SignedData walk
+
+struct SignedDataParts {
+    encap_oid: String,
+    econtent: Option<Vec<u8>>,
+    certificates: Vec<ParsedCertificate>,
+    signer_nodes: Vec<DerNode>,
+}
+
+/// Strict DER walk of a CMS ContentInfo/SignedData plus structural
+/// validation by the `cms` crate. Returns owned certs + signer
+/// node offsets into `der`.
+fn parse_signed_data(der: &[u8], code: &'static str) -> Result<SignedDataParts, PadesError> {
+    use der::Decode;
+    // cms crate structural validation (RFC 5652 types). The DER walk
+    // below is authoritative for raw slices; if the crate refuses a
+    // structure the walk accepts, we refuse — stricter wins.
+    let content_info = cms::content_info::ContentInfo::from_der(der).map_err(|_| PadesError {
+        code,
+        message: "CMS ContentInfo does not parse".to_string(),
+    })?;
+    if content_info.content_type.to_string() != oid::SIGNED_DATA {
+        return fail(code, "not CMS SignedData");
+    }
+    let node = der_parse(der).map_err(|_| PadesError {
+        code,
+        message: "CMS DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, code, "ContentInfo")?;
+    let ci = children(der, &node, code)?;
+    if ci.len() != 2 || oid_string(der, &ci[0])? != oid::SIGNED_DATA {
+        return fail(code, "not CMS SignedData");
+    }
+    expect_tag(&ci[1], 0xa0, code, "SignedData [0]")?;
+    let wrapper = children(der, &ci[1], code)?;
+    if wrapper.len() != 1 {
+        return fail(code, "malformed SignedData wrapper");
+    }
+    expect_tag(&wrapper[0], 0x30, code, "SignedData")?;
+    let signed_data = children(der, &wrapper[0], code)?;
+    if signed_data.len() < 4 {
+        return fail(code, "SignedData too short");
+    }
+    expect_tag(&signed_data[2], 0x30, code, "encapContentInfo")?;
+    let encap = children(der, &signed_data[2], code)?;
+    if encap.is_empty() || encap.len() > 2 {
+        return fail(code, "malformed encapContentInfo");
+    }
+    let encap_oid = oid_string(der, &encap[0])?;
+    let econtent = if encap.len() == 2 {
+        expect_tag(&encap[1], 0xa0, code, "eContent [0]")?;
+        let wrap = children(der, &encap[1], code)?;
+        if wrap.len() != 1 {
+            return fail(code, "malformed eContent");
+        }
+        expect_tag(&wrap[0], 0x04, code, "eContent octet string")?;
+        Some(content(der, &wrap[0]).to_vec())
+    } else {
+        None
+    };
+    let mut certificates = Vec::new();
+    let mut signer_nodes = Vec::new();
+    for field in &signed_data[3..] {
+        match field.tag {
+            0xa0 => {
+                for cert_node in children(der, field, code)? {
+                    certificates.push(parse_certificate(raw(der, &cert_node))?);
+                }
+            }
+            0xa1 => {
+                // CRLs may be present; revocation is not evaluated
+                // under SPKI pinning (mirror of TS).
+                continue;
+            }
+            0x31 => signer_nodes = children(der, field, code)?,
+            other => {
+                return fail(code, format!("unexpected SignedData tag 0x{other:02x}"));
+            }
+        }
+    }
+    Ok(SignedDataParts {
+        encap_oid,
+        econtent,
+        certificates,
+        signer_nodes,
+    })
+}
+
+struct SignerParts {
+    version: u128,
+    sid_issuer_raw: Option<Vec<u8>>,
+    sid_serial: Option<u128>,
+    digest_algorithm: Option<HashAlgorithm>,
+    signed_attrs: Option<DerNode>,
+    signature_algorithm_oid: String,
+    signature_has_parameters: bool,
+    signature: Vec<u8>,
+    unsigned_attrs: Option<DerNode>,
+}
+
+fn parse_signer(der: &[u8], node: &DerNode, code: &'static str) -> Result<SignerParts, PadesError> {
+    expect_tag(node, 0x30, code, "SignerInfo")?;
+    let signer = children(der, node, code)?;
+    if signer.len() < 5 {
+        return fail(code, "SignerInfo too short");
+    }
+    let version = integer_u128(der, &signer[0])?;
+    let (sid_issuer_raw, sid_serial) = if signer[1].tag == 0x30 {
+        let sid = children(der, &signer[1], code)?;
+        if sid.len() != 2 {
+            return fail(code, "malformed issuerAndSerialNumber");
+        }
+        (
+            Some(raw(der, &sid[0]).to_vec()),
+            Some(integer_u128(der, &sid[1])?),
+        )
+    } else {
+        (None, None)
+    };
+    let (digest_oid, _) = algorithm_oid(der, &signer[2])?;
+    let digest_algorithm = HashAlgorithm::from_oid(&digest_oid);
+    let mut index = 3;
+    let signed_attrs = if signer.get(index).map(|n| n.tag) == Some(0xa0) {
+        let attrs = signer[index];
+        index += 1;
+        Some(attrs)
+    } else {
+        None
+    };
+    if signer.len() < index + 2 {
+        return fail(code, "SignerInfo too short");
+    }
+    let (signature_algorithm_oid, _) = algorithm_oid(der, &signer[index])?;
+    let signature_has_parameters = algorithm_has_parameters(der, &signer[index])?;
+    index += 1;
+    expect_tag(&signer[index], 0x04, code, "signature")?;
+    let signature = content(der, &signer[index]).to_vec();
+    index += 1;
+    let unsigned_attrs = if signer.get(index).map(|n| n.tag) == Some(0xa1) {
+        Some(signer[index])
+    } else if index < signer.len() {
+        return fail(code, "unexpected SignerInfo field");
+    } else {
+        None
+    };
+    Ok(SignerParts {
+        version,
+        sid_issuer_raw,
+        sid_serial,
+        digest_algorithm,
+        signed_attrs,
+        signature_algorithm_oid,
+        signature_has_parameters,
+        signature,
+        unsigned_attrs,
+    })
+}
+
+struct AttrValue {
+    oid: String,
+    value: DerNode,
+}
+
+/// Attributes of a signed/unsigned attrs node; each must carry
+/// exactly one value (profile rule). When `require_sorted`, the
+/// DER SET OF ordering is enforced on the raw encodings.
+fn parse_attrs(
+    der: &[u8],
+    node: &DerNode,
+    code: &'static str,
+    require_sorted: bool,
+) -> Result<Vec<AttrValue>, PadesError> {
+    let attr_nodes = children(der, node, code)?;
+    if require_sorted {
+        let raws: Vec<&[u8]> = attr_nodes.iter().map(|a| raw(der, a)).collect();
+        for pair in raws.windows(2) {
+            if pair[0] > pair[1] {
+                return fail(code, "signedAttrs not DER-sorted");
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for attr in &attr_nodes {
+        expect_tag(attr, 0x30, code, "attribute")?;
+        let parts = children(der, attr, code)?;
+        if parts.len() != 2 {
+            return fail(code, "malformed attribute");
+        }
+        let attr_oid = oid_string(der, &parts[0])?;
+        expect_tag(&parts[1], 0x31, code, "attribute values")?;
+        let values = children(der, &parts[1], code)?;
+        if values.len() != 1 {
+            return fail(code, "signed attribute must have one value");
+        }
+        out.push(AttrValue {
+            oid: attr_oid,
+            value: values[0],
+        });
+    }
+    Ok(out)
+}
+
+// ------------------------------------------------------------------ RFC 3161
+
+/// Verified RFC 3161 timestamp token.
+#[derive(Debug, Clone)]
+pub struct VerifiedTimestamp {
+    /// genTime (unix seconds).
+    pub gen_time: i64,
+    /// Serial number, hex.
+    pub serial_hex: String,
+    /// Policy OID.
+    pub policy_oid: String,
+    /// Nonce, decimal string (bigint-safe), if present.
+    pub nonce: Option<String>,
+    /// Imprint hash algorithm.
+    pub hash_algorithm: HashAlgorithm,
+    /// Imprint digest.
+    pub digest: Vec<u8>,
+    /// Pinned TSA SPKI fingerprint (hex).
+    pub tsa_spki_sha256: String,
+    /// TSA signature algorithm OID.
+    pub signature_algorithm_oid: String,
+}
+
+/// Verify a TimeStampToken (CMS ContentInfo). Mirror of TS
+/// `verifyTimeStampToken` for in-profile signature algorithms.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_timestamp_token(
+    token_der: &[u8],
+    expected_hash: HashAlgorithm,
+    expected_digest: &[u8],
+    trusted_tsa_spki_sha256: &[String],
+    now_unix: i64,
+    max_future_seconds: i64,
+    policy_oid: Option<&str>,
+    expected_nonce: Option<u128>,
+) -> Result<VerifiedTimestamp, PadesError> {
+    if trusted_tsa_spki_sha256.is_empty() {
+        return fail("bad-policy", "at least one pinned TSA SPKI is required");
+    }
+    if expected_digest.len() != expected_hash.byte_len() {
+        return fail("bad-imprint", "expected digest length mismatch");
+    }
+    let trusted: Vec<String> = trusted_tsa_spki_sha256
+        .iter()
+        .map(|h| h.to_ascii_lowercase())
+        .collect();
+    let parts = parse_signed_data(token_der, "bad-token")?;
+    if parts.encap_oid != oid::TST_INFO {
+        return fail("bad-token", "encapsulated content is not TSTInfo");
+    }
+    let tst_info_der = parts.econtent.ok_or(PadesError {
+        code: "bad-token",
+        message: "missing TSTInfo eContent".to_string(),
+    })?;
+    if parts.signer_nodes.len() != 1 {
+        return fail("bad-token", "exactly one TSA signer is required");
+    }
+    // TSTInfo ::= SEQUENCE { version, policy, messageImprint,
+    //   serialNumber, genTime, accuracy?, ordering?, nonce?,
+    //   tsa [0]?, extensions [1]? }
+    let tst_node = der_parse(&tst_info_der).map_err(|_| PadesError {
+        code: "bad-token",
+        message: "TSTInfo DER malformed".to_string(),
+    })?;
+    expect_tag(&tst_node, 0x30, "bad-token", "TSTInfo")?;
+    let tst = children(&tst_info_der, &tst_node, "bad-token")?;
+    if tst.len() < 5 {
+        return fail("bad-token", "TSTInfo too short");
+    }
+    if integer_u128(&tst_info_der, &tst[0])? != 1 {
+        return fail("bad-token", "TSTInfo version must be 1");
+    }
+    let policy = oid_string(&tst_info_der, &tst[1])?;
+    if let Some(expected) = policy_oid {
+        if policy != expected {
+            return fail("bad-policy", "TSA policy OID mismatch");
+        }
+    }
+    expect_tag(&tst[2], 0x30, "bad-token", "messageImprint")?;
+    let imprint = children(&tst_info_der, &tst[2], "bad-token")?;
+    if imprint.len() != 2 {
+        return fail("bad-token", "malformed messageImprint");
+    }
+    let (imprint_oid, _) = algorithm_oid(&tst_info_der, &imprint[0])?;
+    let imprint_hash = HashAlgorithm::from_oid(&imprint_oid).ok_or(PadesError {
+        code: "bad-imprint",
+        message: format!("unsupported imprint hash {imprint_oid}"),
+    })?;
+    expect_tag(&imprint[1], 0x04, "bad-token", "hashedMessage")?;
+    let imprint_digest = content(&tst_info_der, &imprint[1]).to_vec();
+    if imprint_hash != expected_hash || !crate::ct_eq(&imprint_digest, expected_digest) {
+        return fail(
+            "bad-imprint",
+            "message imprint does not match the expected digest",
+        );
+    }
+    let serial = integer_u128(&tst_info_der, &tst[3])?;
+    let gen_time = parse_time(&tst_info_der, &tst[4])?;
+    let mut nonce: Option<u128> = None;
+    for field in &tst[5..] {
+        match field.tag {
+            0x02 => nonce = Some(integer_u128(&tst_info_der, field)?),
+            0x30 | 0x01 | 0xa0 | 0xa1 => continue,
+            other => {
+                return fail(
+                    "bad-token",
+                    format!("unexpected TSTInfo field tag 0x{other:02x}"),
+                );
+            }
+        }
+    }
+    if let Some(expected) = expected_nonce {
+        if nonce != Some(expected) {
+            return fail("bad-nonce", "timestamp nonce does not match the request");
+        }
+    }
+    if gen_time > now_unix + max_future_seconds {
+        return fail("bad-time", "genTime is in the future");
+    }
+
+    let signer = parse_signer(token_der, &parts.signer_nodes[0], "bad-token")?;
+    let cms_digest = signer.digest_algorithm.ok_or(PadesError {
+        code: "bad-token",
+        message: "unsupported CMS digest".to_string(),
+    })?;
+    let signed_bytes: Vec<u8> = if let Some(attrs_node) = signer.signed_attrs {
+        let attrs = parse_attrs(token_der, &attrs_node, "bad-token", true)?;
+        let mut saw_content_type = false;
+        let mut saw_message_digest = false;
+        for attr in &attrs {
+            match attr.oid.as_str() {
+                oid::CONTENT_TYPE => {
+                    saw_content_type = oid_string(token_der, &attr.value)? == oid::TST_INFO;
+                }
+                oid::MESSAGE_DIGEST => {
+                    expect_tag(&attr.value, 0x04, "bad-token", "messageDigest")?;
+                    saw_message_digest = crate::ct_eq(
+                        content(token_der, &attr.value),
+                        &cms_digest.digest(&tst_info_der),
+                    );
+                }
+                oid::SIGNING_TIME => {
+                    let signing_time = parse_time(token_der, &attr.value)?;
+                    if (signing_time - gen_time).abs() > 24 * 3600 {
+                        return fail("bad-time", "signingTime disagrees with genTime");
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !saw_content_type || !saw_message_digest {
+            return fail(
+                "bad-token",
+                "signedAttrs must bind contentType and messageDigest of the TSTInfo",
+            );
+        }
+        let mut bytes = raw(token_der, &attrs_node).to_vec();
+        bytes[0] = 0x31; // SET OF encoding is the signature input
+        bytes
+    } else {
+        tst_info_der.clone()
+    };
+
+    let pinned: Vec<&ParsedCertificate> = parts
+        .certificates
+        .iter()
+        .filter(|cert| trusted.contains(&cert.spki_sha256()))
+        .collect();
+    if pinned.len() != 1 {
+        return fail(
+            "untrusted-tsa",
+            "token does not embed exactly one certificate with a pinned SPKI",
+        );
+    }
+    let cert = pinned[0];
+    if gen_time < cert.not_before || gen_time > cert.not_after {
+        return fail(
+            "bad-cert",
+            "genTime is outside the TSA certificate validity window",
+        );
+    }
+    if signer.version == 1 {
+        match (&signer.sid_issuer_raw, signer.sid_serial) {
+            (Some(issuer), Some(serial)) if *issuer == cert.issuer_raw && serial == cert.serial => {
+            }
+            _ => {
+                return fail(
+                    "bad-token",
+                    "SignerInfo sid does not name the pinned certificate",
+                )
+            }
+        }
+    } else if signer.version != 3 {
+        return fail("bad-token", "unsupported SignerInfo version");
+    }
+    if !verify_cms_signature(
+        &signer.signature_algorithm_oid,
+        signer.signature_has_parameters,
+        cms_digest,
+        &signed_bytes,
+        &signer.signature,
+        cert,
+    ) {
+        return fail(
+            "bad-signature",
+            "TSA CMS signature does not verify with the pinned key",
+        );
+    }
+    Ok(VerifiedTimestamp {
+        gen_time,
+        serial_hex: format!("{serial:x}"),
+        policy_oid: policy,
+        nonce: nonce.map(|n| n.to_string()),
+        hash_algorithm: imprint_hash,
+        digest: imprint_digest,
+        tsa_spki_sha256: cert.spki_sha256(),
+        signature_algorithm_oid: signer.signature_algorithm_oid,
+    })
+}
+
+// ------------------------------------------------------------------ hybrid PAdES
+
+/// One verified hybrid signer.
+#[derive(Debug, Clone)]
+pub struct VerifiedPadesSigner {
+    /// "Ed25519" or "ML-DSA-65".
+    pub algorithm: &'static str,
+    /// Pinned SPKI fingerprint (hex).
+    pub spki_sha256: String,
+    /// signingTime attribute (unix seconds).
+    pub signing_time: i64,
+    /// Verified signature timestamp (B-T).
+    pub signature_timestamp: VerifiedTimestamp,
+}
+
+/// Signed attributes (SET OF DER) both hybrid signers sign:
+/// contentType=data, messageDigest=ByteRange digest, signingTime.
+/// Sorted DER, exactly as the TS builder emitted.
+pub fn hybrid_signed_attrs(
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    signing_time_unix: i64,
+) -> Result<Vec<u8>, PadesError> {
+    if byte_range_digest.len() != hash_algorithm.byte_len() {
+        return fail("bad-imprint", "ByteRange digest length mismatch");
+    }
+    let attrs = alloc::vec![
+        seq(&[oid_der(oid::CONTENT_TYPE), set_of(&[oid_der(oid::DATA)])]),
+        seq(&[
+            oid_der(oid::MESSAGE_DIGEST),
+            set_of(&[der_tlv(0x04, byte_range_digest)]),
+        ]),
+        seq(&[
+            oid_der(oid::SIGNING_TIME),
+            set_of(&[generalized_time_der(signing_time_unix)]),
+        ]),
+    ];
+    Ok(set_of(&attrs))
+}
+
+/// Sign the hybrid signedAttrs with both keys. Returns
+/// (ed25519 signature, ml-dsa-65 signature). ML-DSA hedging entropy
+/// is caller-supplied (32 bytes; zero = deterministic variant).
+pub fn hybrid_sign(
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    signing_time_unix: i64,
+    ed25519_seed: &[u8; 32],
+    mldsa65_seed: &[u8; 32],
+    mldsa65_entropy: &[u8; 32],
+) -> Result<(Vec<u8>, Vec<u8>), PadesError> {
+    let attrs = hybrid_signed_attrs(hash_algorithm, byte_range_digest, signing_time_unix)?;
+    let ed_sig = ed25519_sign(ed25519_seed, &attrs).to_vec();
+    let pq_sig = mldsa65_sign(mldsa65_seed, mldsa65_entropy, &attrs).ok_or(PadesError {
+        code: "bad-signature",
+        message: "ML-DSA-65 signing failed".to_string(),
+    })?;
+    Ok((ed_sig, pq_sig))
+}
+
+/// Assemble the hybrid CMS from both signatures and their RFC 3161
+/// signature-timestamp tokens. There is no assembly path that emits
+/// an unstamped or single signer.
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_hybrid_pades_cms(
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    signing_time_unix: i64,
+    ed25519_certificate_der: &[u8],
+    ed25519_signature: &[u8],
+    ed25519_timestamp_token: &[u8],
+    mldsa65_certificate_der: &[u8],
+    mldsa65_signature: &[u8],
+    mldsa65_timestamp_token: &[u8],
+) -> Result<Vec<u8>, PadesError> {
+    let attrs_set = hybrid_signed_attrs(hash_algorithm, byte_range_digest, signing_time_unix)?;
+    // signedAttrs in SignerInfo is [0] IMPLICIT: same content, tag a0.
+    let mut attrs_implicit = attrs_set.clone();
+    attrs_implicit[0] = 0xa0;
+    let legs = [
+        (
+            ed25519_certificate_der,
+            oid::ED25519,
+            ed25519_signature,
+            ed25519_timestamp_token,
+        ),
+        (
+            mldsa65_certificate_der,
+            oid::ML_DSA_65,
+            mldsa65_signature,
+            mldsa65_timestamp_token,
+        ),
+    ];
+    let mut signer_infos = Vec::new();
+    for (cert_der, sig_oid, signature, token) in legs {
+        let cert = parse_certificate(cert_der)?;
+        if cert.spki_algorithm_oid != sig_oid {
+            return fail("bad-cert", "signer certificate SPKI does not match its leg");
+        }
+        // Serial as DER INTEGER from the parsed value (profile
+        // serials fit u128; re-encoding is minimal DER).
+        let mut serial_bytes = Vec::new();
+        let mut x = cert.serial;
+        loop {
+            serial_bytes.push((x & 0xff) as u8);
+            x >>= 8;
+            if x == 0 {
+                break;
+            }
+        }
+        serial_bytes.reverse();
+        if serial_bytes[0] & 0x80 != 0 {
+            serial_bytes.insert(0, 0);
+        }
+        signer_infos.push(seq(&[
+            int_der(1),
+            seq(&[cert.issuer_raw.clone(), der_tlv(0x02, &serial_bytes)]),
+            algorithm_identifier(hash_algorithm.oid()),
+            attrs_implicit.clone(),
+            algorithm_identifier(sig_oid),
+            der_tlv(0x04, signature),
+            der_tlv(
+                0xa1,
+                &seq(&[oid_der(oid::SIGNATURE_TIMESTAMP), set_of(&[token.to_vec()])]),
+            ),
+        ]));
+    }
+    let signed_data = seq(&[
+        int_der(1),
+        set_of(&[algorithm_identifier(hash_algorithm.oid())]),
+        seq(&[oid_der(oid::DATA)]),
+        der_tlv(
+            0xa0,
+            &[
+                ed25519_certificate_der.to_vec(),
+                mldsa65_certificate_der.to_vec(),
+            ]
+            .concat(),
+        ),
+        set_of(&signer_infos),
+    ]);
+    Ok(seq(&[
+        oid_der(oid::SIGNED_DATA),
+        der_tlv(0xa0, &signed_data),
+    ]))
+}
+
+/// Verify the hybrid CMS against the PDF ByteRange digest. Throws
+/// (Err) on any gap; both signers + both signature timestamps are
+/// required and SPKI-pinned.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_hybrid_pades_cms(
+    cms_der: &[u8],
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    trusted_signer_spki_sha256: &[String],
+    trusted_tsa_spki_sha256: &[String],
+    now_unix: i64,
+) -> Result<Vec<VerifiedPadesSigner>, PadesError> {
+    if byte_range_digest.len() != hash_algorithm.byte_len() {
+        return fail("bad-imprint", "ByteRange digest length mismatch");
+    }
+    let trusted_signers: Vec<String> = trusted_signer_spki_sha256
+        .iter()
+        .map(|h| h.to_ascii_lowercase())
+        .collect();
+    let parts = parse_signed_data(cms_der, "bad-cms")?;
+    if parts.encap_oid != oid::DATA || parts.econtent.is_some() {
+        return fail(
+            "bad-cms",
+            "PAdES CMS must be detached (eContentType data, no eContent)",
+        );
+    }
+    if parts.signer_nodes.len() != 2 {
+        return fail(
+            "downgrade",
+            "hybrid PAdES requires exactly two SignerInfos (Ed25519 + ML-DSA-65)",
+        );
+    }
+    let pinned_certs: Vec<&ParsedCertificate> = parts
+        .certificates
+        .iter()
+        .filter(|cert| trusted_signers.contains(&cert.spki_sha256()))
+        .collect();
+    if pinned_certs.len() != 2 || parts.certificates.len() != 2 {
+        return fail(
+            "untrusted-signer",
+            "CMS must embed exactly the two pinned signer certificates",
+        );
+    }
+
+    let mut signers: Vec<VerifiedPadesSigner> = Vec::new();
+    for signer_node in &parts.signer_nodes {
+        let signer = parse_signer(cms_der, signer_node, "bad-cms")?;
+        if signer.version != 1 {
+            return fail(
+                "bad-cms",
+                "SignerInfo version must be 1 (issuerAndSerialNumber)",
+            );
+        }
+        let cert = pinned_certs
+            .iter()
+            .find(|c| {
+                signer.sid_issuer_raw.as_deref() == Some(c.issuer_raw.as_slice())
+                    && signer.sid_serial == Some(c.serial)
+            })
+            .ok_or(PadesError {
+                code: "untrusted-signer",
+                message: "SignerInfo does not name a pinned certificate".to_string(),
+            })?;
+        if signer.digest_algorithm != Some(hash_algorithm) {
+            return fail("bad-cms", "SignerInfo digest algorithm mismatch");
+        }
+        let attrs_node = signer.signed_attrs.ok_or(PadesError {
+            code: "bad-cms",
+            message: "signedAttrs are required in the hybrid profile".to_string(),
+        })?;
+        let algorithm: &'static str = match signer.signature_algorithm_oid.as_str() {
+            oid::ED25519 => "Ed25519",
+            oid::ML_DSA_65 => "ML-DSA-65",
+            other => {
+                return fail(
+                    "downgrade",
+                    format!("unsupported PAdES signature algorithm {other}"),
+                );
+            }
+        };
+        if signers.iter().any(|s| s.algorithm == algorithm) {
+            return fail("downgrade", format!("duplicate {algorithm} SignerInfo"));
+        }
+        let attrs = parse_attrs(cms_der, &attrs_node, "bad-cms", true)?;
+        let mut saw_content_type = false;
+        let mut saw_message_digest = false;
+        let mut signing_time: Option<i64> = None;
+        for attr in &attrs {
+            match attr.oid.as_str() {
+                oid::CONTENT_TYPE => {
+                    saw_content_type = oid_string(cms_der, &attr.value)? == oid::DATA;
+                }
+                oid::MESSAGE_DIGEST => {
+                    expect_tag(&attr.value, 0x04, "bad-cms", "messageDigest")?;
+                    saw_message_digest =
+                        crate::ct_eq(content(cms_der, &attr.value), byte_range_digest);
+                }
+                oid::SIGNING_TIME => signing_time = Some(parse_time(cms_der, &attr.value)?),
+                _ => {}
+            }
+        }
+        let signing_time = match (saw_content_type, saw_message_digest, signing_time) {
+            (true, true, Some(t)) => t,
+            _ => {
+                return fail(
+                    "bad-cms",
+                    "signedAttrs must bind contentType, ByteRange messageDigest and signingTime",
+                );
+            }
+        };
+        if signing_time < cert.not_before || signing_time > cert.not_after {
+            return fail(
+                "bad-cert",
+                "signingTime outside signer certificate validity",
+            );
+        }
+        let mut signed_bytes = raw(cms_der, &attrs_node).to_vec();
+        signed_bytes[0] = 0x31;
+        if !verify_cms_signature(
+            &signer.signature_algorithm_oid,
+            signer.signature_has_parameters,
+            hash_algorithm,
+            &signed_bytes,
+            &signer.signature,
+            cert,
+        ) {
+            return fail(
+                "bad-signature",
+                format!("{algorithm} PAdES signature does not verify"),
+            );
+        }
+        // Unsigned attributes: exactly one signature-time-stamp token.
+        let unsigned = signer.unsigned_attrs.ok_or(PadesError {
+            code: "bad-cms",
+            message: "signature timestamp (PAdES B-T) is required in the LTA profile".to_string(),
+        })?;
+        let unsigned_attrs = parse_attrs(cms_der, &unsigned, "bad-cms", false)?;
+        let mut signature_timestamp: Option<VerifiedTimestamp> = None;
+        for attr in &unsigned_attrs {
+            if attr.oid != oid::SIGNATURE_TIMESTAMP {
+                return fail(
+                    "bad-cms",
+                    "only signature-time-stamp unsigned attributes are in the profile",
+                );
+            }
+            if signature_timestamp.is_some() {
+                return fail("bad-cms", "exactly one signature timestamp per signer");
+            }
+            signature_timestamp = Some(verify_timestamp_token(
+                raw(cms_der, &attr.value),
+                hash_algorithm,
+                &hash_algorithm.digest(&signer.signature),
+                trusted_tsa_spki_sha256,
+                now_unix,
+                300,
+                None,
+                None,
+            )?);
+        }
+        let signature_timestamp = signature_timestamp.ok_or(PadesError {
+            code: "bad-cms",
+            message: "signature timestamp (PAdES B-T) is required in the LTA profile".to_string(),
+        })?;
+        if signature_timestamp.gen_time < signing_time {
+            return fail("bad-time", "signature timestamp predates signingTime");
+        }
+        signers.push(VerifiedPadesSigner {
+            algorithm,
+            spki_sha256: cert.spki_sha256(),
+            signing_time,
+            signature_timestamp,
+        });
+    }
+    if !signers.iter().any(|s| s.algorithm == "Ed25519")
+        || !signers.iter().any(|s| s.algorithm == "ML-DSA-65")
+    {
+        return fail(
+            "downgrade",
+            "both Ed25519 and ML-DSA-65 signers are required",
+        );
+    }
+    Ok(signers)
+}
+
+// Keep der_read referenced for the fuzz/Kani surface parity check.
+#[allow(dead_code)]
+fn _der_read_parity(bytes: &[u8]) -> bool {
+    der_read(bytes, 0).is_ok()
+}
