@@ -330,13 +330,19 @@ try {
       "tombstone_wrapped_dek_gone",
       after?.status === "shredded" && after.wrappedDek === null,
     );
-    let openRefused = false;
+    // The sealed row is wiped by shred-complete, so open() returns
+    // null; the cryptographic proof is that the previously valid
+    // wrapped DEK itself no longer unwraps — a backup holding the
+    // old row + ciphertext can never open it again.
+    check("sealed_field_gone_after_shred",
+      (await appService.open(userId, "email")) === null);
+    let unwrapRefused = false;
     try {
-      await appService.open(userId, "email");
+      await appTransit.unwrapDek(userId, rewrapped.ciphertext);
     } catch {
-      openRefused = true;
+      unwrapRefused = true;
     }
-    check("sealed_field_unopenable_after_shred", openRefused);
+    check("wrapped_dek_unopenable_after_shred", unwrapRefused);
     check("blind_lookup_gone_after_shred", (await appService.lookup("email", email)) === null);
     console.log("ZK_ACTIVATE_PASS");
   }
