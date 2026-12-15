@@ -463,7 +463,7 @@ def replay(container: str, port: int) -> None:
 CATALOG_SQL = """
 SELECT n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity,
        (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid),
-       coalesce((SELECT string_agg(a.attname, ',' ORDER BY k.ord)
+       coalesce((SELECT string_agg(a.attname, ',' ORDER BY u.ord)
                    FROM pg_constraint k
                    JOIN unnest(k.conkey) WITH ORDINALITY AS u(attnum, ord)
                      ON true
