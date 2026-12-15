@@ -281,10 +281,19 @@ export class OpenBaoUserKeyTransit implements UserKeyTransitPort {
       algorithm: "sha2-256",
     });
     const value = data?.["hmac"];
-    const match = typeof value === "string" ? /^vault:v[1-9][0-9]*:([0-9a-f]{64})$/.exec(value) : null;
+    // A real OpenBao returns vault:vN:<base64> (proven in the
+    // neon-exit CI); hex is accepted too so a future encoding
+    // change fails neither way. Either must decode to 32 bytes.
+    const match = typeof value === "string"
+      ? /^vault:v[1-9][0-9]*:([A-Za-z0-9+/=_-]{16,128})$/.exec(value)
+      : null;
     if (!match) throw new ZkUnavailableError();
-    return Uint8Array.from({ length: 32 }, (_, i) =>
-      Number.parseInt(match[1]!.slice(i * 2, i * 2 + 2), 16),
-    );
+    const encoded = match[1]!;
+    const out = /^[0-9a-f]{64}$/.test(encoded)
+      ? Uint8Array.from({ length: 32 }, (_, i) =>
+          Number.parseInt(encoded.slice(i * 2, i * 2 + 2), 16))
+      : new Uint8Array(Buffer.from(encoded, "base64"));
+    if (out.length !== 32) throw new ZkUnavailableError();
+    return out;
   }
 }
