@@ -45,7 +45,10 @@ fail() { echo "FAIL $*" >&2; exit 1; }
 cleanup() {
   docker rm -f "$BAO" "$VGW" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  rm -rf "$WORK"
+  # Backend files are container-root-owned; sudo fallback, and
+  # cleanup must never mask the e2e verdict.
+  rm -rf "$WORK" 2>/dev/null || sudo -n rm -rf "$WORK" 2>/dev/null || true
+  return 0
 }
 trap cleanup EXIT
 trap 'docker logs --tail 30 "$BAO" 2>&1 | grep -vE "Unseal Key|Root Token" >&2 || true; docker logs --tail 30 "$VGW" >&2 || true' ERR
