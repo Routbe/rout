@@ -5,4 +5,4 @@
  * other bytes before compiling; CI rebuilds from source and compares (F.2).
  */
 export const ROUT_OPAQUE_WASM_SHA384 =
-  "11e9d9d42a915aaf59770acf2d218a33611f5fddf28e5d49bfda8ea4c175bd1d4ce01e19447baa46e6a74f53e00ac23e";
+  "363617bbdfad2de278b986d465e3972a2dd837b6e169d7bb90f400d1f8c4686b62509edd4dc17547a13b7b5f38729ef5";
