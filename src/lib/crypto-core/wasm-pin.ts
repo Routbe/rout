@@ -6,4 +6,4 @@
  * rebuilds from source and compares (F.2).
  */
 export const ROUT_CRYPTO_WASM_SHA384 =
-  "072acce10418e3a045c4db70215a90981a6a1439d30c2ddcf61cc8ab010a62f13a74222c82ae9029ee74bad5544b88fe";
+  "9aa04a84393c8dae2c29252f67c7bd3a36be9f58a4637f1a4da9e47a9a6a9b4d5d5e686031006fa917122f5ccd531059";

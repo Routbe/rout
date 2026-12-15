@@ -41,7 +41,7 @@ trap 'rm -rf "$TARGET_DIR"' EXIT
 # the 1 MiB host scratch region; there is no memory.grow (checked by
 # engine.test.ts). Path remapping keeps local paths out of the binary.
 SYSROOT="$(rustc --print sysroot)"
-export RUSTFLAGS="-C target-cpu=generic -C link-arg=--import-memory -C link-arg=--initial-memory=4194304 -C link-arg=--max-memory=4194304 -C link-arg=-zstack-size=524288 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout --remap-path-prefix=$SYSROOT=/rustc --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
+export RUSTFLAGS="-C opt-level=3 -C debuginfo=0 -C strip=symbols -C panic=abort -C overflow-checks=off -C debug-assertions=off -C codegen-units=1 -C lto=fat -C target-cpu=generic -C link-arg=--import-memory -C link-arg=--initial-memory=4194304 -C link-arg=--max-memory=4194304 -C link-arg=-zstack-size=524288 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout --remap-path-prefix=$SYSROOT=/rustc --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 export SOURCE_DATE_EPOCH=0
 export CARGO_INCREMENTAL=0
 # Single-threaded codegen: fat-LTO partitioning otherwise varies
