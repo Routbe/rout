@@ -33,31 +33,52 @@
  */
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { randomBytes } from "@noble/hashes/utils.js";
+import { cryptoCall, u32Field } from "@/lib/crypto-core/engine";
 import { entropyToMnemonic, mnemonicToEntropy, validateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { combine, split } from "shamir-secret-sharing";
-import { envelopeKeyId, generateRecipientKeys, keyId, openEnvelope, sealEnvelope, type RecipientKeys } from "./pqc-envelope";
+import {
+  envelopeKeyId,
+  generateRecipientKeys,
+  keyId,
+  openEnvelope,
+  sealEnvelope,
+  type RecipientKeys,
+} from "./pqc-envelope";
 
 /** Every factor a ceremony can carry, in share order. */
-export const RECOVERY_FACTORS = ["device_prf", "paper_guardian", "server_guardian", "nfc_card"] as const;
+export const RECOVERY_FACTORS = [
+  "device_prf",
+  "paper_guardian",
+  "server_guardian",
+  "nfc_card",
+] as const;
 export type RecoveryFactor = (typeof RECOVERY_FACTORS)[number];
 /** Factors of the original version 1 ceremony. */
-export const CORE_FACTORS = ["device_prf", "paper_guardian", "server_guardian"] as const satisfies readonly RecoveryFactor[];
+export const CORE_FACTORS = [
+  "device_prf",
+  "paper_guardian",
+  "server_guardian",
+] as const satisfies readonly RecoveryFactor[];
 export type CoreFactor = (typeof CORE_FACTORS)[number];
 export type CeremonyVersion = 1 | 2 | 3;
 /** The only version new ceremonies get. */
 export const CURRENT_CEREMONY_VERSION = 3 as const;
 /** Factor set of each version. */
-export const VERSION_FACTORS: Readonly<Record<CeremonyVersion, readonly RecoveryFactor[]>> = Object.freeze({
-  1: CORE_FACTORS,
-  2: RECOVERY_FACTORS,
-  3: RECOVERY_FACTORS,
-});
+export const VERSION_FACTORS: Readonly<Record<CeremonyVersion, readonly RecoveryFactor[]>> =
+  Object.freeze({
+    1: CORE_FACTORS,
+    2: RECOVERY_FACTORS,
+    3: RECOVERY_FACTORS,
+  });
 /** Shares needed to rebuild, per version. */
-export const VERSION_THRESHOLD: Readonly<Record<CeremonyVersion, number>> = Object.freeze({ 1: 2, 2: 2, 3: 3 });
+export const VERSION_THRESHOLD: Readonly<Record<CeremonyVersion, number>> = Object.freeze({
+  1: 2,
+  2: 2,
+  3: 3,
+});
 /** Shares needed for every ceremony made now: 3 of 4. */
 export const RECOVERY_THRESHOLD = VERSION_THRESHOLD[CURRENT_CEREMONY_VERSION];
 /** Shares per version (one per factor). */
@@ -76,7 +97,13 @@ export type RecoveryCeremony = {
   /** nonce (24) || XChaCha20-Poly1305(Master Key). */
   sealedMaster: Uint8Array;
 } & (
-  | { version: 1; threshold: 2; /** One mpc RVE1 envelope per factor. */ shards: CoreShards & { readonly nfc_card?: undefined } }
+  | {
+      version: 1;
+      threshold: 2;
+      /** One mpc RVE1 envelope per factor. */ shards: CoreShards & {
+        readonly nfc_card?: undefined;
+      };
+    }
   | { version: 2; threshold: 2; shards: AllShards }
   | { version: 3; threshold: 3; shards: AllShards }
 );
@@ -104,25 +131,42 @@ const masterAad = (version: CeremonyVersion, memberId: string, ceremonyId: strin
       ? `rout.recovery.mpc.master.v1|${memberId}|${ceremonyId}`
       : `rout.recovery.mpc.master.v${version}|${memberId}|${ceremonyId}|t=${VERSION_THRESHOLD[version]}|${VERSION_FACTORS[version].join(",")}`,
   );
-const shardContext = (version: CeremonyVersion, memberId: string, ceremonyId: string, factor: RecoveryFactor) =>
-  `rout.recovery.mpc.shard.v${version}|${memberId}|${ceremonyId}|${factor}`;
+const shardContext = (
+  version: CeremonyVersion,
+  memberId: string,
+  ceremonyId: string,
+  factor: RecoveryFactor,
+) => `rout.recovery.mpc.shard.v${version}|${memberId}|${ceremonyId}|${factor}`;
 
 /** True when `c` is structurally a ceremony of its declared version (no crypto). */
 function wellFormed(c: RecoveryCeremony, memberId: string): boolean {
   if (c.version !== 1 && c.version !== 2 && c.version !== 3) return false;
-  if (c.memberId !== memberId || c.threshold !== VERSION_THRESHOLD[c.version] || !/^[0-9a-f]{32}$/.test(c.ceremonyId)) return false;
+  if (
+    c.memberId !== memberId ||
+    c.threshold !== VERSION_THRESHOLD[c.version] ||
+    !/^[0-9a-f]{32}$/.test(c.ceremonyId)
+  )
+    return false;
   const expected = VERSION_FACTORS[c.version];
   const shards = c.shards as Partial<Record<RecoveryFactor, Uint8Array>>;
   // Exactly the version's factors: no missing shard and no extra one.
-  for (const f of RECOVERY_FACTORS) if ((shards[f] instanceof Uint8Array) !== expected.includes(f)) return false;
+  for (const f of RECOVERY_FACTORS)
+    if (shards[f] instanceof Uint8Array !== expected.includes(f)) return false;
   return true;
 }
 
 /** Deterministic factor key pair from a 32-byte factor secret (PRF output, card secret, phrase entropy). */
-export function factorKeys(factor: RecoveryFactor, factorSecret: Uint8Array, memberId: string): RecipientKeys {
+export function factorKeys(
+  factor: RecoveryFactor,
+  factorSecret: Uint8Array,
+  memberId: string,
+): RecipientKeys {
   checkMember(memberId);
   if (factorSecret.length !== 32) throw new TypeError("factor_secret_must_be_32_bytes");
-  const seed = hkdf(sha256, factorSecret, enc.encode("rout.recovery.factor.v1"), enc.encode(`${factor}|${memberId}`), 32);
+  // PRF factor-seed derivation in the Rust/WASM engine (prf_kdf).
+  const r = cryptoCall(10, [factor, factorSecret, memberId]);
+  if (r.code !== 0) throw new RecoveryError();
+  const seed = r.fields[0]!;
   try {
     return generateRecipientKeys("shard_factor", seed);
   } finally {
@@ -134,7 +178,10 @@ export function factorKeys(factor: RecoveryFactor, factorSecret: Uint8Array, mem
 export function createPaperFactor(memberId: string): { mnemonic: string; keys: RecipientKeys } {
   const entropy = randomBytes(32);
   try {
-    return { mnemonic: entropyToMnemonic(entropy, wordlist), keys: factorKeys("paper_guardian", entropy, memberId) };
+    return {
+      mnemonic: entropyToMnemonic(entropy, wordlist),
+      keys: factorKeys("paper_guardian", entropy, memberId),
+    };
   } finally {
     wipe(entropy);
   }
@@ -143,7 +190,8 @@ export function createPaperFactor(memberId: string): { mnemonic: string; keys: R
 /** Re-derives the paper factor from its words; a mistyped word fails the BIP39 checksum. */
 export function paperFactorKeys(mnemonic: string, memberId: string): RecipientKeys {
   const normalized = mnemonic.trim().toLowerCase().split(/\s+/).join(" ");
-  if (normalized.split(" ").length !== 24 || !validateMnemonic(normalized, wordlist)) throw new RecoveryError();
+  if (normalized.split(" ").length !== 24 || !validateMnemonic(normalized, wordlist))
+    throw new RecoveryError();
   const entropy = mnemonicToEntropy(normalized, wordlist);
   try {
     return factorKeys("paper_guardian", entropy, memberId);
@@ -167,7 +215,11 @@ export type CeremonyDraft = {
   memberId: string;
   threshold: 3;
   sealedMaster: Uint8Array;
-  shards: Readonly<{ paper_guardian: Uint8Array; server_guardian: Uint8Array; nfc_card: Uint8Array }>;
+  shards: Readonly<{
+    paper_guardian: Uint8Array;
+    server_guardian: Uint8Array;
+    nfc_card: Uint8Array;
+  }>;
 };
 
 const hexKeys = (keys: readonly Uint8Array[]) => keys.map((k) => hex(k));
@@ -189,8 +241,13 @@ export async function beginRecoveryCeremony(input: {
   if (masterKey.length !== MASTER_KEY_BYTES) throw new TypeError("master_key_must_be_32_bytes");
   // No card, no ceremony: a weaker 2-of-3 or 2-of-4 is never made.
   if (!isKey(factorPublicKeys.nfc_card)) throw new TypeError("card_factor_required");
-  if (!isKey(factorPublicKeys.paper_guardian) || !isKey(factorPublicKeys.server_guardian)) throw new TypeError("factor_key_missing");
-  const given = [factorPublicKeys.paper_guardian, factorPublicKeys.server_guardian, factorPublicKeys.nfc_card];
+  if (!isKey(factorPublicKeys.paper_guardian) || !isKey(factorPublicKeys.server_guardian))
+    throw new TypeError("factor_key_missing");
+  const given = [
+    factorPublicKeys.paper_guardian,
+    factorPublicKeys.server_guardian,
+    factorPublicKeys.nfc_card,
+  ];
   if (new Set(hexKeys(given)).size !== given.length) throw new TypeError("factor_keys_must_differ");
 
   const version = CURRENT_CEREMONY_VERSION;
@@ -200,7 +257,11 @@ export async function beginRecoveryCeremony(input: {
   let shares: Uint8Array[] = [];
   try {
     const nonce = randomBytes(NONCE_BYTES);
-    const body = xchacha20poly1305(ceremonyKey, nonce, masterAad(version, memberId, ceremonyId)).encrypt(masterKey);
+    const body = xchacha20poly1305(
+      ceremonyKey,
+      nonce,
+      masterAad(version, memberId, ceremonyId),
+    ).encrypt(masterKey);
     const sealedMaster = new Uint8Array(NONCE_BYTES + body.length);
     sealedMaster.set(nonce);
     sealedMaster.set(body, NONCE_BYTES);
@@ -211,26 +272,52 @@ export async function beginRecoveryCeremony(input: {
       const share = shares[factors.indexOf(factor)];
       const key = factorPublicKeys[factor];
       if (!share || !key) throw new Error("split_failed");
-      return sealEnvelope({ kind: "mpc", holder: "shard_factor", recipientPublicKey: key, plaintext: share, context: shardContext(version, memberId, ceremonyId, factor) });
+      return sealEnvelope({
+        kind: "mpc",
+        holder: "shard_factor",
+        recipientPublicKey: key,
+        plaintext: share,
+        context: shardContext(version, memberId, ceremonyId, factor),
+      });
     };
     const deviceShare = shares[factors.indexOf("device_prf")];
     if (!deviceShare) throw new Error("split_failed");
-    const shards = Object.freeze({ paper_guardian: seal("paper_guardian"), server_guardian: seal("server_guardian"), nfc_card: seal("nfc_card") });
+    const shards = Object.freeze({
+      paper_guardian: seal("paper_guardian"),
+      server_guardian: seal("server_guardian"),
+      nfc_card: seal("nfc_card"),
+    });
     shares = shares.filter((s) => s !== deviceShare); // the device share is the caller's now; the rest is wiped below
-    return { draft: { version, ceremonyId, memberId, threshold, sealedMaster, shards }, deviceShare };
+    return {
+      draft: { version, ceremonyId, memberId, threshold, sealedMaster, shards },
+      deviceShare,
+    };
   } finally {
     wipe(ceremonyKey, ...shares);
   }
 }
 
 /** Second half: seals the device share to the passkey factor and wipes it. */
-export function completeRecoveryCeremony(draft: CeremonyDraft, deviceShare: Uint8Array, devicePublicKey: Uint8Array): RecoveryCeremony {
+export function completeRecoveryCeremony(
+  draft: CeremonyDraft,
+  deviceShare: Uint8Array,
+  devicePublicKey: Uint8Array,
+): RecoveryCeremony {
   try {
-    if (draft.version !== CURRENT_CEREMONY_VERSION || draft.threshold !== VERSION_THRESHOLD[CURRENT_CEREMONY_VERSION]) throw new TypeError("draft_version_invalid");
+    if (
+      draft.version !== CURRENT_CEREMONY_VERSION ||
+      draft.threshold !== VERSION_THRESHOLD[CURRENT_CEREMONY_VERSION]
+    )
+      throw new TypeError("draft_version_invalid");
     if (!isKey(draft.shards.nfc_card)) throw new TypeError("card_shard_missing");
     const device = hex(keyId(devicePublicKey));
-    const others = [draft.shards.paper_guardian, draft.shards.server_guardian, draft.shards.nfc_card];
-    if (others.some((e) => hex(envelopeKeyId(e)) === device)) throw new TypeError("factor_keys_must_differ");
+    const others = [
+      draft.shards.paper_guardian,
+      draft.shards.server_guardian,
+      draft.shards.nfc_card,
+    ];
+    if (others.some((e) => hex(envelopeKeyId(e)) === device))
+      throw new TypeError("factor_keys_must_differ");
     const device_prf = sealEnvelope({
       kind: "mpc",
       holder: "shard_factor",
@@ -244,7 +331,12 @@ export function completeRecoveryCeremony(draft: CeremonyDraft, deviceShare: Uint
       sealedMaster: draft.sealedMaster,
       version: 3,
       threshold: 3,
-      shards: Object.freeze({ device_prf, paper_guardian: draft.shards.paper_guardian, server_guardian: draft.shards.server_guardian, nfc_card: draft.shards.nfc_card }),
+      shards: Object.freeze({
+        device_prf,
+        paper_guardian: draft.shards.paper_guardian,
+        server_guardian: draft.shards.server_guardian,
+        nfc_card: draft.shards.nfc_card,
+      }),
     };
   } finally {
     wipe(deviceShare);
@@ -264,18 +356,33 @@ export async function createRecoveryCeremony(input: {
   const { draft, deviceShare } = await beginRecoveryCeremony({
     masterKey: input.masterKey,
     memberId: input.memberId,
-    factorPublicKeys: { paper_guardian: k.paper_guardian, server_guardian: k.server_guardian, nfc_card: k.nfc_card },
+    factorPublicKeys: {
+      paper_guardian: k.paper_guardian,
+      server_guardian: k.server_guardian,
+      nfc_card: k.nfc_card,
+    },
   });
   return completeRecoveryCeremony(draft, deviceShare, k.device_prf);
 }
 
 /** Opens one factor's shard; the server uses this for its own factor only. Caller wipes the share. */
-export function openFactorShard(ceremony: RecoveryCeremony, memberId: string, factor: RecoveryFactor, secretKey: Uint8Array): Uint8Array {
+export function openFactorShard(
+  ceremony: RecoveryCeremony,
+  memberId: string,
+  factor: RecoveryFactor,
+  secretKey: Uint8Array,
+): Uint8Array {
   try {
     if (!wellFormed(ceremony, memberId)) throw new RecoveryError();
     const envelope = (ceremony.shards as Partial<Record<RecoveryFactor, Uint8Array>>)[factor];
     if (!envelope) throw new RecoveryError();
-    return openEnvelope({ envelope, expectedKind: "mpc", holder: "shard_factor", secretKey, context: shardContext(ceremony.version, memberId, ceremony.ceremonyId, factor) });
+    return openEnvelope({
+      envelope,
+      expectedKind: "mpc",
+      holder: "shard_factor",
+      secretKey,
+      context: shardContext(ceremony.version, memberId, ceremony.ceremonyId, factor),
+    });
   } catch {
     throw new RecoveryError();
   }
@@ -292,13 +399,16 @@ export async function recoverMasterKey(input: {
   const { ceremony, memberId, factorSecretKeys } = input;
   const opened = input.openedShares ?? {};
   const openedFactors = RECOVERY_FACTORS.filter((f) => opened[f] !== undefined);
-  const present = RECOVERY_FACTORS.filter((f) => factorSecretKeys[f] !== undefined && opened[f] === undefined);
+  const present = RECOVERY_FACTORS.filter(
+    (f) => factorSecretKeys[f] !== undefined && opened[f] === undefined,
+  );
   const shares: Uint8Array[] = openedFactors.map((f) => opened[f] as Uint8Array);
   let ceremonyKey: Uint8Array | undefined;
   try {
     if (!wellFormed(ceremony, memberId)) throw new RecoveryError();
     // Below the threshold Shamir would still "combine" into noise; refuse before.
-    if (present.length + openedFactors.length < VERSION_THRESHOLD[ceremony.version]) throw new RecoveryError();
+    if (present.length + openedFactors.length < VERSION_THRESHOLD[ceremony.version])
+      throw new RecoveryError();
     const allowed = VERSION_FACTORS[ceremony.version];
     // A factor the ceremony does not carry (a card on a version 1 ceremony) is refused, not skipped.
     if ([...present, ...openedFactors].some((f) => !allowed.includes(f))) throw new RecoveryError();
@@ -308,15 +418,24 @@ export async function recoverMasterKey(input: {
       const envelope = shards[factor];
       if (!secretKey || !envelope) throw new RecoveryError();
       shares.push(
-        openEnvelope({ envelope, expectedKind: "mpc", holder: "shard_factor", secretKey, context: shardContext(ceremony.version, memberId, ceremony.ceremonyId, factor) }),
+        openEnvelope({
+          envelope,
+          expectedKind: "mpc",
+          holder: "shard_factor",
+          secretKey,
+          context: shardContext(ceremony.version, memberId, ceremony.ceremonyId, factor),
+        }),
       );
     }
     ceremonyKey = await combine(shares);
-    if (ceremonyKey.length !== 32 || ceremony.sealedMaster.length <= NONCE_BYTES) throw new RecoveryError();
+    if (ceremonyKey.length !== 32 || ceremony.sealedMaster.length <= NONCE_BYTES)
+      throw new RecoveryError();
     const nonce = ceremony.sealedMaster.subarray(0, NONCE_BYTES);
-    const view = xchacha20poly1305(ceremonyKey, nonce, masterAad(ceremony.version, memberId, ceremony.ceremonyId)).decrypt(
-      ceremony.sealedMaster.subarray(NONCE_BYTES),
-    );
+    const view = xchacha20poly1305(
+      ceremonyKey,
+      nonce,
+      masterAad(ceremony.version, memberId, ceremony.ceremonyId),
+    ).decrypt(ceremony.sealedMaster.subarray(NONCE_BYTES));
     const master = view.slice();
     wipe(view);
     if (master.length !== MASTER_KEY_BYTES) throw new RecoveryError();
@@ -332,9 +451,22 @@ export async function recoverMasterKey(input: {
  * Ed25519 login key of the Master Key (sign-in by recovery). Only the public
  * key leaves; the caller wipes `secretKey` (the seed).
  */
-export function loginKeyFromMaster(masterKey: Uint8Array, memberId: string): { secretKey: Uint8Array; publicKey: Uint8Array } {
+export function loginKeyFromMaster(
+  masterKey: Uint8Array,
+  memberId: string,
+): { secretKey: Uint8Array; publicKey: Uint8Array } {
   checkMember(memberId);
   if (masterKey.length !== MASTER_KEY_BYTES) throw new TypeError("master_key_must_be_32_bytes");
-  const secretKey = hkdf(sha256, masterKey, enc.encode("rout.recovery.login-key.v1"), enc.encode(memberId), 32);
-  return { secretKey, publicKey: ed25519.getPublicKey(secretKey) };
+  const r = cryptoCall(19, [masterKey, "rout.recovery.login-key.v1", memberId, u32Field(32)]);
+  if (r.code !== 0) throw new RecoveryError();
+  const secretKey = r.fields[0]!;
+  const pk = cryptoCall(20, [
+    new Uint8Array([0]),
+    new Uint8Array([2]),
+    secretKey,
+    new Uint8Array(0),
+    new Uint8Array(0),
+  ]);
+  if (pk.code !== 0) throw new RecoveryError();
+  return { secretKey, publicKey: pk.fields[0]! };
 }

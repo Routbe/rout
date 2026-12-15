@@ -1,36 +1,56 @@
 [package]
 name = "rout-crypto-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 publish = false
 license = "AGPL-3.0-only"
-description = "ROUT pure validation core: token/session/DPoP/FAPI policy as compile-time type-state machines (no_std, forbid unsafe, zeroize, constant-time, Kani + cargo-fuzz verified)"
+description = "ROUT crypto core: consolidated DPoP/OPAQUE/PRF/token/RVE1-envelope/PAdES-ERS policy plus real primitives (opaque-ke, AES-GCM-SIV/GCM, XChaCha20-Poly1305, Ed25519, ML-DSA-65/fips204, P-256, CMS/X.509, ML-KEM-1024, X25519, SHA-2/SHA-3) — no_std, forbid unsafe, zeroize, constant-time, Kani + cargo-fuzz + dudect verified, wired live through wasm/rout-crypto"
 
 # Exact pins, like the wasm crates and tools/rout-verify: the committed
 # Cargo.lock is the reproducible dependency set. The crate is no_std
-# (+ alloc) and builds for wasm32-unknown-unknown; signature primitives
-# stay with the caller (ed25519 in TS/enclave today), this crate owns
-# the policy state machines around them so an unverified token or a
-# consumed jti is unrepresentable as valid.
-[features]
-# Exit D backup diode (src/backup.rs, docs/security/BACKUP-DIODE.md).
-# Off by default so the validation core, its wasm32 build, Kani proofs
-# and fuzz targets keep their exact current dependency set; the backup
-# service builds with --features backup. Shamir is vsss-rs GF(256)
-# (constant-time, zeroize feature), never hand-rolled field math;
-# split entropy is a ChaCha20 CSPRNG seeded fallibly from the OS via
-# getrandom, so an OS RNG failure is Error::Entropy, never a panic
-# or a weak fallback. The validation core (feature off) still does
-# no I/O and keeps its exact dependency set.
-backup = ["dep:blake3", "dep:aes-gcm-siv", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:ml-dsa", "dep:vsss-rs", "dep:getrandom", "dep:rand_chacha", "dep:rand_core"]
-
+# (+ alloc) and builds for wasm32-unknown-unknown.
+#
+# Feature split is a verification boundary, not a product option:
+# - default (no features): pure policy/state/parser code only. This is
+#   what Kani proves symbolically and cargo-fuzz differentials run —
+#   curve/KEM arithmetic would make bounded model checking vacuous.
+# - `primitives`: the real audited crates (RustCrypto AEADs, dalek,
+#   fips204, p256, cms/x509-cert, ml-kem, x25519-dalek, sha3) plus
+#   `opaque-engine`. wasm/rout-crypto enables it.
+# - `opaque-engine`: opaque-ke + argon2 only. wasm/rout-opaque
+#   enables just this, so its reproducible module carries no
+#   unrelated primitive graph (P-256/hash2curve codegen differed
+#   between local and CI runners and broke byte reproducibility).
+# CI tests/builds --all-features. Nothing in production runs the
+# default build.
+# - `backup`: Exit D backup diode (src/backup.rs,
+#   docs/security/BACKUP-DIODE.md), off by default; Shamir is
+#   vsss-rs GF(256), split entropy ChaCha20 CSPRNG seeded fallibly
+#   from the OS via getrandom (failure is Error::Entropy).
 [dependencies]
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
-blake3 = { version = "=1.8.9", default-features = false, optional = true }
-aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
-chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
+sha2 = { version = "=0.10.9", default-features = false }
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
+aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["alloc", "aes", "zeroize"], optional = true }
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["alloc", "aes"], optional = true }
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
+fips204 = { version = "=0.4.6", default-features = false, features = ["ml-dsa-65"], optional = true }
+p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "alloc"], optional = true }
+ml-kem = { version = "=0.3.8", default-features = false, features = ["alloc", "zeroize"], optional = true }
+x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"], optional = true }
+sha3 = { version = "=0.11.0", default-features = false, features = ["alloc"], optional = true }
+cms = { version = "=0.2.3", default-features = false, features = ["alloc"], optional = true }
+x509-cert = { version = "=0.2.5", default-features = false, optional = true }
+der = { version = "=0.7.10", default-features = false, features = ["alloc"], optional = true }
+opaque-ke = { version = "=4.0.1", default-features = false, features = ["ristretto255"], optional = true }
+argon2 = { version = "=0.6.0", default-features = false, optional = true }
+# opaque-ke 4.0.1's Hash bound is digest 0.10; the main sha2 pin
+# above is already 0.10.9, so the CipherSuite SHA-512 type is
+# sha2::Sha512 directly (wasm/rout-opaque needed a renamed second
+# copy only because its own SHA-256 used sha2 0.11).
+
+blake3 = { version = "=1.8.9", default-features = false, optional = true }
 ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc", "zeroize"], optional = true }
 # 7.0.0-rc.0 is the first vsss-rs with GF(256) byte sharing +
 # zeroize; exact-pinned like everything else, bump only via PR with
@@ -40,11 +60,31 @@ getrandom = { version = "=0.4.4", default-features = false, optional = true }
 rand_chacha = { version = "=0.10.0", default-features = false, optional = true }
 rand_core = { version = "=0.10.0", default-features = false, optional = true }
 
+[features]
+backup = ["dep:blake3", "dep:aes-gcm-siv", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:ml-dsa", "dep:vsss-rs", "dep:getrandom", "dep:rand_chacha", "dep:rand_core"]
+default = []
+ed25519-verify = ["dep:ed25519-dalek"]
+opaque-engine = ["dep:opaque-ke", "dep:argon2"]
+primitives = [
+    "opaque-engine",
+    "ed25519-verify",
+    "dep:aes-gcm-siv",
+    "dep:aes-gcm",
+    "dep:chacha20poly1305",
+    "dep:fips204",
+    "dep:p256",
+    "dep:ml-kem",
+    "dep:x25519-dalek",
+    "dep:sha3",
+    "dep:cms",
+    "dep:x509-cert",
+    "dep:der",
+]
+
 [dev-dependencies]
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 # E2E example only (examples/backup-diode-e2e.rs): SigV4 HMAC-SHA256
 # for the real VersityGW/OpenBao container proof. Never in the lib.
-sha2 = { version = "=0.10.9", default-features = false }
 hmac = { version = "=0.12.1", default-features = false }
 
 [[example]]

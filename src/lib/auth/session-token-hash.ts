@@ -15,6 +15,8 @@
  * 32 alphanumeric characters and never contain `:`.
  */
 
+import { cryptoCall, engineEntropy, textField } from "@/lib/crypto-core/engine";
+
 export const SESSION_TOKEN_HASH_PREFIX = "sha256:";
 const STORED_RE = /^sha256:[A-Za-z0-9_-]{43}$/;
 
@@ -23,16 +25,11 @@ export function isStoredSessionToken(value: unknown): value is string {
   return typeof value === "string" && STORED_RE.test(value);
 }
 
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** The stored form of a raw session token. Never store the raw token. */
 export async function hashSessionToken(rawToken: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
-  return SESSION_TOKEN_HASH_PREFIX + base64Url(new Uint8Array(digest));
+  const r = cryptoCall(5, [rawToken]);
+  if (r.code !== 0) throw new Error("session_token_hash_failed");
+  return textField(r.fields[0]!);
 }
 
 /**
@@ -45,16 +42,15 @@ export async function storedSessionToken(presented: string): Promise<string> {
 
 /** A fresh raw session token for rotation; same shape Better Auth mints. */
 export function newRawSessionToken(): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  // Rejection sampling: 248 = 4 * 62 is the largest multiple of the
-  // alphabet size that fits in a byte, so accepted bytes are unbiased.
-  let token = "";
-  while (token.length < 32) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
-      if (byte >= 248) continue;
-      token += alphabet[byte % alphabet.length];
-      if (token.length === 32) break;
-    }
+  // Rejection sampling in the Rust engine (token_mint): 248 = 4 * 62 is
+  // the largest multiple of the alphabet size that fits in a byte, so
+  // accepted bytes are unbiased. 96 entropy bytes always yield 32.
+  const entropy = engineEntropy(96);
+  try {
+    const r = cryptoCall(7, [entropy]);
+    if (r.code !== 0) throw new Error("session_token_mint_failed");
+    return textField(r.fields[0]!);
+  } finally {
+    entropy.fill(0);
   }
-  return token;
 }

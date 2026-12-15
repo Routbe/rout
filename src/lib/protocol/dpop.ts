@@ -4,36 +4,40 @@
  * identity key, so a captured request cannot be replayed elsewhere or later.
  * The key in the proof header is the caller's did:key: the same key must sign
  * the ledger event the request carries.
+ *
+ * Verification and creation run in the Rust/WASM crypto engine
+ * (crates/rout-crypto-core dpop_verify + primitives, ed25519-dalek
+ * verify_strict); replay recording stays with the caller (database
+ * unique constraint), exactly as before.
  */
-import { ed25519 } from "@noble/curves/ed25519.js";
+import { cryptoCall, i64Field, readI64, textField } from "@/lib/crypto-core/engine";
 import { didFromPublicKey } from "./did-key";
-import { fromB64u, sha256Bytes, toB64u, utf8 } from "./encoding";
+import { toB64u } from "./encoding";
 
 export const DPOP_MAX_AGE_S = 60;
 export const DPOP_MAX_FUTURE_S = 5;
 
 export type DpopClaims = { jti: string; htm: string; htu: string; iat: number; ath?: string };
 export type DpopOk = { ok: true; did: string; jkt: string; jti: string; iat: number };
-export type DpopError = "dpop_missing" | "dpop_malformed" | "dpop_signature_invalid" | "dpop_method_mismatch" | "dpop_url_mismatch" | "dpop_stale" | "dpop_ath_mismatch";
-
-const json = (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) as unknown;
+export type DpopError =
+  | "dpop_missing"
+  | "dpop_malformed"
+  | "dpop_signature_invalid"
+  | "dpop_method_mismatch"
+  | "dpop_url_mismatch"
+  | "dpop_stale"
+  | "dpop_ath_mismatch";
 
 /** Scheme + host + path, no query or fragment (RFC 9449 §4.3). */
 export function normalizeHtu(u: string): string | null {
-  try {
-    const url = new URL(u);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    if (url.username || url.password) return null;
-    // Scheme and host are case-insensitive; the path is not. Folding the
-    // whole URL would let a proof for /Ledger pass for /ledger.
-    return `${url.protocol}//${url.host.toLowerCase()}${url.pathname}`;
-  } catch {
-    return null;
-  }
+  if (typeof u !== "string") return null;
+  const r = cryptoCall(26, [u]);
+  return r.code === 0 ? textField(r.fields[0]!) : null;
 }
 
-export const jwkThumbprint = (x: string): string => toB64u(sha256Bytes(utf8(`{"crv":"Ed25519","kty":"OKP","x":"${x}"}`)));
-export const accessTokenHash = (token: string): string => toB64u(sha256Bytes(utf8(token)));
+export const jwkThumbprint = (x: string): string => textField(cryptoCall(27, [x]).fields[0]!);
+export const accessTokenHash = (token: string): string =>
+  textField(cryptoCall(28, [token]).fields[0]!);
 
 export type DpopExpect = {
   method: string;
@@ -43,59 +47,63 @@ export type DpopExpect = {
   accessToken?: string;
 };
 
-export function verifyDpop(proof: string | null | undefined, expect: DpopExpect): DpopOk | { ok: false; error: DpopError } {
+const ERROR_BY_CODE: Record<number, DpopError> = {
+  [-11]: "dpop_malformed",
+  [-12]: "dpop_signature_invalid",
+  [-13]: "dpop_method_mismatch",
+  [-14]: "dpop_url_mismatch",
+  [-15]: "dpop_stale",
+  [-16]: "dpop_ath_mismatch",
+  [-17]: "dpop_malformed",
+};
+
+export function verifyDpop(
+  proof: string | null | undefined,
+  expect: DpopExpect,
+): DpopOk | { ok: false; error: DpopError } {
   if (!proof) return { ok: false, error: "dpop_missing" };
-  if (proof.length > 4096) return { ok: false, error: "dpop_malformed" };
-  const parts = proof.split(".");
-  if (parts.length !== 3) return { ok: false, error: "dpop_malformed" };
-  let header: { typ?: unknown; alg?: unknown; jwk?: { kty?: unknown; crv?: unknown; x?: unknown; d?: unknown } };
-  let claims: Partial<DpopClaims>;
-  let sig: Uint8Array;
-  let pk: Uint8Array;
-  try {
-    header = json(fromB64u(parts[0])) as typeof header;
-    claims = json(fromB64u(parts[1])) as Partial<DpopClaims>;
-    sig = fromB64u(parts[2]);
-    if (header.typ !== "dpop+jwt" || header.alg !== "EdDSA") throw 0;
-    const jwk = header.jwk;
-    if (!jwk || jwk.kty !== "OKP" || jwk.crv !== "Ed25519" || typeof jwk.x !== "string" || jwk.d !== undefined) throw 0;
-    pk = fromB64u(jwk.x);
-    if (pk.length !== 32 || sig.length !== 64) throw 0;
-  } catch {
-    return { ok: false, error: "dpop_malformed" };
-  }
-  if (typeof claims.jti !== "string" || claims.jti.length < 16 || claims.jti.length > 128) return { ok: false, error: "dpop_malformed" };
-  if (typeof claims.htm !== "string" || typeof claims.htu !== "string" || !Number.isSafeInteger(claims.iat)) return { ok: false, error: "dpop_malformed" };
-  let valid = false;
-  try {
-    valid = ed25519.verify(sig, utf8(`${parts[0]}.${parts[1]}`), pk);
-  } catch {
-    valid = false;
-  }
-  if (!valid) return { ok: false, error: "dpop_signature_invalid" };
-  if (claims.htm !== expect.method.toUpperCase()) return { ok: false, error: "dpop_method_mismatch" };
-  const htu = normalizeHtu(claims.htu);
-  const accepted = new Set(expect.urls.map(normalizeHtu).filter((x): x is string => !!x));
-  if (!htu || !accepted.has(htu)) return { ok: false, error: "dpop_url_mismatch" };
   const now = expect.nowS ?? Math.floor(Date.now() / 1000);
-  const iat = claims.iat as number;
-  if (iat > now + DPOP_MAX_FUTURE_S || now - iat > DPOP_MAX_AGE_S) return { ok: false, error: "dpop_stale" };
-  if (expect.accessToken !== undefined && claims.ath !== accessTokenHash(expect.accessToken)) return { ok: false, error: "dpop_ath_mismatch" };
-  const x = header.jwk!.x as string;
-  return { ok: true, did: didFromPublicKey(pk), jkt: jwkThumbprint(x), jti: claims.jti, iat };
+  const tokenField =
+    expect.accessToken !== undefined
+      ? new Uint8Array([1, ...new TextEncoder().encode(expect.accessToken)])
+      : new Uint8Array([0]);
+  const r = cryptoCall(1, [
+    proof,
+    expect.method,
+    expect.urls.join("\n"),
+    i64Field(now),
+    tokenField,
+  ]);
+  if (r.code !== 0) return { ok: false, error: ERROR_BY_CODE[r.code] ?? "dpop_malformed" };
+  return {
+    ok: true,
+    did: didFromPublicKey(r.fields[0]!),
+    jkt: textField(r.fields[1]!),
+    jti: textField(r.fields[2]!),
+    iat: readI64(r.fields[3]!),
+  };
 }
 
-/** Creates a proof (enclave worker, agents, tests). */
-export function createDpopProof(secretKey: Uint8Array, method: string, url: string, opts: { nowS?: number; accessToken?: string; jti?: string } = {}): string {
-  const x = toB64u(ed25519.getPublicKey(secretKey));
-  const header = toB64u(utf8(JSON.stringify({ typ: "dpop+jwt", alg: "EdDSA", jwk: { kty: "OKP", crv: "Ed25519", x } })));
-  const claims: DpopClaims = {
-    jti: opts.jti ?? toB64u(crypto.getRandomValues(new Uint8Array(18))),
-    htm: method.toUpperCase(),
-    htu: normalizeHtu(url) ?? url,
-    iat: opts.nowS ?? Math.floor(Date.now() / 1000),
-    ...(opts.accessToken !== undefined ? { ath: accessTokenHash(opts.accessToken) } : {}),
-  };
-  const payload = toB64u(utf8(JSON.stringify(claims)));
-  return `${header}.${payload}.${toB64u(ed25519.sign(utf8(`${header}.${payload}`), secretKey))}`;
+/** Creates a proof (enclave worker, agents, tests). Throws on an unusable URL/method/jti. */
+export function createDpopProof(
+  secretKey: Uint8Array,
+  method: string,
+  url: string,
+  opts: { nowS?: number; accessToken?: string; jti?: string } = {},
+): string {
+  const jti = opts.jti ?? toB64u(crypto.getRandomValues(new Uint8Array(18)));
+  const tokenField =
+    opts.accessToken !== undefined
+      ? new Uint8Array([1, ...new TextEncoder().encode(opts.accessToken)])
+      : new Uint8Array([0]);
+  const r = cryptoCall(2, [
+    secretKey,
+    method,
+    url,
+    i64Field(opts.nowS ?? Math.floor(Date.now() / 1000)),
+    tokenField,
+    jti,
+  ]);
+  if (r.code !== 0) throw new Error("dpop_create_failed");
+  return textField(r.fields[0]!);
 }
