@@ -30,11 +30,15 @@
  * and record name, every plaintext is padded to a multiple of 4096 bytes so
  * stored sizes do not reveal how many credential messages a booking holds.
  */
-import { extract, expand } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
+import { cryptoCall, textField } from "@/lib/crypto-core/engine";
 import { wipe } from "@/lib/crypto/wipe";
 import type { GuestSlotData } from "./anon-booking";
-import { GUEST_FALLBACK_CHALLENGE, GUEST_PRF_SALT, GUEST_VAULT_DB, GUEST_VAULT_STORE } from "./guest-vault-constants";
+import {
+  GUEST_FALLBACK_CHALLENGE,
+  GUEST_PRF_SALT,
+  GUEST_VAULT_DB,
+  GUEST_VAULT_STORE,
+} from "./guest-vault-constants";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -64,9 +68,19 @@ export class GuestVaultError extends Error {
   }
 }
 
-export type GuestSecretInput = { credentialId: string; prf?: Uint8Array; signatures?: Uint8Array[] };
+export type GuestSecretInput = {
+  credentialId: string;
+  prf?: Uint8Array;
+  signatures?: Uint8Array[];
+};
 export type GuestSecretMethod = "prf" | "signature";
-export type GuestSecrets = { scope: string; method: GuestSecretMethod; masterSeed: Uint8Array; skGuest: Uint8Array; storageKey: Uint8Array };
+export type GuestSecrets = {
+  scope: string;
+  method: GuestSecretMethod;
+  masterSeed: Uint8Array;
+  skGuest: Uint8Array;
+  storageKey: Uint8Array;
+};
 
 function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.byteLength !== b.byteLength) return false;
@@ -75,54 +89,56 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return d === 0;
 }
 
-function hkdf(ikm: Uint8Array, salt: string, info: Uint8Array): Uint8Array {
-  const prk = extract(sha256, ikm, enc.encode(salt));
-  try {
-    return expand(sha256, prk, info, GUEST_SECRET_BYTES);
-  } finally {
-    wipe(prk);
-  }
-}
-
-const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-
 /** Storage scope of one guest passkey (public; never the credential id itself). */
 export function guestScope(credentialId: string): string {
-  if (typeof credentialId !== "string" || !CREDENTIAL_ID_RE.test(credentialId)) throw new GuestVaultError("guest_vault_input");
-  return hex(sha256(enc.encode(`rout.v1.guest.scope|${credentialId}`)));
+  if (typeof credentialId !== "string" || !CREDENTIAL_ID_RE.test(credentialId))
+    throw new GuestVaultError("guest_vault_input");
+  const r = cryptoCall(9, [credentialId]);
+  if (r.code !== 0) throw new GuestVaultError("guest_vault_input");
+  return textField(r.fields[0]!);
 }
 
 /**
- * master_seed, SK_guest and the storage key from one passkey's output. The
- * input bytes stay the caller's (the worker wipes its request); the caller
- * wipes the three returned secrets.
+ * master_seed, SK_guest and the storage key from one passkey's output,
+ * derived in the Rust/WASM crypto engine (rout-crypto-core prf_kdf;
+ * HKDF-SHA256 labels unchanged, byte-compatible). The input bytes stay
+ * the caller's (the worker wipes its request); the caller wipes the
+ * three returned secrets.
  */
 export function deriveGuestSecrets(input: GuestSecretInput): GuestSecrets {
   const scope = guestScope(input?.credentialId);
   let method: GuestSecretMethod;
-  let ikm: Uint8Array;
+  let fields: (Uint8Array | string)[];
   if (input.prf !== undefined) {
-    if (!(input.prf instanceof Uint8Array) || input.prf.byteLength !== PRF_OUTPUT_BYTES) throw new GuestVaultError("guest_vault_input");
+    if (!(input.prf instanceof Uint8Array) || input.prf.byteLength !== PRF_OUTPUT_BYTES)
+      throw new GuestVaultError("guest_vault_input");
     method = "prf";
-    ikm = input.prf;
+    fields = [input.credentialId, new Uint8Array([0]), input.prf];
   } else {
     const s = input.signatures;
     if (!Array.isArray(s) || s.length !== 2) throw new GuestVaultError("guest_vault_input");
     for (const x of s) {
-      if (!(x instanceof Uint8Array) || x.byteLength < MIN_SIGNATURE_BYTES || x.byteLength > MAX_SIGNATURE_BYTES) throw new GuestVaultError("guest_vault_input");
+      if (
+        !(x instanceof Uint8Array) ||
+        x.byteLength < MIN_SIGNATURE_BYTES ||
+        x.byteLength > MAX_SIGNATURE_BYTES
+      )
+        throw new GuestVaultError("guest_vault_input");
     }
     if (!constantTimeEqual(s[0]!, s[1]!)) throw new GuestVaultError("guest_vault_no_stable_secret");
     method = "signature";
-    ikm = s[0]!;
+    fields = [input.credentialId, new Uint8Array([1]), s[0]!, s[1]!];
   }
-  const idBytes = enc.encode(input.credentialId);
-  const info = new Uint8Array(method.length + 1 + idBytes.byteLength);
-  info.set(enc.encode(method));
-  info.set(idBytes, method.length + 1);
-  const masterSeed = hkdf(ikm, "rout.v1.guest.master-seed", info);
-  const skGuest = hkdf(masterSeed, "rout.v1.guest.sk", enc.encode("sk-guest"));
-  const storageKey = hkdf(masterSeed, "rout.v1.guest.storage", enc.encode("aes-256-gcm"));
-  return { scope, method, masterSeed, skGuest, storageKey };
+  const r = cryptoCall(8, fields);
+  if (r.code === -32) throw new GuestVaultError("guest_vault_no_stable_secret");
+  if (r.code !== 0) throw new GuestVaultError("guest_vault_input");
+  return {
+    scope,
+    method,
+    masterSeed: r.fields[1]!,
+    skGuest: r.fields[2]!,
+    storageKey: r.fields[3]!,
+  };
 }
 
 // ---- Padding and record encryption -------------------------------------------
@@ -140,10 +156,12 @@ export function padRecord(data: Uint8Array): Uint8Array {
 /** The data of a padded record as a fresh buffer; the padded input is wiped. */
 export function unpadRecord(padded: Uint8Array): Uint8Array {
   try {
-    if (padded.byteLength < 4 || padded.byteLength % RECORD_BUCKET_BYTES !== 0) throw new GuestVaultError("guest_vault_storage");
+    if (padded.byteLength < 4 || padded.byteLength % RECORD_BUCKET_BYTES !== 0)
+      throw new GuestVaultError("guest_vault_storage");
     const n = new DataView(padded.buffer, padded.byteOffset).getUint32(0, false);
     if (n > padded.byteLength - 4) throw new GuestVaultError("guest_vault_storage");
-    for (let i = 4 + n; i < padded.byteLength; i++) if (padded[i] !== 0) throw new GuestVaultError("guest_vault_storage");
+    for (let i = 4 + n; i < padded.byteLength; i++)
+      if (padded[i] !== 0) throw new GuestVaultError("guest_vault_storage");
     return padded.slice(4, 4 + n);
   } finally {
     wipe(padded);
@@ -161,11 +179,22 @@ export interface GuestRecordStorage {
 
 const aad = (scope: string, name: string) => enc.encode(`rout.guest-vault.v1|${scope}|${name}`);
 
-async function sealRecord(key: CryptoKey, scope: string, name: string, data: Uint8Array): Promise<GuestRecord> {
+async function sealRecord(
+  key: CryptoKey,
+  scope: string,
+  name: string,
+  data: Uint8Array,
+): Promise<GuestRecord> {
   const padded = padRecord(data);
   try {
     const iv = crypto.getRandomValues(new Uint8Array(GCM_IV_BYTES));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(scope, name) }, key, padded as BufferSource));
+    const ct = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: aad(scope, name) },
+        key,
+        padded as BufferSource,
+      ),
+    );
     return { v: 1, iv, ct };
   } finally {
     wipe(padded);
@@ -173,11 +202,22 @@ async function sealRecord(key: CryptoKey, scope: string, name: string, data: Uin
 }
 
 /** Plaintext (caller wipes) or null when the record does not authenticate under this key and name. */
-async function openRecord(key: CryptoKey, scope: string, name: string, r: unknown): Promise<Uint8Array | null> {
+async function openRecord(
+  key: CryptoKey,
+  scope: string,
+  name: string,
+  r: unknown,
+): Promise<Uint8Array | null> {
   if (!isRecord(r)) return null;
   let padded: Uint8Array;
   try {
-    padded = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: r.iv as BufferSource, additionalData: aad(scope, name) }, key, r.ct as BufferSource));
+    padded = new Uint8Array(
+      await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: r.iv as BufferSource, additionalData: aad(scope, name) },
+        key,
+        r.ct as BufferSource,
+      ),
+    );
   } catch {
     return null;
   }
@@ -191,8 +231,14 @@ async function openRecord(key: CryptoKey, scope: string, name: string, r: unknow
 function isRecord(r: unknown): r is GuestRecord {
   if (typeof r !== "object" || r === null) return false;
   const x = r as Record<string, unknown>;
-  return x.v === 1 && x.iv instanceof Uint8Array && x.iv.byteLength === GCM_IV_BYTES && x.ct instanceof Uint8Array
-    && x.ct.byteLength >= RECORD_BUCKET_BYTES + 16 && x.ct.byteLength <= MAX_RECORD_BYTES + 16;
+  return (
+    x.v === 1 &&
+    x.iv instanceof Uint8Array &&
+    x.iv.byteLength === GCM_IV_BYTES &&
+    x.ct instanceof Uint8Array &&
+    x.ct.byteLength >= RECORD_BUCKET_BYTES + 16 &&
+    x.ct.byteLength <= MAX_RECORD_BYTES + 16
+  );
 }
 
 // ---- Booking encoding ---------------------------------------------------------
@@ -201,16 +247,36 @@ const BOOKING_VERSION = 1;
 
 class Writer {
   private parts: Uint8Array[] = [];
-  u8(v: number) { this.parts.push(Uint8Array.of(v)); }
-  u16(v: number) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, false); this.parts.push(b); }
-  u64(v: bigint) { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, v, false); this.parts.push(b); }
-  bytes(b: Uint8Array) { this.parts.push(b); }
-  str(s: string) { const b = enc.encode(s); if (b.byteLength > 0xffff) throw new GuestVaultError("guest_vault_input"); this.u16(b.byteLength); this.parts.push(b); }
+  u8(v: number) {
+    this.parts.push(Uint8Array.of(v));
+  }
+  u16(v: number) {
+    const b = new Uint8Array(2);
+    new DataView(b.buffer).setUint16(0, v, false);
+    this.parts.push(b);
+  }
+  u64(v: bigint) {
+    const b = new Uint8Array(8);
+    new DataView(b.buffer).setBigUint64(0, v, false);
+    this.parts.push(b);
+  }
+  bytes(b: Uint8Array) {
+    this.parts.push(b);
+  }
+  str(s: string) {
+    const b = enc.encode(s);
+    if (b.byteLength > 0xffff) throw new GuestVaultError("guest_vault_input");
+    this.u16(b.byteLength);
+    this.parts.push(b);
+  }
   done(): Uint8Array {
     const n = this.parts.reduce((a, p) => a + p.byteLength, 0);
     const out = new Uint8Array(n);
     let at = 0;
-    for (const p of this.parts) { out.set(p, at); at += p.byteLength; }
+    for (const p of this.parts) {
+      out.set(p, at);
+      at += p.byteLength;
+    }
     return out;
   }
 }
@@ -218,13 +284,37 @@ class Writer {
 class Reader {
   private at = 0;
   constructor(private readonly b: Uint8Array) {}
-  private need(n: number) { if (this.at + n > this.b.byteLength) throw new GuestVaultError("guest_vault_storage"); }
-  u8() { this.need(1); return this.b[this.at++]!; }
-  u16() { this.need(2); const v = new DataView(this.b.buffer, this.b.byteOffset + this.at).getUint16(0, false); this.at += 2; return v; }
-  u64() { this.need(8); const v = new DataView(this.b.buffer, this.b.byteOffset + this.at).getBigUint64(0, false); this.at += 8; return v; }
-  bytes(n: number) { this.need(n); const v = this.b.slice(this.at, this.at + n); this.at += n; return v; }
-  str() { return dec.decode(this.bytes(this.u16())); }
-  end() { if (this.at !== this.b.byteLength) throw new GuestVaultError("guest_vault_storage"); }
+  private need(n: number) {
+    if (this.at + n > this.b.byteLength) throw new GuestVaultError("guest_vault_storage");
+  }
+  u8() {
+    this.need(1);
+    return this.b[this.at++]!;
+  }
+  u16() {
+    this.need(2);
+    const v = new DataView(this.b.buffer, this.b.byteOffset + this.at).getUint16(0, false);
+    this.at += 2;
+    return v;
+  }
+  u64() {
+    this.need(8);
+    const v = new DataView(this.b.buffer, this.b.byteOffset + this.at).getBigUint64(0, false);
+    this.at += 8;
+    return v;
+  }
+  bytes(n: number) {
+    this.need(n);
+    const v = this.b.slice(this.at, this.at + n);
+    this.at += n;
+    return v;
+  }
+  str() {
+    return dec.decode(this.bytes(this.u16()));
+  }
+  end() {
+    if (this.at !== this.b.byteLength) throw new GuestVaultError("guest_vault_storage");
+  }
 }
 
 /** Serialises a booking slot; the result holds secrets (caller wipes). */
@@ -259,7 +349,13 @@ export function decodeGuestBooking(b: Uint8Array): GuestSlotData {
   if (r.u8() !== BOOKING_VERSION) throw new GuestVaultError("guest_vault_storage");
   const hostId = r.str();
   const keyId = r.str();
-  const [nullifier, bookingNonce, seed, proverBlind, pseudonym] = [r.bytes(32), r.bytes(32), r.bytes(32), r.bytes(32), r.bytes(32)];
+  const [nullifier, bookingNonce, seed, proverBlind, pseudonym] = [
+    r.bytes(32),
+    r.bytes(32),
+    r.bytes(32),
+    r.bytes(32),
+    r.bytes(32),
+  ];
   const expires = r.u64();
   if (expires > BigInt(Number.MAX_SAFE_INTEGER)) throw new GuestVaultError("guest_vault_storage");
   let credential: GuestSlotData["credential"] = null;
@@ -275,7 +371,17 @@ export function decodeGuestBooking(b: Uint8Array): GuestSlotData {
     credential = { keyId, epoch: Number(epoch), slot, messages, signature, publicKey };
   }
   r.end();
-  return { hostId, keyId, nullifier, bookingNonce, seed, proverBlind, pseudonym, credential, expiresAt: Number(expires) };
+  return {
+    hostId,
+    keyId,
+    nullifier,
+    bookingNonce,
+    seed,
+    proverBlind,
+    pseudonym,
+    credential,
+    expiresAt: Number(expires),
+  };
 }
 
 export function wipeGuestBooking(s: GuestSlotData): void {
@@ -294,7 +400,10 @@ function openGuestDb(): Promise<IDBDatabase> {
   });
 }
 
-async function idbTx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function idbTx<T>(
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   if (typeof indexedDB === "undefined") throw new GuestVaultError("guest_vault_storage");
   const db = await openGuestDb();
   try {
@@ -326,7 +435,9 @@ export function indexedDbGuestStorage(): GuestRecordStorage {
       await idbTx("readwrite", (s) => s.delete(key));
     },
     async keys(prefix) {
-      const all = await idbTx("readonly", (s) => s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)));
+      const all = await idbTx("readonly", (s) =>
+        s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)),
+      );
       return all.filter((k): k is string => typeof k === "string" && k.startsWith(prefix));
     },
   };
@@ -334,8 +445,20 @@ export function indexedDbGuestStorage(): GuestRecordStorage {
 
 // ---- The worker-held vault -------------------------------------------------------
 
-type OpenVault = { scope: string; method: GuestSecretMethod; key: CryptoKey; skGuest: Uint8Array; storage: GuestRecordStorage };
-export type UnlockedGuestVault = { scope: string; method: GuestSecretMethod; created: boolean; bookings: { handle: string; data: GuestSlotData }[]; dropped: number };
+type OpenVault = {
+  scope: string;
+  method: GuestSecretMethod;
+  key: CryptoKey;
+  skGuest: Uint8Array;
+  storage: GuestRecordStorage;
+};
+export type UnlockedGuestVault = {
+  scope: string;
+  method: GuestSecretMethod;
+  created: boolean;
+  bookings: { handle: string; data: GuestSlotData }[];
+  dropped: number;
+};
 
 /**
  * The open guest vault of this worker: the non-extractable storage key and
@@ -368,7 +491,13 @@ export class GuestVault {
     try {
       let key: CryptoKey;
       try {
-        key = await crypto.subtle.importKey("raw", s.storageKey as BufferSource, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+        key = await crypto.subtle.importKey(
+          "raw",
+          s.storageKey as BufferSource,
+          { name: "AES-GCM" },
+          false,
+          ["encrypt", "decrypt"],
+        );
       } finally {
         wipe(s.storageKey);
       }
@@ -385,16 +514,20 @@ export class GuestVault {
         wipe(opened);
         if (!same) throw new GuestVaultError("guest_vault_wrong_passkey");
       } else {
-        await storage.put(`${s.scope}|seed`, await sealRecord(key, s.scope, "seed", seedBytes)).catch(() => {
-          throw new GuestVaultError("guest_vault_storage");
-        });
+        await storage
+          .put(`${s.scope}|seed`, await sealRecord(key, s.scope, "seed", seedBytes))
+          .catch(() => {
+            throw new GuestVaultError("guest_vault_storage");
+          });
         created = true;
       }
       let dropped = 0;
       const prefix = `${s.scope}|booking:`;
       for (const k of await storage.keys(prefix)) {
         const handle = k.slice(prefix.length);
-        const plain = HANDLE_RE.test(handle) ? await openRecord(key, s.scope, `booking:${handle}`, await storage.get(k)) : null;
+        const plain = HANDLE_RE.test(handle)
+          ? await openRecord(key, s.scope, `booking:${handle}`, await storage.get(k))
+          : null;
         let data: GuestSlotData | null = null;
         if (plain) {
           try {
@@ -435,7 +568,10 @@ export class GuestVault {
     if (!HANDLE_RE.test(handle)) throw new GuestVaultError("guest_vault_input");
     const plain = encodeGuestBooking(data);
     try {
-      await v.storage.put(`${v.scope}|booking:${handle}`, await sealRecord(v.key, v.scope, `booking:${handle}`, plain));
+      await v.storage.put(
+        `${v.scope}|booking:${handle}`,
+        await sealRecord(v.key, v.scope, `booking:${handle}`, plain),
+      );
     } finally {
       wipe(plain);
     }
