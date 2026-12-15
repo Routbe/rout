@@ -400,9 +400,9 @@ host all all ::/0 reject
     # user (uid 70 in the alpine image) or root. OpenBao already
     # read its copy at listener start; client keys stay readable
     # for the database-engine plugin and docker-exec psql (root).
+    (TLS / "server.key").chmod(0o600)
     run(["sudo", "chown", "70:70", str(TLS / "server.key")],
         check_rc=False, timeout=30)
-    (TLS / "server.key").chmod(0o600)
     for container, port in ((SRC, 54332), (DST, 54333)):
         docker("run", "-d", "--name", container, "--network", NET,
                "--network-alias", container,
