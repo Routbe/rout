@@ -30,6 +30,7 @@ export function normalizeHtu(u: unknown): string | null {
   try {
     const url = new URL(u);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
     return `${url.protocol}//${url.host.toLowerCase()}${url.pathname}`;
   } catch {
     return null;
