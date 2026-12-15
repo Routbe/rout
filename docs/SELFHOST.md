@@ -2,6 +2,10 @@
 
 Deze optionele opzet verandert de automatische Vercel-uitrol niet. De gewone bouwopdracht en de Lovable-preview behouden hun bestaande doel. `bun run build:selfhost` kiest expliciet een zelfstandige Node-compatibele server in `dist/server/index.mjs`; de container voert die uit met Bun. API's en SSR gebruiken al standaard Request/Response; er zijn geen Vercel-handlerwrappers om te vervangen.
 
+De overkoepelende exit/cutover-volgorde (Neon/Vercel naar de
+Zwitserse stack, met go/no-go-gates en rollback-drempels) staat in
+[`EXIT-CUTOVER-RUNBOOK.md`](EXIT-CUTOVER-RUNBOOK.md).
+
 ## Grenzen en veilige ingebruikname
 
 - Geen productiemigratie. Neon blijft standaard de database. De optionele PostgreSQL-container is **geen** automatisch werkende kopie van Neon: rollen, Neon Auth-schema, functies, migratiegeschiedenis en gegevens vragen een gecontroleerde export/restore en aparte GO.
