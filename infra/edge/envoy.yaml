@@ -30,9 +30,9 @@ admin:
   address:
     pipe: { path: /run/rout-envoy/admin.sock, mode: 384 }
 
-dynamic_resources:
-  rds_config:
-    path: /run/rout-envoy/rds.json
+# No dynamic_resources.rds_config: that field does not exist in
+# Bootstrap.DynamicResources (real Envoy validate rejects it);
+# RDS is declared per http_connection_manager below.
 
 static_resources:
   listeners:

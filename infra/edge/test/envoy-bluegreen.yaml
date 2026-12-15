@@ -7,9 +7,8 @@ admin:
   address:
     pipe: { path: /tmp/rout-envoy-test/admin.sock, mode: 384 }
 
-dynamic_resources:
-  rds_config:
-    path: /tmp/rout-envoy-test/rds.json
+# RDS is per http_connection_manager below; Bootstrap has no
+# dynamic_resources.rds_config field (validate rejects it).
 
 static_resources:
   listeners:
