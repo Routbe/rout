@@ -1,0 +1,5 @@
+version: STSv1
+mode: enforce
+mx: mx1.rout.be
+mx: mx2.rout.be
+max_age: 86400
