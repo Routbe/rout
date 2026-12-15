@@ -36,15 +36,15 @@ mkdir -p "$SECRETS/edge" "$SECRETS/admin-client-ca" "$SECRETS/service-ca" \
   "$RUNTIME" "$LOGS"
 mkca() { # name dir
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
-    -keyout "$2/ca.key" -out "$2/chain.crt" -subj "/CN=$1" 2>/dev/null
+    -keyout "$2/ca.key" -out "$2/chain.crt" -subj "/CN=$1"
 }
 mkleaf() { # ca-dir out-prefix cn san
   openssl req -newkey rsa:2048 -nodes -keyout "$2.key" \
-    -subj "/CN=$3" -out "$WORK/leaf.csr" 2>/dev/null
+    -subj "/CN=$3" -out "$WORK/leaf.csr"
   printf 'subjectAltName=DNS:%s\n' "$4" > "$WORK/leaf.ext"
   openssl x509 -req -in "$WORK/leaf.csr" -CA "$1/chain.crt" \
     -CAkey "$1/ca.key" -CAcreateserial -days 1 \
-    -extfile "$WORK/leaf.ext" -out "$2.crt" 2>/dev/null
+    -extfile "$WORK/leaf.ext" -out "$2.crt"
   cat "$2.crt" "$1/chain.crt" > "$2-chain.crt"
 }
 mkca edge-ca "$SECRETS/edge"
@@ -72,7 +72,8 @@ policy = rout_policy
 commonName = supplied
 EOF
 openssl ca -config "$WORK/ca.cnf" -gencrl \
-  -out "$SECRETS/admin-client-ca/crl.pem" 2>/dev/null
+  -out "$SECRETS/admin-client-ca/crl.pem"
+find "$SECRETS" -type f -printf "%p %s bytes\n" | sort
 python3 "$REPO/infra/release/release_engine.py" render-rds \
   --green-pct 0 --out "$RUNTIME/rds.json"
 
