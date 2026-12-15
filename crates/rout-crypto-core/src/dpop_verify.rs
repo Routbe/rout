@@ -111,11 +111,17 @@ pub fn normalize_htu(url: &str) -> Option<String> {
             _ => (String::from(authority), None),
         }
     };
-    if host.is_empty()
-        || !host
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.' | b'[' | b']' | b':'))
-    {
+    // Reg-name hosts: no ':' (that would be a second port separator
+    // and breaks normalisation idempotence — fuzz-found
+    // `http://.:0:80:80`), no leading dot, no empty label except a
+    // single trailing FQDN dot. Bracketed IPv6 was validated above.
+    let reg_name_ok = host.starts_with('[')
+        || (!host.starts_with('.')
+            && !host.contains("..")
+            && host
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.')));
+    if host.is_empty() || !reg_name_ok {
         return None;
     }
     let host = host.to_ascii_lowercase();
@@ -592,6 +598,9 @@ mod tests {
             normalize_htu("https://rout.be/ledger").unwrap()
         );
         for bad in [
+            "http://.:0:80:80",
+            "https://.rout.be/a",
+            "https://rout..be/a",
             "ftp://rout.be/a",
             "https://user@rout.be/a",
             "https://user:pw@rout.be/a",
