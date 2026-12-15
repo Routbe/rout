@@ -116,7 +116,7 @@ echo "envoy validate: broken config refused"
 
 # ---- 2. Live blue/green traffic, fault, rollback ----
 TESTDIR="$WORK/rout-envoy-test"; mkdir -p "$TESTDIR"
-chmod 755 "$WORK" "$TESTDIR" # container user reads rds.json
+chmod 755 "$WORK"; chmod 777 "$TESTDIR" # container reads rds.json, binds admin.sock
 write_rds() { # blue-weight green-weight (atomic rename, as in prod)
   python3 - "$1" "$2" "$TESTDIR/rds.json" <<'PY'
 import json, os, sys
