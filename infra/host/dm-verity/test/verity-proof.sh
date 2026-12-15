@@ -50,9 +50,10 @@ if command -v losetup >/dev/null; then
     || losetup --find --show --read-only "$WORK/rootfs.img" 2>/dev/null || true)"
 fi
 if [ -n "$LOOP_DEV" ]; then
-  veritysetup verify "$LOOP_DEV" "$WORK/verity.img" "$ROOT_HASH"
+  # Loop device is root-owned: verify via sudo, error visible.
+  sudo -n veritysetup verify "$LOOP_DEV" "$WORK/verity.img" "$ROOT_HASH"
   echo "verity verify: loopback $LOOP_DEV OK"
-  sudo losetup -d "$LOOP_DEV" 2>/dev/null || losetup -d "$LOOP_DEV"
+  sudo losetup -d "$LOOP_DEV" 2>/dev/null || losetup -d "$LOOP_DEV" || true
   LOOP_DEV=""
 else
   echo "verity verify: loopback unavailable here (file verify above is the same hash-tree check); CI runs it with sudo"

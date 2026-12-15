@@ -80,7 +80,7 @@ docker run --rm \
   --add-host app-blue-1.app.internal:127.0.0.1 \
   --add-host app-blue-2.app.internal:127.0.0.1 \
   --add-host app-green-1.app.internal:127.0.0.1 \
-  --add-host app-green-2.app.internal:127.0.1 \
+  --add-host app-green-2.app.internal:127.0.0.1 \
   --add-host rout-admin-1.app.internal:127.0.0.1 \
   --add-host rout-admin-2.app.internal:127.0.0.1 \
   --add-host rout-admin-green-1.app.internal:127.0.0.1 \
