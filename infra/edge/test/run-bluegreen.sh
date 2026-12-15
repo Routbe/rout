@@ -116,6 +116,7 @@ echo "envoy validate: broken config refused"
 
 # ---- 2. Live blue/green traffic, fault, rollback ----
 TESTDIR="$WORK/rout-envoy-test"; mkdir -p "$TESTDIR"
+chmod 755 "$WORK" "$TESTDIR" # container user reads rds.json
 write_rds() { # blue-weight green-weight (atomic rename, as in prod)
   python3 - "$1" "$2" "$TESTDIR/rds.json" <<'PY'
 import json, os, sys
@@ -137,6 +138,7 @@ with open(tmp, "w") as fh:
     fh.flush()
     os.fsync(fh.fileno())
 os.replace(tmp, path)
+os.chmod(path, 0o644)
 PY
 }
 count_colour() { # colour requests -> count of matching 200 bodies
@@ -151,7 +153,12 @@ wait_for() { # colour: poll until 5/5 responses are that colour
   local colour="$1" tries=0
   while [ "$(count_colour "$colour" 5)" -ne 5 ]; do
     tries=$((tries + 1))
-    [ "$tries" -gt 30 ] && { echo "traffic never became $colour" >&2; exit 1; }
+    if [ "$tries" -gt 30 ]; then
+      echo "traffic never became $colour" >&2
+      curl -s -i -m 3 http://127.0.0.1:10000/ >&2 || true
+      docker logs "$ENVOY_CID" >&2 2>&1 | tail -20 || true
+      exit 1
+    fi
     sleep 1
   done
 }
