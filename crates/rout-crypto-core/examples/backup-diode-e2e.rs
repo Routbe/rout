@@ -494,10 +494,7 @@ fn main() {
                 "",
                 &[
                     ("If-None-Match".into(), "*".into()),
-                    (
-                        "Content-MD5".into(),
-                        b64_encode(&md5(b"attacker bytes")),
-                    ),
+                    ("Content-MD5".into(), b64_encode(&md5(b"attacker bytes"))),
                 ],
                 b"attacker bytes",
             );
