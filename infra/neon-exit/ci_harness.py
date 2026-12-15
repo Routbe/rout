@@ -878,6 +878,40 @@ def lag_sample() -> float:
     return float(value) if value else 0.0
 
 
+def prepare_subscriber(specs: list[TableSpec]) -> None:
+    """Empty the subscriber before initial copy.
+
+    Migration replay leaves identical seed rows on both sides
+    (e.g. promo_codes); logical-replication initial copy inserts,
+    so a non-empty target dies on unique constraints — exactly
+    what a real cutover target preparation must prevent. Seed rows
+    are deleted on the subscriber only, in one transaction with
+    session_replication_role=replica (FK/trigger order cannot
+    block the emptying), and emptiness is asserted exactly.
+    Publisher data is untouched and then replicates in full.
+    """
+    counts = []
+    for spec in specs:
+        n = int(scalar(DST, f'SELECT count(*) FROM "{spec.schema}"."{spec.table}"'))
+        if n:
+            counts.append((spec, n))
+    if counts:
+        deletes = "\n".join(
+            f'DELETE FROM "{spec.schema}"."{spec.table}";'
+            for spec, _ in counts)
+        psql(DST, "BEGIN; SET LOCAL session_replication_role = replica;\n"
+                  + deletes + "\nCOMMIT;")
+    remaining = sum(
+        int(scalar(DST, f'SELECT count(*) FROM "{spec.schema}"."{spec.table}"'))
+        for spec, _ in counts)
+    check("subscriber emptied of migration seed rows",
+          remaining == 0,
+          f"{sum(n for _, n in counts)} seed rows in "
+          f"{len(counts)} tables: "
+          f"{[(f'{s.schema}.{s.table}', n) for s, n in counts][:10]}")
+    FACTS["subscriber_seed_rows_removed"] = sum(n for _, n in counts)
+
+
 def replication_round(specs: list[TableSpec], lease_token: str) -> dict:
     repl = dynamic_creds("rout-replicator", lease_token)
     check("replicator dynamic lease_duration=900",
@@ -922,6 +956,7 @@ def replication_round(specs: list[TableSpec], lease_token: str) -> dict:
             "${NEON_EXIT_PUBLISHER_CONNINFO}", conninfo))
 
     engine.execute = substituting
+    prepare_subscriber(specs)
     engine.start_replication()
     check("publication names all tables explicitly",
           int(scalar(SRC, "SELECT count(*) FROM pg_publication_tables "
