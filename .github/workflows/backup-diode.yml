@@ -52,9 +52,9 @@ jobs:
       - name: Clippy with backup feature (warnings are failures)
         working-directory: crates/rout-crypto-core
         run: cargo clippy --all-targets --locked --features backup -- -D warnings
-      - name: Backup diode tests (tamper detect, 2-of-3 restore)
+      - name: "Backup diode tests (tamper detect, 2-of-3 restore)"
         working-directory: crates/rout-crypto-core
-        run: cargo test --locked --features backup backup::
+        run: "cargo test --locked --features backup backup::"
       - name: Validation core unchanged without the feature
         working-directory: crates/rout-crypto-core
         run: cargo test --locked
