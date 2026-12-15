@@ -18,7 +18,7 @@ Onderdelen:
 - `infra/neon-exit/ci_harness.py` + `.github/workflows/neon-exit.yml`
   — bewijs met twee PG18-containers onder schrijflast.
 - `infra/neon-exit/pg_hba.conf.template`,
-  `openbao-pki-db-role.json`, `openbao-database-static-roles.json`,
+  `openbao-pki-db-role.json`, `openbao-database-dynamic-roles.json`,
   `deploy/openbao/policies/rout-db-lease.hcl` — auth-ontwerp hieronder.
 - Vervolgstappen: [`ZK-ACTIVATION-REWRAP.md`](ZK-ACTIVATION-REWRAP.md)
   (0333-activatie na de exit) en
@@ -109,72 +109,113 @@ kolom die op het doel anders landt. De engine eist daarom exact
    uit het runbook (na de eerste write op de Zwitserse stack is
    forward-fix de norm).
 
-## Auth op het doel: mTLS + SCRAM-SHA-256-PLUS, 15 minuten, geen statisch wachtwoord
+## Auth op het doel: mTLS + SCRAM-SHA-256-PLUS, 15 minuten, geen statische login
 
 Twee onafhankelijke factoren op elke netwerkverbinding, beide met
-een levensduur van **15 minuten**:
+een levensduur van **15 minuten**, beide uitgegeven door OpenBao:
 
-1. **mTLS-clientcertificaat uit OpenBao PKI** (rol
+1. **Dynamische database-credentials** (database secrets engine,
+   `openbao-database-dynamic-roles.json`): elke lease maakt een
+   splinternieuwe login (`routdb-<rol>-<random>`,
+   `default_ttl = max_ttl = 900s`, `VALID UNTIL` op lease-expiratie,
+   NOINHERIT-lid van precies één capability-rol). Revocatie dropt de
+   rol onmiddellijk; expiratie doodt de login ook zonder revocatie.
+   Er is geen statische login en geen statisch wachtwoord om te
+   lekken, uit Vercel/Neon te kopiëren of in een env-bestand te
+   vinden. Met `channel_binding=require` op de client (gepind in de
+   verbindingsconfiguratie, nooit optioneel) onderhandelt het
+   SCRAM-wachtwoord **SCRAM-SHA-256-PLUS**: het bewijs is aan het
+   TLS-kanaal gebonden, dus een MITM met een eigen TLS-sessie kan
+   het niet doorspelen. Eerlijke grens: PostgreSQL kan channel
+   binding niet server-side afdwingen; de afdwinging zit in de
+   gepinde clientconfiguratie plus mTLS verify-full.
+2. **mTLS-clientcertificaat uit OpenBao PKI** (rol
    `rout-db-client`, `ttl = max_ttl = 900s`, EC P-256, alleen
-   clientAuth, CN = loginrol). `pg_hba` eist
-   `clientcert=verify-full`: de CN moet exact de databasegebruiker
-   zijn; een geldig certificaat voor een andere rol faalt. De
-   lease-agent vernieuwt op 10 minuten; expiratie faalt gesloten
-   (pool draineert, geen fallback naar een langer levend certificaat).
-2. **SCRAM-SHA-256-wachtwoord, geroteerd door OpenBao** (database
-   secrets engine, static-role-rotatie elke 900s). Niemand kent de
-   waarde; hij bestaat alleen in OpenBao en in de tmpfs van de
-   lease-agent. Er is geen statisch DB-wachtwoord om te lekken, uit
-   Vercel/Neon te kopiëren of in een env-bestand te vinden. Met
-   `channel_binding=require` op de client (gepind in de
-   verbindingsconfiguratie, nooit optioneel) onderhandelt dit
-   **SCRAM-SHA-256-PLUS**: het bewijs is aan het TLS-kanaal gebonden,
-   dus een MITM met een eigen TLS-sessie kan het niet doorspelen.
-   Eerlijke grens: PostgreSQL kan channel binding niet server-side
-   afdwingen; de afdwinging zit in de gepinde clientconfiguratie plus
-   mTLS verify-full, die de identiteit al aan het certificaat bindt.
-   De CI-matrix bewijst dat `require` slaagt en dat elke zwakkere
-   combinatie (geen cert, verkeerde CN, verlopen cert, fout
-   wachtwoord, plaintext) faalt, en dat het oude wachtwoord na
-   rotatie dood is.
+   clientAuth). De lease-agent leest eerst de dynamische
+   credentials en laat daarna het certificaat uitgeven met
+   CN = die exacte dynamische gebruikersnaam. `pg_hba` eist
+   `clientcert=verify-full`: een geldig certificaat voor een andere
+   login faalt vóór SCRAM begint. Dynamische namen kunnen niet
+   letterlijk in pg_hba staan, dus het user-veld is `all` en de
+   binding wordt gedragen door verify-full + app-net-bronbereik +
+   de lease zelf: zonder levende lease bestaat de rol niet.
+   Expiratie faalt gesloten (pool draineert, geen fallback naar een
+   langer levend certificaat).
 3. Capability-rollen (`rout_app`/`rout_auth`/`rout_system`) blijven
-   NOLOGIN met `PASSWORD NULL` volgens `roles.sql`; alleen de
-   loginrollen dragen een roterende SCRAM-verifier. Plaintext
+   NOLOGIN met `PASSWORD NULL`; alleen dynamische logins dragen een
+   SCRAM-verifier, en die sterft met de lease. De replicatierol is
+   eveneens een dynamische lease (`REPLICATION BYPASSRLS`, SELECT
+   op alle schema's), alleen voor het exit-venster. Plaintext
    `host`-verbindingen worden `reject`, nooit gedowngrade. Lokale
    socket is peer-only; er staat geen `trust`-regel in productie.
 
-De lease-agent zelf (cert + wachtwoord ophalen, pool herladen,
+De lease-agent zelf (credentials + cert ophalen, pool herladen,
 fail-closed bij OpenBao-onbereikbaarheid) is een deploymentcomponent
 van Fase 5 en wordt hier niet als gebouwd geclaimd; wat deze PR
 levert en bewijst is de PostgreSQL-kant, de OpenBao-configuratie en
-de policy (`rout-db-lease`: alleen cert-uitgifte voor deze rol +
-static-creds lezen, al het andere deny).
+de policy (`rout-db-lease`: alleen dynamische credentials lezen,
+cert-uitgifte voor die login, lease-renew/revoke, al het andere
+deny — inclusief transit en server-certificaten).
 
-## CI-bewijs (twee PG18, schrijflast)
+## CI-bewijs (echte 0334-schema's + echte OpenBao-container)
 
 `.github/workflows/neon-exit.yml` draait de echte state machine
-tegen twee gepinde PG18.1-containers (publisher `wal_level=logical`,
-beide TLS 1.3 + mTLS/SCRAM-hba, 15-minuten-clientcertificaten):
+tegen twee gepinde PG18.1-containers plus een gepinde
+OpenBao-container (non-dev: file storage, init + unseal, Transit/
+PKI/Database-engines, AppRole, repo-policies verbatim geladen):
 
-- auth-matrix hierboven, inclusief rotatie en DN-assertie server-side;
-- logische replicatie van de expliciete tabelset (inclusief een
-  pk-loze FULL-identity-tabel) onder 4 gelijktijdige schrijvers
-  (insert/update/delete) tijdens initial sync én streaming;
-- lag-gate, freeze, drain gemeten onder het 5-secondenbudget,
-  Merkle 0 drift over alle rijen, sequence-assertie, READY-verdict
-  als artifact;
+- beide containers replayen **alle** `db/`-migraties in runner-
+  volgorde tot `0334` (definer-guard inbegrepen) over mTLS
+  verify-full; de catalogi moeten exact gelijk zijn aan
+  `db/schema.snapshot.json` — alle 285 tabellen in alle schema's,
+  per-tabel RLS/force-RLS/policy-aantallen, exact **598**
+  SECURITY DEFINER-functies (515 public + 83 vault_enclave) aan
+  beide kanten, identieke catalogus-fingerprints (geen DDL-drift);
+- auth-matrix met echte dynamische leases: geldig
+  (DN server-side geassert), geen cert, verkeerde CN, verlopen
+  cert, fout wachtwoord, plaintext, gerevokeerde lease (rol
+  gedropt), verlopen lease (`VALID UNTIL`), sideways-step naar een
+  andere capability-rol geweigerd, plus policy-negatieven
+  (zkdb-app kan geen DB-credentials lezen of keys deleten, shred
+  kan niet encrypten, ceremonie kan niet decrypten, lease-agent
+  kan geen transit of server-certificaten);
+- 0333-ZK-provisioning op de publisher via de productie-code
+  (`ZkDbService` + `OpenBaoUserKeyTransit` over HTTPS/AppRole):
+  per-user Transit-key, wrapped DEK, `zk1.`-sealed veld,
+  Argon2id(HMAC-Transit) blind index — de wrapped DEK repliceert
+  dus mee met de rest van het schema;
+- logische replicatie van **alle 285 tabellen** (expliciete
+  publicatielijst) als dynamische replicatie-lease, onder 4
+  gelijktijdige schrijvers op echte tabellen
+  (users/login_codes/profile_visits insert/update/delete) tijdens
+  initial sync én streaming; lag-gate, freeze, drain gemeten onder
+  het 5-secondenbudget, Merkle **0 drift** over elke rij van elke
+  tabel, sequence-assertie over alle sequences, READY-verdict als
+  artifact;
 - tamper-negatief: één gemuteerde subscriber-rij maakt de verifier
   drift rapporteren en weigeren; herstel brengt hem terug op 0;
-- abort-drill: apply uitgeschakeld ⇒ drain kan het budget niet halen
-  ⇒ abort R1, rollback dropt subscription/publicatie, publisher is
-  weer schrijfbaar (Neon blijft gewoon live).
+- ZK-activatie op de subscriber: gerepliceerde seal opent, blind
+  lookup raakt, per-user Transit-key geroteerd en de wrapped DEK
+  onder de rewrap-only ceremonie-AppRole naar v2 gerewrapped, seal
+  opent nog steeds, crypto-shredding vernietigt de Transit-key
+  (404-read-back) en het sealed veld opent niet meer;
+- abort-drill op het echte schema: apply uitgeschakeld ⇒ drain kan
+  het budget niet halen ⇒ abort R1, rollback dropt
+  subscription/slot/publicatie, publisher weer schrijfbaar,
+  leases gerevokeerd en rollen weg.
 
 Wat CI bewust **niet** bewijst: Neon als publisher (wal_level,
-replicatierol, netwerkroute), echte datavolumes en -types van de
-productiecatalogus, OpenBao als PKI/database-engine in productie,
-en de lease-agent. Dat zijn staging-gates in het runbook
-(`merkle-zero-drift`, `drain-under-5s`, `mtls-scram-plus-15min`),
-elk met vers bewijs vóór T0.
+replicatierol, netwerkroute), productie-datavolumes, OpenBao als
+Shamir-5/3-Raft-cluster (CI is single-node file storage met 1-of-1
+unseal), de least-privilege CREATEROLE-root voor de database-engine
+(CI gebruikt de throwaway postgres-superuser), en de lease-agent.
+Dat zijn staging-gates in het runbook (`merkle-zero-drift`,
+`drain-under-5s`, `mtls-scram-plus-15min`), elk met vers bewijs
+vóór T0. Eerlijk gat: `db/0333` heeft geen rewrap-definer, dus de
+rewrap-rij-update loopt in CI via een owner-connectie; een
+productie-sweep heeft een migrator-write of een toekomstige
+definer nodig (dat wijzigt de 598-telling en is een eigen
+beslissing, geen stille aanname).
 
 ## Wat deze engine bewust niet doet
 

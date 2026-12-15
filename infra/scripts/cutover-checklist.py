@@ -73,8 +73,9 @@ GATES = [
      "LSN-gelijkheid; overschrijding = abort R1, nooit verlengen"),
     ("mtls-scram-plus-15min", "data", 24,
      "Doel-auth bewezen: mTLS verify-full met 15-minuten OpenBao-PKI-"
-     "cert + SCRAM-SHA-256-PLUS (channel_binding=require), wachtwoord "
-     "elke 15 min geroteerd door OpenBao, geen statisch DB-wachtwoord"),
+     "cert (CN = dynamische gebruikersnaam) + SCRAM-SHA-256-PLUS "
+     "(channel_binding=require) op een dynamische 15-min-lease van "
+     "OpenBao, geen statische login/wachtwoord"),
     ("openbao-rewrap-zero", "data", 24,
      "OpenBao rewrap-sweep: legacy-tellingen 0 in alle tabellen, "
      "tweede sweep 0 wijzigingen (scripts/kek-rewrap.ts dry-run)"),

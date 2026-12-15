@@ -175,11 +175,12 @@ worden provisioning-keuzes gegokt, en gokken is hier verboden.
   T0 is abort R1, het budget wordt nooit verlengd.
 - [ ] `mtls-scram-plus-15min`: doel-auth bewezen op staging — mTLS
   `clientcert=verify-full` met 15-minuten OpenBao-PKI-certificaat
-  (CN = loginrol) plus SCRAM-SHA-256-PLUS
-  (`channel_binding=require`), wachtwoord elke 15 minuten geroteerd
-  door de OpenBao database-engine, geen statisch DB-wachtwoord
-  ergens; negatieve matrix (geen cert, verkeerde CN, verlopen,
-  fout/oud wachtwoord, plaintext) allemaal geweigerd.
+  (CN = dynamische gebruikersnaam) plus SCRAM-SHA-256-PLUS
+  (`channel_binding=require`) op een dynamische 15-minuten-lease
+  van de OpenBao database-engine, geen statische login of
+  wachtwoord ergens; negatieve matrix (geen cert, verkeerde CN,
+  verlopen cert/lease, gerevokeerde lease, fout wachtwoord,
+  plaintext) allemaal geweigerd.
 - [ ] `openbao-rewrap-zero`: `bun scripts/kek-rewrap.ts` dry-run
   inventaris: legacy-tellingen **0** in alle tabellen inclusief de
   bekende sweep-blockers (`user_integrations`,

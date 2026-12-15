@@ -1,13 +1,17 @@
-# Exit C: Neon exit engine proof. Two throwaway PostgreSQL 18
-# containers (publisher = Neon stand-in with wal_level=logical,
-# subscriber = Swiss stand-in), mTLS verify-full + SCRAM-SHA-256
-# (channel_binding=require = SCRAM-SHA-256-PLUS) with 15-minute
-# client certificates, logical replication under concurrent write
-# load, <5s drain after freeze, Merkle row-checksum verification
-# at exactly 0 drift, tamper negative, and an abort/R1 rollback
-# drill. No production database, secret or network target: the CA,
-# certificates and passwords are throwaway CI material, and the
-# engine's plan-only entry point is asserted to refuse execution.
+# Exit C: Neon exit engine proof against the REAL rout schema and a
+# REAL OpenBao container. Two throwaway PostgreSQL 18 containers
+# replay every db/ migration to 0334 (all tables, exact RLS state,
+# exactly 598 SECURITY DEFINER functions on both sides), then:
+# 15-minute OpenBao dynamic DB credentials + 15-minute PKI client
+# certificates (CN = dynamic username, mTLS verify-full +
+# SCRAM-SHA-256-PLUS), 0333 ZK provision/seal/blind-index through
+# the production ZkDbService, logical replication of ALL tables
+# under concurrent write load, <5s drain, Merkle 0-drift, tamper
+# negative, ZK rewrap v1->v2 + crypto-shred on the subscriber, and
+# an abort/R1 rollback drill. No production database, secret or
+# network target: every credential is throwaway CI material
+# generated inside the job, and the engine's plan-only entry point
+# is asserted to refuse execution.
 name: Neon exit engine
 
 on:
@@ -17,6 +21,13 @@ on:
       - "infra/tests/test_neon_exit.py"
       - "infra/scripts/cutover-checklist.py"
       - "deploy/openbao/policies/rout-db-lease.hcl"
+      - "deploy/openbao/policies/rout-zkdb-app.hcl"
+      - "deploy/openbao/policies/rout-zkdb-shred.hcl"
+      - "deploy/openbao/policies/rout-kek-rewrap.hcl"
+      - "db/**"
+      - "scripts/migration-plan.ts"
+      - "scripts/security-definer-policy.ts"
+      - "src/lib/zkdb/**"
       - "docs/EXIT-CUTOVER-RUNBOOK.md"
       - "docs/security/NEON-EXIT-ENGINE.md"
       - "docs/security/NEON-DECOMMISSION.md"
@@ -33,19 +44,23 @@ concurrency:
 
 jobs:
   neon-exit:
-    name: Two PG18 logical replication + Merkle 0-drift + drain
+    name: Two PG18 (0334 replay) + OpenBao replication/Merkle/drain/ZK
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Unit tests + plan-only refusal
         run: |
           set -euo pipefail
           python3 -m unittest discover -s infra/tests -p 'test_neon_exit.py' -v
-          echo '[{"schema":"public","table":"exit_users","pk_columns":["id"]}]' \
+          echo '[{"schema":"public","table":"users","pk_columns":["id"]}]' \
             > "$RUNNER_TEMP/tables.json"
           python3 infra/neon-exit/neon_exit.py plan \
             --tables "$RUNNER_TEMP/tables.json" > "$RUNNER_TEMP/plan.json"
@@ -54,46 +69,11 @@ jobs:
               --tables "$RUNNER_TEMP/tables.json" --execute; then
             echo "plan entry point executed: must refuse" >&2; exit 1
           fi
-          bash -n infra/neon-exit/ci-certs.sh
+          python3 -m py_compile infra/neon-exit/ci_harness.py
 
-      - name: Throwaway internal CA + 15-minute client certificates
-        run: bash infra/neon-exit/ci-certs.sh "$RUNNER_TEMP/exit-tls"
-
-      - name: Start two PostgreSQL 18 containers (TLS 1.3, mTLS required)
-        run: |
-          set -euo pipefail
-          docker network create rout-exit-net
-          for side in src dst; do
-            docker run -d --name "rout-exit-$side" \
-              --network rout-exit-net \
-              --network-alias "rout-exit-$side" \
-              -e POSTGRES_PASSWORD=ci-owner-password \
-              -e POSTGRES_DB=rout \
-              -v "$RUNNER_TEMP/exit-tls:/run/tls:ro" \
-              --platform linux/amd64 \
-              postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462 \
-              postgres -c wal_level=logical \
-                -c max_replication_slots=4 -c max_wal_senders=4 \
-                -c max_logical_replication_workers=4 \
-                -c wal_receiver_status_interval=1s -c wal_sender_timeout=10s \
-                -c password_encryption=scram-sha-256 \
-                -c ssl=on \
-                -c ssl_cert_file=/run/tls/server-$side.crt \
-                -c ssl_key_file=/run/tls/server-$side.key \
-                -c ssl_ca_file=/run/tls/ca.crt \
-                -c ssl_min_protocol_version=TLSv1.3 \
-                -c hba_file=/run/tls/pg_hba.conf
-          done
-          for side in src dst; do
-            for i in $(seq 1 60); do
-              docker exec "rout-exit-$side" pg_isready -U postgres -d rout && break
-              sleep 2
-            done
-            docker exec "rout-exit-$side" pg_isready -U postgres -d rout
-          done
-
-      - name: Write-load replication + drain + Merkle + abort drill
+      - name: Real OpenBao + two PG18 (0334 replay, replication, ZK)
         env:
+          EXIT_WORKDIR: ${{ runner.temp }}/neon-exit-work
           EXIT_VERDICT: ${{ runner.temp }}/neon-exit-verdict.json
         run: python3 infra/neon-exit/ci_harness.py
 

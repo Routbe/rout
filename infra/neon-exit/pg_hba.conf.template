@@ -1,25 +1,29 @@
 # ROUT Swiss PG18 pg_hba — Neon-exit target auth (Exit C).
 # Two independent factors on every network connection, no static
-# DB password anywhere:
+# DB login or password anywhere:
 #   1. mTLS client certificate from OpenBao PKI, TTL 15 minutes,
-#      CN = login role, clientcert=verify-full (CN must equal the
-#      database username; a valid cert for another role fails).
-#   2. SCRAM-SHA-256 password generated and rotated every
-#      15 minutes by the OpenBao database secrets engine (static
-#      role rotation). Over TLS with channel_binding=require on the
-#      client this negotiates SCRAM-SHA-256-PLUS, binding the
-#      proof to the TLS channel. Humans never know the value; it
-#      exists only in OpenBao and in the lease agent's tmpfs.
-# Plaintext host connections are rejected, not downgraded.
-# Local socket is peer-only (operator on the node itself); there
-# is no trust line in production. CI replaces peer with trust
-# inside throwaway containers only — never copy that back here.
+#      CN = the dynamic database username, clientcert=verify-full
+#      (CN must equal the database username; a valid cert for
+#      another login fails).
+#   2. SCRAM-SHA-256 password of a DYNAMIC OpenBao database lease
+#      (default_ttl = max_ttl = 900s, VALID UNTIL at expiry,
+#      revocation drops the role). Over TLS with
+#      channel_binding=require on the client this negotiates
+#      SCRAM-SHA-256-PLUS, binding the proof to the TLS channel.
+#      Humans never know the value; it exists only in OpenBao and
+#      in the lease agent's tmpfs.
+# Dynamic usernames (routdb-<role>-<random>) cannot be named
+# literally here, so the user field is `all` and the binding is
+# carried by verify-full + the app-net source range + the lease
+# itself: without a live lease there is no role to log in as, and
+# without the matching 15-minute certificate the login is refused
+# before SCRAM starts. Plaintext host connections are rejected,
+# not downgraded. Local socket is peer-only (operator on the node
+# itself); there is no trust line in production. CI replaces peer
+# with trust inside throwaway containers only — never copy that
+# back here.
 local   all             all                                     peer
-hostssl all             rout_runtime_app    10.10.0.0/16        scram-sha-256 clientcert=verify-full
-hostssl all             rout_runtime_auth   10.10.0.0/16        scram-sha-256 clientcert=verify-full
-hostssl all             rout_runtime_system 10.10.0.0/16        scram-sha-256 clientcert=verify-full
-hostssl all             rout_admin          10.10.0.0/16        scram-sha-256 clientcert=verify-full
-hostssl all             rout_migrator       10.10.0.0/16        scram-sha-256 clientcert=verify-full
-hostssl replication     replicator          10.10.0.0/16        scram-sha-256 clientcert=verify-full
+hostssl replication     all                 10.10.0.0/16        scram-sha-256 clientcert=verify-full
+hostssl all             all                 10.10.0.0/16        scram-sha-256 clientcert=verify-full
 host    all             all                 0.0.0.0/0           reject
 host    all             all                 ::/0                reject

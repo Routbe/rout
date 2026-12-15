@@ -53,7 +53,7 @@ back-ups; zie [`ZK-ACTIVATION-REWRAP.md`](ZK-ACTIVATION-REWRAP.md).
 4. Databasewachtwoorden van het Neon-tijdperk zijn per definitie
    statisch geweest: alle rollen op Neon krijgen `PASSWORD NULL`
    of worden gedropt in fase 2; geen enkele waarde wordt hergebruikt
-   op de Zwitserse stack (daar roteert OpenBao elke 15 minuten, zie
+   op de Zwitserse stack (daar zijn logins dynamische 15-minuten-leases van OpenBao, zie
    [`NEON-EXIT-ENGINE.md`](NEON-EXIT-ENGINE.md)).
 
 ## Fase 2 — Neon verwijderen (eigen akkoord, onomkeerbaar)

@@ -1,8 +1,10 @@
 """Exit C guards: Merkle verifier, drain/abort state machine,
-auth templates (15-minute OpenBao PKI + SCRAM rotation, no static
-password), and doc/runbook consistency. The live two-PG18 proof is
-.github/workflows/neon-exit.yml; these tests pin the pure logic
-and the templates so a regression fails before CI containers start.
+auth templates (15-minute OpenBao PKI + dynamic DB credentials, no
+static login/password), harness honesty (real 0334 replay, real
+OpenBao, nothing synthetic or simulated), and doc consistency.
+The container proof is .github/workflows/neon-exit.yml; these
+tests pin the pure logic and templates so a regression fails
+before CI containers start.
 """
 import hashlib
 import importlib.util
@@ -233,14 +235,36 @@ class AuthTemplateTest(unittest.TestCase):
         self.assertEqual(role["max_ttl"], "900s")
         self.assertTrue(role["client_flag"])
         self.assertFalse(role["server_flag"])
-        self.assertIn("rout_runtime_app", role["allowed_domains"])
+        # CN = dynamic username (routdb-<role>-<random>).
+        self.assertIn("routdb-*", role["allowed_domains"])
+        self.assertTrue(role["allow_glob_domains"])
 
-    def test_database_rotation_15_minutes(self):
+    def test_database_dynamic_roles_15_minutes(self):
         cfg = json.loads(
-            (EXIT_DIR / "openbao-database-static-roles.json").read_text())
-        self.assertEqual(cfg["rotation_period_seconds"], 900)
-        self.assertEqual(
-            cfg["entry_template"]["rotation_period"], "900s")
+            (EXIT_DIR / "openbao-database-dynamic-roles.json").read_text())
+        self.assertEqual(cfg["default_ttl_seconds"], 900)
+        self.assertEqual(cfg["max_ttl_seconds"], 900)
+        self.assertIn("routdb-", cfg["username_template"])
+        names = {r["name"] for r in cfg["roles"]}
+        self.assertEqual(names, {"rout-runtime-app", "rout-runtime-auth",
+                                 "rout-runtime-system", "rout-replicator"})
+        for role in cfg["roles"]:
+            self.assertEqual(role["default_ttl"], "900s")
+            self.assertEqual(role["max_ttl"], "900s")
+            create = " ".join(role["creation_statements"])
+            self.assertIn("VALID UNTIL '{{expiration}}'", create)
+            self.assertIn("DROP ROLE", " ".join(role["revocation_statements"]))
+        runtime = next(r for r in cfg["roles"]
+                       if r["name"] == "rout-runtime-app")
+        self.assertIn("NOINHERIT", runtime["creation_statements"][0])
+        self.assertIn("IN ROLE rout_app", runtime["creation_statements"][0])
+        replicator = next(r for r in cfg["roles"]
+                          if r["name"] == "rout-replicator")
+        self.assertIn("REPLICATION BYPASSRLS",
+                      replicator["creation_statements"][0])
+        # No static-role file may come back.
+        self.assertFalse(
+            (EXIT_DIR / "openbao-database-static-roles.json").exists())
 
     def test_hba_mtls_scram_no_plaintext_no_trust(self):
         hba = (EXIT_DIR / "pg_hba.conf.template").read_text()
@@ -254,14 +278,60 @@ class AuthTemplateTest(unittest.TestCase):
     def test_lease_policy_scoped(self):
         policy = (ROOT / "deploy/openbao/policies/rout-db-lease.hcl").read_text()
         self.assertIn("pki_int/issue/rout-db-client", policy)
-        self.assertIn("database/static-creds/rout_runtime_app", policy)
+        self.assertIn("database/creds/rout-runtime-app", policy)
+        self.assertIn("database/creds/rout-replicator", policy)
+        self.assertIn("sys/leases/revoke", policy)
+        self.assertNotIn("static-creds", policy)
         self.assertIn('path "transit/*"', policy)
 
+    def test_ceremony_policy_rewraps_user_keys_without_decrypt(self):
+        policy = (ROOT / "deploy/openbao/policies/rout-kek-rewrap.hcl").read_text()
+        self.assertIn('path "transit/rewrap/rout-user-*"', policy)
+        self.assertIn('path "transit/decrypt/*"', policy)
+
     def test_no_password_literals_in_engine(self):
-        for name in ("neon_exit.py", "merkle_checksum.py"):
+        for name in ("neon_exit.py", "merkle_checksum.py", "ci_harness.py"):
             source = (EXIT_DIR / name).read_text()
             self.assertNotIn("ci-runtime-password", source)
             self.assertNotIn("ci-replicator-password", source)
+
+
+class HarnessHonestyTest(unittest.TestCase):
+    """The CI proof must stay real: 0334 replay on both sides,
+    a real OpenBao container, dynamic creds, production ZK code.
+    A synthetic schema or a simulated rotation must fail here."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.harness = (EXIT_DIR / "ci_harness.py").read_text()
+        cls.workflow = (ROOT / ".github/workflows/neon-exit.yml").read_text()
+
+    def test_no_synthetic_schema_or_simulation(self):
+        for needle in ("exit_users", "exit_notes", "exit_zk",
+                       "simulated", "SCHEMA_SQL", "ci-certs"):
+            self.assertNotIn(needle, self.harness, needle)
+            self.assertNotIn(needle, self.workflow, needle)
+        self.assertFalse((EXIT_DIR / "ci-certs.sh").exists())
+
+    def test_real_openbao_and_replay_wired(self):
+        for needle in ("openbao/openbao:2.7.3@sha256:",
+                       "sys/init", "sys/unseal",
+                       "database/creds/", "pki_int/issue/",
+                       "transit/keys/rout-blind-index",
+                       "replay_migrations.ts", "zk_e2e.ts",
+                       "schema.snapshot.json", "598"):
+            self.assertIn(needle, self.harness, needle)
+        self.assertIn("ci_harness.py", self.workflow)
+
+    def test_zk_e2e_uses_production_code(self):
+        zk = (EXIT_DIR / "zk_e2e.ts").read_text()
+        self.assertIn("src/lib/zkdb/service.server", zk)
+        self.assertIn("src/lib/zkdb/transit.server", zk)
+        self.assertIn("rout_zk_key_register", zk)
+        replay = (EXIT_DIR / "replay_migrations.ts").read_text()
+        self.assertIn("migration-plan", replay)
+        self.assertIn("migrationDefinerGuardSql", replay)
+        self.assertIn("0334_", replay)
 
 
 class DocsConsistencyTest(unittest.TestCase):
@@ -269,7 +339,8 @@ class DocsConsistencyTest(unittest.TestCase):
         doc = (ROOT / "docs/security/NEON-EXIT-ENGINE.md").read_text()
         for needle in ("0 drift", "5 seconden", "15 minuten",
                        "SCRAM-SHA-256-PLUS", "verify-full",
-                       "0334", "598", "R1", "akkoord"):
+                       "0334", "598", "R1", "akkoord",
+                       "dynamische", "OpenBao"):
             self.assertIn(needle, doc, needle)
 
     def test_zk_activation_doc(self):
