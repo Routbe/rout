@@ -35,6 +35,10 @@ the mail-unification name set is already machine-checked here.
 - `host/` — cloud-init template, default-deny nftables per role
   (ingress, egress and forward), node hardening, read-only
   dm-verity root build/verify tooling.
+- `host/kernel-sandbox/` — per-service kernel profiles: eBPF LSM
+  deny flags, Landlock launcher, systemd seccomp/socket/FS
+  drop-ins, all cross-checked against `policy.json`; the Wasmtime
+  parser sandbox lives in `tools/parser-sandbox/`.
 - `pki/` — separate service mTLS CA and admin client CA tooling
   (offline roots, short-lived leaves, CRL revocation rehearsal).
 - `scripts/verify-dns-cutover.py` — automated A+AAAA parity, TTL,
@@ -44,6 +48,12 @@ the mail-unification name set is already machine-checked here.
   unification (Phase 6A), names only, values never printed.
 - `scripts/policy-check.py`, `tests/` — static invariants and unit
   tests that run in CI without cloud contact.
+- `supply-chain/` — exact linux/amd64 image/binary digest pins for
+  the Swiss nodes (no floating tags, no multi-arch index), the
+  mirrored-registry + Cosign verify + CycloneDX SBOM hard gate, and
+  `scripts/pre-apply-gate.sh`: the mandatory fail-closed
+  `tofu validate` + provider-schema + tflint/checkov gate that CI and
+  operators run before any apply.
 
 ## Binding rules encoded here
 
@@ -90,9 +100,13 @@ names are the verified families; exact full names confirm at plan.
 
 ## Validation (CI, no cloud contact)
 
-`tofu fmt -check`, `tofu init -backend=false`, `tofu validate`,
+The pre-apply gate script, exactly as operators must run it:
+supply-chain pins, `tofu fmt -check`, `tofu init -backend=false`,
+`tofu validate` (machine verdict), provider-schema presence,
 `tofu test` (mock providers), `tflint`, `checkov` (fail-closed,
-justified skips inline), Python unit/policy tests, PKI issuance and
-negative verification, Caddy adapt with a test admin CA, nftables
-syntax check, shell syntax checks. No `tofu plan` against a real
-account and no `tofu apply` run in CI.
+justified skips inline), policy check and Python unit tests — a
+missing tool fails the gate instead of skipping its checks. Plus PKI
+issuance and negative verification, Caddy adapt with a test admin CA,
+nftables syntax check, shell syntax checks. No `tofu plan` against a
+real account and no `tofu apply` run in CI; apply additionally needs
+the mirrored-registry/Cosign/SBOM gate and explicit akkoord.

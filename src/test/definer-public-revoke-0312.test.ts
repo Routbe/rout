@@ -43,8 +43,9 @@ describe("db/0312 PUBLIC execute revoke", () => {
     // 560 at 0312; +5 agent-lane phase 1 (0314), +7 phase 2 (0319), +7 phase 3 (0320),
     // +4 PAT/kill-switch (0322), +1 JAR jti-claim (0327), +2 session binding (0331),
     // +3 FAPI G6/G8 code issue/consume v3 + refresh rotate v4 (0332),
-    // -2 rate-limit definers (0334 zero-IP).
-    expect(r.total).toBe(587);
+    // +11 ZK-database (0333, caller-checked, PUBLIC revoked at creation;
+    // see definer-inventory L/M), -2 rate-limit definers (0334 zero-IP).
+    expect(r.total).toBe(598);
     expect(r.n).toBe(0);
   });
 

@@ -1,6 +1,7 @@
 # ROUT Phase 5 HA edge: one Caddy per edge node, identical config on
-# both, TCP-passthrough load balancing (or own-edge floating IPs) in
-# front. TLS terminates here on both families with the same profile,
+# both, own-edge floating IPv4+IPv6 per node in front (definitive;
+# no Octavia amphorae on the public path). TLS terminates here on
+# both families with the same profile,
 # so IPv4/IPv6 parity and the admin gate cannot drift per family.
 #
 # Admin gate (binding): rout.dlp.li requires a client certificate
@@ -46,6 +47,36 @@
 	}
 }
 
+# Internal service mTLS (target state, activation-gated): the edge
+# presents a service-CA client certificate (CN rout_edge) and verifies
+# the upstream's service-CA server certificate, hybrid PQ group pinned
+# on the internal leg too. App/admin listeners must present service-CA
+# certificates (SAN app.app.internal / rout-admin.app.internal) before
+# this config is applied; a plain-HTTP upstream is not a fallback.
+(internal-mtls-app) {
+	transport http {
+		tls
+		tls_server_name app.app.internal
+		tls_trust_pool file {
+			pem_file {$SERVICE_CA_FILE:/run/rout-secrets/service-ca/chain.crt}
+		}
+		tls_client_auth {$EDGE_CLIENT_CERT_FILE:/run/rout-secrets/service-ca/client-rout_edge.crt} {$EDGE_CLIENT_KEY_FILE:/run/rout-secrets/service-ca/client-rout_edge.key}
+		tls_curves x25519mlkem768 x25519
+	}
+}
+
+(internal-mtls-admin) {
+	transport http {
+		tls
+		tls_server_name rout-admin.app.internal
+		tls_trust_pool file {
+			pem_file {$SERVICE_CA_FILE:/run/rout-secrets/service-ca/chain.crt}
+		}
+		tls_client_auth {$EDGE_CLIENT_CERT_FILE:/run/rout-secrets/service-ca/client-rout_edge.crt} {$EDGE_CLIENT_KEY_FILE:/run/rout-secrets/service-ca/client-rout_edge.key}
+		tls_curves x25519mlkem768 x25519
+	}
+}
+
 (security-headers) {
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains"
@@ -70,7 +101,8 @@
 	@admin path /admin /admin/* /api/admin /api/admin/*
 	respond @admin 404
 	handle {
-		reverse_proxy app-blue:3000 {
+		reverse_proxy app-blue.app.internal:3443 {
+			import internal-mtls-app
 			health_uri /api/health/ready
 			health_interval 10s
 			lb_try_duration 30s
@@ -130,7 +162,8 @@ rout.dlp.li {
 	@internal path /api/internal /api/internal/* /api/readyz
 	respond @internal 403
 	handle {
-		reverse_proxy rout-admin-1.app.internal:3000 rout-admin-2.app.internal:3000 {
+		reverse_proxy rout-admin-1.app.internal:3443 rout-admin-2.app.internal:3443 {
+			import internal-mtls-admin
 			lb_policy round_robin
 			health_uri /api/healthz
 			health_interval 10s
@@ -179,7 +212,8 @@ https:// {
 	@admin path /admin /admin/* /api/admin /api/admin/*
 	respond @admin 404
 	handle {
-		reverse_proxy app-blue:3000 {
+		reverse_proxy app-blue.app.internal:3443 {
+			import internal-mtls-app
 			health_uri /api/health/ready
 			header_up X-Real-IP {remote_host}
 			header_up -X-Forwarded-For

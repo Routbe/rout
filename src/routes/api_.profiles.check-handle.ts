@@ -11,9 +11,16 @@ export const Route = createFileRoute("/api_/profiles/check-handle")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        // Lookup answers are bucket-padded and held to a timing class so
+        // free/taken/invalid/error are size- and time-indistinguishable
+        // within a class (src/lib/security/side-channel.ts).
+        const started = performance.now();
+        const { paddedJsonResponse, shapeJsonResponse } = await import("@/lib/security/side-channel");
+        const answer = async (body: unknown, status = 200) =>
+          shapeJsonResponse(paddedJsonResponse(body, { status }), started);
         const { guardRequest } = await import("@/lib/api-guard.server");
         const limited = guardRequest(request, "check-handle", 60, 60000);
-        if (limited) return limited;
+        if (limited) return shapeJsonResponse(limited, started);
 
         const url = new URL(request.url);
         const raw = (url.searchParams.get("handle") ?? "").slice(0, 64);
@@ -21,7 +28,7 @@ export const Route = createFileRoute("/api_/profiles/check-handle")({
         const { normalizeHandleForStorage } = await import("@/lib/handle-rules");
         const handle = normalizeHandleForStorage(raw);
         if (!handle) {
-          return Response.json({ handle: "", available: false, reason: "invalid" });
+          return answer({ handle: "", available: false, reason: "invalid" });
         }
 
         // Eigen handle mag "vrij" heten voor de ingelogde eigenaar.
@@ -31,13 +38,10 @@ export const Route = createFileRoute("/api_/profiles/check-handle")({
         try {
           const { isHandleFree } = await import("@/lib/studio-profile.server");
           const result = await isHandleFree(handle, user?.id ?? null);
-          return Response.json(
-            { handle, available: result.ok, reason: result.reason },
-            { headers: { "Cache-Control": "no-store" } },
-          );
+          return answer({ handle, available: result.ok, reason: result.reason });
         } catch (error) {
           console.error("[profiles:check-handle]", error);
-          return Response.json({ handle, available: false, reason: "error" }, { status: 502 });
+          return answer({ handle, available: false, reason: "error" }, 502);
         }
       },
     },

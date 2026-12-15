@@ -1,0 +1,32 @@
+[Unit]
+Description=ROUT external tlog witness (runs OUTSIDE Infomaniak)
+Documentation=file:///opt/rout/infra/witness/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=rout-witness
+# Key seed provisioned by the operator ceremony (infra/witness/README.md),
+# mode 0600, owned by root, read via LoadCredential so the service user
+# never owns it. The server refuses to start without it; no key exists
+# in the repository.
+LoadCredential=witness-seed:/etc/rout-witness/witness.seed
+ExecStart=/usr/local/bin/bun /opt/rout/scripts/tlog-witness.ts --name witness.example.org/rout --log-vkey REPLACE_WITH_LOG_VKEY --key-file %d/witness-seed --state-file /var/lib/rout-witness/state.json --listen 127.0.0.1 --port 8730
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# TLS + dual-stack A/AAAA terminate at this host's own edge (Caddy),
+# which proxies /add-checkpoint to 127.0.0.1:8730. No Octavia, no
+# Infomaniak account anywhere in this unit's dependency chain.
+
+[Install]
+WantedBy=multi-user.target

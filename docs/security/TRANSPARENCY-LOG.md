@@ -61,10 +61,12 @@ malformed values are rejected before hashing (fail-closed).
 
 ## Known gaps (explicit, not hidden)
 
-- ML-DSA-44 cosignatures (type `0x06`) are a SHOULD in the C2SP specs for
-  new deployments and are **not implemented**; configuring such a key is
-  rejected rather than ignored. Ed25519 (`0x01`/`0x04`) is what the
-  current witness ecosystem interoperates with.
+- ML-DSA-44 cosignatures (type `0x06`) and the ROUT hybrid profile
+  (Ed25519 log signature + ML-DSA-65 cosignature quorum, `0xff` +
+  identifier) are implemented in `src/lib/transparency/tlog-pq.ts`
+  (docs/security/PQ-HYBRID.md). The Ed25519-only `verifyCheckpoint`
+  remains the explicit legacy path; the hybrid verifier rejects
+  Ed25519-only checkpoints as a downgrade.
 - No persistence, HTTP serving (`<prefix>/checkpoint`, `/tile/...`), log
   key, or witness enrolment exists yet. `TransparencyLog.staticResources()`
   produces the exact static resource map a future serving layer would

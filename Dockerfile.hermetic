@@ -1,0 +1,39 @@
+# Hermetic production image: identical runtime to Dockerfile, but the
+# build consumes ONLY vendored inputs (vendor/node_modules, produced by
+# scripts/hermetic-vendor.sh from the frozen lockfile inside the
+# digest-pinned Bun image) and runs with --network=none. No `bun
+# install`, no registry pull, no DNS inside the build. Two such builds
+# of the same commit must be bit-identical; CI proves it
+# (.github/workflows/hermetic-attestation.yml).
+#
+# BUN_IMAGE / BUN_SLIM_IMAGE default to the digest-pinned references in
+# infra/attestation/toolchain.json. The hermetic build script passes
+# the locally loaded vendor tags instead, after verifying their image
+# IDs equal the IDs recorded when the pinned digests were pulled, so
+# BuildKit never needs the network to resolve a base image.
+ARG BUN_IMAGE=oven/bun:1.3.3@sha256:b8b7c63f5236c6aae5c28687b902c3dbb7dd8396f29af1aac93aad0e29faefa9
+ARG BUN_SLIM_IMAGE=oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb
+
+FROM ${BUN_IMAGE} AS builder
+ARG SOURCE_DATE_EPOCH=0
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C
+WORKDIR /app
+COPY . .
+# Vendored dependencies replace any node_modules in the context
+# (Dockerfile.hermetic.dockerignore excludes the host's).
+COPY vendor/node_modules ./node_modules
+RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
+ && bun run build:selfhost \
+ && find /app/dist -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
+
+FROM ${BUN_SLIM_IMAGE} AS runtime
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
+COPY --from=builder --chown=bun:bun /app/dist ./dist
+COPY --from=builder --chown=bun:bun /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
+COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts ./src/lib/
+COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
+USER bun
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD bun -e 'const t=process.env.READYZ_TOKEN??"";const r=await fetch("http://127.0.0.1:3000/api/readyz",{headers:t?{authorization:`Bearer ${t}`}:{}});process.exit(r.ok?0:1)'
+CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec bun dist/server/index.mjs"]

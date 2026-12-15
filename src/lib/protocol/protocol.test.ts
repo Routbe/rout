@@ -141,6 +141,12 @@ describe("DPoP proofs", () => {
     expect(verifyDpop(null, { method: "POST", urls: [url] })).toEqual({ ok: false, error: "dpop_missing" });
   });
 
+  it("keeps the htu path case-sensitive while the host is not", () => {
+    const proof = createDpopProof(secretKey, "POST", "https://ROUT.BE/api/v1/Ledger/events");
+    expect(verifyDpop(proof, { method: "POST", urls: ["https://rout.be/api/v1/Ledger/events"] })).toMatchObject({ ok: true });
+    expect(verifyDpop(proof, { method: "POST", urls: [url] })).toEqual({ ok: false, error: "dpop_url_mismatch" });
+  });
+
   it("rejects a proof whose payload was swapped", () => {
     const a = createDpopProof(secretKey, "POST", url).split(".");
     const b = createDpopProof(secretKey, "POST", "https://rout.be/api/v1/other").split(".");

@@ -461,6 +461,7 @@ import { Route as ApiPublicYoutubeCardRouteImport } from './routes/api_.public.y
 import { Route as ApiPublicYoutubePushRouteImport } from './routes/api_.public.youtube.push'
 import { Route as ApiUserVaultExportRouteImport } from './routes/api_.user.vault.export'
 import { Route as ApiV1AgentVaultRouteImport } from './routes/api_.v1.agent.vault'
+import { Route as ApiV1AuthDeviceBindingRouteImport } from './routes/api_.v1.auth.device-binding'
 import { Route as ApiV1AuthSudoRouteImport } from './routes/api_.v1.auth.sudo'
 import { Route as ApiV1KycStatusRouteImport } from './routes/api_.v1.kyc.status'
 import { Route as ApiV1LedgerEventsRouteImport } from './routes/api_.v1.ledger.events'
@@ -497,6 +498,8 @@ import { Route as ApiPublicBookingsIdActionRouteImport } from './routes/api_.pub
 import { Route as ApiPublicIntegrationsMastodonAvatarRouteImport } from './routes/api_.public.integrations.mastodon.avatar'
 import { Route as ApiV1AgentDeveloperAppsRouteImport } from './routes/api_.v1.agent.developer.apps'
 import { Route as ApiV1AgentWorkspaceCreateRouteImport } from './routes/api_.v1.agent.workspace.create'
+import { Route as ApiV1AuthDbscRefreshRouteImport } from './routes/api_.v1.auth.dbsc.refresh'
+import { Route as ApiV1AuthDbscRegisterRouteImport } from './routes/api_.v1.auth.dbsc.register'
 import { Route as ApiV1KycDiditSessionRouteImport } from './routes/api_.v1.kyc.didit.session'
 import { Route as ApiV1KycDiditWebhookRouteImport } from './routes/api_.v1.kyc.didit.webhook'
 import { Route as ApiV1LedgerStreamsStreamIdRouteImport } from './routes/api_.v1.ledger.streams.$streamId'
@@ -2878,6 +2881,11 @@ const ApiV1AgentVaultRoute = ApiV1AgentVaultRouteImport.update({
   path: '/api/v1/agent/vault',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AuthDeviceBindingRoute = ApiV1AuthDeviceBindingRouteImport.update({
+  id: '/api_/v1/auth/device-binding',
+  path: '/api/v1/auth/device-binding',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1AuthSudoRoute = ApiV1AuthSudoRouteImport.update({
   id: '/api_/v1/auth/sudo',
   path: '/api/v1/auth/sudo',
@@ -3086,6 +3094,16 @@ const ApiV1AgentWorkspaceCreateRoute =
     path: '/api/v1/agent/workspace/create',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1AuthDbscRefreshRoute = ApiV1AuthDbscRefreshRouteImport.update({
+  id: '/api_/v1/auth/dbsc/refresh',
+  path: '/api/v1/auth/dbsc/refresh',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AuthDbscRegisterRoute = ApiV1AuthDbscRegisterRouteImport.update({
+  id: '/api_/v1/auth/dbsc/register',
+  path: '/api/v1/auth/dbsc/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1KycDiditSessionRoute = ApiV1KycDiditSessionRouteImport.update({
   id: '/api_/v1/kyc/didit/session',
   path: '/api/v1/kyc/didit/session',
@@ -3584,6 +3602,7 @@ export interface FileRoutesByFullPath {
   '/api/public/youtube/push': typeof ApiPublicYoutubePushRoute
   '/api/user/vault/export': typeof ApiUserVaultExportRoute
   '/api/v1/agent/vault': typeof ApiV1AgentVaultRoute
+  '/api/v1/auth/device-binding': typeof ApiV1AuthDeviceBindingRoute
   '/api/v1/auth/sudo': typeof ApiV1AuthSudoRoute
   '/api/v1/kyc/status': typeof ApiV1KycStatusRoute
   '/api/v1/ledger/events': typeof ApiV1LedgerEventsRoute
@@ -3620,6 +3639,8 @@ export interface FileRoutesByFullPath {
   '/api/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
   '/api/v1/agent/workspace/create': typeof ApiV1AgentWorkspaceCreateRoute
+  '/api/v1/auth/dbsc/refresh': typeof ApiV1AuthDbscRefreshRoute
+  '/api/v1/auth/dbsc/register': typeof ApiV1AuthDbscRegisterRoute
   '/api/v1/kyc/didit/session': typeof ApiV1KycDiditSessionRoute
   '/api/v1/kyc/didit/webhook': typeof ApiV1KycDiditWebhookRoute
   '/api/v1/ledger/streams/$streamId': typeof ApiV1LedgerStreamsStreamIdRoute
@@ -4064,6 +4085,7 @@ export interface FileRoutesByTo {
   '/api/public/youtube/push': typeof ApiPublicYoutubePushRoute
   '/api/user/vault/export': typeof ApiUserVaultExportRoute
   '/api/v1/agent/vault': typeof ApiV1AgentVaultRoute
+  '/api/v1/auth/device-binding': typeof ApiV1AuthDeviceBindingRoute
   '/api/v1/auth/sudo': typeof ApiV1AuthSudoRoute
   '/api/v1/kyc/status': typeof ApiV1KycStatusRoute
   '/api/v1/ledger/events': typeof ApiV1LedgerEventsRoute
@@ -4100,6 +4122,8 @@ export interface FileRoutesByTo {
   '/api/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
   '/api/v1/agent/workspace/create': typeof ApiV1AgentWorkspaceCreateRoute
+  '/api/v1/auth/dbsc/refresh': typeof ApiV1AuthDbscRefreshRoute
+  '/api/v1/auth/dbsc/register': typeof ApiV1AuthDbscRegisterRoute
   '/api/v1/kyc/didit/session': typeof ApiV1KycDiditSessionRoute
   '/api/v1/kyc/didit/webhook': typeof ApiV1KycDiditWebhookRoute
   '/api/v1/ledger/streams/$streamId': typeof ApiV1LedgerStreamsStreamIdRoute
@@ -4563,6 +4587,7 @@ export interface FileRoutesById {
   '/api_/public/youtube/push': typeof ApiPublicYoutubePushRoute
   '/api_/user/vault/export': typeof ApiUserVaultExportRoute
   '/api_/v1/agent/vault': typeof ApiV1AgentVaultRoute
+  '/api_/v1/auth/device-binding': typeof ApiV1AuthDeviceBindingRoute
   '/api_/v1/auth/sudo': typeof ApiV1AuthSudoRoute
   '/api_/v1/kyc/status': typeof ApiV1KycStatusRoute
   '/api_/v1/ledger/events': typeof ApiV1LedgerEventsRoute
@@ -4599,6 +4624,8 @@ export interface FileRoutesById {
   '/api_/public/integrations/mastodon/avatar': typeof ApiPublicIntegrationsMastodonAvatarRoute
   '/api_/v1/agent/developer/apps': typeof ApiV1AgentDeveloperAppsRoute
   '/api_/v1/agent/workspace/create': typeof ApiV1AgentWorkspaceCreateRoute
+  '/api_/v1/auth/dbsc/refresh': typeof ApiV1AuthDbscRefreshRoute
+  '/api_/v1/auth/dbsc/register': typeof ApiV1AuthDbscRegisterRoute
   '/api_/v1/kyc/didit/session': typeof ApiV1KycDiditSessionRoute
   '/api_/v1/kyc/didit/webhook': typeof ApiV1KycDiditWebhookRoute
   '/api_/v1/ledger/streams/$streamId': typeof ApiV1LedgerStreamsStreamIdRoute
@@ -5062,6 +5089,7 @@ export interface FileRouteTypes {
     | '/api/public/youtube/push'
     | '/api/user/vault/export'
     | '/api/v1/agent/vault'
+    | '/api/v1/auth/device-binding'
     | '/api/v1/auth/sudo'
     | '/api/v1/kyc/status'
     | '/api/v1/ledger/events'
@@ -5098,6 +5126,8 @@ export interface FileRouteTypes {
     | '/api/public/integrations/mastodon/avatar'
     | '/api/v1/agent/developer/apps'
     | '/api/v1/agent/workspace/create'
+    | '/api/v1/auth/dbsc/refresh'
+    | '/api/v1/auth/dbsc/register'
     | '/api/v1/kyc/didit/session'
     | '/api/v1/kyc/didit/webhook'
     | '/api/v1/ledger/streams/$streamId'
@@ -5542,6 +5572,7 @@ export interface FileRouteTypes {
     | '/api/public/youtube/push'
     | '/api/user/vault/export'
     | '/api/v1/agent/vault'
+    | '/api/v1/auth/device-binding'
     | '/api/v1/auth/sudo'
     | '/api/v1/kyc/status'
     | '/api/v1/ledger/events'
@@ -5578,6 +5609,8 @@ export interface FileRouteTypes {
     | '/api/public/integrations/mastodon/avatar'
     | '/api/v1/agent/developer/apps'
     | '/api/v1/agent/workspace/create'
+    | '/api/v1/auth/dbsc/refresh'
+    | '/api/v1/auth/dbsc/register'
     | '/api/v1/kyc/didit/session'
     | '/api/v1/kyc/didit/webhook'
     | '/api/v1/ledger/streams/$streamId'
@@ -6040,6 +6073,7 @@ export interface FileRouteTypes {
     | '/api_/public/youtube/push'
     | '/api_/user/vault/export'
     | '/api_/v1/agent/vault'
+    | '/api_/v1/auth/device-binding'
     | '/api_/v1/auth/sudo'
     | '/api_/v1/kyc/status'
     | '/api_/v1/ledger/events'
@@ -6076,6 +6110,8 @@ export interface FileRouteTypes {
     | '/api_/public/integrations/mastodon/avatar'
     | '/api_/v1/agent/developer/apps'
     | '/api_/v1/agent/workspace/create'
+    | '/api_/v1/auth/dbsc/refresh'
+    | '/api_/v1/auth/dbsc/register'
     | '/api_/v1/kyc/didit/session'
     | '/api_/v1/kyc/didit/webhook'
     | '/api_/v1/ledger/streams/$streamId'
@@ -6352,6 +6388,7 @@ export interface RootRouteChildren {
   ApiPublicYoutubePushRoute: typeof ApiPublicYoutubePushRoute
   ApiUserVaultExportRoute: typeof ApiUserVaultExportRoute
   ApiV1AgentVaultRoute: typeof ApiV1AgentVaultRoute
+  ApiV1AuthDeviceBindingRoute: typeof ApiV1AuthDeviceBindingRoute
   ApiV1AuthSudoRoute: typeof ApiV1AuthSudoRoute
   ApiV1KycStatusRoute: typeof ApiV1KycStatusRoute
   ApiV1LedgerEventsRoute: typeof ApiV1LedgerEventsRoute
@@ -6367,6 +6404,8 @@ export interface RootRouteChildren {
   ApiPublicBookingsIdActionRoute: typeof ApiPublicBookingsIdActionRoute
   ApiV1AgentDeveloperAppsRoute: typeof ApiV1AgentDeveloperAppsRoute
   ApiV1AgentWorkspaceCreateRoute: typeof ApiV1AgentWorkspaceCreateRoute
+  ApiV1AuthDbscRefreshRoute: typeof ApiV1AuthDbscRefreshRoute
+  ApiV1AuthDbscRegisterRoute: typeof ApiV1AuthDbscRegisterRoute
   ApiV1KycDiditSessionRoute: typeof ApiV1KycDiditSessionRoute
   ApiV1KycDiditWebhookRoute: typeof ApiV1KycDiditWebhookRoute
   ApiV1LedgerStreamsStreamIdRoute: typeof ApiV1LedgerStreamsStreamIdRoute
@@ -9543,6 +9582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AgentVaultRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/v1/auth/device-binding': {
+      id: '/api_/v1/auth/device-binding'
+      path: '/api/v1/auth/device-binding'
+      fullPath: '/api/v1/auth/device-binding'
+      preLoaderRoute: typeof ApiV1AuthDeviceBindingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/v1/auth/sudo': {
       id: '/api_/v1/auth/sudo'
       path: '/api/v1/auth/sudo'
@@ -9793,6 +9839,20 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/agent/workspace/create'
       fullPath: '/api/v1/agent/workspace/create'
       preLoaderRoute: typeof ApiV1AgentWorkspaceCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/v1/auth/dbsc/refresh': {
+      id: '/api_/v1/auth/dbsc/refresh'
+      path: '/api/v1/auth/dbsc/refresh'
+      fullPath: '/api/v1/auth/dbsc/refresh'
+      preLoaderRoute: typeof ApiV1AuthDbscRefreshRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api_/v1/auth/dbsc/register': {
+      id: '/api_/v1/auth/dbsc/register'
+      path: '/api/v1/auth/dbsc/register'
+      fullPath: '/api/v1/auth/dbsc/register'
+      preLoaderRoute: typeof ApiV1AuthDbscRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api_/v1/kyc/didit/session': {
@@ -10795,6 +10855,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicYoutubePushRoute: ApiPublicYoutubePushRoute,
   ApiUserVaultExportRoute: ApiUserVaultExportRoute,
   ApiV1AgentVaultRoute: ApiV1AgentVaultRoute,
+  ApiV1AuthDeviceBindingRoute: ApiV1AuthDeviceBindingRoute,
   ApiV1AuthSudoRoute: ApiV1AuthSudoRoute,
   ApiV1KycStatusRoute: ApiV1KycStatusRoute,
   ApiV1LedgerEventsRoute: ApiV1LedgerEventsRoute,
@@ -10810,6 +10871,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBookingsIdActionRoute: ApiPublicBookingsIdActionRoute,
   ApiV1AgentDeveloperAppsRoute: ApiV1AgentDeveloperAppsRoute,
   ApiV1AgentWorkspaceCreateRoute: ApiV1AgentWorkspaceCreateRoute,
+  ApiV1AuthDbscRefreshRoute: ApiV1AuthDbscRefreshRoute,
+  ApiV1AuthDbscRegisterRoute: ApiV1AuthDbscRegisterRoute,
   ApiV1KycDiditSessionRoute: ApiV1KycDiditSessionRoute,
   ApiV1KycDiditWebhookRoute: ApiV1KycDiditWebhookRoute,
   ApiV1LedgerStreamsStreamIdRoute: ApiV1LedgerStreamsStreamIdRoute,

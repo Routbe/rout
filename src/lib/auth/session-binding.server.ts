@@ -100,7 +100,11 @@ export async function enforceSessionBinding(
           currentFamily: current.uaFamily,
         },
       });
-      await writeBinding(session.id, current.ipPrefixHash, current.uaFamily, "hard", false, false);
+      // Record the ORIGINAL anchor, never the current context: with no
+      // binding row yet the definer inserts the anchor it is handed, so
+      // handing it the drifted context would anchor the session to the
+      // replay that was just refused and let the next one straight in.
+      await writeBinding(session.id, anchor.ipPrefixHash, anchor.uaFamily, "hard", false, false);
       return false;
     }
     // Fresh step-up in the new context: re-anchor to it.

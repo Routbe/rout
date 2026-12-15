@@ -32972,6 +32972,392 @@
       }
     },
     {
+      "schema": "public",
+      "name": "zk_audit_anchors",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "notNull": true,
+          "default": null,
+          "identity": "a",
+          "generated": null
+        },
+        {
+          "name": "day",
+          "type": "date",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_id",
+          "type": "bigint",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "disclosure_root",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "entry_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "tlog_index",
+          "type": "bigint",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "anchored_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "zk_audit_anchors_day_last_id_last_hash_disclosure_root_key",
+          "kind": "u",
+          "def": "UNIQUE (day, last_id, last_hash, disclosure_root)"
+        },
+        {
+          "name": "zk_audit_anchors_disclosure_root_check",
+          "kind": "c",
+          "def": "CHECK ((disclosure_root ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "zk_audit_anchors_entry_hash_check",
+          "kind": "c",
+          "def": "CHECK ((entry_hash ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "zk_audit_anchors_entry_hash_key",
+          "kind": "u",
+          "def": "UNIQUE (entry_hash)"
+        },
+        {
+          "name": "zk_audit_anchors_last_hash_check",
+          "kind": "c",
+          "def": "CHECK ((last_hash ~ '^[0-9a-f]{64}$'::text))"
+        },
+        {
+          "name": "zk_audit_anchors_last_id_check",
+          "kind": "c",
+          "def": "CHECK ((last_id >= 0))"
+        },
+        {
+          "name": "zk_audit_anchors_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "zk_audit_anchors_tlog_index_check",
+          "kind": "c",
+          "def": "CHECK (((tlog_index IS NULL) OR (tlog_index >= 0)))"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "zk_blind_indexes",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "index_value",
+          "type": "bytea",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "index_version",
+          "type": "smallint",
+          "notNull": true,
+          "default": "1",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "zk_blind_indexes_field_check",
+          "kind": "c",
+          "def": "CHECK ((field ~ '^[a-z][a-z0-9_]{0,63}$'::text))"
+        },
+        {
+          "name": "zk_blind_indexes_field_index_version_index_value_key",
+          "kind": "u",
+          "def": "UNIQUE (field, index_version, index_value)"
+        },
+        {
+          "name": "zk_blind_indexes_index_value_check",
+          "kind": "c",
+          "def": "CHECK ((octet_length(index_value) = 32))"
+        },
+        {
+          "name": "zk_blind_indexes_index_version_check",
+          "kind": "c",
+          "def": "CHECK ((index_version >= 1))"
+        },
+        {
+          "name": "zk_blind_indexes_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (user_id, field)"
+        },
+        {
+          "name": "zk_blind_indexes_user_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "zk_sealed_fields",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "ciphertext",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "zk_sealed_fields_ciphertext_check",
+          "kind": "c",
+          "def": "CHECK (((char_length(ciphertext) <= 73728) AND (ciphertext ~ '^zk1\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}$'::text)))"
+        },
+        {
+          "name": "zk_sealed_fields_field_check",
+          "kind": "c",
+          "def": "CHECK ((field ~ '^[a-z][a-z0-9_]{0,63}$'::text))"
+        },
+        {
+          "name": "zk_sealed_fields_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (user_id, field)"
+        },
+        {
+          "name": "zk_sealed_fields_user_id_fkey",
+          "kind": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
+      "name": "zk_user_keys",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "transit_key_name",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "wrapped_dek",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "transit_key_version",
+          "type": "integer",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'active'::text",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "shredding_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "shredded_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "zk_user_keys_check",
+          "kind": "c",
+          "def": "CHECK (((status <> 'active'::text) OR ((wrapped_dek IS NOT NULL) AND (transit_key_version IS NOT NULL))))"
+        },
+        {
+          "name": "zk_user_keys_check1",
+          "kind": "c",
+          "def": "CHECK (((status <> 'shredded'::text) OR ((wrapped_dek IS NULL) AND (shredded_at IS NOT NULL))))"
+        },
+        {
+          "name": "zk_user_keys_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (user_id)"
+        },
+        {
+          "name": "zk_user_keys_status_check",
+          "kind": "c",
+          "def": "CHECK ((status = ANY (ARRAY['active'::text, 'shredding'::text, 'shredded'::text])))"
+        },
+        {
+          "name": "zk_user_keys_transit_key_name_check",
+          "kind": "c",
+          "def": "CHECK ((transit_key_name ~ '^rout-user-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))"
+        },
+        {
+          "name": "zk_user_keys_transit_key_name_key",
+          "kind": "u",
+          "def": "UNIQUE (transit_key_name)"
+        },
+        {
+          "name": "zk_user_keys_transit_key_version_check",
+          "kind": "c",
+          "def": "CHECK (((transit_key_version IS NULL) OR (transit_key_version >= 1)))"
+        },
+        {
+          "name": "zk_user_keys_wrapped_dek_check",
+          "kind": "c",
+          "def": "CHECK (((wrapped_dek IS NULL) OR ((char_length(wrapped_dek) <= 4096) AND (wrapped_dek ~ '^vault:v[1-9][0-9]{0,9}:[A-Za-z0-9+/=_-]{16,}$'::text))))"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
       "schema": "storage",
       "name": "buckets",
       "columns": [
@@ -37049,7 +37435,7 @@
       "schema": "public",
       "name": "execute_account_merge",
       "args": "p_ticket_digest text, p_code_digest text, p_keep_handle text, p_keep_design text",
-      "def": "CREATE OR REPLACE FUNCTION public.execute_account_merge(p_ticket_digest text, p_code_digest text, p_keep_handle text, p_keep_design text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n v_secondary uuid := public.rout_current_user_id();\n v_primary uuid;\n v_ticket public.account_merge_tickets%rowtype;\n v_code public.security_codes%rowtype;\n v_p public.profiles%rowtype;\n v_s public.profiles%rowtype;\n v_p_auth uuid;\n v_s_auth uuid;\n v_p_design jsonb;\n v_s_design jsonb;\n v_relays_archived integer := 0;\nbegin\n if (session_user <> 'rout_app' and current_setting('role',true) <> 'rout_app') or v_secondary is null then\n   raise exception 'merge_caller_forbidden' using errcode='42501';\n end if;\n if p_keep_handle is null or p_keep_design is null or p_keep_handle not in ('primary','secondary') or p_keep_design not in ('primary','secondary') then\n   raise exception 'invalid_merge_choice';\n end if;\n select * into v_ticket from public.account_merge_tickets\n where (pin_hash=p_ticket_digest or token_hash=p_ticket_digest) and used_at is null and expires_at>clock_timestamp()\n order by created_at desc limit 1;\n if not found or v_ticket.preview_user_id is distinct from v_secondary or v_ticket.primary_user_id=v_secondary then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n v_primary:=v_ticket.primary_user_id;\n -- Deterministic locking serializes overlapping/reversed merges.\n perform 1 from public.users where id in (v_primary,v_secondary) order by id for update;\n if (select count(*) from public.users where id in (v_primary,v_secondary) and not is_disabled and account_status='active')<>2 then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n perform 1 from public.profiles where id in (v_primary,v_secondary) order by id for update;\n select * into v_ticket from public.account_merge_tickets where id=v_ticket.id for update;\n if not found or v_ticket.used_at is not null or v_ticket.expires_at<=clock_timestamp() or v_ticket.preview_user_id is distinct from v_secondary then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n select * into v_code from public.security_codes where user_id=v_secondary and purpose='merge' and consumed_at is null\n order by created_at desc limit 1 for update;\n if not found or v_code.attempts>=5 or v_code.expires_at<=clock_timestamp() then\n   return jsonb_build_object('ok',false,'reason','bad_code');\n end if;\n if v_code.code_hash is distinct from p_code_digest then\n   update public.security_codes set attempts=attempts+1 where id=v_code.id;\n   return jsonb_build_object('ok',false,'reason','bad_code');\n end if;\n select * into v_p from public.profiles where id=v_primary;\n if not found then raise exception 'merge_profile_missing'; end if;\n select * into v_s from public.profiles where id=v_secondary;\n if not found then raise exception 'merge_profile_missing'; end if;\n v_p_design:=jsonb_build_object('theme',v_p.theme,'card_style',v_p.card_style,'blocks',v_p.blocks,'display_prefs',v_p.display_prefs,'url_style',v_p.url_style,'bio',v_p.bio,'tagline',v_p.tagline,'avatar_url',v_p.avatar_url);\n v_s_design:=jsonb_build_object('theme',v_s.theme,'card_style',v_s.card_style,'blocks',v_s.blocks,'display_prefs',v_s.display_prefs,'url_style',v_s.url_style,'bio',v_s.bio,'tagline',v_s.tagline,'avatar_url',v_s.avatar_url);\n update public.account_merge_tickets set used_at=transaction_timestamp(),secondary_user_id=v_secondary where id=v_ticket.id;\n update public.security_codes set consumed_at=transaction_timestamp() where id=v_code.id;\n perform public.rout_merge_assert((not exists (select 1 from public.\"account_deletions\" where \"user_id\" = v_secondary)), 'merge_blocked:account_deletions');\n perform public.rout_merge_assert((not exists (select 1 from public.\"account_email_changes\" where \"user_id\" = v_secondary)), 'merge_blocked:account_email_changes');\n perform public.rout_merge_assert((not exists (select 1 from public.\"business_verifications\" where \"user_id\" = v_secondary)), 'merge_blocked:business_verifications');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_disclosure_logs\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_disclosure_logs');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_links\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_links');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_verifications\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_verifications');\n perform public.rout_merge_assert((not exists (select 1 from public.\"psp_credentials\" where \"user_id\" = v_secondary)), 'merge_blocked:psp_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.\"sepa_review_queue\" where \"user_id\" = v_secondary)), 'merge_blocked:sepa_review_queue');\n perform public.rout_merge_assert((not exists (select 1 from public.\"user_encrypted_audit_logs\" where \"user_id\" = v_secondary)), 'merge_blocked:user_encrypted_audit_logs');\n perform public.rout_merge_assert((not exists (select 1 from public.\"user_ledger_keys\" where \"user_id\" = v_secondary)), 'merge_blocked:user_ledger_keys');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verification_payments\" where \"user_id\" = v_secondary)), 'merge_blocked:verification_payments');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verified_identities\" where \"user_id\" = v_secondary)), 'merge_blocked:verified_identities');\n perform public.rout_merge_assert((not exists (select 1 from public.workspace_work_emails where user_id = v_secondary)), 'merge_blocked:workspace_work_emails');\n perform public.rout_merge_assert((not exists (select 1 from public.workspace_mandates where holder_user_id = v_secondary)), 'merge_blocked:workspace_mandates');\n perform public.rout_merge_assert((not exists (select 1 from public.supporter_donations where \"user_id\" = v_secondary)), 'merge_blocked:supporter_donations');\n perform public.rout_merge_assert((not exists (select 1 from public.supporter_credentials where \"user_id\" = v_secondary)), 'merge_blocked:supporter_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verified_identity_nullifiers\" where \"user_id\" = v_secondary)), 'merge_blocked:verified_identity_nullifiers');\n perform public.rout_merge_assert((not exists (select 1 from public.\"wallet_transactions\" where \"user_id\" = v_secondary)), 'merge_blocked:wallet_transactions');\n perform public.rout_merge_assert((not exists (select 1 from public.\"wallets\" where \"user_id\" = v_secondary)), 'merge_blocked:wallets');\n perform public.rout_merge_assert((not exists (select 1 from public.recovery_ceremonies where user_id = v_secondary)), 'merge_blocked:recovery_ceremonies');\n perform public.rout_merge_assert((not exists (select 1 from public.parent_authorizations where user_id = v_secondary)), 'merge_blocked:parent_authorizations');\n perform public.rout_merge_assert((not exists (select 1 from public.ephemeral_statuses where user_id = v_secondary)), 'merge_blocked:ephemeral_statuses');\n perform public.rout_merge_assert((not exists (select 1 from public.presence_broadcast_jobs where user_id = v_secondary)), 'merge_blocked:presence_broadcast_jobs');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_ingest_tokens where user_id = v_secondary)), 'merge_blocked:omni_ingest_tokens');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_jobs where user_id = v_secondary)), 'merge_blocked:omni_jobs');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_matrix_items where user_id = v_secondary)), 'merge_blocked:omni_matrix_items');\n perform public.rout_merge_assert((not exists (select 1 from public.social_grid_items where user_id = v_secondary)), 'merge_blocked:social_grid_items');\n perform public.rout_merge_assert((not exists (select 1 from public.card_designs where user_id = v_secondary)), 'merge_blocked:card_designs');\n perform public.rout_merge_assert((not exists (select 1 from public.card_freezes where user_id = v_secondary)), 'merge_blocked:card_freezes');\n perform public.rout_merge_assert((not exists (select 1 from public.factory_card_inventory where user_id = v_secondary)), 'merge_blocked:factory_card_inventory');\n perform public.rout_merge_assert((not exists (select 1 from public.physical_keys where user_id = v_secondary)), 'merge_blocked:physical_keys');\n perform public.rout_merge_assert((not exists (select 1 from public.wallet_passes where user_id = v_secondary)), 'merge_blocked:wallet_passes');\n perform public.rout_merge_assert((not exists (select 1 from public.oidc_subjects where user_id = v_secondary)), 'merge_blocked:oidc_subjects');\n perform public.rout_merge_assert((not exists (select 1 from public.app_issued_credentials where user_id = v_secondary)), 'merge_blocked:app_issued_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.user_connected_apps_visibility where user_id = v_secondary)), 'merge_blocked:user_connected_apps_visibility');\n perform public.rout_merge_assert((not exists (select 1 from public.rout_card_generations where user_id = v_secondary)), 'merge_blocked:rout_card_generations');\n delete from public.\"alias_sync_jobs\" where \"user_id\" = v_secondary;\n delete from public.\"auth_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"availability_cache\" where \"user_id\" = v_secondary;\n delete from public.\"availability_jobs\" where \"user_id\" = v_secondary;\n delete from public.\"forwarding_confirmation_sends\" where \"user_id\" = v_secondary;\n delete from public.\"identity_verification_sessions\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_access_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_auth_codes\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_refresh_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_step_up_challenges\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_step_up_codes\" where \"user_id\" = v_secondary;\n delete from public.\"phone_otp_codes\" where \"user_id\" = v_secondary;\n delete from public.\"profile_drafts\" where \"user_id\" = v_secondary;\n delete from public.\"security_codes\" where \"user_id\" = v_secondary;\n delete from public.\"user_sessions\" where \"user_id\" = v_secondary;\n delete from public.\"admin_permissions\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"admin_permissions\" p where p.\"user_id\" = v_primary and p.permission = s.permission);\n update public.\"admin_permissions\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"alias_profiles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"alias_profiles\" p where p.\"user_id\" = v_primary);\n update public.\"alias_profiles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"ambient_weather_locations\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"ambient_weather_locations\" p where p.\"user_id\" = v_primary);\n update public.\"ambient_weather_locations\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"app_email_assignments\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"app_email_assignments\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"app_email_assignments\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"approved_handles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"approved_handles\" p where p.\"user_id\" = v_primary and lower(p.handle) = lower(s.handle));\n update public.\"approved_handles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"badge_claim_redemptions\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"badge_claim_redemptions\" p where p.\"user_id\" = v_primary and p.link_id = s.link_id);\n update public.\"badge_claim_redemptions\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"booking_event_type_hosts\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"booking_event_type_hosts\" p where p.\"user_id\" = v_primary and p.event_type_id = s.event_type_id);\n update public.\"booking_event_type_hosts\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"booking_event_types\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"booking_event_types\" p where p.\"user_id\" = v_primary and p.slug = s.slug);\n update public.\"booking_event_types\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"bunq_oauth_tokens\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"bunq_oauth_tokens\" p where p.\"user_id\" = v_primary and p.environment = s.environment);\n update public.\"bunq_oauth_tokens\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"nfc_waitlist\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"nfc_waitlist\" p where p.\"user_id\" = v_primary);\n update public.\"nfc_waitlist\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"oauth_consents\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"oauth_consents\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"oauth_consents\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"oauth_email_forwarding_rules\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"oauth_email_forwarding_rules\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"oauth_email_forwarding_rules\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n -- Identity relays (0157/0158): the primary's relay wins per connected app. A secondary\n -- duplicate is archived for the primary, then removed; its forwarding rule was\n -- deduplicated above, so the archived proxy no longer forwards. Moved relays follow\n -- the primary address. Late-bound: tables come from 0157/0158.\n insert into public.identity_relay_merge_archive(user_id,merged_from_user_id,connected_app_id,proxy_email,target_email,status,relay_created_at)\n select v_primary,s.user_id,s.connected_app_id,s.proxy_email,s.target_email,s.status,s.created_at\n from public.identity_relays s where s.user_id = v_secondary and exists (select 1 from public.identity_relays p where p.user_id = v_primary and p.connected_app_id = s.connected_app_id);\n get diagnostics v_relays_archived = row_count;\n delete from public.identity_relays s where s.user_id = v_secondary and exists (select 1 from public.identity_relays p where p.user_id = v_primary and p.connected_app_id = s.connected_app_id);\n update public.identity_relays set user_id = v_primary,\n   target_email = coalesce((select lower(u.email) from public.users u where u.id = v_primary and position('@' in coalesce(u.email,'')) > 1), target_email),\n   updated_at = now()\n where user_id = v_secondary;\n update public.identity_relay_merge_archive set user_id = v_primary where user_id = v_secondary;\n if v_relays_archived > 0 then\n   insert into public.notifications(user_id,kind,title,body,severity,details)\n   values(v_primary,'account.merge.relays_archived','Dubbele relays gearchiveerd',\n     format('%s privé-relay(s) van je samengevoegde account bestonden al voor dezelfde app. Je bestaande relay blijft actief; de dubbele is gearchiveerd en stuurt geen mail meer door.', v_relays_archived),\n     'warning',jsonb_build_object('count',v_relays_archived));\n end if;\n delete from public.\"pro_waitlist\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"pro_waitlist\" p where p.\"user_id\" = v_primary);\n update public.\"pro_waitlist\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"profile_ingest_tokens\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"profile_ingest_tokens\" p where p.\"user_id\" = v_primary);\n update public.\"profile_ingest_tokens\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"reserved_brand_releases\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"reserved_brand_releases\" p where p.\"user_id\" = v_primary and p.term = s.term);\n update public.\"reserved_brand_releases\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"social_block_settings\" s where s.\"profile_id\" = v_secondary and exists (select 1 from public.\"social_block_settings\" p where p.\"profile_id\" = v_primary and p.platform = s.platform and lower(p.handle) = lower(s.handle));\n update public.\"social_block_settings\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n delete from public.\"social_follow_links\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"social_follow_links\" p where p.\"user_id\" = v_primary and p.network = s.network and p.remote_actor = s.remote_actor and p.direction = s.direction);\n update public.\"social_follow_links\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"social_links\" s where s.\"profile_id\" = v_secondary and exists (select 1 from public.\"social_links\" p where p.\"profile_id\" = v_primary and p.platform = s.platform);\n update public.\"social_links\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n delete from public.\"tip_settings\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"tip_settings\" p where p.\"user_id\" = v_primary);\n update public.\"tip_settings\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_badges\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_badges\" p where p.\"user_id\" = v_primary and p.badge_id = s.badge_id);\n update public.\"user_badges\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_calendar_feeds\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_calendar_feeds\" p where p.\"user_id\" = v_primary);\n update public.\"user_calendar_feeds\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_custom_badges\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_custom_badges\" p where p.\"user_id\" = v_primary and p.badge_id = s.badge_id);\n update public.\"user_custom_badges\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_custom_presence\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_custom_presence\" p where p.\"user_id\" = v_primary);\n update public.\"user_custom_presence\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_feature_blocks\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_feature_blocks\" p where p.\"user_id\" = v_primary and p.feature = s.feature);\n update public.\"user_feature_blocks\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_integration_links\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_integration_links\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_integration_links\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_integrations\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_integrations\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_integrations\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_music_status\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_music_status\" p where p.\"user_id\" = v_primary);\n update public.\"user_music_status\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_phone_numbers\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_phone_numbers\" p where p.\"user_id\" = v_primary);\n update public.\"user_phone_numbers\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_presence_connections\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_presence_connections\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_presence_connections\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_roles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_roles\" p where p.\"user_id\" = v_primary and p.role = s.role);\n update public.\"user_roles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_snapchat\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_snapchat\" p where p.\"user_id\" = v_primary);\n update public.\"user_snapchat\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"workspace_members\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"workspace_members\" p where p.\"user_id\" = v_primary and p.workspace_id = s.workspace_id);\n update public.\"workspace_members\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"analytics_events\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"api_keys\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"availability_overrides\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"availability_rules\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"avatar_objects\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"badge_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"booking_requests\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"community_reviews\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"connected_calendars\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"custom_domains\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"domain_claims\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"email_aliases\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"feedback_forms\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"gallery_objects\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"influencer_requests\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"invoice_deliveries\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"links\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"notifications\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"oauth_email_deliveries\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"profile_design_templates\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"profile_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"public_activity\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"saved_qrs\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"security_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"shared_files\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"subdomain_root_claims\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"tracked_qrs\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_assets\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_identities\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_linked_accounts\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n\n select coalesce(auth_user_id,nullif(user_metadata->>'neon_auth_id','')::uuid) into v_p_auth from public.users where id=v_primary;\n select coalesce(auth_user_id,nullif(user_metadata->>'neon_auth_id','')::uuid) into v_s_auth from public.users where id=v_secondary;\n -- Release canonical FK before native deletion/adoption (ON DELETE CASCADE).\n update public.users set auth_user_id=null,user_metadata=user_metadata-'neon_auth_id' where id=v_secondary;\n if v_s_auth is not null and v_s_auth is distinct from v_p_auth then\n   delete from neon_auth.session where \"userId\"=v_s_auth;\n   if v_p_auth is null then\n     update public.users set auth_user_id=v_s_auth,user_metadata=coalesce(user_metadata,'{}'::jsonb)||jsonb_build_object('neon_auth_id',v_s_auth::text) where id=v_primary;\n   else\n     insert into public.merged_auth_account_archive(primary_user_id,secondary_auth_user_id,provider_id,provider_account_id,original_created_at)\n     select v_primary,v_s_auth::text,s.\"providerId\",s.\"accountId\",s.\"createdAt\" from neon_auth.account s where s.\"userId\"=v_s_auth and exists(select 1 from neon_auth.account p where p.\"userId\"=v_p_auth and p.\"providerId\"=s.\"providerId\");\n     delete from neon_auth.account s where s.\"userId\"=v_s_auth and exists(select 1 from neon_auth.account p where p.\"userId\"=v_p_auth and p.\"providerId\"=s.\"providerId\");\n     update neon_auth.account set \"userId\"=v_p_auth,\"updatedAt\"=now() where \"userId\"=v_s_auth;\n     update neon_auth.passkey set \"userId\"=v_p_auth::text where \"userId\"=v_s_auth::text;\n     delete from neon_auth.\"twoFactor\" where \"userId\"=v_s_auth::text;\n     delete from neon_auth.\"user\" where id=v_s_auth;\n   end if;\n end if;\n update public.profiles p set verified=p.verified or v_s.verified, verified_at=coalesce(p.verified_at,v_s.verified_at),verified_legal_name=coalesce(p.verified_legal_name,v_s.verified_legal_name),tier=case when v_s.tier='verified' or p.tier='verified' then 'verified' else p.tier end,is_paid=p.is_paid or v_s.is_paid,is_early_believer=p.is_early_believer or v_s.is_early_believer,is_business=p.is_business or v_s.is_business,is_influencer=p.is_influencer or v_s.is_influencer,updated_at=now() where p.id=v_primary;\n if p_keep_design='secondary' then\n   insert into public.profile_design_templates(user_id,name,payload)\n   select v_primary,left('Ontwerp van @'||coalesce(v_p.username,'hoofdaccount'),60),v_p_design\n   where (select count(*) from public.profile_design_templates where user_id=v_primary)<30 and not exists(select 1 from public.profile_design_templates where user_id=v_primary and payload=v_p_design);\n   update public.profiles set theme=v_s.theme,card_style=v_s.card_style,blocks=v_s.blocks,display_prefs=v_s.display_prefs,url_style=v_s.url_style,bio=v_s.bio,tagline=v_s.tagline,avatar_url=v_s.avatar_url,updated_at=now() where id=v_primary;\n   delete from public.profile_drafts where user_id=v_primary and space='verified';\n end if;\n insert into public.profile_design_templates(user_id,name,payload)\n select v_primary,left('Ontwerp van @'||coalesce(v_s.username,'tweede account'),60),v_s_design\n where (select count(*) from public.profile_design_templates where user_id=v_primary)<30 and not exists(select 1 from public.profile_design_templates where user_id=v_primary and payload=v_s_design);\n delete from public.profiles where id=v_secondary;\n perform public.rout_anon_booking_merge(v_primary, v_secondary);\n delete from public.users where id=v_secondary;\n if p_keep_handle='secondary' and v_s.username is not null then\n   update public.profiles set username=v_s.username,updated_at=now() where id=v_primary;\n end if;\n insert into public.security_events(user_id,kind,message,severity,details)\n values(v_primary,'account.merged','Account merged','info',jsonb_build_object('ticket_id',v_ticket.id));\n return jsonb_build_object('ok',true,'primaryUserId',v_primary);\nend $function$"
+      "def": "CREATE OR REPLACE FUNCTION public.execute_account_merge(p_ticket_digest text, p_code_digest text, p_keep_handle text, p_keep_design text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n v_secondary uuid := public.rout_current_user_id();\n v_primary uuid;\n v_ticket public.account_merge_tickets%rowtype;\n v_code public.security_codes%rowtype;\n v_p public.profiles%rowtype;\n v_s public.profiles%rowtype;\n v_p_auth uuid;\n v_s_auth uuid;\n v_p_design jsonb;\n v_s_design jsonb;\n v_relays_archived integer := 0;\nbegin\n if (session_user <> 'rout_app' and current_setting('role',true) <> 'rout_app') or v_secondary is null then\n   raise exception 'merge_caller_forbidden' using errcode='42501';\n end if;\n if p_keep_handle is null or p_keep_design is null or p_keep_handle not in ('primary','secondary') or p_keep_design not in ('primary','secondary') then\n   raise exception 'invalid_merge_choice';\n end if;\n select * into v_ticket from public.account_merge_tickets\n where (pin_hash=p_ticket_digest or token_hash=p_ticket_digest) and used_at is null and expires_at>clock_timestamp()\n order by created_at desc limit 1;\n if not found or v_ticket.preview_user_id is distinct from v_secondary or v_ticket.primary_user_id=v_secondary then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n v_primary:=v_ticket.primary_user_id;\n -- Deterministic locking serializes overlapping/reversed merges.\n perform 1 from public.users where id in (v_primary,v_secondary) order by id for update;\n if (select count(*) from public.users where id in (v_primary,v_secondary) and not is_disabled and account_status='active')<>2 then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n perform 1 from public.profiles where id in (v_primary,v_secondary) order by id for update;\n select * into v_ticket from public.account_merge_tickets where id=v_ticket.id for update;\n if not found or v_ticket.used_at is not null or v_ticket.expires_at<=clock_timestamp() or v_ticket.preview_user_id is distinct from v_secondary then\n   raise exception 'merge_ticket_not_claimable';\n end if;\n select * into v_code from public.security_codes where user_id=v_secondary and purpose='merge' and consumed_at is null\n order by created_at desc limit 1 for update;\n if not found or v_code.attempts>=5 or v_code.expires_at<=clock_timestamp() then\n   return jsonb_build_object('ok',false,'reason','bad_code');\n end if;\n if v_code.code_hash is distinct from p_code_digest then\n   update public.security_codes set attempts=attempts+1 where id=v_code.id;\n   return jsonb_build_object('ok',false,'reason','bad_code');\n end if;\n select * into v_p from public.profiles where id=v_primary;\n if not found then raise exception 'merge_profile_missing'; end if;\n select * into v_s from public.profiles where id=v_secondary;\n if not found then raise exception 'merge_profile_missing'; end if;\n v_p_design:=jsonb_build_object('theme',v_p.theme,'card_style',v_p.card_style,'blocks',v_p.blocks,'display_prefs',v_p.display_prefs,'url_style',v_p.url_style,'bio',v_p.bio,'tagline',v_p.tagline,'avatar_url',v_p.avatar_url);\n v_s_design:=jsonb_build_object('theme',v_s.theme,'card_style',v_s.card_style,'blocks',v_s.blocks,'display_prefs',v_s.display_prefs,'url_style',v_s.url_style,'bio',v_s.bio,'tagline',v_s.tagline,'avatar_url',v_s.avatar_url);\n update public.account_merge_tickets set used_at=transaction_timestamp(),secondary_user_id=v_secondary where id=v_ticket.id;\n update public.security_codes set consumed_at=transaction_timestamp() where id=v_code.id;\n perform public.rout_merge_assert((not exists (select 1 from public.\"account_deletions\" where \"user_id\" = v_secondary)), 'merge_blocked:account_deletions');\n perform public.rout_merge_assert((not exists (select 1 from public.\"account_email_changes\" where \"user_id\" = v_secondary)), 'merge_blocked:account_email_changes');\n perform public.rout_merge_assert((not exists (select 1 from public.\"business_verifications\" where \"user_id\" = v_secondary)), 'merge_blocked:business_verifications');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_disclosure_logs\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_disclosure_logs');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_links\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_links');\n perform public.rout_merge_assert((not exists (select 1 from public.\"identity_verifications\" where \"user_id\" = v_secondary)), 'merge_blocked:identity_verifications');\n perform public.rout_merge_assert((not exists (select 1 from public.\"psp_credentials\" where \"user_id\" = v_secondary)), 'merge_blocked:psp_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.\"sepa_review_queue\" where \"user_id\" = v_secondary)), 'merge_blocked:sepa_review_queue');\n perform public.rout_merge_assert((not exists (select 1 from public.\"user_encrypted_audit_logs\" where \"user_id\" = v_secondary)), 'merge_blocked:user_encrypted_audit_logs');\n perform public.rout_merge_assert((not exists (select 1 from public.\"user_ledger_keys\" where \"user_id\" = v_secondary)), 'merge_blocked:user_ledger_keys');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verification_payments\" where \"user_id\" = v_secondary)), 'merge_blocked:verification_payments');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verified_identities\" where \"user_id\" = v_secondary)), 'merge_blocked:verified_identities');\n perform public.rout_merge_assert((not exists (select 1 from public.workspace_work_emails where user_id = v_secondary)), 'merge_blocked:workspace_work_emails');\n perform public.rout_merge_assert((not exists (select 1 from public.workspace_mandates where holder_user_id = v_secondary)), 'merge_blocked:workspace_mandates');\n perform public.rout_merge_assert((not exists (select 1 from public.supporter_donations where \"user_id\" = v_secondary)), 'merge_blocked:supporter_donations');\n perform public.rout_merge_assert((not exists (select 1 from public.supporter_credentials where \"user_id\" = v_secondary)), 'merge_blocked:supporter_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.\"verified_identity_nullifiers\" where \"user_id\" = v_secondary)), 'merge_blocked:verified_identity_nullifiers');\n perform public.rout_merge_assert((not exists (select 1 from public.\"zk_blind_indexes\" where \"user_id\" = v_secondary)), 'merge_blocked:zk_blind_indexes');\n perform public.rout_merge_assert((not exists (select 1 from public.\"zk_sealed_fields\" where \"user_id\" = v_secondary)), 'merge_blocked:zk_sealed_fields');\n perform public.rout_merge_assert((not exists (select 1 from public.\"zk_user_keys\" where \"user_id\" = v_secondary)), 'merge_blocked:zk_user_keys');\n perform public.rout_merge_assert((not exists (select 1 from public.\"wallet_transactions\" where \"user_id\" = v_secondary)), 'merge_blocked:wallet_transactions');\n perform public.rout_merge_assert((not exists (select 1 from public.\"wallets\" where \"user_id\" = v_secondary)), 'merge_blocked:wallets');\n perform public.rout_merge_assert((not exists (select 1 from public.recovery_ceremonies where user_id = v_secondary)), 'merge_blocked:recovery_ceremonies');\n perform public.rout_merge_assert((not exists (select 1 from public.parent_authorizations where user_id = v_secondary)), 'merge_blocked:parent_authorizations');\n perform public.rout_merge_assert((not exists (select 1 from public.ephemeral_statuses where user_id = v_secondary)), 'merge_blocked:ephemeral_statuses');\n perform public.rout_merge_assert((not exists (select 1 from public.presence_broadcast_jobs where user_id = v_secondary)), 'merge_blocked:presence_broadcast_jobs');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_ingest_tokens where user_id = v_secondary)), 'merge_blocked:omni_ingest_tokens');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_jobs where user_id = v_secondary)), 'merge_blocked:omni_jobs');\n perform public.rout_merge_assert((not exists (select 1 from public.omni_matrix_items where user_id = v_secondary)), 'merge_blocked:omni_matrix_items');\n perform public.rout_merge_assert((not exists (select 1 from public.social_grid_items where user_id = v_secondary)), 'merge_blocked:social_grid_items');\n perform public.rout_merge_assert((not exists (select 1 from public.card_designs where user_id = v_secondary)), 'merge_blocked:card_designs');\n perform public.rout_merge_assert((not exists (select 1 from public.card_freezes where user_id = v_secondary)), 'merge_blocked:card_freezes');\n perform public.rout_merge_assert((not exists (select 1 from public.factory_card_inventory where user_id = v_secondary)), 'merge_blocked:factory_card_inventory');\n perform public.rout_merge_assert((not exists (select 1 from public.physical_keys where user_id = v_secondary)), 'merge_blocked:physical_keys');\n perform public.rout_merge_assert((not exists (select 1 from public.wallet_passes where user_id = v_secondary)), 'merge_blocked:wallet_passes');\n perform public.rout_merge_assert((not exists (select 1 from public.oidc_subjects where user_id = v_secondary)), 'merge_blocked:oidc_subjects');\n perform public.rout_merge_assert((not exists (select 1 from public.app_issued_credentials where user_id = v_secondary)), 'merge_blocked:app_issued_credentials');\n perform public.rout_merge_assert((not exists (select 1 from public.user_connected_apps_visibility where user_id = v_secondary)), 'merge_blocked:user_connected_apps_visibility');\n perform public.rout_merge_assert((not exists (select 1 from public.rout_card_generations where user_id = v_secondary)), 'merge_blocked:rout_card_generations');\n delete from public.\"alias_sync_jobs\" where \"user_id\" = v_secondary;\n delete from public.\"auth_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"availability_cache\" where \"user_id\" = v_secondary;\n delete from public.\"availability_jobs\" where \"user_id\" = v_secondary;\n delete from public.\"forwarding_confirmation_sends\" where \"user_id\" = v_secondary;\n delete from public.\"identity_verification_sessions\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_access_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_auth_codes\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_refresh_tokens\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_step_up_challenges\" where \"user_id\" = v_secondary;\n delete from public.\"oauth_step_up_codes\" where \"user_id\" = v_secondary;\n delete from public.\"phone_otp_codes\" where \"user_id\" = v_secondary;\n delete from public.\"profile_drafts\" where \"user_id\" = v_secondary;\n delete from public.\"security_codes\" where \"user_id\" = v_secondary;\n delete from public.\"user_sessions\" where \"user_id\" = v_secondary;\n delete from public.\"admin_permissions\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"admin_permissions\" p where p.\"user_id\" = v_primary and p.permission = s.permission);\n update public.\"admin_permissions\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"alias_profiles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"alias_profiles\" p where p.\"user_id\" = v_primary);\n update public.\"alias_profiles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"ambient_weather_locations\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"ambient_weather_locations\" p where p.\"user_id\" = v_primary);\n update public.\"ambient_weather_locations\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"app_email_assignments\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"app_email_assignments\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"app_email_assignments\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"approved_handles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"approved_handles\" p where p.\"user_id\" = v_primary and lower(p.handle) = lower(s.handle));\n update public.\"approved_handles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"badge_claim_redemptions\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"badge_claim_redemptions\" p where p.\"user_id\" = v_primary and p.link_id = s.link_id);\n update public.\"badge_claim_redemptions\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"booking_event_type_hosts\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"booking_event_type_hosts\" p where p.\"user_id\" = v_primary and p.event_type_id = s.event_type_id);\n update public.\"booking_event_type_hosts\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"booking_event_types\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"booking_event_types\" p where p.\"user_id\" = v_primary and p.slug = s.slug);\n update public.\"booking_event_types\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"bunq_oauth_tokens\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"bunq_oauth_tokens\" p where p.\"user_id\" = v_primary and p.environment = s.environment);\n update public.\"bunq_oauth_tokens\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"nfc_waitlist\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"nfc_waitlist\" p where p.\"user_id\" = v_primary);\n update public.\"nfc_waitlist\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"oauth_consents\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"oauth_consents\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"oauth_consents\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"oauth_email_forwarding_rules\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"oauth_email_forwarding_rules\" p where p.\"user_id\" = v_primary and p.client_id = s.client_id);\n update public.\"oauth_email_forwarding_rules\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n -- Identity relays (0157/0158): the primary's relay wins per connected app. A secondary\n -- duplicate is archived for the primary, then removed; its forwarding rule was\n -- deduplicated above, so the archived proxy no longer forwards. Moved relays follow\n -- the primary address. Late-bound: tables come from 0157/0158.\n insert into public.identity_relay_merge_archive(user_id,merged_from_user_id,connected_app_id,proxy_email,target_email,status,relay_created_at)\n select v_primary,s.user_id,s.connected_app_id,s.proxy_email,s.target_email,s.status,s.created_at\n from public.identity_relays s where s.user_id = v_secondary and exists (select 1 from public.identity_relays p where p.user_id = v_primary and p.connected_app_id = s.connected_app_id);\n get diagnostics v_relays_archived = row_count;\n delete from public.identity_relays s where s.user_id = v_secondary and exists (select 1 from public.identity_relays p where p.user_id = v_primary and p.connected_app_id = s.connected_app_id);\n update public.identity_relays set user_id = v_primary,\n   target_email = coalesce((select lower(u.email) from public.users u where u.id = v_primary and position('@' in coalesce(u.email,'')) > 1), target_email),\n   updated_at = now()\n where user_id = v_secondary;\n update public.identity_relay_merge_archive set user_id = v_primary where user_id = v_secondary;\n if v_relays_archived > 0 then\n   insert into public.notifications(user_id,kind,title,body,severity,details)\n   values(v_primary,'account.merge.relays_archived','Dubbele relays gearchiveerd',\n     format('%s privé-relay(s) van je samengevoegde account bestonden al voor dezelfde app. Je bestaande relay blijft actief; de dubbele is gearchiveerd en stuurt geen mail meer door.', v_relays_archived),\n     'warning',jsonb_build_object('count',v_relays_archived));\n end if;\n delete from public.\"pro_waitlist\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"pro_waitlist\" p where p.\"user_id\" = v_primary);\n update public.\"pro_waitlist\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"profile_ingest_tokens\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"profile_ingest_tokens\" p where p.\"user_id\" = v_primary);\n update public.\"profile_ingest_tokens\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"reserved_brand_releases\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"reserved_brand_releases\" p where p.\"user_id\" = v_primary and p.term = s.term);\n update public.\"reserved_brand_releases\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"social_block_settings\" s where s.\"profile_id\" = v_secondary and exists (select 1 from public.\"social_block_settings\" p where p.\"profile_id\" = v_primary and p.platform = s.platform and lower(p.handle) = lower(s.handle));\n update public.\"social_block_settings\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n delete from public.\"social_follow_links\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"social_follow_links\" p where p.\"user_id\" = v_primary and p.network = s.network and p.remote_actor = s.remote_actor and p.direction = s.direction);\n update public.\"social_follow_links\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"social_links\" s where s.\"profile_id\" = v_secondary and exists (select 1 from public.\"social_links\" p where p.\"profile_id\" = v_primary and p.platform = s.platform);\n update public.\"social_links\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n delete from public.\"tip_settings\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"tip_settings\" p where p.\"user_id\" = v_primary);\n update public.\"tip_settings\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_badges\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_badges\" p where p.\"user_id\" = v_primary and p.badge_id = s.badge_id);\n update public.\"user_badges\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_calendar_feeds\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_calendar_feeds\" p where p.\"user_id\" = v_primary);\n update public.\"user_calendar_feeds\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_custom_badges\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_custom_badges\" p where p.\"user_id\" = v_primary and p.badge_id = s.badge_id);\n update public.\"user_custom_badges\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_custom_presence\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_custom_presence\" p where p.\"user_id\" = v_primary);\n update public.\"user_custom_presence\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_feature_blocks\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_feature_blocks\" p where p.\"user_id\" = v_primary and p.feature = s.feature);\n update public.\"user_feature_blocks\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_integration_links\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_integration_links\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_integration_links\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_integrations\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_integrations\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_integrations\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_music_status\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_music_status\" p where p.\"user_id\" = v_primary);\n update public.\"user_music_status\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_phone_numbers\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_phone_numbers\" p where p.\"user_id\" = v_primary);\n update public.\"user_phone_numbers\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_presence_connections\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_presence_connections\" p where p.\"user_id\" = v_primary and p.provider = s.provider);\n update public.\"user_presence_connections\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_roles\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_roles\" p where p.\"user_id\" = v_primary and p.role = s.role);\n update public.\"user_roles\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"user_snapchat\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"user_snapchat\" p where p.\"user_id\" = v_primary);\n update public.\"user_snapchat\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n delete from public.\"workspace_members\" s where s.\"user_id\" = v_secondary and exists (select 1 from public.\"workspace_members\" p where p.\"user_id\" = v_primary and p.workspace_id = s.workspace_id);\n update public.\"workspace_members\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"analytics_events\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"api_keys\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"availability_overrides\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"availability_rules\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"avatar_objects\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"badge_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"booking_requests\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"community_reviews\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"connected_calendars\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"custom_domains\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"domain_claims\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"email_aliases\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"feedback_forms\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"gallery_objects\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"influencer_requests\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"invoice_deliveries\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"links\" set \"profile_id\" = v_primary where \"profile_id\" = v_secondary;\n update public.\"notifications\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"oauth_email_deliveries\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"profile_design_templates\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"profile_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"public_activity\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"saved_qrs\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"security_events\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"shared_files\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"subdomain_root_claims\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"tracked_qrs\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_assets\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_identities\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n update public.\"user_linked_accounts\" set \"user_id\" = v_primary where \"user_id\" = v_secondary;\n\n select coalesce(auth_user_id,nullif(user_metadata->>'neon_auth_id','')::uuid) into v_p_auth from public.users where id=v_primary;\n select coalesce(auth_user_id,nullif(user_metadata->>'neon_auth_id','')::uuid) into v_s_auth from public.users where id=v_secondary;\n -- Release canonical FK before native deletion/adoption (ON DELETE CASCADE).\n update public.users set auth_user_id=null,user_metadata=user_metadata-'neon_auth_id' where id=v_secondary;\n if v_s_auth is not null and v_s_auth is distinct from v_p_auth then\n   delete from neon_auth.session where \"userId\"=v_s_auth;\n   if v_p_auth is null then\n     update public.users set auth_user_id=v_s_auth,user_metadata=coalesce(user_metadata,'{}'::jsonb)||jsonb_build_object('neon_auth_id',v_s_auth::text) where id=v_primary;\n   else\n     insert into public.merged_auth_account_archive(primary_user_id,secondary_auth_user_id,provider_id,provider_account_id,original_created_at)\n     select v_primary,v_s_auth::text,s.\"providerId\",s.\"accountId\",s.\"createdAt\" from neon_auth.account s where s.\"userId\"=v_s_auth and exists(select 1 from neon_auth.account p where p.\"userId\"=v_p_auth and p.\"providerId\"=s.\"providerId\");\n     delete from neon_auth.account s where s.\"userId\"=v_s_auth and exists(select 1 from neon_auth.account p where p.\"userId\"=v_p_auth and p.\"providerId\"=s.\"providerId\");\n     update neon_auth.account set \"userId\"=v_p_auth,\"updatedAt\"=now() where \"userId\"=v_s_auth;\n     update neon_auth.passkey set \"userId\"=v_p_auth::text where \"userId\"=v_s_auth::text;\n     delete from neon_auth.\"twoFactor\" where \"userId\"=v_s_auth::text;\n     delete from neon_auth.\"user\" where id=v_s_auth;\n   end if;\n end if;\n update public.profiles p set verified=p.verified or v_s.verified, verified_at=coalesce(p.verified_at,v_s.verified_at),verified_legal_name=coalesce(p.verified_legal_name,v_s.verified_legal_name),tier=case when v_s.tier='verified' or p.tier='verified' then 'verified' else p.tier end,is_paid=p.is_paid or v_s.is_paid,is_early_believer=p.is_early_believer or v_s.is_early_believer,is_business=p.is_business or v_s.is_business,is_influencer=p.is_influencer or v_s.is_influencer,updated_at=now() where p.id=v_primary;\n if p_keep_design='secondary' then\n   insert into public.profile_design_templates(user_id,name,payload)\n   select v_primary,left('Ontwerp van @'||coalesce(v_p.username,'hoofdaccount'),60),v_p_design\n   where (select count(*) from public.profile_design_templates where user_id=v_primary)<30 and not exists(select 1 from public.profile_design_templates where user_id=v_primary and payload=v_p_design);\n   update public.profiles set theme=v_s.theme,card_style=v_s.card_style,blocks=v_s.blocks,display_prefs=v_s.display_prefs,url_style=v_s.url_style,bio=v_s.bio,tagline=v_s.tagline,avatar_url=v_s.avatar_url,updated_at=now() where id=v_primary;\n   delete from public.profile_drafts where user_id=v_primary and space='verified';\n end if;\n insert into public.profile_design_templates(user_id,name,payload)\n select v_primary,left('Ontwerp van @'||coalesce(v_s.username,'tweede account'),60),v_s_design\n where (select count(*) from public.profile_design_templates where user_id=v_primary)<30 and not exists(select 1 from public.profile_design_templates where user_id=v_primary and payload=v_s_design);\n delete from public.profiles where id=v_secondary;\n perform public.rout_anon_booking_merge(v_primary, v_secondary);\n delete from public.users where id=v_secondary;\n if p_keep_handle='secondary' and v_s.username is not null then\n   update public.profiles set username=v_s.username,updated_at=now() where id=v_primary;\n end if;\n insert into public.security_events(user_id,kind,message,severity,details)\n values(v_primary,'account.merged','Account merged','info',jsonb_build_object('ticket_id',v_ticket.id));\n return jsonb_build_object('ok',true,'primaryUserId',v_primary);\nend $function$"
     },
     {
       "schema": "public",
@@ -40182,6 +40568,72 @@
       "name": "rout_ws_support_save",
       "args": "p_ws uuid, p_enabled boolean, p_iban text, p_account_name text, p_presets integer[], p_allow_custom boolean, p_min integer, p_message text, p_psp_enabled boolean",
       "def": "CREATE OR REPLACE FUNCTION public.rout_ws_support_save(p_ws uuid, p_enabled boolean, p_iban text, p_account_name text, p_presets integer[], p_allow_custom boolean, p_min integer, p_message text, p_psp_enabled boolean)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_iban text := nullif(pg_catalog.upper(pg_catalog.regexp_replace(coalesce(p_iban, ''), '\\s+', '', 'g')), '');\n  v_name text := nullif(pg_catalog.btrim(coalesce(p_account_name, '')), '');\nbegin\n  if not public.rout_ws_support_manager(p_ws) then return 'forbidden'; end if;\n  if v_iban is not null and v_iban !~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$' then return 'invalid'; end if;\n  if p_min is null or p_min not between 100 and 500000 or pg_catalog.cardinality(coalesce(p_presets, '{}')) > 6\n     or exists (select 1 from pg_catalog.unnest(coalesce(p_presets, '{}')) c where c < p_min or c > 500000)\n     or (p_message is not null and pg_catalog.char_length(p_message) > 400)\n     or (v_name is not null and pg_catalog.char_length(v_name) > 70) then\n    return 'invalid';\n  end if;\n  if p_enabled or v_iban is not null then\n    if v_iban is null or v_name is null then return 'invalid'; end if;\n    -- A KYC-attested owner is eligible on its own; otherwise the verified domain plus a name match.\n    if not public.rout_ws_support_owner_kyc(p_ws) then\n      if not exists (select 1 from public.rout_ws_support_names(p_ws)) then return 'not_eligible'; end if;\n      if not exists (select 1 from public.rout_ws_support_names(p_ws) n\n                      where public.rout_ws_support_norm(n) = public.rout_ws_support_norm(v_name)) then\n        return 'name_mismatch';\n      end if;\n    end if;\n  end if;\n  insert into public.workspace_tip_settings as s (workspace_id, enabled, iban, account_name, presets_cents, allow_custom,\n      min_cents, message, psp_enabled, updated_by, updated_at)\n  values (p_ws, p_enabled, v_iban, v_name, coalesce(p_presets, '{}'), p_allow_custom, p_min,\n      nullif(pg_catalog.btrim(coalesce(p_message, '')), ''), p_psp_enabled, public.rout_current_user_id(), pg_catalog.now())\n  on conflict (workspace_id) do update set enabled = excluded.enabled, iban = excluded.iban,\n      account_name = excluded.account_name, presets_cents = excluded.presets_cents, allow_custom = excluded.allow_custom,\n      min_cents = excluded.min_cents, message = excluded.message, psp_enabled = excluded.psp_enabled,\n      updated_by = excluded.updated_by, updated_at = pg_catalog.now();\n  return 'ok';\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_anchor_latest",
+      "args": "",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_anchor_latest()\n RETURNS TABLE(day date, last_id bigint, last_hash text, disclosure_root text, entry_hash text, tlog_index bigint, anchored_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_anchor_latest: system or admin only' using errcode = '42501';\n  end if;\n  return query\n    select a.day, a.last_id, a.last_hash, a.disclosure_root,\n           a.entry_hash, a.tlog_index, a.anchored_at\n    from public.zk_audit_anchors a\n    order by a.last_id desc, a.id desc\n    limit 1;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_anchor_record",
+      "args": "p_day date, p_last_id bigint, p_last_hash text, p_disclosure_root text, p_entry_hash text, p_tlog_index bigint",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_anchor_record(p_day date, p_last_id bigint, p_last_hash text, p_disclosure_root text, p_entry_hash text, p_tlog_index bigint)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_id bigint;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_anchor_record: system or admin only' using errcode = '42501';\n  end if;\n  insert into public.zk_audit_anchors\n    (day, last_id, last_hash, disclosure_root, entry_hash, tlog_index)\n  values (p_day, p_last_id, p_last_hash, p_disclosure_root, p_entry_hash, p_tlog_index)\n  on conflict (entry_hash) do nothing\n  returning id into v_id;\n  if v_id is null then\n    select id into v_id from public.zk_audit_anchors where entry_hash = p_entry_hash;\n  end if;\n  return v_id;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_blind_lookup",
+      "args": "p_field text, p_index bytea, p_version integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_blind_lookup(p_field text, p_index bytea, p_version integer)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_user uuid;\nbegin\n  -- Lookup gebeurt vóór authenticatie (bv. e-mail -> account), dus alleen\n  -- in systeemcontext; een ingelogde gebruiker mag niet enumereren.\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_blind_lookup: system or admin only' using errcode = '42501';\n  end if;\n  select user_id into v_user from public.zk_blind_indexes\n  where field = p_field and index_version = p_version and index_value = p_index;\n  return v_user;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_blind_put",
+      "args": "p_user uuid, p_field text, p_index bytea, p_version integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_blind_put(p_user uuid, p_field text, p_index bytea, p_version integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() <> p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_blind_put: self, system or admin only' using errcode = '42501';\n  end if;\n  if not exists (select 1 from public.zk_user_keys\n                 where user_id = p_user and status = 'active') then\n    return false;\n  end if;\n  insert into public.zk_blind_indexes (user_id, field, index_value, index_version)\n  values (p_user, p_field, p_index, p_version)\n  on conflict (user_id, field) do update\n    set index_value = excluded.index_value, index_version = excluded.index_version;\n  return true;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_disclosure_heads",
+      "args": "",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_disclosure_heads()\n RETURNS SETOF text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_disclosure_heads: system or admin only' using errcode = '42501';\n  end if;\n  -- Alleen de hashes (db/0150), gesorteerd op hash: geen user-ids, dus de\n  -- Merkle-root hierover ankert de toestand zonder wie erin zit te lekken.\n  return query\n    select u.latest_audit_hash from public.users u\n    where u.latest_audit_hash is not null\n    order by u.latest_audit_hash;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_key_get",
+      "args": "p_user uuid",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_key_get(p_user uuid)\n RETURNS TABLE(status text, wrapped_dek text, transit_key_name text, transit_key_version integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() <> p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_key_get: self, system or admin only' using errcode = '42501';\n  end if;\n  return query\n    select k.status, k.wrapped_dek, k.transit_key_name, k.transit_key_version\n    from public.zk_user_keys k where k.user_id = p_user;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_key_register",
+      "args": "p_user uuid, p_key_name text, p_wrapped_dek text, p_key_version integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_key_register(p_user uuid, p_key_name text, p_wrapped_dek text, p_key_version integer)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_status text;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() <> p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_key_register: self, system or admin only' using errcode = '42501';\n  end if;\n  if p_user is null or p_key_name is null or p_wrapped_dek is null or p_key_version is null then\n    raise exception 'rout_zk_key_register: missing argument' using errcode = '22023';\n  end if;\n  -- De sleutelnaam is deterministisch uit de user-id afgeleid; een andere\n  -- naam zou shredding naar de verkeerde Transit-key sturen.\n  if p_key_name <> 'rout-user-' || p_user::text then\n    raise exception 'rout_zk_key_register: key name must derive from user id' using errcode = '22023';\n  end if;\n  insert into public.zk_user_keys (user_id, transit_key_name, wrapped_dek, transit_key_version)\n  values (p_user, p_key_name, p_wrapped_dek, p_key_version)\n  on conflict (user_id) do nothing\n  returning zk_user_keys.status into v_status;\n  if v_status is not null then\n    return 'registered';\n  end if;\n  select k.status into v_status from public.zk_user_keys k where k.user_id = p_user;\n  -- Anti-resurrectie: eenmaal shredding/shredded, nooit opnieuw registreren,\n  -- ook niet na een backup-restore die een oude actieve rij terugzet naast\n  -- een tombstone (de tombstone wint omdat deze check op status kijkt).\n  if v_status <> 'active' then\n    raise exception 'rout_zk_key_register: key is % and cannot be re-registered', v_status\n      using errcode = '42501';\n  end if;\n  return 'exists';\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_sealed_get",
+      "args": "p_user uuid, p_field text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_sealed_get(p_user uuid, p_field text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_ct text;\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() <> p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_sealed_get: self, system or admin only' using errcode = '42501';\n  end if;\n  select ciphertext into v_ct from public.zk_sealed_fields\n  where user_id = p_user and field = p_field;\n  return v_ct;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_sealed_put",
+      "args": "p_user uuid, p_field text, p_ciphertext text",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_sealed_put(p_user uuid, p_field text, p_ciphertext text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null\n     and public.rout_current_user_id() <> p_user\n     and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_sealed_put: self, system or admin only' using errcode = '42501';\n  end if;\n  -- Alleen schrijven zolang de sleutel actief is: tijdens/na shredding mag\n  -- er geen nieuwe ciphertext onder een stervende DEK ontstaan.\n  if not exists (select 1 from public.zk_user_keys\n                 where user_id = p_user and status = 'active') then\n    return false;\n  end if;\n  insert into public.zk_sealed_fields (user_id, field, ciphertext)\n  values (p_user, p_field, p_ciphertext)\n  on conflict (user_id, field) do update\n    set ciphertext = excluded.ciphertext, updated_at = now();\n  return true;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_shred_begin",
+      "args": "p_user uuid",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_shred_begin(p_user uuid)\n RETURNS TABLE(status text, transit_key_name text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_shred_begin: system or admin only' using errcode = '42501';\n  end if;\n  -- Idempotent: active -> shredding blokkeert nieuwe seals; een retry na\n  -- een crash tussen begin en complete ziet dezelfde shredding-rij.\n  update public.zk_user_keys k\n  set status = 'shredding', shredding_at = coalesce(k.shredding_at, now())\n  where k.user_id = p_user and k.status = 'active';\n  return query\n    select k.status, k.transit_key_name\n    from public.zk_user_keys k where k.user_id = p_user;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_zk_shred_complete",
+      "args": "p_user uuid",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_zk_shred_complete(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_rows integer;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_zk_shred_complete: system or admin only' using errcode = '42501';\n  end if;\n  -- Alleen vanuit shredding: complete zonder begin zou de volgorde\n  -- (eerst Transit-key destroyen, dan rijen wissen) kunnen omzeilen.\n  update public.zk_user_keys k\n  set status = 'shredded', wrapped_dek = null, shredded_at = now()\n  where k.user_id = p_user and k.status = 'shredding';\n  get diagnostics v_rows = row_count;\n  if v_rows = 0 then\n    return false;\n  end if;\n  delete from public.zk_sealed_fields where user_id = p_user;\n  delete from public.zk_blind_indexes where user_id = p_user;\n  return true;\nend $function$"
     },
     {
       "schema": "public",

@@ -4,8 +4,9 @@
  * the committed schema snapshot, exactly. A PR that adds, removes, renames
  * or re-signatures a SECURITY DEFINER function without updating
  * docs/security/definer-inventory.md fails here, so no unclassified definer
- * can merge. The 26 definers added after the original 560 (classes L/M/N,
- * migrations 0314/0319/0320/0322/0327/0331) additionally prove their guard shape:
+ * can merge. The 40 definers added after the original 560 (classes L/M/N,
+ * migrations 0314/0319/0320/0322/0327/0331/0332/0333) additionally prove
+ * their guard shape:
  * pinned search_path, a caller guard (L/M) or a token/hash argument the
  * body verifies (N), and an explicit PUBLIC revoke + rout_app grant in the
  * migration that created them. Live PUBLIC-execute state on a full replay
@@ -66,13 +67,13 @@ describe("SECURITY DEFINER inventory is complete and exact", () => {
   });
 });
 
-describe("the 29 post-inventory definers (classes L/M/N) are guarded", () => {
+describe("the 40 post-inventory definers (classes L/M/N) are guarded", () => {
   const L = classEntries("L");
   const M = classEntries("M");
   const N = classEntries("N");
 
-  it("counts 9 system/admin-guarded, 9 caller-bound and 11 token/hash-bound", () => {
-    expect([L.length, M.length, N.length]).toEqual([9, 9, 11]);
+  it("counts 15 system/admin-guarded, 14 caller-bound and 11 token/hash-bound", () => {
+    expect([L.length, M.length, N.length]).toEqual([15, 14, 11]);
   });
 
   it("L/M bodies guard on rout_current_user_id with errcode 42501", () => {
@@ -108,7 +109,7 @@ describe("the 29 post-inventory definers (classes L/M/N) are guarded", () => {
       expect(revoke.test(migrations), `${key} PUBLIC revoke in its migration`).toBe(true);
     }
     // The creating migrations state the grant pattern explicitly.
-    for (const file of ["0314", "0319", "0320", "0322", "0327"]) {
+    for (const file of ["0314", "0319", "0320", "0322", "0327", "0331", "0332", "0333"]) {
       const sql = readdirSync(join(ROOT, "db"))
         .filter((f) => f.startsWith(file))
         .map((f) => readFileSync(join(ROOT, "db", f), "utf8"))

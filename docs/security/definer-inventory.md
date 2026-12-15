@@ -1,6 +1,6 @@
 # SECURITY DEFINER-inventaris (S1, 2026-12-12; geregenereerd 2026-12-13)
 
-Basis: main `894e52ba`, `db/schema.snapshot.json` (587 definers: 504 public, 83 vault_enclave; +1 in 0327, JAR jti-claim; +2 in 0331, sessie-binding read/write in klasse M; +3 in 0332, FAPI code-binding/refresh-grace in M/N; -2 in 0334, rate-limit-definers verwijderd in G/K).
+Basis: main `894e52ba`, `db/schema.snapshot.json` (598 definers: 515 public, 83 vault_enclave; +1 in 0327, JAR jti-claim; +2 in 0331, sessie-binding read/write in klasse M; +3 in 0332, FAPI code-binding/refresh-grace in M/N; +11 in 0333, ZK-database in L/M; -2 in 0334, rate-limit-definers verwijderd in G/K).
 De oorspronkelijke inventaris op main `44c2a906` telde 560 definers (477 public, 83 vault_enclave);
 app-verwijzingen gezocht in `src/` en `worker/` (tests uitgezonderd), interne aanroepers uit andere
 functiebodies, policy/trigger/constraint-verwijzingen uit de snapshot. Vervolg op 0309 (PR #29).
@@ -20,11 +20,11 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | I schrijvend, auth/sessie, zonder caller-check | 36 | caller-check of token-binding per functie, kleine PR |
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
 | K schrijvend, overig, zonder caller-check | 44 | caller-check per functie; cron/systeem-deel in 0313 |
-| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327) | 9 | klaar; guard + PUBLIC-revoke bij aanmaak |
-| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331/0332) | 9 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
+| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327/0333) | 15 | klaar; guard + PUBLIC-revoke bij aanmaak |
+| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331/0332/0333) | 14 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
 | N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0332) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
-Totaal: 587 (560 oorspronkelijk + 29 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M en 0332 FAPI in M/N; -2 rate-limit-definers verwijderd in 0334 zero-IP, klasse G/K). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
+Totaal: 598 (560 oorspronkelijk + 40 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M, 0332 FAPI in M/N en 0333 ZK-database in L/M; -2 rate-limit-definers verwijderd in 0334 zero-IP, klasse G/K). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
 
 Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314: 5, 0319/0320: 14, 0322: 4) staan nu in klasse L/M/N hieronder, en de in 0321 gewijzigde signatuur van `rout_contact_submission_finish` (extra eenmalig finish-token) is bijgewerkt. Alle 23 zijn bij aanmaak gebouwd met `SET search_path TO 'pg_catalog', 'pg_temp'`, `revoke ... from public` en `grant execute ... to rout_app` (0322 ook `rout_system` indien aanwezig) in hun eigen migratie; L/M dragen een guard op `rout_current_user_id` met errcode 42501, N verifieert een token/hash-argument in de body (refresh-token-hash + client, idempotency scope/key/request-hash, sandbox key/PoW-hash, code-hash + PKCE-verifier, PAT key-id + secret-hash met expiry/revoke/kill-switch). `src/test/definer-inventory.test.ts` faalt zodra snapshot en deze inventaris uiteenlopen: een nieuwe, verwijderde of hernoemde SECURITY DEFINER zonder classificatie hier kan niet meer ongemerkt mergen.
 
@@ -629,7 +629,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `vault_enclave.register_server_key(p_kid bytea, p_public_key bytea, p_wrapped_seed bytea, p_kek_id bytea)`
 
 
-### L nieuw, systeem/admin-guard in de body (9)
+### L nieuw, systeem/admin-guard in de body (15)
 
 - `public.rout_agent_budget_consume(p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer)`
 - `public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)`
@@ -641,7 +641,14 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_device_poll(p_device_hash text, p_client text)`
 - `public.rout_oauth_jar_jti_claim(p_client text, p_jti_hash text, p_expires_at timestamp with time zone)`
 
-### M nieuw, caller-gebonden aan de sessie (9)
+- `public.rout_zk_anchor_latest()`
+- `public.rout_zk_anchor_record(p_day date, p_last_id bigint, p_last_hash text, p_disclosure_root text, p_entry_hash text, p_tlog_index bigint)`
+- `public.rout_zk_blind_lookup(p_field text, p_index bytea, p_version integer)`
+- `public.rout_zk_disclosure_heads()`
+- `public.rout_zk_shred_begin(p_user uuid)`
+- `public.rout_zk_shred_complete(p_user uuid)`
+
+### M nieuw, caller-gebonden aan de sessie (14)
 
 - `public.rout_agent_access_disabled(p_user uuid)`
 - `public.rout_agent_kill_switch_get()`
@@ -652,6 +659,12 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_device_lookup(p_user_hash text)`
 - `public.rout_session_binding_read(p_session_id uuid)`
 - `public.rout_session_binding_write(p_session_id uuid, p_anchor_ip_hash text, p_anchor_ua_family text, p_drift_state text, p_reanchor boolean, p_mark_notified boolean)`
+
+- `public.rout_zk_blind_put(p_user uuid, p_field text, p_index bytea, p_version integer)`
+- `public.rout_zk_key_get(p_user uuid)`
+- `public.rout_zk_key_register(p_user uuid, p_key_name text, p_wrapped_dek text, p_key_version integer)`
+- `public.rout_zk_sealed_get(p_user uuid, p_field text)`
+- `public.rout_zk_sealed_put(p_user uuid, p_field text, p_ciphertext text)`
 
 ### N nieuw, token/hash-gebonden (11)
 

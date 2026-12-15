@@ -1,0 +1,34 @@
+{
+  "actions": "Every GitHub Action is pinned to a full commit SHA with a version comment; enforced by scripts/check-action-pins.ts in CI.",
+  "bun": {
+    "image": "oven/bun:1.3.3@sha256:b8b7c63f5236c6aae5c28687b902c3dbb7dd8396f29af1aac93aad0e29faefa9",
+    "slimImage": "oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb",
+    "version": "1.3.3"
+  },
+  "comment": "Single source of hash pins for the hermetic build. Every external input to a ROUT release build is pinned here by digest or sha256; scripts/hermetic-vendor.sh refuses anything that does not match, scripts/hermetic-build.sh then builds with --network=none from the vendored inputs only.",
+  "cosign": {
+    "linuxAmd64Sha256": "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6",
+    "linuxArm64Sha256": "bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334",
+    "version": "3.1.6"
+  },
+  "opentofu": {
+    "linuxAmd64ZipSha256": "15b7bed76420b50da3e121769c43341df8cd57d751ca14e6dbe9c850124c6dac",
+    "providers": "Pinned by infra/opentofu/environments/staging/.terraform.lock.hcl (h1/zh hashes); vendored with `tofu providers mirror`, consumed offline via filesystem_mirror.",
+    "version": "1.10.6"
+  },
+  "targetPlatform": {
+    "os": "linux",
+    "architecture": "amd64",
+    "platform": "linux/amd64",
+    "note": "Exact target architecture of the Swiss nodes (Infomaniak Geneva x86_64 flavors). Base-image digests, vendored binaries and the built image config must all match this platform; any other architecture refuses."
+  },
+  "tflint": {
+    "version": "0.59.1",
+    "linuxAmd64ZipSha256": "6108d84282292f11d793dc8038ce08fbc629dcd25324d6f13c63d8100b52e01f"
+  },
+  "sbom": {
+    "tool": "anchore/sbom-action (Syft) CycloneDX JSON",
+    "actionPin": "anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0",
+    "note": "Hard CI gate on the hermetic image digest; SBOM sha256 is bound into the Cosign-signed result manifest."
+  }
+}

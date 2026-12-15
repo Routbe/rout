@@ -568,7 +568,15 @@ export type AnchorEntry =
   | { type: "jwks-key-rotation"; kid: string; alg: (typeof JWKS_ALGORITHMS)[number]; thumbprint: string }
   | { type: "dane-key-rotation"; name: string; digest: string }
   | { type: "ech-key-rotation"; name: string; configDigest: string }
-  | { type: "schema-chain-hash"; schemaVersion: number; chainHash: string; previousChainHash: string };
+  | { type: "schema-chain-hash"; schemaVersion: number; chainHash: string; previousChainHash: string }
+  | {
+      type: "audit-chain-head";
+      day: string;
+      lastId: number;
+      lastHash: string;
+      rowCount: number;
+      disclosureRoot: string;
+    };
 
 const ANCHOR_FIELDS: Record<AnchorEntry["type"], readonly string[]> = {
   "release-digest": ["type", "version", "digest", "commit"],
@@ -576,6 +584,7 @@ const ANCHOR_FIELDS: Record<AnchorEntry["type"], readonly string[]> = {
   "dane-key-rotation": ["type", "name", "digest"],
   "ech-key-rotation": ["type", "name", "configDigest"],
   "schema-chain-hash": ["type", "schemaVersion", "chainHash", "previousChainHash"],
+  "audit-chain-head": ["type", "day", "lastId", "lastHash", "rowCount", "disclosureRoot"],
 };
 
 function requireField(value: unknown, pattern: RegExp, what: string): string {
@@ -651,6 +660,27 @@ export function validateAnchorEntry(entry: unknown): AnchorEntry {
         ),
       };
     }
+    case "audit-chain-head": {
+      // Postgres audit chain head + disclosure-heads Merkle root
+      // (CEILING-4, src/lib/zkdb/anchor.ts). Hashes and counts only:
+      // no user id or per-user value can be encoded in this type.
+      const lastId = record["lastId"];
+      const rowCount = record["rowCount"];
+      if (!Number.isSafeInteger(lastId) || (lastId as number) < 0) {
+        fail("bad-entry", "audit last id must be a non-negative integer");
+      }
+      if (!Number.isSafeInteger(rowCount) || (rowCount as number) < 0) {
+        fail("bad-entry", "audit row count must be a non-negative integer");
+      }
+      return {
+        type,
+        day: requireField(record["day"], /^\d{4}-\d{2}-\d{2}$/, "audit day"),
+        lastId: lastId as number,
+        lastHash: requireField(record["lastHash"], DIGEST_PATTERN, "audit head hash"),
+        rowCount: rowCount as number,
+        disclosureRoot: requireField(record["disclosureRoot"], DIGEST_PATTERN, "disclosure root"),
+      };
+    }
     default:
       return fail("bad-entry", "unreachable entry type");
   }
@@ -698,10 +728,10 @@ export function decodeAnchorEntry(bytes: Uint8Array): AnchorEntry {
     if (!line.startsWith(prefix)) fail("bad-entry", `entry field order mismatch at ${field}`);
     const value = line.slice(prefix.length);
     record[field] =
-      field === "schemaVersion"
+      field === "schemaVersion" || field === "lastId" || field === "rowCount"
         ? /^[0-9]+$/.test(value)
           ? Number(value)
-          : fail("bad-entry", "schema version is malformed")
+          : fail("bad-entry", `${field} is malformed`)
         : value;
   });
   const entry = validateAnchorEntry(record);

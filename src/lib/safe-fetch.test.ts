@@ -20,6 +20,11 @@ describe("SSRF guard", () => {
     "::ffff:127.0.0.1",
     "::ffff:0:7f00:1",
     "::ffff:0:169.254.169.254",
+    "::127.0.0.1",
+    "::10.0.0.1",
+    "::169.254.169.254",
+    "4000::1",
+    "3fff::1",
   ])("blocks internal address %s", (ip) => expect(ipBlocked(ip)).toBe(true));
   it("allows a public address", () => expect(ipBlocked("93.184.216.34")).toBe(false));
   it.each([
