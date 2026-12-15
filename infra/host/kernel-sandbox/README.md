@@ -76,7 +76,11 @@ the secrets tmpfs.
 - Load the eBPF LSM on a node with the production kernel command
   line and prove each deny fires (connect from the parser cgroup,
   mount from the app cgroup, ptrace across services). CI compiles
-  the object and verifies its sections; it cannot load an LSM.
+  the object, verifies its sections, and loads/attaches every
+  hook in a QEMU microVM booted with `lsm=...,bpf`
+  (`ebpf/verify-bpf-qemu.sh`), including the root-ptrace/proc
+  denial for protected targets; loading on a production node
+  with the production kernel command line stays the staging gate.
 - Run each service under its Landlock + seccomp profile and record
   every syscall/path addition with a reason.
 - Wire the app at cutover so attestation, SVG upload and PAdES

@@ -46,19 +46,6 @@ proxy technology would be operational surface without a security gain.
 6. Gate-off (including debugging) needs explicit operator akkoord
    with an expiry; there is no fallback login path.
 
-## Activation gates (staging proof, not assumed)
-
-- CA-staging issuance for the public profile (P-384/6-day/ARI) and
-  shared certificate storage across both edge nodes before the
-  short-lived profile is enabled; customer on-demand issuance stays a
-  separate path/account.
-- Negative tests: no cert, service-CA cert, expired cert,
-  non-allowlisted admin cert, valid gate + wrong passkey, valid
-  passkey without gate; admin routes 404 on public hostnames, public
-  routes absent on the admin hostname, admin port unreachable from
-  the public container and from the internet.
-- A+AAAA parity per family (same SANs/HSTS/health) via
-  `infra/scripts/verify-dns-cutover.py` before any AAAA is published.
 
 ## Active-active, ticket keys, DANE (Exit F)
 
@@ -87,3 +74,17 @@ remove; never empty), gated on DNSSEC. QUIC/HTTP3 stays off until
 UDP 443 is proven on both families (`ipv6_mode =
 dual-stack-udp443` plus the XDP loader flag); the XDP filter drops
 UDP/443 until then.
+
+## Activation gates (staging proof, not assumed)
+
+- CA-staging issuance for the public profile (P-384/6-day/ARI) and
+  shared certificate storage across both edge nodes before the
+  short-lived profile is enabled; customer on-demand issuance stays a
+  separate path/account.
+- Negative tests: no cert, service-CA cert, expired cert,
+  non-allowlisted admin cert, valid gate + wrong passkey, valid
+  passkey without gate; admin routes 404 on public hostnames, public
+  routes absent on the admin hostname, admin port unreachable from
+  the public container and from the internet.
+- A+AAAA parity per family (same SANs/HSTS/health) via
+  `infra/scripts/verify-dns-cutover.py` before any AAAA is published.

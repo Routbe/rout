@@ -119,6 +119,22 @@ variable "tags" {
   default     = { project = "rout", phase = "exit-f", managed-by = "opentofu", ha = "3-node" }
 }
 
+# Sizing is an explicit decision too, required with no default:
+# lean_ha keeps every HA invariant (same 11 nodes, same quorums,
+# same strict sync) on smaller flavors/volumes; full_ha is the
+# original Exit F sizing. Exact per-role breakdown and costs:
+# infra/exit-f/README.md and the sizing_breakdown output. Neither
+# profile weakens topology to save money: no 1-node, 2-vault or
+# witness shortcuts exist in either.
+variable "sizing_profile" {
+  type        = string
+  description = "lean_ha or full_ha. Same 11-node HA topology in both; only flavor and volume sizes differ."
+  validation {
+    condition     = contains(["lean_ha", "full_ha"], var.sizing_profile)
+    error_message = "sizing_profile must be lean_ha or full_ha; there is no default sizing and no non-HA profile."
+  }
+}
+
 # --- The seven Exit F parameters, all required, no defaults. ---
 variable "edge_failover_mode" {
   type        = string

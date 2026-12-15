@@ -182,3 +182,35 @@ class AttestationGateTest(unittest.TestCase):
         with self.assertRaises(attestation.AttestationRefused):
             attestation.check({"HW_ATTESTATION_MODE": "trust-me"},
                               "staging", Path("/nonexistent"), "")
+
+
+class SizingAndCoordinationTest(unittest.TestCase):
+    def test_sizing_profiles_exact_and_documented(self):
+        variables = (ROOT / "opentofu/environments/exit-f/variables.tf").read_text()
+        self.assertIn('variable "sizing_profile"', variables)
+        self.assertIn('"lean_ha"', variables)
+        self.assertIn('"full_ha"', variables)
+        readme = (ROOT / "exit-f/README.md").read_text()
+        for needle in ("€107,56/maand", "€181,57/maand", "16 vCPU",
+                       "28 vCPU", "290 GiB", "610 GiB"):
+            self.assertIn(needle, readme)
+        tests = (ROOT / "opentofu/environments/exit-f/tests/exit_f.tftest.hcl").read_text()
+        self.assertIn("lean_ha_same_topology_smaller_sizing", tests)
+        self.assertIn("unknown_sizing_profile_rejected", tests)
+
+    def test_bpf_verifier_gate_wired(self):
+        workflow = (ROOT.parent / ".github/workflows/kernel-sandbox.yml").read_text()
+        self.assertIn("verify-bpf-qemu.sh", workflow)
+        script = (ROOT / "host/kernel-sandbox/ebpf/verify-bpf-qemu.sh").read_text()
+        self.assertIn("lsm=landlock,lockdown,yama,apparmor,bpf", script)
+        self.assertIn("ROUT_BPF_VERIFY_PASS", script)
+        loader = (ROOT / "host/kernel-sandbox/ebpf/verify_bpf.c").read_text()
+        self.assertIn("root cannot ptrace-attach protected target", loader)
+        self.assertIn("bpf_prog_test_run_opts", loader)
+
+    def test_merge_order_covers_all_exit_prs(self):
+        doc = (ROOT / "exit-f/MERGE-ORDER.md").read_text()
+        for pr in ("#121", "#122", "#123", "#124", "#125", "#126"):
+            self.assertIn(pr, doc)
+        self.assertIn("11", doc)
+        self.assertIn("policy.json", doc)

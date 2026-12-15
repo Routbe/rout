@@ -22,17 +22,6 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
   alias-engine state machine and acks with the alias; the app fails
   closed on any mismatch. ImprovMX stays the default until cutover.
 
-## Files
-
-- `stalwart.toml.example` — annotated configuration template. Every
-  secret is a placeholder; real values come from SOPS/age into tmpfs at
-  deploy time, never from this repo. The exact Stalwart version and
-  image digest are pinned at deploy time (digest-pinned, Cosign-verified
-  per the Phase 5 image policy); config keys must be re-validated
-  against that pinned version on staging before any MX change, because
-  Stalwart's config schema evolves between releases. This template is
-  the reviewed intent (ports, TLS, DKIM, limits), not a claim that it
-  was booted.
 
 ## Backup diode (Exit F)
 
@@ -47,3 +36,15 @@ mailbox counts and DKIM selector continuity) before any MX change.
 Port 25 in/out stays closed until Infomaniak proves outbound
 TCP/25 and custom PTR in dc4-a (`mail_port25_enabled`); submission
 and IMAPS do not depend on that proof.
+
+## Files
+
+- `stalwart.toml.example` — annotated configuration template. Every
+  secret is a placeholder; real values come from SOPS/age into tmpfs at
+  deploy time, never from this repo. The exact Stalwart version and
+  image digest are pinned at deploy time (digest-pinned, Cosign-verified
+  per the Phase 5 image policy); config keys must be re-validated
+  against that pinned version on staging before any MX change, because
+  Stalwart's config schema evolves between releases. This template is
+  the reviewed intent (ports, TLS, DKIM, limits), not a claim that it
+  was booted.

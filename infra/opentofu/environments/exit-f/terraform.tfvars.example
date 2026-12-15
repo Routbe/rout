@@ -7,6 +7,7 @@
 environment = "production"
 # project_name               = "" # Exit F OpenStack project
 # application_credential_id  = "" # id only; secret via environment
+# sizing_profile             = ""    # lean_ha | full_ha (same 11-node HA, exact costs in infra/exit-f/README.md)
 # dual_stack_mode            = "own-edge"
 # q7_evidence_ref            = "" # ticket answer reference
 # edge_ipv6_cidr             = "" # tenant prefix from ticket

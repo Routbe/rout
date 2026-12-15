@@ -133,7 +133,12 @@ class LandlockExecTest(unittest.TestCase):
 class SystemdDropInTest(unittest.TestCase):
     def test_policy_services_all_have_drop_ins(self):
         policy = json.loads((KS / "policy.json").read_text())["services"]
-        self.assertEqual(len(policy), 10)
+        # Subset, not an exact count: PR #124 adds envoy and this
+        # PR adds openbao/stalwart to the same policy.json; the
+        # merged tree must have all three (11 services) without
+        # either PR's count assertion breaking the other.
+        self.assertTrue({"openbao", "stalwart"} <= set(policy))
+        self.assertGreaterEqual(len(policy), 10)
         for service in policy:
             self.assertTrue(
                 (KS / "systemd" / f"{service}.50-kernel-sandbox.conf").exists(),

@@ -172,8 +172,15 @@ def check(root: Path = ROOT) -> list[str]:
          "plain-HTTP internal upstream found")
     need("no Octavia amphorae" in caddy, "own-edge decision must stay explicit")
     envoy = text("edge/envoy.yaml")
-    need(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]") == 4,
-         "Envoy variant must pin X25519MLKEM768 on all four TLS contexts")
+    # At least the four base contexts: PR #124's blue/green
+    # clusters add two more (six total). An exact count here
+    # would break whichever of #124/#125 merges second; the
+    # invariant is that every TLS context pins the hybrid group,
+    # so contexts and pins must be equal in number.
+    need(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]")
+         == envoy.count("tls_minimum_protocol_version: TLSv1_3")
+         and envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]") >= 4,
+         "every Envoy TLS context must pin X25519MLKEM768")
     need("require_client_certificate: true" in envoy,
          "Envoy admin listener must require client certificates")
     root_caddy = text("../Caddyfile")

@@ -74,6 +74,15 @@ locals {
         edge_failover_mode      = var.edge_failover_mode
         private_mtu             = tostring(var.private_mtu)
         hw_attestation_mode     = var.hw_attestation_mode
+        edge_flavor_name        = local.sizing.edge_flavor_name
+        data_flavor_name        = local.sizing.data_flavor_name
+        admin_flavor_name       = local.sizing.admin_flavor_name
+        vault_flavor_name       = local.sizing.vault_flavor_name
+        mail_flavor_name        = local.sizing.mail_flavor_name
+        db_volume_size_gb       = local.sizing.db_volume_size_gb
+        wal_volume_size_gb      = local.sizing.wal_volume_size_gb
+        vault_volume_size_gb    = local.sizing.vault_volume_size_gb
+        mail_volume_size_gb     = local.sizing.mail_volume_size_gb
         cinder_wal_type         = var.cinder_wal_type
         ipv6_mode               = var.ipv6_mode
         mail_port25_enabled     = tostring(var.mail_port25_enabled)
@@ -85,6 +94,112 @@ locals {
   # 20 ports, 2026-12-12) and the requested Level 2 (100 ports, 50
   # subnets, broader compute). The budget is output so a plan
   # reviewer sees the shortfall instead of discovering it mid-apply.
+
+  # --- Sizing profiles: exact node breakdown and fixed costs. ---
+  # Both profiles are the same 11-node HA topology (edge pair, 3
+  # data, admin pair, 3 vault, 1 mail); lean_ha only shrinks
+  # flavors and volumes. Unit prices (EUR/hour, excl. VAT):
+  # compute from Infomaniak FAQ 2944 (official before/after table,
+  # checked 2026-12-15): a1_ram2_disk20_perf1 0.00577 -> 0.00686,
+  # a2_ram4_disk20_perf1 0.00939 -> 0.01157,
+  # a4_ram8_disk50_perf1 0.01986 -> 0.02421, the higher rate from
+  # 2027-01-01. CEPH_1_perf1 volumes 0.00011/GiB/h and public
+  # IPv4 ports 0.00411/h (EUR 3.00 per 730h) from the Public Cloud
+  # price catalogue snapshot of 2026-12-03; no 2027 change is
+  # published for those two, so they are carried unchanged and
+  # labelled as such in the output. Monthly = 730 hours.
+  # Excluded, usage-dependent or unpriced: object-storage GiB and
+  # egress, IPv6 floating IPs, snapshots. Live spend stays EUR 0
+  # until the credit confirmation; these numbers are the decision
+  # input, not a purchase.
+  price_eur_per_hour = {
+    compute_2026 = {
+      "a1-ram2-disk20-perf1" = 0.00577
+      "a2-ram4-disk20-perf1" = 0.00939
+      "a4-ram8-disk50-perf1" = 0.01986
+    }
+    compute_2027 = {
+      "a1-ram2-disk20-perf1" = 0.00686
+      "a2-ram4-disk20-perf1" = 0.01157
+      "a4-ram8-disk50-perf1" = 0.02421
+    }
+    volume_gib  = 0.00011
+    public_ipv4 = 0.00411
+  }
+  sizing_profiles = {
+    lean_ha = {
+      edge_flavor_name     = "a2-ram4-disk20-perf1"
+      data_flavor_name     = "a2-ram4-disk20-perf1"
+      admin_flavor_name    = "a1-ram2-disk20-perf1"
+      vault_flavor_name    = "a1-ram2-disk20-perf1"
+      mail_flavor_name     = "a1-ram2-disk20-perf1"
+      db_volume_size_gb    = 50
+      wal_volume_size_gb   = 20
+      vault_volume_size_gb = 10
+      mail_volume_size_gb  = 50
+    }
+    full_ha = {
+      edge_flavor_name     = "a2-ram4-disk20-perf1"
+      data_flavor_name     = "a4-ram8-disk50-perf1"
+      admin_flavor_name    = "a2-ram4-disk20-perf1"
+      vault_flavor_name    = "a2-ram4-disk20-perf1"
+      mail_flavor_name     = "a2-ram4-disk20-perf1"
+      db_volume_size_gb    = 100
+      wal_volume_size_gb   = 50
+      vault_volume_size_gb = 20
+      mail_volume_size_gb  = 100
+    }
+  }
+  sizing = local.sizing_profiles[var.sizing_profile]
+  # Per-role breakdown of the selected profile. vcpu/ram/root disk
+  # are decoded from the flavor names above (a<N>-ram<GB>-disk<GB>);
+  # volumes are the dedicated Cinder volumes per node.
+  sizing_roles = [
+    { role = "edge", count = 2, flavor = local.sizing.edge_flavor_name, volumes_gib_per_node = 0 },
+    { role = "data", count = 3, flavor = local.sizing.data_flavor_name, volumes_gib_per_node = local.sizing.db_volume_size_gb + local.sizing.wal_volume_size_gb },
+    { role = "admin", count = 2, flavor = local.sizing.admin_flavor_name, volumes_gib_per_node = 0 },
+    { role = "vault", count = 3, flavor = local.sizing.vault_flavor_name, volumes_gib_per_node = local.sizing.vault_volume_size_gb },
+    { role = "mail", count = 1, flavor = local.sizing.mail_flavor_name, volumes_gib_per_node = local.sizing.mail_volume_size_gb },
+  ]
+  flavor_specs = {
+    "a1-ram2-disk20-perf1" = { vcpu = 1, ram_gb = 2, root_disk_gb = 20 }
+    "a2-ram4-disk20-perf1" = { vcpu = 2, ram_gb = 4, root_disk_gb = 20 }
+    "a4-ram8-disk50-perf1" = { vcpu = 4, ram_gb = 8, root_disk_gb = 50 }
+  }
+  # Public IPv4 lines: edge floating pair(s) + mail MX + router
+  # gateway. dns-active-active publishes both edge nodes (2), the
+  # single-pair failover modes publish one.
+  public_ipv4_count = (var.edge_failover_mode == "dns-active-active" ? 2 : 1) + 2
+  sizing_breakdown = {
+    profile           = var.sizing_profile
+    nodes             = sum([for r in local.sizing_roles : r.count])
+    vcpu              = sum([for r in local.sizing_roles : r.count * local.flavor_specs[r.flavor].vcpu])
+    ram_gb            = sum([for r in local.sizing_roles : r.count * local.flavor_specs[r.flavor].ram_gb])
+    root_disk_gb      = sum([for r in local.sizing_roles : r.count * local.flavor_specs[r.flavor].root_disk_gb])
+    volumes_gib       = sum([for r in local.sizing_roles : r.count * r.volumes_gib_per_node])
+    public_ipv4_count = local.public_ipv4_count
+    roles = [for r in local.sizing_roles : {
+      role                      = r.role
+      count                     = r.count
+      flavor                    = r.flavor
+      vcpu_per_node             = local.flavor_specs[r.flavor].vcpu
+      ram_gb_per_node           = local.flavor_specs[r.flavor].ram_gb
+      root_disk_gb_per_node     = local.flavor_specs[r.flavor].root_disk_gb
+      volumes_gib_per_node      = r.volumes_gib_per_node
+      compute_eur_per_hour_2027 = r.count * local.price_eur_per_hour.compute_2027[r.flavor]
+    }]
+    fixed_eur_per_month_730h = {
+      compute_2026 = 730 * sum([for r in local.sizing_roles : r.count * local.price_eur_per_hour.compute_2026[r.flavor]])
+      compute_2027 = 730 * sum([for r in local.sizing_roles : r.count * local.price_eur_per_hour.compute_2027[r.flavor]])
+      volumes      = 730 * sum([for r in local.sizing_roles : r.count * r.volumes_gib_per_node]) * local.price_eur_per_hour.volume_gib
+      public_ipv4  = 730 * local.public_ipv4_count * local.price_eur_per_hour.public_ipv4
+    }
+    price_basis = "compute: Infomaniak FAQ 2944 checked 2026-12-15 (2027 rate from 2027-01-01); volumes/public IPv4: price catalogue snapshot 2026-12-03, no 2027 change published; excl. VAT, 730h/month; object storage, egress and IPv6 floating IPs excluded (usage-dependent/unpriced)"
+  }
+  sizing_totals = {
+    total_2026 = local.sizing_breakdown.fixed_eur_per_month_730h.compute_2026 + local.sizing_breakdown.fixed_eur_per_month_730h.volumes + local.sizing_breakdown.fixed_eur_per_month_730h.public_ipv4
+    total_2027 = local.sizing_breakdown.fixed_eur_per_month_730h.compute_2027 + local.sizing_breakdown.fixed_eur_per_month_730h.volumes + local.sizing_breakdown.fixed_eur_per_month_730h.public_ipv4
+  }
   quota_budget = {
     instances_required = 11
     ports_required     = 17
@@ -124,6 +239,15 @@ module "compute" {
   vault_node_count        = 3
   mail_node_count         = 1
   witness_enabled         = false
+  edge_flavor_name        = local.sizing.edge_flavor_name
+  data_flavor_name        = local.sizing.data_flavor_name
+  admin_flavor_name       = local.sizing.admin_flavor_name
+  vault_flavor_name       = local.sizing.vault_flavor_name
+  mail_flavor_name        = local.sizing.mail_flavor_name
+  db_volume_size_gb       = local.sizing.db_volume_size_gb
+  wal_volume_size_gb      = local.sizing.wal_volume_size_gb
+  vault_volume_size_gb    = local.sizing.vault_volume_size_gb
+  mail_volume_size_gb     = local.sizing.mail_volume_size_gb
   cinder_wal_type         = var.cinder_wal_type
   mail_floating_ipv4_pool = var.floating_ipv4_pool
   mail_floating_ipv6_pool = var.floating_ipv6_pool
@@ -134,6 +258,7 @@ module "compute" {
     pg_sync       = "strict-remote-apply"
     pg_fencing    = local.pg_ha_policy.fencing_mode
     etcd_voters   = tostring(local.pg_ha_policy.etcd_voter_count)
+    sizing        = var.sizing_profile
     hw_attest     = var.hw_attestation_mode
     ipv6_mode     = var.ipv6_mode
     private_mtu   = tostring(var.private_mtu)

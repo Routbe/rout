@@ -58,3 +58,8 @@ output "mail_public_addresses" {
     ipv6 = module.compute.mail_public_ipv6_addresses
   }
 }
+
+output "sizing_breakdown" {
+  description = "Exact per-role node breakdown and fixed monthly costs (730h, excl. VAT) of the selected sizing_profile; see price_basis for sources and exclusions."
+  value       = merge(local.sizing_breakdown, local.sizing_totals)
+}

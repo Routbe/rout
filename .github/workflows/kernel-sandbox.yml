@@ -102,6 +102,7 @@ jobs:
           python3 -m unittest infra.tests.test_kernel_sandbox infra.tests.test_exit_f -v
           bash -n infra/host/kernel-sandbox/ebpf/load-rout-lsm.sh \
             infra/host/kernel-sandbox/ebpf/load-rout-xdp.sh \
+            infra/host/kernel-sandbox/ebpf/verify-bpf-qemu.sh \
             infra/host/dm-verity/verify-verity.sh \
             infra/host/dm-verity/build-verity-root.sh
           ROUT_XDP_DRY_RUN=1 infra/host/kernel-sandbox/ebpf/load-rout-xdp.sh lo \
@@ -133,3 +134,19 @@ jobs:
           readelf -W -S "$work/rout_xdp.bpf.o" | grep -q " xdp " || {
             echo "missing xdp section" >&2; exit 1; }
           echo "eBPF XDP object compiles; native attach is the staging gate"
+      - name: BPF verifier + LSM/XDP behaviour in QEMU microVM (BTF, lsm=bpf)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libbpf-dev busybox-static qemu-system-x86 cpio
+          kernel="$RUNNER_TEMP/vmlinuz"
+          if ! sudo cp "/boot/vmlinuz-$(uname -r)" "$kernel" 2>/dev/null; then
+            # Runner kernel image not readable: fetch the exact
+            # matching Ubuntu package instead (same version, so the
+            # BTF the objects were compiled against still matches).
+            (cd "$RUNNER_TEMP" && apt-get download "linux-image-$(uname -r)" \
+              && dpkg-deb -x linux-image-*.deb kernel-pkg \
+              && cp kernel-pkg/boot/vmlinuz-* "$kernel")
+          fi
+          sudo chmod 644 "$kernel"
+          KERNEL_IMAGE="$kernel" \
+            infra/host/kernel-sandbox/ebpf/verify-bpf-qemu.sh

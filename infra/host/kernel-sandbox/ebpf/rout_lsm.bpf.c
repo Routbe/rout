@@ -82,6 +82,21 @@ char LICENSE[] SEC("license") = "GPL";
 
 #define PROC_SUPER_MAGIC 0x9fa0
 
+/* LSM verdicts must be provably in [-4095, 0] for the verifier.
+ * A plain `if (cond) return -1; return 0;` is optimised by clang
+ * into arithmetic on the condition (e.g. -(flags & 1)), whose
+ * range the verifier cannot prove, and the program is rejected
+ * at load time (found by the QEMU verifier gate, verify_bpf.c).
+ * The barrier keeps the branch a branch. */
+#define DENY_IF(cond)                                                          \
+  do {                                                                         \
+    if (cond) {                                                                \
+      int __ret = -1; /* -EPERM */                                             \
+      asm volatile("" : "+r"(__ret));                                          \
+      return __ret;                                                            \
+    }                                                                          \
+  } while (0)
+
 struct {
   __uint(type, BPF_MAP_TYPE_HASH);
   __uint(max_entries, 64);
@@ -127,45 +142,39 @@ static __always_inline int task_is_protected(struct task_struct *task) {
 SEC("lsm/socket_connect")
 int BPF_PROG(rout_socket_connect, struct socket *sock,
              struct sockaddr *address, int addrlen) {
-  if (policy_flags() & DENY_CONNECT)
-    return -1; /* -EPERM */
+  DENY_IF(policy_flags() & DENY_CONNECT);
   return 0;
 }
 
 SEC("lsm/socket_bind")
 int BPF_PROG(rout_socket_bind, struct socket *sock,
              struct sockaddr *address, int addrlen) {
-  if (policy_flags() & DENY_BIND)
-    return -1;
+  DENY_IF(policy_flags() & DENY_BIND);
   return 0;
 }
 
 SEC("lsm/sb_mount")
 int BPF_PROG(rout_sb_mount, const char *dev_name, const struct path *path,
              const char *type, unsigned long flags, void *data) {
-  if (policy_flags() & DENY_MOUNT)
-    return -1;
+  DENY_IF(policy_flags() & DENY_MOUNT);
   return 0;
 }
 
 SEC("lsm/kernel_load_data")
 int BPF_PROG(rout_kernel_load_data, enum kernel_load_data_id id, bool contents) {
-  if (policy_flags() & DENY_MODULE)
-    return -1;
+  DENY_IF(policy_flags() & DENY_MODULE);
   return 0;
 }
 
 SEC("lsm/kernel_module_request")
 int BPF_PROG(rout_kernel_module_request, char *kmod_name) {
-  if (policy_flags() & DENY_MODULE)
-    return -1;
+  DENY_IF(policy_flags() & DENY_MODULE);
   return 0;
 }
 
 SEC("lsm/bpf")
 int BPF_PROG(rout_bpf, int cmd, union bpf_attr *attr, unsigned int size) {
-  if (policy_flags() & DENY_BPF)
-    return -1;
+  DENY_IF(policy_flags() & DENY_BPF);
   return 0;
 }
 
@@ -178,11 +187,9 @@ int BPF_PROG(rout_ptrace_access_check, struct task_struct *child,
    * (the service inspecting itself) stays allowed. */
   __u32 self_tgid = (__u32)(bpf_get_current_pid_tgid() >> 32);
   __u32 target_tgid = (__u32)BPF_CORE_READ(child, tgid);
-  if (self_tgid != target_tgid && task_is_protected(child))
-    return -1;
+  DENY_IF(self_tgid != target_tgid && task_is_protected(child));
   /* Tracer-side policy: confined services trace nobody. */
-  if (policy_flags() & DENY_PTRACE)
-    return -1;
+  DENY_IF(policy_flags() & DENY_PTRACE);
   return 0;
 }
 
@@ -256,7 +263,6 @@ int BPF_PROG(rout_file_open, struct file *file) {
   __u32 self_tgid = (__u32)(bpf_get_current_pid_tgid() >> 32);
   if (self_tgid == target_tgid)
     return 0;
-  if (bpf_map_lookup_elem(&protected_tgids, &target_tgid))
-    return -1;
+  DENY_IF(bpf_map_lookup_elem(&protected_tgids, &target_tgid));
   return 0;
 }

@@ -276,14 +276,32 @@ static __always_inline int handle_udp443(void *payload, void *data_end,
       bump(STAT_DROP_QUIC_MALFORMED);
       return XDP_DROP;
     }
-    __u8 dcid_len = p[5];
-    if (dcid_len < 8 || dcid_len > 20 ||
-        (void *)(p + 6 + dcid_len + 1) > data_end) {
+    /* Bound the whole long header up front (1 + 4 version + 1 +
+     * 20 DCID + 1 SCID-length = 27 bytes) and copy it to the
+     * stack with fixed offsets. The verifier cannot prove a
+     * variable-offset packet access like p[6 + dcid_len] (the
+     * payload pointer itself sits at a variable offset behind IP
+     * options / extension headers, and clang folds a switch on
+     * dcid_len back into that same variable add), so the direct
+     * form is rejected at load time; a bounded stack copy is
+     * provable. Found by the QEMU verifier gate (verify_bpf.c).
+     * A long-header packet shorter than its own header is
+     * malformed anyway. */
+    if ((void *)(p + 27) > data_end) {
       bump(STAT_DROP_QUIC_MALFORMED);
       return XDP_DROP;
     }
-    __u8 scid_len = p[6 + dcid_len];
-    if (scid_len > 20 || (void *)(p + 6 + dcid_len + 1 + scid_len) > data_end) {
+    __u8 hdr[27];
+#pragma unroll
+    for (int i = 0; i < 27; i++)
+      hdr[i] = p[i];
+    __u8 dcid_len = hdr[5];
+    if (dcid_len < 8 || dcid_len > 20) {
+      bump(STAT_DROP_QUIC_MALFORMED);
+      return XDP_DROP;
+    }
+    __u8 scid_len = hdr[6 + dcid_len];
+    if (scid_len > 20 || len < 7U + dcid_len + scid_len) {
       bump(STAT_DROP_QUIC_MALFORMED);
       return XDP_DROP;
     }

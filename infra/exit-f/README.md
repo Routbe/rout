@@ -17,6 +17,51 @@ vault-nodes (OpenBao Raft, mlock, alleen app-net), admin-paar,
 dezelfde modules dragen beide vormen, defaults reproduceren staging
 exact.
 
+## Sizing: `lean_ha` vs `full_ha` — exacte breakdown en kosten
+
+`sizing_profile` is verplicht zonder default, net als de zeven
+dc4-a-variabelen. Beide profielen zijn **dezelfde 11-node
+HA-topologie** (edge-paar, 3 data, admin-paar, 3 vault, 1 mail);
+`lean_ha` verkleint alleen flavors en volumes. Er bestaat geen
+profiel dat een quorumlid, de witness-vervanging of strict
+`remote_apply` wegbezuinigt. De `sizing_breakdown` output van de
+exit-f omgeving toont dezelfde cijfers machineleesbaar per plan;
+`tofu test` assert ze exact.
+
+| Rol | Aantal | `lean_ha` flavor | `full_ha` flavor | Volumes/node lean | Volumes/node full |
+|---|---:|---|---|---:|---:|
+| edge | 2 | a2-ram4-disk20-perf1 (2 vCPU/4 GB) | a2-ram4-disk20-perf1 | — | — |
+| data (PG+Patroni+etcd) | 3 | a2-ram4-disk20-perf1 (2/4) | a4-ram8-disk50-perf1 (4/8) | DB 50 + WAL 20 GiB | DB 100 + WAL 50 GiB |
+| admin | 2 | a1-ram2-disk20-perf1 (1/2) | a2-ram4-disk20-perf1 (2/4) | — | — |
+| vault (OpenBao Raft) | 3 | a1-ram2-disk20-perf1 (1/2) | a2-ram4-disk20-perf1 (2/4) | 10 GiB | 20 GiB |
+| mail (Stalwart) | 1 | a1-ram2-disk20-perf1 (1/2) | a2-ram4-disk20-perf1 (2/4) | 50 GiB | 100 GiB |
+| **Totaal** | **11 nodes** | **16 vCPU, 32 GB RAM, 220 GB root** | **28 vCPU, 56 GB RAM, 310 GB root** | **290 GiB** | **610 GiB** |
+
+Vaste kosten per maand (730 uur, excl. btw, `dns-active-active`
+met 4 publieke IPv4-lijnen: 2 edge-FIP + mail-MX + router
+gateway; single-pair failover is één IPv4-lijn minder, −€3,00):
+
+| Post | `lean_ha` | `full_ha` | Bron |
+|---|---:|---:|---|
+| Compute, tarief 2026 | €59,55 | €98,33 | Infomaniak FAQ 2944, gecontroleerd 2026-12-15 |
+| Compute, tarief vanaf 2027-01-01 | €72,28 | €120,59 | idem (a1 €0,00686/u, a2 €0,01157/u, a4-disk50 €0,02421/u) |
+| Volumes CEPH_1_perf1 (€0,00011/GiB/u) | €23,29 | €48,98 | prijscatalogus-snapshot 2026-12-03; geen 2027-wijziging gepubliceerd |
+| Publieke IPv4 (€0,00411/u = €3,00/stuk) | €12,00 | €12,00 | idem |
+| **Totaal vast, 2027-tarieven** | **€107,56/maand** | **€181,57/maand** | |
+| Totaal vast, 2026-tarieven | €94,83/maand | €159,32/maand | |
+
+Niet inbegrepen (gebruik-afhankelijk of ongeprijsd, dus niet
+geraden): object-storage GiB/egress voor de drie backup-buckets,
+IPv6 floating IPs, snapshots. Ter oriëntatie: €300 credits dekt
+alleen de vaste posten van `lean_ha` circa 2,8 maand en van
+`full_ha` circa 1,7 maand; live verbruik blijft €0 tot de
+schriftelijke creditbevestiging er is. `lean_ha` is de
+startvorm zodra quota/credits rond zijn (data op 2 vCPU/4 GB is
+de bewuste beperking; groei is een flavor-wijziging per rol,
+geen topologiewijziging), `full_ha` de doelvorm onder echte
+load. De keuze blijft een expliciete beslissing in tfvars,
+nooit een default.
+
 ## Wat deze PR toevoegt
 
 - **eBPF XDP** (`host/kernel-sandbox/ebpf/rout_xdp.bpf.c` + loader):
@@ -92,7 +137,21 @@ opgeschort zijn).
 
 ## Wat CI bewijst — en wat niet
 
-Bewijst: XDP- en LSM-objecten compileren met alle hooks/sections;
+Bewijst: XDP- en LSM-objecten compileren met alle hooks/sections
+én passeren de kernel-verifier in een QEMU-microVM
+(`host/kernel-sandbox/ebpf/verify-bpf-qemu.sh` +
+`verify_bpf.c`, libbpf-load tegen echte kernel-BTF, geboot met
+`lsm=...,bpf`): alle 8 LSM-hooks laden en attachen, een als
+protected target geregistreerd proces is voor root niet te
+ptracen en `/proc/<pid>/mem|maps|environ` is geweigerd terwijl
+een onbeschermd controleproces wel leesbaar blijft,
+`deny_connect|deny_bind` geeft EPERM, en XDP test-run-verdicts
+(SYN pass, SYN+FIN drop, UDP/443 dicht beide families, geldige
+QUIC-Initial pass zodra aangezet) plus generic attach op
+loopback. Deze gate vond twee echte load-time bugs die
+compile-only CI miste (LSM-verdict-range door clang-optimalisatie
+en een variabele-offset QUIC-headerread); beide zijn gefixt in
+deze PR en de gate blijft als regressiebewijs draaien;
 policy-check invarianten (protected set exact, QUIC default dicht,
 diode-regels aanwezig, mlock aan, 3-node strict-sync, ticket-keys
 op beide Envoy-listeners, beslismatrix dekt alle variabelen);
@@ -103,7 +162,20 @@ weigert verkeerde lengte, stale en rollback; supply-chain static
 gate + mirror-gate weigert ongepinde REQUIRED-images.
 
 Bewijst niet (staging-gates, eerlijk): XDP native attach op
-virtio-net in dc4-a, LSM-load met productie-kernelcmdline en
-root-ptrace-proof, Patroni-failover met watchdog-reset,
+virtio-net in dc4-a (de QEMU-gate bewijst verifier + generic
+loopback-attach, geen driver-pad), LSM-load met de
+productie-kernelcmdline op een echte node (de guest bewijst
+load/attach/gedrag op een Ubuntu-kernel met `lsm=...,bpf`),
+Patroni-failover met watchdog-reset,
 OpenBao-Raft kill/quorum en snapshot-restore, QUIC end-to-end
 beide families, MTU-meting, attestation-quote verificatie.
+
+## Coördinatie met Exit-PRs #121–#124 en #126
+
+Bestandseigendom, de exacte overlapmatrix (121↔125 mail-README,
+124↔125 edge/policy/policy-check, 123↔126 crypto-core) en de
+voorgestelde merge-volgorde (#126 → #123 → #121 → #124 → #122 →
+#125 als laatste, gerebased, met semantische controles zoals
+11 policy-services en ticket-keys op de blue/green listeners)
+staan in `infra/exit-f/MERGE-ORDER.md`. Deze PR wijzigt geen
+branch van een andere PR.
