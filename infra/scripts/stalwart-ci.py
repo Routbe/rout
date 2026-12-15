@@ -469,16 +469,29 @@ def build_plan(reg, domains):
                            "filePath": "/run/secrets/dkim/tls.key"},
         }},
     })
-    # Default install has no 587 listener; submission STARTTLS is
-    # an explicit NetworkListener (useTls, not implicit).
+    # Declare every listener explicitly: default listeners are
+    # seeded only when none exist, so creating just the 587
+    # submission listener (absent by default) suppresses the rest.
+    def listener(name, protocol, port, implicit):
+        return {"name": name, "protocol": protocol,
+                "bind": {f"[::]:{port}": True},
+                "useTls": True, "implicitTls": implicit}
     ops.append({
         "@type": "upsert", "object": "NetworkListener",
         "matchOn": ["name"],
-        "value": {"listener-submission": {
-            "name": "submission", "protocol": "smtp",
-            "bind": {"[::]:587": True},
-            "useTls": True, "implicitTls": False,
-        }},
+        "value": {
+            "listener-smtp": listener("smtp", "smtp", 25, False),
+            "listener-submission": listener(
+                "submission", "smtp", 587, False),
+            "listener-submissions": listener(
+                "submissions", "smtp", 465, True),
+            "listener-imaps": listener("imaps", "imap", 993, True),
+            "listener-pop3s": listener("pop3s", "pop3", 995, True),
+            "listener-sieve": listener(
+                "sieve", "manageSieve", 4190, False),
+            "listener-https": listener("https", "http", 443, True),
+            "listener-http": listener("http", "http", 8080, False),
+        },
     })
     return ops
 
