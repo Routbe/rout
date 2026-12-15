@@ -309,7 +309,8 @@ def main() -> int:
     wait_initial_sync()
     time.sleep(10)  # streaming under load
     check("write load ran without writer errors",
-          not any(k.startswith("error") for k in counters),
+          not any(isinstance(k, str) and k.startswith("error")
+                    for k in counters),
           json.dumps(counters))
     batches = sum(v for k, v in counters.items() if isinstance(v, int))
     check("write load volume", batches >= 40, f"{batches} batches x ~65 ops")
