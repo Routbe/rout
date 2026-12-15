@@ -50,7 +50,12 @@ echo "sha384 $SHA384"
 
 if [[ "${1:-}" == "--check" ]]; then
   PINNED="$(grep -oE '[0-9a-f]{96}' "$PIN_FILE" | head -1)"
-  if [[ "$SHA384" != "$PINNED" ]]; then echo "reproducible build mismatch: pinned $PINNED" >&2; exit 1; fi
+  if [[ "$SHA384" != "$PINNED" ]]; then
+    echo "reproducible build mismatch: pinned $PINNED" >&2
+    # Keep the rebuilt bytes for byte-level diagnosis in CI.
+    if [[ -n "${RUNNER_TEMP:-}" ]]; then cp "$WASM" "$RUNNER_TEMP/rebuilt-rout-crypto.wasm"; fi
+    exit 1
+  fi
   cmp "$WASM" "$OUT_DIR/rout-crypto.wasm"
   echo "reproducible: matches the pin and the committed module"
   exit 0

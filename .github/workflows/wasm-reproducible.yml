@@ -52,6 +52,15 @@ jobs:
       - name: Rebuild a second time in a fresh target dir (determinism)
         run: wasm/rout-opaque/build.sh --check
 
+      - name: Upload rebuilt module on mismatch (byte-level diagnosis)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rebuilt-rout-opaque-wasm
+          path: ${{ runner.temp }}/rebuilt-rout-opaque.wasm
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Job summary
         if: always()
         run: |
@@ -158,3 +167,12 @@ jobs:
 
       - name: Rebuild a second time in a fresh target dir (determinism)
         run: wasm/rout-crypto/build.sh --check
+
+      - name: Upload rebuilt module on mismatch (byte-level diagnosis)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rebuilt-rout-crypto-wasm
+          path: ${{ runner.temp }}/rebuilt-rout-crypto.wasm
+          if-no-files-found: ignore
+          retention-days: 7
