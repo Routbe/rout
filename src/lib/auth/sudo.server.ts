@@ -122,6 +122,20 @@ export async function ensureSudo(
     reader = (name) => readRequestCookie(name);
   }
   const claims = await verifySudoToken(reader(SUDO_COOKIE), userId, sessionTokenFromReader(reader));
+  // Device-bound sessions (CEILING-6): with ROUT_DEVICE_BINDING=1 a sensitive
+  // action also needs a live bound cookie, which is only re-issued after a
+  // fresh device proof of possession (<=600 s). Missing/foreign bound cookie
+  // is step-up/enrol territory, never a silent pass on the session alone.
+  if (claims) {
+    const { deviceBindingEnforced, verifyBindingToken } = await import("./device-binding.server");
+    if (deviceBindingEnforced()) {
+      const { DEVICE_BOUND_COOKIE } = await import("./device-binding");
+      const binding = await verifyBindingToken(reader(DEVICE_BOUND_COOKIE)).catch(() => null);
+      if (!binding || binding.userId !== userId || !constantTimeEqual(binding.sessionBinding, claims.binding)) {
+        throw new SudoRequiredError();
+      }
+    }
+  }
   if (!claims) {
     if (!read) {
       try {
