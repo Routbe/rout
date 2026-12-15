@@ -26,6 +26,10 @@
 # a missing RDS file means no routes at all, never a guessed pool.
 # Zero-IP: access logs carry no downstream address and no forwarding
 # or credential headers; X-Forwarded-For is never appended or trusted.
+node:
+  id: rout-edge
+  cluster: rout-edge
+
 admin:
   address:
     pipe: { path: /run/rout-envoy/admin.sock, mode: 384 }

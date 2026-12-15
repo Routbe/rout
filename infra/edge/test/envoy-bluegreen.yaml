@@ -3,6 +3,10 @@
 # so CI can drive real traffic through the real Envoy binary.
 # Production config itself is validated separately (--mode validate
 # with throwaway certs) by run-bluegreen.sh; nothing here deploys.
+node:
+  id: rout-edge
+  cluster: rout-edge
+
 admin:
   address:
     pipe: { path: /tmp/rout-envoy-test/admin.sock, mode: 384 }
