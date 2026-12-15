@@ -1,5 +1,5 @@
 {
-  "comment": "Desired DNS for Exit E. NOT LIVE. TTL 300 is the cutover-window value (runbook raises to 3600 after soak). Every REPLACE_* is filled from staging proof; mail-exit-check.py --apply-ready refuses placeholders. External DMARC report authorisation (_report._dmarc) already exists (batch 1, 2026-12-14) and is not re-declared here.",
+  "comment": "Desired DNS for Exit E. NOT LIVE. TTL 300 is the cutover-window value (runbook raises to 3600 after soak). Exactly one active dual DKIM pair per domain (default-ed25519/default-rsa): Stalwart keeps at most one active key per algorithm, so per-stream selector pairs cannot all sign. Every REPLACE_* is filled from staging proof; mail-exit-check.py --apply-ready refuses placeholders. External DMARC report authorisation (_report._dmarc) already exists (batch 1, 2026-12-14) and is not re-declared here.",
   "zones": {
     "rout.be": [
       {
@@ -51,25 +51,13 @@
         "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
       },
       {
-        "name": "auth-ed25519._domainkey.rout.be",
+        "name": "default-ed25519._domainkey.rout.be",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
       },
       {
-        "name": "auth-rsa._domainkey.rout.be",
-        "type": "TXT",
-        "ttl": 300,
-        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
-      },
-      {
-        "name": "system-ed25519._domainkey.rout.be",
-        "type": "TXT",
-        "ttl": 300,
-        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
-      },
-      {
-        "name": "system-rsa._domainkey.rout.be",
+        "name": "default-rsa._domainkey.rout.be",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
@@ -125,25 +113,13 @@
         "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
       },
       {
-        "name": "auth-ed25519._domainkey.send.rout.be",
+        "name": "default-ed25519._domainkey.send.rout.be",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
       },
       {
-        "name": "auth-rsa._domainkey.send.rout.be",
-        "type": "TXT",
-        "ttl": 300,
-        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
-      },
-      {
-        "name": "system-ed25519._domainkey.send.rout.be",
-        "type": "TXT",
-        "ttl": 300,
-        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
-      },
-      {
-        "name": "system-rsa._domainkey.send.rout.be",
+        "name": "default-rsa._domainkey.send.rout.be",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
@@ -261,13 +237,13 @@
         "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
       },
       {
-        "name": "system-ed25519._domainkey.maximilien.brussels",
+        "name": "default-ed25519._domainkey.maximilien.brussels",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
       },
       {
-        "name": "system-rsa._domainkey.maximilien.brussels",
+        "name": "default-rsa._domainkey.maximilien.brussels",
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"

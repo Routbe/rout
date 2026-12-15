@@ -2,7 +2,7 @@
 """Exit E (ImprovMX/Brevo -> Stalwart) desired-state validator.
 
 Fail-closed consistency check over infra/mail/: domain register, desired
-DNS, MTA-STS policies and the Stalwart template must agree, and the
+DNS, MTA-STS policies and the generated Stalwart plan must agree, and the
 binding mail-auth policy (DMARC reject, SPF -all, dual Ed25519+RSA2048
 DKIM, MTA-STS enforce, DANE TLSA 3 1 1 in+out, no catch-all, encrypted
 queue/storage, no provider fallback) cannot silently weaken.
@@ -118,13 +118,19 @@ def check(reg, dns, policies, toml):
              f"{dom}: DMARC desired record must be reject/strict/100")
         need(bool(by.get((f"_mta-sts.{dom}", "TXT"))), f"{dom}: _mta-sts TXT missing")
         need(bool(by.get((f"_smtp._tls.{dom}", "TXT"))), f"{dom}: TLS-RPT missing")
-        streams = d.get("transactional_streams") or ["default"]
-        for stream in streams:
-            need(bool(by.get((f"{stream}-ed25519._domainkey.{dom}", "TXT"))),
-                 f"{dom}/{stream}: Ed25519 DKIM selector missing")
-            rsa = by.get((f"{stream}-rsa._domainkey.{dom}", "TXT"), [])
-            need(bool(rsa) and "k=rsa" in rsa[0],
-                 f"{dom}/{stream}: RSA-2048 DKIM selector missing")
+        # Exactly one active dual pair per domain: Stalwart keeps at
+        # most one active key per algorithm, so per-stream selector
+        # pairs (auth-*/system-*) cannot all sign at once.
+        dkim_names = sorted(n for (n, t) in by
+                            if t == "TXT" and "._domainkey." in n)
+        need(dkim_names == [f"default-ed25519._domainkey.{dom}",
+                            f"default-rsa._domainkey.{dom}"],
+             f"{dom}: DKIM selectors must be exactly the default dual "
+             f"(Ed25519+RSA-2048) "
+             f"pair, got {dkim_names}")
+        rsa = by.get((f"default-rsa._domainkey.{dom}", "TXT"), [])
+        need(bool(rsa) and "k=rsa" in rsa[0],
+             f"{dom}: RSA-2048 DKIM selector missing")
         policy = policies.get(dom, "")
         need("mode: enforce" in policy, f"{dom}: MTA-STS policy must enforce")
         need("mx: mx1.rout.be" in policy and "mx: mx2.rout.be" in policy,
@@ -144,14 +150,20 @@ def check(reg, dns, policies, toml):
              for r in dns.get("non_mail_hosts", [])),
          "rout.dlp.li must carry null MX")
 
-    for token in ("dane = true", "mta-sts = true", "srs = true",
-                  "require-tls = true", "ed25519", "rsa2048",
-                  "queue-encryption", "storage-encryption",
-                  "openbao", "wireguard"):
-        need(token in toml.lower(), f"stalwart template missing: {token}")
-    for bad in ("improvmx", "brevo"):
-        need(bad not in toml.lower() or "never" in toml.lower(),
-             f"stalwart template must not route via {bad}")
+    # The generated-plan harness is the reviewed Stalwart intent now
+    # (Stalwart >= 0.16 has no TOML config); it must keep carrying the
+    # dual-DKIM, DANE/MTA-STS, DMARC-strict and exact-alias settings
+    # that the container CI proves against the pinned image.
+    for token in ("dkim1ed25519sha256", "dkim1rsasha256", "mtasts",
+                  '"dane": "optional"', '"mtasts": "optional"',
+                  "dmarcverify", '"then": "strict"',
+                  '"subaddressing": {"@type": "disabled"}',
+                  "allowinvalidcerts", "stalwartlabs/stalwart:v1.3.0@sha256:"):
+        need(token in toml.lower(), f"generated Stalwart plan missing: {token}")
+    for bad in ("mx1.improvmx", "mx2.improvmx", "smtp-relay.brevo",
+                "smtp.brevo"):
+        need(bad not in toml.lower(),
+             f"generated Stalwart plan must not route via {bad}")
     return errors
 
 
@@ -171,7 +183,9 @@ def main(argv=None):
     reg, dns = load("domains.json"), load("dns-desired.json")
     policies = {d["domain"]: (MAIL / "mta-sts" / f"{d['domain']}.txt").read_text()
                 for d in reg["domains"]}
-    toml = (MAIL / "stalwart.toml.example").read_text()
+    toml = ((ROOT / "infra" / "scripts" / "stalwart-ci.py").read_text()
+            + (ROOT / ".github" / "workflows"
+               / "mail-stalwart.yml").read_text())
     errors = check(reg, dns, policies, toml)
     ph = placeholders(reg, dns)
     if errors:

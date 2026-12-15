@@ -1,0 +1,189 @@
+# Exit E real-container proof. The desired state in infra/mail/ is
+# generated into a Stalwart declarative plan (config.json + NDJSON
+# plan for stalwart-cli apply, the only config shape Stalwart >= 0.16
+# reads), applied to the pinned Stalwart container in recovery mode,
+# and then proven live inside CI: SMTP TLS (465 implicit, 587/25
+# STARTTLS), authenticated test mail, exact-alias routing with
+# unknown/disabled/plus-address refusals, dual Ed25519+RSA-2048 DKIM
+# sign + cryptographic verify, MTA-STS enforce policy served by the
+# container, DANE TLSA 3 1 1 from the container certificate, and DMARC
+# reject/strict alignment. Ephemeral keys/passwords only, loopback
+# ports only, no live DNS/mail/provider contact, nothing deployed.
+name: Mail (Stalwart container)
+
+on:
+  pull_request:
+    paths:
+      - "infra/mail/**"
+      - "infra/scripts/stalwart-ci.py"
+      - "infra/scripts/mail-exit-check.py"
+      - "infra/tests/test_stalwart_ci.py"
+      - "infra/tests/test_mail_exit.py"
+      - "infra/supply-chain/pins.json"
+      - ".github/workflows/mail-stalwart.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/mail/**"
+      - "infra/scripts/stalwart-ci.py"
+      - "infra/scripts/mail-exit-check.py"
+      - "infra/tests/test_stalwart_ci.py"
+      - "infra/tests/test_mail_exit.py"
+      - "infra/supply-chain/pins.json"
+      - ".github/workflows/mail-stalwart.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mail-stalwart-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # linux/amd64 manifest digests, locked in infra/supply-chain/pins.json
+  # (+ images.lock.json); a moved tag cannot change what runs here.
+  STALWART_IMAGE: "stalwartlabs/stalwart:v1.3.0@sha256:c58ee26ffca9770307e9a2357205c251902f45a6aeda2918f4929acd3696932e"
+  STALWART_CLI_IMAGE: "ghcr.io/stalwartlabs/cli:2.0.1@sha256:1a9cb03f36b679cc2af18d2c9798c1d165db17e4d99f01113e15d9e432bf50a2"
+
+jobs:
+  stalwart:
+    name: Stalwart container (SMTP/TLS/DKIM/alias/MTA-STS/DANE/DMARC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Desired-state + harness unit tests (fail-closed)
+        run: |
+          set -euo pipefail
+          python3 infra/scripts/mail-exit-check.py --check
+          python3 -m unittest discover -s infra/tests -p 'test_mail_exit.py' -v
+          python3 -m unittest discover -s infra/tests -p 'test_stalwart_ci.py' -v
+
+      - name: Generate ephemeral Stalwart config from desired state
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/stalwart-ci"
+          mkdir -p "$work/etc" "$work/data" "$work/keys" "$work/gen"
+          python3 infra/scripts/stalwart-ci.py generate \
+            --out-dir "$work/gen" --key-dir "$work/keys"
+          cp "$work/gen/config.json" "$work/etc/config.json"
+          # Ephemeral CI dirs only; the container uid must write its
+          # data store and read the File-secret DKIM keys.
+          chmod 777 "$work/etc" "$work/data"
+          chmod 755 "$work/keys"
+          admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          echo "::add-mask::$admin_password"
+          echo "STALWART_CI_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          echo "STALWART_CI_WORK=$work" >> "$GITHUB_ENV"
+
+      - name: Pull pinned Stalwart + CLI images (linux/amd64)
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/amd64 "$STALWART_IMAGE"
+          docker pull --platform linux/amd64 "$STALWART_CLI_IMAGE"
+          for image in "$STALWART_IMAGE" "$STALWART_CLI_IMAGE"; do
+            platform="$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')"
+            echo "$image -> $platform"
+            [ "$platform" = "linux/amd64" ]
+          done
+
+      - name: Start Stalwart in recovery mode and apply generated plan
+        run: |
+          set -euo pipefail
+          work="$STALWART_CI_WORK"
+          docker run -d --name stalwart-ci --init --platform linux/amd64 \
+            --ulimit nofile=65536:65536 \
+            -e STALWART_RECOVERY_MODE=1 \
+            -e "STALWART_RECOVERY_ADMIN=admin:$STALWART_CI_ADMIN_PASSWORD" \
+            -p 127.0.0.1:18080:8080 \
+            -v "$work/etc:/etc/stalwart" \
+            -v "$work/data:/var/lib/stalwart" \
+            -v "$work/keys:/run/secrets/dkim:ro" \
+            "$STALWART_IMAGE"
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:18080/admin" 2>/dev/null \
+               || curl -sS -o /dev/null "http://127.0.0.1:18080/" 2>/dev/null; then
+              break
+            fi
+            if [ "$i" = 60 ]; then
+              echo "Stalwart recovery listener never came up" >&2
+              docker logs stalwart-ci >&2 || true
+              exit 1
+            fi
+            sleep 2
+          done
+          # Dry-run first: plan must parse against the live schema
+          # before anything is applied.
+          docker run --rm --network host \
+            -v "$work/gen:/work:ro" \
+            -e STALWART_URL=http://127.0.0.1:18080 \
+            -e STALWART_USER=admin \
+            -e "STALWART_PASSWORD=$STALWART_CI_ADMIN_PASSWORD" \
+            "$STALWART_CLI_IMAGE" apply --file /work/plan.ndjson --dry-run
+          docker run --rm --network host \
+            -v "$work/gen:/work:ro" \
+            -e STALWART_URL=http://127.0.0.1:18080 \
+            -e STALWART_USER=admin \
+            -e "STALWART_PASSWORD=$STALWART_CI_ADMIN_PASSWORD" \
+            "$STALWART_CLI_IMAGE" apply --file /work/plan.ndjson --json
+          # Idempotency: applying the same generated plan again must
+          # converge, not duplicate or fail.
+          docker run --rm --network host \
+            -v "$work/gen:/work:ro" \
+            -e STALWART_URL=http://127.0.0.1:18080 \
+            -e STALWART_USER=admin \
+            -e "STALWART_PASSWORD=$STALWART_CI_ADMIN_PASSWORD" \
+            "$STALWART_CLI_IMAGE" apply --file /work/plan.ndjson --json
+
+      - name: Restart Stalwart normally (mail services on)
+        run: |
+          set -euo pipefail
+          work="$STALWART_CI_WORK"
+          docker rm -f stalwart-ci
+          docker run -d --name stalwart-ci --init --platform linux/amd64 \
+            --ulimit nofile=65536:65536 \
+            -e "STALWART_RECOVERY_ADMIN=admin:$STALWART_CI_ADMIN_PASSWORD" \
+            -p 127.0.0.1:12025:25 \
+            -p 127.0.0.1:12587:587 \
+            -p 127.0.0.1:12465:465 \
+            -p 127.0.0.1:12993:993 \
+            -p 127.0.0.1:18443:443 \
+            -p 127.0.0.1:18080:8080 \
+            -v "$work/etc:/etc/stalwart" \
+            -v "$work/data:/var/lib/stalwart" \
+            -v "$work/keys:/run/secrets/dkim:ro" \
+            "$STALWART_IMAGE"
+          for port in 12025 12587 12465 12993 18443 18080; do
+            for i in $(seq 1 60); do
+              if (echo > "/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+                break
+              fi
+              if [ "$i" = 60 ]; then
+                echo "Stalwart port $port never came up" >&2
+                docker logs stalwart-ci >&2 || true
+                exit 1
+              fi
+              sleep 2
+            done
+            echo "port $port up"
+          done
+
+      - name: Verify SMTP/TLS/DKIM/alias/MTA-STS/DANE/DMARC live
+        run: |
+          set -euo pipefail
+          python3 infra/scripts/stalwart-ci.py verify \
+            --credentials "$STALWART_CI_WORK/gen/credentials.json" \
+            --dns-generated "$STALWART_CI_WORK/gen/dns-generated.json" \
+            --admin-password "$STALWART_CI_ADMIN_PASSWORD"
+
+      - name: Container logs (always, for diagnosis)
+        if: always()
+        run: docker logs --tail 200 stalwart-ci || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f stalwart-ci || true

@@ -14,8 +14,9 @@ state lives in `domains.json` + `dns-desired.json`; the gate is
    WireGuard EU relay (`wireguard/`) is provisioned with PTR control.
    Until one of these is proven, cutover waits — this is the known
    external blocker, not a code gap.
-2. **Staging proof.** Pinned Stalwart booted on staging, template keys
-   re-validated against that version, external validators pass
+2. **Staging proof.** Pinned Stalwart booted on staging with the
+   generated plan (`infra/scripts/stalwart-ci.py`, container-CI proven
+   in `.github/workflows/mail-stalwart.yml`), external validators pass
    SPF/DKIM (Ed25519 + RSA-2048)/DMARC/DANE/MTA-STS on a test domain.
 3. **Alias reconciliation.** ImprovMX alias export diffed against the
    alias-engine desired set; conflicts resolved manually, never

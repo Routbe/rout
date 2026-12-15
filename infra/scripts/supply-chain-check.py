@@ -92,6 +92,7 @@ def static_failures(pins: dict) -> list[str]:
         "docker-compose.yml": ["caddy", "postgres-alpine", "valkey"],
         "infra/postgres-ha/ci/Dockerfile": ["postgres"],
         ".github/workflows/pg18-integration.yml": ["postgres-alpine"],
+        ".github/workflows/mail-stalwart.yml": ["stalwart", "stalwart-cli"],
     }
     for rel, names in consumers.items():
         text = read(rel)

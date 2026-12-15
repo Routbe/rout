@@ -10,7 +10,7 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
   465 implicit TLS), MX reception (25), IMAP/JMAP for member mailboxes,
   DKIM signing, DMARC/SPF alignment, DANE TLSA 3 1 1 (rollover controller
   in the 7C PR, model in `formal/mail-6a/DaneRollover.tla`), MTA-STS +
-  TLS-RPT, SRS for alias forwarding, and the alias policy cache bounded
+  TLS-RPT, and the alias policy cache bounded
   by the 60 s revocation rule (`src/lib/mail/alias-engine.ts`).
 - The app talks to it only through the uniform transport layer
   (`src/emails/transport.ts`): `MAIL_TRANSPORT=6a-direct` selects the
@@ -24,15 +24,34 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
 
 ## Files
 
-- `stalwart.toml.example` — annotated configuration template. Every
-  secret is a placeholder; real values come from SOPS/age into tmpfs at
-  deploy time, never from this repo. The exact Stalwart version and
-  image digest are pinned at deploy time (digest-pinned, Cosign-verified
-  per the Phase 5 image policy); config keys must be re-validated
-  against that pinned version on staging before any MX change, because
-  Stalwart's config schema evolves between releases. This template is
-  the reviewed intent (ports, TLS, DKIM, limits), not a claim that it
-  was booted.
+- There is no TOML template anymore. Stalwart >= 0.16 does not read a
+  monolithic `config.toml`: `config.json` holds only the data-store
+  settings and every other setting is a configuration object in the
+  data store, applied declaratively with `stalwart-cli apply` (NDJSON
+  plan). The reviewed intent is therefore the generator
+  `infra/scripts/stalwart-ci.py`, which renders the plan from
+  `domains.json` + `dns-desired.json` + `mta-sts/*.txt` (domains,
+  dual DKIM, role accounts, exact alias, MtaSts enforce, outbound
+  DANE/MTA-STS TLS strategy, SenderAuth DMARC strict on port 25).
+  Secrets never come from this repo: DKIM private keys are `File`
+  secrets delivered into tmpfs (OpenBao in production, ephemeral
+  openssl keys in CI), account passwords are ephemeral in CI.
+- Pinned engine: `stalwartlabs/stalwart:v1.3.0` and
+  `ghcr.io/stalwartlabs/cli:2.0.1`, linux/amd64 manifest digests in
+  `infra/supply-chain/pins.json` + `images.lock.json`. Production
+  nodes still pull only via the mirrored registry after cosign/SBOM
+  verification; the digest pin is what CI proves.
+- `.github/workflows/mail-stalwart.yml` — real-container CI: applies
+  the generated plan twice (idempotency) to the pinned container in
+  recovery mode, restarts it normally, and proves SMTP TLS
+  (465 implicit, 587/25 STARTTLS, no AUTH before STARTTLS),
+  authenticated test mail, exact-alias routing with
+  unknown/disabled/plus-address refusals, dual Ed25519+RSA-2048 DKIM
+  sign + cryptographic verify (tamper refused), the MTA-STS enforce
+  policy served by the container, DANE TLSA 3 1 1 generated from the
+  container certificate SPKI, DMARC reject/strict alignment, and
+  management-API read-back of the applied settings. Loopback ports
+  and ephemeral credentials only; no live DNS/mail contact.
 
 ## Exit E — all domains, desired state + cutover gate
 
@@ -46,8 +65,10 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
   `MAIL_EGRESS_MODE=direct|wireguard-relay`).
 - `dns-desired.json` + `mta-sts/*.txt` — desired DNS per domain:
   MX mx1/mx2, SPF `v=spf1 mx -all`, DMARC p=reject/sp=reject/
-  pct=100/strict alignment, dual Ed25519+RSA-2048 DKIM selectors per
-  stream, MTA-STS enforce, TLS-RPT, inbound DANE TLSA 3 1 1, PTR,
+  pct=100/strict alignment, exactly one active dual Ed25519+RSA-2048 DKIM pair per domain
+  (`default-ed25519`/`default-rsa`; Stalwart keeps at most one active
+  key per algorithm, so per-stream selector pairs cannot all sign —
+  stream separation lives in accounts/queues/egress), MTA-STS enforce, TLS-RPT, inbound DANE TLSA 3 1 1, PTR,
   null MX for rout.dlp.li. Placeholders only; nothing is live.
 - `infra/scripts/mail-exit-check.py` — fail-closed validator
   (`--check` in CI via infra tests; `--apply-ready` refuses while
@@ -57,7 +78,20 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
 - `wireguard/` — EU relay shape for the port-25-blocked case:
   PROXY v2 inbound, relay-IP egress with PTR, queue holds on tunnel
   failure, never a provider fallback.
-- Queue and mailbox storage are encrypted at rest with OpenBao
-  Transit-wrapped DEKs; DKIM private keys live in OpenBao and rotate
-  by dual-selector publication. Outbound DANE + MTA-STS are enforced;
-  no plaintext fallback for enforcing peers.
+- DKIM private keys live in OpenBao and rotate by dual-selector
+  publication (publish new pair, propagate, switch the active pair,
+  keep the old selectors published for in-flight verification).
+  Outbound DANE + MTA-STS are applied whenever the recipient
+  publishes them, invalid certificates are never accepted, and the
+  outbound strategy never retries under an invalid-TLS fallback, so
+  enforcing peers get no plaintext or invalid-cert downgrade.
+- Honest boundaries the container CI does not prove: external alias
+  forwarding with SRS envelope rewriting and ARC sealing are not
+  Stalwart-native (Stalwart verifies ARC; it does not seal, and it
+  does not SRS-rewrite forwarded mail) — that remains sidecar/
+  forwarding-layer work before any dlp.li cutover. Queue/storage
+  encryption at rest is likewise an infra-layer property (blob
+  encryption + OpenBao Transit-wrapped volume DEKs), not a Stalwart
+  config key, and is not claimed by the CI proof. Port 25 + PTR on
+  Infomaniak (or the WireGuard relay) remains the external cutover
+  blocker.

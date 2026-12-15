@@ -19,7 +19,8 @@ def load_all():
     policies = {d["domain"]: (ROOT / "infra/mail/mta-sts"
                                / f"{d['domain']}.txt").read_text()
                 for d in reg["domains"]}
-    toml = (ROOT / "infra/mail/stalwart.toml.example").read_text()
+    toml = ((ROOT / "infra/scripts/stalwart-ci.py").read_text()
+            + (ROOT / ".github/workflows/mail-stalwart.yml").read_text())
     return reg, dns, policies, toml
 
 
@@ -96,6 +97,16 @@ class MailExitTest(unittest.TestCase):
         reg = copy.deepcopy(self.reg)
         reg["policy"]["dane_tlsa"]["outbound"] = False
         self.assertTrue(any("DANE" in e for e in self.errors(reg=reg)))
+
+    def test_mutant_per_stream_dkim_selectors_refused(self):
+        # Stalwart keeps at most one active key per algorithm/domain;
+        # auth-*/system-* pairs cannot all sign, so they are refused.
+        dns = copy.deepcopy(self.dns)
+        for rec in dns["zones"]["rout.be"]:
+            if rec["name"].startswith("default-"):
+                rec["name"] = rec["name"].replace("default-", "auth-", 1)
+        self.assertTrue(any("DKIM selectors must be exactly" in e
+                            for e in self.errors(dns=dns)))
 
     def test_placeholders_block_apply_ready_but_not_check(self):
         ph = chk.placeholders(self.reg, self.dns)
