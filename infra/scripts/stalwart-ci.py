@@ -405,6 +405,13 @@ def verify_dkim(raw, public_keys):
 
 # ----------------------------------------------------------- generate --
 
+def cert_sans(domains):
+    sans = ["mx1.rout.be", "mx2.rout.be"]
+    for dom in domains:
+        sans += [dom, f"mta-sts.{dom}"]
+    return sans
+
+
 def dom_ref(domain):
     return "dom-" + domain.replace(".", "-")
 
@@ -454,6 +461,8 @@ def build_plan(reg, domains):
         "@type": "upsert", "object": "Certificate",
         "matchOn": ["subjectAlternativeNames"],
         "value": {"cert-ci": {
+            "subjectAlternativeNames": {
+                s: True for s in cert_sans(domains)},
             "certificate": {"@type": "File",
                             "filePath": "/run/secrets/dkim/tls.crt"},
             "privateKey": {"@type": "File",
@@ -566,9 +575,7 @@ def cmd_generate(args):
 
     # Ephemeral TLS certificate (EC P-256, like ACME issuance)
     # covering MX + MTA-STS hosts for every domain.
-    sans = ["mx1.rout.be", "mx2.rout.be"]
-    for dom in domains:
-        sans += [dom, f"mta-sts.{dom}"]
+    sans = cert_sans(domains)
     _openssl("req", "-x509", "-newkey", "ec",
              "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
              "-days", "2", "-subj", f"/CN={HOSTNAME}",
