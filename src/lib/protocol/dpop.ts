@@ -23,7 +23,10 @@ export function normalizeHtu(u: string): string | null {
   try {
     const url = new URL(u);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return `${url.protocol}//${url.host}${url.pathname}`.toLowerCase();
+    if (url.username || url.password) return null;
+    // Scheme and host are case-insensitive; the path is not. Folding the
+    // whole URL would let a proof for /Ledger pass for /ledger.
+    return `${url.protocol}//${url.host.toLowerCase()}${url.pathname}`;
   } catch {
     return null;
   }
