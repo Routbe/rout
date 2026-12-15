@@ -44,6 +44,9 @@ SYSROOT="$(rustc --print sysroot)"
 export RUSTFLAGS="-C target-cpu=generic -C link-arg=--import-memory -C link-arg=--initial-memory=4194304 -C link-arg=--max-memory=4194304 -C link-arg=-zstack-size=524288 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout --remap-path-prefix=$SYSROOT=/rustc --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 export SOURCE_DATE_EPOCH=0
 export CARGO_INCREMENTAL=0
+# Single-threaded codegen: fat-LTO partitioning otherwise varies
+# with runner core count and breaks byte reproducibility.
+export CARGO_BUILD_JOBS=1
 export ZERO_AR_DATE=1
 CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --locked --target wasm32-unknown-unknown
 WASM="$TARGET_DIR/wasm32-unknown-unknown/release/rout_crypto.wasm"
