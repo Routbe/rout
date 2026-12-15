@@ -80,7 +80,6 @@ python3 "$REPO/infra/release/release_engine.py" render-rds \
 chmod 755 "$WORK" "$SECRETS" "$SECRETS"/* "$RUNTIME"
 chmod 777 "$LOGS" # container user writes access.log (throwaway)
 chmod 644 "$SECRETS"/*/* "$RUNTIME/rds.json"
-find "$SECRETS" -type f -printf "%p %s bytes\n" | sort
 
 docker run --rm \
   --add-host app-blue-1.app.internal:127.0.0.1 \
