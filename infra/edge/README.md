@@ -1,7 +1,8 @@
 # HA edge (Caddy)
 
-One identical Caddy per edge node behind the paired Octavia load
-balancers or the own-edge floating-IP pair (OpenTofu edge module).
+One identical Caddy per edge node behind the own-edge floating-IP
+pair (OpenTofu edge module). Octavia is explicitly not used
+(decision recorded in docs/EXIT-CUTOVER-RUNBOOK.md).
 Envoy was considered and not chosen: Caddy is already the edge in the
 self-host stack, terminates the admin mTLS gate natively, and a second
 proxy technology would be operational surface without a security gain.

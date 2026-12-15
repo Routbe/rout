@@ -1,0 +1,102 @@
+# rout-crypto-core (crates/rout-crypto-core): the pure validation core
+# must itself stay verifiable — fmt, clippy -D warnings, unit tests,
+# native + wasm32 release builds, Kani bounded proofs and short
+# cargo-fuzz differential runs. Path-filtered so unrelated PRs do not
+# pay for it; this workflow is not a required check and must not
+# become one without Jona's akkoord.
+name: rout-crypto-core
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-crypto-core/**"
+      - "src/lib/oauth/crypto-core-vectors.test.ts"
+      - ".github/workflows/rout-crypto-core.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-crypto-core/**"
+      - "src/lib/oauth/crypto-core-vectors.test.ts"
+      - ".github/workflows/rout-crypto-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-crypto-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-crypto-core tests + native/WASM builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-crypto-core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (unit + TS-mirror vectors)
+        run: cargo test --locked
+      - name: Native release build
+        run: cargo build --release --locked
+      - name: WASM release build (no_std proof)
+        run: |
+          cargo build --release --locked --target wasm32-unknown-unknown
+          ls -la target/wasm32-unknown-unknown/release/librout_crypto_core.rlib
+
+  kani:
+    name: rout-crypto-core Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same pinned Kani action as rout-verify.yml (exact commit the
+      # v1 branch resolved to; trailing comment is the pin-gate format).
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: crates/rout-crypto-core
+          args: --lib
+
+  fuzz:
+    name: rout-crypto-core cargo-fuzz (differential, short runs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/rout-crypto-core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-fuzz/libFuzzer needs a nightly compiler for sanitizer
+      # instrumentation; the crate itself stays on pinned stable
+      # 1.95.0 everywhere else. Nightly floats here only, and the
+      # fuzz crate lockfile pins libfuzzer-sys exactly.
+      - name: Install nightly + cargo-fuzz (pinned)
+        run: |
+          rustup toolchain install nightly --profile minimal --no-self-update
+          rustup run nightly rustc -vV
+          cargo +nightly install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz targets build
+        run: cargo +nightly fuzz build
+      - name: Differential fuzz runs (60 s per target)
+        run: |
+          set -euo pipefail
+          for target in fuzz_token_policy fuzz_dpop_fapi fuzz_prompt_pkce; do
+            echo "== $target =="
+            cargo +nightly fuzz run "$target" -- -max_total_time=60 -timeout=10
+          done
