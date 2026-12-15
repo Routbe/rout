@@ -1,0 +1,23 @@
+# Ephemeral parser sandbox: one process, one untrusted input.
+# Instance name is the parser kind: cbor-attestation, svg, pades-pdf.
+# The caller pipes bytes to stdin (systemd-socket-activate, a socket
+# unit, or a direct transient invocation) and reads the one-line JSON
+# verdict from stdout. Apply-ready, not applied.
+[Unit]
+Description=ROUT parser sandbox (%i)
+After=local-fs.target
+
+[Service]
+Type=exec
+# Landlock first, then the sandbox host: read/execute only its own
+# directory, no writable path, no TCP connect or bind at all.
+# The parser host ships as a static musl binary so Landlock needs
+# no loader or library paths: its own directory is all it can see.
+ExecStart=/usr/lib/rout/landlock-exec --exec /usr/lib/rout -- /usr/lib/rout/parser-sandbox %i
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=10s
+RuntimeMaxSec=10s
+# The 50-kernel-sandbox drop-in (rout-parser-sandbox profile in
+# ../policy.json) supplies User, seccomp, socket and FS restrictions.

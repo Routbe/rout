@@ -9,7 +9,9 @@
 # build:selfhost normalizes Nitro's wall-clock stamps (dist/nitro.json
 # date, public-asset manifest mtimes). Two clean builds of
 # the same commit then produce bit-identical OCI tars; CI proves it.
-FROM oven/bun:1.3.3@sha256:fbf8e67e9d3b806c86be7a2f2e9bae801f2d9212a21db4dcf8cc9889f5a3c9c4 AS dependencies
+# linux/amd64 manifest digest (Swiss nodes), not the multi-arch index:
+# infra/supply-chain/pins.json is the pin record, supply-chain-check.py enforces it.
+FROM oven/bun:1.3.3@sha256:b8b7c63f5236c6aae5c28687b902c3dbb7dd8396f29af1aac93aad0e29faefa9 AS dependencies
 ARG SOURCE_DATE_EPOCH=0
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
@@ -24,7 +26,7 @@ RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
  && bun run build:selfhost \
  && find /app/dist -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
-FROM oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556 AS runtime
+FROM oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
 COPY --from=builder --chown=bun:bun /app/dist ./dist
@@ -39,7 +41,7 @@ CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec bun dist/
 # Migration runner image: same digest-pinned Bun, non-root, read-only
 # rootfs in compose/CI. Runs scripts/migrate.ts with MIGRATION_URL only;
 # never receives runtime secrets. Build: docker build --target migrator .
-FROM oven/bun:1.3.3-slim@sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556 AS migrator
+FROM oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb AS migrator
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=dependencies --chown=bun:bun /app/node_modules ./node_modules

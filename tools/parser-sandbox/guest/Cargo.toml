@@ -1,0 +1,23 @@
+[package]
+name = "rout-parsers"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "Bounded structural parsers for untrusted CBOR attestation, SVG and PAdES PDF bytes; runs only inside the Wasmtime sandbox host, imports nothing"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# No dependencies at all: the guest is the untrusted-input surface, so
+# its supply chain is this file plus the pinned toolchain.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false

@@ -16,8 +16,8 @@
  *   the original host;
  * - redirects are refused unless the caller opts into a bounded count;
  *   every hop is revalidated and re-pinned, a redirect that would turn a
- *   non-GET into a GET on another host is refused, and credentials never
- *   cross origins;
+ *   non-GET into a GET is refused, a body is never replayed to another
+ *   origin, and credential headers never cross origins;
  * - one timeout budget per hop covering validation, connect and body;
  * - the response body is streamed under a hard byte cap and aborted the
  *   moment it passes, so no caller can buffer an unbounded reply.
@@ -244,6 +244,10 @@ function pinnedHttpsRequest(
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+/** Header names that carry a credential or signature; stripped cross-origin. */
+const CREDENTIAL_HEADER_RE =
+  /^(authorization|proxy-authorization|cookie|dpop)$|api[-_]?key|auth|token|secret|signature|credential/i;
+
 /**
  * Fetch a user-influenced https URL through the full pinned boundary.
  * Returns a buffered `Response` (body already read under the cap), so
@@ -291,23 +295,32 @@ export async function pinnedOutboundFetch(
       const location = res.headers["location"];
       if (REDIRECT_STATUSES.has(status) && location && hop < maxRedirects) {
         res.destroy();
-        // A redirect may only continue a GET/HEAD (or a 307/308 replay of
-        // the exact request); never silently turn a POST into a GET on a
-        // new host. The next hop's validation enforces https:443 +
-        // public + pinned, so an http/private target dies there.
-        if (method !== "GET" && method !== "HEAD" && status !== 307 && status !== 308) {
-          throw new SsrfBlockedError("Redirect refused for this method");
-        }
         let next: URL;
         try {
           next = new URL(location, url);
         } catch {
           throw new SsrfBlockedError("Invalid redirect");
         }
+        // A redirect may only continue a GET/HEAD, or a 307/308 replay of
+        // the exact request on the SAME origin; never silently turn a
+        // POST into a GET, and never replay a body (which may carry a
+        // secret) to a host the caller never chose. The next hop's
+        // validation enforces https:443 + public + pinned, so an
+        // http/private target dies there.
+        if (
+          method !== "GET" &&
+          method !== "HEAD" &&
+          (status !== 307 && status !== 308 || next.origin !== url.origin)
+        ) {
+          throw new SsrfBlockedError("Redirect refused for this method");
+        }
         if (next.origin !== url.origin) {
-          // Credentials and caller secrets never cross to another origin.
-          headers.delete("authorization");
-          headers.delete("cookie");
+          // Credentials and caller secrets never cross to another
+          // origin — not only Authorization/Cookie, but every header
+          // whose name says it carries one (x-api-key, signatures, ...).
+          for (const name of [...headers.keys()]) {
+            if (CREDENTIAL_HEADER_RE.test(name)) headers.delete(name);
+          }
         }
         current = next.toString();
         continue;

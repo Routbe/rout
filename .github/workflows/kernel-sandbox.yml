@@ -1,0 +1,117 @@
+# Kernel sandbox + parser sandbox validation: Wasmtime host and
+# guest parsers (fmt, clippy, escape/overrun tests, reproducible
+# guest rebuild), Landlock launcher compile + behaviour, eBPF LSM
+# object compile + section verification, systemd drop-in analysis.
+# Loading the LSM and booting dm-verity need a staging node; this
+# workflow proves everything that can be proven without one and
+# must not silently skip the rest (see infra/host/kernel-sandbox).
+name: Kernel sandbox
+
+on:
+  pull_request:
+    paths:
+      - "tools/parser-sandbox/**"
+      - "infra/host/kernel-sandbox/**"
+      - "infra/host/dm-verity/**"
+      - "infra/host/cloud-init.yaml.tftpl"
+      - "infra/scripts/policy-check.py"
+      - "infra/supply-chain/**"
+      - "infra/scripts/supply-chain-check.py"
+      - "infra/scripts/pre-apply-gate.sh"
+      - "infra/tests/test_kernel_sandbox.py"
+      - ".github/workflows/kernel-sandbox.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/parser-sandbox/**"
+      - "infra/host/kernel-sandbox/**"
+      - "infra/host/dm-verity/**"
+      - ".github/workflows/kernel-sandbox.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parser-sandbox:
+    name: Wasmtime parser sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/parser-sandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+      - name: Format check (host and guest)
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path guest/Cargo.toml
+      - name: Clippy (warnings are failures)
+        run: |
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo clippy --all-targets --locked --manifest-path guest/Cargo.toml -- -D warnings
+      - name: Guest parser tests
+        run: cargo test --locked --manifest-path guest/Cargo.toml
+      - name: Guest module is reproducible and hash-pinned
+        run: |
+          set -euo pipefail
+          guest/build.sh --check
+          PINNED="$(grep -oE '[0-9a-f]{64}' src/lib.rs | head -1)"
+          HAVE="$(sha256sum guest/rout-parsers.wasm | cut -d' ' -f1)"
+          test "$HAVE" = "$PINNED" || { echo "guest $HAVE != pin $PINNED"; exit 1; }
+      - name: Host tests (sandbox escapes and overruns fail closed)
+        run: cargo test --locked
+      - name: CLI verdicts
+        run: |
+          set -euo pipefail
+          cargo build --release --locked
+          BIN=target/release/parser-sandbox
+          printf '<svg><rect/></svg>' | "$BIN" svg
+          if printf '<svg onload="alert(1)"></svg>' | "$BIN" svg; then
+            echo "active SVG was accepted" >&2; exit 1
+          fi
+          if printf 'not cbor' | "$BIN" cbor-attestation; then
+            echo "garbage CBOR was accepted" >&2; exit 1
+          fi
+
+  kernel-sandbox:
+    name: Landlock, eBPF LSM and systemd profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Policy and unit tests
+        run: |
+          set -euo pipefail
+          python3 infra/scripts/policy-check.py
+          python3 -m unittest infra.tests.test_kernel_sandbox -v
+          bash -n infra/host/kernel-sandbox/ebpf/load-rout-lsm.sh \
+            infra/host/dm-verity/verify-verity.sh \
+            infra/host/dm-verity/build-verity-root.sh
+      - name: Compile the eBPF LSM object and verify its hooks
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libbpf-dev bpftool
+          work="$RUNNER_TEMP/lsm" && mkdir -p "$work"
+          cp infra/host/kernel-sandbox/ebpf/rout_lsm.bpf.c "$work/"
+          bpftool btf dump file /sys/kernel/btf/vmlinux format c > "$work/vmlinux.h"
+          clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I"$work" \
+            -c "$work/rout_lsm.bpf.c" -o "$work/rout_lsm.bpf.o"
+          for hook in socket_connect socket_bind sb_mount kernel_load_data bpf ptrace_access_check; do
+            readelf -W -S "$work/rout_lsm.bpf.o" | grep -q "lsm/$hook" || {
+              echo "missing LSM section lsm/$hook" >&2; exit 1; }
+          done
+          echo "eBPF LSM object compiles with all hooks; loading is the staging gate"

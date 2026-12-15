@@ -1,0 +1,10 @@
+# /etc/fstab contract for the dm-verity read-only root. The root
+# device is the verity target systemd sets up from the kernel command
+# line; writable state exists only on the mounts below.
+# <device>                                   <mount>           <type>  <options>                                        <dump> <pass>
+/dev/mapper/root                             /                 ext4    ro,nosuid,nodev                                  0      0
+tmpfs                                        /run/rout-secrets tmpfs   size=16m,mode=0700,nosuid,nodev,noexec           0      0
+tmpfs                                        /tmp              tmpfs   size=256m,mode=1777,nosuid,nodev,noexec          0      0
+tmpfs                                        /var/log/rout     tmpfs   size=64m,mode=0750,nosuid,nodev,noexec           0      0
+# Data nodes only: the DB volume. Never on edge/witness/admin.
+/dev/disk/by-partlabel/rout-db               /srv/rout/postgres ext4   rw,nosuid,nodev,noexec                           0      2

@@ -186,4 +186,12 @@ export const OID = {
   caIssuers: "1.3.6.1.5.5.7.48.2",
   crlDistributionPoints: "2.5.29.31",
   ocspBasic: "1.3.6.1.5.5.7.48.1.1",
+  ed25519: "1.3.101.112",
+  // NIST CSOR ML-DSA (RFC 9881); parameters MUST be absent.
+  mlDsa44: "2.16.840.1.101.3.4.3.17",
+  mlDsa65: "2.16.840.1.101.3.4.3.18",
+  mlDsa87: "2.16.840.1.101.3.4.3.19",
+  commonName: "2.5.4.3",
+  signingTime: "1.2.840.113549.1.9.5",
+  subjectKeyIdentifier: "2.5.29.14",
 } as const;
