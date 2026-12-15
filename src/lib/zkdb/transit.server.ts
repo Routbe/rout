@@ -205,9 +205,15 @@ export class OpenBaoUserKeyTransit implements UserKeyTransitPort {
       await this.#call("POST", `keys/${name}`, {
         type: "aes256-gcm96",
         derived: true,
-        deletion_allowed: true,
         exportable: false,
         allow_plaintext_backup: false,
+      });
+      // deletion_allowed is not a create parameter a real OpenBao
+      // honours (it silently stays false); it is set through the
+      // config endpoint, which only the provision/shred role may
+      // call. Without this, crypto-shredding could never delete.
+      await this.#call("POST", `keys/${name}/config`, {
+        deletion_allowed: true,
       });
     }
     // Read back and verify the properties shredding relies on; a key that

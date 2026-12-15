@@ -1123,6 +1123,8 @@ def main() -> int:
              "allow_plaintext_backup": False}, token=shred_token)
         check("transit provision/shred role creates user key",
               status in (200, 204), str(status))
+        bao.must("POST", f"transit/keys/rout-user-{ZK_USER}/config",
+                 {"deletion_allowed": True}, token=shred_token)
         probe = bao.must("GET", f"transit/keys/rout-user-{ZK_USER}",
                          token=app_token)["data"]
         check("transit app reads key metadata, properties exact",
