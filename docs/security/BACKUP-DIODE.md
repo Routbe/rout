@@ -215,3 +215,22 @@ VersityGW op ScoutFS) blijft activatiebesluit.
    restore-hosts; pgBackRest/WAL-stroom als objectbron aansluiten.
 5. Restore-drill als terugkerende gate (RTO meten), daarna pas
    retentie/Object-Lock-duur definitief zetten.
+
+## Verplicht staging-runbook (gate vóór activatie, 2026-12-15)
+
+De CI-containerproof draaide OpenBao in **dev-mode**. Dat is een
+expliciete gap, geen activatiebewijs. Vóór de eerste echte backup
+moet op staging, met bewijs in het activatiedossier, worden
+aangetoond:
+
+1. OpenBao niet-dev: Raft HA, Shamir-unseal-ceremonie, mTLS op alle
+   Transit-paden, AppRole-file-custody; writer encrypt-only en
+   restore decrypt-only opnieuw bewezen tegen die opstelling.
+2. Productie-Object-Lock-bucket (geen VersityGW-POSIX): COMPLIANCE
+   overwrite/delete/retentie-verkorting geweigerd, writer zonder
+   Delete-recht, backend-tamper gedetecteerd vóór plaintext.
+3. Restore-drill end-to-end (Transit én 2-van-3 shares, 1 share
+   geweigerd) met gemeten RTO.
+
+Zolang een punt openstaat blijft de diode inactief; geen
+productiebucket, -key of -share zonder apart akkoord per punt.
