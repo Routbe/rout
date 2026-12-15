@@ -1,0 +1,62 @@
+# Exit D backup diode: chunked per-object-DEK backup sealing with
+# OpenBao Transit wrap, BLAKE3 Merkle DAG, Ed25519+ML-DSA-65 hybrid
+# manifest signatures and 2-of-3 Shamir DR restore, proven against
+# mock S3/OpenBao (zero network, zero secrets), plus the zero-public-
+# egress policy test for database nodes. Path-filtered, not a required
+# check; design in docs/security/BACKUP-DIODE.md.
+name: backup-diode
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-crypto-core/**"
+      - "docs/security/BACKUP-DIODE.md"
+      - "infra/tests/test_backup_diode_egress.py"
+      - "infra/opentofu/modules/network/**"
+      - "infra/opentofu/modules/storage/**"
+      - ".github/workflows/backup-diode.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-crypto-core/**"
+      - "docs/security/BACKUP-DIODE.md"
+      - "infra/tests/test_backup_diode_egress.py"
+      - "infra/opentofu/modules/network/**"
+      - "infra/opentofu/modules/storage/**"
+      - ".github/workflows/backup-diode.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-diode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup:
+    name: backup diode crypto (mock S3/OpenBao) + DB egress policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        working-directory: crates/rout-crypto-core
+        run: cargo fmt --check
+      - name: Clippy with backup feature (warnings are failures)
+        working-directory: crates/rout-crypto-core
+        run: cargo clippy --all-targets --locked --features backup -- -D warnings
+      - name: Backup diode tests (tamper detect, 2-of-3 restore)
+        working-directory: crates/rout-crypto-core
+        run: cargo test --locked --features backup backup::
+      - name: Validation core unchanged without the feature
+        working-directory: crates/rout-crypto-core
+        run: cargo test --locked
+      - name: Zero public egress from DB nodes (policy test)
+        run: python3 -m unittest infra.tests.test_backup_diode_egress -v

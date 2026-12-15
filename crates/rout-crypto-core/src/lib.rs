@@ -28,6 +28,8 @@
 
 extern crate alloc;
 
+#[cfg(feature = "backup")]
+pub mod backup;
 pub mod dpop;
 pub mod fapi;
 pub mod pkce;

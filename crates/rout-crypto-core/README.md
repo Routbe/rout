@@ -26,6 +26,14 @@ crates and `tools/rout-verify`.
 - **PKCE/redirect** (`pkce`): RFC 7636 shape, constant-time challenge
   comparison, byte-for-byte redirect URI match.
 - **Secrets** (`secret`): zeroize-on-drop, redacted `Debug`, no `Clone`.
+- **Backup diode** (`backup`, feature-gated, off by default): Exit D
+  chunked backup sealing — per-object DEK wrapped by OpenBao Transit
+  and by a 2-of-3 Shamir-split DR root key, AES-256-GCM-SIV /
+  XChaCha20-Poly1305 chunks, BLAKE3 Merkle DAG, Ed25519+ML-DSA-65
+  hybrid-signed manifests, put-only writer traits. Design and honest
+  activation gaps: `docs/security/BACKUP-DIODE.md`. The default build
+  (validation core, wasm, Kani, fuzz) does not compile this module or
+  its dependencies.
 
 ## Verification
 
