@@ -1,0 +1,175 @@
+{
+    "comment": "Exit E desired state: Stalwart replaces ImprovMX (inbound forwarding) and Brevo/SES (transactional) for every owned domain. DESIRED STATE ONLY - nothing here is live, no DNS/mail change happens from this file. Placeholders (REPLACE_*) must be filled from staging proof; infra/scripts/mail-exit-check.py --apply-ready refuses while any remain. ik.me is Infomaniak's domain, not owned, and is deliberately absent.",
+    "domains": [
+        {
+            "domain": "rout.be",
+            "inbound": true,
+            "mailboxes": [
+                "hallo@rout.be",
+                "auth@rout.be",
+                "system@rout.be",
+                "dmarc@rout.be",
+                "postmaster@rout.be",
+                "abuse@rout.be",
+                "ops@rout.be"
+            ],
+            "member_aliases": "exact username@rout.be via alias-engine (confirmed destination, 60s revocation), never catch-all",
+            "outbound": true,
+            "role": "primary-product",
+            "transactional_streams": [
+                "auth",
+                "system"
+            ]
+        },
+        {
+            "comment": "Replaces Brevo/SES envelope domain; its own DMARC p=reject (today p=none is a known gap, desired state fixes it at cutover, not before staging proof).",
+            "domain": "send.rout.be",
+            "inbound": "bounces-only",
+            "mailboxes": [],
+            "member_aliases": "none",
+            "outbound": true,
+            "role": "transactional-envelope",
+            "transactional_streams": [
+                "auth",
+                "system"
+            ]
+        },
+        {
+            "comment": "The ImprovMX exit proper: mx1/mx2.improvmx.com leave the MX set only in the zero-loss window (runbook step 6). rout.dlp.li is the admin web host, not mail: null MX + sp=reject cover it.",
+            "domain": "dlp.li",
+            "inbound": true,
+            "mailboxes": [
+                "postmaster@dlp.li",
+                "abuse@dlp.li"
+            ],
+            "member_aliases": "exact aliases migrated from ImprovMX, SRS-rewritten forwarding, separate reputation lane from rout.be",
+            "outbound": "forwarding-only",
+            "role": "forwarding-and-public-alias-lane",
+            "transactional_streams": []
+        },
+        {
+            "comment": "Today no demonstrable DKIM selector; dual DKIM here is desired state, published before any signing switch.",
+            "domain": "maximilien.brussels",
+            "inbound": true,
+            "mailboxes": [
+                "contact@maximilien.brussels",
+                "postmaster@maximilien.brussels"
+            ],
+            "member_aliases": "none",
+            "outbound": true,
+            "role": "team-ticket-board",
+            "transactional_streams": [
+                "system"
+            ]
+        },
+        {
+            "comment": "Today no DMARC at all; desired p=reject only after rua reporting proves no legitimate sender is missed (runbook gate). No outbound stream = SPF -all with no senders, DKIM selectors still published so a future stream cannot be spoofed into existence silently.",
+            "domain": "maximilien.site",
+            "inbound": true,
+            "mailboxes": [
+                "contact@maximilien.site",
+                "postmaster@maximilien.site"
+            ],
+            "member_aliases": "none",
+            "outbound": false,
+            "role": "legacy-sink",
+            "transactional_streams": []
+        },
+        {
+            "domain": "delplanche.com",
+            "inbound": true,
+            "mailboxes": [
+                "jona@delplanche.com",
+                "postmaster@delplanche.com"
+            ],
+            "member_aliases": "exact aliases only, never catch-all",
+            "outbound": true,
+            "role": "professional-private",
+            "transactional_streams": []
+        },
+        {
+            "comment": "Wind-down: inbound preserved zero-loss, no new aliases, abolition only after the Stalwart move per mailbox governance.",
+            "domain": "delplanche.cloud",
+            "inbound": true,
+            "mailboxes": [
+                "desk@delplanche.cloud",
+                "postmaster@delplanche.cloud"
+            ],
+            "member_aliases": "none",
+            "outbound": true,
+            "role": "work-wind-down-sink",
+            "transactional_streams": []
+        }
+    ],
+    "egress": {
+        "blocked_until": "Infomaniak answer on port 25 + PTR (ticket INK-WZY-83648-794 family) or relay node provisioned",
+        "direct": "own EU IPs, forward-confirmed PTR mx1/mx2.rout.be, port 25 outbound proven before use",
+        "wireguard_relay": "if Infomaniak blocks port 25 or PTR: outbound+inbound via own EU relay node over WireGuard, PROXY v2 preserves client IP for SPF/rate-limits, relay IP carries PTR/SPF/DKIM alignment; flag flip only, same Stalwart queue, zero-loss"
+    },
+    "feature_flags": {
+        "MAIL_ALIAS_PROVIDER": "improvmx",
+        "MAIL_EGRESS_MODE": "direct",
+        "MAIL_TRANSPORT": "infomaniak-smtp",
+        "comment": "Defaults preserve today. Cutover flips one flag at a time, each with its own akkoord (CUTOVER-RUNBOOK.md). MAIL_EGRESS_MODE=wireguard-relay is the port-25-blocked path; there is never a fallback to ImprovMX/Brevo/Infomaniak from 6a-direct."
+    },
+    "mx_hosts": [
+        {
+            "name": "mx1.rout.be",
+            "priority": 10,
+            "ptr_required": true,
+            "role": "primary"
+        },
+        {
+            "name": "mx2.rout.be",
+            "priority": 20,
+            "ptr_required": true,
+            "role": "secondary"
+        }
+    ],
+    "non_mail_hosts": [
+        {
+            "comment": "admin web host; mail to it must hard-fail, never queue",
+            "host": "rout.dlp.li",
+            "mx": "null-mx"
+        }
+    ],
+    "openbao": {
+        "dkim_private_keys": "generated in/held by OpenBao, delivered to Stalwart as tmpfs secret files, never in repo or image",
+        "queue_and_storage_keys": "OpenBao Transit-wrapped DEKs; crypto-shredding a domain destroys its DEK",
+        "rotation": "dual-selector: publish new selector (both algorithms), wait DNS propagation + 7d, switch signing, keep old selector published 30d for in-flight verification, then revoke in OpenBao"
+    },
+    "policy": {
+        "arc_sealing": true,
+        "catch_all": false,
+        "dane_tlsa": {
+            "inbound": true,
+            "matching": 1,
+            "outbound": true,
+            "selector": 1,
+            "usage": 3
+        },
+        "dkim_algorithms": [
+            "ed25519",
+            "rsa2048"
+        ],
+        "dkim_rotation": "openbao-dual-selector",
+        "dmarc": {
+            "adkim": "s",
+            "aspf": "s",
+            "fo": 1,
+            "p": "reject",
+            "pct": 100,
+            "rua": "dmarc@rout.be",
+            "sp": "reject"
+        },
+        "inbound_tls": "required-opportunistic-dane-mta-sts",
+        "mta_sts_max_age": 86400,
+        "mta_sts_mode": "enforce",
+        "outbound_tls": "dane-and-mta-sts-enforced-no-plaintext-fallback-for-enforcing-domains",
+        "queue_encryption_at_rest": true,
+        "spf_qualifier": "-all",
+        "srs_forwarding": true,
+        "storage_encryption_at_rest": true,
+        "tls_rpt_rua": "dmarc@rout.be"
+    }
+}

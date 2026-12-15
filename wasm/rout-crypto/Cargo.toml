@@ -1,0 +1,24 @@
+[package]
+name = "rout-crypto"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT consolidated crypto engine (crates/rout-crypto-core, primitives) in one fixed-memory Wasm module: DPoP, token, PRF-KDF, RVE1 envelope, AEAD, signatures, hybrid PAdES-LTA"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+# Exact versions: the committed .wasm is reproducible only from this lock.
+[dependencies]
+rout-crypto-core = { path = "../../crates/rout-crypto-core", features = ["primitives"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false

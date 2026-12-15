@@ -1,0 +1,514 @@
+{
+  "comment": "Desired DNS for Exit E. NOT LIVE. TTL 300 is the cutover-window value (runbook raises to 3600 after soak). Exactly one active dual DKIM pair per domain (default-ed25519/default-rsa): Stalwart keeps at most one active key per algorithm, so per-stream selector pairs cannot all sign. Every REPLACE_* is filled from staging proof; mail-exit-check.py --apply-ready refuses placeholders. External DMARC report authorisation (_report._dmarc) already exists (batch 1, 2026-12-14) and is not re-declared here.",
+  "zones": {
+    "rout.be": [
+      {
+        "name": "rout.be",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "rout.be",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.rout.be",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.rout.be",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "send.rout.be": [
+      {
+        "name": "send.rout.be",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "send.rout.be",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.send.rout.be",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.send.rout.be",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "dlp.li": [
+      {
+        "name": "dlp.li",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "dlp.li",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.dlp.li",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.dlp.li",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.dlp.li",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "maximilien.brussels": [
+      {
+        "name": "maximilien.brussels",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "maximilien.brussels",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.maximilien.brussels",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.maximilien.brussels",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "maximilien.site": [
+      {
+        "name": "maximilien.site",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "maximilien.site",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.maximilien.site",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.maximilien.site",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.maximilien.site",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "delplanche.com": [
+      {
+        "name": "delplanche.com",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "delplanche.com",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.delplanche.com",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.delplanche.com",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ],
+    "delplanche.cloud": [
+      {
+        "name": "delplanche.cloud",
+        "type": "MX",
+        "ttl": 300,
+        "value": "10 mx1.rout.be."
+      },
+      {
+        "name": "delplanche.cloud",
+        "type": "MX",
+        "ttl": 300,
+        "value": "20 mx2.rout.be."
+      },
+      {
+        "name": "delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=spf1 mx -all"
+      },
+      {
+        "name": "_dmarc.delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DMARC1; p=reject; sp=reject; pct=100; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "_mta-sts.delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=STSv1; id=REPLACE_MTA_STS_POLICY_ID"
+      },
+      {
+        "name": "mta-sts.delplanche.cloud",
+        "type": "A",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV4"
+      },
+      {
+        "name": "mta-sts.delplanche.cloud",
+        "type": "AAAA",
+        "ttl": 300,
+        "value": "REPLACE_MTA_STS_HOST_IPV6"
+      },
+      {
+        "name": "_smtp._tls.delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=TLSRPTv1; rua=mailto:dmarc@rout.be"
+      },
+      {
+        "name": "default-ed25519._domainkey.delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=ed25519; p=REPLACE_ED25519_PUBLIC_KEY"
+      },
+      {
+        "name": "default-rsa._domainkey.delplanche.cloud",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      }
+    ]
+  },
+  "mx_host_records": [
+    {
+      "name": "mx1.rout.be",
+      "type": "A",
+      "ttl": 300,
+      "value": "REPLACE_MX_IPV4"
+    },
+    {
+      "name": "mx1.rout.be",
+      "type": "AAAA",
+      "ttl": 300,
+      "value": "REPLACE_MX_IPV6"
+    },
+    {
+      "name": "_25._tcp.mx1.rout.be",
+      "type": "TLSA",
+      "ttl": 300,
+      "value": "3 1 1 REPLACE_SPKI_SHA256"
+    },
+    {
+      "name": "REPLACE_PTR_IPV4.in-addr.arpa",
+      "type": "PTR",
+      "ttl": 300,
+      "value": "mx1.rout.be.",
+      "comment": "set at IP provider (Infomaniak or relay), forward-confirmed"
+    },
+    {
+      "name": "REPLACE_PTR_IPV6.ip6.arpa",
+      "type": "PTR",
+      "ttl": 300,
+      "value": "mx1.rout.be.",
+      "comment": "set at IP provider, forward-confirmed"
+    },
+    {
+      "name": "mx2.rout.be",
+      "type": "A",
+      "ttl": 300,
+      "value": "REPLACE_MX_IPV4"
+    },
+    {
+      "name": "mx2.rout.be",
+      "type": "AAAA",
+      "ttl": 300,
+      "value": "REPLACE_MX_IPV6"
+    },
+    {
+      "name": "_25._tcp.mx2.rout.be",
+      "type": "TLSA",
+      "ttl": 300,
+      "value": "3 1 1 REPLACE_SPKI_SHA256"
+    },
+    {
+      "name": "REPLACE_PTR_IPV4.in-addr.arpa",
+      "type": "PTR",
+      "ttl": 300,
+      "value": "mx2.rout.be.",
+      "comment": "set at IP provider (Infomaniak or relay), forward-confirmed"
+    },
+    {
+      "name": "REPLACE_PTR_IPV6.ip6.arpa",
+      "type": "PTR",
+      "ttl": 300,
+      "value": "mx2.rout.be.",
+      "comment": "set at IP provider, forward-confirmed"
+    }
+  ],
+  "non_mail_hosts": [
+    {
+      "name": "rout.dlp.li",
+      "type": "MX",
+      "ttl": 300,
+      "value": "0 .",
+      "comment": "null MX (RFC 7505)"
+    }
+  ]
+}

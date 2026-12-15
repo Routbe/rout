@@ -1,0 +1,12 @@
+# Stalwart node — PLACEHOLDERS ONLY. Keys generated on-node at provision.
+[Interface]
+Address = 10.99.0.2/30
+PrivateKey = REPLACE_STALWART_PRIVATE_KEY_GENERATED_ON_NODE
+# Policy routing at provision: only SMTP egress (25/tcp) via wg-mail;
+# submission/IMAP/JMAP and all other traffic never enter the tunnel.
+[Peer]
+# EU relay node
+PublicKey = REPLACE_RELAY_PUBLIC_KEY
+Endpoint = REPLACE_RELAY_ENDPOINT:51820
+AllowedIPs = 10.99.0.1/32
+PersistentKeepalive = 25
