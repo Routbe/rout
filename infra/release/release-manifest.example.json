@@ -1,0 +1,67 @@
+{
+  "commit": "de8410269d2584f21da75bcbce657d7ec09e7c28",
+  "components": {
+    "rout-admin": {
+      "build_digests": [
+        "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      ],
+      "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "dm_verity_root_hash": "6666666666666666666666666666666666666666666666666666666666666666",
+      "platform": "linux/amd64",
+      "runtime_dir": "/run/rout-admin",
+      "sbom_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "secret_names": [
+        "APP_MODE",
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "ADMIN_BOOTSTRAP_TOKEN"
+      ],
+      "db_role": "rout_admin"
+    },
+    "rout-app": {
+      "build_digests": [
+        "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "dm_verity_root_hash": "5555555555555555555555555555555555555555555555555555555555555555",
+      "platform": "linux/amd64",
+      "runtime_dir": "/run/rout-app",
+      "sbom_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "secret_names": [
+        "APP_MODE",
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "ROUT_VAULT_KEK",
+        "PSP_ENCRYPTION_KEY"
+      ],
+      "db_role": "rout_app"
+    }
+  },
+  "edge": {
+    "caddyfile_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+    "canary_steps": [
+      0,
+      1,
+      5,
+      25,
+      50,
+      100
+    ],
+    "envoy_sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+  },
+  "schema": "rout.release-manifest/v1",
+  "signing": {
+    "cosign_identity": "https://github.com/Routbe/rout/.github/workflows/assurance.yml@refs/heads/main",
+    "cosign_issuer": "https://token.actions.githubusercontent.com",
+    "keyless": true
+  },
+  "tlog": {
+    "leaf_index": null,
+    "max_cosignature_age_seconds": 3600,
+    "origin": "rout.be/log",
+    "witness_quorum": 2
+  },
+  "version": "0.0.0-example-not-a-release"
+}

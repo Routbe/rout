@@ -1,0 +1,13 @@
+# EU relay node — PLACEHOLDERS ONLY. Keys generated on-node at provision.
+[Interface]
+Address = 10.99.0.1/30
+ListenPort = 51820
+PrivateKey = REPLACE_RELAY_PRIVATE_KEY_GENERATED_ON_NODE
+# nftables (separate file at provision): default-deny; DNAT 25/tcp to
+# 10.99.0.2 with PROXY v2 header injected by the SMTP proxy, SNAT
+# outbound 25/tcp from 10.99.0.2 to the relay egress IP (PTR mx1.rout.be).
+[Peer]
+# Stalwart node (Swiss stack)
+PublicKey = REPLACE_STALWART_PUBLIC_KEY
+AllowedIPs = 10.99.0.2/32
+PersistentKeepalive = 25

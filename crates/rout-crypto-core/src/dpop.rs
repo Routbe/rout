@@ -188,6 +188,16 @@ impl DpopProof<Consumed> {
     pub fn bound_jkt(&self) -> &str {
         &self.jkt
     }
+
+    /// Consumed `jti` (for the caller's replay record / audit log).
+    pub fn jti(&self) -> &str {
+        &self.claims.jti
+    }
+
+    /// Proof `iat` (seconds since epoch).
+    pub fn iat(&self) -> i64 {
+        self.claims.iat
+    }
 }
 
 #[cfg(test)]

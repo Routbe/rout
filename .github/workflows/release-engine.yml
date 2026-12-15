@@ -1,0 +1,267 @@
+# Vercel-exit release engine: manifest separation, SLSA provenance,
+# Cosign sign/verify over the manifest digest, blue/green canary
+# promotion and subsecond auto-rollback, Envoy config invariants.
+# Prepare-only: no registry push, no deployment, no cloud contact,
+# no real signing key (throwaway CI key for the round-trip proof;
+# release signing stays keyless on main). See infra/release/README.md.
+name: Release engine (exit canary)
+
+on:
+  pull_request:
+    paths:
+      - "infra/release/**"
+      - "infra/edge/**"
+      - "infra/host/kernel-sandbox/**"
+      - "infra/scripts/policy-check.py"
+      - "infra/tests/test_release_engine.py"
+      - "infra/tests/test_pq_edge.py"
+      - "deploy/systemd/rout-app.service"
+      - "deploy/systemd/rout-admin.service"
+      - "deploy/systemd/envoy.service"
+      - "crates/rout-privacy-pass/**"
+      - "infra/host/dm-verity/**"
+      - "infra/supply-chain/pins.json"
+      - "src/lib/pow-wasm/privacy-pass-sketch.ts"
+      - "src/lib/pow-wasm/privacy-pass-sketch.test.ts"
+      - ".github/workflows/release-engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/release/**"
+      - "infra/edge/**"
+      - ".github/workflows/release-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-engine:
+    name: Manifest + SLSA + canary rollback (fail-closed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Release engine unit tests (separation + rollback negatives)
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s infra/tests -p 'test_release_engine.py' -v
+          python3 -m unittest discover -s infra/tests -p 'test_pq_edge.py' -v
+          python3 infra/scripts/policy-check.py
+
+      - name: Manifest validates, SLSA provenance binds and refuses drift
+        run: |
+          set -euo pipefail
+          python3 infra/release/release_engine.py verify-manifest \
+            --manifest infra/release/release-manifest.example.json
+          python3 infra/release/release_engine.py provenance \
+            --manifest infra/release/release-manifest.example.json \
+            > "$RUNNER_TEMP/provenance.json"
+          python3 infra/release/release_engine.py verify-provenance \
+            --manifest infra/release/release-manifest.example.json \
+            --provenance "$RUNNER_TEMP/provenance.json"
+          python3 - <<'PY'
+          import json, os
+          stmt = json.load(open(os.path.join(
+              os.environ["RUNNER_TEMP"], "provenance.json")))
+          assert stmt["predicateType"] == "https://slsa.dev/provenance/v1"
+          names = {s["name"] for s in stmt["subject"]}
+          assert names == {"rout-app", "rout-admin",
+                           "rout-release-manifest"}, names
+          builder = stmt["predicate"]["runDetails"]["builder"]["id"]
+          assert builder.endswith("assurance.yml@refs/heads/main"), builder
+          print("SLSA subjects/builder OK:", sorted(names))
+          PY
+          # Tampered provenance must be refused.
+          python3 - <<'PY'
+          import json, os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "provenance.json")
+          stmt = json.load(open(path))
+          stmt["subject"][0]["digest"]["sha256"] = "f" * 64
+          json.dump(stmt, open(path, "w"))
+          PY
+          if python3 infra/release/release_engine.py verify-provenance \
+              --manifest infra/release/release-manifest.example.json \
+              --provenance "$RUNNER_TEMP/provenance.json"; then
+            echo "tampered provenance verified" >&2; exit 1
+          fi
+          echo "provenance drift refused"
+
+      - name: Cosign sign/verify manifest digest (pinned binary, tamper refused)
+        run: |
+          set -euo pipefail
+          COSIGN_VERSION="$(python3 -c "import json; print(json.load(open('infra/attestation/toolchain.json'))['cosign']['version'])")"
+          COSIGN_SHA256="$(python3 -c "import json; print(json.load(open('infra/attestation/toolchain.json'))['cosign']['linuxAmd64Sha256'])")"
+          curl -fsSL -o "$RUNNER_TEMP/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  $RUNNER_TEMP/cosign" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cosign"
+          python3 infra/release/release_engine.py manifest-digest \
+            --manifest infra/release/release-manifest.example.json \
+            > "$RUNNER_TEMP/manifest-digest.txt"
+          cd "$RUNNER_TEMP"
+          export COSIGN_PASSWORD=ci-throwaway
+          ./cosign generate-key-pair >/dev/null
+          ./cosign signing-config create --no-default-fulcio --no-default-oidc \
+            --no-default-rekor --no-default-tsa --out signing-config.json
+          ./cosign sign-blob --key cosign.key --signing-config signing-config.json \
+            --bundle manifest-digest.bundle --yes manifest-digest.txt
+          ./cosign verify-blob --key cosign.pub --bundle manifest-digest.bundle \
+            --insecure-ignore-tlog manifest-digest.txt
+          echo "tampered" >> manifest-digest.txt
+          if ./cosign verify-blob --key cosign.pub \
+              --bundle manifest-digest.bundle \
+              --insecure-ignore-tlog manifest-digest.txt; then
+            echo "cosign verified a tampered manifest digest" >&2; exit 1
+          fi
+          rm -f cosign.key cosign.pub
+          echo "cosign manifest sign/verify OK, tamper refused"
+
+      - name: Canary promotion walk + auto-rollback flip under 1s
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys, time
+          tmp = os.environ["RUNNER_TEMP"]
+          good = {"rout_verify_verdict": "pass", "compliance_failures": 0,
+                  "health_ok": True, "canary_requests": 5000,
+                  "canary_5xx": 0, "p99_ms": 180}
+          json.dump(good, open(f"{tmp}/evidence-good.json", "w"))
+          bad = {**good, "compliance_failures": 1}
+          json.dump(bad, open(f"{tmp}/evidence-bad.json", "w"))
+
+          def decide(current, evidence):
+              start = time.monotonic()
+              out = subprocess.check_output(
+                  [sys.executable, "infra/release/release_engine.py", "decide",
+                   "--current-green-pct", str(current),
+                   "--evidence", evidence,
+                   "--rds-out", f"{tmp}/rds.json"], text=True)
+              return json.loads(out), time.monotonic() - start
+
+          current = 0
+          for expected in (1, 5, 25, 50, 100):
+              result, elapsed = decide(current, f"{tmp}/evidence-good.json")
+              assert result["action"] == "promote", result
+              assert result["to_green_pct"] == expected, result
+              assert elapsed < 1.0, elapsed
+              current = expected
+          print("canary walk 0->1->5->25->50->100 OK, each flip <1s")
+          result, elapsed = decide(50, f"{tmp}/evidence-bad.json")
+          assert result["action"] == "rollback", result
+          assert result["to_green_pct"] == 0, result
+          assert result["within_rollback_budget"], result
+          assert elapsed < 1.0, elapsed
+          rds = json.load(open(f"{tmp}/rds.json"))
+          text = json.dumps(rds)
+          assert '"weight": 100' in text and '"weight": 0' in text
+          print(f"auto-rollback 50->0 in {result['elapsed_ms']}ms "
+                f"(budget 1000ms), reasons: {result['reasons']}")
+          PY
+
+      - name: Envoy config invariants (blue/green, zero-IP, unix admin)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          envoy = open("infra/edge/envoy.yaml").read()
+          assert envoy.count(
+              "ecdh_curves: [X25519MLKEM768, X25519, P-256]") == 6
+          assert envoy.count("tls_minimum_protocol_version: TLSv1_3") == 6
+          for cluster in ("app_blue", "app_green",
+                          "rout_admin_blue", "rout_admin_green"):
+              assert f"name: {cluster}" in envoy, cluster
+          assert envoy.count("health_checks:") == 4
+          assert envoy.count("outlier_detection:") == 4
+          assert "path: /run/rout-envoy/rds.json" in envoy
+          assert "pipe: { path: /run/rout-envoy/admin.sock" in envoy
+          assert "port_value: 9901" not in envoy
+          assert "DOWNSTREAM_REMOTE_ADDRESS" not in envoy
+          assert "skip_xff_append: true" in envoy
+          assert "require_client_certificate: true" in envoy
+          assert not re.search(r"PRIVATE KEY", envoy)
+          print("envoy invariants OK: 6 PQ TLS contexts, 4 clusters, "
+                "filesystem RDS, unix admin, zero-IP log")
+          PY
+          grep -q "ExecStartPre=.*render-rds --green-pct 0" \
+            deploy/systemd/envoy.service
+          grep -q "attestation-gate.ts" deploy/systemd/rout-admin.service
+          grep -q "/run/rout-admin/runtime.env" \
+            deploy/systemd/rout-admin.service
+          if grep -qE "Environment=.*ROUT_VAULT_KEK|ROUT_VAULT_KEK=" deploy/systemd/rout-admin.service; then
+            echo "vault KEK named in admin unit" >&2; exit 1
+          fi
+          echo "systemd units OK"
+
+  privacy-pass:
+    name: Privacy Pass issuance/redemption/replay (hard-off gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-privacy-pass
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format + clippy (warnings are failures)
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+      - name: VOPRF + blind RSA issuance, redemption, replay, forgery
+        run: cargo test --locked
+
+  envoy-proof:
+    name: Envoy validate + live blue/green fault/rollback traffic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Envoy container validates prod config, drives traffic
+        run: bash infra/edge/test/run-bluegreen.sh
+
+  kernel-proof:
+    name: Seccomp EPERM/SIGSYS runtime + dm-verity tamper loopback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install veritysetup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cryptsetup-bin
+      - name: Seccomp deny set matches systemd profiles, then really denies
+        run: |
+          set -euo pipefail
+          for conf in infra/host/kernel-sandbox/systemd/envoy.50-kernel-sandbox.conf \
+                      infra/host/kernel-sandbox/systemd/rout-app.50-kernel-sandbox.conf \
+                      infra/host/kernel-sandbox/systemd/rout-admin.50-kernel-sandbox.conf; do
+            grep -q "SystemCallErrorNumber=EPERM" "$conf"
+            grep -q "~@mount" "$conf"
+            grep -q "~@module" "$conf"
+            grep -q "~@debug" "$conf"
+            grep -q "~@privileged" "$conf"
+          done
+          gcc -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/seccomp-proof" \
+            infra/host/kernel-sandbox/test/seccomp-proof.c
+          "$RUNNER_TEMP/seccomp-proof" eperm
+          "$RUNNER_TEMP/seccomp-proof" sigsys
+      - name: dm-verity format, verify, tamper refusal, loopback
+        env:
+          REQUIRE_LOOPBACK: "1"
+        run: bash infra/host/dm-verity/test/verity-proof.sh
