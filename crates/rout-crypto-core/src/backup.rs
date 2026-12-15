@@ -122,7 +122,15 @@ impl Entropy for OsEntropy {
             let _ = out;
             Err(Error::Entropy)
         }
-        #[cfg(not(kani))]
+        #[cfg(all(not(kani), target_arch = "wasm32"))]
+        {
+            // The backup service is native; the wasm engines never
+            // enable `backup`. Fail closed rather than pull a JS
+            // entropy backend into the reproducible wasm graph.
+            let _ = out;
+            Err(Error::Entropy)
+        }
+        #[cfg(all(not(kani), not(target_arch = "wasm32")))]
         getrandom::fill(out).map_err(|_| Error::Entropy)
     }
 }
