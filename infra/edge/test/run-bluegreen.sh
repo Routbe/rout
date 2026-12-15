@@ -73,6 +73,10 @@ commonName = supplied
 EOF
 openssl ca -config "$WORK/ca.cnf" -gencrl \
   -out "$SECRETS/admin-client-ca/crl.pem"
+# mktemp -d is 0700; the Envoy container user must traverse it to
+# read the throwaway certs (else: "incomplete private key").
+chmod 755 "$WORK" "$SECRETS" "$SECRETS"/* "$RUNTIME" "$LOGS"
+chmod 644 "$SECRETS"/*/*
 find "$SECRETS" -type f -printf "%p %s bytes\n" | sort
 python3 "$REPO/infra/release/release_engine.py" render-rds \
   --green-pct 0 --out "$RUNTIME/rds.json"
