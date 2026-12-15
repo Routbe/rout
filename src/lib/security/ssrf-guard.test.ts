@@ -170,8 +170,20 @@ describe("pinnedOutboundFetch (central egress guard)", () => {
       pinnedOutboundFetch("https://example.org/hook", { method: "POST", body: "{}" }, { maxRedirects: 3 }),
     ).rejects.toThrow(/Redirect refused/);
 
+    // A 307/308 replay keeps the body, so it may only stay on the same
+    // origin: cross-origin it would hand the payload (and any secret in
+    // it) to a host the caller never chose.
+    mocks.responses = [{ status: 307, headers: { location: "https://other.example/hook" } }];
+    await expect(
+      pinnedOutboundFetch(
+        "https://example.org/hook",
+        { method: "POST", body: "{}", headers: { authorization: "Bearer secret" } },
+        { maxRedirects: 3 },
+      ),
+    ).rejects.toThrow(/Redirect refused/);
+
     mocks.responses = [
-      { status: 307, headers: { location: "https://other.example/hook" } },
+      { status: 307, headers: { location: "https://example.org/hook2" } },
       { status: 200, chunks: [new TextEncoder().encode("ok")] },
     ];
     const res = await pinnedOutboundFetch(
@@ -180,8 +192,34 @@ describe("pinnedOutboundFetch (central egress guard)", () => {
       { maxRedirects: 3 },
     );
     expect(res.status).toBe(200);
+    const sameOriginHeaders = mocks.calls.at(-1)!.options["headers"] as Record<string, string>;
+    expect(sameOriginHeaders["authorization"]).toBe("Bearer secret");
+  });
+
+  it("drops every credential header on a cross-origin redirect, not only Authorization", async () => {
+    mocks.responses = [
+      { status: 302, headers: { location: "https://other.example/hook" } },
+      { status: 200, chunks: [new TextEncoder().encode("ok")] },
+    ];
+    const res = await pinnedOutboundFetch(
+      "https://example.org/hook",
+      {
+        headers: {
+          authorization: "Bearer secret",
+          cookie: "session=secret",
+          "x-api-key": "secret",
+          "x-rout-signature": "t=1,v1=secret",
+          "proxy-authorization": "Basic secret",
+          accept: "application/json",
+        },
+      },
+      { maxRedirects: 3 },
+    );
+    expect(res.status).toBe(200);
     const secondHeaders = mocks.calls.at(-1)!.options["headers"] as Record<string, string>;
-    expect(secondHeaders["authorization"]).toBeUndefined();
+    for (const name of ["authorization", "cookie", "x-api-key", "x-rout-signature", "proxy-authorization"])
+      expect(secondHeaders[name], name).toBeUndefined();
+    expect(secondHeaders["accept"]).toBe("application/json");
     expect(secondHeaders["host"]).toBe("other.example");
   });
 

@@ -1,12 +1,17 @@
 # Fase 5 / P1b: hardened container builds with CycloneDX SBOM and SLSA
-# provenance. Builds app, omni-worker and migrator images (digest-pinned
-# bases, non-root, read-only rootfs at runtime via compose), generates a
-# CycloneDX SBOM per image and, on main, attests build provenance.
-# Nothing is pushed to a registry from PRs.
-# Supply-chain hard gate (Jona 2026-12-14): exact linux/amd64 digests for
-# the Swiss nodes (infra/supply-chain/images.lock.json), mirrored registry
-# + Cosign + CycloneDX SBOM. A missing/mismatched digest, signature or
-# SBOM fails this workflow; there is no warning-only path.
+# provenance. Builds app, omni-worker and migrator images for exactly
+# linux/amd64 (the Swiss nodes; amd64 manifest digests pinned in
+# infra/supply-chain/pins.json, no floating tags, no multi-arch index),
+# generates a non-empty CycloneDX SBOM per image, signs and verifies
+# that SBOM with the pinned cosign binary, and proves the
+# mirrored-registry gate refuses when unconfigured. On main it also
+# attests build provenance. Nothing is pushed to a registry from PRs;
+# nodes pull only mirrored digests after cosign verify + SBOM
+# attestation (supply-chain-check.py --require-mirror).
+# Supply-chain hard gate (Jona 2026-12-14, #111): exact linux/amd64
+# index+platform digests also locked in infra/supply-chain/images.lock.json
+# and checked below (DIGEST MISMATCH fails); mirrored registry + Cosign +
+# CycloneDX SBOM, no warning-only path. Both locks must agree.
 name: Containers
 
 on:
@@ -16,13 +21,16 @@ on:
       - "worker/Dockerfile"
       - "docker-compose.yml"
       - "Caddyfile"
-      - "infra/supply-chain/**"
-      - "infra/scripts/verify-release-images.sh"
       - "package.json"
       - "bun.lock"
       - "worker/package.json"
       - "worker/bun.lock"
       - ".github/workflows/containers.yml"
+      - "infra/supply-chain/**"
+      - "infra/scripts/supply-chain-check.py"
+      - "infra/scripts/verify-release-images.sh"
+      - "infra/tests/test_supply_chain.py"
+      - "infra/tests/test_supply_chain_gate.py"
   push:
     branches: [main]
     paths:
@@ -33,24 +41,30 @@ on:
       - "bun.lock"
       - "worker/package.json"
       - "worker/bun.lock"
+      - ".github/workflows/containers.yml"
+      - "infra/supply-chain/**"
+      - "infra/scripts/supply-chain-check.py"
+      - "infra/scripts/verify-release-images.sh"
+      - "infra/tests/test_supply_chain.py"
+      - "infra/tests/test_supply_chain_gate.py"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   COSIGN_VERSION: "3.1.6"
   COSIGN_SHA256: "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
   TARGET_PLATFORM: "linux/amd64"
 
-concurrency:
-  group: containers-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build + SBOM (${{ matrix.image }})
-    runs-on: ubuntu-latest
+    name: Build linux/amd64 + SBOM + cosign gate (${{ matrix.image }})
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
@@ -82,10 +96,22 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           tags: ${{ matrix.image }}:ci
-          platforms: linux/amd64
+          # No platforms: input here: with load + SBOM/provenance
+          # attestations buildx would export a manifest list, which
+          # the docker exporter refuses. The architecture is still
+          # explicit and enforced: the amd64 manifest digest in
+          # every Dockerfile, the pinned ubuntu-24.04 (amd64) runner,
+          # and the gate step below asserting the built image is
+          # linux/amd64 before anything else passes.
           load: true
-          sbom: true
-          provenance: mode=max
+          # In-build SBOM/provenance attestations make buildx export
+          # a manifest list, which the docker exporter refuses on
+          # load with the amd64 manifest-digest bases. They were
+          # never pushed anywhere; the SBOM that counts is the
+          # CycloneDX document below, cosign-signed and verified in
+          # this job, and provenance is attested on main below.
+          sbom: false
+          provenance: false
       - name: CycloneDX SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
@@ -93,10 +119,51 @@ jobs:
           format: cyclonedx-json
           output-file: sbom-${{ matrix.image }}.cyclonedx.json
           upload-artifact: false
+      - name: Supply-chain gate (amd64 pins, non-empty CycloneDX SBOM)
+        run: |
+          set -euo pipefail
+          python3 infra/scripts/supply-chain-check.py \
+            --sbom "sbom-${{ matrix.image }}.cyclonedx.json"
+          arch="$(docker image inspect ${{ matrix.image }}:ci --format '{{.Architecture}}')"
+          os="$(docker image inspect ${{ matrix.image }}:ci --format '{{.Os}}')"
+          echo "built image platform: $os/$arch"
+          [ "$os" = "linux" ] && [ "$arch" = "amd64" ]
+      - name: Install pinned cosign (linux/amd64, checksum-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o cosign "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          chmod +x cosign
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          ./cosign version
+      - name: Cosign sign + verify the SBOM; mirror gate refuses unconfigured
+        run: |
+          set -euo pipefail
+          # Keyless (GitHub OIDC -> Fulcio/Rekor): the SBOM that ships
+          # with this image is signed by this workflow identity and
+          # verified against it. A signature that does not verify, or
+          # an identity that is not this workflow, fails the gate.
+          cosign sign-blob --yes \
+            --bundle "sbom-${{ matrix.image }}.sigstore.json" \
+            "sbom-${{ matrix.image }}.cyclonedx.json"
+          cosign verify-blob \
+            --bundle "sbom-${{ matrix.image }}.sigstore.json" \
+            --certificate-identity-regexp '^https://github\.com/Routbe/rout/\.github/workflows/containers\.yml@refs/(heads/.+|pull/[0-9]+/merge)$' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "sbom-${{ matrix.image }}.cyclonedx.json"
+          # Deploy half of the gate: without a mirrored registry and a
+          # cosign identity it must refuse, never fall back upstream.
+          if python3 infra/scripts/supply-chain-check.py --require-mirror; then
+            echo "mirror gate passed without a mirror: fail-open" >&2; exit 1
+          fi
+          echo "mirror gate correctly refused without ROUT_MIRROR_REGISTRY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-${{ matrix.image }}
-          path: sbom-${{ matrix.image }}.cyclonedx.json
+          path: |
+            sbom-${{ matrix.image }}.cyclonedx.json
+            sbom-${{ matrix.image }}.sigstore.json
           retention-days: 90
       - name: Non-root + read-only rootfs smoke
         run: |
@@ -110,16 +177,27 @@ jobs:
           subject-name: ${{ matrix.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: false
-      - name: Install pinned Cosign (checksum-verified, linux/amd64)
+      - name: Pinned third-party images resolve to linux/amd64 at the pin
+        if: matrix.image == 'rout-app'
         run: |
           set -euo pipefail
-          curl -fsSL -o "$RUNNER_TEMP/cosign" \
-            "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
-          echo "${COSIGN_SHA256}  $RUNNER_TEMP/cosign" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/cosign"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/cosign" version
-      - name: Hard gate — locked digests exact for linux/amd64
+          # Pull by the exact amd64 manifest digest from pins.json and
+          # prove the resolved image really is linux/amd64. A moved
+          # tag cannot change this; a wrong-arch manifest fails here.
+          python3 - <<'PY' > "$RUNNER_TEMP/pinned-refs.txt"
+          import json
+          pins = json.load(open("infra/supply-chain/pins.json"))
+          for image in pins["images"]:
+              print(image["name"], image["reference"])
+          PY
+          while read -r name ref; do
+            docker pull --platform linux/amd64 "$ref" >/dev/null
+            platform="$(docker image inspect "$ref" --format '{{.Os}}/{{.Architecture}}')"
+            echo "$name $ref -> $platform"
+            [ "$platform" = "linux/amd64" ] || {
+              echo "pinned $name resolved to $platform, not linux/amd64" >&2; exit 1; }
+          done < "$RUNNER_TEMP/pinned-refs.txt"
+      - name: Hard gate — locked digests exact for linux/amd64 (images.lock.json)
         if: matrix.image == 'rout-app'
         run: |
           set -euo pipefail
@@ -127,8 +205,14 @@ jobs:
           import json, subprocess, sys
           lock = json.load(open("infra/supply-chain/images.lock.json"))
           assert lock["targetPlatform"] == "linux/amd64"
+          pins = {i["name"]: i for i in json.load(open("infra/supply-chain/pins.json"))["images"]}
           for img in lock["images"]:
               ref = img["reference"]
+              # Both locks must agree on index and amd64 platform digest.
+              pin = pins.get(img["name"]) or pins.get(img["name"] + "-alpine")
+              assert pin is not None, f"no pins.json entry for {img['name']}"
+              assert pin["index_digest"] == img["indexDigest"], f"lock/pins index drift {ref}"
+              assert pin["digest"] == img["platformDigest"], f"lock/pins platform drift {ref}"
               out = subprocess.run(
                   ["docker", "buildx", "imagetools", "inspect", ref, "--raw"],
                   capture_output=True, check=True).stdout
@@ -152,7 +236,7 @@ jobs:
           cat sbom-${{ matrix.image }}.cyclonedx.json release-digest.txt > cosign-payload.txt
           cosign sign-blob --yes --bundle cosign-bundle.json cosign-payload.txt
           cosign verify-blob --bundle cosign-bundle.json \
-            --certificate-identity-regexp '^https://github.com/Routbe/rout/\.github/workflows/containers\.yml@.*$' \
+            --certificate-identity-regexp '^https://github\.com/Routbe/rout/\.github/workflows/containers\.yml@refs/(heads/.+|pull/[0-9]+/merge)$' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             cosign-payload.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

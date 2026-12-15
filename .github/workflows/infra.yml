@@ -1,10 +1,13 @@
-# Phase 5 infrastructure validation: OpenTofu fmt/validate/test with
-# mock providers, tflint, checkov (fail-closed), unit/policy tests,
-# PKI issuance negatives, Caddy adapt and nftables syntax. This is the
-# mandatory pre-apply gate wherever infra is touched (Jona 2026-12-14):
-# tofu fmt + validate + provider schema + mock tests + tflint + checkov
-# must all pass before any apply is even considered. No cloud
-# contact, no credentials, no plan against a real account, no apply.
+# Phase 5 infrastructure validation. The mandatory pre-apply gate
+# (infra/scripts/pre-apply-gate.sh: linux/amd64 supply-chain pins,
+# tofu fmt/validate/provider-schema/test, tflint, checkov, policy and
+# unit tests, all fail-closed) runs here exactly as an operator must
+# run it before any apply; a missing tool fails instead of skipping.
+# Plus PKI issuance negatives, Caddy adapt and nftables syntax. No
+# cloud contact, no credentials, no plan against a real account, no apply.
+# Mandatory wherever infra is touched (Jona 2026-12-14, #111): tofu fmt +
+# validate + provider schema (non-empty resource schemas) + mock tests +
+# tflint + checkov must all pass before any apply is even considered.
 name: Infra
 
 on:
@@ -12,11 +15,19 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/infra.yml"
+      - ".github/workflows/containers.yml"
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
   push:
     branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/infra.yml"
+      - ".github/workflows/containers.yml"
+      - "Dockerfile"
+      - "worker/Dockerfile"
+      - "docker-compose.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,8 +48,8 @@ env:
 
 jobs:
   validate:
-    name: OpenTofu + policy validation
-    runs-on: ubuntu-latest
+    name: Pre-apply gate (tofu validate + schema/lint) + policy
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,63 +72,22 @@ jobs:
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
           ./tofu version && ./tflint --version && ./caddy version
 
-      - name: OpenTofu fmt, validate and mock-provider tests
-        run: |
-          set -euo pipefail
-          tofu fmt -check -recursive infra/opentofu
-          cd infra/opentofu/environments/staging
-          tofu init -backend=false -input=false
-          tofu validate
-          # Provider schema gate: both providers must resolve their full
-          # schema; a partial/empty schema fails pre-apply. The schema
-          # command needs an initialized backend, so it runs on a temp
-          # copy with the s3 backend block stripped (no state contact).
-          schema_copy="$RUNNER_TEMP/tofu-schema-copy"
-          cp -r "$GITHUB_WORKSPACE/infra/opentofu" "$schema_copy"
-          python3 - "$schema_copy/environments/staging/versions.tf" <<'PYEOF'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1])
-          p.write_text(p.read_text().replace('backend "s3" {}', ""))
-          PYEOF
-          (cd "$schema_copy/environments/staging" && \
-            tofu init -backend=false -input=false >/dev/null && \
-            tofu providers schema -json > "$RUNNER_TEMP/tofu-schema.json")
-          python3 - <<'PY'
-          import json, os, sys
-          doc = json.load(open(os.environ["RUNNER_TEMP"] + "/tofu-schema.json"))
-          schemas = doc.get("provider_schemas", {})
-          for needle in ("openstack", "aws"):
-              hits = [k for k in schemas if needle in k]
-              if not hits or not schemas[hits[0]].get("resource_schemas"):
-                  print(f"provider schema missing/empty: {needle}", file=sys.stderr)
-                  sys.exit(1)
-              print("schema OK", hits[0], len(schemas[hits[0]]["resource_schemas"]), "resources")
-          PY
-          tofu test
+      - name: Install checkov (pinned version, gate input)
+        run: python3 -m pip install --quiet "checkov==${CHECKOV_VERSION}"
 
-      - name: tflint
-        run: |
-          set -euo pipefail
-          cd infra/opentofu
-          tflint --recursive --minimum-failure-severity=warning
+      - name: Mandatory pre-apply gate (fail-closed, same script as operators)
+        run: infra/scripts/pre-apply-gate.sh
 
-      - name: checkov (fail-closed)
+      - name: Host hardening dry-runs and shell syntax
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet "checkov==${CHECKOV_VERSION}"
-          checkov -d infra/opentofu --framework terraform --compact --quiet
-
-      - name: Unit and policy tests
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s infra/tests -v
-          python3 infra/scripts/policy-check.py
           for role in edge data witness admin; do
             ROLE=$role ROUT_HARDEN_DRY_RUN=1 infra/host/harden-node.sh
           done
           bash -n infra/pki/rout-pki.sh infra/host/harden-node.sh \
             infra/host/dm-verity/build-verity-root.sh \
-            infra/host/dm-verity/verify-verity.sh
+            infra/host/dm-verity/verify-verity.sh \
+            infra/scripts/pre-apply-gate.sh
 
       - name: PKI issuance and negative verification
         run: |

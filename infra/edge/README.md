@@ -15,6 +15,13 @@ certificates verified against the service CA). Internal mTLS is the
 target state: app/admin listeners must terminate TLS with service-CA
 certificates before this config is applied.
 
+One identical Caddy per edge node behind the own-edge floating-IP
+pair (OpenTofu edge module). Octavia is explicitly not used
+(decision recorded in docs/EXIT-CUTOVER-RUNBOOK.md).
+Envoy was considered and not chosen: Caddy is already the edge in the
+self-host stack, terminates the admin mTLS gate natively, and a second
+proxy technology would be operational surface without a security gain.
+
 ## Admin gate contract
 
 1. TLS handshake on `rout.dlp.li` requires a client certificate

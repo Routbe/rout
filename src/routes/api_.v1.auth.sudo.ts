@@ -44,9 +44,7 @@ function state(expiresAtSec: number | null) {
   };
 }
 
-export const Route = createFileRoute("/api_/v1/auth/sudo")({
-  server: {
-    handlers: {
+const handlers = {
       GET: async ({ request }) => {
         const { guardRequest } = await import("@/lib/api-guard.server");
         const limited = guardRequest(request, "auth-sudo-status", 120, 60_000);
@@ -100,6 +98,22 @@ export const Route = createFileRoute("/api_/v1/auth/sudo")({
           headers: { ...noStore, "set-cookie": sudoClearCookie() },
         });
       },
+};
+
+/** Bucket-padding + timing class for every sudo answer (side-channel.ts). */
+async function shaped(run: () => Promise<Response>): Promise<Response> {
+  const started = performance.now();
+  const response = await run();
+  const { shapeJsonResponse } = await import("@/lib/security/side-channel");
+  return shapeJsonResponse(response, started);
+}
+
+export const Route = createFileRoute("/api_/v1/auth/sudo")({
+  server: {
+    handlers: {
+      GET: ({ request }) => shaped(() => handlers.GET({ request })),
+      POST: ({ request }) => shaped(() => handlers.POST({ request })),
+      DELETE: ({ request }) => shaped(() => handlers.DELETE({ request })),
     },
   },
 });

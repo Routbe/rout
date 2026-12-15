@@ -85,6 +85,12 @@ function ipv6Blocked(ip: string): boolean {
   if ((a & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)
   if ((a & 0xff00) === 0xff00) return true; // ff00::/8 multicast
   if (a === 0x5f00) return true; // SRv6 SIDs
+  if (a === 0x3fff && b < 0x1000) return true; // 3fff::/20 documentation
+  // Global unicast is 2000::/3 only. Everything else that reached here
+  // (::a.b.c.d IPv4-compatible, 4000::/3 and the other reserved blocks)
+  // is not a public destination, whatever a translating stack might do
+  // with the embedded or reserved form.
+  if ((a & 0xe000) !== 0x2000) return true;
   return false;
 }
 

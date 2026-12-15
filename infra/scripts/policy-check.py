@@ -190,6 +190,84 @@ def check(root: Path = ROOT) -> list[str]:
     else:
         failures.append("secrets/rotation-manifest.json missing")
 
+    # Kernel sandbox: policy.json is the source of truth and the
+    # systemd drop-ins must match it exactly.
+    ks_policy_path = root / "host" / "kernel-sandbox" / "policy.json"
+    if ks_policy_path.exists():
+        ks = json.loads(ks_policy_path.read_text())["services"]
+        required_directives = [
+            "NoNewPrivileges=yes", "CapabilityBoundingSet=",
+            "ProtectSystem=strict", "PrivateDevices=yes",
+            "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
+            "LockPersonality=yes", "SystemCallArchitectures=native",
+            "SystemCallErrorNumber=EPERM", "RestrictAddressFamilies=",
+            "SystemCallFilter=",
+        ]
+        for service, svc in sorted(ks.items()):
+            unit = text(f"host/kernel-sandbox/systemd/{service}.50-kernel-sandbox.conf")
+            need(bool(unit), f"kernel-sandbox drop-in missing for {service}")
+            for directive in required_directives:
+                need(directive in unit,
+                     f"{service} drop-in lacks {directive}")
+            need(f"User={svc['user']}" in unit,
+                 f"{service} drop-in user drifted from policy.json")
+            families = "RestrictAddressFamilies=" + " ".join(svc["address_families"])
+            need(families in unit,
+                 f"{service} address families drifted from policy.json")
+            if svc["ip_deny"]:
+                need(f"IPAddressDeny={svc['ip_deny']}" in unit,
+                     f"{service} IPAddressDeny drifted from policy.json")
+            for cidr in svc["ip_allow"]:
+                need(f"IPAddressAllow={cidr}" in unit,
+                     f"{service} IPAddressAllow {cidr} missing")
+            for dangerous in ("~@privileged", "~@mount", "~@module", "~@raw-io"):
+                need(dangerous in unit,
+                     f"{service} seccomp profile does not subtract {dangerous}")
+        parser = ks.get("rout-parser-sandbox", {})
+        need(parser.get("address_families") == ["AF_UNIX"],
+             "parser sandbox must be AF_UNIX only")
+        need(parser.get("ip_deny") == "any" and not parser.get("ip_allow"),
+             "parser sandbox must deny all IP traffic")
+        need(not parser.get("landlock_rw"),
+             "parser sandbox must have no Landlock writable path")
+        need("deny_connect" in parser.get("ebpf_flags", [])
+             and "deny_bind" in parser.get("ebpf_flags", []),
+             "parser sandbox eBPF flags must deny connect and bind")
+        parser_unit = text("host/kernel-sandbox/systemd/rout-parser-sandbox.50-kernel-sandbox.conf")
+        need("PrivateNetwork=yes" in parser_unit,
+             "parser sandbox unit must set PrivateNetwork=yes")
+        need("InaccessiblePaths=/run/rout-secrets" in parser_unit,
+             "parser sandbox must not see the secrets tmpfs")
+        # eBPF LSM hooks and loader fail-closed checks.
+        lsm = text("host/kernel-sandbox/ebpf/rout_lsm.bpf.c")
+        for hook in ("lsm/socket_connect", "lsm/socket_bind", "lsm/sb_mount",
+                     "lsm/kernel_load_data", "lsm/bpf", "lsm/ptrace_access_check"):
+            need(hook in lsm, f"eBPF LSM hook {hook} missing")
+        loader = text("host/kernel-sandbox/ebpf/load-rout-lsm.sh")
+        need("/sys/kernel/security/lsm" in loader and "refusing" in loader,
+             "eBPF LSM loader must fail closed without bpf in the LSM list")
+        # Landlock launcher fail-closed behaviour.
+        landlock = text("host/kernel-sandbox/landlock/landlock-exec.c")
+        need("ABI" in landlock and "refusing" in landlock
+             and "PR_SET_NO_NEW_PRIVS" in landlock,
+             "landlock-exec must refuse old ABIs and set no_new_privs")
+    else:
+        failures.append("host/kernel-sandbox/policy.json missing")
+
+    # dm-verity: panic-on-corruption is required, not merely allowed.
+    verify_verity = text("host/dm-verity/verify-verity.sh")
+    need("panic-on-corruption' is required" in verify_verity
+         or 'panic-on-corruption" is required' in verify_verity
+         or "panic-on-corruption is required" in verify_verity,
+         "verify-verity.sh must require panic-on-corruption")
+    cmdline = text("host/dm-verity/kernel-cmdline.example")
+    need("panic-on-corruption" in cmdline and "landlock" in cmdline
+         and "bpf" in cmdline,
+         "kernel cmdline must carry verity panic plus landlock/bpf LSMs")
+    cloud_init = text("host/cloud-init.yaml.tftpl")
+    need("kernel.unprivileged_bpf_disabled=2" in cloud_init,
+         "cloud-init must disable unprivileged BPF permanently")
+
     # No secret-shaped values in infra/ (names and placeholders only).
     # A pure command substitution ("$(openssl rand ...)") is generated
     # throwaway material, not a literal value, so it is not flagged;
@@ -202,7 +280,9 @@ def check(root: Path = ROOT) -> list[str]:
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix in (".pyc",):
             continue
-        if "tests" in path.parts:
+        if "tests" in path.parts or ".terraform" in path.parts:
+            # .terraform holds downloaded provider binaries after a
+            # gate init, not source; scanning them is memory, not proof.
             continue
         content = path.read_text(errors="ignore")
         for pattern in secret_patterns:
@@ -219,6 +299,7 @@ def main() -> int:
         return 1
     print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, "
           "strict PG sync (gate G9), PQ hybrid TLS, "
+          "kernel sandbox profiles, dm-verity panic, "
           "28-name manifest, no secret-shaped values")
     return 0
 

@@ -35,7 +35,9 @@ class TestSupplyChainGate(unittest.TestCase):
 
     def test_compose_third_party_images_digest_pinned(self) -> None:
         lock = json.loads(text("infra/supply-chain/images.lock.json"))
-        by_ref = {img["reference"]: img["indexDigest"] for img in lock["images"]}
+        # Exact linux/amd64 platform (manifest) digest, not the multi-arch
+        # index digest: stronger pin, must match pins.json digest too.
+        by_ref = {img["reference"]: img["platformDigest"] for img in lock["images"]}
         compose = text("docker-compose.yml")
         images = re.findall(r"^\s+image:\s+(\S+)$", compose, re.M)
         self.assertEqual(compose.count("platform: linux/amd64"), len(images))
@@ -52,13 +54,19 @@ class TestSupplyChainGate(unittest.TestCase):
     def test_containers_workflow_hard_gate(self) -> None:
         wf = text(".github/workflows/containers.yml")
         for needle in (
-            "platforms: linux/amd64",
+            # No buildx platforms: input (manifest-list/load refusal); arch is
+            # enforced by amd64 manifest digests + runner + inspect assert.
+            "linux/amd64",
+            "docker image inspect",
             "cosign sign-blob",
             "cosign verify-blob",
             "DIGEST MISMATCH",
             "images.lock.json",
+            "pins.json",
             "CycloneDX SBOM",
             "COSIGN_SHA256",
+            "verify-release-images.sh",
+            "--require-mirror",
         ):
             self.assertIn(needle, wf)
         self.assertNotIn("continue-on-error", wf)
@@ -78,7 +86,9 @@ class TestSupplyChainGate(unittest.TestCase):
         self.assertIn("mirrored registry is required", proc.stderr)
 
     def test_tofu_pre_apply_gate(self) -> None:
-        wf = text(".github/workflows/infra.yml")
+        # Gate lives in the operator script; CI must run that exact script.
+        wf = text(".github/workflows/infra.yml") + text(
+            "infra/scripts/pre-apply-gate.sh")
         for needle in (
             "tofu fmt -check",
             "tofu validate",
@@ -90,6 +100,8 @@ class TestSupplyChainGate(unittest.TestCase):
             self.assertIn(needle, wf)
         self.assertNotIn("continue-on-error", wf)
         self.assertIn('"infra/**"', wf)
+        self.assertIn("pre-apply-gate.sh", text(".github/workflows/infra.yml"))
+        self.assertIn("resource_schemas", wf)
 
 
 if __name__ == "__main__":

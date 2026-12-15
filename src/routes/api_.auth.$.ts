@@ -105,6 +105,16 @@ export async function socialOnboardingHandoff(res: Response, request: Request, p
 }
 
 export async function handleAuthRequest({ request }: { request: Request }) {
+  // Side-channel shaping (CEILING-6): JSON auth answers are bucket-padded
+  // and held to a timing class; redirects pass through (their Location is
+  // the class). See src/lib/security/side-channel.ts.
+  const started = performance.now();
+  const response = await handleAuthRequestInner({ request });
+  const { shapeJsonResponse } = await import("@/lib/security/side-channel");
+  return shapeJsonResponse(response, started);
+}
+
+async function handleAuthRequestInner({ request }: { request: Request }) {
   try {
     const { createRoutAuth, isProviderConfigured, missingProviderKeys, resolveAuthSecret } = await import("@/lib/better-auth.server");
 

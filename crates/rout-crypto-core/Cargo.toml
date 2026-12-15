@@ -1,0 +1,29 @@
+[package]
+name = "rout-crypto-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT pure validation core: token/session/DPoP/FAPI policy as compile-time type-state machines (no_std, forbid unsafe, zeroize, constant-time, Kani + cargo-fuzz verified)"
+
+# Exact pins, like the wasm crates and tools/rout-verify: the committed
+# Cargo.lock is the reproducible dependency set. The crate is no_std
+# (+ alloc) and builds for wasm32-unknown-unknown; signature primitives
+# stay with the caller (ed25519 in TS/enclave today), this crate owns
+# the policy state machines around them so an unverified token or a
+# consumed jti is unrepresentable as valid.
+[dependencies]
+zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
+subtle = { version = "=2.6.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

@@ -203,12 +203,19 @@ export function createRoutAuth(request?: Request) {
       // New accounts only through the passkey sign-up (consent + age checks).
       disableSignUp: true,
       sendMagicLink: async ({ email, url: issued }: { email: string; url: string }) => {
-        if (!(await mayReceiveSignInMail(email))) return;
-        const url = await linkTourDraft(request, email, issued);
-        const { sendLocalizedEmail, localeFromRequest } = await import("@/lib/email.server");
-        const { issueLoginCode } = await import("@/lib/login-code.server");
-        const code = await issueLoginCode(email, url);
-        await sendLocalizedEmail({ to: email, intent: "magic-link", locale: localeFromRequest(request), payload: { link: url, code: code ?? undefined } });
+        // Deferred past the response: whether this address may receive
+        // sign-in mail (admin portal) or how long the mail provider
+        // takes must not be measurable in the response time. Without
+        // platform lifetime support runDeferred awaits instead.
+        const { runDeferred } = await import("@/lib/background-task.server");
+        await runDeferred(async () => {
+          if (!(await mayReceiveSignInMail(email))) return;
+          const url = await linkTourDraft(request, email, issued);
+          const { sendLocalizedEmail, localeFromRequest } = await import("@/lib/email.server");
+          const { issueLoginCode } = await import("@/lib/login-code.server");
+          const code = await issueLoginCode(email, url);
+          await sendLocalizedEmail({ to: email, intent: "magic-link", locale: localeFromRequest(request), payload: { link: url, code: code ?? undefined } });
+        });
       },
     }),
   ];

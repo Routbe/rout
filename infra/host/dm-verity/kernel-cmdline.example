@@ -1,3 +1,6 @@
 # Kernel command line contract (values from the signed release set).
 # panic-on-corruption: a verified-boot failure must never serve.
-ro systemd.verity_root_data=/dev/disk/by-partlabel/root systemd.verity_root_hash=<root-hash-from-build> systemd.verity_root_options=panic-on-corruption
+# lsm= enables Landlock and the eBPF LSM (infra/host/kernel-sandbox);
+# without bpf in this list the loader refuses and services must not
+# start. lockdown=confidentiality blocks unsigned kernel code paths.
+ro systemd.verity_root_data=/dev/disk/by-partlabel/root systemd.verity_root_hash=<root-hash-from-build> systemd.verity_root_options=panic-on-corruption lsm=lockdown,landlock,yama,apparmor,bpf lockdown=confidentiality module.sig_enforce=1
