@@ -37,6 +37,18 @@
       "reference": "oven/bun:1.3.3-slim",
       "indexDigest": "sha256:5d55d9702e1c634a931f048d0ec84d35583450d6059327cb88d82edd55068556",
       "platformDigest": "sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb"
+    },
+    {
+      "name": "stalwart",
+      "reference": "stalwartlabs/stalwart:v1.3.0",
+      "indexDigest": "sha256:cacbe5805cbf152002b1824421062b068e3940f5a55f329545f6caf078190f65",
+      "platformDigest": "sha256:c58ee26ffca9770307e9a2357205c251902f45a6aeda2918f4929acd3696932e"
+    },
+    {
+      "name": "stalwart-cli",
+      "reference": "ghcr.io/stalwartlabs/cli:2.0.1",
+      "indexDigest": "sha256:4380a49b2bcd46094b8e2aa022d9ed94dc36b9dee004d74e9fb94d0668d7360b",
+      "platformDigest": "sha256:1a9cb03f36b679cc2af18d2c9798c1d165db17e4d99f01113e15d9e432bf50a2"
     }
   ],
   "binaries": [

@@ -128,10 +128,10 @@ variable "tags" {
 # witness shortcuts exist in either.
 variable "sizing_profile" {
   type        = string
-  description = "lean_ha or full_ha. Same 11-node HA topology in both; only flavor and volume sizes differ."
+  description = "lean_ha/full_ha: same 11-node HA topology. single_sovereign: 1 hardened node, all layers, namespace/Landlock/seccomp-isolated rout vs rout-admin; NO HA/quorum (explicit trade-off, see infra/exit-f/README.md). Scale-up to lean_ha/full_ha is this one variable."
   validation {
-    condition     = contains(["lean_ha", "full_ha"], var.sizing_profile)
-    error_message = "sizing_profile must be lean_ha or full_ha; there is no default sizing and no non-HA profile."
+    condition     = contains(["lean_ha", "full_ha", "single_sovereign"], var.sizing_profile)
+    error_message = "sizing_profile must be lean_ha, full_ha or single_sovereign; there is no default sizing."
   }
 }
 

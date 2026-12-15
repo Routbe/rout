@@ -172,17 +172,40 @@ def check(root: Path = ROOT) -> list[str]:
          "plain-HTTP internal upstream found")
     need("no Octavia amphorae" in caddy, "own-edge decision must stay explicit")
     envoy = text("edge/envoy.yaml")
-    # At least the four base contexts: PR #124's blue/green
-    # clusters add two more (six total). An exact count here
-    # would break whichever of #124/#125 merges second; the
-    # invariant is that every TLS context pins the hybrid group,
-    # so contexts and pins must be equal in number.
+    # 2 listeners + 4 blue/green upstream clusters (PR #124), and
+    # every TLS context pins the hybrid group (PR #125 invariant):
+    # contexts and pins must be equal in number, exactly six.
+    need(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]") == 6,
+         "Envoy variant must pin X25519MLKEM768 on all six TLS contexts")
+    need(envoy.count("tls_minimum_protocol_version: TLSv1_3") == 6,
+         "Envoy variant must be TLS 1.3 only on all six contexts")
     need(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]")
-         == envoy.count("tls_minimum_protocol_version: TLSv1_3")
-         and envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]") >= 4,
+         == envoy.count("tls_minimum_protocol_version: TLSv1_3"),
          "every Envoy TLS context must pin X25519MLKEM768")
     need("require_client_certificate: true" in envoy,
          "Envoy admin listener must require client certificates")
+    # Blue/green canary: separate colours, health + outlier ejection,
+    # filesystem RDS weights, unix-socket admin, zero-IP access log.
+    for needle, message in [
+        ("app_blue", "Envoy app_blue cluster missing"),
+        ("app_green", "Envoy app_green cluster missing"),
+        ("rout_admin_blue", "Envoy rout_admin_blue cluster missing"),
+        ("rout_admin_green", "Envoy rout_admin_green cluster missing"),
+        ("health_checks:", "Envoy clusters need health checks"),
+        ("outlier_detection:", "Envoy clusters need outlier ejection"),
+        ("path: /run/rout-envoy/rds.json",
+         "Envoy weights must come from filesystem RDS"),
+        ("pipe: { path: /run/rout-envoy/admin.sock",
+         "Envoy admin interface must be a unix socket, not TCP"),
+        ("skip_xff_append: true", "Envoy must never append X-Forwarded-For"),
+        ("use_remote_address: false",
+         "Envoy must not trust downstream remote address for XFF"),
+    ]:
+        need(needle in envoy, message)
+    need("DOWNSTREAM_REMOTE_ADDRESS" not in envoy,
+         "Envoy access log must carry no client address (zero-IP)")
+    need("port_value: 9901" not in envoy,
+         "Envoy admin interface must not listen on TCP 9901")
     root_caddy = text("../Caddyfile")
     need(root_caddy.count("curves x25519mlkem768") == 2,
          "root self-host Caddyfile must pin x25519mlkem768 on both vhosts")
@@ -231,6 +254,29 @@ def check(root: Path = ROOT) -> list[str]:
             for dangerous in ("~@privileged", "~@mount", "~@module", "~@raw-io"):
                 need(dangerous in unit,
                      f"{service} seccomp profile does not subtract {dangerous}")
+        # App/admin separation: no shared runtime/socket directory, no
+        # shared Landlock writable path, vault/PSP KEKs never on admin.
+        app_svc, admin_svc = ks.get("rout-app", {}), ks.get("rout-admin", {})
+        need("/run/rout-app" in app_svc.get("landlock_rw", [])
+             and "/run/rout-admin" in admin_svc.get("landlock_rw", []),
+             "app/admin need separate /run/rout-app and /run/rout-admin")
+        need(not (set(app_svc.get("landlock_rw", []))
+                  & set(admin_svc.get("landlock_rw", []))),
+             "app/admin share a Landlock writable path")
+        need("/run/rout" not in app_svc.get("landlock_rw", [])
+             and "/run/rout" not in admin_svc.get("landlock_rw", []),
+             "legacy shared /run/rout runtime directory is back")
+        need("ROUT_VAULT_KEK" in admin_svc.get("secrets", "")
+             and "never" in admin_svc.get("secrets", ""),
+             "admin policy must state the vault KEK is never present")
+        for unit_name, other in (("rout-app", "rout-admin"),
+                                 ("rout-admin", "rout-app")):
+            unit = text(f"host/kernel-sandbox/systemd/{unit_name}"
+                        ".50-kernel-sandbox.conf")
+            need(f"InaccessiblePaths=/run/{other}" in unit,
+                 f"{unit_name} drop-in must hide /run/{other}")
+            need(f"RuntimeDirectory={unit_name}" in unit,
+                 f"{unit_name} drop-in must own its runtime directory")
         parser = ks.get("rout-parser-sandbox", {})
         need(parser.get("address_families") == ["AF_UNIX"],
              "parser sandbox must be AF_UNIX only")
@@ -403,7 +449,8 @@ def main() -> int:
         return 1
     print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, "
           "strict PG sync (gate G9), PQ hybrid TLS, "
-          "kernel sandbox profiles, dm-verity panic, "
+          "kernel sandbox profiles, app/admin separation, "
+          "Envoy blue/green canary, dm-verity panic, "
           "Exit F XDP/LSM/diode/OpenBao/3-node/parameters, "
           "28-name manifest, no secret-shaped values")
     return 0

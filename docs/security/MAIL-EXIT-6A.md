@@ -63,3 +63,38 @@ cutover with its own akkoord.
 - Brevo/ImprovMX code remains until the deletion PR in step 5; this PR
   makes the exit possible and fail-closed, it does not claim the exit
   already happened.
+
+## Exit E addendum (all domains, prepared not executed)
+
+The full Stalwart desired state for every owned domain now lives in
+`infra/mail/` (`domains.json`, `dns-desired.json`, `mta-sts/`,
+`wireguard/`, `CUTOVER-RUNBOOK.md`) with a fail-closed validator
+(`infra/scripts/mail-exit-check.py`, mutant-tested in
+`infra/tests/test_mail_exit.py`): DMARC reject/strict, SPF `-all`,
+dual Ed25519+RSA-2048 DKIM with OpenBao dual-selector rotation,
+MTA-STS enforce, DANE TLSA 3 1 1 inbound+outbound, no catch-all,
+SRS/ARC forwarding, encrypted queue/storage at rest, and a
+WireGuard EU relay behind `MAIL_EGRESS_MODE` for the case Infomaniak
+blocks port 25 or PTR. Defaults preserve today; the zero-loss MX
+cutover still waits on staging proof plus the Infomaniak port-25/PTR
+answer (or a provisioned relay), each live step with its own akkoord.
+### Container-CI rework
+
+The TOML template is gone: Stalwart >= 0.16 reads only `config.json`
+(data-store settings) plus configuration objects applied with
+`stalwart-cli apply`. `infra/scripts/stalwart-ci.py` now generates that
+plan from the desired state, and `.github/workflows/mail-stalwart.yml`
+proves it against the pinned `stalwartlabs/stalwart:v1.3.0` container
+(linux/amd64 digest in `infra/supply-chain/pins.json`): plan applied
+twice in recovery mode (idempotent), SMTP TLS on 465/587/25,
+authenticated test mail, exact-alias routing with
+unknown/disabled/plus-address refusals, dual Ed25519+RSA-2048 DKIM
+sign + cryptographic verify, MTA-STS enforce policy served by the
+container, DANE TLSA 3 1 1 from the container certificate, and DMARC
+reject/strict alignment. Exactly one active dual DKIM pair per domain
+(`default-ed25519`/`default-rsa`): Stalwart keeps at most one active
+key per algorithm, so the earlier per-stream selector pairs could
+never all sign. SRS envelope rewriting, ARC sealing and
+queue/storage encryption at rest are not Stalwart-native and are not
+claimed by this proof; they remain sidecar/infra-layer work. Nothing
+here is deployed and no live DNS/mail changed.

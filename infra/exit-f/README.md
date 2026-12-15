@@ -17,14 +17,56 @@ vault-nodes (OpenBao Raft, mlock, alleen app-net), admin-paar,
 dezelfde modules dragen beide vormen, defaults reproduceren staging
 exact.
 
-## Sizing: `lean_ha` vs `full_ha` — exacte breakdown en kosten
+## Sizing: `single_sovereign` vs `lean_ha` vs `full_ha` — exacte breakdown en kosten
 
 `sizing_profile` is verplicht zonder default, net als de zeven
-dc4-a-variabelen. Beide profielen zijn **dezelfde 11-node
+dc4-a-variabelen. `lean_ha`/`full_ha` zijn **dezelfde 11-node
 HA-topologie** (edge-paar, 3 data, admin-paar, 3 vault, 1 mail);
 `lean_ha` verkleint alleen flavors en volumes. Er bestaat geen
-profiel dat een quorumlid, de witness-vervanging of strict
-`remote_apply` wegbezuinigt. De `sizing_breakdown` output van de
+HA-profiel dat een quorumlid, de witness-vervanging of strict
+`remote_apply` wegbezuinigt. `single_sovereign` is het expliciete
+niet-HA-profiel hieronder. Opschalen van `single_sovereign` naar
+`lean_ha`/`full_ha` is alleen deze ene variabele.
+
+**Prijs-preconditie (bindend): elke permanente node ≤ 8 GB RAM.**
+Infomaniak FAQ 2944: vanaf 2027-01-01 stijgt ≤8 GB RAM circa ×1,3
+op compute, maar ≥16 GB RAM ×3. Alle drie de profielen blijven
+daarom per node op of onder 8 GB (max: a4-ram8 in `full_ha`-data);
+een `check`-blok in de exit-f omgeving weigert elk profiel met een
+node boven 8 GB RAM.
+
+### `single_sovereign` — 1 node, alle lagen, geen HA
+
+Eén geharde node `a2-ram4-disk50-perf1` (2 vCPU/4 GB, root-disk
+only, 1 publieke IPv4 gedeeld edge+MX) draagt alle lagen: Envoy/
+Caddy (PQ-TLS + DANE), rout, rout-admin, PG18, OpenBao, Stalwart,
+eBPF XDP/LSM. rout en rout-admin blijven strikt gescheiden via
+eigen Linux-namespaces + Landlock + seccomp; de vault-KEK blijft
+buiten admin. **Expliciete trade-off:** geen HA, geen quorum, geen
+`remote_apply`-partner; nodeverlies is downtime tot restore uit de
+Object-Lock-backup. Dat is de prijs van circa €13,79 tegenover
+€107,56 (`lean_ha`).
+
+**Fail-closed GAP:** sizing/prijzen/isolatie-ontwerp staan klaar,
+maar de 1-node compute-topologie is nog niet gewired (de module
+bouwt 11 nodes). Een `check`-blok weigert plan/apply met dit
+profiel tot de topologie-switch plus isolatiebewijs in CI bestaan.
+Geen CI-theater: niet toepasbaar tot dat bewijs er is.
+
+| Profiel | Nodes | Vast 2027 excl. btw | Incl. 21% BE-btw |
+|---|---:|---:|---:|
+| `single_sovereign` 4 GB disk50 + 1 IPv4 | 1 | **€13,79/maand** | €16,69 |
+| `single_sovereign` 4 GB disk20 + 1 IPv4 (krap) | 1 | €11,45/maand | €13,85 |
+| `single_sovereign` 8 GB disk20 + 1 IPv4 | 1 | €18,32/maand | €22,17 |
+| `lean_ha` | 11 | €107,56/maand | €130,15 |
+| `full_ha` | 11 | €181,57/maand | €219,70 |
+
+Eerlijke noot bij het doel €11–€13: haalbaar alleen als 4 GB-node,
+root-disk-only, 1 gedeelde IPv4, excl. btw. 8 GB, incl. btw of
+aparte Cinder-volumes (50 GiB = +€4,02) breken het doel.
+Object-storage/egress/IPv6-FIP uitgesloten (gebruik-afhankelijk);
+volumes/IPv4 hebben geen gepubliceerde 2027-grid en zijn
+doorgerekend met de 2026-12-03-snapshot. De `sizing_breakdown` output van de
 exit-f omgeving toont dezelfde cijfers machineleesbaar per plan;
 `tofu test` assert ze exact.
 

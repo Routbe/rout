@@ -36,11 +36,12 @@ class TestPqEdge(unittest.TestCase):
 
     def test_envoy_variant_hybrid_and_mtls(self):
         envoy = read(ROOT / "edge" / "envoy.yaml")
-        # Public, admin and both upstream clusters pin the hybrid group.
-        self.assertEqual(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]"), 4)
+        # Public, admin and all four blue/green upstream clusters pin
+        # the hybrid group.
+        self.assertEqual(envoy.count("ecdh_curves: [X25519MLKEM768, X25519, P-256]"), 6)
         self.assertIn("require_client_certificate: true", envoy)
         self.assertIn("require_client_certificate: false", envoy)
-        self.assertEqual(envoy.count("tls_minimum_protocol_version: TLSv1_3"), 4)
+        self.assertEqual(envoy.count("tls_minimum_protocol_version: TLSv1_3"), 6)
         self.assertIn("client-rout_edge.crt", envoy)
         self.assertIn("admin-client-ca/chain.crt", envoy)
         self.assertIn("service-ca/chain.crt", envoy)
@@ -56,7 +57,24 @@ class TestPqEdge(unittest.TestCase):
         listeners = doc["static_resources"]["listeners"]
         self.assertEqual([l["name"] for l in listeners], ["public_https", "admin_https"])
         clusters = doc["static_resources"]["clusters"]
-        self.assertEqual([c["name"] for c in clusters], ["app", "rout_admin"])
+        self.assertEqual([c["name"] for c in clusters],
+                         ["app_blue", "app_green",
+                          "rout_admin_blue", "rout_admin_green"])
+        for cluster in clusters:
+            self.assertIn("health_checks", cluster)
+            self.assertIn("outlier_detection", cluster)
+            self.assertIn("circuit_breakers", cluster)
+        # Weights come from filesystem RDS declared per HCM
+        # (Bootstrap.DynamicResources has no rds_config field;
+        # real Envoy validate rejects it); admin is a unix socket.
+        self.assertNotIn("dynamic_resources", doc)
+        for listener in listeners:
+            hcm = listener["filter_chains"][0]["filters"][0]["typed_config"]
+            self.assertNotIn("request_headers_to_remove", hcm)
+            self.assertEqual(hcm["rds"]["config_source"]["path_config_source"]["path"],
+                             "/run/rout-envoy/rds.json")
+        self.assertEqual(doc["admin"]["address"]["pipe"]["path"],
+                         "/run/rout-envoy/admin.sock")
 
     def test_pki_edge_identity_allowlisted(self):
         pki = read(ROOT / "pki" / "rout-pki.sh")

@@ -40,11 +40,18 @@ trap 'rm -rf "$TARGET_DIR"' EXIT
 # Fixed, imported linear memory: the host creates WebAssembly.Memory with
 # initial == maximum for every operation and zero-fills it afterwards. 32 pages
 # (2 MiB) minimum for steps without key stretching, 1088 pages (68 MiB) maximum
-# for the Argon2id steps. No allocator is linked, so the module contains no
+# for the Argon2id steps. A bump allocator serves the core from that fixed
+# memory above the host scratch/block region; the module contains no
 # memory.grow (checked by opaque-engine.test.ts). Path remapping keeps local
 # paths out of the binary even if a panic location survives.
-export RUSTFLAGS="-C link-arg=--import-memory -C link-arg=--initial-memory=2097152 -C link-arg=--max-memory=71303168 -C link-arg=-zstack-size=1048576 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/rout-opaque"
+SYSROOT="$(rustc --print sysroot)"
+export RUSTFLAGS="-C opt-level=3 -C debuginfo=0 -C strip=symbols -C panic=abort -C overflow-checks=off -C debug-assertions=off -C codegen-units=1 -C lto=fat -C target-cpu=generic -C link-arg=--import-memory -C link-arg=--initial-memory=2097152 -C link-arg=--max-memory=71303168 -C link-arg=-zstack-size=1048576 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout --remap-path-prefix=$SYSROOT=/rustc --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 export SOURCE_DATE_EPOCH=0
+export CARGO_INCREMENTAL=0
+# Single-threaded codegen: fat-LTO partitioning otherwise varies
+# with runner core count and breaks byte reproducibility.
+export CARGO_BUILD_JOBS=1
+export ZERO_AR_DATE=1
 CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --locked --target wasm32-unknown-unknown
 WASM="$TARGET_DIR/wasm32-unknown-unknown/release/rout_opaque.wasm"
 SHA384="$(sha384sum "$WASM" | cut -d' ' -f1)"
@@ -52,7 +59,12 @@ echo "sha384 $SHA384"
 
 if [[ "${1:-}" == "--check" ]]; then
   PINNED="$(grep -oE '[0-9a-f]{96}' "$PIN_FILE" | head -1)"
-  if [[ "$SHA384" != "$PINNED" ]]; then echo "reproducible build mismatch: pinned $PINNED" >&2; exit 1; fi
+  if [[ "$SHA384" != "$PINNED" ]]; then
+    echo "reproducible build mismatch: pinned $PINNED" >&2
+    # Keep the rebuilt bytes for byte-level diagnosis in CI.
+    if [[ -n "${RUNNER_TEMP:-}" ]]; then cp "$WASM" "$RUNNER_TEMP/rebuilt-rout-opaque.wasm"; fi
+    exit 1
+  fi
   cmp "$WASM" "$OUT_DIR/rout-opaque.wasm"
   echo "reproducible: matches the pin and the committed module"
   exit 0

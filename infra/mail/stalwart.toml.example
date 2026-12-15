@@ -1,15 +1,25 @@
-# Stalwart Mail — Phase 6A template. PLACEHOLDERS ONLY, no secrets.
-# Validate against the pinned Stalwart version on staging before use;
-# the schema evolves between releases (see infra/mail/README.md).
+# Stalwart Mail — Exit E template (all domains, see domains.json).
+# PLACEHOLDERS ONLY, no secrets. Validate every key against the pinned
+# Stalwart version on staging before use; the schema evolves between
+# releases (infra/mail/README.md). This file is reviewed intent, not a
+# claim that it was booted. Feature flags default to today:
+# MAIL_TRANSPORT=infomaniak-smtp, MAIL_ALIAS_PROVIDER=improvmx,
+# MAIL_EGRESS_MODE=direct. Nothing here routes via a provider: in
+# 6a-direct mode mail never falls back to ImprovMX, Brevo or Infomaniak.
 
 [server]
 hostname = "mx1.rout.be"
+# Second node mx2.rout.be runs the same config with its own hostname,
+# certificate and DANE TLSA; queue/storage replicate encrypted (below).
 
 # Reception (MX) and submission. Submission requires auth + TLS;
 # port 25 never accepts submission credentials.
 [[server.listener]]
 protocol = "smtp"
 bind = ["[::]:25", "0.0.0.0:25"]
+# Behind the WireGuard relay (port-25-blocked path) the relay speaks
+# PROXY protocol v2 so the real client IP survives for SPF/rate limits.
+proxy-protocol = "optional-trusted-relay-only"
 
 [[server.listener]]
 protocol = "submission"
@@ -26,37 +36,76 @@ protocol = "imap"
 bind = ["[::]:993", "0.0.0.0:993"]
 tls.implicit = true
 
+[[server.listener]]
+protocol = "jmap"
+bind = ["127.0.0.1:8080"]
+# JMAP/HTTPS only behind the own edge; never public directly.
+
 [certificate.default]
-# Issued by the internal ACME flow; DANE TLSA 3 1 1 pins the SPKI.
+# Issued by the internal ACME flow; inbound DANE TLSA 3 1 1 pins the
+# SPKI for mx1/mx2 (rollover: infra/scripts/dane_rollover.py).
 cert = "%{file:/run/secrets/mail/tls.crt}%"
 private-key = "%{file:/run/secrets/mail/tls.key}%"
 
 [authentication]
-# App mailboxes auth@rout.be / system@rout.be are separate principals
-# with separate credentials (MAIL_6A_PASS_AUTH / MAIL_6A_PASS_SYSTEM);
-# a compromised system credential can never send as auth@.
+# auth@rout.be / system@rout.be are separate principals with separate
+# credentials (MAIL_6A_PASS_AUTH / MAIL_6A_PASS_SYSTEM); a compromised
+# system credential can never send as auth@. Role mailboxes per domain
+# are in domains.json; member aliases are exact username@rout.be only.
 mechanisms = ["PLAIN"]
 require-tls = true
 
 [dkim]
-# One selector per stream so auth and system reputation stay separable.
-sign = ["auth", "system"]
-# Keys live in OpenBao-backed secret files, rotated via dual-selector
-# publication (same discipline as the DANE rollover).
+# Dual signing on every outbound stream: Ed25519 + RSA2048, one
+# selector pair per stream (auth/system/default) per domain, so
+# reputation stays separable and a verifier without Ed25519 still
+# passes. Private keys are generated in OpenBao and delivered as
+# tmpfs secret files; rotation is dual-selector publication (publish
+# new, propagate 7d, switch, keep old 30d, revoke in OpenBao).
+algorithms = ["ed25519", "rsa2048"]
+sign = ["auth", "system", "default"]
+key-source = "openbao-tmpfs-secret-files"
 
 [smtp.outbound]
-# Direct delivery from own IPs with PTR + SPF + DKIM + DMARC alignment.
-# No relay through Brevo/ImprovMX/Infomaniak in 6a-direct mode.
-require-tls = false
+# Direct delivery from own EU IPs (or the WireGuard relay IP when
+# MAIL_EGRESS_MODE=wireguard-relay) with forward-confirmed PTR.
+# Outbound DANE validation and MTA-STS are enforced: a domain that
+# publishes TLSA/MTA-STS enforce never receives plaintext fallback.
 dane = true
 mta-sts = true
+require-tls = false
+tls-policy = "dane-mta-sts-enforced-opportunistic-otherwise"
+# Egress identity is pinned per stream; dlp.li forwarding traffic
+# never shares the rout.be transactional reputation lane.
+egress-mode = "%{env:MAIL_EGRESS_MODE}%"
 
 [smtp.inbound]
-# Alias forwarding rewrites the envelope with SRS; bounces count toward
-# the circuit breaker only with a valid SRS HMAC (alias-engine inv. 6).
+# Verify SPF/DKIM/DMARC at SMTP time, reject DMARC p=reject failures
+# in-session (no backscatter), ARC-seal forwarded mail, SRS-rewrite
+# alias forwarding; bounces count toward the circuit breaker only
+# with a valid SRS HMAC (alias-engine inv. 6). No catch-all anywhere.
+dmarc = "reject"
+spf = "verify"
+dkim = "verify"
+arc = true
 srs = true
+catch-all = false
 max-message-size = 26214400
 
+[queue]
+# Queue-encryption at rest: queued messages sealed with an OpenBao
+# Transit-wrapped DEK before touching disk; a stolen volume or backup
+# yields ciphertext only. Hold (never drop) on egress failure.
+queue-encryption = "openbao-transit-wrapped-dek"
+on-egress-failure = "hold-and-alarm"
+
+[storage]
+# Storage-encryption at rest for mailbox/blob stores, same OpenBao
+# Transit wrapping; destroying a domain DEK crypto-shreds that domain.
+storage-encryption = "openbao-transit-wrapped-dek"
+
 [limits]
-# Per-stream rate limits; the alias stream throttles/pauses on verified
-# bounces, the system stream alarms only (alias-engine inv. 4).
+# Per-stream rate limits; the alias stream throttles/pauses on
+# verified bounces, the system stream alarms only (alias-engine
+# inv. 4). Transactional (auth/system) and forwarding (dlp.li) lanes
+# have separate queues, limits and egress identities.

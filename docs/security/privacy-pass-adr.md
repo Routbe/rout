@@ -1,6 +1,6 @@
 # ADR — Privacy Pass (RFC 9576–9578) for the bot check: not now, seam kept
 
-Status: accepted (prepare-only; no code, no issuer keys, no deployment).
+Status: accepted (prepare-only; sketch code hard-off, no issuer keys, no deployment).
 Context date: 2026-12-13, alongside the first-party memory-hard
 proof-of-work worker (`wasm/rout-pow`, `/workers/rout-pow.js`).
 
@@ -59,3 +59,30 @@ Do not adopt Privacy Pass now. Reasons, in order:
   At that point implement RFC 9578 issuance with the VOPRF token type,
   keep proof-of-work as the fallback for clients without tokens, and
   never let token redemption bypass the single-use burn.
+
+## Issuance/redemption proven in CI (still hard-off)
+
+`crates/rout-privacy-pass` now proves the real mechanics with
+throwaway keys: RFC 9578 VOPRF P-384 (`0x0001`) and blind RSA
+(`0x0002`) issuance, challenge-bound redemption, forged-token
+refusal without nonce burn, and atomic single-use replay burn
+(exactly one of 32 concurrent reserves wins). Protocol crypto is
+the `privacypass` crate, which upstream states has **not been
+independently audited**; no audited Rust Privacy Pass crate was
+found, and `rsa`/`pkcs1` need release-candidate pins to build.
+That keeps this a CI-proven seam, not a production issuer: the
+decision above stands until an independent attester/issuer (or
+OpenBao/HSM custody) **and** an audited implementation exist.
+`Gate::production()` refuses issuer construction, issuance and
+redemption; only CI constructs `Gate::ci_proof_only()`.
+
+## Sketch landed (still hard-off)
+
+`src/lib/pow-wasm/privacy-pass-sketch.ts` makes the seam concrete:
+the v3 envelope (origin/action/tier/expiry binding, RFC 9578 token
+types 0x0001/0x0002), the RFC 9577 `PrivateToken` header shape, and
+a zero-IP rule that refuses any address-derived field, so the seam
+cannot regress the zero-IP property. `PRIVACY_PASS_ENABLED` is a
+hard-off constant; the validators refuse everything by default and
+no cryptographic verification exists yet, deliberately. The
+memory-hard PoW remains the live check and the future fallback.

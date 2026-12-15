@@ -35,3 +35,24 @@ path = "fuzz_targets/fuzz_prompt_pkce.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_dpop_parse"
+path = "fuzz_targets/fuzz_dpop_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_envelope_ers"
+path = "fuzz_targets/fuzz_envelope_ers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_token_opaque"
+path = "fuzz_targets/fuzz_token_opaque.rs"
+test = false
+doc = false
+bench = false

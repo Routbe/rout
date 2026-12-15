@@ -88,3 +88,21 @@ UDP/443 until then.
   the public container and from the internet.
 - A+AAAA parity per family (same SANs/HSTS/health) via
   `infra/scripts/verify-dns-cutover.py` before any AAAA is published.
+
+## Blue/green canary (Envoy variant)
+
+`envoy.yaml` carries `app_blue`/`app_green` and
+`rout_admin_blue`/`rout_admin_green` clusters (HA pair each, health
+checks, outlier ejection, circuit breakers) behind separate
+public/admin listeners. Weights come from filesystem RDS
+(`/run/rout-envoy/rds.json`) rendered by
+`infra/release/release_engine.py`: steps 0/1/5/25/50/100% green,
+promotion only on rout-verify pass + compliance 0 failures + health
++ error/latency budget, and any failed gate auto-rolls back to 0%
+green via the same atomic rename (subsecond decide+render+rename,
+proven in CI; Envoy reload latency is a staging measurement).
+Access logs are zero-IP (no downstream address or forwarding
+headers), the admin interface is a unix socket, and no public route
+can name an admin cluster. Caddy remains the chosen production
+edge; see `infra/release/README.md` for the full pipeline and what
+still waits on Infomaniak staging.

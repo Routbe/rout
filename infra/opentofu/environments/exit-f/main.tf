@@ -117,11 +117,13 @@ locals {
       "a1-ram2-disk20-perf1" = 0.00577
       "a2-ram4-disk20-perf1" = 0.00939
       "a4-ram8-disk50-perf1" = 0.01986
+      "a2-ram4-disk50-perf1" = 0.01261
     }
     compute_2027 = {
       "a1-ram2-disk20-perf1" = 0.00686
       "a2-ram4-disk20-perf1" = 0.01157
       "a4-ram8-disk50-perf1" = 0.02421
+      "a2-ram4-disk50-perf1" = 0.01478
     }
     volume_gib  = 0.00011
     public_ipv4 = 0.00411
@@ -137,6 +139,25 @@ locals {
       wal_volume_size_gb   = 20
       vault_volume_size_gb = 10
       mail_volume_size_gb  = 50
+    }
+    # single_sovereign: ONE node (a2-ram4-disk50, <=8GB RAM price
+    # precondition: >=16GB flavors triple from 2027-01-01, FAQ 2944).
+    # Root disk only, 1 public IPv4 shared edge+MX. Fixed 2027:
+    # compute EUR 10.79 + IPv4 EUR 3.00 = EUR 13.79/mo excl. VAT
+    # (EUR 16.69 incl. 21% BE VAT); object storage excluded.
+    # GAP (fail-closed below): compute module still builds 11 nodes;
+    # topology switch is NOT wired yet, apply must refuse this profile
+    # until the 1-node module path + isolation proof exist in CI.
+    single_sovereign = {
+      edge_flavor_name     = "a2-ram4-disk50-perf1"
+      data_flavor_name     = "a2-ram4-disk50-perf1"
+      admin_flavor_name    = "a2-ram4-disk50-perf1"
+      vault_flavor_name    = "a2-ram4-disk50-perf1"
+      mail_flavor_name     = "a2-ram4-disk50-perf1"
+      db_volume_size_gb    = 0
+      wal_volume_size_gb   = 0
+      vault_volume_size_gb = 0
+      mail_volume_size_gb  = 0
     }
     full_ha = {
       edge_flavor_name     = "a2-ram4-disk20-perf1"
@@ -154,7 +175,9 @@ locals {
   # Per-role breakdown of the selected profile. vcpu/ram/root disk
   # are decoded from the flavor names above (a<N>-ram<GB>-disk<GB>);
   # volumes are the dedicated Cinder volumes per node.
-  sizing_roles = [
+  sizing_roles = var.sizing_profile == "single_sovereign" ? [
+    { role = "single", count = 1, flavor = local.sizing.edge_flavor_name, volumes_gib_per_node = 0 },
+    ] : [
     { role = "edge", count = 2, flavor = local.sizing.edge_flavor_name, volumes_gib_per_node = 0 },
     { role = "data", count = 3, flavor = local.sizing.data_flavor_name, volumes_gib_per_node = local.sizing.db_volume_size_gb + local.sizing.wal_volume_size_gb },
     { role = "admin", count = 2, flavor = local.sizing.admin_flavor_name, volumes_gib_per_node = 0 },
@@ -165,11 +188,12 @@ locals {
     "a1-ram2-disk20-perf1" = { vcpu = 1, ram_gb = 2, root_disk_gb = 20 }
     "a2-ram4-disk20-perf1" = { vcpu = 2, ram_gb = 4, root_disk_gb = 20 }
     "a4-ram8-disk50-perf1" = { vcpu = 4, ram_gb = 8, root_disk_gb = 50 }
+    "a2-ram4-disk50-perf1" = { vcpu = 2, ram_gb = 4, root_disk_gb = 50 }
   }
   # Public IPv4 lines: edge floating pair(s) + mail MX + router
   # gateway. dns-active-active publishes both edge nodes (2), the
   # single-pair failover modes publish one.
-  public_ipv4_count = (var.edge_failover_mode == "dns-active-active" ? 2 : 1) + 2
+  public_ipv4_count = var.sizing_profile == "single_sovereign" ? 1 : (var.edge_failover_mode == "dns-active-active" ? 2 : 1) + 2
   sizing_breakdown = {
     profile           = var.sizing_profile
     nodes             = sum([for r in local.sizing_roles : r.count])
@@ -302,4 +326,25 @@ module "storage_mail" {
   backup_bucket_name = "rout-stalwart-backup-exit-f"
   object_lock_days   = var.object_lock_days
   tags               = var.tags
+}
+
+# Fail-closed: single_sovereign sizing/pricing is prepared, the 1-node
+# topology is not. Refuse plan/apply rather than silently building the
+# 11-node shape at single-node prices (zero CI theatre).
+check "single_sovereign_topology_wired" {
+  assert {
+    condition     = var.sizing_profile != "single_sovereign"
+    error_message = "single_sovereign is prepared (sizing/pricing/isolation design) but the 1-node compute topology is not wired yet; do not apply. Use lean_ha/full_ha or finish the topology switch with CI proof."
+  }
+}
+
+# Price precondition (Infomaniak FAQ 2944): from 2027-01-01 flavors
+# with >=16 GB RAM triple in price while <=8 GB rises ~x1.3. Every
+# permanent node in every sizing profile stays at or under 8 GB RAM;
+# refuse any profile that breaks that, whatever it is called.
+check "max_ram_per_node_8gb" {
+  assert {
+    condition     = alltrue([for r in local.sizing_roles : local.flavor_specs[r.flavor].ram_gb <= 8])
+    error_message = "every permanent node must stay <= 8 GB RAM (2027 price precondition, FAQ 2944: >=16 GB flavors triple); pick a smaller flavor or split the role."
+  }
 }
