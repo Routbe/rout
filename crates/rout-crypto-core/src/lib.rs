@@ -46,6 +46,8 @@
 
 extern crate alloc;
 
+#[cfg(feature = "backup")]
+pub mod backup;
 pub mod dpop;
 pub mod dpop_verify;
 pub mod envelope;

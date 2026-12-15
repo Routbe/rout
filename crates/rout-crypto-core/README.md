@@ -28,6 +28,14 @@ default-features build.
 - **PKCE/redirect** (`pkce`), **Secrets** (`secret`): zeroize-on-drop,
   redacted `Debug`, no `Clone`.
 
+- **Backup diode** (`backup`, feature-gated, off by default): Exit D
+  chunked backup sealing — per-object DEK wrapped by OpenBao Transit
+  and by a 2-of-3 Shamir-split DR root key, AES-256-GCM-SIV /
+  XChaCha20-Poly1305 chunks, BLAKE3 Merkle DAG, Ed25519+ML-DSA-65
+  hybrid-signed manifests, put-only writer traits. Design and honest
+  activation gaps: `docs/security/BACKUP-DIODE.md`. The default build
+  does not compile this module or its dependencies.
+
 ## Consolidated crypto paths (Exit A)
 
 - **Hash/KDF** (`hash`): SHA-256/384/512 (RustCrypto `sha2`),

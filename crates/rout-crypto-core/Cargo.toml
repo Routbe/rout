@@ -23,6 +23,10 @@ description = "ROUT crypto core: consolidated DPoP/OPAQUE/PRF/token/RVE1-envelop
 #   between local and CI runners and broke byte reproducibility).
 # CI tests/builds --all-features. Nothing in production runs the
 # default build.
+# - `backup`: Exit D backup diode (src/backup.rs,
+#   docs/security/BACKUP-DIODE.md), off by default; Shamir is
+#   vsss-rs GF(256), split entropy ChaCha20 CSPRNG seeded fallibly
+#   from the OS via getrandom (failure is Error::Entropy).
 [dependencies]
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
@@ -46,7 +50,20 @@ argon2 = { version = "=0.6.0", default-features = false, optional = true }
 # sha2::Sha512 directly (wasm/rout-opaque needed a renamed second
 # copy only because its own SHA-256 used sha2 0.11).
 
+blake3 = { version = "=1.8.9", default-features = false, optional = true }
+ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc", "zeroize"], optional = true }
+# 7.0.0-rc.0 is the first vsss-rs with GF(256) byte sharing +
+# zeroize; exact-pinned like everything else, bump only via PR with
+# the property/Kani/container proof re-run.
+vsss-rs = { version = "=7.0.0-rc.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
+rand_chacha = { version = "=0.10.0", default-features = false, optional = true }
+rand_core = { version = "=0.10.0", default-features = false, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = { version = "=0.4.4", default-features = false, optional = true }
+
 [features]
+backup = ["dep:blake3", "dep:aes-gcm-siv", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:ml-dsa", "dep:vsss-rs", "dep:getrandom", "dep:rand_chacha", "dep:rand_core"]
 default = []
 ed25519-verify = ["dep:ed25519-dalek"]
 opaque-engine = ["dep:opaque-ke", "dep:argon2"]
@@ -65,6 +82,16 @@ primitives = [
     "dep:x509-cert",
     "dep:der",
 ]
+
+[dev-dependencies]
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# E2E example only (examples/backup-diode-e2e.rs): SigV4 HMAC-SHA256
+# for the real VersityGW/OpenBao container proof. Never in the lib.
+hmac = { version = "=0.12.1", default-features = false }
+
+[[example]]
+name = "backup-diode-e2e"
+required-features = ["backup"]
 
 [profile.release]
 opt-level = 3
