@@ -694,15 +694,27 @@ def smtp_send(host, port, user, password, sender, rcpt, subject, token,
 
 
 def smtp_rcpt_refused(host, port, user, password, sender, rcpt):
-    with smtplib.SMTP_SSL(host, port, timeout=30,
-                          context=tls_context()) as smtp:
-        smtp.login(user, password)
-        code, _ = smtp.mail(sender)
-        need(code == 250, f"MAIL FROM refused with {code}")
-        code, resp = smtp.rcpt(rcpt)
-        need(code >= 500,
-             f"recipient {rcpt} must be refused, got {code} {resp!r}")
-        print(f"PASS SMTP: {rcpt} refused with {code} (no catch-all)")
+    # The container occasionally drops a fresh implicit-TLS connection
+    # under CI load (SMTPServerDisconnected before the greeting);
+    # retry the connection, never the assertion: a recipient that is
+    # accepted still fails on every attempt via Refused.
+    last = None
+    for attempt in range(3):
+        try:
+            with smtplib.SMTP_SSL(host, port, timeout=30,
+                                  context=tls_context()) as smtp:
+                smtp.login(user, password)
+                code, _ = smtp.mail(sender)
+                need(code == 250, f"MAIL FROM refused with {code}")
+                code, resp = smtp.rcpt(rcpt)
+                need(code >= 500,
+                     f"recipient {rcpt} must be refused, got {code} {resp!r}")
+                print(f"PASS SMTP: {rcpt} refused with {code} (no catch-all)")
+                return
+        except (smtplib.SMTPServerDisconnected, OSError) as exc:
+            last = exc
+            time.sleep(2)
+    raise Refused(f"SMTP {port}: connection dropped 3x: {last}")
 
 
 def fetch_mail(host, port, user, password, subject, timeout=60):
