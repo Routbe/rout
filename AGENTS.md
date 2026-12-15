@@ -60,6 +60,8 @@ and its operator.
 - vcc_ envelopes are sealed and opened only by the crypto worker's rve1.* ops with a device key whose seed is sealed under the device key; the UI gets plaintext only through enclave.rve1.withCredential, which wipes it after the callback. Why: private keys never reach the main thread and plaintext is short-lived.
 - Archived migrations live in db-archive/, never in db/. Why: every file in db/ is replayed by the runner and the snapshot check.
 
+- ZK-database layer (`src/lib/zkdb`, db/0333, docs/security/ZK-DATABASE.md): per-user OpenBao Transit key wraps the per-user DEK; account deletion destroys that key (crypto-shredding incl. backups/WAL), blind indexes are Argon2id(HMAC-Transit) with lookup system-only, and the out-of-band anchor worker commits the audit head + disclosure-heads root to the tlog as `audit-chain-head`. Legacy mode (ROUT_KEK_PROVIDER not openbao-transit) and admin mode refuse everything; never add an env-KEK fallback. Why: a shared KEK or fallback silently voids per-user shredding.
+
 ## Legacy runtime access
 - The free `rout_server` policies from db/0154 are removed table by table, only after every runtime read/write is moved into the owner's context or a narrow SECURITY DEFINER function; account purge deletes rely on `public.rout_purge_due(user_id)`. Why: dropping them all at once stops sign-in, payments and admin, and the purge runs without a member context.
 

@@ -42,8 +42,10 @@ describe("db/0312 PUBLIC execute revoke", () => {
        where p.prosecdef and ns.nspname in ('public', 'vault_enclave')`)).rows[0]!;
     // 560 at 0312; +5 agent-lane phase 1 (0314), +7 phase 2 (0319), +7 phase 3 (0320),
     // +4 PAT/kill-switch (0322), +1 JAR jti-claim (0327), +2 session binding (0331),
-    // +3 FAPI G6/G8 code issue/consume v3 + refresh rotate v4 (0332).
-    expect(r.total).toBe(589);
+    // +3 FAPI G6/G8 code issue/consume v3 + refresh rotate v4 (0332),
+    // +11 ZK-database (0333, caller-checked, PUBLIC revoked at creation;
+    // see definer-inventory L/M).
+    expect(r.total).toBe(600);
     expect(r.n).toBe(0);
   });
 

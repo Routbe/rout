@@ -343,13 +343,21 @@ describe("tlog-tiles layout", () => {
 
 describe("allowlisted public-anchor entries (fail-closed, no user data)", () => {
   const digest = `sha256:${"a".repeat(64)}`;
-  it("accepts exactly the five public anchor types and round-trips", () => {
+  it("accepts exactly the six public anchor types and round-trips", () => {
     const entries: AnchorEntry[] = [
       { type: "release-digest", version: "1.2.3", digest, commit: "b".repeat(40) },
       { type: "jwks-key-rotation", kid: "rout-2026-12", alg: "EdDSA", thumbprint: digest },
       { type: "dane-key-rotation", name: "id.rout.be", digest },
       { type: "ech-key-rotation", name: "rout.be", configDigest: digest },
       schemaEntry(7),
+      {
+        type: "audit-chain-head",
+        day: "2026-12-13",
+        lastId: 42,
+        lastHash: digest,
+        rowCount: 42,
+        disclosureRoot: digest,
+      },
     ];
     for (const entry of entries) {
       expect(decodeAnchorEntry(encodeAnchorEntry(entry))).toEqual(entry);
@@ -367,6 +375,9 @@ describe("allowlisted public-anchor entries (fail-closed, no user data)", () => 
       { type: "ech-key-rotation", name: "rout.be.evil.example", digest },
       { type: "schema-chain-hash", schemaVersion: 0, chainHash: digest, previousChainHash: digest },
       { type: "schema-chain-hash", schemaVersion: 1.5, chainHash: digest, previousChainHash: digest },
+      { type: "audit-chain-head", day: "13-12-2026", lastId: 1, lastHash: digest, rowCount: 1, disclosureRoot: digest },
+      { type: "audit-chain-head", day: "2026-12-13", lastId: -1, lastHash: digest, rowCount: 1, disclosureRoot: digest },
+      { type: "audit-chain-head", day: "2026-12-13", lastId: 1, lastHash: "user@example.com", rowCount: 1, disclosureRoot: digest },
       "release-digest",
       null,
     ];

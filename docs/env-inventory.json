@@ -3437,6 +3437,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_TLOG_APPEND_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-anchor-worker.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_TREASURY_BIC",
    "class": "public-config",
    "owner": "rout-core",

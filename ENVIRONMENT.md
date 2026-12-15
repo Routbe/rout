@@ -228,6 +228,7 @@ Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add
 - `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also salts audit IP/UA hashes.
 - `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — preferred over the HMAC secret: Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints asymmetrically (M2). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
 - `ROUT_AUDIT_ANCHOR_URL` / `ROUT_AUDIT_ANCHOR_TOKEN` — optional external append-only anchor: the signed daily checkpoint is POSTed here (https, Bearer token when set) and the checkpoint run fails if anchoring fails. Point this at storage outside the production database (e.g. object storage with Object Lock).
+- `ROUT_TLOG_APPEND_URL` — https append endpoint of the C2SP transparency log for `scripts/audit-anchor-worker.ts` (audit-chain-head anchoring, db/0333); without it the worker exits non-zero and anchors nothing.
 
 - `STEAM_WEB_API_KEY` — optional; Steam live card. Without it the card stays hidden.
 
