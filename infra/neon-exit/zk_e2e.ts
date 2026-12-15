@@ -257,6 +257,29 @@ try {
   check("direct_table_access_refused", directRefused);
 
   if (phase === "provision") {
+    // Step diagnostics: the production error is deliberately one
+    // opaque ZkUnavailableError, so CI localises which step fails
+    // without weakening that contract.
+    for (const [step, fn] of [
+      ["db_get_key", () => zkDb.getKey(userId)],
+      ["transit_provision_key", () => appTransit.provisionUserKey(userId)],
+      ["transit_wrap_unwrap", async () => {
+        const dek = new Uint8Array(32).fill(7);
+        const wrapped = await appTransit.wrapDek(userId, dek);
+        const back = await appTransit.unwrapDek(userId, wrapped.ciphertext);
+        if (!back.every((b) => b === 7)) throw new Error("dek mismatch");
+      }],
+      ["transit_blind_hmac", () =>
+        appTransit.blindIndexHmac(new TextEncoder().encode("ci-probe"))],
+    ] as const) {
+      try {
+        await fn();
+        console.log(`PASS zk_step_${step}`);
+      } catch {
+        console.log(`FAIL zk_step_${step}`);
+        throw new Error(`zk_step_failed_${step}`);
+      }
+    }
     check("provision_registered", (await appService.provision(userId)) === "registered");
     await appService.seal(userId, "email", email);
     await appService.indexField(userId, "email", email);
