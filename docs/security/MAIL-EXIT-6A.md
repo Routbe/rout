@@ -63,3 +63,18 @@ cutover with its own akkoord.
 - Brevo/ImprovMX code remains until the deletion PR in step 5; this PR
   makes the exit possible and fail-closed, it does not claim the exit
   already happened.
+
+## Exit E addendum (all domains, prepared not executed)
+
+The full Stalwart desired state for every owned domain now lives in
+`infra/mail/` (`domains.json`, `dns-desired.json`, `mta-sts/`,
+`wireguard/`, `CUTOVER-RUNBOOK.md`) with a fail-closed validator
+(`infra/scripts/mail-exit-check.py`, mutant-tested in
+`infra/tests/test_mail_exit.py`): DMARC reject/strict, SPF `-all`,
+dual Ed25519+RSA-2048 DKIM with OpenBao dual-selector rotation,
+MTA-STS enforce, DANE TLSA 3 1 1 inbound+outbound, no catch-all,
+SRS/ARC forwarding, encrypted queue/storage at rest, and a
+WireGuard EU relay behind `MAIL_EGRESS_MODE` for the case Infomaniak
+blocks port 25 or PTR. Defaults preserve today; the zero-loss MX
+cutover still waits on staging proof plus the Infomaniak port-25/PTR
+answer (or a provisioned relay), each live step with its own akkoord.
