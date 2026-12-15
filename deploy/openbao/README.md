@@ -12,6 +12,7 @@ creation parameters, rotation/rewrap ceremony and migration path:
   key metadata read, never decrypt.
 
 Nothing here is applied anywhere. The OpenBao server itself (3-node Raft,
-Shamir 5/3, app-net only) is staged outside this repo; these policies are
+Shamir 5/3, app-net only) is configured in `infra/secrets/openbao/`;
+these policies are
 loaded during the activation ceremony under the owner's akkoord, together
 with the signer and dynamic-DB policies from that staging design.

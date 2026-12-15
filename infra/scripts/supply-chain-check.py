@@ -64,6 +64,19 @@ def static_failures(pins: dict) -> list[str]:
 
     images = pins.get("images", [])
     need(len(images) >= 7, "pins.json must pin every node/build image")
+    # Exit F required images: named, role-bound, and explicitly
+    # unpinned. Static mode records them; mirror mode refuses while
+    # any of them lacks a linux/amd64 digest pin, so a node can
+    # never pull OpenBao/Envoy/Stalwart/Patroni/etcd on a tag.
+    required = pins.get("required_images", [])
+    need({entry.get("name") for entry in required} ==
+         {"openbao", "envoy", "stalwart", "postgres-patroni", "etcd"},
+         "pins.json required_images must name openbao, envoy, stalwart, "
+         "postgres-patroni and etcd")
+    for entry in required:
+        need(entry.get("status") == "REQUIRED" and bool(entry.get("role")),
+             f"required image {entry.get('name')} must stay REQUIRED with a role "
+             "until it is digest-pinned and mirrored")
     by_name = {}
     for image in images:
         name = image.get("name", "?")
@@ -206,6 +219,14 @@ def mirror_failures(pins: dict) -> list[str]:
     if not cosign:
         return ["cosign binary not found: verification cannot be skipped"]
     failures = []
+    pinned_names = {image.get("name") for image in pins.get("images", [])}
+    for entry in pins.get("required_images", []):
+        if entry.get("name") not in pinned_names:
+            failures.append(
+                f"required image {entry.get('name')} ({entry.get('role')}) "
+                "has no linux/amd64 digest pin yet; refusing deploy/apply "
+                "until it is pinned, mirrored, Cosign-signed and "
+                "SBOM-attested")
     for image in pins.get("images", []):
         ref = f"{registry}/{image['mirror_path']}@{image['digest']}"
         for args, label in (

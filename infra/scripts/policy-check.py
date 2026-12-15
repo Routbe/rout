@@ -64,8 +64,9 @@ def check(root: Path = ROOT) -> list[str]:
     # Default-deny: every security group deletes default rules.
     groups = re.findall(r'resource "openstack_networking_secgroup_v2"', network)
     deletes = re.findall(r"delete_default_rules\s*=\s*true", network)
-    need(len(groups) == 4 and len(deletes) == 4,
-         f"expected 4 security groups with delete_default_rules, found {len(groups)}/{len(deletes)}")
+    need(len(groups) == 6 and len(deletes) == 6,
+         f"expected 6 security groups (edge/data/witness/admin/vault/mail) "
+         f"with delete_default_rules, found {len(groups)}/{len(deletes)}")
     # No public SSH and no HTTP/3 anywhere in the OpenTofu.
     tofu = network + edge + compute
     need(not re.search(r'remote_ip_prefix\s*=\s*"(0\.0\.0\.0/0|::/0)"[^}]*port_range_min\s*=\s*22', tofu, re.S),
@@ -79,7 +80,7 @@ def check(root: Path = ROOT) -> list[str]:
          "admin nodes must not attach to edge-net")
 
     # nftables: default-deny input/forward/output per role.
-    for role in ("edge", "data", "witness", "admin"):
+    for role in ("edge", "data", "witness", "admin", "vault", "mail"):
         rules = text(f"host/nftables/{role}.nft")
         need(bool(rules), f"nftables ruleset missing for {role}")
         for chain in ("input", "forward", "output"):
@@ -268,6 +269,102 @@ def check(root: Path = ROOT) -> list[str]:
     need("kernel.unprivileged_bpf_disabled=2" in cloud_init,
          "cloud-init must disable unprivileged BPF permanently")
 
+    # --- Exit F: kernel, diode, OpenBao, 3-node shapes, parameters ---
+    xdp = text("host/kernel-sandbox/ebpf/rout_xdp.bpf.c")
+    for needle, message in [
+        ('SEC("xdp")', "XDP program section missing"),
+        ("STAT_DROP_SYN_PER_SRC", "XDP per-source SYN limit missing"),
+        ("STAT_DROP_SYN_GLOBAL", "XDP global SYN limit missing"),
+        ("len < 1200", "XDP QUIC Initial 1200-byte minimum missing"),
+        ("udp443_enabled", "XDP QUIC must stay disabled until UDP proof"),
+        ("0x6b3343cf", "XDP QUIC version check missing"),
+    ]:
+        need(needle in xdp, message)
+    xdp_loader = text("host/kernel-sandbox/ebpf/load-rout-xdp.sh")
+    need("xdpdrv" in xdp_loader and "refusing generic fallback" in xdp_loader,
+         "XDP loader must require native mode or explicit staging allowance")
+    lsm = text("host/kernel-sandbox/ebpf/rout_lsm.bpf.c")
+    for needle, message in [
+        ("protected_cgroups", "LSM protected cgroups map missing"),
+        ("protected_tgids", "LSM protected tgids map missing"),
+        ("lsm/file_open", "LSM file_open proc-mem wall missing"),
+        ("task_is_protected", "LSM target-side ptrace protection missing"),
+        ("PROC_SUPER_MAGIC", "LSM procfs identification missing"),
+    ]:
+        need(needle in lsm, message)
+    ks_path = root / "host" / "kernel-sandbox" / "policy.json"
+    if ks_path.exists():
+        ks_doc = json.loads(ks_path.read_text())
+        protected = {name for name, svc in ks_doc["services"].items()
+                     if svc.get("protected")}
+        need(protected == {"openbao", "rout-app", "rout-admin"},
+             f"LSM protected services must be openbao/rout-app/rout-admin, "
+             f"found {sorted(protected)}")
+        need(ks_doc.get("xdp", {}).get("udp443_enabled_default") is False,
+             "XDP UDP/443 must default to disabled until UDP proof")
+    diode = text("scripts/render-egress-diode.py")
+    need("diode stays closed" in diode and "default route" in diode,
+         "egress diode renderer must refuse empty/default-route CIDRs")
+    need("data_egress_diode_v4" in network and "vault_egress_diode_v4" in network
+         and "mail_egress_diode_v4" in network,
+         "diode security-group rules missing for data/vault/mail")
+    need("object_storage_cidrs" in network and "private_mtu" in network
+         and "ipv6_mode" in network and "mail_port25_enabled" in network,
+         "network module must carry the Exit F parameters")
+    compute_vars = text("opentofu/modules/compute/variables.tf")
+    need("cinder_wal_type" in compute_vars and "data_node_count" in compute_vars
+         and "vault_node_count" in compute_vars,
+         "compute module must carry WAL type and node counts")
+    edge_vars_exit = text("opentofu/modules/edge/variables.tf")
+    need("failover_mode" in edge_vars_exit
+         and "vrrp-allowed-address-pairs" in edge_vars_exit
+         and "fip-api-move" in edge_vars_exit,
+         "edge module must carry the failover shapes")
+    exit_vars = text("opentofu/environments/exit-f/variables.tf")
+    for var in ("edge_failover_mode", "private_mtu", "hw_attestation_mode",
+                "object_storage_cidrs", "cinder_wal_type", "ipv6_mode",
+                "mail_port25_enabled"):
+        need(f'variable "{var}"' in exit_vars,
+             f"exit-f environment must require {var}")
+        need(f'variable "{var}"' in staging_vars,
+             f"staging environment must carry {var}")
+    need("none-staging-only" not in exit_vars.split(
+        'variable "hw_attestation_mode"')[1].split("variable ")[0].split(
+        "contains(")[1].split(")")[0],
+        "exit-f must not accept unattested production")
+    bao = text("secrets/openbao/openbao.hcl.example")
+    need("disable_mlock = false" in bao, "OpenBao mlock must stay enabled")
+    need(bao.count("retry_join {") == 3, "OpenBao Raft must join through all 3 peers")
+    need('seal "shamir"' in bao, "OpenBao Shamir seal contract missing")
+    patroni3 = text("postgres-ha/patroni/patroni-3node.yml.example")
+    for needle, message in [
+        ("synchronous_mode_strict: true", "3-node Patroni strict sync missing"),
+        ('synchronous_commit: "remote_apply"', "3-node Patroni remote_apply missing"),
+        ("mode: required", "3-node Patroni watchdog fencing missing"),
+        ("rout-data-3.app.internal:2379", "3-node Patroni etcd voters missing"),
+    ]:
+        need(needle in patroni3, message)
+    etcd3 = text("postgres-ha/etcd/etcd-3node.yml.example")
+    need("rout-data-3=https://" in etcd3 and "rout-witness-1" not in etcd3,
+         "3-node etcd must vote per data node without the witness")
+    envoy_exit = text("edge/envoy.yaml")
+    need(envoy_exit.count("session_ticket_keys:") == 2,
+         "Envoy public+admin listeners must carry shared ticket keys")
+    need("ticket-key-current" in envoy_exit and "session_timeout: 3600s" in envoy_exit,
+         "Envoy ticket-key files/timeout missing")
+    ticket = text("scripts/ticket-key-rotation.py")
+    need("RAM-only" in ticket and "KEY_BYTES = 80" in ticket,
+         "ticket-key rotation must enforce RAM-only 80-byte keys")
+    attest = text("scripts/host-attestation-gate.py")
+    need("refusing to serve unattested" in attest
+         and "presence is not verification" in attest,
+         "host attestation gate must refuse unattested production and unverified quotes")
+    decision = text("exit-f/README.md")
+    for needle in ("edge_failover_mode", "private_mtu", "hw_attestation_mode",
+                   "object_storage_cidrs", "cinder_wal_type", "ipv6_mode",
+                   "mail_port25_enabled", "INK-WZY-83648-794"):
+        need(needle in decision, f"dc4-a decision matrix must cover {needle}")
+
     # No secret-shaped values in infra/ (names and placeholders only).
     # A pure command substitution ("$(openssl rand ...)") is generated
     # throwaway material, not a literal value, so it is not flagged;
@@ -300,6 +397,7 @@ def main() -> int:
     print("PASS policy-check: dual-stack shapes, default-deny, admin mTLS gate, "
           "strict PG sync (gate G9), PQ hybrid TLS, "
           "kernel sandbox profiles, dm-verity panic, "
+          "Exit F XDP/LSM/diode/OpenBao/3-node/parameters, "
           "28-name manifest, no secret-shaped values")
     return 0
 

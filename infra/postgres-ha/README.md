@@ -257,3 +257,17 @@ promotie in CI bewijst alleen dat de sync-replica promoveerbaar is met data.
 - Cert-CN = rolnaam koppelt CA-uitgifte aan DB-autorisatie: wie een
   `rout_migrator`-cert kan uitgeven, heeft DDL. CA-sleutel offline, uitgifte
   gelogd, korte leaf-levensduur.
+
+## 3-node shape (Exit F)
+
+`patroni/patroni-3node.yml.example` and `etcd/etcd-3node.yml.example`
+carry the target shape: three data nodes, etcd voter per node, no
+separate witness. Strict synchronous replication is unchanged
+(`synchronous_mode_strict`, `remote_apply`, watchdog-required
+fencing, failsafe off); `synchronous_node_count: 1` now means
+FIRST 1 of two standbys, so acknowledged commits keep RPO 0 and
+writes survive losing any single node — the two-node shape blocks
+writes after a failover until the peer returns, this shape does
+not. Dedicated WAL volumes (`cinder_wal_type`) isolate WAL fsync
+from data files. The staging pair+witness files remain the proof
+path until the 3-node shape is rehearsed on staging.

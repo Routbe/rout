@@ -13,8 +13,8 @@ table inet rout {
     icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
     ip saddr { 10.10.2.11, 10.10.2.12 } tcp dport { 5432, 6432, 6380, 8008, 22 } accept
     ip saddr { 10.10.2.41, 10.10.2.42 } tcp dport 6432 accept
-    ip saddr { 10.10.2.21, 10.10.2.22 } tcp dport { 5432, 8008, 2379, 2380 } accept
-    ip saddr { 10.10.3.21, 10.10.3.22 } tcp dport 5432 accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.23 } tcp dport { 5432, 8008, 2379, 2380 } accept
+    ip saddr { 10.10.3.21, 10.10.3.22, 10.10.3.23 } tcp dport 5432 accept
     ip saddr 10.10.2.31 tcp dport { 2379, 2380 } accept
   }
   chain forward {
@@ -24,7 +24,7 @@ table inet rout {
     # Published data-tier ports to their containers, edge/admin only.
     ip saddr { 10.10.2.11, 10.10.2.12 } oifname "br-*" tcp dport { 5432, 6432, 6380, 8008 } accept
     ip saddr { 10.10.2.41, 10.10.2.42 } oifname "br-*" tcp dport 6432 accept
-    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.31 } oifname "br-*" tcp dport { 2379, 2380 } accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.23, 10.10.2.31 } oifname "br-*" tcp dport { 2379, 2380 } accept
   }
   chain output {
     type filter hook output priority 0; policy drop;
@@ -34,8 +34,8 @@ table inet rout {
     icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
     ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3128, 3142, 53 } accept
     ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
-    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport { 5432, 8008, 2379, 2380 } accept
-    ip daddr { 10.10.3.21, 10.10.3.22 } tcp dport 5432 accept
+    ip daddr { 10.10.2.21, 10.10.2.22, 10.10.2.23 } tcp dport { 5432, 8008, 2379, 2380 } accept
+    ip daddr { 10.10.3.21, 10.10.3.22, 10.10.3.23 } tcp dport 5432 accept
     ip daddr 10.10.2.31 tcp dport { 2379, 2380 } accept
   }
 }

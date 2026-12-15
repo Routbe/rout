@@ -33,3 +33,17 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
   Stalwart's config schema evolves between releases. This template is
   the reviewed intent (ports, TLS, DKIM, limits), not a claim that it
   was booted.
+
+## Backup diode (Exit F)
+
+The mail node backs up through the object-storage egress diode
+only: client-side encrypted Stalwart export/snapshot, TCP/443 to
+the pinned `object_storage_cidrs`, into the
+`rout-stalwart-backup-exit-f` bucket with Object Lock COMPLIANCE.
+No other egress exists for backup; an empty CIDR list means no
+backup rule and the backup job must alarm, not improvise a wider
+path. Restore is a staging drill (fresh node, diode fixture CIDRs,
+mailbox counts and DKIM selector continuity) before any MX change.
+Port 25 in/out stays closed until Infomaniak proves outbound
+TCP/25 and custom PTR in dc4-a (`mail_port25_enabled`); submission
+and IMAPS do not depend on that proof.
