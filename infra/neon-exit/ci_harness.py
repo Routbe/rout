@@ -396,6 +396,13 @@ host replication all ::/0 reject
 host all all 0.0.0.0/0 reject
 host all all ::/0 reject
 """)
+    # PostgreSQL refuses a server key not owned by the database
+    # user (uid 70 in the alpine image) or root. OpenBao already
+    # read its copy at listener start; client keys stay readable
+    # for the database-engine plugin and docker-exec psql (root).
+    run(["sudo", "chown", "70:70", str(TLS / "server.key")],
+        check_rc=False, timeout=30)
+    (TLS / "server.key").chmod(0o600)
     for container, port in ((SRC, 54332), (DST, 54333)):
         docker("run", "-d", "--name", container, "--network", NET,
                "--network-alias", container,
@@ -418,6 +425,10 @@ host all all ::/0 reject
                "-c", "ssl_min_protocol_version=TLSv1.3",
                "-c", "hba_file=/run/tls/pg_hba.conf")
         for _ in range(60):
+            state = run(["docker", "inspect", "-f", "{{.State.Running}}",
+                         container], check_rc=False, timeout=30)
+            if state.stdout.strip() != "true":
+                break
             if run(["docker", "exec", container, "pg_isready", "-U",
                     "postgres", "-d", "rout"],
                    check_rc=False, timeout=30).returncode == 0:
