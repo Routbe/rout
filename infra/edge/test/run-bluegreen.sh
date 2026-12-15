@@ -122,6 +122,7 @@ write_rds() { # blue-weight green-weight (atomic rename, as in prod)
 import json, os, sys
 blue, green, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 rds = {"resources": [{
+    "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
     "name": "public_routes",
     "virtual_hosts": [{
         "name": "public_routes", "domains": ["*"],

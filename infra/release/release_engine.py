@@ -365,7 +365,11 @@ def render_rds(green_pct: int) -> dict:
                                          {"name": "envoy.retry_host_predicates"
                                                   ".previous_hosts"}],
                                  }}})
-        return {"name": name, "virtual_hosts": [
+        # Filesystem xDS resources are Any-packed: @type required
+        # (real Envoy rejects the file without it).
+        return {"@type": "type.googleapis.com/envoy.config.route.v3"
+                         ".RouteConfiguration",
+                "name": name, "virtual_hosts": [
             {"name": name, "domains": domains, "routes": routes}]}
 
     return {"resources": [
