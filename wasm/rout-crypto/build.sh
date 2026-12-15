@@ -40,7 +40,8 @@ trap 'rm -rf "$TARGET_DIR"' EXIT
 # afterwards. A bump allocator serves the core from that fixed memory above
 # the 1 MiB host scratch region; there is no memory.grow (checked by
 # engine.test.ts). Path remapping keeps local paths out of the binary.
-export RUSTFLAGS="-C link-arg=--import-memory -C link-arg=--initial-memory=4194304 -C link-arg=--max-memory=4194304 -C link-arg=-zstack-size=524288 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout"
+SYSROOT="$(rustc --print sysroot)"
+export RUSTFLAGS="-C link-arg=--import-memory -C link-arg=--initial-memory=4194304 -C link-arg=--max-memory=4194304 -C link-arg=-zstack-size=524288 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$ROOT=/rout --remap-path-prefix=$SYSROOT=/rustc --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 export SOURCE_DATE_EPOCH=0
 CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --locked --target wasm32-unknown-unknown
 WASM="$TARGET_DIR/wasm32-unknown-unknown/release/rout_crypto.wasm"

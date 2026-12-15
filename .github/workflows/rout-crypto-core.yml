@@ -86,8 +86,7 @@ jobs:
         working-directory: .
         run: |
           for crate in wasm/rout-crypto wasm/rout-opaque; do
-            cargo fmt --manifest-path "$crate/Cargo.toml" --check
-            cargo clippy --manifest-path "$crate/Cargo.toml" --target wasm32-unknown-unknown --locked -- -D warnings
+            (cd "$crate" && cargo fmt --check && cargo clippy --target wasm32-unknown-unknown --locked -- -D warnings)
           done
 
   kani:
