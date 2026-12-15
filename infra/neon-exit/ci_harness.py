@@ -219,10 +219,10 @@ def seed_and_load(stop: threading.Event, counters: dict) -> None:
 def wait_initial_sync(timeout: float = 120) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        rows = psql(DST, "SELECT count(*) FROM pg_stat_subscription_rel "
+        rows = psql(DST, "SELECT count(*) FROM pg_subscription_rel "
                          "WHERE srsubstate <> 'r'")
         if rows and rows[0][0] == "0":
-            total = scalar(DST, "SELECT count(*) FROM pg_stat_subscription_rel")
+            total = scalar(DST, "SELECT count(*) FROM pg_subscription_rel")
             if int(total) == len(TABLES):
                 return
         time.sleep(0.5)
