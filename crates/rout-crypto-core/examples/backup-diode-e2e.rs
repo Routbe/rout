@@ -308,7 +308,12 @@ impl PutStore for S3 {
             "PUT",
             key,
             "",
-            &[("If-None-Match".into(), "*".into())],
+            &[
+                ("If-None-Match".into(), "*".into()),
+                // Object Lock PUTs require Content-MD5 or an
+                // x-amz-checksum-* header (S3 + VersityGW).
+                ("Content-MD5".into(), b64_encode(&md5(bytes))),
+            ],
             bytes,
         );
         // 412 = already exists: idempotent only if bytes identical,
@@ -487,7 +492,13 @@ fn main() {
                 "PUT",
                 chunk0,
                 "",
-                &[("If-None-Match".into(), "*".into())],
+                &[
+                    ("If-None-Match".into(), "*".into()),
+                    (
+                        "Content-MD5".into(),
+                        b64_encode(&md5(b"attacker bytes")),
+                    ),
+                ],
                 b"attacker bytes",
             );
             assert!(
