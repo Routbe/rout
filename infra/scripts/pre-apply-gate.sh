@@ -67,10 +67,12 @@ import json, sys
 doc = json.load(open(sys.argv[1]))
 schemas = doc.get("provider_schemas", {})
 for needle in ("openstack", "aws"):
-    if not any(needle in name for name in schemas):
-        print(f"FAIL provider schema missing for {needle}: {sorted(schemas)}",
+    hits = [name for name in schemas if needle in name]
+    if not hits or not schemas[hits[0]].get("resource_schemas"):
+        print(f"FAIL provider schema missing/empty for {needle}: {sorted(schemas)}",
               file=sys.stderr)
         sys.exit(1)
+    print("schema OK", hits[0], len(schemas[hits[0]]["resource_schemas"]), "resources")
 print(f"provider schemas present: {sorted(schemas)}")
 PY
 

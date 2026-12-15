@@ -145,7 +145,7 @@ case "$cmd" in
     issue_leaf "$dir" "$name" "$name" v3_server 90 "$(san_list "$dns" "$ips")";;
   issue-service-client)
     dir="${1:?ca dir}"; cn="${2:?client CN = database role}"
-    case "$cn" in rout_app|rout_admin|rout_omni_worker|rout_migrator|replicator|etcd-client) ;;
+    case "$cn" in rout_app|rout_admin|rout_omni_worker|rout_migrator|replicator|etcd-client|rout_edge) ;;
       *) die "service client CN must be a known role identity";;
     esac
     issue_leaf "$dir" "client-$cn" "$cn" v3_client 90 "";;

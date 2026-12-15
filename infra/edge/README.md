@@ -1,5 +1,20 @@
 # HA edge (Caddy)
 
+One identical Caddy per edge node behind the own-edge floating
+IPv4+IPv6 pair (definitive; no Octavia amphorae on the public path).
+Caddy is the chosen edge: it is already the edge in the self-host
+stack and terminates the admin mTLS gate natively. `envoy.yaml` keeps
+the same post-quantum + mTLS profile in Envoy form (>= 1.40,
+BoringSSL) so the profile is proven portable, not as a second
+production proxy.
+
+Post-quantum profile (docs/security/PQ-HYBRID.md): X25519MLKEM768
+pinned first on every vhost and on the internal service-mTLS legs
+(edge presents the service-CA `rout_edge` client certificate, upstream
+certificates verified against the service CA). Internal mTLS is the
+target state: app/admin listeners must terminate TLS with service-CA
+certificates before this config is applied.
+
 One identical Caddy per edge node behind the own-edge floating-IP
 pair (OpenTofu edge module). Octavia is explicitly not used
 (decision recorded in docs/EXIT-CUTOVER-RUNBOOK.md).
