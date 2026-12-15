@@ -214,7 +214,18 @@ class CanaryTest(unittest.TestCase):
         self.assertIn('"weight": 75', public)
         self.assertIn('"weight": 25', public)
         self.assertIn("/admin", public)  # blocked prefix stays blocked
-        self.assertNotIn("x-forwarded-for", text.lower())
+        # Forwarding headers appear only as strip-list entries on
+        # routes (HCM has no request_headers_to_remove field; real
+        # Envoy validate proved the strip belongs here).
+        for config in configs.values():
+            self.assertEqual(
+                config["@type"],
+                "type.googleapis.com/envoy.config.route.v3"
+                ".RouteConfiguration")
+            for route in config["virtual_hosts"][0]["routes"]:
+                self.assertIn("x-forwarded-for",
+                              route["request_headers_to_remove"])
+        self.assertNotIn("append", text.lower())
 
     def test_rollback_flip_is_subsecond_and_atomic(self):
         with tempfile.TemporaryDirectory() as tmp:
