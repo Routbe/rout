@@ -26,10 +26,13 @@
 //! Capability separation is by trait: the writer holds
 //! [`PutStore`] + [`TransitEncrypt`] (no get, no delete, no decrypt
 //! method exists on those traits), restore holds [`GetStore`] +
-//! [`TransitDecrypt`] or two Shamir shares. This crate does no I/O:
-//! entropy, Transit and the object store are caller-supplied, which is
-//! what lets CI prove the whole flow against mocks with zero network,
-//! zero secrets and zero public egress from database nodes.
+//! [`TransitDecrypt`] or two Shamir shares. Transit and the object
+//! store are caller-supplied traits; entropy is the OS CSPRNG via
+//! `getrandom` ([`OsEntropy`], fallible, fail-closed) and Shamir is
+//! `vsss-rs` GF(256) — no hand-rolled field arithmetic anywhere.
+//! CI proves the flow against mocks *and* against real OpenBao
+//! Transit + VersityGW Object Lock COMPLIANCE containers
+//! (`infra/tests/run-backup-diode-e2e.sh`), zero live secrets.
 
 use alloc::{string::String, vec::Vec};
 use zeroize::Zeroize;
@@ -102,6 +105,26 @@ pub enum Error {
 pub trait Entropy {
     /// Fill `out` completely or return [`Error::Entropy`].
     fn fill(&mut self, out: &mut [u8]) -> Result<(), Error>;
+}
+
+/// OS CSPRNG entropy (`getrandom`, the platform system source).
+/// This is the production [`Entropy`]; failure is
+/// [`Error::Entropy`] and sealing/splitting must not continue —
+/// there is no deterministic or caller-seeded fallback.
+pub struct OsEntropy;
+
+impl Entropy for OsEntropy {
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), Error> {
+        #[cfg(kani)]
+        {
+            // Kani proves pure predicates; the OS RNG is modelled as
+            // failure so no proof can depend on entropy succeeding.
+            let _ = out;
+            Err(Error::Entropy)
+        }
+        #[cfg(not(kani))]
+        getrandom::fill(out).map_err(|_| Error::Entropy)
+    }
 }
 
 /// OpenBao Transit encrypt capability (writer role: `encrypt` only,
@@ -339,50 +362,46 @@ fn dr_unwrap(
 }
 
 // ---------------------------------------------------------------------
-// Shamir 2-of-3 over GF(2^8), polynomial x^8+x^4+x^3+x+1 (0x11b).
+// Shamir 2-of-3 over GF(256) via vsss-rs (constant-time, zeroize
+// feature). No hand-rolled field arithmetic: split/combine are
+// `Gf256::split_bytes_with_participant_ids_iter` / `combine_bytes`.
 // One share is information-theoretically independent of the secret.
 // ---------------------------------------------------------------------
 
-fn gf_mul(mut a: u8, mut b: u8) -> u8 {
-    let mut out = 0u8;
-    while b != 0 {
-        if b & 1 != 0 {
-            out ^= a;
-        }
-        let carry = a & 0x80;
-        a <<= 1;
-        if carry != 0 {
-            a ^= 0x1b;
-        }
-        b >>= 1;
+/// Share-set shape rule, pure and Kani-proven below: 2 or 3 shares,
+/// indices distinct and in 1..=3, one epoch. Tag verification and
+/// reconstruction happen only after this passes.
+fn share_set_shape_ok(indices: &[u8], epochs: &[u64]) -> bool {
+    if indices.len() != epochs.len() || indices.len() < 2 || indices.len() > 3 {
+        return false;
     }
-    out
-}
-
-fn gf_inv(a: u8) -> u8 {
-    // a^254 by square-and-multiply; a != 0 for share indices 1..=3 and
-    // their differences.
-    let mut result = 1u8;
-    let mut base = a;
-    let mut exp = 254u16;
-    while exp != 0 {
-        if exp & 1 != 0 {
-            result = gf_mul(result, base);
+    let mut i = 0;
+    while i < indices.len() {
+        if indices[i] < 1 || indices[i] > 3 || epochs[i] != epochs[0] {
+            return false;
         }
-        base = gf_mul(base, base);
-        exp >>= 1;
+        let mut j = 0;
+        while j < i {
+            if indices[j] == indices[i] {
+                return false;
+            }
+            j += 1;
+        }
+        i += 1;
     }
-    result
+    true
 }
 
 /// One Shamir share of the DR root key for one epoch. Custody: one
 /// share per jurisdiction (e.g. CH / EU-EEA / BE offline), never two
-/// in one place, never in the backup store itself.
+/// in one place, never in the backup store itself. Share bytes are
+/// zeroized on drop; clones are independent copies that also
+/// zeroize, so custody code must still treat every clone as secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Share {
     /// Key epoch this share belongs to.
     pub epoch: u64,
-    /// Share index, 1..=3.
+    /// Share index, 1..=3 (the vsss-rs participant identifier).
     pub index: u8,
     /// Share bytes (same length as the root key).
     pub y: [u8; 32],
@@ -392,10 +411,25 @@ pub struct Share {
     pub tag: [u8; 16],
 }
 
+impl Zeroize for Share {
+    fn zeroize(&mut self) {
+        self.y.zeroize();
+        self.tag.zeroize();
+        self.index.zeroize();
+        self.epoch.zeroize();
+    }
+}
+
+impl Drop for Share {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
 impl Share {
     fn tag_for(epoch: u64, index: u8, y: &[u8; 32]) -> [u8; 16] {
         let mut h = blake3::Hasher::new();
-        h.update(b"rout-backup-diode shamir share v1\0");
+        h.update(b"rout-backup-diode shamir share v2\0");
         h.update(&epoch.to_be_bytes());
         h.update(&[index]);
         h.update(y);
@@ -405,7 +439,8 @@ impl Share {
         tag
     }
 
-    /// Serialise for offline custody (57 bytes).
+    /// Serialise for offline custody (57 bytes). The returned buffer
+    /// is secret material: zeroize it after transcription.
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(57);
         out.extend_from_slice(&self.epoch.to_be_bytes());
@@ -430,6 +465,7 @@ impl Share {
         let mut tag = [0u8; 16];
         tag.copy_from_slice(&bytes[41..57]);
         if !crate::ct_eq(&tag, &Self::tag_for(epoch, index, &y)) {
+            y.zeroize();
             return Err(Error::Shares);
         }
         Ok(Share {
@@ -441,21 +477,31 @@ impl Share {
     }
 }
 
-/// Split the DR root key into three shares; any two reconstruct it,
-/// one reveals nothing. Coefficients come from `entropy`.
-pub fn shamir_split(
+/// Split with an explicit CSPRNG. Production code uses
+/// [`shamir_split`] (OS-seeded); this entry point exists so property
+/// tests can drive the exact production path deterministically.
+pub fn shamir_split_with_rng(
     root: &[u8; 32],
     epoch: u64,
-    entropy: &mut dyn Entropy,
+    rng: impl rand_core::CryptoRng,
 ) -> Result<[Share; 3], Error> {
-    let mut coeff = [0u8; 32];
-    entropy.fill(&mut coeff)?;
-    let mut shares = Vec::with_capacity(3);
-    for index in 1u8..=3 {
-        let mut y = [0u8; 32];
-        for (i, byte) in y.iter_mut().enumerate() {
-            *byte = root[i] ^ gf_mul(coeff[i], index);
+    use vsss_rs::{Gf256, IdentifierGf256};
+    let ids = [
+        IdentifierGf256(Gf256(1)),
+        IdentifierGf256(Gf256(2)),
+        IdentifierGf256(Gf256(3)),
+    ];
+    let mut raw = Gf256::split_bytes_with_participant_ids_iter(2, 3, root, rng, ids)
+        .map_err(|_| Error::Shares)?;
+    let mut shares: Vec<Share> = Vec::with_capacity(3);
+    for part in raw.iter_mut() {
+        if part.len() != 33 || !(1..=3).contains(&part[0]) {
+            raw.zeroize();
+            return Err(Error::Shares);
         }
+        let index = part[0];
+        let mut y = [0u8; 32];
+        y.copy_from_slice(&part[1..33]);
         shares.push(Share {
             epoch,
             index,
@@ -463,48 +509,120 @@ pub fn shamir_split(
             tag: Share::tag_for(epoch, index, &y),
         });
     }
-    coeff.zeroize();
-    Ok([shares[0].clone(), shares[1].clone(), shares[2].clone()])
+    raw.zeroize();
+    if shares.len() != 3 {
+        return Err(Error::Shares);
+    }
+    // Participant order is the iterator order (1, 2, 3); sort by index
+    // so callers can rely on shares[i].index == i + 1 regardless.
+    shares.sort_by_key(|share| share.index);
+    let mut iter = shares.into_iter();
+    Ok([
+        iter.next().ok_or(Error::Shares)?,
+        iter.next().ok_or(Error::Shares)?,
+        iter.next().ok_or(Error::Shares)?,
+    ])
+}
+
+/// Split the DR root key into three shares; any two reconstruct it,
+/// one reveals nothing. Coefficients come from a ChaCha20 CSPRNG
+/// seeded with 32 fresh OS bytes via `getrandom`; OS RNG failure is
+/// [`Error::Entropy`] before any share exists. Seed and vsss-rs
+/// intermediate share buffers are zeroized.
+pub fn shamir_split(root: &[u8; 32], epoch: u64) -> Result<[Share; 3], Error> {
+    use rand_core::SeedableRng as _;
+    let mut seed = [0u8; 32];
+    OsEntropy.fill(&mut seed)?;
+    let rng = rand_chacha::ChaCha20Rng::from_seed(seed);
+    seed.zeroize();
+    shamir_split_with_rng(root, epoch, rng)
 }
 
 /// Reconstruct the DR root key from two (or three, cross-checked)
 /// distinct shares of one epoch. One share, duplicates, mixed epochs
-/// or inconsistent triples are refused.
+/// or inconsistent triples are refused before reconstruction.
 pub fn shamir_combine(shares: &[Share]) -> Result<[u8; 32], Error> {
-    if shares.len() < 2 || shares.len() > 3 {
+    let indices: Vec<u8> = shares.iter().map(|s| s.index).collect();
+    let epochs: Vec<u64> = shares.iter().map(|s| s.epoch).collect();
+    if !share_set_shape_ok(&indices, &epochs) {
         return Err(Error::Shares);
     }
-    let epoch = shares[0].epoch;
-    for (i, share) in shares.iter().enumerate() {
-        if share.epoch != epoch || !(1..=3).contains(&share.index) {
-            return Err(Error::Shares);
-        }
+    for share in shares {
         if !crate::ct_eq(
             &share.tag,
             &Share::tag_for(share.epoch, share.index, &share.y),
         ) {
             return Err(Error::Shares);
         }
-        if shares[..i].iter().any(|s| s.index == share.index) {
+    }
+    let combine_subset = |subset: &[Share]| -> Result<[u8; 32], Error> {
+        let mut raw: Vec<Vec<u8>> = subset
+            .iter()
+            .map(|share| {
+                let mut part = Vec::with_capacity(33);
+                part.push(share.index);
+                part.extend_from_slice(&share.y);
+                part
+            })
+            .collect();
+        let mut secret = vsss_rs::Gf256::combine_bytes(&raw).map_err(|_| Error::Shares)?;
+        raw.zeroize();
+        if secret.len() != 32 {
+            secret.zeroize();
+            return Err(Error::Shares);
+        }
+        let mut root = [0u8; 32];
+        root.copy_from_slice(&secret);
+        secret.zeroize();
+        Ok(root)
+    };
+    let root = combine_subset(&shares[..2])?;
+    if shares.len() == 3 {
+        let mut cross = combine_subset(&[shares[0].clone(), shares[2].clone()])?;
+        let consistent = crate::ct_eq(&cross, &root);
+        cross.zeroize();
+        if !consistent {
+            let mut root = root;
+            root.zeroize();
             return Err(Error::Shares);
         }
     }
-    let combine2 = |a: &Share, b: &Share| -> [u8; 32] {
-        // Lagrange at x=0: s = y_a * x_b/(x_b^x_a) ^ y_b * x_a/(x_a^x_b)
-        let denom = gf_inv(a.index ^ b.index);
-        let wa = gf_mul(b.index, denom);
-        let wb = gf_mul(a.index, denom);
-        let mut out = [0u8; 32];
-        for (i, byte) in out.iter_mut().enumerate() {
-            *byte = gf_mul(a.y[i], wa) ^ gf_mul(b.y[i], wb);
-        }
-        out
-    };
-    let root = combine2(&shares[0], &shares[1]);
-    if shares.len() == 3 && combine2(&shares[0], &shares[2]) != root {
-        return Err(Error::Shares);
-    }
     Ok(root)
+}
+
+#[cfg(kani)]
+mod kani_backup_proofs {
+    use super::share_set_shape_ok;
+
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn accepted_share_sets_are_two_or_three_distinct_same_epoch() {
+        let n: usize = kani::any();
+        kani::assume(n <= 4);
+        let indices: [u8; 4] = kani::any();
+        let epochs: [u64; 4] = kani::any();
+        if share_set_shape_ok(&indices[..n], &epochs[..n]) {
+            assert!(n == 2 || n == 3);
+            assert!(indices[0] >= 1 && indices[0] <= 3);
+            assert!(indices[1] >= 1 && indices[1] <= 3);
+            assert!(indices[0] != indices[1]);
+            assert!(epochs[0] == epochs[1]);
+            if n == 3 {
+                assert!(indices[2] >= 1 && indices[2] <= 3);
+                assert!(indices[2] != indices[0] && indices[2] != indices[1]);
+                assert!(epochs[2] == epochs[0]);
+            }
+        }
+    }
+
+    #[kani::proof]
+    fn one_share_and_duplicates_never_pass() {
+        let index: u8 = kani::any();
+        let epoch: u64 = kani::any();
+        assert!(!share_set_shape_ok(&[index], &[epoch]));
+        assert!(!share_set_shape_ok(&[index, index], &[epoch, epoch]));
+        assert!(!share_set_shape_ok(&[], &[]));
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -1072,7 +1190,7 @@ mod tests {
         let signer = HybridSigner::from_seeds([7u8; 32], [9u8; 32]);
         let verifier = signer.verifier();
         let dr_root = [42u8; 32];
-        let shares = shamir_split(&dr_root, 3, &mut MockEntropy(100)).unwrap();
+        let shares = shamir_split(&dr_root, 3).unwrap();
         // 200 bytes over 64-byte chunks: 3 full + 8-byte final chunk.
         let plaintext: Vec<u8> = (0..200u32).map(|i| (i % 251) as u8).collect();
         let params = SealParams {
@@ -1343,5 +1461,56 @@ mod tests {
             ),
             Err(Error::Transit)
         );
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config::with_cases(64))]
+        /// Any root/epoch/CSPRNG seed: every 2-of-3 pair and the
+        /// cross-checked triple reconstruct exactly; one share and
+        /// duplicates are refused; serialised shares round-trip and
+        /// a flipped byte fails the corruption tag.
+        #[test]
+        fn prop_shamir_two_of_three(
+            root in proptest::array::uniform32(proptest::prelude::any::<u8>()),
+            seed in proptest::array::uniform32(proptest::prelude::any::<u8>()),
+            epoch in proptest::prelude::any::<u64>(),
+            pair in 0usize..3,
+        ) {
+            use rand_core::SeedableRng as _;
+            let shares = shamir_split_with_rng(
+                &root,
+                epoch,
+                rand_chacha::ChaCha20Rng::from_seed(seed),
+            )
+            .unwrap();
+            proptest::prop_assert_eq!(
+                [shares[0].index, shares[1].index, shares[2].index],
+                [1, 2, 3]
+            );
+            let pairs = [[0usize, 1], [0, 2], [1, 2]];
+            let chosen = pairs[pair];
+            let subset = vec![shares[chosen[0]].clone(), shares[chosen[1]].clone()];
+            proptest::prop_assert_eq!(shamir_combine(&subset).unwrap(), root);
+            proptest::prop_assert_eq!(shamir_combine(&shares).unwrap(), root);
+            proptest::prop_assert_eq!(shamir_combine(&shares[..1]), Err(Error::Shares));
+            let dup = vec![shares[0].clone(), shares[0].clone()];
+            proptest::prop_assert_eq!(shamir_combine(&dup), Err(Error::Shares));
+            for share in &shares {
+                let decoded = Share::decode(&share.encode()).unwrap();
+                proptest::prop_assert_eq!(&decoded, share);
+                let mut corrupted = share.encode();
+                corrupted[20] ^= 1;
+                proptest::prop_assert_eq!(Share::decode(&corrupted), Err(Error::Shares));
+            }
+            // A share from another epoch (valid tag) is refused.
+            let other = shamir_split_with_rng(
+                &root,
+                epoch.wrapping_add(1),
+                rand_chacha::ChaCha20Rng::from_seed(seed),
+            )
+            .unwrap();
+            let mixed = vec![shares[0].clone(), other[1].clone()];
+            proptest::prop_assert_eq!(shamir_combine(&mixed), Err(Error::Shares));
+        }
     }
 }

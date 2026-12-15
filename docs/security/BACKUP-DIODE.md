@@ -2,10 +2,12 @@
 
 Status: **engine + design + CI-bewijs, niets live.** Geen bucket, geen
 OpenBao-key, geen share, geen netwerkregel en geen deployment is door
-deze PR aangeraakt of aangemaakt. Activatie is een apart akkoord per
-stap onderaan. Code: `crates/rout-crypto-core/src/backup.rs` achter
-feature `backup` (default uit, zodat de validatie-core, wasm-build,
-Kani en fuzz hun exacte dependency-set houden).
+deze PR aangeraakt of aangemaakt; de container-proof draait alleen in
+ephemeral CI-containers met wegwerp-credentials. Activatie is een
+apart akkoord per stap onderaan. Code:
+`crates/rout-crypto-core/src/backup.rs` achter feature `backup`
+(default uit, zodat de validatie-core, wasm-build, Kani en fuzz hun
+exacte dependency-set houden).
 
 ## Probleem
 
@@ -84,8 +86,17 @@ Een object is een pgBackRest/WAL-segment of dump-stream.
    zelfde regel als `docs/security/PQ-HYBRID.md`. Signing-seeds horen
    in HSM/enclave-custody van de sealing-service, nooit op een DB-node
    en nooit in de store; restore-hosts pinnen alleen de verifying keys.
-6. **2-van-3 Shamir over de DR-rootkey** (GF(2⁸), polynoom 0x11b,
-   shares x=1,2,3, per epoch): één share per jurisdictie — voorstel
+6. **2-van-3 Shamir over de DR-rootkey** via **vsss-rs** GF(256)
+   (`Gf256::split_bytes_with_participant_ids_iter` /
+   `combine_bytes`, constant-time, `zeroize`-feature; exact gepind
+   `=7.0.0-rc.0`, de eerste versie met GF(256)-byte-sharing — bump
+   alleen via PR met herhaalde property/Kani/container-proof).
+   **Geen handgerolde veldrekenkunde meer.** Coëfficiënten komen van
+   een ChaCha20-CSPRNG geseed met 32 verse OS-bytes via `getrandom`
+   (fallible: OS-RNG-fout = `Error::Entropy` vóór er een share
+   bestaat, geen panic, geen zwakke fallback); seed en vsss-rs
+   tussenbuffers worden gezeroized, `Share` zeroizet op drop.
+   Shares x=1,2,3, per epoch: één share per jurisdictie — voorstel
    CH (Infomaniak-regio, offline), EU/EEA (tweede operator/kluis) en
    BE (offline bij Jona) — nooit twee op één plek, nooit in de
    backup-store, nooit digitaal naast elkaar. Eén share is
@@ -131,10 +142,10 @@ naar het backup-endpoint mag, zodat proxy-compromis geen backup-lees-
 of wisrecht geeft. Hostname-allowlisting kan OpenStack niet uitdrukken;
 dat blijft proxy-/relay-configuratie plus deze SG-grens.
 
-## Wat CI bewijst (mock S3 + mock OpenBao, nul netwerk/secrets)
+## Wat CI bewijst (mocks + echte containers, nul live secrets)
 
 `crates/rout-crypto-core` met `--features backup`, workflow
-`.github/workflows/backup-diode.yml`:
+`.github/workflows/backup-diode.yml`, drie jobs:
 
 - Roundtrip beide AEADs over meerdere chunks via mock-Transit +
   mock-S3 (Object-Lock-semantiek: overwrite geweigerd).
@@ -148,18 +159,55 @@ dat blijft proxy-/relay-configuratie plus deze SG-grens.
   leeg object en exacte chunk-grens, verkeerde Transit-key faalt.
 - Egress-policytest hierboven tegen de echte OpenTofu-modules.
 
+- **Property-tests** (proptest, 64 cases): voor elke root/epoch/
+  CSPRNG-seed reconstrueert elk 2-van-3-paar én het kruislings
+  gecontroleerde triple exact; 1 share, duplicaat en vreemde epoch
+  geweigerd; serialisatie round-trip; geflipte byte faalt de tag.
+- **Kani** (`backup::kani_backup_proofs`, eigen job met
+  `--features backup`): de pure share-set-regel die reconstructie
+  gate't — geaccepteerd ⇒ 2–3 shares, distincte indices 1..=3, één
+  epoch; 1 share/duplicaat/leeg nooit. De OS-RNG is onder Kani als
+  falend gemodelleerd, dus geen proof hangt aan entropie-succes.
+- **Echte containers** (`infra/tests/run-backup-diode-e2e.sh` +
+  `examples/backup-diode-e2e.rs`, productie-engine achter echte
+  clients): OpenBao Transit (digest-gepinde image, dev-mode) met
+  encrypt-only writer-token en decrypt-only restore-token, en
+  VersityGW S3 (POSIX-backend, versioning) met Object Lock
+  **COMPLIANCE** default-retentie. Bewezen: seal/upload
+  put-if-absent (`If-None-Match: *`), overwrite geweigerd (412),
+  COMPLIANCE version-delete geweigerd (403, ook voor de bucket-
+  owner), retentie-verkorting geweigerd, writer kan niet
+  decrypten, restore kan niet encrypten, backend-bestand-tamper
+  (byte-flip op de POSIX-backend, root-aanvaller) gedetecteerd
+  vóór plaintext en na herstel weer schoon, restore via Transit
+  én via 2-van-3 shares, 1 share geweigerd.
+
 De mocks vervangen alleen transport/custody (S3, Transit-HTTP); alle
-cryptografie in de tests is de echte productiecode.
+cryptografie in de tests is de echte productiecode. Eerlijke
+limieten van de container-proof: OpenBao dev-mode bewijst geen Raft
+HA, Shamir-unseal-ceremonie of mTLS; VersityGW-POSIX Object Lock
+houdt op de S3-API, een root-aanvaller op de backend-filesystem kan
+bytes flippen — de proof toont detectie, geen preventie daarvan.
+MinIO is bewust niet gebruikt: de officiële image is sinds sep 2026
+niet meer anoniem pullbaar (Docker Hub-repo verwijderd, quay.io
+auth-only) en ongepatcht; VersityGW is Apache-2.0 en actief
+onderhouden. Productie-store-keuze (Ceph RGW / Infomaniak S3 /
+VersityGW op ScoutFS) blijft activatiebesluit.
 
 ## Activatie (elk eigen akkoord, niets hiervan is gedaan)
 
 1. OpenBao Transit-key `rout-backup` + writer/restore-policies op
-   staging provisioneren; echte Transit-client achter
+   staging provisioneren (de CI-proof gebruikt dezelfde key-config
+   en policy-vorm in dev-mode); productie-Transit-client achter
    `TransitEncrypt`/`TransitDecrypt` (mTLS, AppRole-file-custody zoals
    bestaande Transit-integratie).
 2. S3-client achter `PutStore`/`GetStore` met put-if-absent
-   (`If-None-Match: *`) tegen de Object-Lock-bucket; diode-relay op de
-   edge met eigen allowlist-identiteit.
+   (`If-None-Match: *`, in CI bewezen tegen VersityGW COMPLIANCE)
+   tegen de productie-Object-Lock-bucket; diode-relay op de edge met
+   eigen allowlist-identiteit zonder Delete-rechten (een delete-
+   marker kan een object verbergen; COMPLIANCE beschermt de versie,
+   niet de zichtbaarheid — writer-IAM moet Delete dus expliciet
+   missen).
 3. DR-ceremonie epoch 1: rootkey genereren in enclave/HSM, 3 shares
    offline verdelen over de jurisdicties, restore-drill met 2 shares
    op staging vóór eerste echte backup.

@@ -16,9 +16,13 @@ description = "ROUT pure validation core: token/session/DPoP/FAPI policy as comp
 # Exit D backup diode (src/backup.rs, docs/security/BACKUP-DIODE.md).
 # Off by default so the validation core, its wasm32 build, Kani proofs
 # and fuzz targets keep their exact current dependency set; the backup
-# service builds with --features backup. No getrandom anywhere:
-# entropy is caller-injected, so the crate still does no I/O.
-backup = ["dep:blake3", "dep:aes-gcm-siv", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:ml-dsa"]
+# service builds with --features backup. Shamir is vsss-rs GF(256)
+# (constant-time, zeroize feature), never hand-rolled field math;
+# split entropy is a ChaCha20 CSPRNG seeded fallibly from the OS via
+# getrandom, so an OS RNG failure is Error::Entropy, never a panic
+# or a weak fallback. The validation core (feature off) still does
+# no I/O and keeps its exact dependency set.
+backup = ["dep:blake3", "dep:aes-gcm-siv", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:ml-dsa", "dep:vsss-rs", "dep:getrandom", "dep:rand_chacha", "dep:rand_core"]
 
 [dependencies]
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
@@ -28,6 +32,24 @@ aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["aes"
 chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
 ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc", "zeroize"], optional = true }
+# 7.0.0-rc.0 is the first vsss-rs with GF(256) byte sharing +
+# zeroize; exact-pinned like everything else, bump only via PR with
+# the property/Kani/container proof re-run.
+vsss-rs = { version = "=7.0.0-rc.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
+getrandom = { version = "=0.4.4", default-features = false, optional = true }
+rand_chacha = { version = "=0.10.0", default-features = false, optional = true }
+rand_core = { version = "=0.10.0", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# E2E example only (examples/backup-diode-e2e.rs): SigV4 HMAC-SHA256
+# for the real VersityGW/OpenBao container proof. Never in the lib.
+sha2 = { version = "=0.10.9", default-features = false }
+hmac = { version = "=0.12.1", default-features = false }
+
+[[example]]
+name = "backup-diode-e2e"
+required-features = ["backup"]
 
 [profile.release]
 opt-level = 3
