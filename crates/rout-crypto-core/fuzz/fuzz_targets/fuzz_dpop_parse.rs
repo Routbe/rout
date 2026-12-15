@@ -15,7 +15,13 @@ fuzz_target!(|data: &[u8]| {
     if let Some(normalised) = normalize_htu(text) {
         // Idempotent, and scheme/host folded but path preserved.
         assert_eq!(normalize_htu(&normalised).as_deref(), Some(normalised.as_str()));
-        assert!(!normalised.contains('@'));
+        // No userinfo: '@' may appear in the path, never in the authority.
+        let authority = normalised
+            .split("://")
+            .nth(1)
+            .and_then(|rest| rest.split('/').next())
+            .unwrap_or("");
+        assert!(!authority.contains('@'));
         assert!(!normalised.contains('?'));
         assert!(!normalised.contains('#'));
     }

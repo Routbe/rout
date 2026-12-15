@@ -580,6 +580,12 @@ mod tests {
             normalize_htu("https://[::1]:443/a").unwrap(),
             "https://[::1]/a"
         );
+        // '@' in the path is legitimate (fuzz-found); only userinfo
+        // in the authority is refused.
+        assert_eq!(
+            normalize_htu("https://t///@:hh/:").unwrap(),
+            "https://t///@:hh/:"
+        );
         // Path case is preserved: /Ledger != /ledger.
         assert_ne!(
             normalize_htu("https://rout.be/Ledger").unwrap(),
