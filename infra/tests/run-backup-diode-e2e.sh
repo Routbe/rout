@@ -118,21 +118,15 @@ chunk0_key="$(sed -n 's/^chunk0_key=//p' "$STATE_FILE")"
 chunk_file="$WORK/objects/$S3_BUCKET/$chunk0_key"
 [ -f "$chunk_file" ] || chunk_file="$(find "$WORK/objects" -name "$(basename "$chunk0_key")" -type f | head -n1)"
 [ -n "$chunk_file" ] && [ -f "$chunk_file" ] || fail "chunk backend file not found under $WORK/objects"
-python3 - "$chunk_file" <<'PY'
-import sys
-path = sys.argv[1]
-data = bytearray(open(path, "rb").read())
-data[0] ^= 0xFF
-open(path, "wb").write(data)
-PY
+# Container writes backend files as root; flip via sudo (GH
+# runner passwordless) with plain fallback.
+flip_byte() {
+  local py='import sys; p=sys.argv[1]; d=bytearray(open(p,"rb").read()); d[0]^=0xFF; open(p,"wb").write(d)'
+  python3 -c "$py" "$1" 2>/dev/null || sudo -n python3 -c "$py" "$1"
+}
+flip_byte "$chunk_file"
 run_e2e restore-transit-expect-tamper
-python3 - "$chunk_file" <<'PY'
-import sys
-path = sys.argv[1]
-data = bytearray(open(path, "rb").read())
-data[0] ^= 0xFF
-open(path, "wb").write(data)
-PY
+flip_byte "$chunk_file"
 run_e2e restore-transit
 log tamper_detected_and_recovered
 
