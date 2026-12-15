@@ -105,7 +105,10 @@ if [ -w /dev/kvm ]; then
   QEMU_ARGS+=(-enable-kvm -cpu host)
   echo "qemu: KVM acceleration"
 else
-  echo "qemu: TCG emulation (no /dev/kvm)"
+  # -cpu max: distro busybox/libc use AVX instructions that the
+  # default qemu64 TCG model lacks (init dies with SIGILL).
+  QEMU_ARGS+=(-cpu max)
+  echo "qemu: TCG emulation (no /dev/kvm), -cpu max"
 fi
 set +e
 timeout "$TIMEOUT" qemu-system-x86_64 "${QEMU_ARGS[@]}" 2>&1 | tee "$WORK/guest.log"
