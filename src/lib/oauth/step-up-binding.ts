@@ -4,6 +4,14 @@
  * A proof (e-mail OTP or passkey assertion) is bound to ONE authorization
  * request of ONE client: the request id is derived server-side from the
  * authorize parameters, so a proof for one request cannot unlock another.
+ * The binding covers every parameter that decides what the resulting code
+ * may do or claim -- scopes, RFC 8707 resource, response mode and the
+ * prompt/max_age/acr_values hints that trigger step-up and the strict acr --
+ * not only client/redirect/state/nonce/PKCE. Without that, a proof verified
+ * for a benign request could be consumed by a decision that escalates the
+ * scope (e.g. identity:national_id) or resource under the same
+ * client/redirect/state/nonce/challenge (composition model:
+ * formal/composition/RoutComposition.spthy, MUTANT_STEPUP_UNBOUND_SCOPE).
  */
 import { STEP_UP_MAX_ATTEMPTS, type StepUpState } from "./step-up";
 
@@ -18,11 +26,53 @@ export type AuthorizeBinding = {
   state?: string | null;
   nonce?: string | null;
   codeChallenge: string;
+  codeChallengeMethod?: string | null;
+  /** Requested scopes, space-separated or as a list; canonicalised below. */
+  scope?: string | readonly string[] | null;
+  resource?: string | null;
+  responseMode?: string | null;
+  prompt?: string | null;
+  maxAge?: string | null;
+  acrValues?: string | null;
+};
+
+/**
+ * Canonical scope set for the binding: sorted, de-duplicated, always with
+ * openid -- the same normalisation validateRequestedScopes applies before a
+ * code is issued, so the consent screen (raw requested string) and the
+ * decision (validated list) derive the same id for the same request, while
+ * any added scope derives a different one. Declining a scope at consent
+ * only narrows the grant and does not change the binding.
+ */
+export function canonicalBindingScopes(scope: string | readonly string[] | null | undefined): string[] {
+  const parts = typeof scope === "string" ? scope.split(" ") : [...(scope ?? [])];
+  const scopes = [...new Set(parts.map((s) => s.trim()).filter(Boolean))];
+  if (!scopes.includes("openid")) scopes.push("openid");
+  return scopes.sort();
+}
+
+const norm = (v: string | null | undefined): string | null => {
+  const t = v?.trim();
+  return t ? t : null;
 };
 
 /** Canonical, order-stable text the request id is hashed from. */
 export function bindingText(b: AuthorizeBinding): string {
-  return JSON.stringify([b.clientId, b.redirectUri, b.state ?? null, b.nonce ?? null, b.codeChallenge]);
+  return JSON.stringify([
+    "v2",
+    b.clientId,
+    b.redirectUri,
+    b.state ?? null,
+    b.nonce ?? null,
+    b.codeChallenge,
+    norm(b.codeChallengeMethod),
+    canonicalBindingScopes(b.scope),
+    norm(b.resource),
+    norm(b.responseMode),
+    norm(b.prompt),
+    norm(b.maxAge),
+    norm(b.acrValues),
+  ]);
 }
 
 function b64url(bytes: ArrayBuffer): string {

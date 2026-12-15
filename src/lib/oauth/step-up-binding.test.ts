@@ -11,7 +11,7 @@ import {
 } from "./step-up-binding";
 
 const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const req = { clientId: "app_1", redirectUri: "https://app.example/cb", state: "s1", nonce: "n1", codeChallenge: "c".repeat(43) };
+const req = { clientId: "app_1", redirectUri: "https://app.example/cb", state: "s1", nonce: "n1", codeChallenge: "c".repeat(43), codeChallengeMethod: "S256", scope: "openid profile", resource: null, responseMode: null, prompt: null, maxAge: null, acrValues: null };
 const SECRET = "x".repeat(40);
 
 describe("step-up OTP storage", () => {
@@ -46,6 +46,33 @@ describe("request id", () => {
       expect(await authorizationRequestId({ ...req, ...change })).not.toBe(base);
     }
     expect(await authorizationRequestId({ ...req })).toBe(base);
+  });
+
+  // Composition regression (formal/composition): a proof verified for a
+  // benign request must not unlock a decision that escalates what the code
+  // may do or claim under the same client/redirect/state/nonce/challenge.
+  it("differs when the decision escalates scope, resource or step-up hints", async () => {
+    const base = await authorizationRequestId(req);
+    for (const change of [
+      { scope: "openid profile identity:national_id" },
+      { scope: "openid" },
+      { resource: "https://rout.be/api/agent" },
+      { responseMode: "jwt" },
+      { prompt: "login" },
+      { maxAge: "0" },
+      { acrValues: "urn:rout:acr:strict" },
+      { codeChallengeMethod: "plain" },
+    ]) {
+      expect(await authorizationRequestId({ ...req, ...change })).not.toBe(base);
+    }
+  });
+
+  it("canonicalises scope order, duplicates and the implicit openid", async () => {
+    const base = await authorizationRequestId(req);
+    expect(await authorizationRequestId({ ...req, scope: "profile openid profile" })).toBe(base);
+    expect(await authorizationRequestId({ ...req, scope: ["profile", "openid"] })).toBe(base);
+    expect(await authorizationRequestId({ ...req, scope: "profile" })).toBe(base);
+    expect(await authorizationRequestId({ ...req, scope: undefined })).not.toBe(base);
   });
 });
 
