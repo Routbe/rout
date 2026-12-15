@@ -16,7 +16,7 @@ function response(opts: {
   rcode?: number;
   qtype?: number;
   answers?: { type: number; rdata: number[] }[];
-} = {}): Uint8Array {
+} = {}): Uint8Array<ArrayBuffer> {
   const answers = opts.answers ?? [];
   const head = [0, 0, 0x81, 0x80 | (opts.ad === false ? 0 : 0x20) | (opts.rcode ?? 0),
     0, 1, 0, answers.length, 0, 0, 0, 0];
