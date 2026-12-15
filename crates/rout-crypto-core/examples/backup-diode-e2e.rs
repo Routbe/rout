@@ -318,6 +318,11 @@ impl PutStore for S3 {
         if resp.status == 200 || resp.status == 412 {
             Ok(())
         } else {
+            eprintln!(
+                "put_if_absent {key} -> {} {}",
+                resp.status,
+                String::from_utf8_lossy(&resp.body)
+            );
             Err(Error::Store)
         }
     }
@@ -329,6 +334,11 @@ impl GetStore for S3 {
         if resp.status == 200 {
             Ok(resp.body)
         } else {
+            eprintln!(
+                "get {key} -> {} {}",
+                resp.status,
+                String::from_utf8_lossy(&resp.body)
+            );
             Err(Error::Store)
         }
     }
