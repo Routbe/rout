@@ -15,15 +15,22 @@
 //! per-batch cycle counts, with the top percentile cropped to blunt
 //! scheduler noise. |t| above the threshold fails the gate.
 //!
-//! Honest limits: this is statistical evidence on a noisy CI runner,
-//! not a proof. The threshold (10) is looser than dudect's usual 5
-//! for shared runners; `--self-test` runs the same harness against
-//! an artificially leaky compare (early exit + per-byte spin) and
-//! must detect it, proving the gate can fail. Structural guarantee
-//! remains `subtle::ConstantTimeEq`; this gate catches a future
-//! refactor that replaces it with `==` on a secret path.
+//! Gate: Welch |t| < 4.5 per comparison (dudect's usual threshold
+//! is 5; the owner gate is stricter). `--leaky-canary` runs the
+//! same harness against an artificially leaky compare (early exit
+//! plus a per-byte spin): that run MUST go red (non-zero exit, |t| far
+//! above 4.5) and CI archives its output as the red canary
+//! artifact, proving the gate can fail. `--self-test` is the same
+//! canary with inverted exit for local use.
 //!
-//! Usage: `cargo run --release --example dudect_ct [-- --self-test]`
+//! Honest limits: statistical evidence on a noisy CI runner, not
+//! a proof. Structural guarantee remains `subtle::ConstantTimeEq`;
+//! this gate catches a future refactor that replaces it with `==`
+//! on a secret path. Batch count is high and the top 1% cropped
+//! so 4.5 is stable on shared runners without going flaky.
+//!
+//! Usage: `cargo run --release --example dudect_ct [-- --leaky-canary | --self-test]`. Output
+//! lines are machine-readable for the CI artifact.
 
 use std::hint::black_box;
 use std::time::Instant;
@@ -32,9 +39,9 @@ use rout_crypto_core::ct_eq;
 use rout_crypto_core::envelope::key_id;
 use rout_crypto_core::token_mint::stored_token_eq;
 
-const BATCHES: usize = 400;
+const BATCHES: usize = 1200;
 const PER_BATCH: usize = 2_000;
-const THRESHOLD: f64 = 10.0;
+const THRESHOLD: f64 = 4.5;
 
 /// xorshift64* — test-data generation only, never key material.
 struct Rng(u64);
@@ -125,7 +132,10 @@ fn measure<F: Fn(&[u8], &[u8]) -> bool>(name: &str, secret: &[u8], compare: F) -
         }
     }
     let t = welch_t(&crop(class_fixed), &crop(class_random));
-    println!("{name}: welch_t={t:.2} threshold={THRESHOLD}");
+    println!(
+        "dudect name={name:?} welch_t={t:.2} threshold={THRESHOLD} verdict={}",
+        if t.abs() < THRESHOLD { "pass" } else { "leak" }
+    );
     t
 }
 
@@ -149,11 +159,31 @@ fn leaky_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn main() {
-    let self_test = std::env::args().any(|a| a == "--self-test");
-    if self_test {
+    let args: Vec<String> = std::env::args().collect();
+    let canary = args.iter().any(|a| a == "--leaky-canary");
+    let self_test = args.iter().any(|a| a == "--self-test");
+    if canary || self_test {
         let secret = [0x42u8; 32];
-        let t = measure("self-test leaky_eq (must detect)", &secret, leaky_eq);
-        if t.abs() <= THRESHOLD {
+        let t = measure("leaky-canary leaky_eq (must go red)", &secret, leaky_eq);
+        let detected = t.abs() >= THRESHOLD;
+        if canary {
+            // The canary run is expected RED: leak detected = the
+            // gate works, and this process exits non-zero so the
+            // archived artifact shows a failing dudect run.
+            if detected {
+                eprintln!(
+                    "CANARY RED as required: artificial leak detected (|t|={:.2} >= {THRESHOLD})",
+                    t.abs()
+                );
+                std::process::exit(2);
+            }
+            eprintln!(
+                "CANARY BROKEN: harness did not detect the artificial leak (|t|={:.2})",
+                t.abs()
+            );
+            std::process::exit(3);
+        }
+        if !detected {
             eprintln!(
                 "FAIL: dudect harness did not detect the artificial leak (|t|={:.2})",
                 t.abs()
@@ -167,12 +197,12 @@ fn main() {
     let mut failures = 0;
     // DPoP ath / jkt comparison shape (43-char base64url).
     let ath = b"ogRZbCR5KTrPFCAfuYmCMwj0w7Yuk3Lr6YWQWfpkbf0";
-    if measure("ct_eq ath (43B)", ath, ct_eq).abs() > THRESHOLD {
+    if measure("ct_eq ath (43B)", ath, ct_eq).abs() >= THRESHOLD {
         failures += 1;
     }
     // Envelope kid comparison shape (16 bytes).
     let kid = key_id(&[0x22u8; 1600]);
-    if measure("ct_eq kid (16B)", &kid, ct_eq).abs() > THRESHOLD {
+    if measure("ct_eq kid (16B)", &kid, ct_eq).abs() >= THRESHOLD {
         failures += 1;
     }
     // Stored session-token comparison shape (50 chars).
@@ -181,18 +211,20 @@ fn main() {
     // measure the byte comparison it performs.
     assert!(stored_token_eq(stored, stored));
     let t = measure("ct_eq stored-token (50B)", stored.as_bytes(), ct_eq);
-    if t.abs() > THRESHOLD {
+    if t.abs() >= THRESHOLD {
         failures += 1;
     }
     // Signature-fallback stability check shape (64 bytes).
     let sig = [0xABu8; 64];
-    if measure("ct_eq signature (64B)", &sig, ct_eq).abs() > THRESHOLD {
+    if measure("ct_eq signature (64B)", &sig, ct_eq).abs() >= THRESHOLD {
         failures += 1;
     }
 
     if failures > 0 {
-        eprintln!("FAIL: {failures} constant-time comparison(s) leaked timing (|t| > {THRESHOLD})");
+        eprintln!(
+            "FAIL: {failures} constant-time comparison(s) leaked timing (|t| >= {THRESHOLD})"
+        );
         std::process::exit(1);
     }
-    println!("PASS: no timing leak detected at |t| <= {THRESHOLD} (statistical, CI runner)");
+    println!("PASS: no timing leak detected at |t| < {THRESHOLD} (statistical, CI runner)");
 }

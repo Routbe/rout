@@ -16,14 +16,22 @@
 //!
 //! Exit-A consolidation modules: [`hash`] (SHA-2/HMAC/HKDF/base64url),
 //! [`token_mint`] (mint + stored-hash forms), [`dpop_verify`] (full
-//! RFC 9449 parsing/binding; Ed25519 via ed25519-dalek
-//! `verify_strict` behind feature `ed25519-verify`), [`opaque`]
-//! (RFC 9807 state machine + setup-key derivation), [`prf_kdf`]
-//! (WebAuthn-PRF guest/recovery derivation), [`envelope`] (RVE1
-//! framing + kind/holder policy) and [`pades_ers`] (RFC 4998 hash
-//! trees, strict DER, hybrid PAdES signer policy). KEM/AEAD/OPAQUE
-//! engine primitives with an existing audited home stay behind
-//! traits; everything around them is owned here.
+//! RFC 9449 parsing/binding), [`opaque`] (RFC 9807 state machine +
+//! setup-key derivation), [`prf_kdf`] (WebAuthn-PRF guest/recovery
+//! derivation), [`envelope`] (RVE1 framing + kind/holder policy) and
+//! [`pades_ers`] (RFC 4998 hash trees, strict DER, hybrid PAdES
+//! signer policy).
+//!
+//! Feature `primitives` adds the real audited crates and the live
+//! engines: `primitives` (AES-GCM-SIV/GCM, XChaCha20-Poly1305,
+//! Ed25519, ML-DSA-65 via fips204, P-256, ML-KEM-1024 + X25519 RVE1
+//! KitchenSink KEM, SHA-3/SHAKE256 — all byte-compatible with the
+//! noble TS they replaced), `opaque_engine` (opaque-ke RFC 9807 +
+//! Argon2id KSF) and `pades_cms` (CMS/X.509 hybrid PAdES-LTA build +
+//! verify). `wasm/rout-crypto` exposes them to the crypto worker and
+//! server handlers; the TS implementations are deleted, not shadowed.
+//! The default feature set stays pure policy so Kani proofs and
+//! cargo-fuzz differentials remain symbolic/meaningful.
 //!
 //! The crate is `no_std` (+ `alloc`), forbids unsafe code, zeroizes
 //! secret material on drop and compares secrets/identifiers that must
@@ -44,9 +52,15 @@ pub mod envelope;
 pub mod fapi;
 pub mod hash;
 pub mod opaque;
+#[cfg(feature = "primitives")]
+pub mod opaque_engine;
+#[cfg(feature = "primitives")]
+pub mod pades_cms;
 pub mod pades_ers;
 pub mod pkce;
 pub mod prf_kdf;
+#[cfg(feature = "primitives")]
+pub mod primitives;
 pub mod secret;
 pub mod session;
 pub mod token;

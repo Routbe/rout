@@ -1,9 +1,13 @@
 /**
  * RVE1 vault envelope: hybrid post-quantum public-key encryption.
  *
- *   KEM   ML-KEM-1024 (FIPS 203) + X25519, combined with noble's KitchenSink
+ *   KEM   ML-KEM-1024 (FIPS 203) + X25519, combined with the KitchenSink
  *         construction: HKDF over both shared secrets, both ciphertexts and
  *         both public keys, so the key stays secret while EITHER half holds.
+ *         Implemented in Rust (crates/rout-crypto-core, ml-kem + x25519-dalek
+ *         + sha3) and executed via the pinned WASM engine
+ *         (src/lib/crypto-core/engine.ts), byte-compatible with the former
+ *         noble construction; this file keeps only policy and types.
  *   AEAD  XChaCha20-Poly1305 with a fresh 32-byte key per envelope and a
  *         random 24-byte nonce.
  *
@@ -35,18 +39,11 @@
  * check failed. Shared secrets and derived keys are wiped in `finally`; the
  * caller owns (and must wipe) its secret key and the returned plaintext.
  */
-import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
-import { x25519 } from "@noble/curves/ed25519.js";
-import { sha256, sha512 } from "@noble/hashes/sha2.js";
-import { shake256 } from "@noble/hashes/sha3.js";
-import { randomBytes } from "@noble/hashes/utils.js";
-import { _ecdhKem, createKitchenSink } from "@noble/post-quantum/hybrid.js";
-import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
+import { cryptoCall, engineEntropy } from "@/lib/crypto-core/engine";
 import type { OpaqueTokenKind } from "@/lib/vault/token-boundary";
 
-export const RVE1_SUITE_LABEL = "ROUT-RVE1-KitchenSink-KEM(ML-KEM-1024,X25519)-XOF(SHAKE256)-KDF(HKDF-SHA-512)";
-
-const kem = createKitchenSink(RVE1_SUITE_LABEL, ml_kem1024, _ecdhKem(x25519), shake256, sha512);
+export const RVE1_SUITE_LABEL =
+  "ROUT-RVE1-KitchenSink-KEM(ML-KEM-1024,X25519)-XOF(SHAKE256)-KDF(HKDF-SHA-512)";
 
 export type KeyHolder = "server_vault" | "member_device" | "shard_factor" | "booking_guest";
 
@@ -82,59 +79,77 @@ export const KIND_KEY_HOLDER: Readonly<Record<OpaqueTokenKind, KeyHolder>> = Obj
 });
 
 /** Owner requirement (2026-11-13): no server-side holder can ever open a booking blob. */
-export const BOOKING_KIND_KEY_HOLDER: Readonly<Record<BookingEnvelopeKind, KeyHolder>> = Object.freeze({
-  bkh: "member_device",
-  bkg: "booking_guest",
-});
+export const BOOKING_KIND_KEY_HOLDER: Readonly<Record<BookingEnvelopeKind, KeyHolder>> =
+  Object.freeze({
+    bkh: "member_device",
+    bkg: "booking_guest",
+  });
 
 /** Owner decision (Stap 3): the OPAQUE setup opens only inside the server vault. */
-export const SYSTEM_KIND_KEY_HOLDER: Readonly<Record<SystemEnvelopeKind, KeyHolder>> = Object.freeze({
-  opk: "server_vault",
-  /** Owner decision (Stap 5): passkey attestation metadata opens only inside the server vault. */
-  pak: "server_vault",
-});
+export const SYSTEM_KIND_KEY_HOLDER: Readonly<Record<SystemEnvelopeKind, KeyHolder>> =
+  Object.freeze({
+    opk: "server_vault",
+    /** Owner decision (Stap 5): passkey attestation metadata opens only inside the server vault. */
+    pak: "server_vault",
+  });
 
 /**
  * Owner decision (Stap 7f, superseding 7e): SK_t opens only on the host's own
  * device, never in the server vault or under ROUT_VAULT_KEK.
  */
-export const HOST_KEY_KIND_KEY_HOLDER: Readonly<Record<HostKeyEnvelopeKind, KeyHolder>> = Object.freeze({
-  hsk: "member_device",
-});
+export const HOST_KEY_KIND_KEY_HOLDER: Readonly<Record<HostKeyEnvelopeKind, KeyHolder>> =
+  Object.freeze({
+    hsk: "member_device",
+  });
 
 /**
  * Owner decision (step 2, 2026-11-16): the workspace key and every question filed against it
  * open only on a manager's own device -- never in the server vault. A private answer opens
  * only on the visitor's own reply key, which lives in their link fragment.
  */
-export const WORKSPACE_KIND_KEY_HOLDER: Readonly<Record<WorkspaceEnvelopeKind, KeyHolder>> = Object.freeze({
-  wsk: "member_device",
-  wq: "member_device",
-  wa: "booking_guest",
-});
+export const WORKSPACE_KIND_KEY_HOLDER: Readonly<Record<WorkspaceEnvelopeKind, KeyHolder>> =
+  Object.freeze({
+    wsk: "member_device",
+    wq: "member_device",
+    wa: "booking_guest",
+  });
 
 function holderOf(kind: EnvelopeKind): KeyHolder | undefined {
   if (Object.hasOwn(KIND_KEY_HOLDER, kind)) return KIND_KEY_HOLDER[kind as OpaqueTokenKind];
-  if (Object.hasOwn(SYSTEM_KIND_KEY_HOLDER, kind)) return SYSTEM_KIND_KEY_HOLDER[kind as SystemEnvelopeKind];
-  if (Object.hasOwn(BOOKING_KIND_KEY_HOLDER, kind)) return BOOKING_KIND_KEY_HOLDER[kind as BookingEnvelopeKind];
-  if (Object.hasOwn(HOST_KEY_KIND_KEY_HOLDER, kind)) return HOST_KEY_KIND_KEY_HOLDER[kind as HostKeyEnvelopeKind];
-  if (Object.hasOwn(WORKSPACE_KIND_KEY_HOLDER, kind)) return WORKSPACE_KIND_KEY_HOLDER[kind as WorkspaceEnvelopeKind];
+  if (Object.hasOwn(SYSTEM_KIND_KEY_HOLDER, kind))
+    return SYSTEM_KIND_KEY_HOLDER[kind as SystemEnvelopeKind];
+  if (Object.hasOwn(BOOKING_KIND_KEY_HOLDER, kind))
+    return BOOKING_KIND_KEY_HOLDER[kind as BookingEnvelopeKind];
+  if (Object.hasOwn(HOST_KEY_KIND_KEY_HOLDER, kind))
+    return HOST_KEY_KIND_KEY_HOLDER[kind as HostKeyEnvelopeKind];
+  if (Object.hasOwn(WORKSPACE_KIND_KEY_HOLDER, kind))
+    return WORKSPACE_KIND_KEY_HOLDER[kind as WorkspaceEnvelopeKind];
   return undefined;
 }
 
-const MAGIC = Uint8Array.of(0x52, 0x56, 0x45, 0x31); // "RVE1"
-const SUITE = 1;
-const KIND_CODE: Readonly<Record<EnvelopeKind, number>> = Object.freeze({ vtk: 1, vcc: 2, mpc: 3, sdm: 4, bkh: 5, bkg: 6, opk: 7, pak: 8, hsk: 9, wsk: 10, wq: 11, wa: 12 });
-const HOLDER_CODE: Readonly<Record<KeyHolder, number>> = Object.freeze({ server_vault: 1, member_device: 2, shard_factor: 3, booking_guest: 4 });
+const KIND_CODE: Readonly<Record<EnvelopeKind, number>> = Object.freeze({
+  vtk: 1,
+  vcc: 2,
+  mpc: 3,
+  sdm: 4,
+  bkh: 5,
+  bkg: 6,
+  opk: 7,
+  pak: 8,
+  hsk: 9,
+  wsk: 10,
+  wq: 11,
+  wa: 12,
+});
+const HOLDER_CODE: Readonly<Record<KeyHolder, number>> = Object.freeze({
+  server_vault: 1,
+  member_device: 2,
+  shard_factor: 3,
+  booking_guest: 4,
+});
 
-const KID_LEN = 16;
-const KEM_CT_LEN = 1600;
-const NONCE_LEN = 24;
+const OFF_BODY = 1647; // magic4 suite1 kind1 holder1 kid16 kem1600 nonce24
 const TAG_LEN = 16;
-const OFF_KID = 7;
-const OFF_KEM = OFF_KID + KID_LEN; // 23
-const OFF_NONCE = OFF_KEM + KEM_CT_LEN; // 1623
-const OFF_BODY = OFF_NONCE + NONCE_LEN; // 1647
 /** Same bounds as the database check in db/0221. */
 export const ENVELOPE_MIN_BYTES = OFF_BODY + TAG_LEN;
 export const ENVELOPE_MAX_BYTES = 65_536;
@@ -151,57 +166,65 @@ export class EnvelopeError extends Error {
   }
 }
 export class EnvelopePolicyError extends Error {
-  constructor(message: "holder_not_allowed_for_kind" | "plaintext_too_large" | "context_invalid" | "public_key_invalid") {
+  constructor(
+    message:
+      | "holder_not_allowed_for_kind"
+      | "plaintext_too_large"
+      | "context_invalid"
+      | "public_key_invalid",
+  ) {
     super(message);
     this.name = "EnvelopePolicyError";
   }
 }
 
-export type RecipientKeys = { holder: KeyHolder; publicKey: Uint8Array; secretKey: Uint8Array; kid: Uint8Array };
+export type RecipientKeys = {
+  holder: KeyHolder;
+  publicKey: Uint8Array;
+  secretKey: Uint8Array;
+  kid: Uint8Array;
+};
 
-function wipe(...arrays: (Uint8Array | undefined)[]) {
-  for (const a of arrays) a?.fill(0);
-}
-
-function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return d === 0;
-}
-
-const KID_LABEL = new TextEncoder().encode("rout.rve1.kid");
-export function keyId(publicKey: Uint8Array): Uint8Array {
-  const input = new Uint8Array(KID_LABEL.length + publicKey.length);
-  input.set(KID_LABEL);
-  input.set(publicKey, KID_LABEL.length);
-  return sha256(input).slice(0, KID_LEN);
-}
-
-function contextBytes(context: string): Uint8Array {
+function checkContext(context: string): void {
   const bytes = new TextEncoder().encode(context);
-  if (context.length === 0 || bytes.length > CONTEXT_MAX_BYTES) throw new EnvelopePolicyError("context_invalid");
-  return bytes;
+  if (context.length === 0 || bytes.length > CONTEXT_MAX_BYTES)
+    throw new EnvelopePolicyError("context_invalid");
 }
 
-function aad(header: Uint8Array, context: Uint8Array): Uint8Array {
-  const out = new Uint8Array(header.length + 2 + context.length);
-  out.set(header);
-  out[header.length] = context.length >>> 8;
-  out[header.length + 1] = context.length & 0xff;
-  out.set(context, header.length + 2);
-  return out;
+function policyFromCode(code: number): EnvelopePolicyError | null {
+  switch (code) {
+    case -21:
+      return new EnvelopePolicyError("holder_not_allowed_for_kind");
+    case -22:
+      return new EnvelopePolicyError("plaintext_too_large");
+    case -23:
+      return new EnvelopePolicyError("context_invalid");
+    case -24:
+      return new EnvelopePolicyError("public_key_invalid");
+    default:
+      return null;
+  }
+}
+
+export function keyId(publicKey: Uint8Array): Uint8Array {
+  const r = cryptoCall(14, [publicKey]);
+  if (r.code !== 0) throw new EnvelopeError();
+  return r.fields[0]!;
 }
 
 /** New recipient key pair for a holder. The 32-byte secret key is the whole secret. */
 export function generateRecipientKeys(holder: KeyHolder, seed?: Uint8Array): RecipientKeys {
-  const { publicKey, secretKey } = kem.keygen(seed);
-  return { holder, publicKey, secretKey, kid: keyId(publicKey) };
+  const secretKey = seed ? seed.slice() : engineEntropy(SECRET_KEY_BYTES);
+  const r = cryptoCall(11, [secretKey]);
+  if (r.code !== 0) throw new EnvelopeError();
+  return { holder, publicKey: r.fields[0]!, secretKey, kid: r.fields[1]! };
 }
 
 /** Public key for a secret key (used to check the key id when opening). */
 export function publicKeyOf(secretKey: Uint8Array): Uint8Array {
-  return kem.getPublicKey(secretKey);
+  const r = cryptoCall(11, [secretKey]);
+  if (r.code !== 0) throw new EnvelopeError();
+  return r.fields[0]!;
 }
 
 export function sealEnvelope(input: {
@@ -213,41 +236,36 @@ export function sealEnvelope(input: {
 }): Uint8Array {
   const { kind, holder, recipientPublicKey, plaintext } = input;
   if (holderOf(kind) !== holder) throw new EnvelopePolicyError("holder_not_allowed_for_kind");
-  if (plaintext.length > ENVELOPE_MAX_PLAINTEXT) throw new EnvelopePolicyError("plaintext_too_large");
-  if (recipientPublicKey.length !== PUBLIC_KEY_BYTES) throw new EnvelopePolicyError("public_key_invalid");
-  const context = contextBytes(input.context);
-
-  let sharedSecret: Uint8Array | undefined;
+  if (plaintext.length > ENVELOPE_MAX_PLAINTEXT)
+    throw new EnvelopePolicyError("plaintext_too_large");
+  if (recipientPublicKey.length !== PUBLIC_KEY_BYTES)
+    throw new EnvelopePolicyError("public_key_invalid");
+  checkContext(input.context);
+  const nonce = engineEntropy(24);
+  const entropy = engineEntropy(64);
   try {
-    let encapsulated: { cipherText: Uint8Array; sharedSecret: Uint8Array };
-    try {
-      encapsulated = kem.encapsulate(recipientPublicKey);
-    } catch {
-      // Malformed ML-KEM key or low-order X25519 point.
-      throw new EnvelopePolicyError("public_key_invalid");
-    }
-    sharedSecret = encapsulated.sharedSecret;
-    const out = new Uint8Array(OFF_BODY + plaintext.length + TAG_LEN);
-    out.set(MAGIC, 0);
-    out[4] = SUITE;
-    out[5] = KIND_CODE[kind];
-    out[6] = HOLDER_CODE[holder];
-    out.set(keyId(recipientPublicKey), OFF_KID);
-    out.set(encapsulated.cipherText, OFF_KEM);
-    const nonce = randomBytes(NONCE_LEN);
-    out.set(nonce, OFF_NONCE);
-    const body = xchacha20poly1305(sharedSecret, nonce, aad(out.subarray(0, OFF_BODY), context)).encrypt(plaintext);
-    out.set(body, OFF_BODY);
-    return out;
+    const r = cryptoCall(12, [
+      new Uint8Array([KIND_CODE[kind]]),
+      new Uint8Array([HOLDER_CODE[holder]]),
+      recipientPublicKey,
+      plaintext,
+      input.context,
+      nonce,
+      entropy,
+    ]);
+    if (r.code !== 0) throw policyFromCode(r.code) ?? new EnvelopeError();
+    return r.fields[0]!;
   } finally {
-    wipe(sharedSecret);
+    nonce.fill(0);
+    entropy.fill(0);
   }
 }
 
 /** Recipient key id of an envelope (a copy), to pick the right key before opening. */
 export function envelopeKeyId(envelope: Uint8Array): Uint8Array {
-  if (envelope.length < ENVELOPE_MIN_BYTES || !constantTimeEqual(envelope.subarray(0, 4), MAGIC)) throw new EnvelopeError();
-  return envelope.slice(OFF_KID, OFF_KEM);
+  const r = cryptoCall(15, [envelope]);
+  if (r.code !== 0) throw new EnvelopeError();
+  return r.fields[0]!;
 }
 
 /** Opens an envelope as `holder`. Throws EnvelopeError on any mismatch or tamper. */
@@ -260,35 +278,16 @@ export function openEnvelope(input: {
 }): Uint8Array {
   const { envelope, expectedKind, holder, secretKey } = input;
   // Policy errors are programming errors on our side, not attacker input: keep them distinct.
-  if (holderOf(expectedKind) !== holder) throw new EnvelopePolicyError("holder_not_allowed_for_kind");
-  const context = contextBytes(input.context);
-
-  let sharedSecret: Uint8Array | undefined;
-  let publicKey: Uint8Array | undefined;
-  try {
-    if (envelope.length < ENVELOPE_MIN_BYTES || envelope.length > ENVELOPE_MAX_BYTES) throw new EnvelopeError();
-    if (!constantTimeEqual(envelope.subarray(0, 4), MAGIC)) throw new EnvelopeError();
-    if (envelope[4] !== SUITE || envelope[5] !== KIND_CODE[expectedKind] || envelope[6] !== HOLDER_CODE[holder]) {
-      throw new EnvelopeError();
-    }
-    if (secretKey.length !== SECRET_KEY_BYTES) throw new EnvelopeError();
-    publicKey = publicKeyOf(secretKey);
-    if (!constantTimeEqual(envelope.subarray(OFF_KID, OFF_KEM), keyId(publicKey))) throw new EnvelopeError();
-    // ML-KEM decapsulation never fails: a tampered ciphertext yields an unrelated
-    // secret (implicit rejection) and the AEAD tag check below rejects it.
-    sharedSecret = kem.decapsulate(envelope.subarray(OFF_KEM, OFF_NONCE), secretKey);
-    const nonce = envelope.subarray(OFF_NONCE, OFF_BODY);
-    const view = xchacha20poly1305(sharedSecret, nonce, aad(envelope.subarray(0, OFF_BODY), context)).decrypt(
-      envelope.subarray(OFF_BODY),
-    );
-    // Hand back an exact, independent copy; wipe the library's buffer view.
-    const plaintext = view.slice();
-    wipe(view);
-    return plaintext;
-  } catch (error) {
-    if (error instanceof EnvelopePolicyError) throw error;
-    throw new EnvelopeError();
-  } finally {
-    wipe(sharedSecret, publicKey);
-  }
+  if (holderOf(expectedKind) !== holder)
+    throw new EnvelopePolicyError("holder_not_allowed_for_kind");
+  checkContext(input.context);
+  const r = cryptoCall(13, [
+    new Uint8Array([KIND_CODE[expectedKind]]),
+    new Uint8Array([HOLDER_CODE[holder]]),
+    envelope,
+    secretKey,
+    input.context,
+  ]);
+  if (r.code !== 0) throw policyFromCode(r.code) ?? new EnvelopeError();
+  return r.fields[0]!;
 }

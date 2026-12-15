@@ -1,79 +1,124 @@
-# Crypto-core consolidation (Exit A) — scope and wiring plan
+# Crypto-core consolidation (Exit A) — wired state
 
-Status: core modules + tests + CI proven in `crates/rout-crypto-core`;
-**not wired into the request path**. Live auth still runs the TS.
-Each wiring step below needs its own akkoord; nothing here authorises
-a live change.
+Status: **wired**. The named live surfaces run in Rust
+(`crates/rout-crypto-core`, feature `primitives`) compiled to two
+pinned, reproducible WASM engines; the noble TS implementations of
+those surfaces were deleted in the same change, not shadowed.
+There is no TS fallback: if an engine cannot load or its SHA-384
+pin does not match, the operation fails closed.
 
-## What moved into `rout-crypto-core` (no_std, forbid unsafe)
+## Engines
 
-| TS path | Rust module | Byte-identical? |
-|---|---|---|
-| `@noble/hashes` SHA-2/HMAC/HKDF calls | `hash` (RustCrypto `sha2`, RFC 4231/5869 vectors) | yes |
-| `auth/token-hash.server.ts`, `auth/session-token-hash.ts` | `token_mint` (caller-entropy mint, stored forms, rejection sampling) | yes, pinned |
-| `protocol/dpop.ts` `verifyDpop` | `dpop_verify` + `dpop` (strict JWS/JSON, htu, jkt, ath, replay; dalek `verify_strict` behind `ed25519-verify`) | yes, stricter fail-closed (canonical b64url, duplicate JSON keys, small-order keys) |
-| `crypto-enclave/opaque-wire.ts`, `auth/opaque-server.server.ts` | `opaque` (wire lengths, KSF floor, single-use state, setup subkeys, fake-record parity, sealed-state AAD) | derivation yes, pinned |
-| `crypto-enclave/guest-vault.ts`, `recovery-mpc.ts` factorKeys | `prf_kdf` (guest PRF/signature derivation, factor seeds) | yes, pinned |
-| `crypto-enclave/pqc-envelope.ts` | `envelope` (RVE1 layout, kind→holder matrix, kid, AAD, seal/open machine) | framing/kid yes, pinned |
-| `evidence/ers.ts`, `sign/pades/hybrid-lta.ts`, `sign/pades/der.ts` | `pades_ers` (hash trees, renewals, strict DER, hybrid signer policy, imprints) | tree root yes, pinned |
+| Engine | Source | Host | Surfaces |
+|---|---|---|---|
+| `rout-crypto.wasm` (598 KiB, ABI 1, framed calls) | `wasm/rout-crypto` over core `primitives` | `src/lib/crypto-core/engine.ts` (sync compile, pin-checked, fresh fixed 4 MiB memory per call, zero-fill in `finally`, host-supplied entropy, no RNG import, no `memory.grow`) | DPoP verify/create, token mint/hash, session-token stored form, guest PRF-KDF + recovery factor seeds, RVE1 envelope, AEAD, Ed25519/ML-DSA-65/P-256, hybrid PAdES-LTA build/verify, RFC 3161 timestamp verify, SHA-2/SHA-3/SHAKE, HKDF-SHA256 |
+| `rout-opaque.wasm` (ABI 2, unchanged exports) | `wasm/rout-opaque` shim over core `opaque_engine` + `sss.rs` | `src/lib/crypto-enclave/opaque-engine.ts` (async compile, pin-checked, fresh fixed memory, zero-fill) | OPAQUE client/server (opaque-ke 4.0.1, ristretto255 + SHA-512 3DH, Argon2id KSF floor 64 MiB/t≥4), raw Argon2id, Shamir split/combine |
 
-Pinned values are asserted on both sides: Rust unit tests and
-`src/lib/oauth/crypto-core-vectors.test.ts` (live TS implementations).
+Both modules are reproducible from official rustup rustc 1.95.0
+(commit + LLVM pinned in `build.sh`), `--locked`, path-remapped;
+CI rebuilds each twice and compares bytes, base64 copy and pin
+(`wasm-reproducible.yml`). The OPAQUE pin changed with this
+consolidation because the engine logic moved into the core; the
+wire format, ABI and error codes did not.
 
-## What deliberately did not move
+Sync compilation of `rout-crypto` is deliberate: envelope/PRF run
+in the crypto worker and DPoP/token on the server, so existing
+sync APIs keep their signatures. The module must never be
+imported on the browser main thread (no `wasm-unsafe-eval` in CSP
+there; Chrome caps sync compile). Callers are the crypto worker,
+server-only handlers and tests.
 
-- ML-KEM-1024 + X25519 KitchenSink and XChaCha20-Poly1305 (noble, in
-  the enclave) — behind `EnvelopePrimitive`.
-- OPAQUE ristretto255/3DH/Argon2id engine (pinned Wasm) — behind
-  `OpaqueEngine`.
-- ML-DSA-65 signing/verification and CMS/PDF plumbing — policy and
-  imprints moved, primitives did not.
-- RNG: the core owns none. Minting/sealing take caller entropy
-  (OS CSPRNG / `crypto.getRandomValues`); a silent in-crate fallback
-  would be a downgrade.
+## Real crates, byte-compatible
 
-Reimplementing any of these in-crate without an audited Rust
-primitive and a separate review would weaken, not consolidate.
+Exact pins in `crates/rout-crypto-core/Cargo.toml`:
+`opaque-ke =4.0.1`, `argon2 =0.6.0`, `ml-kem =0.3.8`,
+`x25519-dalek =2.0.1`, `chacha20poly1305 =0.11.0`,
+`aes-gcm =0.11.1`, `aes-gcm-siv =0.12.1`, `ed25519-dalek =2.2.0`,
+`fips204 =0.4.6` (ML-DSA-65), `p256 =0.14.0`, `sha3 =0.11.0`,
+`cms =0.2.3` + `x509-cert =0.2.5` + `der =0.7.10` (stable pair;
+not the 0.3 release candidates), `sha2 =0.10.9`.
 
-## Verification gates
+Byte compatibility with the deleted noble implementations is
+pinned by vectors generated from noble before deletion and
+asserted in Rust tests + `src/lib/crypto-core/engine.test.ts` +
+`src/lib/oauth/crypto-core-vectors.test.ts`:
 
-- `cargo test --all-features`, clippy `-D warnings`, fmt, native +
-  `wasm32-unknown-unknown` release builds.
-- Kani bounded proofs per module (policy/state/parser invariants).
-- cargo-fuzz: 6 targets, 60 s each in CI (differential + invariant).
-- dudect timing-leak gate: Welch-t |t| ≤ 10 for the constant-time
-  comparisons, `--self-test` artificial leak must be detected.
-  Statistical, shared-runner threshold; structural guarantee remains
+- RVE1 KitchenSink KEM (label, SHAKE256 seed expansion 64+32,
+  encapsulate entropy split, HKDF-SHA512 combiner preimage):
+  public-key hash, shared secret and kid identical; envelopes
+  sealed by noble open in Rust and vice versa (existing stored
+  envelopes keep opening).
+- XChaCha20-Poly1305 and AES-256-GCM ciphertexts identical;
+  AES-256-GCM-SIV per RFC 8452.
+- ML-DSA-65 deterministic signature (zero hedging entropy)
+  identical to noble; live signing uses host CSPRNG hedging
+  entropy, so live signatures differ run to run as FIPS 204
+  intends.
+- Ed25519 keys/signatures identical; verification is
+  `verify_strict` (small-order keys refused — stricter than the
+  old noble verify, fail-closed).
+- Token/session stored forms, DPoP jkt/ath/htu, guest scope and
+  PRF derivations, factor seeds: identical pinned values.
+- OPAQUE wire lengths and KSF floor unchanged; full
+  register/login roundtrip, wrong-password and fake-record
+  paths tested in Rust and through the WASM host.
+
+## Feature split = verification boundary
+
+Default features are the pure policy/state/parser code: Kani
+symbolic harnesses and cargo-fuzz targets run there, so model
+checking never has to reason about curve/KEM arithmetic.
+Feature `primitives` adds the real crates and live engines; the
+WASM crates and CI `--all-features` use it. Production never
+runs a default-features build.
+
+## Verification gates (CI)
+
+- `rout-crypto-core.yml`: fmt, clippy `-D warnings` (core +
+  both WASM crates), `cargo test --all-features`, native + wasm32
+  release builds, Kani `--lib` (symbolic, default features),
+  cargo-fuzz 6 targets × 60 s, dudect gate.
+- dudect: Welch |t| < 4.5 per constant-time comparison
+  (1200 interleaved batches, top 1% cropped). The leaky canary
+  (`--leaky-canary`, early-exit compare + per-byte spin) must go
+  red: CI requires exit 2 and archives both runs as the
+  `dudect-rout-crypto-core` artifact. Statistical evidence on a
+  shared runner, not a proof; structural guarantee remains
   `subtle::ConstantTimeEq`.
+- `wasm-reproducible.yml`: both engines rebuilt twice,
+  byte-compared against committed module + base64 + pin.
+- Required checks (Type check, Tests, Build, Dependency review,
+  rout-opaque, verify, tlc, rout-zk) and the Vercel gate run on
+  the same head; the TS test suites for every wired surface are
+  the regression gate.
 
-## Wiring plan (each step separate akkoord, shadow first)
+## Honest scope and profile decisions
 
-1. **Shadow mode**: compile to WASM for the crypto worker / native
-   sidecar for the server; run DPoP verify + token-hash alongside TS
-   on live inputs, compare outcomes, log divergence only. No
-   decision changes hands.
-2. **Server DPoP + token stored-forms** switch to the core
-   (pure functions, byte-identical outputs, replay cache stays
-   db/0295). Rollback = flag.
-3. **PRF-KDF + envelope framing** in the crypto worker; noble
-   KEM/AEAD stays behind `EnvelopePrimitive` via the worker bridge.
-4. **OPAQUE state machine** around the pinned Wasm engine (client
-   and server); setup subkeys from `SetupKeys`.
-5. **PAdES/ERS verification** path (tree walk, DER, signer policy);
-   CMS construction stays TS until an ML-DSA Rust primitive is
-   chosen and reviewed.
-6. Only after a surface runs on the core in production: delete the
-   TS implementation for that surface, keeping the shared vectors
-   as regression pins.
-
-## Risks / open questions for wiring
-
-- ed25519-dalek `verify_strict` vs noble ZIP-215: proofs noble
-  accepts with small-order/malleable components will be refused.
-  Shadow mode must quantify whether any legitimate client produces
-  such proofs (none expected from ROUT's own minting).
-- Strict canonical base64url and duplicate-JSON-key refusal have
-  the same shadow-mode question for third-party DPoP clients.
-- WASM size / worker startup budget for the all-features build.
-- Whether the dudect gate should become a required check (needs
-  Jona's akkoord; currently path-filtered, non-required).
+- PAdES/TSA verification accepts Ed25519, ML-DSA-65 and P-256
+  ECDSA CMS signatures. RSA/P-384/P-521 TSA signatures are
+  refused fail-closed (`bad-signature`): the core carries no RSA
+  verifier and a TS fallback would undo the consolidation. This
+  narrows the old `rfc3161.ts` verifier; revisit with the QTSP
+  adapter, whose TSA profile decides the real requirement.
+  `verifyHybridPadesCms` no longer echoes the embedded signature
+  timestamp token bytes (`tokenDer` is empty there; the document
+  timestamp verifier returns the token it was given).
+- `createDpopProof` now throws on a malformed URL/method/jti
+  instead of signing an unnormalised `htu`.
+- EUDI DPoP/JOSE signature verification (ES256/EdDSA) and its
+  hashes run in the engine; JOSE JSON parsing stays TS (not a
+  cryptographic primitive). Other noble users outside the named
+  surfaces (zkdb, vault HPKE, transparency, hybrid-jws, …) were
+  not in this consolidation's scope and still run TS; each is a
+  separate wiring decision.
+- Guest-vault record encryption stays WebCrypto AES-256-GCM with
+  a non-extractable key (browser key custody); only the PRF-KDF
+  derivation moved. Recovery-mpc shard sealing still uses noble
+  XChaCha/Ed25519 outside `factorKeys`/login-key derivation.
+- Bundle cost: `rout-crypto.wasm` base64 (~800 KiB) ships in
+  the crypto-worker and server bundles that import the wired
+  surfaces. That is the price of one audited engine instead of
+  per-surface TS; it is not loaded on the main thread.
+- dudect is statistical; Kani covers the pure policy code, not
+  the primitive crates (those carry their own upstream proofs/
+  audits and our byte-compatibility vectors).

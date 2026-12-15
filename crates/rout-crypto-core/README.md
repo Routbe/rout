@@ -1,11 +1,19 @@
 # rout-crypto-core
 
 ROUT's consolidated crypto core: policy type-state machines plus the
-critical TS crypto paths moved into `no_std` Rust. `#![forbid(unsafe_code)]`,
-exact-pinned dependencies (`zeroize`, `subtle`, `sha2`, optional
-`ed25519-dalek`), pinned toolchain 1.95.0 — same conventions as the
-wasm crates and `tools/rout-verify`. Builds native and for
-`wasm32-unknown-unknown`.
+critical crypto paths in `no_std` Rust, **wired live** through two
+pinned reproducible WASM engines (`wasm/rout-crypto`,
+`wasm/rout-opaque`; see `docs/security/CRYPTO-CORE-CONSOLIDATION.md`).
+`#![forbid(unsafe_code)]`, exact-pinned dependencies, pinned
+toolchain 1.95.0. Builds native and for `wasm32-unknown-unknown`.
+
+Feature split is the verification boundary: default features are
+the pure policy/state/parser code (Kani symbolic + cargo-fuzz run
+there); feature `primitives` adds the real crates (opaque-ke,
+argon2, ml-kem, x25519-dalek, chacha20poly1305, aes-gcm,
+aes-gcm-siv, ed25519-dalek, fips204 ML-DSA-65, p256, sha3, cms,
+x509-cert) and the live engines. Production never runs a
+default-features build.
 
 ## Policy state machines (validation mirror)
 
@@ -44,9 +52,9 @@ wasm crates and `tools/rout-verify`. Builds native and for
   client/server state, setup subkey derivation (HKDF/HMAC,
   byte-identical to `opaque-server.server.ts`), fake-record
   credential-id parity, sealed-KE2-state AAD/framing, e-mail
-  normalisation. The ristretto255/3DH/Argon2id engine stays the
-  pinned Wasm module behind `OpaqueEngine` — reimplementing it here
-  would be a downgrade.
+  normalisation. The ristretto255/3DH/Argon2id engine itself is
+  `opaque_engine` (opaque-ke + argon2) behind the `wasm/rout-opaque`
+  ABI shim.
 - **WebAuthn-PRF KDF** (`prf_kdf`): guest-vault derivation
   (PRF + deterministic-signature fallback, method/credential-bound
   HKDF, scope hash, PRF salt/challenge) and recovery factor seeds,
@@ -55,9 +63,10 @@ wasm crates and `tools/rout-verify`. Builds native and for
   kind→holder policy matrix (holder derived from kind, no parameter
   to get wrong), kid derivation, AAD construction, bounds, seal/open
   state machine with constant-time kid check and a single
-  indistinguishable opening error. ML-KEM-1024+X25519 KitchenSink +
-  XChaCha20-Poly1305 stay behind `EnvelopePrimitive` (noble in the
-  enclave today).
+  indistinguishable opening error. The production
+  `EnvelopePrimitive` is `primitives::Rve1Primitive` (ml-kem +
+  x25519-dalek + sha3 KitchenSink, XChaCha20-Poly1305),
+  byte-compatible with the deleted noble construction.
 - **PAdES-LTA/ERS** (`pades_ers`): RFC 4998 reduced hash-tree
   build/verify and both renewal imprints with real digests, strict
   DER TLV reader (definite minimal lengths only) + SET sorting,
@@ -82,27 +91,22 @@ wasm crates and `tools/rout-verify`. Builds native and for
 - dudect timing-leak gate (`examples/dudect_ct.rs`, CI job):
   Welch-t over interleaved fixed-vs-random classes for the
   constant-time comparisons (ath, kid, stored token, signature
-  stability), |t| ≤ 10 on shared runners, with a `--self-test`
-  artificial leak that must be detected. Statistical evidence, not
-  proof; complements `scripts/audit-dudect.ts` on the TS side.
+  stability), |t| < 4.5, with a `--leaky-canary` artificial leak
+  that must go red (CI archives both runs as an artifact).
+  Statistical evidence, not proof.
 - CI (`.github/workflows/rout-crypto-core.yml`, path-filtered, not a
   required check): fmt, clippy `-D warnings` (all features/targets),
   tests (all features), native + wasm32 release builds, Kani proofs,
   short cargo-fuzz runs per target, dudect gate.
 
-## Honest limits / wiring plan
+## Honest limits
 
-- This crate is **not yet wired into the request path**: live auth
-  still runs the TS. Wiring is a separate, separately approved step
-  per surface (see `docs/security/CRYPTO-CORE-CONSOLIDATION.md`):
-  server-side DPoP/token-hash via a native sidecar or WASM in the
-  enclave first (pure functions, byte-identical outputs), then
-  PRF-KDF/envelope framing in the crypto worker, then OPAQUE state
-  and PAdES/ERS verification. Until a surface is wired, its value is
-  a machine-checked second implementation pinned to the TS by
-  shared vectors.
-- Primitives behind traits (ML-KEM/XChaCha, OPAQUE engine, ML-DSA)
-  are not reimplemented here; the trait seams are where a future
-  Rust primitive lands without changing callers.
-- Kani proofs are bounded; dudect is statistical. Neither replaces
-  the Tamarin protocol models or a human audit.
+- PAdES/TSA verification accepts Ed25519, ML-DSA-65 and P-256
+  ECDSA; RSA/P-384/P-521 TSA signatures are refused fail-closed
+  (no RSA verifier in the core, no TS fallback). Revisit with the
+  QTSP adapter.
+- Kani proofs are bounded and cover the pure policy code, not the
+  primitive crates; dudect is statistical. Neither replaces the
+  Tamarin protocol models or a human audit.
+- The core owns no RNG: entropy is caller-supplied
+  (`crypto.getRandomValues` in the TS hosts).

@@ -8,7 +8,8 @@
  * Memory discipline (owner rules H.1, I.6, F.2):
  *   - the module bytes are checked against the pinned SHA-384 before compiling;
  *   - every operation gets its own WebAssembly.Memory with initial == maximum
- *     (the module has no allocator and no memory.grow);
+ *     (a bump allocator serves the core from that fixed memory;
+ *     the module has no memory.grow);
  *   - inputs are copied in, outputs copied out, and the whole linear memory is
  *     zero-filled in `finally`, on success, error and trap alike;
  *   - `wipeEngineMemory()` zero-fills every memory still alive (teardown).
@@ -21,7 +22,14 @@ import { ENGINE_PAGES, OPAQUE_KSF, OPAQUE_LEN } from "./opaque-wire";
 export type KsfParams = { mKiB: number; t: number; p: number };
 
 export class OpaqueEngineError extends Error {
-  constructor(readonly code: "opaque_engine_unavailable" | "opaque_engine_integrity" | "opaque_invalid_input" | "opaque_auth_failed" | "opaque_ksf_refused") {
+  constructor(
+    readonly code:
+      | "opaque_engine_unavailable"
+      | "opaque_engine_integrity"
+      | "opaque_invalid_input"
+      | "opaque_auth_failed"
+      | "opaque_ksf_refused",
+  ) {
     super(code);
     this.name = "OpaqueEngineError";
   }
@@ -70,10 +78,12 @@ function decodeBase64(text: string): Uint8Array {
 export function engineModule(): Promise<WebAssembly.Module> {
   if (!compiled) {
     compiled = (async () => {
-      if (typeof WebAssembly === "undefined") throw new OpaqueEngineError("opaque_engine_unavailable");
+      if (typeof WebAssembly === "undefined")
+        throw new OpaqueEngineError("opaque_engine_unavailable");
       const { ROUT_OPAQUE_WASM_BASE64 } = await import("./wasm/rout-opaque.wasm.base64");
       const bytes = decodeBase64(ROUT_OPAQUE_WASM_BASE64);
-      if (hexOf(sha384(bytes)) !== ROUT_OPAQUE_WASM_SHA384) throw new OpaqueEngineError("opaque_engine_integrity");
+      if (hexOf(sha384(bytes)) !== ROUT_OPAQUE_WASM_SHA384)
+        throw new OpaqueEngineError("opaque_engine_integrity");
       try {
         return await WebAssembly.compile(bytes as BufferSource);
       } catch {
@@ -133,7 +143,8 @@ async function withFrame<T>(pages: number, fn: (f: Frame) => T): Promise<T> {
       },
     });
     const ex = instance.exports as unknown as Exports;
-    if (ex.rout_abi_version() !== ENGINE_ABI) throw new OpaqueEngineError("opaque_engine_integrity");
+    if (ex.rout_abi_version() !== ENGINE_ABI)
+      throw new OpaqueEngineError("opaque_engine_integrity");
     const base = (ex.rout_heap_base() + 63) & ~63;
     let cursor = base;
     const end = base + SCRATCH;
@@ -181,22 +192,28 @@ function check(rc: number): void {
 }
 
 function need(bytes: Uint8Array, len: number): Uint8Array {
-  if (!(bytes instanceof Uint8Array) || bytes.length !== len) throw new OpaqueEngineError("opaque_invalid_input");
+  if (!(bytes instanceof Uint8Array) || bytes.length !== len)
+    throw new OpaqueEngineError("opaque_invalid_input");
   return bytes;
 }
 
 function needState(bytes: Uint8Array): Uint8Array {
-  if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > OPAQUE_LEN.stateMax) throw new OpaqueEngineError("opaque_invalid_input");
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > OPAQUE_LEN.stateMax)
+    throw new OpaqueEngineError("opaque_invalid_input");
   return bytes;
 }
 
 function needPassword(pwd: Uint8Array): Uint8Array {
-  if (!(pwd instanceof Uint8Array) || pwd.length === 0 || pwd.length > 4096) throw new OpaqueEngineError("opaque_invalid_input");
+  if (!(pwd instanceof Uint8Array) || pwd.length === 0 || pwd.length > 4096)
+    throw new OpaqueEngineError("opaque_invalid_input");
   return pwd;
 }
 
 function ksfPages(k: KsfParams): number {
-  return Math.max(ENGINE_PAGES.small, Math.ceil((2 * 1024 * 1024 + SCRATCH + BLOCK_ALIGN + k.mKiB * 1024) / PAGE));
+  return Math.max(
+    ENGINE_PAGES.small,
+    Math.ceil((2 * 1024 * 1024 + SCRATCH + BLOCK_ALIGN + k.mKiB * 1024) / PAGE),
+  );
 }
 
 const enc = new TextEncoder();
@@ -209,22 +226,48 @@ const contextBytes = (context: string) => {
 // ------------------------------------------------------------------ raw KDF
 
 /** Argon2id (RFC 9106, v1.3) over a fixed memory sized for exactly this call. */
-export async function argon2id(password: Uint8Array, salt: Uint8Array, outLen: number, k: KsfParams): Promise<Uint8Array> {
-  if (!Number.isInteger(outLen) || outLen < 4 || outLen > 1024 || k.mKiB < 8 * k.p || k.mKiB > OPAQUE_KSF.mKiB) {
+export async function argon2id(
+  password: Uint8Array,
+  salt: Uint8Array,
+  outLen: number,
+  k: KsfParams,
+): Promise<Uint8Array> {
+  if (
+    !Number.isInteger(outLen) ||
+    outLen < 4 ||
+    outLen > 1024 ||
+    k.mKiB < 8 * k.p ||
+    k.mKiB > OPAQUE_KSF.mKiB
+  ) {
     return Promise.reject(new OpaqueEngineError("opaque_invalid_input"));
   }
   return withFrame(ksfPages(k), (f) => {
     const pw = f.put(password);
     const sa = f.put(salt);
     const out = f.reserve(outLen);
-    check(f.ex.rout_argon2id(pw, password.length, sa, salt.length, out, outLen, k.mKiB, k.t, k.p, f.blocks));
+    check(
+      f.ex.rout_argon2id(
+        pw,
+        password.length,
+        sa,
+        salt.length,
+        out,
+        outLen,
+        k.mKiB,
+        k.t,
+        k.p,
+        f.blocks,
+      ),
+    );
     return f.take(out, outLen);
   });
 }
 
 // ------------------------------------------------------------------ client
 
-export async function clientRegisterStart(password: Uint8Array): Promise<{ request: Uint8Array; state: Uint8Array }> {
+export async function clientRegisterStart(
+  password: Uint8Array,
+): Promise<{ request: Uint8Array; state: Uint8Array }> {
   needPassword(password);
   return withFrame(ENGINE_PAGES.small, (f) => {
     const pw = f.put(password);
@@ -232,7 +275,10 @@ export async function clientRegisterStart(password: Uint8Array): Promise<{ reque
     const st = f.reserve(OPAQUE_LEN.stateMax);
     const stLen = f.reserve(4);
     check(f.ex.rout_client_register_start(pw, password.length, req, st, stLen));
-    return { request: f.take(req, OPAQUE_LEN.registrationRequest), state: f.take(st, f.u32(stLen)) };
+    return {
+      request: f.take(req, OPAQUE_LEN.registrationRequest),
+      state: f.take(st, f.u32(stLen)),
+    };
   });
 }
 
@@ -252,7 +298,22 @@ export async function clientRegisterFinish(
     const up = f.reserve(OPAQUE_LEN.registrationUpload);
     const ek = f.reserve(OPAQUE_LEN.exportKey);
     const pk = f.reserve(OPAQUE_LEN.publicKey);
-    check(f.ex.rout_client_register_finish(pw, password.length, st, state.length, rs, k.mKiB, k.t, k.p, f.blocks, up, ek, pk));
+    check(
+      f.ex.rout_client_register_finish(
+        pw,
+        password.length,
+        st,
+        state.length,
+        rs,
+        k.mKiB,
+        k.t,
+        k.p,
+        f.blocks,
+        up,
+        ek,
+        pk,
+      ),
+    );
     return {
       upload: f.take(up, OPAQUE_LEN.registrationUpload),
       exportKey: f.take(ek, OPAQUE_LEN.exportKey),
@@ -261,7 +322,9 @@ export async function clientRegisterFinish(
   });
 }
 
-export async function clientLoginStart(password: Uint8Array): Promise<{ ke1: Uint8Array; state: Uint8Array }> {
+export async function clientLoginStart(
+  password: Uint8Array,
+): Promise<{ ke1: Uint8Array; state: Uint8Array }> {
   needPassword(password);
   return withFrame(ENGINE_PAGES.small, (f) => {
     const pw = f.put(password);
@@ -279,7 +342,12 @@ export async function clientLoginFinish(
   ke2: Uint8Array,
   context: string,
   k: KsfParams = OPAQUE_KSF,
-): Promise<{ ke3: Uint8Array; sessionKey: Uint8Array; exportKey: Uint8Array; serverPublicKey: Uint8Array }> {
+): Promise<{
+  ke3: Uint8Array;
+  sessionKey: Uint8Array;
+  exportKey: Uint8Array;
+  serverPublicKey: Uint8Array;
+}> {
   needPassword(password);
   needState(state);
   need(ke2, OPAQUE_LEN.ke2);
@@ -293,7 +361,25 @@ export async function clientLoginFinish(
     const sk = f.reserve(OPAQUE_LEN.sessionKey);
     const ek = f.reserve(OPAQUE_LEN.exportKey);
     const pk = f.reserve(OPAQUE_LEN.publicKey);
-    check(f.ex.rout_client_login_finish(pw, password.length, st, state.length, k2, cx, ctx.length, k.mKiB, k.t, k.p, f.blocks, k3, sk, ek, pk));
+    check(
+      f.ex.rout_client_login_finish(
+        pw,
+        password.length,
+        st,
+        state.length,
+        k2,
+        cx,
+        ctx.length,
+        k.mKiB,
+        k.t,
+        k.p,
+        f.blocks,
+        k3,
+        sk,
+        ek,
+        pk,
+      ),
+    );
     return {
       ke3: f.take(k3, OPAQUE_LEN.ke3),
       sessionKey: f.take(sk, OPAQUE_LEN.sessionKey),
@@ -324,10 +410,15 @@ export async function serverPublicKey(setup: Uint8Array): Promise<Uint8Array> {
   });
 }
 
-export async function serverRegisterStart(setup: Uint8Array, request: Uint8Array, credentialId: Uint8Array): Promise<Uint8Array> {
+export async function serverRegisterStart(
+  setup: Uint8Array,
+  request: Uint8Array,
+  credentialId: Uint8Array,
+): Promise<Uint8Array> {
   needState(setup);
   need(request, OPAQUE_LEN.registrationRequest);
-  if (credentialId.length === 0 || credentialId.length > 64) return Promise.reject(new OpaqueEngineError("opaque_invalid_input"));
+  if (credentialId.length === 0 || credentialId.length > 64)
+    return Promise.reject(new OpaqueEngineError("opaque_invalid_input"));
   return withFrame(ENGINE_PAGES.small, (f) => {
     const st = f.put(setup);
     const rq = f.put(request);
@@ -360,7 +451,8 @@ export async function serverLoginStart(
   needState(setup);
   if (record) need(record, OPAQUE_LEN.record);
   need(ke1, OPAQUE_LEN.ke1);
-  if (credentialId.length === 0 || credentialId.length > 64) return Promise.reject(new OpaqueEngineError("opaque_invalid_input"));
+  if (credentialId.length === 0 || credentialId.length > 64)
+    return Promise.reject(new OpaqueEngineError("opaque_invalid_input"));
   const ctx = contextBytes(context);
   return withFrame(ENGINE_PAGES.small, (f) => {
     const st = f.put(setup);
@@ -371,13 +463,31 @@ export async function serverLoginStart(
     const k2 = f.reserve(OPAQUE_LEN.ke2);
     const out = f.reserve(OPAQUE_LEN.stateMax);
     const len = f.reserve(4);
-    check(f.ex.rout_server_login_start(st, setup.length, rc, k1, cr, credentialId.length, cx, ctx.length, k2, out, len));
+    check(
+      f.ex.rout_server_login_start(
+        st,
+        setup.length,
+        rc,
+        k1,
+        cr,
+        credentialId.length,
+        cx,
+        ctx.length,
+        k2,
+        out,
+        len,
+      ),
+    );
     return { ke2: f.take(k2, OPAQUE_LEN.ke2), state: f.take(out, f.u32(len)) };
   });
 }
 
 /** Throws opaque_auth_failed for a wrong password, a fake record or a tampered KE3. */
-export async function serverLoginFinish(state: Uint8Array, ke3: Uint8Array, context: string): Promise<Uint8Array> {
+export async function serverLoginFinish(
+  state: Uint8Array,
+  ke3: Uint8Array,
+  context: string,
+): Promise<Uint8Array> {
   needState(state);
   need(ke3, OPAQUE_LEN.ke3);
   const ctx = contextBytes(context);
@@ -398,7 +508,10 @@ export const SSS_MAX_SECRET = 64;
 export const SSS_MAX_SHARES = 16;
 
 export class SssError extends Error {
-  constructor(readonly code: "sss_invalid_input" | "sss_below_threshold" | "sss_bad_commitment" | "sss_engine_unavailable") {
+  constructor(
+    readonly code:
+      "sss_invalid_input" | "sss_below_threshold" | "sss_bad_commitment" | "sss_engine_unavailable",
+  ) {
     super(code);
     this.name = "SssError";
   }
@@ -418,9 +531,16 @@ function sssContext(context: string): Uint8Array {
  * pinned engine. Coefficients never leave Wasm; the engine memory is zero-filled
  * afterwards. Returns the shares and one SHA-256 commitment per share (public).
  */
-export async function sssSplit(secret: Uint8Array, k: number, n: number, context: string): Promise<{ shares: SssShare[]; commitments: Uint8Array[] }> {
-  if (!(secret instanceof Uint8Array) || secret.length < 1 || secret.length > SSS_MAX_SECRET) throw new SssError("sss_invalid_input");
-  if (!Number.isInteger(k) || !Number.isInteger(n) || k < 2 || k > n || n > SSS_MAX_SHARES) throw new SssError("sss_invalid_input");
+export async function sssSplit(
+  secret: Uint8Array,
+  k: number,
+  n: number,
+  context: string,
+): Promise<{ shares: SssShare[]; commitments: Uint8Array[] }> {
+  if (!(secret instanceof Uint8Array) || secret.length < 1 || secret.length > SSS_MAX_SECRET)
+    throw new SssError("sss_invalid_input");
+  if (!Number.isInteger(k) || !Number.isInteger(n) || k < 2 || k > n || n > SSS_MAX_SHARES)
+    throw new SssError("sss_invalid_input");
   const ctx = sssContext(context);
   const len = secret.length;
   try {
@@ -429,7 +549,8 @@ export async function sssSplit(secret: Uint8Array, k: number, n: number, context
       const pc = f.put(ctx);
       const outShares = f.reserve(n * (1 + len));
       const outCommits = f.reserve(n * SSS_COMMIT_LEN);
-      if (f.ex.rout_sss_split(ps, len, k, n, pc, ctx.length, outShares, outCommits) !== 0) throw new SssError("sss_invalid_input");
+      if (f.ex.rout_sss_split(ps, len, k, n, pc, ctx.length, outShares, outCommits) !== 0)
+        throw new SssError("sss_invalid_input");
       const shares: SssShare[] = [];
       const commitments: Uint8Array[] = [];
       for (let i = 0; i < n; i++) {
@@ -445,13 +566,29 @@ export async function sssSplit(secret: Uint8Array, k: number, n: number, context
 }
 
 /** Rebuilds the secret from at least `k` shares whose commitments all match. Caller wipes the result. */
-export async function sssCombine(shares: readonly SssShare[], commitments: readonly Uint8Array[], k: number, context: string): Promise<Uint8Array> {
+export async function sssCombine(
+  shares: readonly SssShare[],
+  commitments: readonly Uint8Array[],
+  k: number,
+  context: string,
+): Promise<Uint8Array> {
   const m = shares.length;
-  if (m === 0 || m > SSS_MAX_SHARES || commitments.length !== m || !Number.isInteger(k) || k < 2) throw new SssError("sss_invalid_input");
+  if (m === 0 || m > SSS_MAX_SHARES || commitments.length !== m || !Number.isInteger(k) || k < 2)
+    throw new SssError("sss_invalid_input");
   const len = shares[0]!.y.length;
   if (len < 1 || len > SSS_MAX_SECRET) throw new SssError("sss_invalid_input");
-  for (const s of shares) if (!(s.y instanceof Uint8Array) || s.y.length !== len || !Number.isInteger(s.x) || s.x < 1 || s.x > 255) throw new SssError("sss_invalid_input");
-  for (const c of commitments) if (!(c instanceof Uint8Array) || c.length !== SSS_COMMIT_LEN) throw new SssError("sss_invalid_input");
+  for (const s of shares)
+    if (
+      !(s.y instanceof Uint8Array) ||
+      s.y.length !== len ||
+      !Number.isInteger(s.x) ||
+      s.x < 1 ||
+      s.x > 255
+    )
+      throw new SssError("sss_invalid_input");
+  for (const c of commitments)
+    if (!(c instanceof Uint8Array) || c.length !== SSS_COMMIT_LEN)
+      throw new SssError("sss_invalid_input");
   const ctx = sssContext(context);
   try {
     return await withFrame(ENGINE_PAGES.small, (f) => {

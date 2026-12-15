@@ -4,9 +4,10 @@
 //! construction, bounds, and the seal/open state machine.
 //!
 //! The hybrid KEM (ML-KEM-1024 + X25519 KitchenSink) and
-//! XChaCha20-Poly1305 stay behind the [`EnvelopePrimitive`] trait —
-//! the audited noble implementation in the enclave today, a Rust
-//! ML-KEM crate when wiring lands. What this module guarantees
+//! XChaCha20-Poly1305 sit behind the [`EnvelopePrimitive`] trait;
+//! the production implementation is `primitives::Rve1Primitive`
+//! (feature `primitives`, byte-compatible with the noble TS it
+//! replaced). What this module guarantees
 //! regardless of primitive: an envelope for a kind can only be
 //! sealed to / opened by its owner-confirmed holder, the header and
 //! context are bound as AAD, the recipient kid is checked
@@ -265,9 +266,15 @@ pub fn envelope_aad(header: &[u8], context: &[u8]) -> Result<Vec<u8>, EnvelopeEr
 /// test fakes must never ship. Shared secrets are [`SecretBytes`]
 /// and zeroize on drop in this layer.
 pub trait EnvelopePrimitive {
-    /// Encapsulate to `recipient_public_key`: (KEM ciphertext,
-    /// shared secret). `None` for a malformed public key.
-    fn encapsulate(&self, recipient_public_key: &[u8]) -> Option<(Vec<u8>, SecretBytes)>;
+    /// Encapsulate to `recipient_public_key` with caller entropy
+    /// (mlkem m 32 || x25519 ephemeral secret 32, noble msgCoder
+    /// order): (KEM ciphertext, shared secret). `None` for a
+    /// malformed / low-order public key. The core owns no RNG.
+    fn encapsulate(
+        &self,
+        recipient_public_key: &[u8],
+        entropy: &[u8; 64],
+    ) -> Option<(Vec<u8>, SecretBytes)>;
     /// Decapsulate with the 32-byte secret seed. ML-KEM implicit
     /// rejection means this does not fail on tampered ciphertext;
     /// the AEAD tag check is what rejects it.
@@ -294,8 +301,8 @@ pub trait EnvelopePrimitive {
 
 /// Seal `plaintext` into an RVE1 envelope. The holder is derived
 /// from the kind — there is no parameter to get it wrong. `nonce`
-/// is caller entropy (24 bytes, fresh per envelope); the core owns
-/// no RNG, exactly like token minting.
+/// and `entropy` are caller entropy (fresh per envelope); the core
+/// owns no RNG, exactly like token minting.
 pub fn seal_envelope(
     primitive: &dyn EnvelopePrimitive,
     kind: EnvelopeKind,
@@ -303,6 +310,7 @@ pub fn seal_envelope(
     plaintext: &[u8],
     context: &str,
     nonce: [u8; NONCE_LEN],
+    entropy: &[u8; 64],
 ) -> Result<Vec<u8>, EnvelopeError> {
     if plaintext.len() > ENVELOPE_MAX_PLAINTEXT {
         return Err(EnvelopeError::PlaintextTooLarge);
@@ -314,7 +322,7 @@ pub fn seal_envelope(
         return Err(EnvelopeError::ContextInvalid);
     }
     let (kem_ct, shared_secret) = primitive
-        .encapsulate(recipient_public_key)
+        .encapsulate(recipient_public_key, entropy)
         .ok_or(EnvelopeError::PublicKeyInvalid)?;
     if kem_ct.len() != KEM_CT_LEN {
         return Err(EnvelopeError::PublicKeyInvalid);
@@ -388,7 +396,7 @@ mod tests {
     /// machine/policy/AAD wiring, NOT confidentiality. Never ship.
     struct FakePrimitive;
     impl EnvelopePrimitive for FakePrimitive {
-        fn encapsulate(&self, pk: &[u8]) -> Option<(Vec<u8>, SecretBytes)> {
+        fn encapsulate(&self, pk: &[u8], _entropy: &[u8; 64]) -> Option<(Vec<u8>, SecretBytes)> {
             if pk.iter().all(|&b| b == 0) {
                 return None;
             }
@@ -469,6 +477,7 @@ mod tests {
             b"credential-secret",
             "rout.test|member-1|vcc",
             [3u8; NONCE_LEN],
+            &[7u8; 64],
         )
         .unwrap();
         assert_eq!(&sealed[..4], b"RVE1");
@@ -525,12 +534,29 @@ mod tests {
         }
         // Policy/bounds on seal.
         assert_eq!(
-            seal_envelope(&prim, EnvelopeKind::Vcc, &pk[..100], b"x", "ctx", [0u8; 24])
-                .unwrap_err(),
+            seal_envelope(
+                &prim,
+                EnvelopeKind::Vcc,
+                &pk[..100],
+                b"x",
+                "ctx",
+                [0u8; 24],
+                &[7u8; 64]
+            )
+            .unwrap_err(),
             EnvelopeError::PublicKeyInvalid
         );
         assert_eq!(
-            seal_envelope(&prim, EnvelopeKind::Vcc, &pk, b"x", "", [0u8; 24]).unwrap_err(),
+            seal_envelope(
+                &prim,
+                EnvelopeKind::Vcc,
+                &pk,
+                b"x",
+                "",
+                [0u8; 24],
+                &[7u8; 64]
+            )
+            .unwrap_err(),
             EnvelopeError::ContextInvalid
         );
         assert_eq!(
@@ -540,7 +566,8 @@ mod tests {
                 &pk,
                 &vec![0u8; ENVELOPE_MAX_PLAINTEXT + 1],
                 "ctx",
-                [0u8; 24]
+                [0u8; 24],
+                &[7u8; 64]
             )
             .unwrap_err(),
             EnvelopeError::PlaintextTooLarge

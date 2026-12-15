@@ -18,9 +18,10 @@ import {
  * policy in token-policy.ts / fapi-profile.ts). The same inputs and
  * outcomes are asserted in the crate's unit tests and differential
  * fuzz targets; if a vector changes here, change it there too — the
- * Rust core must never silently diverge from the live TS policy.
- * The crate is not wired into the request path yet (validation mirror
- * only), so this test pins semantics, not runtime behaviour.
+ * Rust core must never silently diverge from the live policy. The
+ * core is wired into the request path (WASM engine, see
+ * docs/security/CRYPTO-CORE-CONSOLIDATION.md), so these vectors pin
+ * runtime behaviour on both sides of the boundary.
  */
 describe("rout-crypto-core shared policy vectors", () => {
   const claims = {
