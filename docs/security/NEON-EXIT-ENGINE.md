@@ -72,7 +72,10 @@ kolom die op het doel anders landt. De engine eist daarom exact
   T-72h-venster — nooit een bijproduct van deze engine. Hetzelfde
   geldt voor de replicatierol op Neon en het openen van de
   netwerkroute naar de Zwitserse subscriber.
-- Subscription: `copy_data=true`, eigen slot, `streaming=parallel`,
+- De replicatierol heeft `SELECT` nodig op elke gepubliceerde tabel
+  (logische replicatie leest als die rol); dat is een brede leesgrant
+  die alleen voor het exit-venster bestaat en bij decommission als
+  eerste wordt ingetrokken. Subscription: `copy_data=true`, eigen slot, `streaming=parallel`,
   `disable_on_error=true` (een apply-fout stopt zichtbaar in plaats
   van rijen over te slaan), `password_required=true`. De conninfo
   komt uit de omgeving op executiemoment; het plan en alle logs

@@ -226,6 +226,15 @@ def wait_initial_sync(timeout: float = 120) -> None:
             if int(total) == len(TABLES):
                 return
         time.sleep(0.5)
+    diag = psql(DST, "SELECT srrelid::regclass::text, srsubstate "
+                     "FROM pg_subscription_rel ORDER BY 1")
+    stats = psql(DST, "SELECT subname, pid IS NOT NULL, "
+                      "coalesce(latest_end_lsn::text, 'none') "
+                      "FROM pg_stat_subscription")
+    logs = subprocess.run(["docker", "logs", "--tail", "30", DST],
+                          capture_output=True, text=True)
+    print("sync diag rel:", diag, "stats:", stats, flush=True)
+    print("dst logs tail:", (logs.stdout + logs.stderr)[-3000:], flush=True)
     raise SystemExit("initial sync did not finish")
 
 
@@ -245,6 +254,9 @@ def main() -> int:
         CREATE ROLE rout_admin LOGIN PASSWORD NULL;
         CREATE ROLE replicator LOGIN REPLICATION PASSWORD '{PW_REPLICATOR}';
         GRANT SELECT ON ALL TABLES IN SCHEMA public TO rout_runtime_app;
+        -- Logical replication reads as the replication role: without
+        -- SELECT on the published tables initial sync never lands.
+        GRANT SELECT ON ALL TABLES IN SCHEMA public TO replicator;
     """)
     psql(DST, "CREATE ROLE replicator LOGIN REPLICATION PASSWORD NULL;")
     check("publisher wal_level=logical",
