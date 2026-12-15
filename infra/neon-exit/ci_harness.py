@@ -1142,7 +1142,9 @@ def main() -> int:
                 {"input": "Y2ktcHJvYmU=", "algorithm": "sha2-256"},
                 token=tok)
             print(f"blind hmac probe {label} -> {status} "
-                  f"errors={payload.get('errors')}", flush=True)
+                  f"errors={payload.get('errors')} "
+                  f"hmac={(payload.get('data') or {}).get('hmac')}",
+                  flush=True)
         zk_phase("provision",
                  f"postgresql://postgres:"
                  f"{urllib.parse.quote(OWNER_PW, safe='')}"
