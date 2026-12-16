@@ -73,6 +73,13 @@ commonName = supplied
 EOF
 openssl ca -config "$WORK/ca.cnf" -gencrl \
   -out "$SECRETS/admin-client-ca/crl.pem"
+# Shared active-active session-ticket keys (Exit F): the production
+# config references ticket-key-current/previous (exactly 80 bytes
+# each, Envoy/BoringSSL size; rotation contract in
+# infra/scripts/ticket-key-rotation.py). Throwaway random keys for
+# validate only, like the throwaway certs above.
+openssl rand -out "$SECRETS/edge/ticket-key-current" 80
+openssl rand -out "$SECRETS/edge/ticket-key-previous" 80
 python3 "$REPO/infra/release/release_engine.py" render-rds \
   --green-pct 0 --out "$RUNTIME/rds.json"
 # mktemp -d is 0700; the Envoy container user must traverse it to

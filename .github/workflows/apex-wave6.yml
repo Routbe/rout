@@ -1,0 +1,67 @@
+# Apex wave6 proof: opt-in CMS chain/CRL profile harness,
+# cargo-vet proc-macro2/syn/cc audits, npm unknown reduction.
+# Prepare-only: no merges, no live infra, no spend.
+name: Apex wave6 proof
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-wave6/**"
+      - "infra/apex-wave4/npm/**"
+      - "infra/apex-wave3/npm/**"
+      - "infra/apex-wave3/supply/**"
+      - "crates/rout-crypto-core/supply-chain/**"
+      - "crates/rout-crypto-core/examples/apex_wave6_cms_chain_harness.rs"
+      - "crates/rout-crypto-core/src/pades_cms.rs"
+      - ".github/workflows/apex-wave6.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/apex-wave6/**"
+      - ".github/workflows/apex-wave6.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-wave6-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-and-vet-ratchets:
+    name: npm unknown + cargo-vet debt ratchets (canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: npm direct + transitive classification ratchets
+        run: |
+          python3 infra/apex-wave3/npm/check.py --self-test
+          python3 infra/apex-wave3/npm/check.py
+          python3 infra/apex-wave4/npm/check.py --self-test
+          python3 infra/apex-wave4/npm/check.py
+      - name: cargo-vet exemption/audit ratchet
+        run: |
+          python3 infra/apex-wave3/supply/check.py --self-test
+          python3 infra/apex-wave3/supply/check.py
+
+  cms-chain-harness:
+    name: opt-in CMS chain/CRL profile harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustc -vV
+      - name: CMS chain profile harness (pinning Ok + chain Ok + 8 refusals)
+        working-directory: crates/rout-crypto-core
+        run: |
+          cargo run --locked --features primitives \
+            --example apex_wave6_cms_chain_harness

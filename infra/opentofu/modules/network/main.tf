@@ -19,10 +19,12 @@ resource "openstack_networking_network_v2" "edge" {
 resource "openstack_networking_network_v2" "app" {
   name           = "rout-app-net"
   admin_state_up = true
+  mtu            = var.private_mtu
 }
 resource "openstack_networking_network_v2" "data" {
   name           = "rout-data-net"
   admin_state_up = true
+  mtu            = var.private_mtu
 }
 
 resource "openstack_networking_subnet_v2" "edge_v4" {
@@ -420,4 +422,270 @@ resource "openstack_networking_secgroup_rule_v2" "admin_egress_edge" {
   port_range_max    = each.value[1]
   remote_group_id   = openstack_networking_secgroup_v2.edge.id
   security_group_id = openstack_networking_secgroup_v2.admin.id
+}
+
+# --- Exit F: QUIC ingress, vault/mail groups, egress diode ---
+# UDP 443 ingress exists only in dual-stack-udp443 mode, on both
+# families together; the XDP filter drops it until the loader is
+# told UDP is proven, so opening the group alone serves nothing.
+resource "openstack_networking_secgroup_rule_v2" "edge_ingress_quic_v4" {
+  count             = var.ipv6_mode == "dual-stack-udp443" ? 1 : 0
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "udp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+#checkov:skip=CKV_OPENSTACK_2:QUIC UDP 443 IPv6 parity with IPv4 is binding once UDP is proven; same single port, XDP-gated.
+resource "openstack_networking_secgroup_rule_v2" "edge_ingress_quic_v6" {
+  count             = var.ipv6_mode == "dual-stack-udp443" ? 1 : 0
+  direction         = "ingress"
+  ethertype         = "IPv6"
+  protocol          = "udp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = "::/0"
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+
+resource "openstack_networking_secgroup_v2" "vault" {
+  count                = var.vault_enabled ? 1 : 0
+  name                 = "rout-vault"
+  description          = "Vault: OpenBao API from edge app only, Raft peers inside trio, diode+relay out only; admin has no path here"
+  delete_default_rules = true
+}
+resource "openstack_networking_secgroup_v2" "mail" {
+  count                = var.mail_enabled ? 1 : 0
+  name                 = "rout-mail"
+  description          = "Mail: Stalwart MX/submission/IMAPS in, SMTP out and diode only when enabled"
+  delete_default_rules = true
+}
+
+locals {
+  vault_group_id = var.vault_enabled ? openstack_networking_secgroup_v2.vault[0].id : ""
+  mail_group_id  = var.mail_enabled ? openstack_networking_secgroup_v2.mail[0].id : ""
+  diode_cidrs_v4 = [for cidr in var.object_storage_cidrs : cidr if !strcontains(cidr, ":")]
+  diode_cidrs_v6 = [for cidr in var.object_storage_cidrs : cidr if strcontains(cidr, ":")]
+}
+
+# Vault ingress: API from edge (app) only, Raft/API from peers, SSH jump.
+resource "openstack_networking_secgroup_rule_v2" "vault_ingress_edge" {
+  for_each          = var.vault_enabled ? toset(["8200", "22"]) : toset([])
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = openstack_networking_secgroup_v2.edge.id
+  security_group_id = local.vault_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "vault_ingress_peer" {
+  for_each          = var.vault_enabled ? toset(["8200", "8201"]) : toset([])
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = local.vault_group_id
+  security_group_id = local.vault_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "vault_egress_peer" {
+  for_each          = var.vault_enabled ? toset(["8200", "8201"]) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = local.vault_group_id
+  security_group_id = local.vault_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "vault_egress_edge_relay" {
+  for_each          = var.vault_enabled ? local.relay : {}
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = each.value[0]
+  port_range_min    = each.value[1]
+  port_range_max    = each.value[1]
+  remote_group_id   = openstack_networking_secgroup_v2.edge.id
+  security_group_id = local.vault_group_id
+}
+# Edge egress to vault API + SSH jump, and to mail submission.
+resource "openstack_networking_secgroup_rule_v2" "edge_egress_vault" {
+  for_each          = var.vault_enabled ? toset(["8200", "22"]) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = local.vault_group_id
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+resource "openstack_networking_secgroup_rule_v2" "edge_egress_mail" {
+  for_each          = var.mail_enabled ? toset(["587", "22"]) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = local.mail_group_id
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+# Edge ingress relay/proxy from vault and mail nodes.
+resource "openstack_networking_secgroup_rule_v2" "edge_ingress_relay_vault" {
+  for_each          = var.vault_enabled ? local.relay : {}
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = each.value[0]
+  port_range_min    = each.value[1]
+  port_range_max    = each.value[1]
+  remote_group_id   = local.vault_group_id
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+resource "openstack_networking_secgroup_rule_v2" "edge_ingress_relay_mail" {
+  for_each          = var.mail_enabled ? local.relay : {}
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = each.value[0]
+  port_range_min    = each.value[1]
+  port_range_max    = each.value[1]
+  remote_group_id   = local.mail_group_id
+  security_group_id = openstack_networking_secgroup_v2.edge.id
+}
+
+# Mail public ingress: submission/IMAPS always with the mail node,
+# MX port 25 only when mail_port25_enabled proves the dc4-a answer.
+#checkov:skip=CKV_OPENSTACK_2:Mail node must accept submission/IMAPS (and MX when enabled) from the internet on both families; every other port and all egress stay default-deny.
+resource "openstack_networking_secgroup_rule_v2" "mail_ingress_public_v4" {
+  for_each          = var.mail_enabled ? toset(var.mail_port25_enabled ? ["25", "465", "587", "993"] : ["465", "587", "993"]) : toset([])
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = local.mail_group_id
+}
+#checkov:skip=CKV_OPENSTACK_2:Mail IPv6 parity with IPv4 is binding; same ports, nothing else.
+resource "openstack_networking_secgroup_rule_v2" "mail_ingress_public_v6" {
+  for_each          = var.mail_enabled ? toset(var.mail_port25_enabled ? ["25", "465", "587", "993"] : ["465", "587", "993"]) : toset([])
+  direction         = "ingress"
+  ethertype         = "IPv6"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_ip_prefix  = "::/0"
+  security_group_id = local.mail_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "mail_ingress_edge" {
+  for_each          = var.mail_enabled ? toset(["587", "22"]) : toset([])
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = tonumber(each.value)
+  port_range_max    = tonumber(each.value)
+  remote_group_id   = openstack_networking_secgroup_v2.edge.id
+  security_group_id = local.mail_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "mail_egress_edge_relay" {
+  for_each          = var.mail_enabled ? local.relay : {}
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = each.value[0]
+  port_range_min    = each.value[1]
+  port_range_max    = each.value[1]
+  remote_group_id   = openstack_networking_secgroup_v2.edge.id
+  security_group_id = local.mail_group_id
+}
+# Outbound SMTP delivery only with port 25 proven; both families.
+resource "openstack_networking_secgroup_rule_v2" "mail_egress_smtp_v4" {
+  count             = var.mail_port25_enabled ? 1 : 0
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 25
+  port_range_max    = 25
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = local.mail_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "mail_egress_smtp_v6" {
+  count             = var.mail_port25_enabled ? 1 : 0
+  direction         = "egress"
+  ethertype         = "IPv6"
+  protocol          = "tcp"
+  port_range_min    = 25
+  port_range_max    = 25
+  remote_ip_prefix  = "::/0"
+  security_group_id = local.mail_group_id
+}
+
+# Egress diode: data, vault and mail may reach TCP/443 on the pinned
+# object-storage CIDRs and nothing else. Empty CIDR list creates no
+# rule at all (diode closed). Object Storage is publicly reachable
+# only from dc4-a, so these are public CIDRs from the ticket answer.
+# App-net has no router, so the enforcement point is the edge egress
+# proxy (FQDN allowlist plus the rendered diode sets in its forward
+# chain); these group rules are the second wall for any future
+# routed path and must never be widened to make routing "work".
+# TLS verification and the bucket policy stay mandatory on top.
+resource "openstack_networking_secgroup_rule_v2" "data_egress_diode_v4" {
+  for_each          = toset(local.diode_cidrs_v4)
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = openstack_networking_secgroup_v2.data.id
+}
+resource "openstack_networking_secgroup_rule_v2" "data_egress_diode_v6" {
+  for_each          = toset(local.diode_cidrs_v6)
+  direction         = "egress"
+  ethertype         = "IPv6"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = openstack_networking_secgroup_v2.data.id
+}
+resource "openstack_networking_secgroup_rule_v2" "vault_egress_diode_v4" {
+  for_each          = var.vault_enabled ? toset(local.diode_cidrs_v4) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = local.vault_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "vault_egress_diode_v6" {
+  for_each          = var.vault_enabled ? toset(local.diode_cidrs_v6) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv6"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = local.vault_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "mail_egress_diode_v4" {
+  for_each          = var.mail_enabled ? toset(local.diode_cidrs_v4) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = local.mail_group_id
+}
+resource "openstack_networking_secgroup_rule_v2" "mail_egress_diode_v6" {
+  for_each          = var.mail_enabled ? toset(local.diode_cidrs_v6) : toset([])
+  direction         = "egress"
+  ethertype         = "IPv6"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = each.value
+  security_group_id = local.mail_group_id
 }

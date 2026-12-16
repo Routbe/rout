@@ -1,0 +1,72 @@
+# Apex wave4 proof: CMS/X.509 semantic + DPoP escape-heavy JSON
+# fuzz wiring (runs in rout-crypto-core.yml fuzz job), npm
+# transitive jurisdiction classification + direct unknown
+# reduction, cargo-vet trait-crate audits, corpus seed manifest.
+# Prepare-only: no merges, no live infra, no spend.
+name: Apex wave4 proof
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-wave4/**"
+      - "infra/apex-wave3/npm/**"
+      - "bun.lock"
+      - "worker/bun.lock"
+      - "crates/rout-crypto-core/fuzz/corpus/**"
+      - "crates/rout-crypto-core/examples/apex_wave4_seedgen.rs"
+      - ".github/workflows/apex-wave4.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/apex-wave4/**"
+      - ".github/workflows/apex-wave4.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-wave4-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-transitive:
+    name: npm transitive jurisdiction ratchet (canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Transitive classification completeness + unknown ratchet
+        run: |
+          python3 infra/apex-wave4/npm/check.py --self-test
+          python3 infra/apex-wave4/npm/check.py
+          python3 infra/apex-wave3/npm/check.py --self-test
+          python3 infra/apex-wave3/npm/check.py
+
+  corpus-seeds:
+    name: fuzz corpus seed manifest + seedgen byte-compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Seed manifest ratchet
+        run: |
+          python3 infra/apex-wave4/fuzz/corpus_check.py --self-test
+          python3 infra/apex-wave4/fuzz/corpus_check.py
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustc -vV
+      # Regenerates the CMS/X.509 seeds with production primitives
+      # (fixed TEST keys), proves hybrid/timestamp/cert verify Ok,
+      # and byte-compares against the committed corpus.
+      - name: Seedgen verify-Ok + byte-compare committed seeds
+        working-directory: crates/rout-crypto-core
+        run: |
+          cargo run --locked --features primitives \
+            --example apex_wave4_seedgen -- \
+            --check fuzz/corpus/fuzz_cms_x509_semantic

@@ -1,0 +1,71 @@
+# Apex wave5 proof: X.509 chain + CRL revocation harness/seed,
+# cargo-vet direct crypto/build audits, npm unknown reduction.
+# Prepare-only: no merges, no live infra, no spend.
+name: Apex wave5 proof
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-wave5/**"
+      - "infra/apex-wave4/npm/**"
+      - "infra/apex-wave3/npm/**"
+      - "infra/apex-wave3/supply/**"
+      - "crates/rout-crypto-core/supply-chain/**"
+      - "crates/rout-crypto-core/examples/apex_wave5_chain_harness.rs"
+      - "crates/rout-crypto-core/src/pades_cms.rs"
+      - ".github/workflows/apex-wave5.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/apex-wave5/**"
+      - ".github/workflows/apex-wave5.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-wave5-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-and-vet-ratchets:
+    name: npm unknown + cargo-vet debt ratchets (canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: npm direct + transitive classification ratchets
+        run: |
+          python3 infra/apex-wave3/npm/check.py --self-test
+          python3 infra/apex-wave3/npm/check.py
+          python3 infra/apex-wave4/npm/check.py --self-test
+          python3 infra/apex-wave4/npm/check.py
+      - name: cargo-vet exemption/audit ratchet
+        run: |
+          python3 infra/apex-wave3/supply/check.py --self-test
+          python3 infra/apex-wave3/supply/check.py
+
+  chain-harness:
+    name: X.509 chain + CRL negative harness + seed byte-compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustc -vV
+      - name: Chain/CRL harness (valid path + 14 refusals)
+        working-directory: crates/rout-crypto-core
+        run: |
+          cargo run --locked --features primitives \
+            --example apex_wave5_chain_harness -- \
+            --seed /tmp/wave5-seed
+          cmp /tmp/wave5-seed/seed-valid-chain \
+            fuzz/corpus/fuzz_x509_chain_crl/seed-valid-chain
+          echo "SEED_BYTE_IDENTICAL"

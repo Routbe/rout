@@ -1,0 +1,94 @@
+# Apex wave2 deep proof: longer differential fuzz (CBOR/DER/PDF),
+# Envoy Rapid Reset/Slowloris/header-flood + soak leak/latency,
+# eBPF exfil block in a throwaway QEMU kernel, cargo-vet +
+# US-dependency supply ratchet.  Prepare-only: no merges, no live
+# infra, no spend; every job proves against real binaries/kernels
+# or fails loudly.  GAPs are named in infra/apex-wave2/README.md.
+name: Apex wave2 deep proof
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-wave2/**"
+      - "infra/edge/envoy.yaml"
+      - "infra/supply-chain/pins.json"
+      - "crates/rout-crypto-core/supply-chain/**"
+      - "crates/**/Cargo.lock"
+      - "tools/**/Cargo.lock"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - "infra/apex-wave2/**"
+      - "infra/edge/envoy.yaml"
+      - ".github/workflows/apex-wave2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-wave2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz-differential:
+    name: Differential fuzz CBOR/DER/PDF (450k mutations, canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Two independent strict parsers per format must agree
+        run: python3 infra/apex-wave2/fuzz/differential.py --iterations 150000
+
+  envoy-attack-soak:
+    name: Envoy Rapid Reset/Slowloris/header-flood + soak metrics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Envoy under raw-socket attack, then soak
+        run: bash infra/apex-wave2/envoy/run.sh
+
+  ebpf-qemu:
+    name: eBPF exfil block in throwaway QEMU kernel (+XDP compile)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install clang/libbpf/bpftool/busybox/qemu
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libbpf-dev linux-tools-generic \
+            linux-tools-common busybox-static qemu-system-x86 cpio gzip
+          ls /boot/vmlinuz-* 2>/dev/null || \
+            sudo apt-get install -y -qq linux-image-generic
+          ls -l /boot/vmlinuz-*
+          qemu-system-x86_64 --version | head -1
+      - name: Boot QEMU, attach cgroup/connect4 guard, prove block
+        run: bash infra/apex-wave2/ebpf/run-qemu.sh
+
+  supply-ratchet:
+    name: cargo-vet + US-dependency register ratchet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Register/baseline ratchet (canary-tested locally)
+        run: python3 infra/apex-wave2/supply/check.py
+      - name: Install cargo-vet (pinned) and check rout-crypto-core
+        working-directory: crates/rout-crypto-core
+        run: |
+          set -euo pipefail
+          cargo install cargo-vet --version 0.10.2 --locked
+          cargo vet --version
+          cargo vet check --locked

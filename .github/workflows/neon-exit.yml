@@ -1,0 +1,87 @@
+# Exit C: Neon exit engine proof against the REAL rout schema and a
+# REAL OpenBao container. Two throwaway PostgreSQL 18 containers
+# replay every db/ migration to 0334 (all tables, exact RLS state,
+# exactly 598 SECURITY DEFINER functions on both sides), then:
+# 15-minute OpenBao dynamic DB credentials + 15-minute PKI client
+# certificates (CN = dynamic username, mTLS verify-full +
+# SCRAM-SHA-256-PLUS), 0333 ZK provision/seal/blind-index through
+# the production ZkDbService, logical replication of ALL tables
+# under concurrent write load, <5s drain, Merkle 0-drift, tamper
+# negative, ZK rewrap v1->v2 + crypto-shred on the subscriber, and
+# an abort/R1 rollback drill. No production database, secret or
+# network target: every credential is throwaway CI material
+# generated inside the job, and the engine's plan-only entry point
+# is asserted to refuse execution.
+name: Neon exit engine
+
+on:
+  pull_request:
+    paths:
+      - "infra/neon-exit/**"
+      - "infra/tests/test_neon_exit.py"
+      - "infra/scripts/cutover-checklist.py"
+      - "deploy/openbao/policies/rout-db-lease.hcl"
+      - "deploy/openbao/policies/rout-zkdb-app.hcl"
+      - "deploy/openbao/policies/rout-zkdb-shred.hcl"
+      - "deploy/openbao/policies/rout-kek-rewrap.hcl"
+      - "db/**"
+      - "scripts/migration-plan.ts"
+      - "scripts/security-definer-policy.ts"
+      - "src/lib/zkdb/**"
+      - "docs/EXIT-CUTOVER-RUNBOOK.md"
+      - "docs/security/NEON-EXIT-ENGINE.md"
+      - "docs/security/NEON-DECOMMISSION.md"
+      - "docs/security/ZK-ACTIVATION-REWRAP.md"
+      - ".github/workflows/neon-exit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-exit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  neon-exit:
+    name: Two PG18 (0334 replay) + OpenBao replication/Merkle/drain/ZK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Unit tests + plan-only refusal
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s infra/tests -p 'test_neon_exit.py' -v
+          echo '[{"schema":"public","table":"users","pk_columns":["id"]}]' \
+            > "$RUNNER_TEMP/tables.json"
+          python3 infra/neon-exit/neon_exit.py plan \
+            --tables "$RUNNER_TEMP/tables.json" > "$RUNNER_TEMP/plan.json"
+          grep -q "plan-only" "$RUNNER_TEMP/plan.json"
+          if python3 infra/neon-exit/neon_exit.py plan \
+              --tables "$RUNNER_TEMP/tables.json" --execute; then
+            echo "plan entry point executed: must refuse" >&2; exit 1
+          fi
+          python3 -m py_compile infra/neon-exit/ci_harness.py
+
+      - name: Real OpenBao + two PG18 (0334 replay, replication, ZK)
+        env:
+          EXIT_WORKDIR: ${{ runner.temp }}/neon-exit-work
+          EXIT_VERDICT: ${{ runner.temp }}/neon-exit-verdict.json
+        run: python3 infra/neon-exit/ci_harness.py
+
+      - name: Upload verdict evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: neon-exit-verdict
+          path: ${{ runner.temp }}/neon-exit-verdict.json
+          retention-days: 90
+          if-no-files-found: ignore
