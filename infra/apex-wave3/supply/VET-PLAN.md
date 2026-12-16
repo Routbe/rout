@@ -1,13 +1,22 @@
 # cargo-vet audit-debt reduction plan (Apex wave3)
 
-State after this PR: **138 exemptions** (was 142 in wave2),
-**4 audits** (was 0), 114 distinct crates still exempted in
+State after wave4: **121 exemptions** (wave3: 138, wave2: 142),
+**21 audits** (wave3: 4), 103 distinct crates still exempted in
 `crates/rout-crypto-core/supply-chain/`. `cargo vet check
---locked` must stay green; the wave3 ratchet
+--locked` must stay green; the ratchet
 (`infra/apex-wave3/supply/check.py`) fails if exemptions grow
-past 138, audits drop below 4, or an audited crate version
+past 121, audits drop below 21, or an audited crate version
 reappears as an exemption. Exemptions are unaudited debt,
 never approval.
+
+Wave4 batches (17): the small RustCrypto trait crates from
+queue item 1 — aead 0.6.1, base16ct 0.2.0+1.0.0, block-buffer
+0.10.4+0.12.2, cipher 0.5.2, const-oid 0.9.6+0.10.3,
+crypto-common 0.1.7+0.2.2, ctutils 0.4.9, digest
+0.10.7+0.11.3, generic-array 0.14.7+1.4.5, hybrid-array
+0.4.16, inout 0.2.6. Queue item 1 trait layer is done; next
+are the direct crypto deps themselves (zeroize, sha2, sha3,
+ed25519-dalek, …).
 
 ## First audits (this PR, method in audits.toml notes)
 
@@ -70,7 +79,7 @@ decision from wave2, still open).
 
 ## GAP
 
-- 138/142 exemptions remain; the 4 audits are the smallest
+- 121/142 exemptions remain; the 21 audits are the smallest
   crates, deliberately. No direct crypto primitive
   (dalek/fips204/ml-kem/opaque-ke) is audited yet.
 - Audits are agent-performed with the method above, not an
