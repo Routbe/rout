@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - "infra/chaos/**"
+      - "crates/rout-models/**"
       - ".github/workflows/chaos.yml"
   workflow_dispatch:
 
@@ -58,3 +59,16 @@ jobs:
           persist-credentials: false
       - name: Fault injection scenarios
         run: python3 infra/chaos/dnssec_fault.py
+
+  redteam-seccomp:
+    name: Red-team seccomp deny (ptrace/io_uring/module/kexec)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile and run deny proof on the real kernel
+        run: |
+          cc -O2 -Wall -Wextra -Werror -o /tmp/redteam_seccomp infra/chaos/redteam_seccomp.c
+          /tmp/redteam_seccomp
