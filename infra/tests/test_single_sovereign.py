@@ -46,15 +46,38 @@ class SingleSovereignTest(unittest.TestCase):
         for var in (
             "q7_evidence_ref",
             "host_isolation_proof_ref",
-            "edge_ipv6_cidr",
-            "floating_ipv6_pool",
-            "private_mtu",
             "hw_attestation_mode",
             "object_storage_cidrs",
             "ipv6_mode",
             "mail_port25_enabled",
         ):
             self.assertIn(f'variable "{var}"', variables, var)
+        # Option B direct ext-net1: topology-only variables are gone,
+        # not defaulted back into existence.
+        for var in (
+            "edge_ipv6_cidr",
+            "ipv6_ra_mode",
+            "ipv6_address_mode",
+            "floating_ipv4_pool",
+            "floating_ipv6_pool",
+            "private_mtu",
+            "floating_mtu",
+        ):
+            self.assertNotIn(f'variable "{var}"', variables, var)
+
+    def test_direct_ext_net1_topology(self):
+        main = (ENV / "main.tf").read_text()
+        self.assertIn('data "openstack_networking_network_v2" "external"', main)
+        self.assertIn("uuid = data.openstack_networking_network_v2.external.id", main)
+        for resource in (
+            "openstack_networking_network_v2",
+            "openstack_networking_subnet_v2",
+            "openstack_networking_router_v2",
+            "openstack_networking_router_interface_v2",
+            "openstack_networking_floatingip_v2",
+            "openstack_networking_floatingip_associate_v2",
+        ):
+            self.assertNotIn(f'resource "{resource}"', main, resource)
 
     def test_mock_tests_cover_both_sizes_and_refusals(self):
         tests = (ENV / "tests/single_sovereign.tftest.hcl").read_text()
