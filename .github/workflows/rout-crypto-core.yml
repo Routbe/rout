@@ -109,7 +109,7 @@ jobs:
   fuzz:
     name: rout-crypto-core cargo-fuzz (differential, short runs)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: crates/rout-crypto-core
@@ -135,6 +135,18 @@ jobs:
             echo "== $target =="
             cargo +nightly fuzz run "$target" -- -max_total_time=60 -timeout=10
           done
+      # Apex wave4 semantic targets run longer: CMS/X.509 verify
+      # is ML-DSA-bound (240 s, seed is 27.6 KB so max_len must
+      # cover it) and escape-heavy DPoP JSON equivalence gets
+      # 120 s. Corpus seeds are committed; coverage corpus is
+      # regenerated per run, not committed (see wave4 README).
+      - name: Semantic fuzz runs (CMS/X.509 240 s, DPoP JSON escape 120 s)
+        run: |
+          set -euo pipefail
+          echo "== fuzz_dpop_json_escape =="
+          cargo +nightly fuzz run fuzz_dpop_json_escape -- -max_total_time=120 -timeout=10
+          echo "== fuzz_cms_x509_semantic =="
+          cargo +nightly fuzz run fuzz_cms_x509_semantic -- -max_total_time=240 -timeout=10 -max_len=40000
 
   dudect:
     name: rout-crypto-core dudect timing-leak gate

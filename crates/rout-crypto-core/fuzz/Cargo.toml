@@ -9,7 +9,12 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "=0.4.10"
-rout-crypto-core = { path = ".." }
+# Apex wave4: `primitives` so the CMS/X.509 semantic target fuzzes
+# the production pades_cms verify paths (cms/x509-cert/dalek/
+# fips204), not only the pure-policy parsers. Same exact-pinned
+# crate set as the main lockfile; wave2 vet-baseline records the
+# fuzz lockfile's expanded crate list explicitly.
+rout-crypto-core = { path = "..", features = ["primitives"] }
 # Production CBOR/PDF structural gate (parser-sandbox guest,
 # zero dependencies): fuzzed natively here, shipped as WASM.
 rout-parsers = { path = "../../../tools/parser-sandbox/guest" }
@@ -84,6 +89,20 @@ bench = false
 [[bin]]
 name = "fuzz_dpop_differential"
 path = "fuzz_targets/fuzz_dpop_differential.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_cms_x509_semantic"
+path = "fuzz_targets/fuzz_cms_x509_semantic.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dpop_json_escape"
+path = "fuzz_targets/fuzz_dpop_json_escape.rs"
 test = false
 doc = false
 bench = false

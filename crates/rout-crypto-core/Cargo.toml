@@ -93,6 +93,13 @@ hmac = { version = "=0.12.1", default-features = false }
 name = "backup-diode-e2e"
 required-features = ["backup"]
 
+# Apex wave4 fuzz corpus seed generator (TEST keys only); gated so
+# feature-subset clippy/test builds do not try to build it without
+# the CMS/X.509 primitives it exercises.
+[[example]]
+name = "apex_wave4_seedgen"
+required-features = ["primitives"]
+
 [profile.release]
 opt-level = 3
 lto = "fat"

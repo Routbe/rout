@@ -4,10 +4,6 @@
 [cargo-vet]
 version = "0.10"
 
-[[exemptions.aead]]
-version = "0.6.1"
-criteria = "safe-to-deploy"
-
 [[exemptions.aes]]
 version = "0.9.4"
 criteria = "safe-to-deploy"
@@ -32,14 +28,6 @@ criteria = "safe-to-deploy"
 version = "1.5.2"
 criteria = "safe-to-deploy"
 
-[[exemptions.base16ct]]
-version = "0.2.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.base16ct]]
-version = "1.0.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.bitflags]]
 version = "2.13.2"
 criteria = "safe-to-deploy"
@@ -50,14 +38,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.blake3]]
 version = "1.8.9"
-criteria = "safe-to-deploy"
-
-[[exemptions.block-buffer]]
-version = "0.10.4"
-criteria = "safe-to-deploy"
-
-[[exemptions.block-buffer]]
-version = "0.12.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.cc]]
@@ -72,24 +52,12 @@ criteria = "safe-to-deploy"
 version = "0.11.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.cipher]]
-version = "0.5.2"
-criteria = "safe-to-deploy"
-
 [[exemptions.cmov]]
 version = "0.5.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.cms]]
 version = "0.2.3"
-criteria = "safe-to-deploy"
-
-[[exemptions.const-oid]]
-version = "0.9.6"
-criteria = "safe-to-deploy"
-
-[[exemptions.const-oid]]
-version = "0.10.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.constant_time_eq]]
@@ -120,20 +88,8 @@ criteria = "safe-to-deploy"
 version = "0.7.12"
 criteria = "safe-to-deploy"
 
-[[exemptions.crypto-common]]
-version = "0.1.7"
-criteria = "safe-to-deploy"
-
-[[exemptions.crypto-common]]
-version = "0.2.2"
-criteria = "safe-to-deploy"
-
 [[exemptions.ctr]]
 version = "0.10.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.ctutils]]
-version = "0.4.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.curve25519-dalek]]
@@ -158,14 +114,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.derive-where]]
 version = "1.7.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.digest]]
-version = "0.10.7"
-criteria = "safe-to-deploy"
-
-[[exemptions.digest]]
-version = "0.11.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.displaydoc]]
@@ -220,14 +168,6 @@ criteria = "safe-to-deploy"
 version = "0.4.7"
 criteria = "safe-to-deploy"
 
-[[exemptions.generic-array]]
-version = "0.14.7"
-criteria = "safe-to-deploy"
-
-[[exemptions.generic-array]]
-version = "1.4.5"
-criteria = "safe-to-deploy"
-
 [[exemptions.getrandom]]
 version = "0.4.4"
 criteria = "safe-to-deploy"
@@ -266,14 +206,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.hmac]]
 version = "0.13.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.hybrid-array]]
-version = "0.4.16"
-criteria = "safe-to-deploy"
-
-[[exemptions.inout]]
-version = "0.2.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.keccak]]
