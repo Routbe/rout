@@ -1,0 +1,32 @@
+; rout.dlp.li — child-zone TEMPLATE onder dlp.li (admin-surface).
+; NIET live: rout.dlp.li is vandaag een CNAME in de dlp.li-zone bij
+; Infomaniak. Deze zone wordt pas gedelegeerd (NS+DS in dlp.li, zie
+; delegation.dlp.li.txt) na een apart akkoord en DS-ceremonie.
+; Documentatie-adressen + nul-TLSA: productie-render weigert (fail-closed).
+$ORIGIN rout.dlp.li.
+$TTL 3600
+
+@       IN SOA  ns1.rout.be. hostmaster.rout.be. (
+                2026121601 ; serial
+                3600       ; refresh
+                900        ; retry
+                1209600    ; expire
+                300 )      ; minimum
+@       IN NS   ns1.rout.be.
+@       IN NS   ns2.rout.be.
+
+; Admin-edge (mTLS + passkey zit in de edge, niet in DNS).
+@       IN A    192.0.2.11
+@       IN AAAA 2001:db8::11
+@       IN HTTPS 1 . alpn="h3,h2"
+
+; Geen mail op de admin-zone: null-MX + harde SPF/DMARC.
+@       IN MX   0 .
+@       IN TXT  "v=spf1 -all"
+_dmarc  IN TXT  "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@rout.be; adkim=s; aspf=s"
+
+@       IN CAA  0 issue "letsencrypt.org"
+@       IN CAA  0 issuewild ";"
+@       IN CAA  0 iodef "mailto:hallo@rout.be"
+
+_443._tcp IN TLSA 3 1 1 0000000000000000000000000000000000000000000000000000000000000000

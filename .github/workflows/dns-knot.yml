@@ -1,0 +1,67 @@
+# Pinnacle DNS: Knot hidden primary + offline KSK, echte containers.
+# Fail-closed: elke stap moet slagen; geen failure-swallowing.
+# Efemere sleutels/certs in de job, €0, geen live DNS-contact.
+name: dns-knot
+on:
+  pull_request:
+    paths:
+      - "infra/dns/knot/**"
+      - ".github/workflows/dns-knot.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dns-knot-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # cznic/knot v3.6.3, linux/amd64 manifest-digest (registry-geverifieerd).
+  KNOT_IMAGE: cznic/knot:v3.6.3@sha256:f922b33ad7907408bc14532614ebc7d5562374f48728bf277fceb319fe530077
+jobs:
+  knot-proof:
+    name: Knot offline-KSK + XoT-AXFR/IXFR + DNSSEC-validatie
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Statische invarianten + unit tests
+        run: |
+          set -euo pipefail
+          python3 infra/dns/knot/scripts/validate_static.py
+          python3 -m unittest discover -s infra/dns/knot/tests -v
+
+      - name: Productie-render moet placeholders weigeren (negatief)
+        run: |
+          set -euo pipefail
+          if python3 infra/dns/knot/scripts/render.py --mode production \
+              --out "$RUNNER_TEMP/prod-render" \
+              infra/dns/knot/zones/rout.be.zone; then
+            echo "FAIL: productie-render accepteerde documentatie-IP/nul-TLSA"
+            exit 1
+          fi
+          echo "ok: productie-render weigert template-placeholders"
+
+      - name: Validatietools (delv + ldns-verify-zone)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dnsutils ldnsutils
+          delv -v
+          ldns-verify-zone -h 2>&1 | head -2
+
+      - name: Echte Knot-proof (ceremonie, tekenen, XoT, delv, tamper, IXFR)
+        run: |
+          set -euo pipefail
+          python3 infra/dns/knot/scripts/ci_proof.py \
+            --image "$KNOT_IMAGE" --work "$RUNNER_TEMP/knot-proof"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dns-knot-evidence
+          path: ${{ runner.temp }}/knot-proof/evidence.json
+          retention-days: 90
+          if-no-files-found: ignore

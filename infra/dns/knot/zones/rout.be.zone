@@ -1,0 +1,59 @@
+; rout.be — DNS-as-code zone TEMPLATE (Pinnacle DNS, Knot hidden primary).
+; NIET live. Alle A/AAAA zijn documentatie-adressen (RFC 5737 / RFC 3849)
+; en alle TLSA-hashes zijn nul-placeholders: render.py --mode production
+; weigert deze zone te renderen zolang dat zo is (fail-closed).
+; De hidden primary staat bewust NIET in de NS-set: alleen de publieke
+; secondaries (ns1/ns2) zijn zichtbaar; de signer is alleen bereikbaar
+; voor AXFR/IXFR+NOTIFY over XoT met TSIG + cert-pin (zie config/).
+$ORIGIN rout.be.
+$TTL 3600
+
+@       IN SOA  ns1.rout.be. hostmaster.rout.be. (
+                2026121601 ; serial (YYYYMMDDNN, bump bij elke wijziging)
+                3600       ; refresh
+                900        ; retry
+                1209600    ; expire (14d)
+                300 )      ; minimum / negatieve TTL
+@       IN NS   ns1.rout.be.
+@       IN NS   ns2.rout.be.
+
+; --- publieke secondaries (glue bij registrar zodra adressen echt zijn) ---
+ns1     IN A    192.0.2.53
+ns1     IN AAAA 2001:db8::53
+ns2     IN A    192.0.2.54
+ns2     IN AAAA 2001:db8::54
+
+; --- web (edge; A+AAAA altijd als paar, zie infra/README regel 1) ---
+@       IN A    192.0.2.10
+@       IN AAAA 2001:db8::10
+www     IN A    192.0.2.10
+www     IN AAAA 2001:db8::10
+@       IN HTTPS 1 . alpn="h3,h2"
+www     IN HTTPS 1 . alpn="h3,h2"
+
+; --- mail (6A/Stalwart-doelbeeld; nu nog Infomaniak live, dit is template) ---
+@       IN MX   10 mx1.rout.be.
+mx1     IN A    192.0.2.25
+mx1     IN AAAA 2001:db8::25
+@       IN TXT  "v=spf1 mx -all"
+_dmarc  IN TXT  "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@rout.be; adkim=s; aspf=s"
+_mta-sts IN TXT "v=STSv1; id=2026121601"
+mta-sts IN A    192.0.2.10
+mta-sts IN AAAA 2001:db8::10
+_smtp._tls IN TXT "v=TLSRPTv1; rua=mailto:tls-rpt@rout.be"
+; DKIM-selectors komen pas met echte sleutels uit de mail-ceremonie;
+; geen placeholder-DKIM publiceren (een foute selector breekt verificatie
+; harder dan een afwezige). Zie infra/dns/README.md (DANE-rollover).
+
+; --- CAA: alleen Let's Encrypt, accounturi/validationmethods bij cutover ---
+@       IN CAA  0 issue "letsencrypt.org"
+@       IN CAA  0 issuewild "letsencrypt.org"
+@       IN CAA  0 iodef "mailto:hallo@rout.be"
+
+; --- DANE/TLSA 3 1 1 (SPKI SHA-256); nul-hash = placeholder, productie-
+; render weigert. Echte hashes via infra/scripts/dane_rollover.py. ---
+_443._tcp       IN TLSA 3 1 1 0000000000000000000000000000000000000000000000000000000000000000
+_25._tcp.mx1    IN TLSA 3 1 1 0000000000000000000000000000000000000000000000000000000000000000
+
+; --- verificatie / misc ---
+@       IN TXT  "rout-dns-as-code=knot-hidden-primary-v1"

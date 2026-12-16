@@ -1,0 +1,10 @@
+; Delegatie-snippet voor in de dlp.li-zone (parent) — TEMPLATE, niet live.
+; Pas publiceren na: (1) echte ns1/ns2-adressen + glue, (2) offline-KSK-
+; ceremonie voor rout.dlp.li, (3) DS uit `keymgr rout.dlp.li. ds` met
+; digest-type 2 (SHA-256) hieronder ingevuld, (4) expliciet akkoord.
+; Volgorde bij cutover: eerst NS-delegatie zonder DS laten propageren is
+; NIET de route — DS en NS in één parent-wijziging, daarna delv-validatie
+; vanaf de root; rollback = NS+DS terug naar de CNAME-snapshot.
+rout            IN NS   ns1.rout.be.
+rout            IN NS   ns2.rout.be.
+; rout          IN DS   <keytag> 15 2 <sha256-digest-uit-ceremonie>
