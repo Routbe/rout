@@ -1,0 +1,25 @@
+[Unit]
+Description=ROUT app (single_sovereign, isolated)
+After=network-online.target
+[Service]
+ExecStart=/usr/local/bin/rout-app
+User=rout-app
+Group=rout-app
+RuntimeDirectory=rout-app
+RuntimeDirectoryMode=0700
+StateDirectory=rout-app
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET6 AF_INET
+InaccessiblePaths=/run/rout-admin /etc/rout-admin /var/lib/rout-admin
+# Landlock + eBPF LSM are applied by the host loader (exit-f #125);
+# GAP: load proof requires staging kernel with CAP_BPF, not this VM.
+[Install]
+WantedBy=multi-user.target
