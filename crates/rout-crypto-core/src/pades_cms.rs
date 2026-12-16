@@ -1799,3 +1799,108 @@ pub fn verify_certificate_chain(
         serial_path: path.iter().map(|c| c.serial).collect(),
     })
 }
+
+// ------------------------------------------------------------------ opt-in CMS chain profile
+//
+// Apex wave6: wire the wave5 chain/CRL gate into CMS verification
+// as an explicit opt-in profile. The default
+// `verify_hybrid_pades_cms` trust model is unchanged (SPKI pinning
+// of both signer certs + TSA). This profile runs that exact check
+// first and then additionally path-validates BOTH embedded signer
+// certificates to caller-supplied trust anchors with CRL
+// revocation. A CMS that passes pinning but whose signer is
+// revoked, expired at `now`, issued by a non-CA, or not chained to
+// a supplied anchor refuses here. Intermediates and CRLs are
+// caller-supplied out of band: the hybrid CMS profile embeds
+// exactly the two signer certificates, so there is no in-band
+// intermediate pool to build from (and no AIA/CRL fetching).
+// Honest scope: the TSA certificate inside each signature
+// timestamp token stays SPKI-pinned only; its chain is NOT
+// validated by this profile.
+
+/// Caller-supplied chain material for the opt-in CMS chain
+/// profile. `trust_anchors` must be non-empty (an empty anchor set
+/// is a profile misconfiguration, never a pass); with
+/// `require_crl`, every non-anchor certificate on each signer path
+/// needs a fresh CRL from its issuer.
+#[derive(Debug, Clone, Copy)]
+pub struct CmsChainPolicy<'a> {
+    /// DER trust-anchor certificates (caller pins this set).
+    pub trust_anchors: &'a [Vec<u8>],
+    /// DER intermediate CA certificates (unordered pool).
+    pub intermediates: &'a [Vec<u8>],
+    /// DER CRLs (supplied CRLs are always fully checked and
+    /// enforced, even when `require_crl` is false).
+    pub crls: &'a [Vec<u8>],
+    /// Refuse when an issuer on a signer path has no supplied CRL.
+    pub require_crl: bool,
+}
+
+/// One hybrid signer verified under both gates: SPKI pinning (the
+/// default profile) and X.509 chain + CRL revocation (opt-in).
+#[derive(Debug, Clone)]
+pub struct VerifiedPadesSignerWithChain {
+    /// The pinned signer as verified by `verify_hybrid_pades_cms`.
+    pub signer: VerifiedPadesSigner,
+    /// Validated path for that signer's embedded certificate,
+    /// leaf first, trust anchor last. `chain.spki_sha256_path[0]`
+    /// equals `signer.spki_sha256`.
+    pub chain: VerifiedChain,
+}
+
+/// Verify the hybrid CMS under the opt-in chain profile: default
+/// SPKI-pinned verification first (unchanged), then strict chain +
+/// CRL validation of both embedded signer certificates against
+/// `policy`. Refuses on any gap in either gate; there is no path
+/// that skips pinning because a chain validated, or skips the
+/// chain because pinning passed.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_hybrid_pades_cms_with_chain(
+    cms_der: &[u8],
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    trusted_signer_spki_sha256: &[String],
+    trusted_tsa_spki_sha256: &[String],
+    now_unix: i64,
+    policy: &CmsChainPolicy<'_>,
+) -> Result<Vec<VerifiedPadesSignerWithChain>, PadesError> {
+    if policy.trust_anchors.is_empty() {
+        return fail(
+            "bad-chain",
+            "opt-in chain profile requires at least one trust anchor",
+        );
+    }
+    let signers = verify_hybrid_pades_cms(
+        cms_der,
+        hash_algorithm,
+        byte_range_digest,
+        trusted_signer_spki_sha256,
+        trusted_tsa_spki_sha256,
+        now_unix,
+    )?;
+    // Re-parse to recover the embedded signer certificates the
+    // pinning gate just bound to the SignerInfos. Matching is by
+    // SPKI fingerprint, the same value the pin checked.
+    let parts = parse_signed_data(cms_der, "bad-cms")?;
+    let mut verified = Vec::with_capacity(signers.len());
+    for signer in signers {
+        let cert = parts
+            .certificates
+            .iter()
+            .find(|c| c.spki_sha256() == signer.spki_sha256)
+            .ok_or(PadesError {
+                code: "untrusted-signer",
+                message: "verified signer certificate not embedded in CMS".to_string(),
+            })?;
+        let chain = verify_certificate_chain(
+            &cert.raw,
+            policy.intermediates,
+            policy.trust_anchors,
+            policy.crls,
+            now_unix,
+            policy.require_crl,
+        )?;
+        verified.push(VerifiedPadesSignerWithChain { signer, chain });
+    }
+    Ok(verified)
+}

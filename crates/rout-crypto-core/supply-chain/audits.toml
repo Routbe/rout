@@ -43,6 +43,12 @@ criteria = "safe-to-deploy"
 version = "1.5.1"
 notes = "Endian read/write, no deps, no build.rs. Unsafe is same-size signed/unsigned slice reinterpretation (i16<->u16 etc, identical layout/alignment) and bounded copy_nonoverlapping in write_uint/write_uint128 behind pack_size/nbytes asserts. Checksum 34fb07aa matches Cargo.lock."
 
+[[audits.cc]]
+who = "Muse agent audit for Routbe (wave6)"
+criteria = "safe-to-deploy"
+version = "1.14.0"
+notes = "13577 src lines, no build.rs of its own; build-time compiler driver (only blake3 build-dep in this lock): process/fs/env by design - spawns caller/env-selected C compiler+archiver (CC/CFLAGS/AR-style vars), writes objects/archives under OUT_DIR, probes compiler flags. No net. Unsafe confined to parallel jobserver/reactor (fd/handle ownership, libc pipe/fcntl/ioctl/kqueue/kevent, pidfd), Pin::new_unchecked on stack futures, noop waker, OnceLock cell. Systematic audit: every unsafe site + all Command/fs/env call sites enumerated and read; compiler invocation surface is the documented purpose, paths/flags caller-controlled. .crate sha256 e2c83b04 matches Cargo.lock."
+
 [[audits.cfg-if]]
 who = "Muse agent audit for Routbe (wave3)"
 criteria = "safe-to-deploy"
@@ -157,6 +163,12 @@ criteria = "safe-to-deploy"
 version = "0.3.0"
 notes = "252 src lines, forbid(unsafe), no build.rs, deps crypto-common (rand_core optional). Encapsulate/Decapsulate trait interface only. .crate sha256 01737161 matches Cargo.lock; full src/ read."
 
+[[audits.proc-macro2]]
+who = "Muse agent audit for Routbe (wave6)"
+criteria = "safe-to-deploy"
+version = "1.0.107"
+notes = "6029 src lines + 267-line build.rs read in full: build probes only run $RUSTC --version and compile src/probe/*.rs into OUT_DIR/probe (removed after), honour RUSTC_WRAPPER/RUSTC_BOOTSTRAP/TARGET/CARGO_ENCODED_RUSTFLAGS, emit cfg flags; no net, no fs outside OUT_DIR. Library: token-stream types over libproc_macro or fallback parser; unsafe is one ptr::read of ManuallyDrop inner in fallback clone path plus public unsafe Literal::from_str_unchecked caller contract (deny unsafe_op_in_unsafe_fn). No net/fs/process/env in src. .crate sha256 985e7ec9 matches Cargo.lock; build.rs + every unsafe/effect call site read, parser code scanned."
+
 [[audits.quote]]
 who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
@@ -222,6 +234,18 @@ who = "Muse agent audit for Routbe (wave3)"
 criteria = "safe-to-deploy"
 version = "2.6.1"
 notes = "Constant-time primitives, single src/lib.rs, no deps, no build.rs. Two unsafe: read_volatile black_box barrier (owned Copy input, aligned) and Ordering repr(i8) reinterpret of a value built from valid Ordering casts; both sound as written. Checksum 13c2bdde matches Cargo.lock. CT property itself is compiler-dependent (documented upstream); dudect gate covers ROUT usage."
+
+[[audits.syn]]
+who = "Muse agent audit for Routbe (wave6)"
+criteria = "safe-to-deploy"
+version = "2.0.119"
+notes = "50120 src lines, no build.rs, deps proc-macro2/quote/unicode-ident. Proc-macro parser/printer: no net/fs/process/env in code (fs only in doc examples). Unsafe confined to buffer.rs Cursor pointer arithmetic over the owned TokenBuffer entries (scope/end offsets constructed by the buffer builder), lifetime transmutes of Cursor in parse.rs/discouraged.rs bounded by the parse call, 3 unsafe impls; rest is safe AST data + parsing. Systematic audit: every unsafe block/impl/fn and effect call site enumerated and read in context; generated gen/ clone/debug/eq/hash/fold/visit tables scanned as data. .crate sha256 872831b6 matches Cargo.lock."
+
+[[audits.syn]]
+who = "Muse agent audit for Routbe (wave6)"
+criteria = "safe-to-deploy"
+version = "3.0.10"
+notes = "51803 src lines, no build.rs, deps proc-macro2/quote/unicode-ident. Same family as 2.0.119: proc-macro parser/printer, no net/fs/process/env in code. Unsafe same confined shape (buffer.rs Cursor over owned TokenBuffer, Cursor lifetime transmutes in parse.rs/discouraged.rs); delta vs 2.0.119 is AST/API surface, unsafe/effect sites re-enumerated and read for this version. .crate sha256 4ae9ccbe matches Cargo.lock."
 
 [[audits.unicode-ident]]
 who = "Muse agent audit for Routbe (wave5)"
