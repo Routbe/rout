@@ -125,7 +125,7 @@
    ]
   },
   "crates/rout-crypto-core/fuzz/Cargo.lock": {
-   "crate_count": 22,
+   "crate_count": 23,
    "crates": [
     "arbitrary",
     "block-buffer",
@@ -143,6 +143,7 @@
     "r-efi",
     "rout-crypto-core",
     "rout-crypto-core-fuzz",
+    "rout-parsers",
     "sha2",
     "shlex",
     "subtle",

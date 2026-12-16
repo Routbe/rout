@@ -1,0 +1,1608 @@
+{
+ "baseline": {
+  "by_jurisdiction": {
+   "CH": 1,
+   "EU-EEA": 6,
+   "UK": 1,
+   "US": 39,
+   "other": 4,
+   "unknown": 81
+  },
+  "total": 132,
+  "us_plus_unknown": 120
+ },
+ "note": "Per-package jurisdiction classification of DIRECT npm deps only (transitive = GAP). unknown = unverified maintainer jurisdiction, explicit debt, not approval. Ratchet: every direct dep classified exactly once; US+unknown counts may only shrink vs baseline; stale entries fail.",
+ "packages": {
+  "@better-auth/passkey": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.7.30"
+  },
+  "@dnd-kit/core": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.3.1"
+  },
+  "@dnd-kit/sortable": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10.0.0"
+  },
+  "@dnd-kit/utilities": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.2.2"
+  },
+  "@electric-sql/pglite": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.6.3"
+  },
+  "@eslint/js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9.32.0"
+  },
+  "@fontsource/dm-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/instrument-serif": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/inter": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/jetbrains-mono": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/lora": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/playfair-display": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/plus-jakarta-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/space-grotesk": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/work-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@mdx-js/react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.1.1"
+  },
+  "@mdx-js/rollup": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.1.1"
+  },
+  "@neondatabase/serverless": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.2"
+  },
+  "@noble/ciphers": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.5.0"
+  },
+  "@noble/curves": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2"
+  },
+  "@noble/hashes": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2.5.0"
+  },
+  "@noble/post-quantum": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.8.0"
+  },
+  "@radix-ui/react-alert-dialog": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-avatar": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-context-menu": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.4"
+  },
+  "@radix-ui/react-dialog": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-dropdown-menu": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.2.4"
+  },
+  "@radix-ui/react-hover-card": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-label": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.1.20"
+  },
+  "@radix-ui/react-menubar": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-popover": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-progress": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-select": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.4"
+  },
+  "@radix-ui/react-separator": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.3"
+  },
+  "@radix-ui/react-slot": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.5.3"
+  },
+  "@radix-ui/react-toast": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-toggle": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-tooltip": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.4.4"
+  },
+  "@react-email/components": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.0.12"
+  },
+  "@react-three/drei": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10"
+  },
+  "@react-three/fiber": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9"
+  },
+  "@resvg/resvg-wasm": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.6.2"
+  },
+  "@scure/bip39": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.0"
+  },
+  "@simplewebauthn/browser": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "13"
+  },
+  "@simplewebauthn/server": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "13"
+  },
+  "@stripe/react-stripe-js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^7.0.0"
+  },
+  "@stripe/stripe-js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10.5.0"
+  },
+  "@tailwindcss/typography": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.5.20"
+  },
+  "@tailwindcss/vite": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.3.5"
+  },
+  "@tanstack/react-query": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.101.1"
+  },
+  "@tanstack/react-router": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.170.41"
+  },
+  "@tanstack/react-start": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.168.60"
+  },
+  "@testing-library/jest-dom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.0.0"
+  },
+  "@testing-library/react": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^16.0.0"
+  },
+  "@types/bun": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "1.4.5"
+  },
+  "@types/node": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^22.16.5"
+  },
+  "@types/node-forge": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.14"
+  },
+  "@types/react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.3"
+  },
+  "@types/react-dom": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.0"
+  },
+  "@types/three": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.187.0"
+  },
+  "@types/ws": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.18.2"
+  },
+  "@vitejs/plugin-react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.2.0"
+  },
+  "animejs": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.5.0"
+  },
+  "aws4fetch": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "version_spec": "^1.0.20"
+  },
+  "better-auth": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.7.30"
+  },
+  "class-variance-authority": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.7.1"
+  },
+  "clsx": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.1.1"
+  },
+  "cmdk": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.1.1"
+  },
+  "embla-carousel-react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.6.0"
+  },
+  "esbuild": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.28.0"
+  },
+  "eslint": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9.32.0"
+  },
+  "eslint-config-prettier": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10.2.0"
+  },
+  "eslint-plugin-prettier": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.5.7"
+  },
+  "eslint-plugin-react-hooks": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.2.0"
+  },
+  "eslint-plugin-react-refresh": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.5.8"
+  },
+  "fake-indexeddb": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.2.9"
+  },
+  "fast-check": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.11.0"
+  },
+  "globals": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^15.15.0"
+  },
+  "i18next": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^26.3.6"
+  },
+  "ipaddr.js": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^2.2.0"
+  },
+  "jose": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.3.1"
+  },
+  "jsdom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^20.0.3"
+  },
+  "jspdf": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.2.1"
+  },
+  "jszip": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.10.1"
+  },
+  "kysely": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "0.29.9"
+  },
+  "lucide-react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.575.0"
+  },
+  "motion": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^15.0.2"
+  },
+  "nanoid": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.1.11"
+  },
+  "nitro": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "3.0.260603-beta"
+  },
+  "node-forge": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.4.4"
+  },
+  "openpgp": {
+   "basis": "org-ch",
+   "exit": "keep",
+   "jurisdiction": "CH",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "6.3.3"
+  },
+  "parse5": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.0.1"
+  },
+  "pdfjs-dist": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "4.10.38"
+  },
+  "playwright-core": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^1.64.1"
+  },
+  "postgres": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "version_spec": "^4.3.0"
+  },
+  "prettier": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.10.2"
+  },
+  "qr-code-styling": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.9.2"
+  },
+  "qrcode-generator": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.0.4"
+  },
+  "qrcode.react": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.2.0"
+  },
+  "react": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.1"
+  },
+  "react-colorful": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.9.0"
+  },
+  "react-day-picker": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9.14.0"
+  },
+  "react-dom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.1"
+  },
+  "react-easy-crop": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.2.4"
+  },
+  "react-hook-form": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^7.93.0"
+  },
+  "react-i18next": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^17.0.11"
+  },
+  "recharts": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.15.4"
+  },
+  "remark-frontmatter": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.0.0"
+  },
+  "remark-gfm": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.0.1"
+  },
+  "remark-mdx-frontmatter": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.0.0"
+  },
+  "rrule": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2.8.1"
+  },
+  "shamir-secret-sharing": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.0.4"
+  },
+  "sharp": {
+   "basis": "org-uk",
+   "exit": "keep-review",
+   "jurisdiction": "UK",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^0.35.5"
+  },
+  "shiki": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.6.1"
+  },
+  "simple-icons": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^16.40.0"
+  },
+  "sonner": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.0.8"
+  },
+  "tailwind-merge": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.7.3"
+  },
+  "tailwindcss": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.3.5"
+  },
+  "three": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.187.0"
+  },
+  "tldts": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^7.6.6"
+  },
+  "troika-three-text": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "0.54.0"
+  },
+  "tw-animate-css": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "typescript": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.8.3"
+  },
+  "typescript-eslint": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.75.0"
+  },
+  "vite": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "8.4.2"
+  },
+  "vite-tsconfig-paths": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.0.2"
+  },
+  "vitest": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.1.10"
+  },
+  "wabt": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.0.39"
+  },
+  "ws": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.23.1"
+  },
+  "yaml": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.9.1"
+  },
+  "z3-solver": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "4.15.4"
+  },
+  "zod": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "version_spec": "4.6.7"
+  }
+ },
+ "schema": 1
+}
