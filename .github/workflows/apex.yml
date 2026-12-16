@@ -1,0 +1,44 @@
+# Apex golf 2+3: isolation / UKI-verity-A/B / SPIFFE / edge primitives.
+# Real local proof only: openssl SVID mTLS negatives, SO_PEERCRED, seccomp
+# kernel enforcement, clang -target bpf sockops compile, QEMU boot-sector
+# A/B selection, dm-verity hash-tree tamper, padding/SRI/CAA/DANE offline,
+# tlog equivocation. GAP (not claimed): runsc/Firecracker/SPIRE/KVM exec,
+# real UKI/Secure-Boot boot, sockops load/attach, live CAA/DANE, witness
+# quorum, 24-48h soak. Fail-closed: no failure-swallowing steps.
+name: apex
+on:
+  pull_request:
+    paths:
+      - "infra/apex/**"
+      - "infra/tests/test_apex.py"
+      - ".github/workflows/apex.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apex-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apex:
+    name: Apex isolation/edge proof suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install proof tools (clang/libbpf for sockops, QEMU TCG)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang llvm libbpf-dev qemu-system-x86 gcc openssl
+      - name: Apex proof suite (13 tests, real tools, negatives included)
+        run: python3 infra/tests/test_apex.py 2>&1 | tee "$RUNNER_TEMP/apex.log"
+      - name: Upload apex evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apex-evidence
+          path: ${{ runner.temp }}/apex.log
+          retention-days: 90
+          if-no-files-found: ignore
