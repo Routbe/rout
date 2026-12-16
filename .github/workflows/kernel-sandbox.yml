@@ -19,6 +19,9 @@ on:
       - "infra/scripts/supply-chain-check.py"
       - "infra/scripts/pre-apply-gate.sh"
       - "infra/tests/test_kernel_sandbox.py"
+      - "infra/tests/test_exit_f.py"
+      - "infra/scripts/render-egress-diode.py"
+      - "infra/scripts/ticket-key-rotation.py"
       - ".github/workflows/kernel-sandbox.yml"
   push:
     branches: [main]
@@ -96,10 +99,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 infra/scripts/policy-check.py
-          python3 -m unittest infra.tests.test_kernel_sandbox -v
+          python3 -m unittest infra.tests.test_kernel_sandbox infra.tests.test_exit_f -v
           bash -n infra/host/kernel-sandbox/ebpf/load-rout-lsm.sh \
+            infra/host/kernel-sandbox/ebpf/load-rout-xdp.sh \
+            infra/host/kernel-sandbox/ebpf/verify-bpf-qemu.sh \
             infra/host/dm-verity/verify-verity.sh \
             infra/host/dm-verity/build-verity-root.sh
+          ROUT_XDP_DRY_RUN=1 infra/host/kernel-sandbox/ebpf/load-rout-xdp.sh lo \
+            infra/host/kernel-sandbox/ebpf/rout_xdp.bpf.c \
+            infra/host/kernel-sandbox/policy.json
       - name: Compile the eBPF LSM object and verify its hooks
         run: |
           set -euo pipefail
@@ -110,8 +118,35 @@ jobs:
           bpftool btf dump file /sys/kernel/btf/vmlinux format c > "$work/vmlinux.h"
           clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I"$work" \
             -c "$work/rout_lsm.bpf.c" -o "$work/rout_lsm.bpf.o"
-          for hook in socket_connect socket_bind sb_mount kernel_load_data bpf ptrace_access_check; do
+          for hook in socket_connect socket_bind sb_mount kernel_load_data bpf ptrace_access_check file_open; do
             readelf -W -S "$work/rout_lsm.bpf.o" | grep -q "lsm/$hook" || {
               echo "missing LSM section lsm/$hook" >&2; exit 1; }
           done
           echo "eBPF LSM object compiles with all hooks; loading is the staging gate"
+      - name: Compile the eBPF XDP object and verify its section
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/xdp" && mkdir -p "$work"
+          clang -O2 -g -target bpf -D__TARGET_ARCH_x86 \
+            -I/usr/include/x86_64-linux-gnu \
+            -c infra/host/kernel-sandbox/ebpf/rout_xdp.bpf.c \
+            -o "$work/rout_xdp.bpf.o"
+          readelf -W -S "$work/rout_xdp.bpf.o" | grep -q " xdp " || {
+            echo "missing xdp section" >&2; exit 1; }
+          echo "eBPF XDP object compiles; native attach is the staging gate"
+      - name: BPF verifier + LSM/XDP behaviour in QEMU microVM (BTF, lsm=bpf)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libbpf-dev busybox-static qemu-system-x86 cpio
+          kernel="$RUNNER_TEMP/vmlinuz"
+          if ! sudo cp "/boot/vmlinuz-$(uname -r)" "$kernel" 2>/dev/null; then
+            # Runner kernel image not readable: fetch the exact
+            # matching Ubuntu package instead (same version, so the
+            # BTF the objects were compiled against still matches).
+            (cd "$RUNNER_TEMP" && apt-get download "linux-image-$(uname -r)" \
+              && dpkg-deb -x linux-image-*.deb kernel-pkg \
+              && cp kernel-pkg/boot/vmlinuz-* "$kernel")
+          fi
+          sudo chmod 644 "$kernel"
+          KERNEL_IMAGE="$kernel" \
+            infra/host/kernel-sandbox/ebpf/verify-bpf-qemu.sh

@@ -46,6 +46,35 @@ proxy technology would be operational surface without a security gain.
 6. Gate-off (including debugging) needs explicit operator akkoord
    with an expiry; there is no fallback login path.
 
+
+## Active-active, ticket keys, DANE (Exit F)
+
+Both edge nodes serve simultaneously (`edge_failover_mode =
+dns-active-active`): DNS publishes both A and both AAAA records,
+health removes a failed node's pair together. The single-VIP
+alternatives (VRRP with allowed-address-pairs, FIP-API move) are
+parameterised in OpenTofu and wait on the dc4-a answer; DNS
+active-active needs no provider feature and is the safe fallback.
+
+Session-ticket keys are shared so resumption survives landing on
+the other node: OpenBao KV holds current+previous 80-byte keys,
+rotated hourly, materialised RAM-only on tmpfs by
+`infra/scripts/ticket-key-rotation.py` (stale or rolled-back sets
+refused, old files kept on fetch failure). The Envoy variant
+consumes them via `session_ticket_keys` with a one-hour
+`session_timeout`. Caddy/Go manages ticket keys in process memory
+per node and cannot take external keys; that asymmetry is explicit
+— cross-node resumption is an Envoy-variant property, per-node
+RAM-only keys are the Caddy floor, neither ever touches disk.
+
+DANE TLSA 3 1 1 covers `_443._tcp` here and the MX host in
+`infra/mail/`; rollover is the dual-publish controller in
+`infra/scripts/dane_rollover.py` (publish, propagate, switch,
+remove; never empty), gated on DNSSEC. QUIC/HTTP3 stays off until
+UDP 443 is proven on both families (`ipv6_mode =
+dual-stack-udp443` plus the XDP loader flag); the XDP filter drops
+UDP/443 until then.
+
 ## Activation gates (staging proof, not assumed)
 
 - CA-staging issuance for the public profile (P-384/6-day/ARI) and

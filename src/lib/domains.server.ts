@@ -1,21 +1,15 @@
 /**
  * Neon-backed data access + DNS lookups for custom-domain verification.
  *
- * DNS lookups run on the edge runtime, so we use Cloudflare's DNS-over-HTTPS
- * resolver instead of node:dns (which is not available there).
+ * DNS lookups run on the edge runtime, so we use EU DNS-over-HTTPS
+ * (doh-eu.server: DNS4EU + Quad9, RFC 8484 wire) instead of node:dns
+ * (which is not available there). No US resolver sees these queries.
  */
 import { sql } from "@/lib/neon";
+import { dohQuery } from "./doh-eu.server";
 import { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
 
 type Row = Record<string, unknown>;
-
-const DOH = "https://cloudflare-dns.com/dns-query";
-
-interface DohAnswer {
-  name: string;
-  type: number;
-  data: string;
-}
 
 export type DnsAnswer = { records: string[]; dnssec: boolean; status: number };
 
@@ -25,17 +19,12 @@ export type DnsAnswer = { records: string[]; dnssec: boolean; status: number };
  * decision 2026-11-17), so a spoofed or unsigned answer can never prove ownership.
  */
 export async function queryWithDnssec(name: string, type: "TXT" | "CNAME" | "A"): Promise<DnsAnswer> {
-  const res = await fetch(`${DOH}?name=${encodeURIComponent(name)}&type=${type}&do=1`, {
-    headers: { accept: "application/dns-json" },
-  });
-  if (!res.ok) throw new Error(`DNS lookup failed (${res.status})`);
-  const body = (await res.json()) as { AD?: boolean; Status?: number; Answer?: DohAnswer[] };
-  return { records: dohRecords(body), dnssec: body.AD === true && body.Status === 0, status: body.Status ?? 0 };
-}
-
-/** Records of a DoH JSON answer, quotes stripped. */
-export function dohRecords(body: { Answer?: DohAnswer[] }): string[] {
-  return (body.Answer ?? []).map((a) => a.data.replace(/^"|"$/g, "").trim());
+  const body = await dohQuery(name, type);
+  return {
+    records: body.records.map((a) => a.data.trim()),
+    dnssec: body.ad && body.status === 0,
+    status: body.status,
+  };
 }
 
 export async function query(name: string, type: "TXT" | "CNAME" | "A"): Promise<string[]> {

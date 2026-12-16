@@ -25,5 +25,23 @@ output "security_group_names" {
     data    = openstack_networking_secgroup_v2.data.name
     witness = openstack_networking_secgroup_v2.witness.name
     admin   = openstack_networking_secgroup_v2.admin.name
+    vault   = var.vault_enabled ? openstack_networking_secgroup_v2.vault[0].name : ""
+    mail    = var.mail_enabled ? openstack_networking_secgroup_v2.mail[0].name : ""
   }
+}
+output "egress_diode" {
+  description = "Object-storage egress diode state: pinned CIDRs per family; empty means closed."
+  value = {
+    cidrs_v4 = local.diode_cidrs_v4
+    cidrs_v6 = local.diode_cidrs_v6
+    open     = length(var.object_storage_cidrs) > 0
+  }
+}
+output "private_mtu" {
+  description = "Private network MTU as configured (measured value, ticket-gated)."
+  value       = var.private_mtu
+}
+output "ipv6_mode" {
+  description = "Dual-stack mode; dual-stack-udp443 adds QUIC ingress on both families."
+  value       = var.ipv6_mode
 }

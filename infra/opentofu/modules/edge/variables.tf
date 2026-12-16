@@ -55,3 +55,17 @@ variable "floating_ipv6_pool" {
     error_message = "floating_ipv6_pool is required from the Q7 answer; AAAA parity needs a public IPv6 address."
   }
 }
+
+variable "failover_mode" {
+  type        = string
+  description = "How the public edge survives a node loss. dns-active-active: both own-edge nodes serve, DNS publishes both A+AAAA pairs, health removes a failed pair. vrrp-allowed-address-pairs: one VIP pair floats between nodes via VRRP, requires Neutron allowed-address-pairs proof. fip-api-move: one floating IP pair reassociated via the Neutron API on failure. octavia-paired: the paired Octavia shape. Which of these dc4-a actually supports is the ticket question; the variable records the answer, it does not assume it."
+  default     = "dns-active-active"
+  validation {
+    condition     = contains(["dns-active-active", "vrrp-allowed-address-pairs", "fip-api-move", "octavia-paired"], var.failover_mode)
+    error_message = "failover_mode must be dns-active-active, vrrp-allowed-address-pairs, fip-api-move or octavia-paired."
+  }
+  validation {
+    condition     = (var.failover_mode == "octavia-paired") == (var.mode == "octavia")
+    error_message = "octavia-paired requires mode=octavia; own-edge modes require mode=own-edge. Mixed shapes are not selectable."
+  }
+}

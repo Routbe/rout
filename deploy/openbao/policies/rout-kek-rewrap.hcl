@@ -21,6 +21,13 @@ path "transit/rewrap/rout-psp" {
 path "transit/rewrap/rout-support-credential" {
   capabilities = ["update"]
 }
+# Per-user ZK keys (db/0333): after a per-user key rotation the
+# wrapped DEK is rewrapped to the new version of the SAME key —
+# never under another key, which would move the shredding
+# boundary. Rewrap-only, still no decrypt (denied below).
+path "transit/rewrap/rout-user-*" {
+  capabilities = ["update"]
+}
 # Read-only key metadata so the ceremony can prove which version is latest
 # before and after a rotation. No key material is ever readable.
 path "transit/keys/rout-vault-seed" {
@@ -33,6 +40,9 @@ path "transit/keys/rout-psp" {
   capabilities = ["read"]
 }
 path "transit/keys/rout-support-credential" {
+  capabilities = ["read"]
+}
+path "transit/keys/rout-user-*" {
   capabilities = ["read"]
 }
 
