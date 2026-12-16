@@ -26,7 +26,9 @@ cp "$(command -v busybox)" "$ROOT/bin/busybox"
 for applet in sh mount ip nc sleep echo cat uname mkdir poweroff true; do
   ln -s busybox "$ROOT/bin/$applet"
 done
-BPFTOOL="$(command -v bpftool)"
+BPFTOOL="$(ls /usr/lib/linux-tools*/bpftool 2>/dev/null | head -1)"
+[ -n "$BPFTOOL" ] || BPFTOOL="$(command -v bpftool)"
+echo "bpftool binary: $BPFTOOL"
 cp "$BPFTOOL" "$ROOT/sbin/bpftool"
 # copy bpftool's shared libraries at their loader paths
 ldd "$BPFTOOL" | awk '/=>/ {print $3}' | while read -r lib; do
