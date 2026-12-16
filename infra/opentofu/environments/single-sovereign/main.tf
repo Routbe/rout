@@ -7,29 +7,41 @@
 # This environment wires the 1-node topology that the exit-f
 # sizing_profile only priced: exit-f keeps refusing
 # sizing_profile=single_sovereign there (its compute module builds
-# the 11-node HA shape), and this root builds exactly 1 instance,
-# 1 network, 1 router, 1 security group and 1 floating IPv4+IPv6
-# pair shared by edge and MX. Scale-up is a move to the exit-f
-# environment (lean_ha/full_ha), not a variable flip inside one
-# state; pretending otherwise would hide a state migration.
+# the 11-node HA shape), and this root builds exactly 1 instance
+# and 1 security group. Option B (Jona, 2026-12-16): the instance
+# attaches DIRECTLY to the existing shared external network
+# ext-net1 (dual-stack, MTU 1500, verified in Horizon 2026-12-16).
+# There is no private edge network, no tenant subnets, no router
+# and no floating IPs in this root; Neutron assigns the public
+# IPv4+IPv6 pair on ext-net1, shared by edge and MX. Scale-up is
+# a move to the exit-f environment (lean_ha/full_ha), not a
+# variable flip inside one state; pretending otherwise would hide
+# a state migration.
 #
-# Explicit trade-off, no theatre: no HA, no quorum, no
+# Explicit trade-offs, no theatre: no HA, no quorum, no
 # remote_apply partner, no Patroni/etcd. Node loss is downtime
-# until restore from the Object-Lock backups. What does NOT
-# degrade: dual-stack parity, default-deny security group, mail
-# port 25 closed until PTR proof, egress diode CIDRs required,
+# until restore from the Object-Lock backups. Direct ext-net1
+# also means no NAT and no private-network buffer: the security
+# group plus host nftables are the only packet filters, and the
+# public addresses belong to the instance port, so a rebuild gets
+# NEW addresses (no floating IP to retain) and DNS/PTR must be
+# republished after every recreation. What does NOT degrade:
+# dual-stack parity, default-deny security group, mail port 25
+# closed until PTR proof, egress diode CIDRs required,
 # attestation required, every permanent node <= 8 GB RAM.
 #
-# Apply gates (all still open 2026-12-16, live spend EUR 0):
-# ticket INK-WZY-83648-794 dc4-a answers, Level 2 quota switch
-# confirmation, a working credential route (the vault cannot
-# inject the application-credential secret into the Keystone JSON
-# body; 401 reproduced 2026-12-16), exact flavor-name confirmation
-# by live discovery, the host isolation proof named in
-# host_isolation_proof_ref, and explicit operator akkoord. The
-# EUR 300 credits confirmed in writing until 2027-03-31 change
-# none of that. CI proves this root with mock providers only;
-# a mock plan is not a dc4-a plan.
+# Verified in Horizon 2026-12-16: Level 1 quota is enough for
+# this shape (do not wait for Level 2), flavor
+# a4-ram8-disk50-perf1, image Debian 13 trixie, ext-net1
+# dual-stack. Apply gates still open (live spend EUR 0): explicit
+# operator GO/akkoord, a working credential route, review of the
+# exact real plan, the host isolation proof named in
+# host_isolation_proof_ref, and the dc4-a answers that still bind
+# attestation, PTR/port 25, UDP 443 and the object-storage diode
+# CIDRs (ticket INK-WZY-83648-794). The EUR 300 credits confirmed
+# in writing until 2027-03-31 change none of that. CI proves this
+# root with mock providers only; a mock plan is not a dc4-a plan,
+# and nothing here authorizes an apply.
 locals {
   # 4 GB versus 8 GB, both disk50 root-only. Unit prices
   # (EUR/hour, excl. VAT) from Infomaniak FAQ 2944 (official
@@ -39,15 +51,19 @@ locals {
   # 2026-12-03, no 2027 change published, carried unchanged and
   # labelled as such. Monthly = 730 hours. Excluded,
   # usage-dependent or unpriced: object-storage GiB and egress,
-  # IPv6 floating IP, snapshots.
+  # the IPv6 address, snapshots.
   flavors = {
     4 = { flavor_name = "a2-ram4-disk50-perf1", vcpu = 2, ram_gb = 4, root_disk_gb = 50, compute_2026 = 0.01261, compute_2027 = 0.01478 }
     8 = { flavor_name = "a4-ram8-disk50-perf1", vcpu = 4, ram_gb = 8, root_disk_gb = 50, compute_2026 = 0.01986, compute_2027 = 0.02421 }
   }
   sizing = local.flavors[var.ram_gb]
-  # One public IPv4 line total: the floating pair is shared by
-  # edge and MX, and the router gateway is not a second published
-  # address in this shape (exit-f counts 4: 2 edge + MX + gateway).
+  # One public IPv4 line total: the direct ext-net1 IPv4 address
+  # is shared by edge and MX; there is no floating IP and no
+  # router gateway address in this shape (exit-f counts 4: 2 edge
+  # + MX + gateway). Priced at the catalogue public-IPv4 rate
+  # until a real plan/invoice proves Infomaniak bills the direct
+  # allocation differently; keeping the line is the conservative
+  # direction.
   public_ipv4_count = 1
   fixed_eur_per_month_730h = {
     compute_2026 = 730 * local.sizing.compute_2026
@@ -63,38 +79,47 @@ locals {
     ram_gb                   = local.sizing.ram_gb
     root_disk_gb             = local.sizing.root_disk_gb
     volumes_gib              = 0
+    network_topology         = "direct-ext-net1"
+    floating_ip_count        = 0
     public_ipv4_count        = local.public_ipv4_count
     fixed_eur_per_month_730h = local.fixed_eur_per_month_730h
     total_2026               = local.fixed_eur_per_month_730h.compute_2026 + local.fixed_eur_per_month_730h.public_ipv4
     total_2027               = local.fixed_eur_per_month_730h.compute_2027 + local.fixed_eur_per_month_730h.public_ipv4
     total_2027_incl_vat_be   = 1.21 * (local.fixed_eur_per_month_730h.compute_2027 + local.fixed_eur_per_month_730h.public_ipv4)
-    price_basis              = "compute: Infomaniak FAQ 2944 checked 2026-12-15 (2027 rate from 2027-01-01); public IPv4: price catalogue snapshot 2026-12-03, no 2027 change published; excl. VAT unless named, 730h/month; object storage, egress and IPv6 floating IP excluded (usage-dependent/unpriced); exact flavor names are plan names until live dc4-a discovery confirms them"
+    price_basis              = "compute: Infomaniak FAQ 2944 checked 2026-12-15 (2027 rate from 2027-01-01); public IPv4: price catalogue snapshot 2026-12-03, no 2027 change published, direct ext-net1 allocation priced at that rate until a real plan/invoice proves otherwise; excl. VAT unless named, 730h/month; object storage, egress and the IPv6 address excluded (usage-dependent/unpriced); flavor a4-ram8-disk50-perf1, Debian 13 trixie and ext-net1 dual-stack verified in Horizon 2026-12-16"
   }
   # Quota budget against the verified Level 1 quotas (Horizon
-  # 2026-12-12: 10 instances, 20 vCPU, 64 GB RAM, 20 ports, 10
-  # floating IPs, 10 networks, 10 subnets, 10 routers, 10 security
-  # groups, 1000 GB volumes). One node fits Level 1 with room to
-  # spare; that is a quota fact, not a launch akkoord - the Level
-  # 2 switch and dc4-a answers remain operator gates.
+  # 2026-12-16: 10 instances, 20 vCPU, 64 GB RAM, 20 ports, 10
+  # floating IPs). Direct ext-net1 consumes no tenant network,
+  # subnet, router or floating IP quota at all: 1 instance, 1
+  # port on the shared external network, 1 security group. Level
+  # 1 is enough (Jona, 2026-12-16); do not wait for Level 2. That
+  # is a quota fact, not a launch akkoord.
   quota_budget = {
     instances_required      = 1
     vcpu_required           = local.sizing.vcpu
     ram_gb_required         = local.sizing.ram_gb
-    networks_required       = 1
-    subnets_required        = 2
-    routers_required        = 1
+    ports_required          = 1
+    networks_required       = 0
+    subnets_required        = 0
+    routers_required        = 0
     security_groups_req     = 1
-    floating_ipv4_required  = 1
+    floating_ips_required   = 0
     level1_instances        = 10
     level1_ports            = 20
     fits_level1_quota       = true
-    level2_requested        = "100 ports, 50 subnets, broader compute (requested 2026-12-15, switch unconfirmed 2026-12-16)"
-    apply_blocked           = "host isolation proof + exact plan + explicit GO; Level 1 quota is enough (Jona 2026-12-16), do not wait for Level 2"
+    level2_needed           = false
+    apply_blocked           = "explicit GO + working credential route + exact plan review + host isolation proof; Level 1 quota is enough (verified Horizon 2026-12-16), do not wait for Level 2"
     credits_eur             = 300
     credits_until           = "2027-03-31"
     fixed_months_on_credits = 300 / local.sizing_breakdown.total_2027
   }
-  node_hosts = "10.10.1.11 rout-single-1 rout-single-1.app.internal"
+  # No fixed private address exists to publish in /etc/hosts: the
+  # ext-net1 addresses are Neutron-assigned at apply and unknown
+  # at plan time (and referencing them in user_data would cycle
+  # on the instance itself). Loopback names the host; internal
+  # services bind loopback/unix sockets inside their namespaces.
+  node_hosts = "127.0.1.1 rout-single-1 rout-single-1.app.internal"
   # Cloud-init role "edge" is deliberate: it is the only template
   # branch that installs packages and WireGuard and does not point
   # apt at a separate edge proxy that does not exist here. The
@@ -103,21 +128,26 @@ locals {
   user_data = templatefile(
     "${path.module}/../../../host/cloud-init.yaml.tftpl",
     {
-      role                    = "edge"
-      node_name               = "rout-single-1"
-      node_app_ip             = "10.10.1.11"
-      node_data_ip            = ""
-      node_hosts              = local.node_hosts
-      wireguard_admin_cidr    = var.wireguard_admin_cidr
-      wireguard_address       = "10.77.0.11/24"
-      wireguard_peer_pubkey   = var.wireguard_admin_public_key
-      environment             = var.environment
-      pg_sync_strict          = "false"
-      pg_sync_commit          = "local"
-      pg_fencing_mode         = "none-single-node"
-      pg_etcd_voters          = "0"
-      edge_failover_mode      = "none-single-node"
-      private_mtu             = tostring(var.private_mtu)
+      role      = "edge"
+      node_name = "rout-single-1"
+      # Empty on purpose: no app-net/private address in the direct
+      # ext-net1 shape, and the public addresses are assigned by
+      # Neutron at apply, never chosen or known at plan time.
+      node_app_ip           = ""
+      node_data_ip          = ""
+      node_hosts            = local.node_hosts
+      wireguard_admin_cidr  = var.wireguard_admin_cidr
+      wireguard_address     = "10.77.0.11/24"
+      wireguard_peer_pubkey = var.wireguard_admin_public_key
+      environment           = var.environment
+      pg_sync_strict        = "false"
+      pg_sync_commit        = "local"
+      pg_fencing_mode       = "none-single-node"
+      pg_etcd_voters        = "0"
+      edge_failover_mode    = "none-single-node"
+      # Template key keeps its legacy name (shared cloud-init
+      # template); the value is now the ext-net1 MTU.
+      private_mtu             = tostring(var.ext_net_mtu)
       hw_attestation_mode     = var.hw_attestation_mode
       edge_flavor_name        = local.sizing.flavor_name
       data_flavor_name        = local.sizing.flavor_name
@@ -136,48 +166,18 @@ locals {
   )
 }
 
-# One dual-stack edge network. There is no app-net/data-net here:
-# internal services bind loopback or unix sockets inside their
-# namespaces, so a private network would only add ports and a
-# false sense of separation between processes on the same host.
-resource "openstack_networking_network_v2" "edge" {
-  name           = "rout-single-edge-net"
-  admin_state_up = true
-  mtu            = var.private_mtu
-}
-resource "openstack_networking_subnet_v2" "edge_v4" {
-  name            = "rout-single-edge-subnet-v4"
-  network_id      = openstack_networking_network_v2.edge.id
-  cidr            = "10.10.1.0/24"
-  ip_version      = 4
-  enable_dhcp     = true
-  dns_nameservers = var.dns_nameservers_v4
-}
-resource "openstack_networking_subnet_v2" "edge_v6" {
-  name              = "rout-single-edge-subnet-v6"
-  network_id        = openstack_networking_network_v2.edge.id
-  cidr              = var.edge_ipv6_cidr
-  ip_version        = 6
-  enable_dhcp       = var.ipv6_address_mode != "slaac"
-  ipv6_ra_mode      = var.ipv6_ra_mode
-  ipv6_address_mode = var.ipv6_address_mode
-  dns_nameservers   = var.dns_nameservers_v6
-}
+# Option B: attach directly to the existing shared external
+# network ext-net1 (dual-stack, MTU 1500, verified in Horizon
+# 2026-12-16). Deliberately NO tenant network, subnets, router or
+# floating IPs: internal services bind loopback or unix sockets
+# inside their namespaces, so a private network would only add
+# ports and a false sense of separation between processes on the
+# same host, and a router/FIP layer would add quota and failure
+# modes without adding isolation on a 1-node shape. The price of
+# direct attachment is named in the header: no NAT buffer, and
+# the public addresses die with the instance port.
 data "openstack_networking_network_v2" "external" {
   name = var.external_network_name
-}
-resource "openstack_networking_router_v2" "edge" {
-  name                = "rout-single-edge-router"
-  admin_state_up      = true
-  external_network_id = data.openstack_networking_network_v2.external.id
-}
-resource "openstack_networking_router_interface_v2" "edge_v4" {
-  router_id = openstack_networking_router_v2.edge.id
-  subnet_id = openstack_networking_subnet_v2.edge_v4.id
-}
-resource "openstack_networking_router_interface_v2" "edge_v6" {
-  router_id = openstack_networking_router_v2.edge.id
-  subnet_id = openstack_networking_subnet_v2.edge_v6.id
 }
 
 # One security group, default rules deleted, default-deny both
@@ -262,9 +262,14 @@ resource "openstack_networking_secgroup_rule_v2" "egress_internet_v6" {
   security_group_id = openstack_networking_secgroup_v2.single.id
 }
 
-# The one node. No server group (nothing to anti-affine against),
-# no Cinder volumes (root disk only, matching the priced shape),
-# no witness. Metadata records the trade-off in the plan itself.
+# The one node, directly on ext-net1. No server group (nothing
+# to anti-affine against), no Cinder volumes (root disk only,
+# matching the priced shape), no witness, no fixed IP chosen by
+# us: Neutron assigns the dual-stack pair from ext-net1, and that
+# pair (access_ip_v4/access_ip_v6) is shared by edge and MX;
+# A+AAAA publish together after apply, PTR on these addresses is
+# the mail_port25 proof. Metadata records the trade-off in the
+# plan itself.
 resource "openstack_compute_instance_v2" "single" {
   name              = "rout-single-1"
   image_id          = var.image_id != "" ? var.image_id : null
@@ -273,45 +278,23 @@ resource "openstack_compute_instance_v2" "single" {
   key_pair          = var.key_pair_name
   availability_zone = var.availability_zone
   network {
-    uuid        = openstack_networking_network_v2.edge.id
-    fixed_ip_v4 = "10.10.1.11"
+    uuid = data.openstack_networking_network_v2.external.id
   }
   security_groups = [openstack_networking_secgroup_v2.single.name]
   user_data       = local.user_data
   metadata = merge(var.tags, {
-    environment   = var.environment
-    account_label = var.account_label
-    role          = "single-sovereign"
-    ha            = "none-single-node"
-    ram_gb        = tostring(var.ram_gb)
-    hw_attest     = var.hw_attestation_mode
-    ipv6_mode     = var.ipv6_mode
-    private_mtu   = tostring(var.private_mtu)
-    floating_mtu  = tostring(var.floating_mtu)
-    volume_type   = var.volume_type
-    image_name    = var.image_name
+    environment      = var.environment
+    account_label    = var.account_label
+    role             = "single-sovereign"
+    ha               = "none-single-node"
+    ram_gb           = tostring(var.ram_gb)
+    hw_attest        = var.hw_attestation_mode
+    ipv6_mode        = var.ipv6_mode
+    network_topology = "direct-ext-net1"
+    ext_net_mtu      = tostring(var.ext_net_mtu)
+    volume_type      = var.volume_type
+    image_name       = var.image_name
   })
-}
-
-# One floating pair, shared by edge and MX: A+AAAA publish
-# together, PTR on these addresses is the mail_port25 proof.
-data "openstack_networking_port_v2" "single_public" {
-  device_id  = openstack_compute_instance_v2.single.id
-  network_id = openstack_networking_network_v2.edge.id
-}
-resource "openstack_networking_floatingip_v2" "single_v4" {
-  pool = var.floating_ipv4_pool
-}
-resource "openstack_networking_floatingip_v2" "single_v6" {
-  pool = var.floating_ipv6_pool
-}
-resource "openstack_networking_floatingip_associate_v2" "single_v4" {
-  floating_ip = openstack_networking_floatingip_v2.single_v4.address
-  port_id     = data.openstack_networking_port_v2.single_public.id
-}
-resource "openstack_networking_floatingip_associate_v2" "single_v6" {
-  floating_ip = openstack_networking_floatingip_v2.single_v6.address
-  port_id     = data.openstack_networking_port_v2.single_public.id
 }
 
 # Three Object-Lock buckets, one per backup stream, distinct names
@@ -355,7 +338,7 @@ check "max_ram_per_node_8gb" {
 # warns in plan instead of silently becoming a half-HA shape.
 check "single_node_topology" {
   assert {
-    condition     = local.sizing_breakdown.nodes == 1 && local.public_ipv4_count == 1
-    error_message = "single_sovereign must stay exactly 1 node with 1 public IPv4; HA belongs in the exit-f environment."
+    condition     = local.sizing_breakdown.nodes == 1 && local.public_ipv4_count == 1 && local.sizing_breakdown.floating_ip_count == 0 && local.quota_budget.networks_required == 0 && local.quota_budget.routers_required == 0 && local.quota_budget.floating_ips_required == 0
+    error_message = "single_sovereign must stay exactly 1 node directly on ext-net1 with 1 public IPv4 and no tenant network, router or floating IPs; HA belongs in the exit-f environment."
   }
 }

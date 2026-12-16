@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Decrypt age/SOPS env files into tmpfs for the single-sovereign node.
+
+Production contract:
+- ciphertext and the age identity live under /etc/rout/secrets (root-only);
+- plaintext is written only to /run/rout-app/runtime.env and
+  /run/rout-admin/runtime.env, mode 0600, owned by the app users;
+- both files are decrypted and validated before either is installed;
+- any failure removes both runtime files (fail closed, no stale secrets);
+- secret values are never printed.
+"""
+from __future__ import annotations
+
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+APP_REQUIRED = {
+    "PUBLIC_ORIGIN",
+    "DATABASE_URL",
+    "CRON_SECRET",
+    "BETTER_AUTH_SECRET",
+    "READYZ_TOKEN",
+}
+ADMIN_REQUIRED = {
+    "PUBLIC_ORIGIN",
+    "DATABASE_URL",
+    "BETTER_AUTH_SECRET",
+    "READYZ_TOKEN",
+}
+ADMIN_FORBIDDEN = {
+    "ROUT_VAULT_KEK",
+    "PSP_ENCRYPTION_KEY",
+    "ROUT_EVIDENCE_KEK",
+    "ROUT_SUBJECT_MASTER_KEY",
+    "CRON_SECRET",
+    "OPENBAO_TOKEN",
+    "VAULT_TOKEN",
+}
+KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
+PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
+
+
+class SecretsError(RuntimeError):
+    pass
+
+
+def env_path(name: str, default: str) -> Path:
+    return Path(os.environ.get(name, default))
+
+
+def check_regular_file(path: Path, label: str, max_mode: int) -> os.stat_result:
+    try:
+        st = path.lstat()
+    except FileNotFoundError as exc:
+        raise SecretsError(f"{label} missing: {path}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        raise SecretsError(f"{label} must be a regular file, not a symlink: {path}")
+    if stat.S_IMODE(st.st_mode) & ~max_mode:
+        raise SecretsError(
+            f"{label} mode {stat.S_IMODE(st.st_mode):04o} is wider than {max_mode:04o}: {path}"
+        )
+    if os.geteuid() == 0 and st.st_uid != 0:
+        raise SecretsError(f"{label} must be root-owned in production: {path}")
+    return st
+
+
+def is_tmpfs(path: Path) -> bool:
+    """True when the longest matching mount for path is tmpfs."""
+    target = str(path.resolve())
+    best_len = -1
+    best_type = ""
+    try:
+        lines = Path("/proc/mounts").read_text().splitlines()
+    except OSError:
+        return False
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        mount = parts[1].replace("\\040", " ")
+        if target == mount or target.startswith(mount.rstrip("/") + "/"):
+            if len(mount) > best_len:
+                best_len = len(mount)
+                best_type = parts[2]
+    return best_type == "tmpfs"
+
+
+def check_runtime_dir(path: Path, uid: int, label: str) -> None:
+    parent = path.parent
+    try:
+        st = parent.lstat()
+    except FileNotFoundError as exc:
+        raise SecretsError(f"{label} runtime directory missing: {parent}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise SecretsError(f"{label} runtime parent must be a directory: {parent}")
+    if stat.S_IMODE(st.st_mode) != 0o700:
+        raise SecretsError(
+            f"{label} runtime directory mode must be 0700, got {stat.S_IMODE(st.st_mode):04o}: {parent}"
+        )
+    if os.geteuid() == 0 and st.st_uid != uid:
+        raise SecretsError(f"{label} runtime directory must be owned by uid {uid}: {parent}")
+    if os.environ.get("ROUT_SECRETS_ALLOW_NON_TMPFS") != "1" and not is_tmpfs(parent):
+        raise SecretsError(f"{label} runtime directory is not tmpfs: {parent}")
+
+
+def parse_dotenv(data: bytes, label: str) -> dict[str, str]:
+    if b"\x00" in data:
+        raise SecretsError(f"{label}: NUL byte in decrypted env")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SecretsError(f"{label}: decrypted env is not UTF-8") from exc
+    values: dict[str, str] = {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            raise SecretsError(f"{label}:{lineno}: export prefix is not allowed")
+        key, sep, value = line.partition("=")
+        if not sep or not KEY_RE.fullmatch(key):
+            raise SecretsError(f"{label}:{lineno}: invalid dotenv line")
+        if key in values:
+            raise SecretsError(f"{label}:{lineno}: duplicate key {key}")
+        if value != value.strip():
+            raise SecretsError(f"{label}:{lineno}: surrounding whitespace in value for {key}")
+        values[key] = value
+    return values
+
+
+def validate(values: dict[str, str], required: set[str], forbidden: set[str], label: str) -> None:
+    missing = sorted(required - values.keys())
+    if missing:
+        raise SecretsError(f"{label}: missing required keys {','.join(missing)}")
+    present_forbidden = sorted(forbidden & values.keys())
+    if present_forbidden:
+        raise SecretsError(f"{label}: forbidden keys present {','.join(present_forbidden)}")
+    for key in sorted(required):
+        value = values[key]
+        if not value or PLACEHOLDER_RE.fullmatch(value):
+            raise SecretsError(f"{label}: required key {key} is empty or a placeholder")
+
+
+def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": "/root" if os.geteuid() == 0 else os.environ.get("HOME", "/tmp"),
+        "SOPS_AGE_KEY_FILE": str(identity),
+        # Never let sops phone home for update checks during boot.
+        "SOPS_DISABLE_VERSION_CHECK": "1",
+    }
+    try:
+        proc = subprocess.run(
+            [
+                sops_bin,
+                "--decrypt",
+                "--input-type",
+                "dotenv",
+                "--output-type",
+                "dotenv",
+                str(ciphertext),
+            ],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SecretsError(f"{label}: sops decrypt could not run") from exc
+    if proc.returncode != 0:
+        # Deliberately do not echo stderr: it can contain file metadata and
+        # must never become a secret-bearing boot log.
+        raise SecretsError(f"{label}: sops decrypt failed (exit {proc.returncode})")
+    if not proc.stdout:
+        raise SecretsError(f"{label}: sops decrypt returned empty plaintext")
+    return proc.stdout
+
+
+def write_atomic(path: Path, data: bytes, uid: int) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix=".runtime.env.", dir=str(path.parent))
+    tmp = Path(tmp_name)
+    try:
+        os.fchmod(fd, 0o600)
+        if os.geteuid() == 0:
+            os.fchown(fd, uid, uid)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def remove_runtime(paths: list[Path]) -> None:
+    for path in paths:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def main() -> int:
+    secrets_dir = env_path("ROUT_SECRETS_DIR", "/etc/rout/secrets")
+    identity = env_path("ROUT_SECRETS_AGE_KEY", str(secrets_dir / "age.key"))
+    app_ciphertext = env_path(
+        "ROUT_SECRETS_APP_CIPHERTEXT", str(secrets_dir / "rout.env.sops")
+    )
+    admin_ciphertext = env_path(
+        "ROUT_SECRETS_ADMIN_CIPHERTEXT", str(secrets_dir / "rout-admin.env.sops")
+    )
+    app_runtime = env_path("ROUT_SECRETS_APP_RUNTIME", "/run/rout-app/runtime.env")
+    admin_runtime = env_path(
+        "ROUT_SECRETS_ADMIN_RUNTIME", "/run/rout-admin/runtime.env"
+    )
+    app_uid = int(os.environ.get("ROUT_SECRETS_APP_UID", "10001"))
+    admin_uid = int(os.environ.get("ROUT_SECRETS_ADMIN_UID", "10002"))
+    sops_bin = os.environ.get("ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")
+    runtime_paths = [app_runtime, admin_runtime]
+
+    try:
+        check_regular_file(identity, "age identity", 0o600)
+        check_regular_file(app_ciphertext, "rout ciphertext", 0o640)
+        check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o640)
+        check_runtime_dir(app_runtime, app_uid, "rout")
+        check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
+
+        app_plain = decrypt(sops_bin, identity, app_ciphertext, "rout")
+        admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
+        validate(parse_dotenv(app_plain, "rout"), APP_REQUIRED, set(), "rout")
+        validate(
+            parse_dotenv(admin_plain, "rout-admin"),
+            ADMIN_REQUIRED,
+            ADMIN_FORBIDDEN,
+            "rout-admin",
+        )
+
+        # Both plaintexts are valid before either runtime file appears.
+        write_atomic(app_runtime, app_plain, app_uid)
+        try:
+            write_atomic(admin_runtime, admin_plain, admin_uid)
+        except BaseException:
+            remove_runtime(runtime_paths)
+            raise
+    except (SecretsError, OSError, ValueError) as exc:
+        remove_runtime(runtime_paths)
+        print(f"rout-secrets: FAIL {exc}", file=sys.stderr)
+        return 1
+
+    print("rout-secrets: ok app+admin decrypted to tmpfs mode=0600")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

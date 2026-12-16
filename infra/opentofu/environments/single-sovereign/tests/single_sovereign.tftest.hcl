@@ -1,10 +1,23 @@
 # Mock-provider plan tests: no cloud contact, no credentials, EUR 0.
 # Fixture values below are test-only shapes, never allocations or
-# ticket answers; a real apply requires the INK-WZY-83648-794 values,
-# Level 2 confirmation, a working credential route, live flavor-name
-# discovery, the host isolation proof and explicit akkoord. A green
-# mock plan proves topology shape and cost arithmetic only.
-mock_provider "openstack" {}
+# ticket answers; a real apply requires the INK-WZY-83648-794 values
+# that still bind this shape, a working credential route, exact plan
+# review, the host isolation proof and explicit GO/akkoord. Level 1
+# quota is enough and flavor a4-ram8-disk50-perf1 / Debian 13 trixie
+# / ext-net1 dual-stack are verified in Horizon 2026-12-16; that
+# still authorizes no apply. A green mock plan proves topology
+# shape and cost arithmetic only. Absence of floating-IP/private
+# resources cannot be asserted by referencing them (that would not
+# compile); it is proven by the zero counts in quota_budget /
+# single_sovereign_parameters / sizing_breakdown below plus the
+# resource inventory of main.tf.
+mock_provider "openstack" {
+  mock_data "openstack_networking_network_v2" {
+    defaults = {
+      id = "ext-net1-mock-network-id"
+    }
+  }
+}
 mock_provider "aws" {}
 
 variables {
@@ -13,17 +26,14 @@ variables {
   ram_gb                     = 4
   q7_evidence_ref            = "TEST-ONLY-TICKET-FIXTURE"
   host_isolation_proof_ref   = "TEST-ONLY-ISOLATION-FIXTURE"
-  edge_ipv6_cidr             = "2001:1600:16:99::/64"
-  ipv6_ra_mode               = "dhcpv6-stateless"
-  ipv6_address_mode          = "dhcpv6-stateless"
-  floating_ipv6_pool         = "test-floating-v6"
   key_pair_name              = "test-keypair"
   wireguard_admin_public_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-  private_mtu                = 1450
-  hw_attestation_mode        = "vtpm2-quote"
-  object_storage_cidrs       = ["185.0.0.0/16", "2001:1600::/32"]
-  ipv6_mode                  = "dual-stack"
-  mail_port25_enabled        = false
+  # ext_net_mtu deliberately unset: the 1500 default (ext-net1,
+  # Horizon 2026-12-16) is asserted below.
+  hw_attestation_mode  = "vtpm2-quote"
+  object_storage_cidrs = ["185.0.0.0/16", "2001:1600::/32"]
+  ipv6_mode            = "dual-stack"
+  mail_port25_enabled  = false
 }
 
 run "single_sovereign_4gb_topology_and_cost" {
@@ -42,11 +52,19 @@ run "single_sovereign_4gb_topology_and_cost" {
   }
   assert {
     condition     = length(output.public_ipv4_addresses) == 1 && length(output.public_ipv6_addresses) == 1 && length(output.mail_public_addresses.ipv4) == 1 && length(output.mail_public_addresses.ipv6) == 1
-    error_message = "one floating IPv4+IPv6 pair, shared by edge and MX, parity on both"
+    error_message = "one direct ext-net1 IPv4+IPv6 pair (access_ip_v4/v6), shared by edge and MX, parity on both"
   }
   assert {
-    condition     = output.quota_budget.instances_required == 1 && output.quota_budget.fits_level1_quota == true && output.quota_budget.credits_eur == 300
-    error_message = "quota budget must show 1 instance fitting Level 1 and the EUR 300 credits without calling that a launch akkoord"
+    condition     = data.openstack_networking_network_v2.external.name == "ext-net1" && length(openstack_compute_instance_v2.single.network) == 1 && one(openstack_compute_instance_v2.single.network).uuid == "ext-net1-mock-network-id"
+    error_message = "the instance must attach directly to the existing ext-net1 network, exactly one network block, no tenant network in between"
+  }
+  assert {
+    condition     = output.single_sovereign_parameters.network_topology == "direct-ext-net1" && output.single_sovereign_parameters.external_network_name == "ext-net1" && output.single_sovereign_parameters.ext_net_mtu == 1500 && output.single_sovereign_parameters.private_networks == 0 && output.single_sovereign_parameters.routers == 0 && output.single_sovereign_parameters.floating_ips == 0 && output.sizing_breakdown.network_topology == "direct-ext-net1" && output.sizing_breakdown.floating_ip_count == 0
+    error_message = "Option B shape must be explicit in the plan: direct ext-net1, MTU 1500 default, zero private networks, routers and floating IPs"
+  }
+  assert {
+    condition     = output.quota_budget.instances_required == 1 && output.quota_budget.ports_required == 1 && output.quota_budget.networks_required == 0 && output.quota_budget.subnets_required == 0 && output.quota_budget.routers_required == 0 && output.quota_budget.floating_ips_required == 0 && output.quota_budget.fits_level1_quota == true && output.quota_budget.level2_needed == false && output.quota_budget.credits_eur == 300
+    error_message = "quota budget must show 1 instance + 1 port, zero network/subnet/router/floating-IP quota, fitting Level 1 with no Level 2 wait, and the EUR 300 credits without calling that a launch akkoord"
   }
   assert {
     condition     = output.single_sovereign_parameters.ha == "none-single-node" && output.single_sovereign_parameters.egress_diode_open == true
@@ -133,26 +151,18 @@ run "ipv4_only_mode_rejected" {
   expect_failures = [var.ipv6_mode]
 }
 
-run "guessed_mtu_out_of_range_rejected" {
+run "ext_net_mtu_out_of_range_rejected" {
   command = plan
   variables {
-    private_mtu = 576
+    ext_net_mtu = 576
   }
-  expect_failures = [var.private_mtu]
+  expect_failures = [var.ext_net_mtu]
 }
 
-run "ipv6_mode_mismatch_rejected" {
+run "non_ext_net1_network_rejected" {
   command = plan
   variables {
-    ipv6_address_mode = "slaac"
+    external_network_name = "ext-floating1"
   }
-  expect_failures = [var.ipv6_address_mode]
-}
-
-run "documentation_ipv6_cidr_rejected" {
-  command = plan
-  variables {
-    edge_ipv6_cidr = "2001:db8:16:99::/64"
-  }
-  expect_failures = [var.edge_ipv6_cidr]
+  expect_failures = [var.external_network_name]
 }
