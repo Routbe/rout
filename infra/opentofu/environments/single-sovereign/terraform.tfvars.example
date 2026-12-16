@@ -1,0 +1,28 @@
+# Copy to terraform.tfvars (gitignored). No secrets here, ever.
+# Every value below is a ticket answer, a measured fact or a named
+# proof; the placeholders intentionally fail validation until
+# ticket INK-WZY-83648-794 answers, Level 2 quota is confirmed, a
+# credential route works, live discovery confirms the exact flavor
+# name and the host isolation proof exists. The EUR 300 credits
+# (confirmed in writing until 2027-03-31) are not an apply akkoord;
+# live consumption stays at zero euros until explicit akkoord.
+environment = "staging"
+# project_name               = "" # single-sovereign OpenStack project
+# application_credential_id  = "" # id only; secret via environment
+# ram_gb                     = 0  # 4 (EUR 13.79/mo 2027 excl. VAT) | 8 (EUR 20.67/mo); no default, see infra/exit-f/README.md
+# q7_evidence_ref            = "" # ticket answer reference
+# host_isolation_proof_ref   = "" # namespace/Landlock/seccomp proof reference
+# edge_ipv6_cidr             = "" # tenant prefix from ticket
+# ipv6_ra_mode               = "" # slaac | dhcpv6-stateful | dhcpv6-stateless
+# ipv6_address_mode          = "" # must match RA mode
+# floating_ipv6_pool         = "" # pool name from ticket
+# key_pair_name              = "" # operator Ed25519 key pair
+# wireguard_admin_public_key = "" # 44-char WireGuard PUBLIC key
+#
+# The dc4-a parameters that bind this shape (infra/exit-f/README.md):
+# private_mtu          = 0     # measured, never guessed
+# hw_attestation_mode  = ""    # vtpm2-quote | sev-snp
+# object_storage_cidrs = []    # committed ranges, both families
+# ipv6_mode            = ""    # dual-stack | dual-stack-udp443
+# mail_port25_enabled  = false # true only after port-25/PTR proof
+object_lock_days = 30

@@ -1,11 +1,15 @@
 # Exit F — kernel (eBPF XDP/LSM) + geparametriseerde OpenTofu
 
 Status: **voorbereiding in code, niets gedeployed, niets toegepast.**
-Deze PR verandert niets aan live DNS, Vercel, Neon of Infomaniak.
-Live Infomaniak-verbruik blijft strikt €0 tot de schriftelijke
-creditbevestiging er is; apply vraagt daarna nog steeds expliciet
-akkoord per actie, de pre-apply gate groen, en de
-mirror/Cosign/SBOM-gate groen.
+Dit verandert niets aan live DNS, Vercel, Neon of Infomaniak.
+De €300 credits zijn schriftelijk bevestigd (2026-12-15, tot
+31/03/2027) en support antwoordde inhoudelijk op ticket
+INK-WZY-83648-794, maar live Infomaniak-verbruik blijft strikt €0
+tot de Level 2-switch bevestigd is, de dc4-a-antwoorden in tfvars
+staan, een credential-route werkt (vault kan het app-credential-
+secret niet in de Keystone-JSON-body injecteren; 401 gereproduceerd
+2026-12-16) en expliciet akkoord per apply er is, met de pre-apply
+gate en de mirror/Cosign/SBOM-gate groen. Credits zijn geen akkoord.
 
 Doeltopologie (`infra/opentofu/environments/exit-f/`, 11 nodes):
 edge-paar active-active, 3 datanodes (PostgreSQL 18 + Patroni +
@@ -25,8 +29,12 @@ HA-topologie** (edge-paar, 3 data, admin-paar, 3 vault, 1 mail);
 `lean_ha` verkleint alleen flavors en volumes. Er bestaat geen
 HA-profiel dat een quorumlid, de witness-vervanging of strict
 `remote_apply` wegbezuinigt. `single_sovereign` is het expliciete
-niet-HA-profiel hieronder. Opschalen van `single_sovereign` naar
-`lean_ha`/`full_ha` is alleen deze ene variabele.
+niet-HA-profiel hieronder; de gewirede 1-node-topologie staat in
+`infra/opentofu/environments/single-sovereign/` (`ram_gb` verplicht
+4 of 8, geen default), terwijl deze exit-f-root het profiel blijft
+weigeren omdat de compute-module hier 11 nodes bouwt. Opschalen
+naar `lean_ha`/`full_ha` is een verhuis naar de exit-f-environment
+met eigen state, geen variabele-flip in dezelfde state.
 
 **Prijs-preconditie (bindend): elke permanente node ≤ 8 GB RAM.**
 Infomaniak FAQ 2944: vanaf 2027-01-01 stijgt ≤8 GB RAM circa ×1,3
@@ -47,23 +55,39 @@ buiten admin. **Expliciete trade-off:** geen HA, geen quorum, geen
 Object-Lock-backup. Dat is de prijs van circa €13,79 tegenover
 €107,56 (`lean_ha`).
 
-**Fail-closed GAP:** sizing/prijzen/isolatie-ontwerp staan klaar,
-maar de 1-node compute-topologie is nog niet gewired (de module
-bouwt 11 nodes). Een `check`-blok weigert plan/apply met dit
-profiel tot de topologie-switch plus isolatiebewijs in CI bestaan.
-Geen CI-theater: niet toepasbaar tot dat bewijs er is.
+**Topologie gewired, hostbewijs blijft GAP:** de
+`single-sovereign`-environment plant exact 1 instance, 1 netwerk,
+1 router, 1 security group, 1 gedeeld floating IPv4+IPv6-paar en
+drie Object-Lock-buckets (48 resources in mock-provider `tofu
+test`, 4 GB én 8 GB, negatieve runs per variabele; de pre-apply
+gate draait deze environment mee). Wat dat niet bewijst: dc4-a
+zelf (credential geblokkeerd, exacte flavor-namen zijn plan-namen
+tot live discovery), en de host-isolatie (namespaces/Landlock/
+seccomp rout vs rout-admin, KEK buiten admin, single-role
+nftables/harden-node) - die moet als `host_isolation_proof_ref`
+benoemd worden vóór apply, net als alle dc4-a-variabelen verplicht
+zonder default zijn. Een mock-plan is geen dc4-a-plan.
 
 | Profiel | Nodes | Vast 2027 excl. btw | Incl. 21% BE-btw |
 |---|---:|---:|---:|
 | `single_sovereign` 4 GB disk50 + 1 IPv4 | 1 | **€13,79/maand** | €16,69 |
 | `single_sovereign` 4 GB disk20 + 1 IPv4 (krap) | 1 | €11,45/maand | €13,85 |
-| `single_sovereign` 8 GB disk20 + 1 IPv4 | 1 | €18,32/maand | €22,17 |
+| `single_sovereign` 8 GB disk20 + 1 IPv4 (niet selecteerbaar, krap) | 1 | €18,32/maand | €22,17 |
+| `single_sovereign` 8 GB disk50 + 1 IPv4 (`ram_gb=8`) | 1 | **€20,67/maand** | €25,02 |
 | `lean_ha` | 11 | €107,56/maand | €130,15 |
 | `full_ha` | 11 | €181,57/maand | €219,70 |
 
 Eerlijke noot bij het doel €11–€13: haalbaar alleen als 4 GB-node,
-root-disk-only, 1 gedeelde IPv4, excl. btw. 8 GB, incl. btw of
-aparte Cinder-volumes (50 GiB = +€4,02) breken het doel.
+root-disk-only, 1 gedeelde IPv4, excl. btw. 8 GB (€20,67 disk50),
+incl. btw of aparte Cinder-volumes (50 GiB = +€4,02) breken het
+doel. 4 GB vs 8 GB is een RAM-budgetbeslissing zonder gemeten RSS
+op staging (GAP): 4 GB/2 vCPU is de vloer voor PG18 + OpenBao +
+Stalwart + Envoy/Caddy + rout + rout-admin op één host, 8 GB/4 vCPU
+geeft soak-headroom; meet RSS tijdens de 24–48u staging-soak en
+kies daarna pas definitief, een flavor-wissel is herbouw/downtime.
+Credits-rekenwerk: €300 dekt de vaste posten van 4 GB circa 21,7
+maand en van 8 GB circa 14,5 maand, maar vervalt 31/03/2027;
+object-storage-verbruik is daarin niet inbegrepen.
 Object-storage/egress/IPv6-FIP uitgesloten (gebruik-afhankelijk);
 volumes/IPv4 hebben geen gepubliceerde 2027-grid en zijn
 doorgerekend met de 2026-12-03-snapshot. De `sizing_breakdown` output van de

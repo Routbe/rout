@@ -145,9 +145,11 @@ locals {
     # Root disk only, 1 public IPv4 shared edge+MX. Fixed 2027:
     # compute EUR 10.79 + IPv4 EUR 3.00 = EUR 13.79/mo excl. VAT
     # (EUR 16.69 incl. 21% BE VAT); object storage excluded.
-    # GAP (fail-closed below): compute module still builds 11 nodes;
-    # topology switch is NOT wired yet, apply must refuse this profile
-    # until the 1-node module path + isolation proof exist in CI.
+    # The 1-node topology is wired in environments/single-sovereign
+    # (exactly 1 instance, mock-provider plan tests for 4/8 GB); this
+    # exit-f root still refuses the profile below because its compute
+    # module builds the 11-node HA shape. Pricing here and topology
+    # there must stay identical; tofu test asserts both.
     single_sovereign = {
       edge_flavor_name     = "a2-ram4-disk50-perf1"
       data_flavor_name     = "a2-ram4-disk50-perf1"
@@ -328,13 +330,14 @@ module "storage_mail" {
   tags               = var.tags
 }
 
-# Fail-closed: single_sovereign sizing/pricing is prepared, the 1-node
-# topology is not. Refuse plan/apply rather than silently building the
-# 11-node shape at single-node prices (zero CI theatre).
+# Fail-closed in THIS root: single_sovereign sizing/pricing lives
+# here for comparison, the wired 1-node topology lives in
+# environments/single-sovereign. Refuse plan/apply here rather than
+# silently building the 11-node shape at single-node prices.
 check "single_sovereign_topology_wired" {
   assert {
     condition     = var.sizing_profile != "single_sovereign"
-    error_message = "single_sovereign is prepared (sizing/pricing/isolation design) but the 1-node compute topology is not wired yet; do not apply. Use lean_ha/full_ha or finish the topology switch with CI proof."
+    error_message = "single_sovereign does not apply from exit-f (11-node HA root); use environments/single-sovereign for the wired 1-node topology, or lean_ha/full_ha here."
   }
 }
 

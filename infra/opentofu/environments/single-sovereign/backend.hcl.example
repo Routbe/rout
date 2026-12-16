@@ -1,0 +1,11 @@
+# Copy to backend.hcl (gitignored) after the state bucket bootstrap.
+# The state bucket is created outside this state; Object Lock does
+# not belong on state. Prove S3 locking on Ceph before first apply.
+bucket                      = "rout-opentofu-state"
+key                         = "rout-single-sovereign/terraform.tfstate"
+region                      = "us-east-1"
+endpoint                    = "https://s3.gva2.infomaniak.cloud"
+skip_credentials_validation = true
+skip_metadata_api_check     = true
+skip_requesting_account_id  = true
+# use_lockfile = true # enable only after locking is proven on Ceph S3
