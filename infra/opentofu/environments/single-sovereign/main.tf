@@ -287,6 +287,9 @@ resource "openstack_compute_instance_v2" "single" {
     hw_attest     = var.hw_attestation_mode
     ipv6_mode     = var.ipv6_mode
     private_mtu   = tostring(var.private_mtu)
+    floating_mtu  = tostring(var.floating_mtu)
+    volume_type   = var.volume_type
+    image_name    = var.image_name
   })
 }
 
