@@ -5,10 +5,12 @@ services:
     image: rout-single-ci:public
     env_file: !override [./ci/rout.env]
     networks: [rout-edge, rout-egress, ci-db-net]
+    depends_on: {ci-db: {condition: service_healthy}}
   rout-admin:
     image: rout-single-ci:admin
     env_file: !override [./ci/rout-admin.env]
     networks: [admin-edge, admin-egress, ci-db-net]
+    depends_on: {ci-db: {condition: service_healthy}}
   caddy:
     ports: !override ["127.0.0.1:18080:8080", "127.0.0.1:18443:8443"]
     environment: {ACME_EMAIL: ci@rout.be}
