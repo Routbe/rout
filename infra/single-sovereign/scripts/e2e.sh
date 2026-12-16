@@ -54,8 +54,8 @@ boot() {
   code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:18080/api/healthz)
   test "$code" != 200
   # Passkey options must be a structured auth answer, never a 500.
-  code=$(curl -s -o /tmp/passkey.json -w '%{http_code}' -X POST -H 'Host: rout.be' -H 'content-type: application/json' --data '{}' http://127.0.0.1:18080/api/auth/passkey/generate-authenticate-options)
-  test "$code" != 500
+  code=$(curl -s -o /tmp/passkey.json -w '%{http_code}' -X POST -H 'Host: rout.be' -H 'content-type: application/json' -H 'Origin: https://rout.be' --data '{}' http://127.0.0.1:18080/api/auth/passkey/generate-authenticate-options)
+  cat /tmp/passkey.json; echo; test "$code" != 500
   # WASM crypto engine executes inside the built public image.
   docker exec rout-single-rout-1 bun -e 'const fs=require("fs"); const p="dist/server/index.mjs"; if(!fs.existsSync(p)) process.exit(1); console.log("wasm_bundle_present")' || \
   $DC exec -T rout bun -e 'console.log("wasm_runtime_ok", typeof WebAssembly)'
