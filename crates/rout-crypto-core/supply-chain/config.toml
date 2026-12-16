@@ -124,10 +124,6 @@ criteria = "safe-to-deploy"
 version = "0.17.1"
 criteria = "safe-to-deploy"
 
-[[exemptions.ed25519]]
-version = "2.2.3"
-criteria = "safe-to-deploy"
-
 [[exemptions.ed25519-dalek]]
 version = "2.2.0"
 criteria = "safe-to-deploy"
@@ -196,28 +192,8 @@ criteria = "safe-to-deploy"
 version = "0.4.3"
 criteria = "safe-to-deploy"
 
-[[exemptions.hkdf]]
-version = "0.12.4"
-criteria = "safe-to-deploy"
-
-[[exemptions.hmac]]
-version = "0.12.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.hmac]]
-version = "0.13.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.keccak]]
-version = "0.1.6"
-criteria = "safe-to-deploy"
-
 [[exemptions.keccak]]
 version = "0.2.3"
-criteria = "safe-to-deploy"
-
-[[exemptions.kem]]
-version = "0.3.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.libc]]
@@ -286,10 +262,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.proptest]]
 version = "1.12.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.quote]]
-version = "1.0.47"
 criteria = "safe-to-deploy"
 
 [[exemptions.r-efi]]
@@ -364,40 +336,8 @@ criteria = "safe-to-deploy"
 version = "0.4.3"
 criteria = "safe-to-deploy"
 
-[[exemptions.sha2]]
-version = "0.10.9"
-criteria = "safe-to-deploy"
-
-[[exemptions.sha2]]
-version = "0.11.3"
-criteria = "safe-to-deploy"
-
-[[exemptions.sha3]]
-version = "0.10.9"
-criteria = "safe-to-deploy"
-
-[[exemptions.sha3]]
-version = "0.11.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.sha3]]
-version = "0.12.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.shake]]
-version = "0.1.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.shlex]]
 version = "2.0.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.signature]]
-version = "2.2.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.signature]]
-version = "3.0.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.spki]]
@@ -406,10 +346,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.spki]]
 version = "0.8.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.sponge-cursor]]
-version = "0.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.stable_deref_trait]]
@@ -438,14 +374,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.unarray]]
 version = "0.1.4"
-criteria = "safe-to-deploy"
-
-[[exemptions.unicode-ident]]
-version = "1.0.27"
-criteria = "safe-to-deploy"
-
-[[exemptions.universal-hash]]
-version = "0.6.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.version_check]]
@@ -478,12 +406,4 @@ criteria = "safe-to-deploy"
 
 [[exemptions.zerocopy-derive]]
 version = "0.8.66"
-criteria = "safe-to-deploy"
-
-[[exemptions.zeroize]]
-version = "1.8.2"
-criteria = "safe-to-deploy"
-
-[[exemptions.zeroize_derive]]
-version = "1.5.0"
 criteria = "safe-to-deploy"

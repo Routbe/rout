@@ -1,16 +1,16 @@
 {
  "baseline": {
   "by_jurisdiction": {
-   "EU-EEA": 115,
-   "UK": 33,
-   "US": 206,
-   "other": 22,
-   "unknown": 450
+   "EU-EEA": 136,
+   "UK": 34,
+   "US": 225,
+   "other": 30,
+   "unknown": 401
   },
   "transitive": 826,
-  "unknown": 450
+  "unknown": 401
  },
- "note": "Transitive npm classification rules (Apex wave4). Every distinct package name in bun.lock + worker/bun.lock that is not a direct dep is classified by exact rule, else scope rule, else explicitly unknown (debt, not approval). Rules carry basis+source; stale rules (matching nothing) fail. Baseline is exact: any lockfile change requires a reviewed baseline update, unknown may only shrink.",
+ "note": "Transitive npm classification rules (Apex wave4, extended wave5: scope rules for @emnapi/@humanfs/@humanwhocodes/@use-gesture/@adobe/@date-fns/@dimforge/@standard-schema/@tybys/@hexagon/@monogrid plus sole-maintainer exact rules, all with self-reported GitHub location or org-steward source checked 2026-12-16; mixed-location orgs @rollup/@babel/@peculiar/@typescript-eslint/@floating-ui stay unknown). Every distinct package name in bun.lock + worker/bun.lock that is not a direct dep is classified by exact rule, else scope rule, else explicitly unknown (debt, not approval). Rules carry basis+source; stale rules (matching nothing) fail. Baseline is exact: any lockfile change requires a reviewed baseline update, unknown may only shrink.",
  "rules": [
   {
    "basis": "inherit-direct:@radix-ui org-hq-us",
@@ -1222,6 +1222,307 @@
    "kind": "exact",
    "match": "lightningcss-win32-x64-msvc",
    "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Guangzhou, China (toyobayashi, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@emnapi/",
+   "source": "https://github.com/toyobayashi"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Boston, MA (nzakas, sole npm maintainer)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@humanfs/",
+   "source": "https://github.com/nzakas"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Boston, MA (nzakas, sole npm maintainer)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@humanwhocodes/",
+   "source": "https://github.com/nzakas"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Paris (dbismut, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@use-gesture/",
+   "source": "https://github.com/dbismut"
+  },
+  {
+   "basis": "org-steward:Adobe (org location San Jose, CA)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@adobe/",
+   "source": "https://github.com/adobe"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (kossnocorp, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@date-fns/",
+   "source": "https://github.com/kossnocorp"
+  },
+  {
+   "basis": "maintainer-location-self-reported:France (sebcrozet, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@dimforge/",
+   "source": "https://github.com/sebcrozet"
+  },
+  {
+   "basis": "maintainer-locations-self-reported:New York + Seattle, WA (both npm maintainers US)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@standard-schema/",
+   "source": "https://github.com/fabian-hiller"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Guangzhou, China (toyobayashi, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@tybys/",
+   "source": "https://github.com/toyobayashi"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (hexagon, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@hexagon/",
+   "source": "https://github.com/hexagon"
+  },
+  {
+   "basis": "org-steward:MONOGRID (org location Florence, Milan, IT)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@monogrid/",
+   "source": "https://github.com/MONOGRID"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Cologne, Germany (webdiscus)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ansis",
+   "source": "https://github.com/webdiscus"
+  },
+  {
+   "basis": "maintainer-location-self-reported:American Fork, UT + Stanford, CA (both npm maintainers US)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "base64-js",
+   "source": "https://github.com/beatgammit"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Stanford, CA (feross)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "buffer",
+   "source": "https://github.com/feross"
+  },
+  {
+   "basis": "org-steward:oven-sh (org location United States of America)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "bun-types",
+   "source": "https://github.com/oven-sh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:France + Netherlands (atinux + pi0, both EU)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "consola",
+   "source": "https://github.com/atinux"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Cyprus, Larnaca (zloirock)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "core-js",
+   "source": "https://github.com/zloirock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Salt Lake City, Utah, USA (kentcdodds)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "cross-env",
+   "source": "https://github.com/kentcdodds"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Porto, Portugal (satazor)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "cross-spawn",
+   "source": "https://github.com/satazor"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (kossnocorp)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "date-fns",
+   "source": "https://github.com/kossnocorp"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Nebraska (TehShrike)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "deepmerge",
+   "source": "https://github.com/TehShrike"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (lukeed)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "dequal",
+   "source": "https://github.com/lukeed"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK (lovell)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "detect-libc",
+   "source": "https://github.com/lovell"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin, Germany (eps1lon)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "dom-accessibility-api",
+   "source": "https://github.com/eps1lon"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin (cure53)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "dompurify",
+   "source": "https://github.com/cure53"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (davidjerleke)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "embla-carousel",
+   "source": "https://github.com/davidjerleke"
+  },
+  {
+   "basis": "maintainer-location-self-reported:SF Bay Area (ariya)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "esprima",
+   "source": "https://github.com/ariya"
+  },
+  {
+   "basis": "maintainer-location-self-reported:NYC (Rich-Harris)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "estree-walker",
+   "source": "https://github.com/Rich-Harris"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Pakistan (thecodrr)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "fdir",
+   "source": "https://github.com/thecodrr"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Milan (WebReflection)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "flatted",
+   "source": "https://github.com/WebReflection"
+  },
+  {
+   "basis": "org-steward:motiondivision (org location Netherlands; nvh Utrecht)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "framer-motion",
+   "source": "https://github.com/motiondivision"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (loganfsmyth)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "gensync",
+   "source": "https://github.com/loganfsmyth"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "graceful-fs",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "h3",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "defu",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "jiti",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ofetch",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "std-env",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ufo",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Stockholm (lydell)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "js-tokens",
+   "source": "https://github.com/lydell"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Brooklyn, NY (alexeyraspopov)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "picocolors",
+   "source": "https://github.com/alexeyraspopov"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Tbilisi, Georgia (7rulnik)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "source-map-js",
+   "source": "https://github.com/7rulnik"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "yallist",
+   "source": "https://github.com/isaacs"
   }
  ]
 }

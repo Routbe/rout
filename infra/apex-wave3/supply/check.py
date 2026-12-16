@@ -2,8 +2,8 @@
 """cargo-vet debt ratchet (Apex wave3).
 
 Exemptions in supply-chain/config.toml may only shrink from
-the wave4 baseline (121; wave3 was 138), audits in audits.toml
-may only grow from 21 (wave3 was 4), and no audited (crate, version) may simultaneously be
+the wave5 baseline (101; wave4 was 121, wave3 was 138), audits
+in audits.toml may only grow from 41 (wave4 was 21), and no audited (crate, version) may simultaneously be
 exempted. `cargo vet check --locked` itself runs in the
 wave2 supply job; this is the anti-backslide guard.
 --self-test proves the canaries bite.
@@ -14,8 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MAX_EXEMPTIONS = 121
-MIN_AUDITS = 21
+MAX_EXEMPTIONS = 101
+MIN_AUDITS = 41
 
 
 def parse(text, section):
