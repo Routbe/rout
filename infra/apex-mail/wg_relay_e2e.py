@@ -20,29 +20,25 @@ srv.bind(("10.99.0.2", 25)); srv.listen(5)
 while True:
     conn, _ = srv.accept(); f = conn.makefile("rb")
     sig = f.read(12)
-    if sig == b"\r\n\r\n\x00\r\nQUIT\n":
-        break
-    conn.close()  # readiness probe, not a mail connection
-ver_cmd, fam, length = struct.unpack("!BBH", f.read(4))
-payload = f.read(length)
-src = ".".join(str(b) for b in payload[0:4])
-open(sys.argv[1], "w").write(f"proxy_src={src}\n")
-conn.sendall(b"220 mx1.rout.be ESMTP\r\n")
-data = b""
-while b"\r\n.\r\n" not in data:
-    chunk = f.readline()
-    if not chunk: break
-    data += chunk
-    if chunk.startswith(b"EHLO") or chunk.startswith(b"HELO"):
-        conn.sendall(b"250 mx1.rout.be\r\n")
-    elif chunk.startswith((b"MAIL", b"RCPT")):
-        conn.sendall(b"250 ok\r\n")
-    elif chunk.startswith(b"DATA"):
-        conn.sendall(b"354 go\r\n")
-    elif chunk.strip() == b".":
-        conn.sendall(b"250 queued\r\n")
-open(sys.argv[1], "a").write(data.decode(errors="replace"))
-conn.close()
+    if sig != b"\r\n\r\n\x00\r\nQUIT\n":
+        conn.close(); continue
+    ver_cmd, fam, length = struct.unpack("!BBH", f.read(4))
+    payload = f.read(length)
+    src = ".".join(str(b) for b in payload[0:4])
+    conn.sendall(b"220 mx1.rout.be ESMTP\r\n")
+    data = b""
+    while True:
+        chunk = f.readline()
+        if not chunk: break
+        data += chunk
+        if chunk.startswith((b"EHLO", b"HELO")): conn.sendall(b"250 mx1.rout.be\r\n")
+        elif chunk.startswith((b"MAIL", b"RCPT")): conn.sendall(b"250 ok\r\n")
+        elif chunk.startswith(b"DATA"): conn.sendall(b"354 go\r\n")
+        elif chunk.strip() == b".":
+            conn.sendall(b"250 queued\r\n"); break
+    if b"via wireguard" in data:
+        open(sys.argv[1], "w").write(f"proxy_src={src}\n" + data.decode(errors="replace"))
+    conn.close()
 '''
 
 RELAY = r'''
@@ -149,8 +145,7 @@ def main():
             ["sudo", "ip", "netns", "exec", "apex-relay", "python3",
              f"{td}/relay.py"], stdout=relay_err, stderr=relay_err))
         # wait until sink listens (probe from mail ns) and relay listens
-        for ns, host, port in (("apex-mail", "10.99.0.2", 25),
-                               ("apex-relay", "172.31.0.2", 2525)):
+        for ns, host, port in (("apex-mail", "10.99.0.2", 25),):
             for _ in range(30):
                 r = run("sudo", "ip", "netns", "exec", ns, "python3", "-c",
                         f"import socket;socket.create_connection(('{host}',{port}),2).close()",
@@ -162,6 +157,12 @@ def main():
                 raise SystemExit(f"FATAL {ns} {host}:{port} never listens; "
                                  f"sink={open(f'{td}/sink.err').read()} "
                                  f"relay={open(f'{td}/relay.err').read()}")
+        for _ in range(30):
+            r = run("sudo", "ip", "netns", "exec", "apex-relay", "ss",
+                    "-ltn", check=False)
+            if ":2525" in r.stdout:
+                break
+            time.sleep(0.5)
         print("PASS sink+relay listening")
         import smtplib
         with smtplib.SMTP("172.31.0.2", 2525, timeout=10) as s:
