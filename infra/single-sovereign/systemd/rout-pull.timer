@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll ROUT desired-state every 2 minutes
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=2min
+RandomizedDelaySec=15s
+Persistent=true
+Unit=rout-pull.service
+
+[Install]
+WantedBy=timers.target
