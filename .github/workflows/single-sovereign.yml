@@ -24,7 +24,7 @@ jobs:
           ! grep -Eq 'ROUT_VAULT_KEK|PSP_ENCRYPTION_KEY' infra/single-sovereign/env/rout-admin.env.example
           sudo apt-get update -qq && sudo apt-get install -y -qq nftables
           sudo nft -c -f infra/single-sovereign/nftables-single.nft
-          docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
+          mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
         env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
       - name: Build public + admin images
         run: |
