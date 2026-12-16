@@ -1,0 +1,112 @@
+# Golf2+3 rehearsal CI: real containers/runtimes, read-only, EUR0.
+# Fail-closed: every step must pass; there is no failure-swallowing fallback.
+# Images are digest-pinned linux/amd64 manifest digests from
+# infra/rehearsal/images.lock.json (registry-verified; the unit tests fail
+# if this workflow and the lock ever drift apart). Cert/CA fixtures are
+# generated inside the job (gen_fixtures.py) and die with the runner.
+# Honest limits: PQ wire negotiation + HTTP/3 data plane + 24-48h soak +
+# production PKI are staging probes (infra/rehearsal/RUNBOOK.md), not
+# claimed here. Short soak proves the harness only.
+name: rehearsal
+on:
+  pull_request:
+    paths:
+      - "infra/rehearsal/**"
+      - "infra/tests/test_rehearsal.py"
+      - ".github/workflows/rehearsal.yml"
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: "soak duration seconds (CI harness proof; 24-48h is staging)"
+        default: "120"
+permissions:
+  contents: read
+concurrency:
+  group: rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  ENVOY_IMAGE: envoyproxy/envoy:v1.40.0@sha256:764744499999f43faf0c5bc791c3cc81b62c2b9b5bc1b5828e1bc681647c170c
+  CADDY_IMAGE: caddy:2.10.2-alpine@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83
+  OPENBAO_IMAGE: openbao/openbao:2.7.3@sha256:b9418c63e2185157d8ee8689a8a93265d5aadad677d6320156172bd42ad3b10b
+jobs:
+  rehearsal:
+    name: Envoy/Caddy/OpenBao rehearsal + soak harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Unit + invariant + pin-drift tests (stdlib)
+        run: python3 infra/tests/test_rehearsal.py
+
+      - name: Generate throwaway cert/CA fixtures + render probe configs
+        run: |
+          set -euo pipefail
+          python3 infra/rehearsal/gen_fixtures.py --out "$RUNNER_TEMP/fixtures"
+          python3 infra/rehearsal/render_ci.py \
+            --fixtures "$RUNNER_TEMP/fixtures" --out "$RUNNER_TEMP/probe"
+          # Throwaway CI material only: container users (envoy/openbao)
+          # must read certs/keys; production keys never look like this.
+          chmod -R a+rX "$RUNNER_TEMP/fixtures"
+          chmod 777 "$RUNNER_TEMP/probe" "$RUNNER_TEMP/probe/logs" \
+            "$RUNNER_TEMP/probe/envoy-admin" "$RUNNER_TEMP/probe/openbao-data"
+
+      - name: Envoy + Caddy validate and live TLS/mTLS/header-strip probe
+        run: |
+          set -euo pipefail
+          python3 infra/rehearsal/edge_probe.py \
+            --fixtures "$RUNNER_TEMP/fixtures" --out "$RUNNER_TEMP/probe" \
+            --envoy-image "$ENVOY_IMAGE" --caddy-image "$CADDY_IMAGE" \
+            | tee "$RUNNER_TEMP/edge-probe.json"
+
+      - name: OpenBao production-mode rehearsal (raft/mTLS/Shamir 3-of-5)
+        run: |
+          set -euo pipefail
+          python3 infra/rehearsal/openbao_rehearsal.py \
+            --fixtures "$RUNNER_TEMP/fixtures" --out "$RUNNER_TEMP/probe" \
+            --image "$OPENBAO_IMAGE" \
+            | tee "$RUNNER_TEMP/openbao-rehearsal.json"
+
+      - name: Cutover guard CLI (1-bit tamper must abort, exit 2)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          rows = [(str(i), hashlib.sha256(f"row{i}".encode()).hexdigest())
+                  for i in range(1000)]
+          with open("/tmp/src.tsv", "w") as f:
+              f.write("".join(f"{pk}\t{h}\n" for pk, h in rows))
+          pk, h = rows[7]
+          rows[7] = (pk, (bytes([bytes.fromhex(h)[0] ^ 1])
+                          + bytes.fromhex(h)[1:]).hex())
+          with open("/tmp/tgt.tsv", "w") as f:
+              f.write("".join(f"{pk}\t{h}\n" for pk, h in rows))
+          PY
+          set +e
+          python3 infra/rehearsal/cutover_guard.py /tmp/src.tsv /tmp/tgt.tsv
+          code=$?
+          set -e
+          test "$code" -eq 2
+
+      - name: Short soak against local target (harness proof only)
+        run: |
+          set -euo pipefail
+          python3 -m http.server 18080 >/tmp/target.log 2>&1 &
+          sleep 1
+          python3 infra/rehearsal/soak.py --url http://127.0.0.1:18080/ \
+            --duration "${{ inputs.soak_seconds || 30 }}" --concurrency 4 \
+            | tee "$RUNNER_TEMP/soak.json"
+
+      - name: Upload rehearsal evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-evidence
+          path: |
+            ${{ runner.temp }}/edge-probe.json
+            ${{ runner.temp }}/openbao-rehearsal.json
+            ${{ runner.temp }}/soak.json
+          retention-days: 90
+          if-no-files-found: ignore

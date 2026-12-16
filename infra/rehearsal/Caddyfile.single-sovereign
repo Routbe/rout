@@ -1,0 +1,63 @@
+# Caddy edge (chosen production edge); single_sovereign rehearsal parity.
+# Production obtains certificates via ACME (email below). CI renders a
+# probe variant with render_ci.py: same TLS curves/protocols, client-auth,
+# zero-IP log filter and header strip, but fixture certificates, remapped
+# ports and auto_https redirects off. Nothing else changes.
+{
+	admin off
+	email postmaster@delplanche.com
+	servers {
+		protocols h1 h2 h3
+	}
+	log {
+		output file /var/log/rout-app/caddy.log
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+				request>headers>Private-Token delete
+			}
+		}
+	}
+}
+rout.be {
+	tls {
+		curves x25519mlkem768 x25519
+		protocols tls1.3 tls1.3
+	}
+	log
+	header -Server
+	request_header -Private-Token
+	request_header -X-Forwarded-For
+	request_header -X-Real-Ip
+	reverse_proxy unix//run/rout-app/app.sock {
+		# reverse_proxy adds X-Forwarded-For itself; delete at the
+		# upstream leg too or the client IP reaches the app (zero-IP).
+		header_up -X-Forwarded-For
+		header_up -X-Real-Ip
+		header_up -Private-Token
+	}
+}
+rout.dlp.li {
+	tls {
+		curves x25519mlkem768 x25519
+		protocols tls1.3 tls1.3
+		client_auth {
+			mode require_and_verify
+			trusted_ca_cert_file /etc/rout-admin/pki/ca.pem
+		}
+	}
+	log
+	request_header -X-Forwarded-For
+	request_header -X-Real-Ip
+	reverse_proxy unix//run/rout-admin/app.sock {
+		# reverse_proxy adds X-Forwarded-For itself; delete at the
+		# upstream leg too or the client IP reaches the app (zero-IP).
+		header_up -X-Forwarded-For
+		header_up -X-Real-Ip
+		header_up -Private-Token
+	}
+}
