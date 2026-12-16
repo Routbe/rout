@@ -63,6 +63,20 @@ describe("strict CSP", () => {
       expect(buildContentSecurityPolicy(path, NONCE), path).not.toContain("wasm-unsafe-eval");
     }
   });
+  it("connect-src allowlist on strict paths, no wss anywhere", () => {
+    for (const path of ["/settings", "/studio", "/admin", "/console"]) {
+      const csp = buildContentSecurityPolicy(path, NONCE);
+      const connect = csp.split("; ").find((d) => d.startsWith("connect-src")) ?? "";
+      expect(connect, path).toBe(
+        "connect-src 'self' https://nominatim.openstreetmap.org https://api.stripe.com https://m.stripe.network",
+      );
+      expect(csp, path).toContain("frame-src 'self' blob:");
+    }
+    expect(buildContentSecurityPolicy("/auth", NONCE)).toContain("connect-src 'self';");
+    const pub = buildContentSecurityPolicy("/jan", NONCE);
+    expect(pub).toContain("connect-src 'self' https:");
+    expect(pub).not.toContain("wss:");
+  });
   it("frame-ancestors none on sensitive paths, self on public profiles", () => {
     for (const path of [
       "/auth",

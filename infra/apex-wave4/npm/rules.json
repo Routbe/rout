@@ -1,0 +1,1787 @@
+{
+ "baseline": {
+  "by_jurisdiction": {
+   "EU-EEA": 150,
+   "UK": 36,
+   "US": 239,
+   "other": 37,
+   "unknown": 364
+  },
+  "transitive": 826,
+  "unknown": 364
+ },
+ "note": "Transitive npm classification rules (Apex wave4, extended wave5, wave6 sole-maintainer exact rules: scope rules for @emnapi/@humanfs/@humanwhocodes/@use-gesture/@adobe/@date-fns/@dimforge/@standard-schema/@tybys/@hexagon/@monogrid plus sole-maintainer exact rules, all with self-reported GitHub location or org-steward source checked 2026-12-16; mixed-location orgs @rollup/@babel/@peculiar/@typescript-eslint/@floating-ui stay unknown). Every distinct package name in bun.lock + worker/bun.lock that is not a direct dep is classified by exact rule, else scope rule, else explicitly unknown (debt, not approval). Rules carry basis+source; stale rules (matching nothing) fail. Baseline is exact: any lockfile change requires a reviewed baseline update, unknown may only shrink.",
+ "rules": [
+  {
+   "basis": "inherit-direct:@radix-ui org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@radix-ui/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:@tanstack org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@tanstack/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:tailwindcss org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@tailwindcss/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:@react-email org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@react-email/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:@testing-library org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@testing-library/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:esbuild platform binaries",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@esbuild/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:eslint org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@eslint/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:eslint org-hq-us",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@eslint-community/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:sharp platform binaries",
+   "jurisdiction": "UK",
+   "kind": "scope",
+   "match": "@img/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:@dnd-kit",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@dnd-kit/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "inherit-direct:@mdx-js maintainer wooorm NL",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@mdx-js/",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "inherit-direct:shiki maintainer antfu JP",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@shikijs/",
+   "source": "https://github.com/antfu"
+  },
+  {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@types/",
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools"
+  },
+  {
+   "basis": "org-steward:VoidZero/Cloudflare",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@vitest/",
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/"
+  },
+  {
+   "basis": "org-steward:VoidZero/Cloudflare",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@rolldown/",
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/"
+  },
+  {
+   "basis": "org-steward:VoidZero/Cloudflare",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@oxc-project/",
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/"
+  },
+  {
+   "basis": "org-location-self-reported:Singapore",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@napi-rs/",
+   "source": "https://github.com/napi-rs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Milan, Italy",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@ungap/",
+   "source": "https://github.com/WebReflection"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@isaacs/",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@tootallnate/",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:New York, NY",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@jridgewell/",
+   "source": "https://github.com/jridgewell"
+  },
+  {
+   "basis": "org-hq:Google United States",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@mediapipe/",
+   "source": "https://github.com/google"
+  },
+  {
+   "basis": "inherit-direct:better-auth unknown",
+   "jurisdiction": "unknown",
+   "kind": "scope",
+   "match": "@better-auth/",
+   "source": "infra/apex-wave3/npm/register.json"
+  },
+  {
+   "basis": "org:facebook/react (Meta)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "scheduler",
+   "source": "https://github.com/facebook/react"
+  },
+  {
+   "basis": "org:facebook/react (Meta)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "react-is",
+   "source": "https://github.com/facebook/react"
+  },
+  {
+   "basis": "org:facebook/react (Meta)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "react-refresh",
+   "source": "https://github.com/facebook/react"
+  },
+  {
+   "basis": "org:facebook/react (Meta)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "use-sync-external-store",
+   "source": "https://github.com/facebook/react"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "semver",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "minimatch",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Barcelona, Spain",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "postcss",
+   "source": "https://github.com/ai"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Barcelona, Spain",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "browserslist",
+   "source": "https://github.com/ai"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Barcelona, Spain",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "caniuse-lite",
+   "source": "https://github.com/ai"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "acorn",
+   "source": "https://github.com/marijnh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "acorn-walk",
+   "source": "https://github.com/marijnh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "acorn-jsx",
+   "source": "https://github.com/marijnh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-array",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-color",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-ease",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-format",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-interpolate",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-path",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-scale",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-shape",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-time",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-time-format",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "d3-timer",
+   "source": "https://github.com/mbostock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "entities",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "htmlparser2",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "dom-serializer",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "domelementtype",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "domhandler",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "domutils",
+   "source": "https://github.com/fb55"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-find-and-replace",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-from-markdown",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-frontmatter",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm-autolink-literal",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm-footnote",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm-strikethrough",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm-table",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-gfm-task-list-item",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-mdx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-mdx-expression",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-mdx-jsx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-mdxjs-esm",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-phrasing",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-to-hast",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-to-markdown",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "mdast-util-to-string",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-core-commonmark",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-frontmatter",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-autolink-literal",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-footnote",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-strikethrough",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-table",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-tagfilter",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-gfm-task-list-item",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-mdx-expression",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-mdx-jsx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-mdx-md",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-mdxjs",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-extension-mdxjs-esm",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-destination",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-label",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-mdx-expression",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-space",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-title",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-factory-whitespace",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-character",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-chunked",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-classify-character",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-combine-extensions",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-decode-numeric-character-reference",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-decode-string",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-edit-map",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-encode",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-events-to-acorn",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-html-tag-name",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-normalize-identifier",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-resolve-all",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-sanitize-uri",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-subtokenize",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-symbol",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "micromark-util-types",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "hast-util-to-estree",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "hast-util-to-html",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "hast-util-to-jsx-runtime",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "hast-util-whitespace",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-is",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-mdx-define",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-position",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-position-from-estree",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-stringify-position",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-visit",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "unist-util-visit-parents",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "remark-mdx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "remark-parse",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "remark-rehype",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "remark-stringify",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "rehype-recma",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "recma-build-jsx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "recma-jsx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "recma-parse",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "recma-stringify",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "vfile",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "vfile-message",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "trough",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "zwitch",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "bail",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ccount",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "devlop",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "parse-entities",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "character-entities",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "character-entities-html4",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "character-entities-legacy",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "character-reference-invalid",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "decode-named-character-reference",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "stringify-entities",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "property-information",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "space-separated-tokens",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "comma-separated-tokens",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-attach-comments",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-build-jsx",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-is-identifier-name",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-scope",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-to-js",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "estree-util-value-to-estree",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "esast-util-from-estree",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "esast-util-from-js",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "markdown-extensions",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "markdown-table",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "longest-streak",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "is-plain-obj",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "is-alphabetical",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "is-alphanumerical",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "is-decimal",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (unified/wooorm)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "is-hexadecimal",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "org-hq:Microsoft Redmond, WA",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "tslib",
+   "source": "https://github.com/microsoft"
+  },
+  {
+   "basis": "org-steward:VoidZero/Cloudflare",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "rolldown",
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-android-arm64",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-darwin-arm64",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-darwin-x64",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-freebsd-x64",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-linux-arm-gnueabihf",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-linux-arm64-gnu",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-linux-arm64-musl",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-linux-x64-gnu",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-linux-x64-musl",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-win32-arm64-msvc",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "inherit:lightningcss platform binaries",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "lightningcss-win32-x64-msvc",
+   "source": "https://github.com/devongovett"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Guangzhou, China (toyobayashi, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@emnapi/",
+   "source": "https://github.com/toyobayashi"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Boston, MA (nzakas, sole npm maintainer)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@humanfs/",
+   "source": "https://github.com/nzakas"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Boston, MA (nzakas, sole npm maintainer)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@humanwhocodes/",
+   "source": "https://github.com/nzakas"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Paris (dbismut, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@use-gesture/",
+   "source": "https://github.com/dbismut"
+  },
+  {
+   "basis": "org-steward:Adobe (org location San Jose, CA)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@adobe/",
+   "source": "https://github.com/adobe"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (kossnocorp, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@date-fns/",
+   "source": "https://github.com/kossnocorp"
+  },
+  {
+   "basis": "maintainer-location-self-reported:France (sebcrozet, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@dimforge/",
+   "source": "https://github.com/sebcrozet"
+  },
+  {
+   "basis": "maintainer-locations-self-reported:New York + Seattle, WA (both npm maintainers US)",
+   "jurisdiction": "US",
+   "kind": "scope",
+   "match": "@standard-schema/",
+   "source": "https://github.com/fabian-hiller"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Guangzhou, China (toyobayashi, sole npm maintainer)",
+   "jurisdiction": "other",
+   "kind": "scope",
+   "match": "@tybys/",
+   "source": "https://github.com/toyobayashi"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (hexagon, sole npm maintainer)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@hexagon/",
+   "source": "https://github.com/hexagon"
+  },
+  {
+   "basis": "org-steward:MONOGRID (org location Florence, Milan, IT)",
+   "jurisdiction": "EU-EEA",
+   "kind": "scope",
+   "match": "@monogrid/",
+   "source": "https://github.com/MONOGRID"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Cologne, Germany (webdiscus)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ansis",
+   "source": "https://github.com/webdiscus"
+  },
+  {
+   "basis": "maintainer-location-self-reported:American Fork, UT + Stanford, CA (both npm maintainers US)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "base64-js",
+   "source": "https://github.com/beatgammit"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Stanford, CA (feross)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "buffer",
+   "source": "https://github.com/feross"
+  },
+  {
+   "basis": "org-steward:oven-sh (org location United States of America)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "bun-types",
+   "source": "https://github.com/oven-sh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:France + Netherlands (atinux + pi0, both EU)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "consola",
+   "source": "https://github.com/atinux"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Cyprus, Larnaca (zloirock)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "core-js",
+   "source": "https://github.com/zloirock"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Salt Lake City, Utah, USA (kentcdodds)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "cross-env",
+   "source": "https://github.com/kentcdodds"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Porto, Portugal (satazor)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "cross-spawn",
+   "source": "https://github.com/satazor"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (kossnocorp)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "date-fns",
+   "source": "https://github.com/kossnocorp"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Nebraska (TehShrike)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "deepmerge",
+   "source": "https://github.com/TehShrike"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (lukeed)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "dequal",
+   "source": "https://github.com/lukeed"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London, UK (lovell)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "detect-libc",
+   "source": "https://github.com/lovell"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin, Germany (eps1lon)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "dom-accessibility-api",
+   "source": "https://github.com/eps1lon"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Berlin (cure53)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "dompurify",
+   "source": "https://github.com/cure53"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (davidjerleke)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "embla-carousel",
+   "source": "https://github.com/davidjerleke"
+  },
+  {
+   "basis": "maintainer-location-self-reported:SF Bay Area (ariya)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "esprima",
+   "source": "https://github.com/ariya"
+  },
+  {
+   "basis": "maintainer-location-self-reported:NYC (Rich-Harris)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "estree-walker",
+   "source": "https://github.com/Rich-Harris"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Pakistan (thecodrr)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "fdir",
+   "source": "https://github.com/thecodrr"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Milan (WebReflection)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "flatted",
+   "source": "https://github.com/WebReflection"
+  },
+  {
+   "basis": "org-steward:motiondivision (org location Netherlands; nvh Utrecht)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "framer-motion",
+   "source": "https://github.com/motiondivision"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (loganfsmyth)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "gensync",
+   "source": "https://github.com/loganfsmyth"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "graceful-fs",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "h3",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "defu",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "jiti",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ofetch",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "std-env",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "ufo",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Stockholm (lydell)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "js-tokens",
+   "source": "https://github.com/lydell"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Brooklyn, NY (alexeyraspopov)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "picocolors",
+   "source": "https://github.com/alexeyraspopov"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Tbilisi, Georgia (7rulnik)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "source-map-js",
+   "source": "https://github.com/7rulnik"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "yallist",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "agent-base",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Paris, France (davidbonnet, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "astring",
+   "source": "https://github.com/davidbonnet"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Palo Alto, CA (alexindigo, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "asynckit",
+   "source": "https://github.com/alexindigo"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Kaufbeuren, Germany (juliangruber, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "balanced-match",
+   "source": "https://github.com/juliangruber"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "base64-arraybuffer",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "call-bind-apply-helpers",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "collapse-white-space",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "cookie-es",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "core-util-is",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "crossws",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "css-line-break",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "db0",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sydney (thekashey, sole npm maintainer kashey); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "detect-node-es",
+   "source": "https://github.com/thekashey"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (tibetty, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "eckey-utils",
+   "source": "https://github.com/tibetty"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Zoetermeer, Netherlands (Kilian Valkhof, sole npm maintainer kilianvalkhof); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "electron-to-chromium",
+   "source": "https://github.com/Kilian"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (davidjerleke, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "embla-carousel-reactive-utils",
+   "source": "https://github.com/davidjerleke"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "env-runner",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-define-property",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-errors",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-object-atoms",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (lukeed, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "escalade",
+   "source": "https://github.com/lukeed"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "exsolve",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London (mmkal, sole npm maintainer mmkale); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "expect-type",
+   "source": "https://github.com/mmkal"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Verona, Italy (planttheidea, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "fast-equals",
+   "source": "https://github.com/planttheidea"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "fault",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Edinburgh, UK (danielroe, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "fetchdts",
+   "source": "https://github.com/danielroe"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Victoria, BC (samsonjs, sole npm maintainer sjs); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "format",
+   "source": "https://github.com/samsonjs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "get-intrinsic",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sydney (thekashey, sole npm maintainer kashey); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "get-nonce",
+   "source": "https://github.com/thekashey"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "get-proto",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Brooklyn, NY (terkelg, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "globrex",
+   "source": "https://github.com/terkelg"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "gopd",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "html-void-elements",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "html2canvas",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "http-proxy-agent",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "https-proxy-agent",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "httpxy",
+   "source": "https://github.com/pi0"
+  }
+ ]
+}

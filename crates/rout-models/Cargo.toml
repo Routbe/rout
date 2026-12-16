@@ -1,0 +1,16 @@
+[package]
+name = "rout-models"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "Dev/CI-only exhaustive state-space models: cutover/abort, Envoy rollback, OpenBao lease fencing, Shamir recovery under crash/partition/clock-skew. Zero dependencies, never in a production binary."
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = false
+strip = true
+incremental = false

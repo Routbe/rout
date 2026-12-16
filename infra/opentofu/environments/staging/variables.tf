@@ -172,3 +172,79 @@ variable "pg_etcd_voter_count" {
     error_message = "pg_etcd_voter_count must be 3 (data-1, data-2, witness) for quorum."
   }
 }
+
+# --- Exit F parameters (dc4-a decision matrix: infra/exit-f/README.md).
+# Staging defaults preserve the current shape and keep every
+# unproven capability closed; the exit-f environment requires each
+# value explicitly. Nothing here guesses an Infomaniak fact. ---
+variable "edge_failover_mode" {
+  type        = string
+  description = "dns-active-active, vrrp-allowed-address-pairs, fip-api-move or octavia-paired. Empty derives from dual_stack_mode (octavia -> octavia-paired, own-edge -> dns-active-active) for staging; exit-f requires the explicit ticket answer."
+  default     = ""
+  validation {
+    condition     = contains(["", "dns-active-active", "vrrp-allowed-address-pairs", "fip-api-move", "octavia-paired"], var.edge_failover_mode)
+    error_message = "edge_failover_mode must be empty (derive) or a named failover shape."
+  }
+}
+variable "private_mtu" {
+  type        = number
+  description = "Private app/data network MTU, measured on staging after the ticket answer. 1500 is the staging placeholder, not a dc4-a claim."
+  default     = 1500
+  validation {
+    condition     = var.private_mtu >= 1280 && var.private_mtu <= 9000
+    error_message = "private_mtu must be between 1280 and 9000; measure it, do not guess it."
+  }
+}
+variable "hw_attestation_mode" {
+  type        = string
+  description = "none-staging-only, vtpm2-quote or sev-snp. Which dc4-a offers (vTPM 2.0, AMD SEV-SNP, Secure Boot, dm-verity Glance image) is a ticket question; production refuses none-staging-only."
+  default     = "none-staging-only"
+  validation {
+    condition     = contains(["none-staging-only", "vtpm2-quote", "sev-snp"], var.hw_attestation_mode)
+    error_message = "hw_attestation_mode must be none-staging-only, vtpm2-quote or sev-snp."
+  }
+  validation {
+    condition     = var.environment != "production" || var.hw_attestation_mode != "none-staging-only"
+    error_message = "production requires a hardware attestation mode; none-staging-only is staging-only by name and by rule."
+  }
+}
+variable "object_storage_cidrs" {
+  type        = list(string)
+  description = "Stable object-storage CIDRs for the egress diode, from the ticket answer. Empty keeps the diode closed."
+  default     = []
+  validation {
+    condition = alltrue([for cidr in var.object_storage_cidrs :
+      can(cidrhost(cidr, 1)) &&
+      tonumber(split("/", cidr)[1]) > 0 &&
+      (strcontains(cidr, ":") ? tonumber(split("/", cidr)[1]) >= 32 : tonumber(split("/", cidr)[1]) >= 16)
+    ])
+    error_message = "object_storage_cidrs must be valid CIDRs, never a default route, no wider than /16 (v4) or /32 (v6)."
+  }
+}
+variable "cinder_wal_type" {
+  type        = string
+  description = "Cinder volume type for dedicated WAL volumes, from the ticket answer. CEPH_1_perf1 is the only type verified 2026-12-12."
+  default     = "CEPH_1_perf1"
+  validation {
+    condition     = length(trimspace(var.cinder_wal_type)) > 0
+    error_message = "cinder_wal_type must name a real volume type from the ticket answer."
+  }
+}
+variable "ipv6_mode" {
+  type        = string
+  description = "dual-stack or dual-stack-udp443 (QUIC ingress both families, after UDP proof). No IPv4-only value exists."
+  default     = "dual-stack"
+  validation {
+    condition     = contains(["dual-stack", "dual-stack-udp443"], var.ipv6_mode)
+    error_message = "ipv6_mode must be dual-stack or dual-stack-udp443; IPv4-only is not selectable."
+  }
+}
+variable "mail_port25_enabled" {
+  type        = bool
+  description = "Open SMTP port 25 on the mail node. Staging has no mail node, so true is rejected here; exit-f gates it on the dc4-a port-25/PTR proof."
+  default     = false
+  validation {
+    condition     = var.mail_port25_enabled == false
+    error_message = "staging has no mail node; mail_port25_enabled belongs to the exit-f environment after port-25 proof."
+  }
+}

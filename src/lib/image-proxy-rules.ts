@@ -15,7 +15,6 @@ export const PROXY_HOSTS = [
   "yt3.ggpht.com",
   "avatars.githubusercontent.com",
   "gitlab.com",
-  "secure.gravatar.com",
   "cdn.bsky.app",
   "wakatime.com",
   "sdk.bitmoji.com",

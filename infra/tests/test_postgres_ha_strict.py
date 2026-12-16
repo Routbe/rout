@@ -111,7 +111,7 @@ class StrictSyncContractTest(unittest.TestCase):
             with self.subTest(mutation=f"{rel}: {before} -> {after}"):
                 with tempfile.TemporaryDirectory() as tmp:
                     scratch = Path(tmp) / "infra"
-                    shutil.copytree(ROOT, scratch)
+                    shutil.copytree(ROOT, scratch, ignore=shutil.ignore_patterns('.terraform', '__pycache__'))
                     target = scratch / rel
                     text = target.read_text(encoding="utf-8")
                     self.assertIn(before, text)

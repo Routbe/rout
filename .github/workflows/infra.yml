@@ -81,13 +81,22 @@ jobs:
       - name: Host hardening dry-runs and shell syntax
         run: |
           set -euo pipefail
-          for role in edge data witness admin; do
+          for role in edge data witness admin vault mail; do
             ROLE=$role ROUT_HARDEN_DRY_RUN=1 infra/host/harden-node.sh
           done
           bash -n infra/pki/rout-pki.sh infra/host/harden-node.sh \
             infra/host/dm-verity/build-verity-root.sh \
             infra/host/dm-verity/verify-verity.sh \
+            infra/host/kernel-sandbox/ebpf/load-rout-lsm.sh \
+            infra/host/kernel-sandbox/ebpf/load-rout-xdp.sh \
             infra/scripts/pre-apply-gate.sh
+          python3 infra/scripts/render-egress-diode.py --allow-private \
+            --require-ipv6 --cidr 10.99.0.0/24 --cidr fd00:99::/48 \
+            --output "$RUNNER_TEMP/diode-fixture.nft"
+          grep -q "object_storage_v4" "$RUNNER_TEMP/diode-fixture.nft"
+          if python3 infra/scripts/render-egress-diode.py --cidr 0.0.0.0/0; then
+            echo "diode renderer accepted a default route" >&2; exit 1
+          fi
 
       - name: PKI issuance and negative verification
         run: |
@@ -143,7 +152,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq nftables
-          for role in edge data witness admin; do
+          for role in edge data witness admin vault mail; do
             sudo nft -c -f "infra/host/nftables/$role.nft"
             echo "nft OK $role"
           done
+          sudo nft -c -f "$RUNNER_TEMP/diode-fixture.nft"
+          echo "nft OK egress-diode fixture"

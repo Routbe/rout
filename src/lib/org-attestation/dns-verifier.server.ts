@@ -8,10 +8,10 @@
  */
 import { expectedProof, txtRecordName, unquoteTxt } from "./proofs";
 import { pinnedOutboundFetch, validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
+import { EU_DOH_ENDPOINTS, decodeDohResponse, dohWireUrl } from "@/lib/doh-eu.server";
 
 export type ProofResult = { status: "present" } | { status: "absent"; reason: string } | { status: "error"; reason: string };
 
-const DOH_ENDPOINTS = ["https://cloudflare-dns.com/dns-query", "https://dns.quad9.net:5053/dns-query"];
 const TIMEOUT_MS = 6000;
 
 type Fetch = typeof fetch;
@@ -22,12 +22,24 @@ interface DohResponse { Status: number; AD?: boolean; Answer?: DohAnswer[] }
 export async function checkDnsTxt(domain: string, workspaceId: string, nonce: string, fetchImpl: Fetch = fetch): Promise<ProofResult> {
   const want = expectedProof(workspaceId, nonce);
   let lastError = "doh_unreachable";
-  for (const base of DOH_ENDPOINTS) {
+  // EU resolvers only (DNS4EU, then Quad9). An unvalidated answer is
+  // an error, not an absence: try the next resolver before refusing,
+  // exactly as before, so one resolver's AD failure cannot lapse a seal.
+  for (const base of EU_DOH_ENDPOINTS) {
     try {
-      const url = `${base}?name=${encodeURIComponent(txtRecordName(domain))}&type=TXT&do=1`;
-      const res = await fetchImpl(url, { headers: { accept: "application/dns-json" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const url = dohWireUrl(base, txtRecordName(domain), "TXT");
+      const res = await fetchImpl(url, {
+        headers: { accept: "application/dns-message" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
       if (!res.ok) { lastError = `doh_http_${res.status}`; continue; }
-      const proof = interpretDoh((await res.json()) as DohResponse, want);
+      const answer = decodeDohResponse(new Uint8Array(await res.arrayBuffer()));
+      const proof = interpretDoh({
+        Status: answer.status,
+        AD: answer.ad,
+        Answer: answer.records.map((r) => ({ type: r.type, data: r.data })),
+      }, want);
       if (proof.status !== "error") return proof;
       lastError = proof.reason;
     } catch (e) {

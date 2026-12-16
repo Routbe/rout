@@ -1,0 +1,140 @@
+# single_sovereign Envoy rehearsal config (1 node, rout+admin isolated).
+# CI (.github/workflows/rehearsal.yml) validates AND live-probes this config
+# in the digest-pinned Envoy container from images.lock.json, with throwaway
+# cert fixtures from gen_fixtures.py mounted at the /etc/rout-*/pki paths
+# below (render_ci.py only remaps ports/log paths for the probe; TLS, SNI,
+# mTLS, zero-IP and header-strip semantics are byte-identical).
+# GAP: PQ group negotiation + HTTP/3 data plane need a client with
+# X25519MLKEM768 / HTTP3 support (runner curl/openssl may lack both);
+# config acceptance by BoringSSL is proven, wire negotiation is staging.
+# Invariants enforced by infra/tests/test_rehearsal.py.
+static_resources:
+  listeners:
+  - name: public_https
+    address: {socket_address: {address: "::", port_value: 443, ipv4_compat: true}}
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_3
+              # Post-quantum hybrid first; classical fallback only via explicit change.
+              ecdh_curves: [X25519MLKEM768, X25519]
+            tls_certificates:
+            - certificate_chain: {filename: /etc/rout-app/pki/cert.pem}
+              private_key: {filename: /etc/rout-app/pki/key.pem}
+            alpn_protocols: [h2, http/1.1]
+          require_sni: true
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: rout
+          # Zero-IP: no downstream address, XFF never trusted/appended.
+          use_remote_address: false
+          skip_xff_append: true
+          access_log:
+          - name: envoy.access_loggers.file
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.access_loggers.file.v3.FileAccessLog
+              path: /var/log/rout-app/access.log
+              log_format:
+                json_format: {ts: "%START_TIME%", method: "%REQ(:METHOD)%", path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%", status: "%RESPONSE_CODE%", dur_ms: "%DURATION%"}
+          route_config:
+            name: rout
+            virtual_hosts:
+            - name: rout_be
+              domains: ["rout.be"]
+              routes:
+              - match: {prefix: "/"}
+                route: {cluster: rout_app}
+                # Privacy Pass hard-off until issuer exists: strip, never verify.
+                request_headers_to_remove: ["private-token", "x-rout-gate", "x-forwarded-for", "x-real-ip"]
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+  - name: public_http3
+    address: {socket_address: {address: "::", port_value: 443, protocol: UDP, ipv4_compat: true}}
+    udp_listener_config: {quic_options: {}}
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.quic
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport
+          downstream_tls_context:
+            common_tls_context:
+              tls_params: {tls_minimum_protocol_version: TLSv1_3, ecdh_curves: [X25519MLKEM768, X25519]}
+              tls_certificates:
+              - certificate_chain: {filename: /etc/rout-app/pki/cert.pem}
+                private_key: {filename: /etc/rout-app/pki/key.pem}
+              alpn_protocols: [h3]
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: rout_h3
+          codec_type: HTTP3
+          use_remote_address: false
+          skip_xff_append: true
+          access_log:
+          - name: envoy.access_loggers.file
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.access_loggers.file.v3.FileAccessLog
+              path: /var/log/rout-app/access-h3.log
+              log_format:
+                json_format: {ts: "%START_TIME%", method: "%REQ(:METHOD)%", status: "%RESPONSE_CODE%"}
+          route_config:
+            name: rout_h3
+            virtual_hosts:
+            - name: rout_be_h3
+              domains: ["rout.be"]
+              routes: [{match: {prefix: "/"}, route: {cluster: rout_app}, request_headers_to_remove: ["private-token", "x-forwarded-for", "x-real-ip"]}]
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+  - name: admin_mtls
+    address: {socket_address: {address: "::", port_value: 8443, ipv4_compat: true}}
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          require_client_certificate: true
+          common_tls_context:
+            tls_params: {tls_minimum_protocol_version: TLSv1_3, ecdh_curves: [X25519MLKEM768, X25519]}
+            tls_certificates:
+            - certificate_chain: {filename: /etc/rout-admin/pki/cert.pem}
+              private_key: {filename: /etc/rout-admin/pki/key.pem}
+            validation_context: {trusted_ca: {filename: /etc/rout-admin/pki/ca.pem}}
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: rout_admin
+          use_remote_address: false
+          skip_xff_append: true
+          forward_client_cert_details: SANITIZE_SET
+          route_config:
+            name: rout_admin
+            virtual_hosts:
+            - name: admin
+              domains: ["rout.dlp.li"]
+              routes: [{match: {prefix: "/"}, route: {cluster: rout_admin}, request_headers_to_remove: ["x-forwarded-for", "x-real-ip"]}]
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+  clusters:
+  - name: rout_app
+    type: STATIC
+    load_assignment:
+      cluster_name: rout_app
+      endpoints: [{lb_endpoints: [{endpoint: {address: {pipe: {path: /run/rout-app/app.sock}}}}]}]
+  - name: rout_admin
+    type: STATIC
+    load_assignment:
+      cluster_name: rout_admin
+      endpoints: [{lb_endpoints: [{endpoint: {address: {pipe: {path: /run/rout-admin/app.sock}}}}]}]
+admin:
+  address: {pipe: {path: /run/rout-envoy/admin.sock}}

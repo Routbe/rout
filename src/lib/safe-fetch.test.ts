@@ -73,15 +73,50 @@ describe("SSRF guard", () => {
 describe("resolvePublicHost (validated address set for IP pinning)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  // RFC 8484 wire mock: decode the qtype from the ?dns= query and
+  // answer with a hand-built wire response (EU DoH has no JSON API).
+  function wire(qtype: number, status: number,
+                records: [number, string][]): Response {
+    const name = "agent.example".split(".")
+      .flatMap((l) => [l.length, ...Buffer.from(l)]);
+    const rdata = (type: number, data: string): number[] => {
+      if (type === 1) return data.split(".").map(Number);
+      const [head, tail] = data.split("::");
+      const hg = head ? head.split(":") : [];
+      const tg = tail ? tail.split(":") : [];
+      const groups = [...hg, ...Array(8 - hg.length - tg.length).fill("0"), ...tg];
+      return groups.flatMap((g) => {
+        const v = parseInt(g, 16);
+        return [(v >> 8) & 255, v & 255];
+      });
+    };
+    const ans = records.flatMap(([type, data]) => {
+      const rd = rdata(type, data);
+      return [0xc0, 0x0c, (type >> 8) & 255, type & 255, 0, 1, 0, 0, 0, 60,
+        (rd.length >> 8) & 255, rd.length & 255, ...rd];
+    });
+    const bytes = new Uint8Array([
+      0, 0, 0x81, 0xa0 | status, 0, 1,
+      (records.length >> 8) & 255, records.length & 255, 0, 0, 0, 0,
+      ...name, 0, (qtype >> 8) & 255, qtype & 255, 0, 1, ...ans,
+    ]);
+    return new Response(bytes, { headers: { "content-type": "application/dns-message" } });
+  }
   function doh(answers: Record<string, unknown>) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) => {
-        const type = new URL(input).searchParams.get("type") ?? "";
-        const answer = answers[type];
+        const dns = new URL(input).searchParams.get("dns") ?? "";
+        const query = Buffer.from(dns, "base64url");
+        const qtype = (query[query.length - 15]! << 8) | query[query.length - 14]!;
+        const type = qtype === 1 ? "A" : "AAAA";
+        const answer = answers[type] as
+          | { Status: number; Answer?: { type: number; data: string }[] }
+          | Error | number;
         if (answer instanceof Error) throw answer;
         if (typeof answer === "number") return new Response("nope", { status: answer });
-        return Response.json(answer);
+        return wire(qtype, answer.Status,
+          (answer.Answer ?? []).map((a) => [a.type, a.data] as [number, string]));
       }),
     );
   }
