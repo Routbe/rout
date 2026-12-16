@@ -18,3 +18,7 @@ output "dns_pairing_rule" {
   description = "Binding DNS rule for whichever shape is applied."
   value       = "Publish A and AAAA together with equal TTL; a health failure removes a node's A+AAAA pair together, never one family only. No AAAA before the DNS/cutover verifier proves parity."
 }
+output "failover_mode" {
+  description = "Selected edge failover shape (ticket-gated; see variables.tf)."
+  value       = var.failover_mode
+}

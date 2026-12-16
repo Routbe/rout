@@ -76,7 +76,11 @@ the secrets tmpfs.
 - Load the eBPF LSM on a node with the production kernel command
   line and prove each deny fires (connect from the parser cgroup,
   mount from the app cgroup, ptrace across services). CI compiles
-  the object and verifies its sections; it cannot load an LSM.
+  the object, verifies its sections, and loads/attaches every
+  hook in a QEMU microVM booted with `lsm=...,bpf`
+  (`ebpf/verify-bpf-qemu.sh`), including the root-ptrace/proc
+  denial for protected targets; loading on a production node
+  with the production kernel command line stays the staging gate.
 - Run each service under its Landlock + seccomp profile and record
   every syscall/path addition with a reason.
 - Wire the app at cutover so attestation, SVG upload and PAdES
@@ -93,3 +97,25 @@ the secrets tmpfs.
   image and no apply happens. The pre-apply gate
   (`../../scripts/pre-apply-gate.sh`) is likewise mandatory and
   fail-closed before any `tofu apply`.
+
+## Exit F: XDP flood filter and protected targets
+
+`ebpf/rout_xdp.bpf.c` is the edge flood valve: per-source and
+global SYN rate limits, invalid-flag and fragment drops, UDP/443
+dropped until QUIC is proven on both families, then structurally
+valid QUIC only (Initial at least 1200 bytes, known version,
+strict Initial rate). The loader requires native XDP; generic mode
+needs an explicit staging allowance. Rates come from `policy.json`
+(`xdp` section), never from ad-hoc environment.
+
+Services marked `protected` in `policy.json` (`openbao`,
+`rout-app`, `rout-admin`) are LSM targets: no other thread group,
+root and CAP_SYS_PTRACE included, may ptrace them or read
+`/proc/<pid>/mem|maps|smaps|environ`. The cgroup-based
+`ptrace_access_check` hook is primary; `file_open` on procfs
+sensitive files of registered tgids is the second wall. Debugging
+a protected service from a root shell is deliberately impossible
+while the LSM is loaded; use logs/metrics/health, or a reviewed
+unload in a maintenance window with the service stopped and sealed.
+Staging must prove the root refusal, same-thread-group access, and
+that unprotected services stay traceable by their owner.

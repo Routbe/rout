@@ -51,9 +51,25 @@ class BackupDiodeEgressTest(unittest.TestCase):
             self.assertNotIn("::/0", body, f"data egress {name} is public IPv6")
             # Every data egress rule targets an internal group, except
             # the scoped private S3 endpoint (a variable CIDR, checked
-            # separately to never be a default route).
+            # separately to never be a default route) and the Exit F
+            # egress diode: TCP/443 only to the pinned object-storage
+            # CIDRs (var.object_storage_cidrs, validated to never be a
+            # default route and no wider than /16 v4 or /32 v6; empty
+            # list creates no rule at all). The diode is how backups
+            # reach the Object-Lock bucket from dc4-a, where Object
+            # Storage is only publicly reachable; it is not general
+            # internet egress.
+            is_diode = (
+                name in ("data_egress_diode_v4", "data_egress_diode_v6")
+                and "local.diode_cidrs_" in body
+                and "remote_ip_prefix  = each.value" in body
+                and "port_range_min    = 443" in body
+                and "port_range_max    = 443" in body
+            )
             self.assertTrue(
-                "remote_group_id" in body or "var.s3_private_endpoint_cidr" in body,
+                "remote_group_id" in body
+                or "var.s3_private_endpoint_cidr" in body
+                or is_diode,
                 f"data egress {name} has no internal target",
             )
 
@@ -75,6 +91,22 @@ class BackupDiodeEgressTest(unittest.TestCase):
             if "s3_private_endpoint_cidr" in body and "remote_ip_prefix" in body:
                 self.assertIn('var.wal_egress_mode == "private-endpoint"', body, name)
                 self.assertNotIn("/0", body.split("remote_ip_prefix")[1].split("\n")[0], name)
+
+    def test_diode_cidrs_are_pinned_and_never_default_route(self):
+        variables = (ROOT / "opentofu" / "modules" / "network" / "variables.tf").read_text()
+        # The diode CIDRs come only from the operator-pinned variable,
+        # whose validation refuses default routes and over-wide ranges;
+        # the locals split that variable by family and nothing else.
+        self.assertIn('variable "object_storage_cidrs"', variables)
+        self.assertIn("never a default route, no wider than /16 (v4) or /32 (v6)", variables)
+        self.assertIn(
+            "diode_cidrs_v4 = [for cidr in var.object_storage_cidrs",
+            self.network,
+        )
+        self.assertIn(
+            "diode_cidrs_v6 = [for cidr in var.object_storage_cidrs",
+            self.network,
+        )
 
     def test_backup_bucket_is_object_locked_and_not_public(self):
         storage = STORAGE.read_text()

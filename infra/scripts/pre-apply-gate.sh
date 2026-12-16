@@ -26,9 +26,10 @@ python3 infra/scripts/supply-chain-check.py
 echo "== tofu fmt =="
 tofu fmt -check -recursive infra/opentofu
 
-echo "== tofu init (no backend, no credentials) + validate + provider schema =="
+echo "== tofu init (no backend, no credentials) + validate + test, both environments =="
+for env in staging exit-f; do
 (
-  cd infra/opentofu/environments/staging
+  cd "infra/opentofu/environments/$env"
   tofu init -backend=false -input=false
   # validate -json: a human-readable PASS is not enough, the machine
   # verdict must say valid with zero errors.
@@ -43,9 +44,10 @@ if not doc.get("valid") or doc.get("error_count", 1) != 0:
     sys.exit(1)
 print("tofu validate: valid, 0 errors")
 PY
-  echo "== tofu test (mock providers, no cloud contact) =="
+  echo "== tofu test $env (mock providers, no cloud contact) =="
   tofu test
 )
+done
 
 # Schema gate: both providers must expose a schema for the pinned
 # versions; a provider that cannot describe itself cannot be applied.
@@ -54,7 +56,10 @@ PY
 # removed (providers, versions and lock file identical, no state).
 schema_tmp="$(mktemp -d)"
 trap 'rm -rf "$schema_tmp"' EXIT
-cp -r infra/opentofu "$schema_tmp/"
+# Copy sources only: a local .terraform provider tree is hundreds of
+# MB and must never ride along into the schema scratch copy.
+mkdir -p "$schema_tmp/opentofu"
+tar --exclude='.terraform' -cf - -C infra/opentofu . | tar -xf - -C "$schema_tmp/opentofu"
 sed -i '/backend "s3" {}/d' \
   "$schema_tmp/opentofu/environments/staging/versions.tf"
 (

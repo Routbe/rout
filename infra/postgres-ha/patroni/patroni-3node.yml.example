@@ -1,0 +1,205 @@
+# Patroni config contract — PostgreSQL 18 HA, 3 data nodes (Exit F).
+# Rendered at container start from tmpfs secrets (SOPS/age); ${...} values
+# never live in git. One file per data node; only name/connect_address and
+# the server certificate differ between rout-data-1, rout-data-2 and
+# rout-data-3. Each data node is also an etcd voter; there is no
+# separate witness in this shape.
+# Design decisions and activation gates: ../README.md.
+scope: rout
+namespace: /rout/
+name: ${NODE_NAME} # rout-data-1 | rout-data-2 | rout-data-3
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: ${NODE_NAME}.app.internal:8008
+  certfile: /run/secrets/patroni.crt
+  keyfile: /run/secrets/patroni.key
+  cafile: /run/secrets/internal-ca.crt
+  # HAProxy health checks present a client certificate (see
+  # ../haproxy/haproxy.cfg.example), so the REST API can require one.
+  # /primary, /synchronous and the config endpoint are not public.
+  verify_client: required
+
+# Automatic fencing (gate G9, resolved strict 2026-12-14): Patroni
+# refuses to start without a working watchdog device, and the
+# watchdog resets the node if Patroni cannot renew the leader lock
+# within the TTL. A partitioned ex-primary is therefore fenced by
+# hardware/OS reset instead of continuing to accept writes next to a
+# newly elected primary. /dev/watchdog availability on the
+# Infomaniak VMs (softdog or hypervisor watchdog) is a staging
+# acceptance proof, not an assumption: mode required fails closed
+# when the device is absent.
+watchdog:
+  mode: required
+  device: /dev/watchdog
+  safety_margin: 5
+
+etcd3:
+  hosts: rout-data-1.app.internal:2379,rout-data-2.app.internal:2379,rout-data-3.app.internal:2379
+  protocol: https
+  cacert: /run/secrets/internal-ca.crt
+  cert: /run/secrets/etcd-client.crt
+  key: /run/secrets/etcd-client.key
+  # etcd auth user for Patroni only; password rendered from tmpfs.
+  username: patroni
+  password: ${ETCD_PATRONI_PASSWORD}
+
+bootstrap:
+  # Cluster-wide DCS config. Changing synchronous_mode* after bootstrap is
+  # a patronictl edit-config operation, reviewed like a migration.
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    # Gate G9 resolved strict (Jona, 2026-12-14): committed
+    # identity/session/audit data is never lost on failover, and the
+    # price is write unavailability instead of silent degradation.
+    # No failsafe: when the etcd quorum (2 of 3 voters, one per
+    # data node) is unreachable, the leader demotes
+    # instead of serving on replica REST confirmations, and the
+    # watchdog above fences it if demotion itself hangs.
+    failsafe_mode: false
+    # Strict synchronous replication: Patroni never clears
+    # synchronous_standby_names when the synchronous standby
+    # disappears, so commits block (and time out at the client)
+    # rather than degrading to async. There is no automatic
+    # override; relaxing this is a reviewed patronictl edit-config
+    # operation with explicit data-loss risk acceptance, never a
+    # runtime fallback.
+    synchronous_mode: true
+    # Patroni renders synchronous_standby_names itself; node names
+    # with hyphens must be double-quoted there (FIRST 1 ("rout-data-2")).
+    synchronous_mode_strict: true
+    # Exactly one synchronous standby (FIRST 1 of the two
+    # standbys): a commit is acknowledged only after one standby
+    # applied it, so RPO is zero for acknowledged commits, and
+    # losing any single node still leaves a synchronous standby
+    # for the survivor pair. Requiring both standbys would block
+    # writes on the first node loss, which is the failure this
+    # shape exists to survive.
+    synchronous_node_count: 1
+    # Bounds only uncommitted WAL lag of the synchronous standby at
+    # promotion time (vacuum, large in-flight transactions). It is
+    # not a committed-data loss allowance: under strict mode only
+    # the synchronous standby is a failover candidate, and
+    # remote_apply below means every acknowledged commit is already
+    # applied there. Zero would block promotion on harmless
+    # uncommitted lag without strengthening the guarantee.
+    maximum_lag_on_failover: 1048576
+    check_timeline: true
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        # logical: cutover rehearsal and future moves keep working;
+        # physical streaming is what HA itself uses.
+        wal_level: logical
+        max_wal_senders: 10
+        max_replication_slots: 10
+        wal_keep_size: 256MB
+        hot_standby: "on"
+        # Commit is acknowledged only after the synchronous standby
+        # has applied (replayed and made visible) the transaction,
+        # not merely flushed its WAL. A promoted standby therefore
+        # contains every acknowledged identity/session/audit write,
+        # readable immediately. Cost: commit latency includes
+        # standby replay, and an apply conflict on the standby
+        # blocks commits instead of losing data (see ../README.md).
+        synchronous_commit: "remote_apply"
+        # Standby reads never delay apply: a conflicting replica
+        # query is cancelled instead of holding back the commit ack
+        # (default would wait up to 30s). Replica reads must retry;
+        # identity/session/audit commit latency wins. Feedback off
+        # so standby snapshots cannot hold back vacuum either.
+        max_standby_streaming_delay: 0
+        hot_standby_feedback: "off"
+        archive_mode: "on"
+        archive_command: "pgbackrest --stanza=rout archive-push %p"
+        # Bounds the WAL loss window if the primary dies before a
+        # segment fills; archiving itself is async via the spool.
+        archive_timeout: 60s
+        restore_command: "pgbackrest --stanza=rout archive-get %f %p"
+        # mTLS verify-full against the internal CA, TLS 1.3 only.
+        ssl: "on"
+        ssl_ca_file: /run/secrets/internal-ca.crt
+        ssl_cert_file: /run/secrets/postgres.crt
+        ssl_key_file: /run/secrets/postgres.key
+        ssl_min_protocol_version: TLSv1.3
+        ssl_ciphers: "HIGH:!aNULL"
+        password_encryption: scram-sha-256
+        # Data checksums are an initdb property (default on in PG18);
+        # pgBackRest validates them during backup.
+        # Zero-IP: connection logs must never write a client address
+        # to disk. App connections arrive over mTLS from the app nodes;
+        # their addresses are infrastructure, not visitor data, and
+        # still do not belong in a retained log.
+        log_connections: "off"
+        log_disconnections: "off"
+        log_hostname: "off"
+        log_line_prefix: "%m [%p] %u@%d "
+        log_min_duration_statement: 1000
+        log_lock_waits: "on"
+        log_checkpoints: "on"
+        idle_in_transaction_session_timeout: 60s
+        lock_timeout: 5s
+  initdb:
+    - encoding: UTF8
+    - locale: C.UTF-8
+    - data-checksums
+  # Cert auth only: client certificate CN must equal the role name
+  # (verify-full), issued by the internal CA. No passwords exist for
+  # these roles. App traffic arrives via PgBouncer (CN=rout_app is the
+  # PgBouncer server-side certificate of the app pool); admin, migrator
+  # and worker connect directly to the primary. Networks are the
+  # app-net (clients) and data-net (replication) from the staging plan.
+  pg_hba:
+    - local all postgres peer
+    - hostssl rout rout_app 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_app 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_auth 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_runtime_system 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_admin 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_migrator 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl rout rout_omni_worker 10.10.2.0/24 cert clientcert=verify-full
+    - hostssl replication replicator 10.10.3.0/24 cert clientcert=verify-full
+    - hostssl rout rout_rewind 10.10.3.0/24 cert clientcert=verify-full
+    # Everything else, plaintext or not, is refused. No trust, no md5,
+    # no password fallback.
+    - hostssl all all 0.0.0.0/0 reject
+    - hostssl all all ::/0 reject
+    - host all all 0.0.0.0/0 reject
+    - host all all ::/0 reject
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: ${NODE_NAME}.app.internal:5432
+  data_dir: /var/lib/postgresql/data
+  pgpass: /run/secrets/pgpass
+  authentication:
+    # Replication and rewind authenticate with client certificates
+    # (CN=replicator / CN=rout_rewind), verified against the internal
+    # CA with hostname checking. No replication password exists.
+    replication:
+      username: replicator
+      sslmode: verify-full
+      sslcert: /run/secrets/replicator.crt
+      sslkey: /run/secrets/replicator.key
+      sslrootcert: /run/secrets/internal-ca.crt
+    rewind:
+      username: rout_rewind
+      sslmode: verify-full
+      sslcert: /run/secrets/rout_rewind.crt
+      sslkey: /run/secrets/rout_rewind.key
+      sslrootcert: /run/secrets/internal-ca.crt
+    superuser:
+      username: postgres
+  callbacks:
+    # PgBouncer upstream follows the primary; contract in the staging
+    # tree (scripts/pgbouncer-follow-primary.sh), implemented by the
+    # custom image. HAProxy /primary routing is the second layer.
+    on_role_change: /usr/local/bin/pgbouncer-follow-primary.sh
+  create_replica_methods:
+    - basebackup
+  basebackup:
+    checkpoint: fast
+    max-rate: 100M

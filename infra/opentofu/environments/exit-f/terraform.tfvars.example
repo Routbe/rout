@@ -1,0 +1,34 @@
+# Copy to terraform.tfvars (gitignored). No secrets here, ever.
+# Every value below is a ticket answer or a measured fact; the
+# placeholders intentionally fail validation until ticket
+# INK-WZY-83648-794 answers, Level 2 quota is confirmed and the
+# credit confirmation exists in writing. Live consumption stays at
+# zero euros until then.
+environment = "production"
+# project_name               = "" # Exit F OpenStack project
+# application_credential_id  = "" # id only; secret via environment
+# sizing_profile             = ""    # lean_ha | full_ha (same 11-node HA, exact costs in infra/exit-f/README.md)
+# dual_stack_mode            = "own-edge"
+# q7_evidence_ref            = "" # ticket answer reference
+# edge_ipv6_cidr             = "" # tenant prefix from ticket
+# ipv6_ra_mode               = "" # slaac | dhcpv6-stateful | dhcpv6-stateless
+# ipv6_address_mode          = "" # must match RA mode
+# floating_ipv6_pool         = "" # pool name from ticket
+# key_pair_name              = "" # operator Ed25519 key pair
+# wireguard_admin_public_key = "" # 44-char WireGuard PUBLIC key
+#
+# The seven Exit F parameters (infra/exit-f/README.md decision matrix):
+# edge_failover_mode   = ""    # dns-active-active | vrrp-allowed-address-pairs | fip-api-move | octavia-paired
+# private_mtu          = 0     # measured, never guessed
+# hw_attestation_mode  = ""    # vtpm2-quote | sev-snp
+# object_storage_cidrs = []    # committed ranges, both families
+# cinder_wal_type      = ""    # ticket-confirmed WAL volume type
+# ipv6_mode            = ""    # dual-stack | dual-stack-udp443
+# mail_port25_enabled  = false # true only after port-25/PTR proof
+object_lock_days = 30
+
+# Gate G9 strict: only these values validate.
+pg_synchronous_mode_strict = true
+pg_synchronous_commit       = "remote_apply"
+pg_fencing_mode             = "watchdog-required"
+pg_etcd_voter_count         = 3

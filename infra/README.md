@@ -48,6 +48,11 @@ the mail-unification name set is already machine-checked here.
   unification (Phase 6A), names only, values never printed.
 - `scripts/policy-check.py`, `tests/` — static invariants and unit
   tests that run in CI without cloud contact.
+- `exit-f/` — Exit F target shape and the dc4-a decision matrix:
+  every provider-dependent value is a required OpenTofu variable,
+  nothing is guessed. `opentofu/environments/exit-f/` composes the
+  11-node topology (edge pair, 3 data, 3 vault, admin pair, mail)
+  from the same modules as staging.
 - `supply-chain/` — exact linux/amd64 image/binary digest pins for
   the Swiss nodes (no floating tags, no multi-arch index), the
   mirrored-registry + Cosign verify + CycloneDX SBOM hard gate, and
@@ -92,11 +97,15 @@ the mail-unification name set is already machine-checked here.
 
 ## Quota honesty
 
-Resource level 1 gives 20 ports. This topology budgets 11 instance
-ports + 2 router interfaces + 1 gateway + 3 DHCP = 17 before load
-balancer VIP/amphora ports (octavia shape) — apply stays blocked on
-the ticket's quota answer even though the code validates. Flavor
-names are the verified families; exact full names confirm at plan.
+Resource level 1 gives 20 ports and 10 instances. The staging
+topology budgets 11 instance ports + 2 router interfaces + 1
+gateway + 3 DHCP = 17 before load balancer VIP/amphora ports
+(octavia shape). The Exit F topology needs 11 instances, above the
+Level 1 instance quota; Level 2 (100 ports, 50 subnets, broader
+compute) was requested 2026-12-15 and is unconfirmed, as is the
+written credit confirmation. Apply stays blocked on both even
+though the code validates. Flavor names are the verified families;
+exact full names confirm at plan.
 
 ## Validation (CI, no cloud contact)
 

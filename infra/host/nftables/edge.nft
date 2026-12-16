@@ -17,8 +17,8 @@ table inet rout {
     tcp dport { 80, 443 } accept
     udp dport 51820 accept
     iifname "wg0" tcp dport 22 accept
-    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.41, 10.10.2.42 } tcp dport { 3128, 3142, 53 } accept
-    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.41, 10.10.2.42 } udp dport { 53, 123 } accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.23, 10.10.2.41, 10.10.2.42, 10.10.2.51, 10.10.2.52, 10.10.2.53, 10.10.2.61 } tcp dport { 3128, 3142, 53 } accept
+    ip saddr { 10.10.2.21, 10.10.2.22, 10.10.2.23, 10.10.2.41, 10.10.2.42, 10.10.2.51, 10.10.2.52, 10.10.2.53, 10.10.2.61 } udp dport { 53, 123 } accept
     ip saddr 10.10.2.31 tcp dport { 3142, 53 } accept
     ip saddr 10.10.2.31 udp dport { 53, 123 } accept
   }
@@ -49,7 +49,9 @@ table inet rout {
     meta nfproto ipv6 tcp dport { 80, 443 } accept
     udp dport { 53, 123 } accept
     tcp dport 53 accept
-    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport { 5432, 6432, 6380, 8008, 22 } accept
+    ip daddr { 10.10.2.21, 10.10.2.22, 10.10.2.23 } tcp dport { 5432, 6432, 6380, 8008, 22 } accept
+    ip daddr { 10.10.2.51, 10.10.2.52, 10.10.2.53 } tcp dport { 8200, 22 } accept
+    ip daddr 10.10.2.61 tcp dport { 587, 22 } accept
     ip daddr 10.10.2.31 tcp dport 22 accept
     ip daddr { 10.10.2.41, 10.10.2.42 } tcp dport { 3000, 22 } accept
   }
