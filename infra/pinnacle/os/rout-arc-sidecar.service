@@ -1,0 +1,32 @@
+[Unit]
+Description=ARC sealing sidecar for Stalwart forwarding egress
+After=stalwart.service
+Requires=stalwart.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/rout/arc_seal.py --listen 127.0.0.1:10025 --upstream 127.0.0.1:587 --domain rout.be --selector arc1 --key /run/secrets/mail/arc1.key
+User=rout-mail
+Group=rout-mail
+MemoryMax=256M
+MemorySwapMax=0
+Environment=LD_PRELOAD=/usr/lib/hardened_malloc/libhardened_malloc.so
+SystemCallFilter=@system-service
+SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register ptrace mount kexec_load init_module
+SystemCallErrorNumber=EPERM
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=localhost
+LoadCredential=arc-key:/run/secrets/mail/arc1.key
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
