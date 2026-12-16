@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "files": {
-    "Caddyfile": "sha256:fc4717db2f620970b179234e2a40e69256db2a3c5a3cfc973279eaf153431afb",
-    "Caddyfile.ci": "sha256:cf3a82bc88d8167218117a6dfb54e19fffd88863caf81b257be5f7964021f82d",
+    "Caddyfile": "sha256:3eed87556876d109fad82cf4d66e65a2b4c3e61e6553b31b3016ee65afa04f1e",
+    "Caddyfile.ci": "sha256:885ab0a8044a0a8c0cafb106acc4cba9b7e2b74261d291ca40a8459a364dc0fa",
     "README.md": "sha256:77e1f587e33da5a15cce09ac714f7e7379a7e9a49254a1942d9113e8185ee4f5",
     "ci/init.sql": "sha256:7f37b0f249842a2ef238f0ae6bbb271bac9eefcb3ba2da03a382da2274aaf83a",
     "cloud-init.yaml": "sha256:440876b49d8e5814754619c42a5829c6f11f55480b61bd2b53672ed26b64367d",

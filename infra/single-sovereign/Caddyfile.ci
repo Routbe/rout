@@ -27,3 +27,7 @@ http://rout.dlp.li:8080 {
 		header_up -X-Real-IP
 	}
 }
+
+:8080 {
+	respond 421
+}
