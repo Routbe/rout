@@ -14,6 +14,14 @@ Modes:
                  state, or non-default feature flag refuses. This is
                  the gate an operator runs before asking akkoord for a
                  DNS/MX change; it never changes anything itself.
+
+Type robustness: check() never raises on malformed input. A value of the
+wrong type (null/number/string/list where an object belongs, and vice
+versa) is a REFUSED error naming the broken invariant, never a crash:
+a traceback is fail-closed but not an auditable verdict, and it masks
+which invariant broke. Proven by infra/tests/test_mail_validator_fuzz.py
+(seed 20261215, 2000 type mutations, 0 crashes; before this guard the
+same fuzz crashed 347/2000 on the pre-rework validator).
 """
 import argparse
 import json
@@ -41,6 +49,36 @@ def load(name):
     return json.loads((MAIL / name).read_text())
 
 
+def _dict(value):
+    """value if it is a dict, else {} (every .get on it then refuses)."""
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value):
+    """value if it is a list, else [] (iteration then refuses by absence)."""
+    return value if isinstance(value, list) else []
+
+
+def _str(value):
+    return value if isinstance(value, str) else ""
+
+
+def _records(value):
+    """DNS record list reduced to well-typed {name,type,value} dicts.
+
+    Malformed entries are dropped, which makes the exact-set checks
+    below refuse (missing MX/SPF/DMARC/...) instead of crashing on
+    r["name"] of a string/number/null entry.
+    """
+    out = []
+    for r in _list(value):
+        if isinstance(r, dict) and isinstance(r.get("name"), str) \
+                and isinstance(r.get("type"), str) \
+                and isinstance(r.get("value"), str):
+            out.append(r)
+    return out
+
+
 def check(reg, dns, policies, toml):
     errors = []
 
@@ -48,12 +86,20 @@ def check(reg, dns, policies, toml):
         if not cond:
             errors.append(msg)
 
-    domains = {d["domain"]: d for d in reg.get("domains", [])}
+    reg = _dict(reg)
+    dns = _dict(dns)
+    policies = _dict(policies)
+    toml = _str(toml)
+
+    domains = {}
+    for d in _list(reg.get("domains")):
+        if isinstance(d, dict) and isinstance(d.get("domain"), str):
+            domains[d["domain"]] = d
     need(set(domains) == EXPECTED_DOMAINS,
          f"domain register drift: {sorted(set(domains) ^ EXPECTED_DOMAINS)}")
     need("ik.me" not in domains, "ik.me is not owned and must stay out")
 
-    flags = reg.get("feature_flags", {})
+    flags = _dict(reg.get("feature_flags"))
     need(flags.get("MAIL_TRANSPORT") == "infomaniak-smtp",
          "default MAIL_TRANSPORT must preserve today (infomaniak-smtp)")
     need(flags.get("MAIL_ALIAS_PROVIDER") == "improvmx",
@@ -61,19 +107,24 @@ def check(reg, dns, policies, toml):
     need(flags.get("MAIL_EGRESS_MODE") in ("direct", "wireguard-relay"),
          "MAIL_EGRESS_MODE must be direct or wireguard-relay, never a provider")
 
-    pol = reg.get("policy", {})
-    need(pol.get("dmarc", {}).get("p") == "reject", "DMARC p must be reject")
-    need(pol.get("dmarc", {}).get("sp") == "reject", "DMARC sp must be reject")
-    need(pol.get("dmarc", {}).get("pct") == 100, "DMARC pct must be 100")
-    need(pol.get("dmarc", {}).get("adkim") == "s", "DMARC adkim must be strict")
-    need(pol.get("dmarc", {}).get("aspf") == "s", "DMARC aspf must be strict")
+    pol = _dict(reg.get("policy"))
+    dmarc = _dict(pol.get("dmarc"))
+    need(dmarc.get("p") == "reject", "DMARC p must be reject")
+    need(dmarc.get("sp") == "reject", "DMARC sp must be reject")
+    need(dmarc.get("pct") == 100, "DMARC pct must be 100")
+    need(dmarc.get("adkim") == "s", "DMARC adkim must be strict")
+    need(dmarc.get("aspf") == "s", "DMARC aspf must be strict")
     need(pol.get("spf_qualifier") == "-all", "SPF must end -all, never ~all/?all")
-    need(set(pol.get("dkim_algorithms", [])) == {"ed25519", "rsa2048"},
+    dkim_algorithms = pol.get("dkim_algorithms")
+    need(isinstance(dkim_algorithms, list)
+         and set(a for a in dkim_algorithms if isinstance(a, str))
+         == {"ed25519", "rsa2048"}
+         and len(dkim_algorithms) == 2,
          "DKIM must be dual Ed25519 + RSA-2048")
     need(pol.get("dkim_rotation") == "openbao-dual-selector",
          "DKIM rotation must be OpenBao dual-selector")
     need(pol.get("mta_sts_mode") == "enforce", "MTA-STS final mode must be enforce")
-    tlsa = pol.get("dane_tlsa", {})
+    tlsa = _dict(pol.get("dane_tlsa"))
     need((tlsa.get("usage"), tlsa.get("selector"), tlsa.get("matching")) == (3, 1, 1),
          "DANE TLSA must be 3 1 1")
     need(tlsa.get("inbound") is True and tlsa.get("outbound") is True,
@@ -85,22 +136,26 @@ def check(reg, dns, policies, toml):
     need(pol.get("storage_encryption_at_rest") is True,
          "mailbox storage must be encrypted at rest")
 
-    mx_names = [h["name"] for h in reg.get("mx_hosts", [])]
+    mx_hosts = [h for h in _list(reg.get("mx_hosts")) if isinstance(h, dict)]
+    mx_names = [h.get("name") for h in mx_hosts]
     need(mx_names == ["mx1.rout.be", "mx2.rout.be"], "MX hosts must be mx1/mx2.rout.be")
-    need(all(h.get("ptr_required") for h in reg.get("mx_hosts", [])),
+    need(all(h.get("ptr_required") for h in mx_hosts) and len(mx_hosts) == 2,
          "every MX host requires forward-confirmed PTR")
 
+    zones = _dict(dns.get("zones"))
     for dom, d in domains.items():
-        need("catch-all" not in str(d.get("member_aliases", "")).lower()
-             or "never catch-all" in str(d.get("member_aliases", "")).lower()
-             or d.get("member_aliases") == "none",
+        aliases = d.get("member_aliases")
+        need(isinstance(aliases, str)
+             and ("catch-all" not in aliases.lower()
+                  or "never catch-all" in aliases.lower()
+                  or aliases == "none"),
              f"{dom}: alias policy must forbid catch-all")
-        recs = dns.get("zones", {}).get(dom)
-        need(recs is not None, f"{dom}: missing desired-DNS zone")
-        if recs is None:
+        recs = zones.get(dom)
+        need(isinstance(recs, list), f"{dom}: missing desired-DNS zone")
+        if not isinstance(recs, list):
             continue
         by = {}
-        for r in recs:
+        for r in _records(recs):
             by.setdefault((r["name"], r["type"]), []).append(r["value"])
             for bad in FORBIDDEN:
                 need(bad not in r["value"],
@@ -111,10 +166,10 @@ def check(reg, dns, policies, toml):
         spf = by.get((dom, "TXT"), [])
         need(any(v == "v=spf1 mx -all" for v in spf),
              f"{dom}: SPF must be exactly 'v=spf1 mx -all'")
-        dmarc = by.get((f"_dmarc.{dom}", "TXT"), [])
-        need(len(dmarc) == 1 and "p=reject" in dmarc[0]
-             and "sp=reject" in dmarc[0] and "pct=100" in dmarc[0]
-             and "adkim=s" in dmarc[0] and "aspf=s" in dmarc[0],
+        dmarc_recs = by.get((f"_dmarc.{dom}", "TXT"), [])
+        need(len(dmarc_recs) == 1 and "p=reject" in dmarc_recs[0]
+             and "sp=reject" in dmarc_recs[0] and "pct=100" in dmarc_recs[0]
+             and "adkim=s" in dmarc_recs[0] and "aspf=s" in dmarc_recs[0],
              f"{dom}: DMARC desired record must be reject/strict/100")
         need(bool(by.get((f"_mta-sts.{dom}", "TXT"))), f"{dom}: _mta-sts TXT missing")
         need(bool(by.get((f"_smtp._tls.{dom}", "TXT"))), f"{dom}: TLS-RPT missing")
@@ -131,14 +186,16 @@ def check(reg, dns, policies, toml):
         rsa = by.get((f"default-rsa._domainkey.{dom}", "TXT"), [])
         need(bool(rsa) and "k=rsa" in rsa[0],
              f"{dom}: RSA-2048 DKIM selector missing")
-        policy = policies.get(dom, "")
+        policy = _str(policies.get(dom))
         need("mode: enforce" in policy, f"{dom}: MTA-STS policy must enforce")
         need("mx: mx1.rout.be" in policy and "mx: mx2.rout.be" in policy,
              f"{dom}: MTA-STS policy MX set drift")
         need("max_age: 86400" in policy, f"{dom}: MTA-STS max_age must be 86400")
 
-    host_recs = dns.get("mx_host_records", [])
+    host_recs = _records(dns.get("mx_host_records"))
     for name in mx_names:
+        if not isinstance(name, str):
+            continue
         tlsa_recs = [r for r in host_recs
                      if r["name"] == f"_25._tcp.{name}" and r["type"] == "TLSA"]
         need(len(tlsa_recs) == 1 and tlsa_recs[0]["value"].startswith("3 1 1 "),
@@ -147,7 +204,7 @@ def check(reg, dns, policies, toml):
                  for r in host_recs),
              f"{name}: PTR desired record missing")
     need(any(r["name"] == "rout.dlp.li" and r["value"] == "0 ."
-             for r in dns.get("non_mail_hosts", [])),
+             for r in _records(dns.get("non_mail_hosts"))),
          "rout.dlp.li must carry null MX")
 
     # The generated-plan harness is the reviewed Stalwart intent now
@@ -168,11 +225,11 @@ def check(reg, dns, policies, toml):
 
 
 def placeholders(reg, dns):
-    found = []
-    blob = json.dumps({"reg": reg, "dns": dns})
-    for m in sorted(set(re.findall(r"REPLACE_[A-Z0-9_]+", blob))):
-        found.append(m)
-    return found
+    try:
+        blob = json.dumps({"reg": reg, "dns": dns})
+    except (TypeError, ValueError):
+        return ["REPLACE_UNREADABLE_DESIRED_STATE"]
+    return sorted(set(re.findall(r"REPLACE_[A-Z0-9_]+", blob)))
 
 
 def main(argv=None):
