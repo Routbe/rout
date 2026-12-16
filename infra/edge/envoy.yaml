@@ -63,6 +63,7 @@ static_resources:
                 drain_timeout: 5s
                 delayed_close_timeout: 1s
                 max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
                 common_http_protocol_options:
                   idle_timeout: 60s
                   max_headers_count: 100
@@ -76,7 +77,6 @@ static_resources:
                   max_outbound_control_frames: 1000
                   max_inbound_priority_frames_per_stream: 100
                   max_inbound_window_update_frames_per_data_frame_sent: 10
-                  stream_error_on_invalid_http_message: true
                 # Header stripping lives on RDS routes (release_engine render_rds):
                 # HCM has no request_headers_to_remove field.
                 access_log:
@@ -140,6 +140,7 @@ static_resources:
                 drain_timeout: 5s
                 delayed_close_timeout: 1s
                 max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
                 common_http_protocol_options:
                   idle_timeout: 60s
                   max_headers_count: 100
@@ -153,7 +154,6 @@ static_resources:
                   max_outbound_control_frames: 1000
                   max_inbound_priority_frames_per_stream: 100
                   max_inbound_window_update_frames_per_data_frame_sent: 10
-                  stream_error_on_invalid_http_message: true
                 # Header stripping lives on RDS routes (release_engine render_rds):
                 # HCM has no request_headers_to_remove field.
                 forward_client_cert_details: SANITIZE_SET

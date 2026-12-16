@@ -29,6 +29,7 @@ static_resources:
                 drain_timeout: 5s
                 delayed_close_timeout: 1s
                 max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
                 common_http_protocol_options:
                   idle_timeout: 60s
                   max_headers_count: 100
@@ -42,7 +43,6 @@ static_resources:
                   max_outbound_control_frames: 1000
                   max_inbound_priority_frames_per_stream: 100
                   max_inbound_window_update_frames_per_data_frame_sent: 10
-                  stream_error_on_invalid_http_message: true
                 http_filters:
                   - name: envoy.filters.http.router
                     typed_config:

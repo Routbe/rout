@@ -48,6 +48,10 @@ echo "initramfs built: $(stat -c%s "$WORK/initramfs.gz") bytes"
 
 KERNEL="$(ls -t /boot/vmlinuz-* 2>/dev/null | head -1 || true)"
 [ -n "$KERNEL" ] || { echo "no /boot/vmlinuz-* kernel for QEMU" >&2; exit 1; }
+if [ ! -r "$KERNEL" ]; then
+  sudo cp "$KERNEL" "$WORK/vmlinuz" && sudo chmod 644 "$WORK/vmlinuz"
+  KERNEL="$WORK/vmlinuz"
+fi
 echo "booting $KERNEL under QEMU (TCG, 512MB)"
 timeout 180 qemu-system-x86_64 \
   -kernel "$KERNEL" -initrd "$WORK/initramfs.gz" \
