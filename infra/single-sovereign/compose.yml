@@ -10,7 +10,7 @@ x-app: &app
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
-  tmpfs: [/tmp:size=64m,mode=1777]
+  tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
   stop_grace_period: 35s
   logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
 services:
