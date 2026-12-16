@@ -26,8 +26,8 @@ python3 infra/scripts/supply-chain-check.py
 echo "== tofu fmt =="
 tofu fmt -check -recursive infra/opentofu
 
-echo "== tofu init (no backend, no credentials) + validate + test, both environments =="
-for env in staging exit-f; do
+echo "== tofu init (no backend, no credentials) + validate + test, all environments =="
+for env in staging exit-f single-sovereign; do
 (
   cd "infra/opentofu/environments/$env"
   tofu init -backend=false -input=false

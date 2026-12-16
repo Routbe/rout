@@ -418,6 +418,32 @@ def check(root: Path = ROOT) -> list[str]:
                    "mail_port25_enabled", "INK-WZY-83648-794"):
         need(needle in decision, f"dc4-a decision matrix must cover {needle}")
 
+    # single_sovereign: wired 1-node topology in its own environment,
+    # ram_gb an explicit 4-or-8 decision, pre-apply gate runs it, and
+    # exit-f keeps refusing the profile in the 11-node root.
+    single_vars = text("opentofu/environments/single-sovereign/variables.tf")
+    single_main = text("opentofu/environments/single-sovereign/main.tf")
+    single_tests = text(
+        "opentofu/environments/single-sovereign/tests/single_sovereign.tftest.hcl")
+    need('variable "ram_gb"' in single_vars
+         and "contains([4, 8], var.ram_gb)" in single_vars,
+         "single-sovereign ram_gb must be an explicit 4-or-8 decision")
+    need('variable "host_isolation_proof_ref"' in single_vars,
+         "single-sovereign must gate apply on the host isolation proof")
+    need(single_main.count('resource "openstack_compute_instance_v2"') == 1
+         and 'check "single_node_topology"' in single_main
+         and 'check "max_ram_per_node_8gb"' in single_main,
+         "single-sovereign must stay exactly 1 instance with topology and 8 GB checks")
+    need("single_sovereign_4gb_topology_and_cost" in single_tests
+         and "single_sovereign_8gb_topology_and_cost" in single_tests
+         and "ram_above_8gb_rejected" in single_tests,
+         "single-sovereign mock tests must cover 4 GB, 8 GB and the >8 GB refusal")
+    need("staging exit-f single-sovereign" in text("scripts/pre-apply-gate.sh"),
+         "pre-apply gate must validate the single-sovereign environment")
+    need("environments/single-sovereign" in text(
+        "opentofu/environments/exit-f/main.tf"),
+         "exit-f must point single_sovereign at its wired environment")
+
     # No secret-shaped values in infra/ (names and placeholders only).
     # A pure command substitution ("$(openssl rand ...)") is generated
     # throwaway material, not a literal value, so it is not flagged;
