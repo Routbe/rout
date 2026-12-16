@@ -1,0 +1,30 @@
+{
+  "_fixture": true,
+  "_note": "FIXTURE/MOCK API response for tests only; not live dc4-a truth.",
+  "data": [
+    {
+      "Name": "a2-ram4-disk50-perf1",
+      "VCPUs": 2,
+      "RAM": 4096,
+      "Disk": 50
+    },
+    {
+      "Name": "a4-ram8-disk20-perf1",
+      "VCPUs": 4,
+      "RAM": 8192,
+      "Disk": 20
+    },
+    {
+      "Name": "a4-ram16-disk50-perf1",
+      "VCPUs": 4,
+      "RAM": 16384,
+      "Disk": 50
+    },
+    {
+      "Name": "a8-ram32-disk50-perf1",
+      "VCPUs": 8,
+      "RAM": 32768,
+      "Disk": 50
+    }
+  ]
+}
