@@ -153,7 +153,16 @@ pub fn normalize_htu(url: &str) -> Option<String> {
     {
         return None;
     }
-    Some(alloc::format!("{scheme}://{host}{port_suffix}{path}"))
+    let normalized = alloc::format!("{scheme}://{host}{port_suffix}{path}");
+    // Idempotence guard: an input at the 2048 cap with no path
+    // gains a "/" and would exceed the cap, so a second
+    // normalize_htu would refuse its own output (fuzz-found,
+    // wave3 CI crash-4215875f). Refuse instead of emitting a
+    // non-idempotent normal form.
+    if normalized.len() > 2048 {
+        return None;
+    }
+    Some(normalized)
 }
 
 // --- bounded strict JSON (flat objects + one nested jwk object) -------
@@ -613,6 +622,21 @@ mod tests {
         ] {
             assert!(normalize_htu(bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn normalize_htu_at_cap_is_idempotent_or_refused() {
+        // Host sized so input is exactly at the cap with no
+        // path: output would be cap+1 with the added "/".
+        let host = "a".repeat(2048 - "https://".len());
+        let url = alloc::format!("https://{host}");
+        assert_eq!(url.len(), 2048);
+        assert_eq!(normalize_htu(&url), None);
+        // One byte shorter normalizes and is idempotent.
+        let host = "a".repeat(2047 - "https://".len());
+        let url = alloc::format!("https://{host}");
+        let once = normalize_htu(&url).expect("under cap");
+        assert_eq!(normalize_htu(&once).as_deref(), Some(once.as_str()));
     }
 
     #[test]

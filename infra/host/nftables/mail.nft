@@ -1,0 +1,40 @@
+#!/usr/sbin/nft -f
+# ROUT mail host firewall: default-deny ingress, egress and forward.
+# Stalwart on edge-net (public MX/submission/IMAPS) plus app-net
+# (10.10.2.61). Port 25 in/out exists here only as the target state:
+# the security group opens it solely when mail_port25_enabled is set
+# after Infomaniak proves outbound TCP/25 and custom PTR in dc4-a.
+# Until then the group is the closed gate and this ruleset alone
+# opens nothing. Backup leaves only through the object-storage
+# egress diode (rendered sets, infra/scripts/render-egress-diode.py).
+table inet rout {}
+flush table inet rout
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    tcp dport { 25, 465, 587, 993 } accept
+    ip saddr { 10.10.2.11, 10.10.2.12 } tcp dport 22 accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    oifname "br-*" tcp dport { 25, 465, 587, 993 } accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    # Outbound SMTP delivery, never into the internal nets.
+    meta nfproto ipv4 ip daddr != 10.10.0.0/16 tcp dport 25 accept
+    meta nfproto ipv6 tcp dport 25 accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3142, 53 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
+  }
+}

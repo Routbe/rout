@@ -76,3 +76,61 @@ variable "s3_private_endpoint_cidr" {
     error_message = "private-endpoint mode requires the real endpoint CIDR from the ticket answer."
   }
 }
+
+# --- Exit F parameters: every value below is a dc4-a ticket answer or
+# a measured staging fact, never a guess baked into the module. ---
+variable "private_mtu" {
+  type        = number
+  description = "MTU for the private app/data networks, measured on staging (DF ping / ip link) after the ticket answer. The 1500 default is the staging placeholder, not a claim about dc4-a."
+  default     = 1500
+  validation {
+    condition     = var.private_mtu >= 1280 && var.private_mtu <= 9000
+    error_message = "private_mtu must be between 1280 and 9000; measure it, do not guess it."
+  }
+}
+
+variable "ipv6_mode" {
+  type        = string
+  description = "dual-stack (TCP parity, QUIC closed) or dual-stack-udp443 (adds UDP 443 ingress on both families after UDP proof). There is no IPv4-only value."
+  default     = "dual-stack"
+  validation {
+    condition     = contains(["dual-stack", "dual-stack-udp443"], var.ipv6_mode)
+    error_message = "ipv6_mode must be dual-stack or dual-stack-udp443; IPv4-only is not selectable."
+  }
+}
+
+variable "object_storage_cidrs" {
+  type        = list(string)
+  description = "Stable object-storage CIDRs for the egress diode (TCP/443 only), from the ticket answer. Empty keeps the diode closed: no egress rule is created."
+  default     = []
+  validation {
+    condition = alltrue([for cidr in var.object_storage_cidrs :
+      can(cidrhost(cidr, 1)) &&
+      tonumber(split("/", cidr)[1]) > 0 &&
+      (strcontains(cidr, ":") ? tonumber(split("/", cidr)[1]) >= 32 : tonumber(split("/", cidr)[1]) >= 16)
+    ])
+    error_message = "object_storage_cidrs must be valid CIDRs, never a default route, no wider than /16 (v4) or /32 (v6)."
+  }
+}
+
+variable "vault_enabled" {
+  type        = bool
+  description = "Create the vault security group (3-node OpenBao Raft, app-net only)."
+  default     = false
+}
+
+variable "mail_enabled" {
+  type        = bool
+  description = "Create the mail security group (Stalwart, edge-net plus app-net)."
+  default     = false
+}
+
+variable "mail_port25_enabled" {
+  type        = bool
+  description = "Open SMTP port 25 in/out on the mail group. Only after Infomaniak proves outbound TCP/25 and custom PTR in dc4-a."
+  default     = false
+  validation {
+    condition     = !var.mail_port25_enabled || var.mail_enabled
+    error_message = "mail_port25_enabled requires mail_enabled; port 25 never opens on a node that is not the mail node."
+  }
+}

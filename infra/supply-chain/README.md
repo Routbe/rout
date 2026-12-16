@@ -75,3 +75,15 @@ its checks, and no flag subsets or weakens it. The gate itself
 authorises nothing: apply additionally needs the Q7 evidence
 variables, the mirror/cosign/SBOM gate above, and explicit operator
 akkoord.
+
+## Required images (Exit F)
+
+`pins.json` `required_images` names the images the Exit F topology
+needs but does not yet pin: `openbao`, `envoy`, `stalwart`,
+`postgres-patroni` (custom PG18+Patroni+pgBackRest) and `etcd`.
+Static checks record them; `--require-mirror` refuses while any of
+them lacks a linux/amd64 manifest digest pin, so no node can pull
+them on a tag or from an upstream registry. Pinning one means: exact
+version, amd64 manifest digest (index recorded as provenance),
+mirror path, Cosign signature and CycloneDX SBOM attestation for
+that digest, in the same reviewed change.
