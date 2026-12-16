@@ -1,0 +1,8 @@
+[Unit]
+Description=Run ROUT alert check every minute
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=rout-alert-check.service
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+flush ruleset
+table inet rout_single {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ip protocol icmp accept
+    ip6 nexthdr icmpv6 accept
+    tcp dport {80,443} accept
+    udp dport {443,51820} accept
+    iifname "wg0" tcp dport 22 accept
+  }
+  chain forward { type filter hook forward priority 0; policy drop; }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    udp dport {53,123} accept
+    tcp dport {53,80,443} accept
+    udp dport 51820 accept
+    ip protocol icmp accept
+    ip6 nexthdr icmpv6 accept
+  }
+}

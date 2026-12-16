@@ -1,0 +1,20 @@
+[Unit]
+Description=ROUT single-sovereign bundle (Caddy + rout + rout-admin, Neon 0334)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+OnFailure=rout-alert@%n.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/rout/single-sovereign
+EnvironmentFile=/etc/rout/single-sovereign.env
+ExecStartPre=/usr/bin/python3 scripts/verify-bundle.py /opt/rout/single-sovereign
+ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait --wait-timeout 180 rout rout-admin caddy
+ExecStop=/usr/bin/docker compose -f compose.yml down
+MemoryMax=6G
+MemorySwapMax=0
+CPUQuota=350%
+TasksMax=1024
+[Install]
+WantedBy=multi-user.target

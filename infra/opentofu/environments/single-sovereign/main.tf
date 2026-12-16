@@ -89,7 +89,7 @@ locals {
     level1_ports            = 20
     fits_level1_quota       = true
     level2_requested        = "100 ports, 50 subnets, broader compute (requested 2026-12-15, switch unconfirmed 2026-12-16)"
-    apply_blocked           = "dc4-a ticket answers + Level 2 confirmation + working credential route + flavor-name discovery + host isolation proof + explicit akkoord; EUR 300 credits until 2027-03-31 confirmed in writing are not an apply akkoord"
+    apply_blocked           = "host isolation proof + exact plan + explicit GO; Level 1 quota is enough (Jona 2026-12-16), do not wait for Level 2"
     credits_eur             = 300
     credits_until           = "2027-03-31"
     fixed_months_on_credits = 300 / local.sizing_breakdown.total_2027
@@ -267,7 +267,8 @@ resource "openstack_networking_secgroup_rule_v2" "egress_internet_v6" {
 # no witness. Metadata records the trade-off in the plan itself.
 resource "openstack_compute_instance_v2" "single" {
   name              = "rout-single-1"
-  image_id          = var.image_id
+  image_id          = var.image_id != "" ? var.image_id : null
+  image_name        = var.image_id == "" ? var.image_name : null
   flavor_name       = local.sizing.flavor_name
   key_pair          = var.key_pair_name
   availability_zone = var.availability_zone
@@ -286,6 +287,9 @@ resource "openstack_compute_instance_v2" "single" {
     hw_attest     = var.hw_attestation_mode
     ipv6_mode     = var.ipv6_mode
     private_mtu   = tostring(var.private_mtu)
+    floating_mtu  = tostring(var.floating_mtu)
+    volume_type   = var.volume_type
+    image_name    = var.image_name
   })
 }
 

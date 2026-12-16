@@ -1,0 +1,18 @@
+[Unit]
+Description=ROUT RAM/PSI/cgroup sampler (10s JSONL)
+After=rout-single.service
+OnFailure=rout-alert@%n.service
+[Service]
+User=rout-monitor
+Group=rout-monitor
+ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/ram-sampler.py --interval 10
+Restart=always
+RestartSec=5s
+MemoryMax=128M
+MemorySwapMax=0
+ProtectSystem=strict
+ReadWritePaths=/var/log/rout
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

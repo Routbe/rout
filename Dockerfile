@@ -20,24 +20,28 @@ RUN bun install --frozen-lockfile --ignore-scripts \
 
 FROM dependencies AS builder
 ARG SOURCE_DATE_EPOCH=0
-ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C
+ARG VITE_APP_MODE=public
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C VITE_APP_MODE=${VITE_APP_MODE} APP_MODE=${VITE_APP_MODE}
+RUN test "$VITE_APP_MODE" = public -o "$VITE_APP_MODE" = admin
 COPY . .
 RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
  && bun run build:selfhost \
  && find /app/dist -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
-FROM oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb AS runtime
+FROM node:22.23.5-bookworm-slim@sha256:d20a7b8b4184bf74fe77499b5460a3d69e582bc733d50287e40c3fe791764851 AS runtime
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
-COPY --from=builder --chown=bun:bun /app/dist ./dist
-COPY --from=builder --chown=bun:bun /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
-COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts ./src/lib/
+ARG VITE_APP_MODE=public
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true APP_MODE=${VITE_APP_MODE}
+COPY --from=builder /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
+COPY --from=builder --chown=node:node /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts /app/src/lib/db-tls.ts ./src/lib/
 # postgres has no runtime dependencies; needed by the independent pre-flight only.
-COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
-USER bun
+COPY --from=builder --chown=node:node /app/node_modules/postgres ./node_modules/postgres
+USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD bun -e 'const t=process.env.READYZ_TOKEN??"";const r=await fetch("http://127.0.0.1:3000/api/readyz",{headers:t?{authorization:`Bearer ${t}`}:{}});process.exit(r.ok?0:1)'
-CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec bun dist/server/index.mjs"]
+CMD ["sh", "-c", "bun scripts/verify-selfhost.ts --config-only && exec node dist/server/index.mjs"]
 # Migration runner image: same digest-pinned Bun, non-root, read-only
 # rootfs in compose/CI. Runs scripts/migrate.ts with MIGRATION_URL only;
 # never receives runtime secrets. Build: docker build --target migrator .

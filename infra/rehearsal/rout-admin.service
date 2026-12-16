@@ -1,5 +1,5 @@
 [Unit]
-Description=ROUT admin (single_sovereign, isolated; vault KEK only here)
+Description=ROUT admin (single_sovereign, isolated; vault KEK never here)
 After=network-online.target
 [Service]
 ExecStart=/usr/local/bin/rout-admin
