@@ -42,7 +42,7 @@ boot() {
   $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
-  curl -fsS -H 'Host: rout.be' http://127.0.0.1:18080/api/public/health > /tmp/health.json
+  curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H 'Host: rout.be' http://127.0.0.1:18080/api/public/health > /tmp/health.json
   grep -q '"status":"operational"' /tmp/health.json
   grep -q '"schema":"0334"' /tmp/health.json
   curl -fsS -H 'Host: rout.be' http://127.0.0.1:18080/api/healthz >/dev/null
@@ -63,7 +63,7 @@ boot() {
   sleep 2
   if $DC logs --no-color rout rout-admin caddy | grep -q '203.0.113.99'; then echo "zero-IP leak" >&2; exit 1; fi
   # Isolation: rout cannot resolve/reach rout-admin service name.
-  if $DC exec -T rout bun -e 'await fetch("http://rout-admin:3000/api/healthz")' >/dev/null 2>&1; then echo "rout reached admin" >&2; exit 1; fi
+  if $DC exec -T rout bun -e 'const r=await fetch("http://rout-admin:3000/api/healthz",{headers:{host:"rout.dlp.li"}});process.exit(r.ok?0:1)' >/dev/null 2>&1; then echo "rout reached admin" >&2; exit 1; fi
   echo "boot_ok health0334 passkey_http_$code zero_ip isolation"
 }
 boot

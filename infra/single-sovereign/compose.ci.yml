@@ -4,12 +4,12 @@ services:
   rout:
     image: rout-single-ci:public
     env_file: !override [./ci/rout.env]
-    networks: [rout-edge, rout-egress, ci-db-net]
+    networks: [rout-edge, rout-egress, ci-db-public]
     depends_on: {ci-db: {condition: service_healthy}}
   rout-admin:
     image: rout-single-ci:admin
     env_file: !override [./ci/rout-admin.env]
-    networks: [admin-edge, admin-egress, ci-db-net]
+    networks: [admin-edge, admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
   caddy:
     ports: !override ["127.0.0.1:18080:8080", "127.0.0.1:18443:8443"]
@@ -25,6 +25,9 @@ services:
     environment: {POSTGRES_PASSWORD: ci-owner-password, POSTGRES_DB: rout}
     command: [postgres, -c, ssl=on, -c, ssl_cert_file=/run/tls/server.crt, -c, ssl_key_file=/run/tls/server.key, -c, ssl_min_protocol_version=TLSv1.3]
     volumes: [./ci/tls:/run/tls:ro, ./ci/init.sql:/docker-entrypoint-initdb.d/init.sql:ro]
-    networks: [ci-db-net]
+    # The DB is the only shared CI service, but it joins two separate
+    # internal networks so rout and rout-admin never share a network and
+    # cannot resolve or reach each other by service name.
+    networks: [ci-db-public, ci-db-admin]
     healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres -d rout"], interval: 2s, timeout: 2s, retries: 30}
-networks: {ci-db-net: {internal: true}}
+networks: {ci-db-public: {internal: true}, ci-db-admin: {internal: true}}

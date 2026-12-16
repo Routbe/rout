@@ -51,7 +51,7 @@ services:
   caddy:
     platform: linux/amd64
     image: caddy:2.10.2-alpine@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83
-    user: "10003:10003"
+    user: "1000:1000"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
