@@ -33,6 +33,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang llvm libbpf-dev qemu-system-x86 gcc openssl
       - name: Apex proof suite (13 tests, real tools, negatives included)
+        env:
+          APEX_REQUIRE_TOOLS: "1"
         run: python3 infra/tests/test_apex.py 2>&1 | tee "$RUNNER_TEMP/apex.log"
       - name: Upload apex evidence
         if: always()

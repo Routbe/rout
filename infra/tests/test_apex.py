@@ -1,4 +1,14 @@
-import json,os,socket,subprocess,sys,tempfile,threading,time,unittest
+import json,os,shutil,socket,subprocess,sys,tempfile,threading,time,unittest
+def require_tool(test,name,extra=None):
+ # Proof lane (apex.yml) sets APEX_REQUIRE_TOOLS=1: missing tool = FAIL.
+ # Other lanes (infra policy gate unittest discover) lack clang/qemu:
+ # explicit skip there, never a silent pass of the proof itself.
+ ok=shutil.which(name) and (extra is None or os.path.exists(extra))
+ if not ok:
+  msg=f'GAP tool absent in this lane: {name} {extra or ""}'
+  if os.environ.get('APEX_REQUIRE_TOOLS')=='1': test.fail(msg)
+  test.skipTest(msg)
+
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),"..","apex"))
 import verity_ab as V, edge_tlog as E, isolation as I, spiffe_mtls as S
 class T(unittest.TestCase):
@@ -41,6 +51,7 @@ class T(unittest.TestCase):
     self.assertEqual(c.recv(8),want); c.close()
     out,_=p.communicate(); self.assertEqual(p.returncode,want_rc); self.assertIn(f"uid={os.getuid()}",out)
  def test_sockops_compile(self):
+  require_tool(self,'clang','/usr/include/bpf/bpf_helpers.h')
   with tempfile.TemporaryDirectory() as d:
    src=os.path.join(os.path.dirname(__file__),"..","apex","sockops.bpf.c")
    r=subprocess.run(["clang","-O2","-target","bpf","-I/usr/include/x86_64-linux-gnu","-c",src,"-o",f"{d}/s.o"],capture_output=True,text=True)
@@ -87,6 +98,7 @@ class T(unittest.TestCase):
   # Real QEMU boot of generated A/B payload: BIOS boot sector writes the
   # selected slot + roothash prefix to serial, then halts. Proves QEMU
   # boot-path execution of the selection; NOT a UKI/kernel boot (GAP).
+  require_tool(self,'qemu-system-x86_64')
   ab=V.AB(); ab.install("B",True); slot=ab.boot()
   msg=f"APEX-AB slot={slot} roothash={'a'*16} verity=panic-on-corruption\r\n".encode()
   code=bytearray([0xBE,0x00,0x7C])  # placeholder, patched below
