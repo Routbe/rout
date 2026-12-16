@@ -83,6 +83,54 @@ state lives in `domains.json` + `dns-desired.json`; the gate is
 - No bulk alias overwrite: conflicts are manual, tombstoned aliases
   are never reissued.
 
+## Warmup schema (before step 4, outbound-first)
+
+Per sending domain and per stream (`auth` and `system` warm separately;
+the auth stream is never warmup traffic — real auth mail only, capped by
+the same table). Caps are desired state in `domains.json`
+(`policy.warmup`), validator-pinned monotonic, day-1 cap <= 50:
+
+| Day | Max per domain per day |
+|---|---|
+| 1 | 50 |
+| 2 | 100 |
+| 3 | 250 |
+| 4 | 500 |
+| 5 | 1000 |
+| 6 | 2500 |
+| 7 | 5000 |
+
+- Seed list per major receiver (Gmail, Outlook, Yahoo, iCloud, Proton)
+  checked daily for inbox/spam placement before raising the cap.
+- Automatic pause (no cap raise, hold queue, alarm) at bounce rate
+  > 2% or complaint rate > 0.1% on any stream/domain, or any DMARC
+  rua failure spike. Resume only after the cause is named in the
+  cutover log; never resume by raising thresholds.
+- Warmup traffic is real system mail only; no synthetic bulk to seeds
+  beyond the seed-list checks.
+
+## BIMI / CAA / DNSSEC / MTA-STS max_age (desired state, gated)
+
+- **DNSSEC first:** every zone signed (ECDSA P-256 or Ed25519), DS at
+  the registrar, AD bit verified from two resolvers, before DANE TLSA
+  publication in step 2. `dns-desired.json` carries
+  `REPLACE_DNSSEC_DS_DIGEST` per zone; `--apply-ready` refuses until
+  the real DS digests replace them.
+- **CAA:** desired records allow only `letsencrypt.org` (issue +
+  issuewild, iodef postmaster@rout.be). Publish only after the CA
+  inventory proves no other CA renews any host in the zone
+  (`policy.caa.publish_gate`); an LE-only CAA published early breaks
+  a Vercel/other-CA renewal. Publication is its own akkoord step.
+- **BIMI:** `default._bimi` desired records exist for the four sending
+  domains with the self-hosted SVG Tiny-PS logo
+  (`https://rout.be/brand/bimi.svg`) and `a=PENDING_BIMI_CERT_DECISION`.
+  Activate only after the DMARC p=reject pct=100 soak with clean rua
+  reports, and after the CMC-vs-VMC decision; BIMI never gates the
+  mail cutover itself.
+- **MTA-STS max_age:** 86400 during the enforce soak; raise policy
+  files to 604800 only after the 7d soak (step 8) is clean, one
+  domain at a time, bumping the `_mta-sts` TXT id each time.
+
 ## Verplicht staging-runbook (gate vóór activatie, 2026-12-15)
 
 De CI-containerproof draaide Stalwart met een **self-signed ephemeral

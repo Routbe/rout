@@ -10,14 +10,29 @@ describe("AT Protocol handles", () => {
   it("rejects garbage", () => expect(normalizeAtHandle("a b", AT_NETWORKS.bluesky)).toBeNull());
 });
 
+
+/** RFC 8484 wire TXT answer (EU DoH), as decodeDohResponse expects. */
+function txtWire(txt: string): Response {
+  const name = "_atproto.example.be".split(".")
+    .flatMap((l) => [l.length, ...Buffer.from(l)]);
+  const rdata = [txt.length, ...Buffer.from(txt)];
+  const bytes = new Uint8Array([
+    0, 0, 0x81, 0xa0, 0, 1, 0, 1, 0, 0, 0, 0,
+    ...name, 0, 0, 16, 0, 1,
+    0xc0, 0x0c, 0, 16, 0, 1, 0, 0, 0, 60,
+    (rdata.length >> 8) & 255, rdata.length & 255, ...rdata,
+  ]);
+  return new Response(bytes, { headers: { "content-type": "application/dns-message" } });
+}
+
 describe("AT ownership proofs", () => {
   afterEach(() => vi.unstubAllGlobals());
   it.each(["anna.rout.be", "anna.u.rout.be", "anna.r.rout.be"])("verifies %s against its resolved account", async (host) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ Answer: [{ data: '"did=did:plc:abc123"' }] }))).mockResolvedValueOnce(new Response(JSON.stringify({ handle: host }))));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(txtWire("did=did:plc:abc123")).mockResolvedValueOnce(new Response(JSON.stringify({ handle: host }))));
     expect(await verifyAtHandle("bluesky", host, "anna")).toEqual({ ok: true, did: "did:plc:abc123", handle: host, network: "bluesky" });
   });
   it("rejects a nested lookalike without a bio proof", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ Answer: [{ data: '"did=did:plc:abc123"' }] }))).mockResolvedValueOnce(new Response(JSON.stringify({ handle: "other.anna.rout.be", description: "https://rout.be/annabel" }))));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(txtWire("did=did:plc:abc123")).mockResolvedValueOnce(new Response(JSON.stringify({ handle: "other.anna.rout.be", description: "https://rout.be/annabel" }))));
     expect(await verifyAtHandle("bluesky", "other.anna.rout.be", "anna")).toEqual({ ok: false, reason: "link_missing" });
   });
   it("joins segmented TXT strings", () => {

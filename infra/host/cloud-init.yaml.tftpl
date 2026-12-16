@@ -59,6 +59,7 @@ write_files:
       fs.protected_hardlinks=1
       fs.protected_symlinks=1
       fs.suid_dumpable=0
+      kernel.core_pattern=|/bin/false
       vm.swappiness=0
   - path: /etc/security/limits.d/rout.conf
     content: |
@@ -90,6 +91,16 @@ write_files:
       PG_FENCING_MODE=${pg_fencing_mode}
       PG_ETCD_VOTER_COUNT=${pg_etcd_voters}
 %{ endif }
+  - path: /etc/rout/exit-f.env
+    permissions: "0644"
+    content: |
+      EDGE_FAILOVER_MODE=${edge_failover_mode}
+      PRIVATE_MTU=${private_mtu}
+      HW_ATTESTATION_MODE=${hw_attestation_mode}
+      CINDER_WAL_TYPE=${cinder_wal_type}
+      IPV6_MODE=${ipv6_mode}
+      MAIL_PORT25_ENABLED=${mail_port25_enabled}
+      EGRESS_DIODE_CIDR_COUNT=${egress_diode_cidr_count}
 %{ if role != "edge" }
   - path: /etc/apt/apt.conf.d/99rout-proxy
     content: |
@@ -99,7 +110,7 @@ write_files:
 runcmd:
   - hostnamectl set-hostname ${node_name}
   - grep -q rout-edge-1 /etc/hosts || cat /etc/rout/hosts.rout >> /etc/hosts
-  - mkdir -p /opt/rout /srv/rout/etcd /srv/rout/postgres /srv/rout/admin
+  - mkdir -p /opt/rout /srv/rout/etcd /srv/rout/postgres /srv/rout/admin /srv/rout/openbao /srv/rout/stalwart /run/openbao /run/stalwart
   - systemctl daemon-reload
   - systemctl enable --now 'run-rout\x2dsecrets.mount'
   - sysctl --system

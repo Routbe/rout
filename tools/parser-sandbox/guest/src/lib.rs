@@ -572,6 +572,13 @@ mod pdf {
                 .iter()
                 .position(|c| *c == b']')
                 .ok_or(REJECT_MALFORMED)?;
+            // A stray ']' before '[' ("] [0 10 20 30]") is
+            // malformed, not a range: reject cleanly instead of
+            // panicking on the reversed slice rest[open+1..close]
+            // (wasm trap). Found by wave3 fuzz_pdf_pades.
+            if close < open {
+                return Err(REJECT_MALFORMED);
+            }
             let nums = parse_four_ints(&rest[open + 1..close]).ok_or(REJECT_MALFORMED)?;
             let [a, b, c, d] = nums;
             let total = input.len() as u64;
@@ -773,5 +780,13 @@ mod tests {
             parse(KIND_CBOR_ATTESTATION, &vec![0u8; MAX_CBOR_BYTES + 1]),
             REJECT_TOO_LARGE
         );
+    }
+
+    #[test]
+    fn pdf_rejects_stray_close_bracket_before_byterange() {
+        // Regression: "] [" used to panic on a reversed slice
+        // (wasm trap instead of clean REJECT_MALFORMED).
+        let pdf = b"%PDF-1.7\n1 0 obj<</Root 2 0 R>>endobj\n2 0 obj<</Type/Sig/ByteRange ] [0 10 20 30]/Contents<00>>endobj\nstartxref\n0\n%%EOF\n";
+        assert_eq!(parse(KIND_PADES_PDF, pdf), REJECT_MALFORMED);
     }
 }

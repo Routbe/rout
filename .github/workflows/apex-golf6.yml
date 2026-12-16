@@ -1,0 +1,109 @@
+# Apex golf 6: exhaustive protocol models, hermetic two-builder
+# bit-identical build, cargo-deny + cargo-auditable supply gates.
+# Dev/CI only; nothing here touches live infra. Not a required check
+# without Jona's akkoord.
+name: Apex golf6 (models + two-builder + supply)
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-models/**"
+      - ".github/workflows/apex-golf6.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-golf6-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  models:
+    name: Exhaustive models (cutover/Envoy/lease/Shamir + mutants)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/rout-models
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Model tests (mutants must be caught)
+        run: cargo test --locked -- --nocapture
+      - name: Model metrics
+        run: cargo run --release --locked
+
+  two-builder:
+    name: Hermetic two-builder bit-identical SHA256
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+      # Two builders = two isolated source copies, different build
+      # paths, different umask/hostname env, cache-free target dirs,
+      # SOURCE_DATE_EPOCH pinned, path remapping on. Bit-identical
+      # SHA256 or the job fails. GAP: same runner image both times —
+      # this proves determinism, not builder independence (that
+      # needs a second hoster/OS, staging).
+      - name: Build twice, compare SHA256
+        env:
+          TZ: UTC
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          for n in a b; do
+            rm -rf "$RUNNER_TEMP/builder-$n"
+            mkdir -p "$RUNNER_TEMP/builder-$n"
+            cp -r crates/rout-models "$RUNNER_TEMP/builder-$n/"
+            ( umask 0$([ "$n" = a ] && echo 22 || echo 27)
+              cd "$RUNNER_TEMP/builder-$n/rout-models"
+              HOSTNAME="builder-$n" RUSTFLAGS="--remap-path-prefix=$RUNNER_TEMP/builder-$n=/build -C debuginfo=0" \
+                cargo build --release --locked --offline )
+          done
+          sha256sum "$RUNNER_TEMP/builder-a/rout-models/target/release/rout-models" \
+                    "$RUNNER_TEMP/builder-b/rout-models/target/release/rout-models"
+          cmp "$RUNNER_TEMP/builder-a/rout-models/target/release/rout-models" \
+              "$RUNNER_TEMP/builder-b/rout-models/target/release/rout-models"
+          echo "two-builder: bit-identical"
+
+  supply:
+    name: cargo-deny + cargo-auditable (rout-models)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: crates/rout-models
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+      - name: Install cargo-deny + cargo-auditable (pinned, locked)
+        run: |
+          cargo install cargo-deny --version 0.19.0 --locked
+          cargo install cargo-auditable --version 0.6.4 --locked
+      - name: cargo-deny (licenses/bans/sources/advisories)
+        run: cargo deny check
+      - name: cargo-auditable build embeds dependency audit data
+        run: |
+          cargo auditable build --release --locked
+          ls -la target/release/rout-models

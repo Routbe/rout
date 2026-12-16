@@ -44,6 +44,7 @@ static_resources:
     # clients without ML-KEM. TLS 1.3 only on the own edge; the PQ group
     # is a TLS 1.3 group, and a 1.2 fallback would be a downgrade path.
     - name: public_https
+      per_connection_buffer_limit_bytes: 1048576
       address:
         socket_address: { address: "::", port_value: 443, ipv4_compat: true }
       filter_chains:
@@ -54,6 +55,28 @@ static_resources:
                 stat_prefix: public
                 use_remote_address: false
                 skip_xff_append: true
+                # Apex wave2 anti-abuse bounds (Rapid Reset / Slowloris /
+                # header flood). Proven against the pinned Envoy binary by
+                # infra/apex-wave2/envoy/attack.py; values are asserted
+                # there so test and production cannot drift apart.
+                request_timeout: 10s
+                drain_timeout: 5s
+                delayed_close_timeout: 1s
+                max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
+                common_http_protocol_options:
+                  idle_timeout: 60s
+                  max_headers_count: 100
+                  headers_with_underscores_action: REJECT_REQUEST
+                http2_protocol_options:
+                  hpack_table_size: 4096
+                  max_concurrent_streams: 100
+                  initial_stream_window_size: 65536
+                  initial_connection_window_size: 1048576
+                  max_outbound_frames: 10000
+                  max_outbound_control_frames: 1000
+                  max_inbound_priority_frames_per_stream: 100
+                  max_inbound_window_update_frames_per_data_frame_sent: 10
                 # Header stripping lives on RDS routes (release_engine render_rds):
                 # HCM has no request_headers_to_remove field.
                 access_log:
@@ -91,6 +114,17 @@ static_resources:
                     private_key: { filename: /run/rout-secrets/edge/public.key }
               # No client certificate on the public surface.
               require_client_certificate: false
+              # Shared active-active session-ticket keys: both edge
+              # nodes encrypt with the same current key and decrypt
+              # with current+previous, rotated hourly from OpenBao
+              # into tmpfs only (infra/scripts/ticket-key-rotation.py).
+              # 80-byte keys, RAM-only, mode 0600; a node that cannot
+              # fetch a fresh set keeps the old files and alarms.
+              session_ticket_keys:
+                keys:
+                  - filename: /run/rout-secrets/edge/ticket-key-current
+                  - filename: /run/rout-secrets/edge/ticket-key-previous
+              session_timeout: 3600s
 
     # Admin surface: mTLS client-certificate gate (dedicated admin client
     # CA) before any HTTP is spoken, mirroring the Caddy require_and_verify
@@ -98,6 +132,7 @@ static_resources:
     # certificate subject is forwarded as X-Admin-Client-Subject (set only
     # here, stripped on the public listener) for passkey-identity binding.
     - name: admin_https
+      per_connection_buffer_limit_bytes: 1048576
       address:
         socket_address: { address: "::", port_value: 8443, ipv4_compat: true }
       filter_chains:
@@ -108,6 +143,28 @@ static_resources:
                 stat_prefix: admin
                 use_remote_address: false
                 skip_xff_append: true
+                # Apex wave2 anti-abuse bounds (Rapid Reset / Slowloris /
+                # header flood). Proven against the pinned Envoy binary by
+                # infra/apex-wave2/envoy/attack.py; values are asserted
+                # there so test and production cannot drift apart.
+                request_timeout: 10s
+                drain_timeout: 5s
+                delayed_close_timeout: 1s
+                max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
+                common_http_protocol_options:
+                  idle_timeout: 60s
+                  max_headers_count: 100
+                  headers_with_underscores_action: REJECT_REQUEST
+                http2_protocol_options:
+                  hpack_table_size: 4096
+                  max_concurrent_streams: 100
+                  initial_stream_window_size: 65536
+                  initial_connection_window_size: 1048576
+                  max_outbound_frames: 10000
+                  max_outbound_control_frames: 1000
+                  max_inbound_priority_frames_per_stream: 100
+                  max_inbound_window_update_frames_per_data_frame_sent: 10
                 # Header stripping lives on RDS routes (release_engine render_rds):
                 # HCM has no request_headers_to_remove field.
                 forward_client_cert_details: SANITIZE_SET
@@ -139,6 +196,11 @@ static_resources:
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
               require_client_certificate: true
+              session_ticket_keys:
+                keys:
+                  - filename: /run/rout-secrets/edge/ticket-key-current
+                  - filename: /run/rout-secrets/edge/ticket-key-previous
+              session_timeout: 3600s
               common_tls_context:
                 tls_params:
                   tls_minimum_protocol_version: TLSv1_3

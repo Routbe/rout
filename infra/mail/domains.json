@@ -140,6 +140,32 @@
     },
     "policy": {
         "arc_sealing": true,
+        "bimi": {
+            "activation": "only after DMARC p=reject pct=100 soak with clean rua reports",
+            "certificate": "PENDING_BIMI_CERT_DECISION",
+            "certificate_note": "CMC (no trademark registration) vs VMC decision is Jona's; Gmail requires one of them. Token deliberately not REPLACE_* so BIMI never blocks the mail cutover gate; validator accepts only this token or an https certificate URL.",
+            "domains": [
+                "rout.be",
+                "send.rout.be",
+                "maximilien.brussels",
+                "delplanche.com"
+            ],
+            "logo": "self-hosted SVG Tiny-PS, no third-party logo host",
+            "logo_url": "https://rout.be/brand/bimi.svg",
+            "required_before_cutover": false,
+            "selector": "default"
+        },
+        "caa": {
+            "iodef": "mailto:postmaster@rout.be",
+            "issue": [
+                "letsencrypt.org"
+            ],
+            "issuewild": [
+                "letsencrypt.org"
+            ],
+            "publish_gate": "ca-inventory-verified",
+            "publish_gate_note": "Desired state only. Before publishing, inventory which CA actually issues for every host in the zone (own edge ACME vs Vercel-managed certs); publishing an LE-only CAA while another CA renews a host breaks that renewal. Validator pins intent, runbook step gates publication."
+        },
         "catch_all": false,
         "dane_tlsa": {
             "inbound": true,
@@ -162,14 +188,71 @@
             "rua": "dmarc@rout.be",
             "sp": "reject"
         },
+        "dnssec": {
+            "ad_bit_required_for_verification": true,
+            "algorithm": "ecdsa-p256-sha256-or-ed25519",
+            "ds_at_registrar": true,
+            "required": true,
+            "required_note": "DANE TLSA publication requires a signed zone; dns-desired.json carries a REPLACE_DNSSEC_DS_DIGEST per zone so --apply-ready refuses until DS proof exists. send.rout.be is inside the rout.be zone.",
+            "zones": [
+                "rout.be",
+                "dlp.li",
+                "maximilien.brussels",
+                "maximilien.site",
+                "delplanche.com",
+                "delplanche.cloud"
+            ]
+        },
         "inbound_tls": "required-opportunistic-dane-mta-sts",
         "mta_sts_max_age": 86400,
+        "mta_sts_max_age_after_soak": 604800,
         "mta_sts_mode": "enforce",
         "outbound_tls": "dane-and-mta-sts-enforced-no-plaintext-fallback-for-enforcing-domains",
         "queue_encryption_at_rest": true,
         "spf_qualifier": "-all",
         "srs_forwarding": true,
         "storage_encryption_at_rest": true,
-        "tls_rpt_rua": "dmarc@rout.be"
+        "tls_rpt_rua": "dmarc@rout.be",
+        "warmup": {
+            "auth_stream_is_never_warmup_traffic": true,
+            "automatic_pause": true,
+            "bounce_rate_pause_pct": 2,
+            "complaint_rate_pause_pct": 0.1,
+            "seed_list_per_major_receiver_required": true,
+            "stages": [
+                {
+                    "day": 1,
+                    "max_per_domain_per_day": 50
+                },
+                {
+                    "day": 2,
+                    "max_per_domain_per_day": 100
+                },
+                {
+                    "day": 3,
+                    "max_per_domain_per_day": 250
+                },
+                {
+                    "day": 4,
+                    "max_per_domain_per_day": 500
+                },
+                {
+                    "day": 5,
+                    "max_per_domain_per_day": 1000
+                },
+                {
+                    "day": 6,
+                    "max_per_domain_per_day": 2500
+                },
+                {
+                    "day": 7,
+                    "max_per_domain_per_day": 5000
+                }
+            ],
+            "streams_separate": [
+                "auth",
+                "system"
+            ]
+        }
     }
 }

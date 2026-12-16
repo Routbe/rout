@@ -18,7 +18,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/hooks/useAuth";
-import { enclave } from "@/lib/crypto-enclave/client";
 import { getVerificationState } from "@/lib/verification.functions";
 import { verificationCta } from "@/lib/studio-access";
 
@@ -63,12 +62,6 @@ interface Props {
   /** Autosave-status: toont "✓ Opgeslagen" in de accordeonkop. */
   saving?: boolean;
   savedAt?: number | null;
-}
-
-/** Gravatar accepteert sinds 2024 een SHA-256 van het e-mailadres. */
-async function gravatarUrl(email: string): Promise<string> {
-  const hex = await enclave.hash.sha256Hex(email.trim().toLowerCase());
-  return `https://gravatar.com/avatar/${hex}?s=512&d=404`;
 }
 
 /**
@@ -116,17 +109,9 @@ export function ProfileBasicInfoAccordion({
     if (!raw) return;
     setFetching(true);
     try {
-      if (raw.includes("@") && !raw.startsWith("http")) {
-        const url = await gravatarUrl(raw);
-        const res = await fetch(url, { method: "GET", mode: "cors" }).catch(() => null);
-        if (!res || !res.ok) {
-          toast.error(t("studio.basic.noGravatar"));
-          return;
-        }
-        onAvatarUrlChange(url);
-        toast.success(t("studio.basic.gravatarOk"));
-        return;
-      }
+      // URL only. The former e-mail lookup sent a SHA-256 of the
+      // address to a US avatar service from the browser; avatar
+      // upload above is the sovereign path.
       if (!/^https?:\/\//i.test(raw)) {
         toast.error(t("studio.basic.needHttps"));
         return;
@@ -174,7 +159,7 @@ export function ProfileBasicInfoAccordion({
               />
               <div className="space-y-1.5">
                 <label className="text-[11px] font-medium text-muted-foreground">
-                  {t("studio.basic.gravatarLabel")}
+                  {t("studio.basic.avatarUrlLabel")}
                 </label>
                 <div className="flex gap-2">
                   <Input

@@ -1,0 +1,46 @@
+# etcd voter config, 3-node shape — one of three (rout-data-1,
+# rout-data-2, rout-data-3 in az-1/az-2/az-3). Each data node
+# votes; the staging witness voter is retired in this shape.
+# ${...} values are rendered per node from tmpfs; certificates come from
+# the internal CA. Bootstrap auth once (root only for bootstrap, then
+# disable root login), create the patroni user with readwrite on /rout/*
+# only, and snapshot etcd itself on a timer: losing 2 of 3 voters means
+# restoring DCS state before Patroni can elect anyone.
+name: ${NODE_NAME}
+data-dir: /var/lib/etcd
+wal-dir: /var/lib/etcd/wal
+
+listen-peer-urls: https://0.0.0.0:2380
+listen-client-urls: https://0.0.0.0:2379
+initial-advertise-peer-urls: https://${NODE_NAME}.app.internal:2380
+advertise-client-urls: https://${NODE_NAME}.app.internal:2379
+initial-cluster: rout-data-1=https://rout-data-1.app.internal:2380,rout-data-2=https://rout-data-2.app.internal:2380,rout-data-3=https://rout-data-3.app.internal:2380
+initial-cluster-token: rout-patroni-etcd
+initial-cluster-state: new
+
+# Peer mTLS: voters authenticate each other with client certificates.
+peer-transport-security:
+  cert-file: /run/secrets/etcd-peer.crt
+  key-file: /run/secrets/etcd-peer.key
+  trusted-ca-file: /run/secrets/internal-ca.crt
+  client-cert-auth: true
+  auto-tls: false
+
+# Client mTLS: Patroni presents CN=etcd-client; auth is on top of that.
+client-transport-security:
+  cert-file: /run/secrets/etcd-client.crt
+  key-file: /run/secrets/etcd-client.key
+  trusted-ca-file: /run/secrets/internal-ca.crt
+  client-cert-auth: true
+  auto-tls: false
+
+# Patroni writes small keys at loop_wait cadence; compaction keeps the
+# backend small and the quota is a hard stop well above real usage.
+auto-compaction-mode: periodic
+auto-compaction-retention: 1h
+quota-backend-bytes: 2147483648
+snapshot-count: 10000
+heartbeat-interval: 250
+election-timeout: 2500
+log-level: info
+logger: zap
