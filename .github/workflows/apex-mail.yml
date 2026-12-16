@@ -1,0 +1,36 @@
+# Apex golf 5: anti-loop/SRS/ARC-chain, dual-transport fail-closed gate,
+# WireGuard relay SMTP e2e (netns, PROXY v2, tunnel-down hold), DNS-auth
+# desired-state validation, DKIM rotation, at-rest sealing, warmup.
+# No live DNS/mail/spend. Stalwart container proof stays mail-stalwart.yml.
+name: Apex mail (golf 5)
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-mail/**"
+      - "infra/mail/dns-desired.json"
+      - ".github/workflows/apex-mail.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-mail-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mail:
+    name: Anti-loop/SRS/relay/DNS-auth proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit proof (anti-loop, SRS, gates, DNS-auth, at-rest)
+        run: python3 -m unittest discover -s infra/apex-mail -p 'test_*.py' -v
+      - name: Install WireGuard tools (CI runner only)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq wireguard-tools iproute2
+      - name: WireGuard relay SMTP e2e (PROXY v2, tunnel-down hold)
+        run: python3 infra/apex-mail/wg_relay_e2e.py

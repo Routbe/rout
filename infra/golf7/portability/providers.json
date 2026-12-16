@@ -1,0 +1,53 @@
+{
+  "_note": "List prices excl. VAT, checked 2026-12-16 against sources in PORTABILITY.md. A listed price is not an orderable quote; orderable=false must never be budgeted as available.",
+  "shape": "single_sovereign class: 4 vCPU / 8 GB RAM node",
+  "providers": [
+    {
+      "provider": "Infomaniak dc4-a (CH)",
+      "form": "a4-ram8-disk20-perf1 + 1 IPv4",
+      "vcpu": 4, "ram_gb": 8,
+      "eur_month_excl_vat": 18.32,
+      "orderable": null,
+      "orderable_note": "pending Level 2 + dc4-a answers; EUR0 until then",
+      "sovereignty": "Swiss law, OpenStack API (current choice)"
+    },
+    {
+      "provider": "Hetzner CX33 (DE/FI)",
+      "form": "CX33 shared 4/8/80 incl. IPv4",
+      "vcpu": 4, "ram_gb": 8,
+      "eur_month_excl_vat": 8.99,
+      "orderable": false,
+      "orderable_note": "cost-optimized CX line marked currently unavailable for new orders (checked 2026-12-14/15); reference price only",
+      "sovereignty": "EU (DE/FI), shared vCPU"
+    },
+    {
+      "provider": "Hetzner CPX32 (FI Helsinki)",
+      "form": "CPX32 4/8/160 incl. IPv4",
+      "vcpu": 4, "ram_gb": 8,
+      "eur_month_excl_vat": 30.49,
+      "orderable": true,
+      "orderable_note": "orderable 8 GB alternative; Nuremberg list EUR35.99",
+      "sovereignty": "EU (DE/FI)"
+    },
+    {
+      "provider": "Scaleway DEV1-L (FR/NL/PL)",
+      "form": "DEV1-L shared 4/8, storage+IPv4 extra",
+      "vcpu": 4, "ram_gb": 8,
+      "eur_month_excl_vat": 31.27,
+      "eur_hour_excl_vat": 0.0428,
+      "orderable": true,
+      "orderable_note": "excl. block storage and IPv4 (~EUR2.90); no SLA on DEV1",
+      "sovereignty": "EU (FR/NL/PL), shared vCPU"
+    },
+    {
+      "provider": "Scaleway PRO2-XXS (FR/NL/PL)",
+      "form": "PRO2-XXS dedicated 2/8, storage+IPv4 extra",
+      "vcpu": 2, "ram_gb": 8,
+      "eur_month_excl_vat": 40.95,
+      "eur_hour_excl_vat": 0.0561,
+      "orderable": true,
+      "orderable_note": "dedicated but only 2 vCPU; excl. storage/IPv4",
+      "sovereignty": "EU (FR/NL/PL), dedicated vCPU"
+    }
+  ]
+}

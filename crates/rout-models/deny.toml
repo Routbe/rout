@@ -1,0 +1,30 @@
+# cargo-deny gate for rout-models: zero-dependency is the point.
+# Any future dependency must pass licenses/bans/sources/advisories
+# here AND get a vet audit entry; no silent ignores.
+[graph]
+all-features = true
+
+[licenses]
+# Own crate is unpublished (private, ignored below). No dependency
+# license is pre-approved: adding any dependency fails this gate
+# until its license is reviewed and added here explicitly.
+allow = []
+private = { ignore = true, registries = [] }
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    { name = "openssl-sys", reason = "rustls-only; no OpenSSL in ROUT Rust" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[advisories]
+ignore = []

@@ -1,7 +1,7 @@
 /**
  * DNSSEC status of partner/supplier domains, asked from a validating resolver over
- * DNS-over-HTTPS in RFC 8484 wire format with the EDNS0 DO bit set: DNS4EU first, Cloudflare
- * only when DNS4EU does not answer (Quad9 refuses HTTP/1.1 clients).
+ * DNS-over-HTTPS in RFC 8484 wire format with the EDNS0 DO bit set: DNS4EU first, Quad9
+ * (Swiss nonprofit) only when DNS4EU does not answer. No US resolver.
  * "valid" = the resolver validated the chain and set AD; "unsigned" = answer without AD (no
  * DNSSEC); "unknown" = the lookup failed. Cached per isolate for an hour. The resolver is
  * trusted for this check; the page says so.
@@ -29,7 +29,7 @@ export function dnssecFromWire(bytes: Uint8Array): DnssecState {
   return (bytes[3]! & 0x20) !== 0 ? "valid" : "unsigned";
 }
 
-const RESOLVERS = ["https://unfiltered.joindns4.eu/dns-query", "https://cloudflare-dns.com/dns-query"] as const;
+const RESOLVERS = ["https://unfiltered.joindns4.eu/dns-query", "https://dns.quad9.net:5053/dns-query"] as const;
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export async function dnssecStatus(domain: string, fetcher: typeof fetch = fetch): Promise<DnssecState> {

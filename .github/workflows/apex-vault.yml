@@ -1,0 +1,53 @@
+# Apex golf 4: OpenBao 3-node Raft/mTLS/Shamir 5/3 + dynamic 900s PG
+# creds + leader-kill quorum + snapshot blank restore + PG cutover
+# tamper-abort/drain + blank DR restore, real digest-pinned containers.
+# HNDL ML-KEM-768+X25519+AES-256-GCM-SIV envelope seals the DR dump.
+# Ephemeral CI only: no live infra/DNS/Neon/spend.
+name: Apex vault (golf 4)
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-vault/**"
+      - "crates/rout-crypto-core/examples/apex-hndl-envelope.rs"
+      - ".github/workflows/apex-vault.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-vault-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vault:
+    name: OpenBao trio + PG cutover/DR containers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wipe-gate + pin unit tests
+        run: python3 -m unittest discover -s infra/apex-vault -p 'test_*.py' -v
+      - name: HNDL envelope (ML-KEM-768+X25519+AES-256-GCM-SIV)
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          cd crates/rout-crypto-core
+          cargo run --locked --features primitives --example apex-hndl-envelope -- selftest
+      - name: Trio/cutover/DR container proof
+        env:
+          APEX_DUMP: ${{ runner.temp }}/apex-dump.sql
+        run: python3 infra/apex-vault/harness.py
+      - name: Seal DR dump with HNDL envelope and reopen byte-identical
+        run: |
+          set -euo pipefail
+          seed="$(python3 -c 'import secrets;print(secrets.token_hex(32))')"
+          echo "::add-mask::$seed"
+          bin=crates/rout-crypto-core/target/debug/examples/apex-hndl-envelope
+          "$bin" seal "$RUNNER_TEMP/apex-dump.sql" "$RUNNER_TEMP/dump.sealed" "$seed"
+          "$bin" open "$RUNNER_TEMP/dump.sealed" "$RUNNER_TEMP/dump.opened" "$seed"
+          cmp "$RUNNER_TEMP/apex-dump.sql" "$RUNNER_TEMP/dump.opened"
+          echo "PASS dr-dump hndl seal/open byte-identical"

@@ -115,23 +115,20 @@ export async function promoteClaim(userId: string): Promise<void> {
   });
 }
 
-const DOH = "https://cloudflare-dns.com/dns-query";
 const EXPECTED_CNAME = "cname.vercel-dns.com";
 
-/** CNAME-resolutie via DNS-over-HTTPS (geen Node `dns` in de Worker-runtime). */
+/** CNAME-resolutie via EU DNS-over-HTTPS (geen Node `dns` in de Worker-runtime). */
 export async function resolvesToVercel(host: string): Promise<boolean> {
   try {
-    const res = await fetch(`${DOH}?name=${encodeURIComponent(host)}&type=CNAME`, {
-      headers: { accept: "application/dns-json" },
+    const { dohQuery } = await import("./doh-eu.server");
+    const answer = await dohQuery(host, "CNAME");
+    if (answer.status !== 0) return false;
+    return answer.records.some((a) => {
+      const target = a.data.replace(/\.$/, "").toLowerCase();
+      // Exact host or dot-boundary subdomain only: a bare endsWith would
+      // also accept e.g. evilcname.vercel-dns.com (CodeQL).
+      return target === EXPECTED_CNAME || target.endsWith(`.${EXPECTED_CNAME}`);
     });
-    if (!res.ok) return false;
-    const json = (await res.json()) as { Answer?: Array<{ data?: string }> };
-    return (json.Answer ?? []).some((a) =>
-      String(a.data ?? "")
-        .replace(/\.$/, "")
-        .toLowerCase()
-        .endsWith(EXPECTED_CNAME),
-    );
   } catch {
     return false;
   }

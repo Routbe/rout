@@ -112,18 +112,13 @@ async function resolve(
   signal?: AbortSignal,
 ): Promise<string[] | null> {
   try {
-    const r = await fetch(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
-      { headers: { accept: "application/dns-json" }, signal: signal ?? AbortSignal.timeout(3000) },
-    );
-    if (!r.ok) return null;
-    const j = (await r.json()) as {
-      Status?: number;
-      Answer?: { type: number; data: string }[];
-    };
-    if (j.Status !== 0) return null;
+    // EU resolvers only (doh-eu.server); any failure is null = fail
+    // closed, exactly as with the previous single-resolver path.
+    const { dohQuery } = await import("./doh-eu.server");
+    const j = await dohQuery(host, type, { signal, timeoutMs: 3000 });
+    if (j.status !== 0) return null;
     const want = type === "A" ? 1 : 28;
-    return (j.Answer ?? []).filter((x) => x.type === want).map((x) => x.data);
+    return j.records.filter((x) => x.type === want).map((x) => x.data);
   } catch {
     return null;
   }
