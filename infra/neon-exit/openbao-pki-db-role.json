@@ -1,0 +1,25 @@
+{
+  "_comment": "OpenBao PKI role for PostgreSQL client certificates (Exit C). Apply with: bao write pki_int/roles/rout-db-client @openbao-pki-db-role.json — operator step under akkoord, never from CI. TTL and max_ttl are both 900s: a database client certificate lives 15 minutes, is renewed by the lease agent at 10 minutes, and expiry fails closed (pool drains, no fallback to a longer-lived cert). CN must equal the DYNAMIC database username (routdb-<role>-<random>, see openbao-database-dynamic-roles.json) because pg_hba uses clientcert=verify-full; the lease agent therefore reads the dynamic credentials first and only then issues the certificate for that exact username. The routdb-* glob is the narrowest pattern that covers dynamic usernames; the postgres entry is the break-glass owner login for migrations/operator work. Client-auth only: this role can never mint a server certificate.",
+  "allow_bare_domains": true,
+  "allow_glob_domains": true,
+  "allow_ip_sans": false,
+  "allow_localhost": false,
+  "allow_subdomains": false,
+  "allowed_domains": [
+    "routdb-*",
+    "postgres"
+  ],
+  "client_flag": true,
+  "code_signing_flag": false,
+  "email_protection_flag": false,
+  "key_bits": 256,
+  "key_type": "ec",
+  "max_ttl": "900s",
+  "ou": [
+    "rout-db-client"
+  ],
+  "require_cn": true,
+  "server_flag": false,
+  "ttl": "900s",
+  "use_csr_common_name": true
+}
