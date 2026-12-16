@@ -1,0 +1,20 @@
+[Unit]
+Description=ROUT Envoy blue/green canary edge variant (not the chosen Caddy edge)
+Documentation=file:///opt/rout/infra/release/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# Render the initial 0%-green RDS before Envoy starts: a missing RDS
+# file means no routes, never a guessed pool. Weight flips after
+# that are atomic renames by the release engine (auto-rollback is the
+# same rename back to 0% green); Envoy is never restarted to canary.
+ExecStartPre=/usr/bin/python3 /opt/rout/infra/release/release_engine.py render-rds --green-pct 0 --out /run/rout-envoy/rds.json
+ExecStart=/usr/bin/envoy --config-path /etc/envoy/envoy.yaml --disable-hot-restart
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=60s
+
+[Install]
+WantedBy=multi-user.target

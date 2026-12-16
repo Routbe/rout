@@ -1,0 +1,28 @@
+[Unit]
+Description=ROUT admin (attestation-gated, mTLS-gated upstream)
+Documentation=file:///opt/rout/infra/release/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=exec
+# Same attestation gate as rout-app, against the admin component of
+# the release manifest: Cosign signature under the pinned identity
+# plus a witness-cosigned C2SP checkpoint including this digest.
+# No "|| true", no fallback image, no cached verdict.
+ExecStartPre=/usr/local/bin/bun /opt/rout/scripts/attestation-gate.ts --manifest /etc/rout-admin/release-manifest.json --policy /etc/rout-admin/attestation-policy.json --state /var/lib/rout-admin/attestation/trusted-checkpoint.json
+# Digest-pinned reference from the release manifest; never a tag, and
+# never the rout-app digest (the release engine refuses a shared one).
+# Separate env file, runtime directory and network from rout-app:
+# ROUT_VAULT_KEK and PSP_ENCRYPTION_KEY are never present here.
+ExecStart=/usr/bin/docker run --rm --name rout-admin --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --env-file /run/rout-admin/runtime.env --network rout-admin-private rout-admin@sha256:REPLACE_WITH_RELEASE_MANIFEST_DIGEST
+ExecStop=/usr/bin/docker stop rout-admin
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=5min
+# A refused attestation must alarm, not retry silently forever:
+# wire OnFailure=rout-alert@%n.service on the host.
+
+[Install]
+WantedBy=multi-user.target
