@@ -1,0 +1,59 @@
+name: Pinnacle spoor1
+
+on:
+  pull_request:
+    paths:
+      - "infra/pinnacle/**"
+      - "crates/rout-stateright-models/**"
+      - ".github/workflows/pinnacle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinnacle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: ARC sidecar + witness + OS contract (real crypto)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ARC/witness/OS tests
+        run: python3 infra/pinnacle/tests/test_pinnacle.py
+
+  stateright:
+    name: Real Stateright models + mutants
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust (pinned toolchain channel)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+      - name: Stateright checker (tests incl. mutant counterexamples)
+        working-directory: crates/rout-stateright-models
+        run: |
+          cargo generate-lockfile
+          cargo test --release -- --nocapture
+          cargo run --release
+
+  os-proof:
+    name: UKI/dm-verity/QEMU/gVisor/swap/io_uring/hardened_malloc/CFI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinnacle OS CI proof lane
+        run: bash infra/pinnacle/os/ci-proof.sh

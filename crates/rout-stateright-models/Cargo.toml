@@ -1,0 +1,12 @@
+[package]
+name = "rout-stateright-models"
+version = "0.1.0"
+edition = "2021"
+description = "Real Stateright models for ROUT pinnacle protocols (dev/CI only, never shipped)"
+license = "MIT"
+
+[dependencies]
+stateright = "=0.31.0"
+
+[profile.release]
+debug = false

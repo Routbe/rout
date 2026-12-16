@@ -1,0 +1,52 @@
+[Unit]
+Description=ROUT app (immutable UKI node, gVisor-isolated parser workers)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/rout/rout-app
+User=rout-app
+Group=rout-app
+# Memory: swap is impossible three ways (CONFIG_SWAP=n kernel,
+# cgroup swap.max=0 here, zram never configured).
+MemoryMax=3G
+MemorySwapMax=0
+# hardened_malloc (GrapheneOS) for every native process; the unit
+# fails to start if the library is absent from the verity image.
+Environment=LD_PRELOAD=/usr/lib/hardened_malloc/libhardened_malloc.so
+Environment=MALLOC_CONF=zero_contents:true,junk:true
+# io_uring: kernel built without it, sysctl disabled, seccomp denies.
+SystemCallFilter=@system-service
+SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register ptrace process_vm_readv process_vm_writev kexec_load init_module finit_module delete_module mount umount2 pivot_root open_by_handle_at perf_event_open bpf keyctl add_key request_key
+SystemCallErrorNumber=EPERM
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateUsers=yes
+RemoveIPC=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+StateDirectory=rout-app
+ReadWritePaths=/var/lib/rout-app
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
