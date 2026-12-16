@@ -17,8 +17,12 @@ SINK = r'''
 import socket, struct, sys
 srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("10.99.0.2", 25)); srv.listen(5)
-conn, _ = srv.accept(); f = conn.makefile("rb")
-sig = f.read(12); assert sig == b"\r\n\r\n\x00\r\nQUIT\n", sig
+while True:
+    conn, _ = srv.accept(); f = conn.makefile("rb")
+    sig = f.read(12)
+    if sig == b"\r\n\r\n\x00\r\nQUIT\n":
+        break
+    conn.close()  # readiness probe, not a mail connection
 ver_cmd, fam, length = struct.unpack("!BBH", f.read(4))
 payload = f.read(length)
 src = ".".join(str(b) for b in payload[0:4])
@@ -135,13 +139,30 @@ def main():
         assert hs.split() and hs.split()[-1] != "0", f"no WG handshake {hs}"
         print("PASS wireguard handshake relay<->mail")
         # sink + relay proxy
+        sink_err = open(f"{td}/sink.err", "w")
+        relay_err = open(f"{td}/relay.err", "w")
         procs.append(subprocess.Popen(
             ["sudo", "ip", "netns", "exec", "apex-mail", "python3",
-             f"{td}/sink.py", f"{td}/received.txt"]))
+             f"{td}/sink.py", f"{td}/received.txt"],
+            stdout=sink_err, stderr=sink_err))
         procs.append(subprocess.Popen(
             ["sudo", "ip", "netns", "exec", "apex-relay", "python3",
-             f"{td}/relay.py"]))
-        time.sleep(2)
+             f"{td}/relay.py"], stdout=relay_err, stderr=relay_err))
+        # wait until sink listens (probe from mail ns) and relay listens
+        for ns, host, port in (("apex-mail", "10.99.0.2", 25),
+                               ("apex-relay", "172.31.0.2", 2525)):
+            for _ in range(30):
+                r = run("sudo", "ip", "netns", "exec", ns, "python3", "-c",
+                        f"import socket;socket.create_connection(('{host}',{port}),2).close()",
+                        check=False)
+                if r.returncode == 0:
+                    break
+                time.sleep(0.5)
+            else:
+                raise SystemExit(f"FATAL {ns} {host}:{port} never listens; "
+                                 f"sink={open(f'{td}/sink.err').read()} "
+                                 f"relay={open(f'{td}/relay.err').read()}")
+        print("PASS sink+relay listening")
         import smtplib
         with smtplib.SMTP("172.31.0.2", 2525, timeout=10) as s:
             s.ehlo("client.example")
