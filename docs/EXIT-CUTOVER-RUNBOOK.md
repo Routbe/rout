@@ -22,6 +22,14 @@ voor hun onderdeel en worden hier niet gedupliceerd:
   [`security/ADMIN-ISOLATION.md`](security/ADMIN-ISOLATION.md)
 - Post-cutover gates: [`security/COMPLIANCE-GATE.md`](security/COMPLIANCE-GATE.md),
   [`security/ROUT-VERIFY.md`](security/ROUT-VERIFY.md)
+- Neon-exit-engine (logische replicatie, Merkle-rijchecksum 0 drift,
+  drain < 5s, mTLS + SCRAM-SHA-256-PLUS met 15-minuten OpenBao-materiaal):
+  [`security/NEON-EXIT-ENGINE.md`](security/NEON-EXIT-ENGINE.md)
+  (`infra/neon-exit/`, CI-bewijs met twee PG18 onder schrijflast)
+- ZK-activatie (0333) + rewrap na de exit:
+  [`security/ZK-ACTIVATION-REWRAP.md`](security/ZK-ACTIVATION-REWRAP.md)
+- Neon-decommission + crypto-wipe als slotstuk:
+  [`security/NEON-DECOMMISSION.md`](security/NEON-DECOMMISSION.md)
 
 Bindende keuzes die dit runbook niet heropent: own-edge dual-stack
 **zonder Octavia** (floating-IP-paar + Caddy op beide edge-nodes),
@@ -107,7 +115,11 @@ worden provisioning-keuzes gegokt, en gokken is hier verboden.
   venster, nooit als bijproduct. Pre-flight: replica identity per
   tabel, extensies-inventaris gelijk, geen large objects, DDL-freeze
   vanaf nu (geen migraties meer tot na T+24h; schema blijft op het
-  dan-live niveau, nu 0332).
+  dan-live niveau, nu 0334). De publicatie noemt elke tabel expliciet
+  (`FOR ALL TABLES` geweigerd) en de engine-preflight
+  (`infra/neon-exit/neon_exit.py`) weigert pk-loze tabellen zonder
+  REPLICA IDENTITY FULL + allowlist, unlogged tabellen en
+  DDL-drift tussen publisher en subscriber.
 - [ ] Rollen/grants op doel aangemaakt (`infra/postgres-ha/postgres/roles.sql`
   + capability-model); replicatie kopieert geen rollen.
 - [ ] `sequence-sync-plan`: sync-procedure op staging bewezen —
@@ -138,7 +150,7 @@ worden provisioning-keuzes gegokt, en gokken is hier verboden.
 ### T-2h — go/no-go
 
 - [ ] `python3 infra/scripts/cutover-checklist.py check --state
-  evidence.json` → **GO** (alle 27 gates, vers bewijs). Eén NO-GO =
+  evidence.json` → **GO** (alle 30 gates, vers bewijs). Eén NO-GO =
   venster afblazen en opnieuw plannen; er bestaat geen
   "GO met waarschuwingen".
 - [ ] `logical-replication-lag`: `replay_lag < 1s` én
@@ -153,6 +165,22 @@ worden provisioning-keuzes gegokt, en gokken is hier verboden.
 
 - [ ] `rowcount-audit-baseline`: rij-aantallen per tabel +
   audit-hash-chain-head vastgelegd aan beide kanten, exact gelijk.
+- [ ] `merkle-zero-drift`: Merkle-rijchecksum over alle gerepliceerde
+  tabellen exact **0 drift** met identieke globale root
+  (`infra/neon-exit/merkle_checksum.py`); rij-aantallen alleen zijn
+  geen bewijs meer. Eén afwijkende rij = NO-GO, gelokaliseerd per
+  tabel+pk.
+- [ ] `drain-under-5s`: drain na write-freeze geoefend op staging en
+  gemeten **< 5s** tot exacte LSN-gelijkheid; overschrijding tijdens
+  T0 is abort R1, het budget wordt nooit verlengd.
+- [ ] `mtls-scram-plus-15min`: doel-auth bewezen op staging — mTLS
+  `clientcert=verify-full` met 15-minuten OpenBao-PKI-certificaat
+  (CN = dynamische gebruikersnaam) plus SCRAM-SHA-256-PLUS
+  (`channel_binding=require`) op een dynamische 15-minuten-lease
+  van de OpenBao database-engine, geen statische login of
+  wachtwoord ergens; negatieve matrix (geen cert, verkeerde CN,
+  verlopen cert/lease, gerevokeerde lease, fout wachtwoord,
+  plaintext) allemaal geweigerd.
 - [ ] `openbao-rewrap-zero`: `bun scripts/kek-rewrap.ts` dry-run
   inventaris: legacy-tellingen **0** in alle tabellen inclusief de
   bekende sweep-blockers (`user_integrations`,
@@ -173,15 +201,19 @@ worden provisioning-keuzes gegokt, en gokken is hier verboden.
 1. **T0+0** Write-freeze aan: app in onderhoudsmodus (writes
    geweigerd met nette 503 + Retry-After, reads mogen door tot
    stap 4). Cron/systemd-timers gepauzeerd. Freeze-klok start.
-2. **T0+1** Replicatie inhalen: wachten tot `latest_end_lsn` ==
-   publisher-WAL én `replay_lag = 0`. Drempel: niet ingehaald
-   binnen **10 min** → rollback R1 (freeze opheffen, niets
-   omgeschakeld).
+2. **T0+1** Drain: wachten tot `latest_end_lsn` >= de
+   freeze-WAL-positie én apply-lag 0. Budget: **5 seconden**
+   (`drain-under-5s`); niet gedraineerd binnen het budget — ook
+   niet als hij daarna alsnog inhaalt — → rollback R1 (freeze
+   opheffen, subscription/publicatie droppen, niets omgeschakeld).
+   Het budget wordt nooit tijdens de vlucht verlengd.
 3. **T0+2** Sequence-sync uitvoeren + assertie elke sequence
    `> max(id)`. Eén falende assertie → R1.
-4. **T0+3** Verificatie op doel: rij-aantallen exact gelijk aan
-   baseline, audit-head exact gelijk, hash-chain-verificatie groen,
-   RLS-probes (`scripts/pg18/probes.ts`) groen, rolprobes groen.
+4. **T0+3** Verificatie op doel: Merkle-rijchecksum exact 0 drift
+   met identieke globale root (`merkle-zero-drift`), rij-aantallen
+   exact gelijk aan baseline, audit-head exact gelijk,
+   hash-chain-verificatie groen, RLS-probes
+   (`scripts/pg18/probes.ts`) groen, rolprobes groen.
    Elke afwijking → R1. Geen "bijna gelijk".
 5. **T0+4** OpenBao-rewrap-sweep in het freeze-venster:
    `bun scripts/kek-rewrap.ts --apply-env-to-transit`, daarna
@@ -231,8 +263,9 @@ Meten tegen de pre-cutover baseline (7 dagen), verifier tekent af:
 - **R1 — vóór DNS-switch (stap 7)**: altijd veilig en volledig.
   Freeze opheffen op Neon/Vercel, replicatie laten doorlopen of
   netjes stoppen, beslislog bijwerken, nieuw venster plannen.
-  Triggers: replicatie niet ingehaald in 10 min, sequence-assertie
-  faalt, rij-aantal/audit-head wijkt af, rewrap niet op 0,
+  Triggers: drain niet binnen 5 seconden, sequence-assertie
+  faalt, Merkle-drift ≠ 0 of rij-aantal/audit-head wijkt af,
+  rewrap niet op 0,
   verify-selfhost of smoke rood, freeze > 15 min vóór switch.
 - **R2 — na DNS-switch, vóór eerste write op Swiss**: DNS terug
   (TTL 60s begrenst de schade tot ~1 min propagatie), freeze
@@ -274,8 +307,12 @@ zijn cross-check, nooit het enige bewijs.
 Pas als alles hieronder waar is, elk met eigen akkoord en eigen
 deletie-PR waar code verdwijnt:
 
-- [ ] Neon: rollen ingetrokken, project verwijderd, geen
-  `DATABASE_URL` wijst nog naar Neon (env-inventaris bewezen).
+- [ ] Neon: gedecommissioned volgens
+  [`security/NEON-DECOMMISSION.md`](security/NEON-DECOMMISSION.md)
+  (T+7d-hold, crypto-wipe via rewrap + `min_decryption_version`,
+  rollen ingetrokken, project verwijderd, schriftelijke
+  verwijderbevestiging gearchiveerd), geen `DATABASE_URL` wijst
+  nog naar Neon (env-inventaris bewezen).
 - [ ] Vercel: projecten `rout`/`rout-admin` verwijderd, tokens
   ingetrokken, `*.vercel.app` dient niets meer.
 - [ ] Brevo/ImprovMX: keys ingetrokken, DNS-records weg, code weg

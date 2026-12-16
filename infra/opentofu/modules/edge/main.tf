@@ -23,6 +23,12 @@
 locals {
   octavia  = var.mode == "octavia"
   own_edge = var.mode == "own-edge"
+  # Active-active publishes one floating pair per node; the two
+  # single-VIP shapes (VRRP, FIP-API move) publish one pair total,
+  # initially associated with node 1. Moving it is a runtime action
+  # (VRRP election or Neutron API call by the health controller),
+  # never a tofu apply during an incident.
+  edge_fip_count = var.failover_mode == "dns-active-active" ? 2 : 1
   # Recorded in outputs so a plan reviewer sees the proof reference
   # next to every public address this module would create.
   q7_evidence_ref = var.q7_evidence_ref
@@ -106,25 +112,25 @@ resource "openstack_lb_monitor_v2" "edge_https" {
 
 # --- Shape B: own HA edge, floating IPv4+IPv6 per edge node ---
 data "openstack_networking_port_v2" "edge_public" {
-  count      = local.own_edge ? 2 : 0
+  count      = local.own_edge ? local.edge_fip_count : 0
   device_id  = var.edge_instance_ids[count.index]
   network_id = var.edge_network_id
 }
 resource "openstack_networking_floatingip_v2" "node_v4" {
-  count = local.own_edge ? 2 : 0
+  count = local.own_edge ? local.edge_fip_count : 0
   pool  = var.floating_ipv4_pool
 }
 resource "openstack_networking_floatingip_v2" "node_v6" {
-  count = local.own_edge ? 2 : 0
+  count = local.own_edge ? local.edge_fip_count : 0
   pool  = var.floating_ipv6_pool
 }
 resource "openstack_networking_floatingip_associate_v2" "node_v4" {
-  count       = local.own_edge ? 2 : 0
+  count       = local.own_edge ? local.edge_fip_count : 0
   floating_ip = openstack_networking_floatingip_v2.node_v4[count.index].address
   port_id     = data.openstack_networking_port_v2.edge_public[count.index].id
 }
 resource "openstack_networking_floatingip_associate_v2" "node_v6" {
-  count       = local.own_edge ? 2 : 0
+  count       = local.own_edge ? local.edge_fip_count : 0
   floating_ip = openstack_networking_floatingip_v2.node_v6[count.index].address
   port_id     = data.openstack_networking_port_v2.edge_public[count.index].id
 }

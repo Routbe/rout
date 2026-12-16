@@ -114,6 +114,17 @@ static_resources:
                     private_key: { filename: /run/rout-secrets/edge/public.key }
               # No client certificate on the public surface.
               require_client_certificate: false
+              # Shared active-active session-ticket keys: both edge
+              # nodes encrypt with the same current key and decrypt
+              # with current+previous, rotated hourly from OpenBao
+              # into tmpfs only (infra/scripts/ticket-key-rotation.py).
+              # 80-byte keys, RAM-only, mode 0600; a node that cannot
+              # fetch a fresh set keeps the old files and alarms.
+              session_ticket_keys:
+                keys:
+                  - filename: /run/rout-secrets/edge/ticket-key-current
+                  - filename: /run/rout-secrets/edge/ticket-key-previous
+              session_timeout: 3600s
 
     # Admin surface: mTLS client-certificate gate (dedicated admin client
     # CA) before any HTTP is spoken, mirroring the Caddy require_and_verify
@@ -185,6 +196,11 @@ static_resources:
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
               require_client_certificate: true
+              session_ticket_keys:
+                keys:
+                  - filename: /run/rout-secrets/edge/ticket-key-current
+                  - filename: /run/rout-secrets/edge/ticket-key-previous
+              session_timeout: 3600s
               common_tls_context:
                 tls_params:
                   tls_minimum_protocol_version: TLSv1_3

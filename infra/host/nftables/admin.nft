@@ -27,7 +27,7 @@ table inet rout {
     ct state established,related accept
     ct state invalid drop
     icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
-    ip daddr { 10.10.2.21, 10.10.2.22 } tcp dport 6432 accept
+    ip daddr { 10.10.2.21, 10.10.2.22, 10.10.2.23 } tcp dport 6432 accept
     ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3128, 3142, 53 } accept
     ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
   }

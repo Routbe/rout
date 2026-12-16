@@ -9,8 +9,8 @@ if [ -z "$ROLE" ] && [ -f /etc/rout/node.env ]; then
   # shellcheck disable=SC1091
   . /etc/rout/node.env
 fi
-: "${ROLE:?role required (edge|data|witness|admin)}"
-case "$ROLE" in edge|data|witness|admin) ;; *) echo "unknown role $ROLE" >&2; exit 1;; esac
+: "${ROLE:?role required (edge|data|witness|admin|vault|mail)}"
+case "$ROLE" in edge|data|witness|admin|vault|mail) ;; *) echo "unknown role $ROLE" >&2; exit 1;; esac
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RULESET="$HERE/nftables/$ROLE.nft"
 [ -f "$RULESET" ] || { echo "missing ruleset $RULESET" >&2; exit 1; }

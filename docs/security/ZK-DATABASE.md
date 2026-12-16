@@ -1,8 +1,12 @@
 # ZK-database: per-user DEK, blind indexes, audit-anchoring (CEILING-4)
 
-Status: fundament, voorbereid in PR (migratie 0333 **niet toegepast**).
-De laag staat uit tot `ROUT_KEK_PROVIDER=openbao-transit` én 0333
-toegepast is. Bestaande plaintext-kolommen zijn onaangeraakt; een kolom
+Status: fundament live in schema, laag uit. Migratie 0333 is
+toegepast op Neon (schema nu 0334, 598 definers waarvan 11
+`rout_zk_*`), maar de laag staat uit tot
+`ROUT_KEK_PROVIDER=openbao-transit` op de Zwitserse stack na de
+Neon-exit. Activatie + rewrap volgen
+[`ZK-ACTIVATION-REWRAP.md`](ZK-ACTIVATION-REWRAP.md), elk met eigen
+akkoord. Bestaande plaintext-kolommen zijn onaangeraakt; een kolom
 hierop migreren is per kolom een vervolgstap met eigen review.
 
 ## Waarom per-user Transit-keys
@@ -40,7 +44,11 @@ maakt het af, en niemand krijgt te horen dat data weg is terwijl dat
 niet zo is. OpenBao onbereikbaar tijdens shred = fout, geen complete.
 
 Rollenscheiding (`deploy/openbao/policies/`): `rout-zkdb-app`
-(create/read/encrypt/decrypt/hmac, géén delete/config) versus
+(read-only key-metadata plus encrypt/decrypt/hmac; key-creatie
+hoort bij de provision/shred-worker, want het Transit-create-
+endpoint vereist update en een update-grant op
+`transit/keys/rout-user-*` matcht via glob-prefix ook `/config`
+en `/rotate` — tegen een echte OpenBao bewezen in de neon-exit-CI) versus
 `rout-zkdb-shred` (create/read/update/delete + config, géén
 encrypt/decrypt). Alleen de purge-worker houdt de shred-rol;
 rout-admin houdt geen van beide en de code weigert in admin-mode.

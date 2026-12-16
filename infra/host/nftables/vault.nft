@@ -1,0 +1,39 @@
+#!/usr/sbin/nft -f
+# ROUT vault host firewall: default-deny ingress, egress and forward.
+# OpenBao Raft trio on app-net only (10.10.2.51-53). API 8200 is
+# reachable from the edge app pair only: admin nodes hold no vault
+# KEK and get no path here, the public internet none at all. Raft
+# peer traffic 8201 stays inside the trio. Snapshot backup leaves
+# only through the object-storage egress diode (rendered sets,
+# infra/scripts/render-egress-diode.py); without pinned CIDRs there
+# is no backup egress rule to add, by design.
+table inet rout {}
+flush table inet rout
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip saddr { 10.10.2.11, 10.10.2.12 } tcp dport { 8200, 22 } accept
+    ip saddr { 10.10.2.51, 10.10.2.52, 10.10.2.53 } tcp dport { 8200, 8201 } accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    ip saddr { 10.10.2.11, 10.10.2.12 } oifname "br-*" tcp dport 8200 accept
+    ip saddr { 10.10.2.51, 10.10.2.52, 10.10.2.53 } oifname "br-*" tcp dport { 8200, 8201 } accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip daddr { 10.10.2.51, 10.10.2.52, 10.10.2.53 } tcp dport { 8200, 8201 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } tcp dport { 3142, 53 } accept
+    ip daddr { 10.10.2.11, 10.10.2.12 } udp dport { 53, 123 } accept
+  }
+}
