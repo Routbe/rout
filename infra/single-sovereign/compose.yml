@@ -3,7 +3,7 @@ name: rout-single
 # images/users/networks/env files. Neon schema 0334 is the startup DB.
 # PostgreSQL/OpenBao are optional profiles only: neither is a depends_on
 # of rout/rout-admin/caddy and no manual Shamir unseal can block boot.
-# Stalwart and omni-worker are deliberately absent from the first soak.
+# Mail and worker profiles are deliberately absent from the first soak.
 x-app: &app
   platform: linux/amd64
   restart: unless-stopped
