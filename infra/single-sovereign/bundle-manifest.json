@@ -7,7 +7,7 @@
     "ci/init.sql": "sha256:7f37b0f249842a2ef238f0ae6bbb271bac9eefcb3ba2da03a382da2274aaf83a",
     "cloud-init.yaml": "sha256:440876b49d8e5814754619c42a5829c6f11f55480b61bd2b53672ed26b64367d",
     "compose.ci.yml": "sha256:54e92de7903e51217551ecad7e288d1ea69eb89996cbef4c9e2a09f5303a63a7",
-    "compose.yml": "sha256:c26a31b63cc4c103eb3adb9083c013416dd71d6cd9315a21c05c8fe0f6879ed3",
+    "compose.yml": "sha256:182b4bb10119da18e241a39f1a1a81f02c7779cb9abc4941874dd45f78baea1e",
     "env/rout-admin.env.example": "sha256:ebb39cc6a3d706f8ba330407905b9934b874f81da1ead2508e7a89b38b65077d",
     "env/rout.env.example": "sha256:8f58471f124bbe3eb454afc5ee9b70f4fc16b484a26217052586e76fff84137f",
     "nftables-single.nft": "sha256:0d1d6cccb1bc44d73103420d6d314c62bf91ca146473325803ad98be613dcb76",
