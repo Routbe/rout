@@ -4,6 +4,9 @@
 # CI runs `cargo vet check` so a new/changed dependency without an
 # exemption or audit fails the build.
 
+[cargo-vet]
+version = "0.10"
+
 [criteria.safe-to-deploy]
 description = "Reviewed for safe deployment in ROUT production."
 

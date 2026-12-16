@@ -26,7 +26,7 @@ mkdir -p /sys/fs/bpf/exfil /sys/fs/bpf/maps
 bpftool prog loadall /exfil.bpf.o /sys/fs/bpf/exfil pinmaps /sys/fs/bpf/maps || {
   echo "QEMU_EXFIL_FAIL prog loadall"; poweroff -f; }
 ls /sys/fs/bpf/exfil
-bpftool cgroup attach /sys/fs/cgroup/guarded cgroup/connect4 \
+bpftool cgroup attach /sys/fs/cgroup/guarded connect4 \
   pinned /sys/fs/bpf/exfil/exfil_connect4 || {
   echo "QEMU_EXFIL_FAIL attach"; poweroff -f; }
 echo "eBPF exfil guard attached to cgroup guarded"

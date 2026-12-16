@@ -28,5 +28,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 256
+    allow_reuse_address = True
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 18083), Handler).serve_forever()
+    Server(("127.0.0.1", 18083), Handler).serve_forever()
