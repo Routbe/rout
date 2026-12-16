@@ -4,16 +4,19 @@
 Management route when inbound/WireGuard management is unavailable: the VM
 polls desired-state.json from the protected main branch over HTTPS, deploys
 only commits that are ancestors of origin/main, downloads age/SOPS secret
-ciphertext from pinned GitHub release assets (sha256 verified before
-install), builds images locally from the pinned commit, and restarts the
+ciphertext from a private Infomaniak Object Storage bucket via short-lived
+presigned URLs (sha256 verified before install); production ciphertext is
+never stored in this public repo, builds images locally from the pinned commit, and restarts the
 bundle. No inbound management port, no token on the VM, no plaintext secret
 in Git, cloud-init or metadata.
 
 Trust root, stated plainly: TLS to GitHub + branch protection / required
 signed squash merges on main. A compromised GitHub account with merge rights
-can deploy code here; that is the same trust already placed in main. Secret
-ciphertext is public in a release asset but age-encrypted to an identity
-generated on the VM whose private key never leaves it.
+can deploy code here; that is the same trust already placed in main. Secret ciphertext lives only in a private
+Infomaniak Object Storage bucket; desired-state carries a presigned URL
+valid at most 3600s plus the sha256 pin, and the object is deleted after
+install. Ciphertext is age-encrypted to an identity generated on the VM
+whose private key never leaves it.
 """
 import hashlib
 import json
@@ -24,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -50,9 +54,33 @@ SKIP_NFT = os.environ.get("ROUT_PULL_SKIP_NFT") == "1"
 
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-ASSET_RE = re.compile(
-    r"^https://github\.com/Routbe/rout/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
-)
+# Production ciphertext: private Infomaniak Object Storage only, fetched
+# via a short-lived presigned URL. Never a public GitHub release asset.
+SECRET_HOSTS_SUFFIX = (".infomaniak.cloud", ".infomaniak.com")
+MAX_PRESIGN_SECONDS = 3600
+
+
+def validate_secret_url(url):
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "https" or not u.hostname:
+        raise ValueError("secret url must be https")
+    if u.username or u.password:
+        raise ValueError("secret url must not embed credentials")
+    if not u.hostname.endswith(SECRET_HOSTS_SUFFIX):
+        raise ValueError(f"secret url host not Infomaniak Object Storage: {u.hostname}")
+    q = urllib.parse.parse_qs(u.query)
+    # S3 SigV4 presign or Swift TempURL; both must carry a signature.
+    if "X-Amz-Signature" in q:
+        exp = q.get("X-Amz-Expires", [""])[0]
+        if not exp.isdigit() or not (0 < int(exp) <= MAX_PRESIGN_SECONDS):
+            raise ValueError("presigned url expiry must be 1..3600 seconds")
+    elif "temp_url_sig" in q:
+        exp = q.get("temp_url_expires", [""])[0]
+        if not exp.isdigit() or int(exp) - int(time.time()) > MAX_PRESIGN_SECONDS:
+            raise ValueError("tempurl expiry must be within 3600 seconds")
+    else:
+        raise ValueError("secret url is not presigned (no signature)")
+    return url
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -97,10 +125,13 @@ def validate_desired(d):
         for name, spec in s.items():
             if not isinstance(spec, dict) or set(spec) != {"url", "sha256"}:
                 raise ValueError(f"secrets.{name} must have url+sha256")
-            # In tests the asset server is local; production requires the
-            # pinned GitHub release-asset URL shape.
-            if os.environ.get("ROUT_PULL_ALLOW_LOCAL_ASSETS") != "1" and not ASSET_RE.match(spec["url"]):
-                raise ValueError(f"secrets.{name}.url not an allowed release asset URL")
+            # In tests the asset server is local; production requires a
+            # short-lived presigned Infomaniak Object Storage URL.
+            if os.environ.get("ROUT_PULL_ALLOW_LOCAL_ASSETS") != "1":
+                try:
+                    validate_secret_url(spec["url"])
+                except ValueError as e:
+                    raise ValueError(f"secrets.{name}.url: {e}")
             if not SHA256_RE.match(spec["sha256"] or ""):
                 raise ValueError(f"secrets.{name}.sha256 invalid")
     return d
@@ -309,7 +340,7 @@ if __name__ == "__main__":
         try:
             write_json_atomic(STATE_DIR / "status.json",
                               {"checked_at": int(time.time()), "result": "failed",
-                               "error": str(e)[:500]})
+                               "error_class": type(e).__name__})
         except Exception:
             pass
         sys.exit(1)

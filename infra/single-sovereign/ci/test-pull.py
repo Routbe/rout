@@ -187,7 +187,23 @@ def main():
         (www / "desired-state.json").write_text(json.dumps(d))
         pull(1)
 
-        print("test-pull OK: disabled, non-ancestor, tamper, apply, noop, rollback")
+        # secret URL policy: public release asset / unsigned / long expiry refused
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rout_pull", PULL)
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        for bad in (
+            "https://github.com/Routbe/rout/releases/download/v1/rout.env.sops",
+            "https://s3.pub2.infomaniak.cloud/bucket/rout.env.sops",
+            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=86400",
+            "http://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=60",
+        ):
+            try:
+                mod.validate_secret_url(bad); raise AssertionError(bad)
+            except ValueError:
+                pass
+        mod.validate_secret_url(
+            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=900")
+        print("test-pull OK: disabled, non-ancestor, tamper, apply, noop, rollback, secret-url policy")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
