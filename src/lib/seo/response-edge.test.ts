@@ -8,6 +8,8 @@ describe("response edge", () => {
   it("www and http go to https://rout.be", () => {
     expect(originRedirect(req("https://www.rout.be/x?a=1"))).toBe("https://rout.be/x?a=1");
     expect(originRedirect(req("http://rout.be/x"))).toBe("https://rout.be/x");
+    expect(originRedirect(req("http://rout.be/api/healthz"))).toBeNull();
+    expect(originRedirect(req("http://rout.be/api/readyz"))).toBeNull();
   });
   it("strips trailing slash but not on / or /api", () => {
     expect(originRedirect(req("https://rout.be/pricing/"))).toBe("https://rout.be/pricing");
