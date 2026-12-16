@@ -14,7 +14,7 @@ def run(*a, check=True):
     return r
 
 SINK = r'''
-import socket, struct, sys
+import socket, struct, sys, traceback
 srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("10.99.0.2", 25)); srv.listen(5)
 while True:
@@ -42,7 +42,7 @@ while True:
 '''
 
 RELAY = r'''
-import socket, struct, sys
+import socket, struct, sys, traceback
 srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("0.0.0.0", 2525)); srv.listen(5)
 while True:
@@ -50,6 +50,7 @@ while True:
     try:
         up = socket.create_connection(("10.99.0.2", 25), timeout=5)
     except Exception:
+        traceback.print_exc(); sys.stderr.flush()
         conn.sendall(b"421 tunnel down, queue hold, no fallback\r\n")
         conn.close(); continue
     src = socket.inet_aton(addr[0]); dst = socket.inet_aton("172.31.0.2")
@@ -164,11 +165,26 @@ def main():
                 break
             time.sleep(0.5)
         print("PASS sink+relay listening")
-        import smtplib
-        with smtplib.SMTP("172.31.0.2", 2525, timeout=10) as s:
-            s.ehlo("client.example")
-            s.sendmail("sender@example.org", ["hallo@rout.be"],
-                        "Subject: apex relay\r\n\r\nvia wireguard\r\n")
+        sock = socket.create_connection(("172.31.0.2", 2525), timeout=10)
+        sf = sock.makefile("rb")
+        def dialogue(cmd=None):
+            if cmd:
+                sock.sendall(cmd)
+            line = sf.readline()
+            print("smtp<", line)
+            if not line:
+                print("sink.err:", open(f"{td}/sink.err").read())
+                print("relay.err:", open(f"{td}/relay.err").read())
+                raise SystemExit("FATAL smtp disconnected")
+            return line
+        assert dialogue().startswith(b"220")
+        assert dialogue(b"EHLO client.example\r\n").startswith(b"250")
+        assert dialogue(b"MAIL FROM:<sender@example.org>\r\n").startswith(b"250")
+        assert dialogue(b"RCPT TO:<hallo@rout.be>\r\n").startswith(b"250")
+        assert dialogue(b"DATA\r\n").startswith(b"354")
+        sock.sendall(b"Subject: apex relay\r\n\r\nvia wireguard\r\n.\r\n")
+        assert dialogue().startswith(b"250")
+        sock.close()
         for _ in range(20):
             if os.path.exists(f"{td}/received.txt") and \
                     "via wireguard" in open(f"{td}/received.txt").read():
