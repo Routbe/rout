@@ -5,7 +5,7 @@ mkdir -p ci/tls
 if [ ! -f ci/tls/server.crt ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
     -keyout ci/tls/server.key -out ci/tls/server.crt -days 2 \
-    -subj "/CN=ci-db" -addext "subjectAltName=DNS:ci-db"
+    -subj "/CN=ci-db" -addext "subjectAltName=DNS:ci-db" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,digitalSignature,keyEncipherment"
   chmod 644 ci/tls/server.crt; chmod 600 ci/tls/server.key
   # postgres uid 70 in container; CI runner owns the throwaway key file.
   chown 70:70 ci/tls/server.key 2>/dev/null || sudo chown 70:70 ci/tls/server.key
