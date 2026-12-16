@@ -1,0 +1,54 @@
+name: Pinnacle CMS nameConstraints + OCSP
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-crypto-core/**"
+      - "infra/pinnacle-cms/**"
+      - ".github/workflows/pinnacle-cms.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinnacle-cms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harness:
+    name: CMS NC+OCSP harness + cargo-vet GAP gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+      - name: fmt + clippy + tests
+        working-directory: crates/rout-crypto-core
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --all-features --locked -- -D warnings
+          cargo test --all-features --locked
+      - name: Pinnacle CMS harness (NC + OCSP negatives)
+        working-directory: crates/rout-crypto-core
+        run: cargo run --release --all-features --locked --example pinnacle_cms_ocsp_harness
+      - name: cargo-vet exemption GAP list is exact + ratchet
+        run: python3 infra/pinnacle-cms/vet_gap.py --check
+      - name: Rebuild WASM engine and upload repin artifact
+        run: |
+          wasm/rout-crypto/build.sh
+          mkdir -p "$RUNNER_TEMP/wasm-repin/src/lib/crypto-core/wasm"
+          cp src/lib/crypto-core/wasm/rout-crypto.wasm "$RUNNER_TEMP/wasm-repin/src/lib/crypto-core/wasm/"
+          cp src/lib/crypto-core/wasm/rout-crypto.wasm.base64.ts "$RUNNER_TEMP/wasm-repin/src/lib/crypto-core/wasm/"
+          cp src/lib/crypto-core/wasm-pin.ts "$RUNNER_TEMP/wasm-repin/src/lib/crypto-core/"
+          sha384sum src/lib/crypto-core/wasm/rout-crypto.wasm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-repin
+          path: ${{ runner.temp }}/wasm-repin/
+          retention-days: 7

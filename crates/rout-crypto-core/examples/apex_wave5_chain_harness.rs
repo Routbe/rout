@@ -578,7 +578,7 @@ fn main() {
         ),
         &mut refused,
     );
-    // Unknown critical extension on the leaf (nameConstraints).
+    // Malformed nameConstraints (empty) on the leaf: parse refusal.
     let nc_leaf = make_cert(&CertSpec {
         kind: Kind::MlDsa65,
         seed_byte: 53,
@@ -595,8 +595,8 @@ fn main() {
         ],
     });
     expect_refusal(
-        "unknown-critical-extension",
-        "bad-chain",
+        "malformed-name-constraints",
+        "bad-cert",
         chain(
             &nc_leaf,
             std::slice::from_ref(&intermediate),
