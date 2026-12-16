@@ -28,7 +28,7 @@ jobs:
         env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
       - name: Build public + admin images
         run: |
-          docker build --build-arg VITE_APP_MODE=public -t rout-single-ci:public .
-          docker build --build-arg VITE_APP_MODE=admin -t rout-single-ci:admin .
+          docker build --target runtime --build-arg VITE_APP_MODE=public -t rout-single-ci:public .
+          docker build --target runtime --build-arg VITE_APP_MODE=admin -t rout-single-ci:admin .
       - name: Boot + reboot e2e
-        run: infra/single-sovereign/scripts/e2e.sh
+        run: sh infra/single-sovereign/scripts/e2e.sh
