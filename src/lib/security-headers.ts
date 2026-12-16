@@ -142,12 +142,29 @@ export function buildContentSecurityPolicy(pathname: string, nonce?: string): st
     secure ? "img-src 'self' data: blob:" : "img-src 'self' data: blob: https:",
     secure ? "media-src 'self' blob:" : "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    authOnly ? "connect-src 'self'" : "connect-src 'self' https: wss:",
+    // connect-src: auth 'self'; strict areas (settings/studio/admin/
+    // console) an explicit allowlist - address search (Nominatim) and
+    // Stripe.js are the only proven cross-origin fetches there, so a
+    // blanket https: was pure exfiltration room. Public pages keep
+    // https: for user embeds/widgets. No wss: anywhere: no client
+    // code opens a WebSocket (grep-proven), so it only widened the
+    // leak surface.
+    authOnly
+      ? "connect-src 'self'"
+      : isStrictPath(pathname)
+        ? "connect-src 'self' https://nominatim.openstreetmap.org https://api.stripe.com https://m.stripe.network"
+        : "connect-src 'self' https:",
     // Workers are first-party files only (fixed /workers/rout-pow.js or
     // hashed /assets/*.worker-*.js); blob: workers would bypass the
     // TrustedScriptURL allowlist, so they are not allowed anywhere.
     "worker-src 'self'",
-    secure ? "frame-src 'none'" : `frame-src 'self' blob: https:`,
+        // Strict areas frame only same-origin (Studio preview); embeds
+    // live in the public profile document, whose own CSP governs them.
+    secure
+      ? "frame-src 'none'"
+      : isStrictPath(pathname)
+        ? "frame-src 'self' blob:"
+        : "frame-src 'self' blob: https:",
     authOnly ? "form-action 'self' https:" : "form-action 'self' https:",
     "manifest-src 'self'",
     "base-uri 'self'",

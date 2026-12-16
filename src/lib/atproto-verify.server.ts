@@ -44,12 +44,15 @@ export function normalizeAtHandle(input: string, network: AtNetwork): string | n
 async function resolveViaDns(handle: string): Promise<string | null> {
   try {
     const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
-    const res = await pinnedOutboundFetch(`https://cloudflare-dns.com/dns-query?name=_atproto.${handle}&type=TXT`, {
-      headers: { accept: "application/dns-json" },
+    const { EU_DOH_ENDPOINTS, decodeDohResponse, dohWireUrl } = await import("./doh-eu.server");
+    // Pinned egress to the EU resolver (port 443); wire format, no JSON API.
+    const res = await pinnedOutboundFetch(dohWireUrl(EU_DOH_ENDPOINTS[0], `_atproto.${handle}`, "TXT"), {
+      headers: { accept: "application/dns-message" },
     }, { timeoutMs: 5000, maxBytes: 256 * 1024 });
     if (!res.ok) return null;
-    const json = (await res.json()) as { Answer?: { data: string }[] };
-    for (const a of json.Answer ?? []) {
+    const answer = decodeDohResponse(new Uint8Array(await res.arrayBuffer()));
+    if (answer.status !== 0) return null;
+    for (const a of answer.records.filter((r) => r.type === 16)) {
       const did = didFromTxt(a.data);
       if (did) return did;
     }

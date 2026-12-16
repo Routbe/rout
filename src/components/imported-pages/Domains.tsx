@@ -189,34 +189,20 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-/** Browser-side DNS-over-HTTPS lookup so "Check DNS" shows live truth instantly. */
-async function dohLookup(name: string, type: "TXT" | "CNAME" | "A"): Promise<string[]> {
-  try {
-    const res = await fetch(
-      `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`,
-      { headers: { accept: "application/dns-json" } },
-    );
-    if (!res.ok) return [];
-    const json = (await res.json()) as { Answer?: { type: number; data: string }[] };
-    return (json.Answer ?? []).map((a) => a.data.replace(/^"|"$/g, "").replace(/\.$/, ""));
-  } catch {
-    return [];
-  }
-}
-
-async function liveCheck(row: DomainRow): Promise<LiveResult> {
-  const [txt, cname, a] = await Promise.all([
-    dohLookup(`_rout.${row.domain}`, "TXT"),
-    dohLookup(row.domain, "CNAME"),
-    dohLookup(row.domain, "A"),
-  ]);
-  const txtOk = txt.some((v) => v === row.verification_token);
-  const routeOk =
-    cname.some((v) => v === DOMAIN_CNAME_TARGET) || a.some((v) => v === DOMAIN_A_TARGET);
+/**
+ * "Check DNS" truth comes from the server check only (EU DoH,
+ * DNSSEC-required). The browser never queries a third-party resolver:
+ * that leaked the domain + visitor IP to Google on every click.
+ */
+function liveResult(check: { txtFound: boolean; cnameFound: boolean }): LiveResult {
   return {
-    txt: txtOk,
-    route: routeOk,
-    state: txtOk && routeOk ? "ok" : txtOk || routeOk ? "propagating" : "missing",
+    txt: check.txtFound,
+    route: check.cnameFound,
+    state: check.txtFound && check.cnameFound
+      ? "ok"
+      : check.txtFound || check.cnameFound
+        ? "propagating"
+        : "missing",
   };
 }
 
@@ -273,11 +259,10 @@ export default function Domains() {
   const verify = async (row: DomainRow) => {
     setChecking(row.id);
     try {
-      // Live DoH lookup first: instant feedback, then the authoritative server check.
-      const result = await liveCheck(row);
+      const check = await verifyCustomDomain({ data: { id: row.id } });
+      const result = liveResult(check);
       setLive((prev) => ({ ...prev, [row.id]: result }));
       toast[result.state === "ok" ? "success" : "message"](LIVE[result.state].body);
-      await verifyCustomDomain({ data: { id: row.id } });
       await load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Verification failed");

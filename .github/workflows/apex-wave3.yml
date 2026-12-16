@@ -1,0 +1,88 @@
+# Apex wave3 proof: npm jurisdiction ratchet, cargo-vet debt
+# ratchet, Envoy TLS/mTLS staging-prep, XDP ingress guard in
+# QEMU. Production-parser cargo-fuzz differentials run in
+# rout-crypto-core.yml (fuzz job). Prepare-only: no merges,
+# no live infra, no spend.
+name: Apex wave3 proof
+
+on:
+  pull_request:
+    paths:
+      - "infra/apex-wave3/**"
+      - "infra/edge/envoy.yaml"
+      - "crates/rout-crypto-core/supply-chain/**"
+      - "package.json"
+      - "worker/package.json"
+      - ".github/workflows/apex-wave3.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/apex-wave3/**"
+      - ".github/workflows/apex-wave3.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-wave3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-ratchet:
+    name: npm per-package jurisdiction ratchet (canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Register completeness + US/unknown debt ratchet
+        run: |
+          python3 infra/apex-wave3/npm/check.py --self-test
+          python3 infra/apex-wave3/npm/check.py
+
+  vet-ratchet:
+    name: cargo-vet audit-debt ratchet (canary-checked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exemptions only shrink, audits only grow
+        run: |
+          python3 infra/apex-wave3/supply/check.py --self-test
+          python3 infra/apex-wave3/supply/check.py
+
+  envoy-tls:
+    name: Envoy TLS1.3/mTLS staging-prep (pinned Envoy, throwaway PKI)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: TLS profile + mTLS gate + anti-abuse over TLS
+        run: bash infra/apex-wave3/envoy-tls/run.sh
+
+  xdp-qemu:
+    name: XDP ingress guard generic-attach in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install clang/libbpf/bpftool/busybox/qemu
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libbpf-dev linux-tools-generic \
+            linux-tools-common busybox-static qemu-system-x86 cpio gzip
+          ls /boot/vmlinuz-* 2>/dev/null || \
+            sudo apt-get install -y -qq linux-image-generic
+          ls -l /boot/vmlinuz-*
+          qemu-system-x86_64 --version | head -1
+      - name: Boot QEMU, attach XDP guard on lo, prove drop/pass
+        run: bash infra/apex-wave3/xdp/run-qemu.sh

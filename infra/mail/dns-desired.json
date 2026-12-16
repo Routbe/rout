@@ -61,6 +61,30 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
+      },
+      {
+        "name": "default._bimi.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=BIMI1; l=https://rout.be/brand/bimi.svg; a=PENDING_BIMI_CERT_DECISION"
       }
     ],
     "send.rout.be": [
@@ -123,6 +147,30 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "send.rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "send.rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "send.rout.be",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
+      },
+      {
+        "name": "default._bimi.send.rout.be",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=BIMI1; l=https://rout.be/brand/bimi.svg; a=PENDING_BIMI_CERT_DECISION"
       }
     ],
     "dlp.li": [
@@ -185,6 +233,24 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "dlp.li",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "dlp.li",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "dlp.li",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
       }
     ],
     "maximilien.brussels": [
@@ -247,6 +313,30 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "maximilien.brussels",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "maximilien.brussels",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "maximilien.brussels",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
+      },
+      {
+        "name": "default._bimi.maximilien.brussels",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=BIMI1; l=https://rout.be/brand/bimi.svg; a=PENDING_BIMI_CERT_DECISION"
       }
     ],
     "maximilien.site": [
@@ -309,6 +399,24 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "maximilien.site",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "maximilien.site",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "maximilien.site",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
       }
     ],
     "delplanche.com": [
@@ -371,6 +479,30 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "delplanche.com",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "delplanche.com",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "delplanche.com",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
+      },
+      {
+        "name": "default._bimi.delplanche.com",
+        "type": "TXT",
+        "ttl": 300,
+        "value": "v=BIMI1; l=https://rout.be/brand/bimi.svg; a=PENDING_BIMI_CERT_DECISION"
       }
     ],
     "delplanche.cloud": [
@@ -433,6 +565,24 @@
         "type": "TXT",
         "ttl": 300,
         "value": "v=DKIM1; k=rsa; p=REPLACE_RSA2048_PUBLIC_KEY"
+      },
+      {
+        "name": "delplanche.cloud",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issue \"letsencrypt.org\""
+      },
+      {
+        "name": "delplanche.cloud",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 issuewild \"letsencrypt.org\""
+      },
+      {
+        "name": "delplanche.cloud",
+        "type": "CAA",
+        "ttl": 300,
+        "value": "0 iodef \"mailto:postmaster@rout.be\""
       }
     ]
   },
@@ -510,5 +660,37 @@
       "value": "0 .",
       "comment": "null MX (RFC 7505)"
     }
-  ]
+  ],
+  "dnssec": {
+    "rout.be": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    },
+    "dlp.li": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    },
+    "maximilien.brussels": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    },
+    "maximilien.site": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    },
+    "delplanche.com": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    },
+    "delplanche.cloud": {
+      "algorithm": "ecdsa-p256-sha256-or-ed25519",
+      "ds_digest": "REPLACE_DNSSEC_DS_DIGEST",
+      "signed": "REPLACE_DNSSEC_SIGNED_PROOF"
+    }
+  }
 }

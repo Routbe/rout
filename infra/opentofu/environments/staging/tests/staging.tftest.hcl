@@ -126,3 +126,51 @@ run "pg_two_etcd_voters_rejected" {
   }
   expect_failures = [var.pg_etcd_voter_count]
 }
+
+# Exit F parameters on staging: defaults keep unproven capabilities
+# closed, weaker or guessed values fail validation.
+run "exit_f_defaults_closed" {
+  command = plan
+  variables {
+    dual_stack_mode = "own-edge"
+  }
+  assert {
+    condition     = output.exit_f_parameters.edge_failover_mode == "dns-active-active"
+    error_message = "own-edge staging must derive dns-active-active failover"
+  }
+  assert {
+    condition     = output.exit_f_parameters.egress_diode_open == false && output.exit_f_parameters.mail_port25_enabled == false
+    error_message = "diode and port 25 stay closed on staging defaults"
+  }
+  assert {
+    condition     = output.exit_f_parameters.hw_attestation_mode == "none-staging-only"
+    error_message = "staging attestation default must be explicitly staging-only"
+  }
+}
+
+run "exit_f_ipv4_only_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode = "own-edge"
+    ipv6_mode       = "ipv4-only"
+  }
+  expect_failures = [var.ipv6_mode]
+}
+
+run "exit_f_port25_on_staging_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode     = "own-edge"
+    mail_port25_enabled = true
+  }
+  expect_failures = [var.mail_port25_enabled]
+}
+
+run "exit_f_wide_diode_rejected" {
+  command = plan
+  variables {
+    dual_stack_mode      = "own-edge"
+    object_storage_cidrs = ["0.0.0.0/0"]
+  }
+  expect_failures = [var.object_storage_cidrs]
+}

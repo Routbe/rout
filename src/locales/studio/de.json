@@ -93,7 +93,7 @@
   "studio.basic.copied": "Link kopiert.",
   "studio.basic.copyLink": "Link kopieren",
   "studio.basic.editHandle": "Nutzernamen ändern",
-  "studio.basic.gravatarLabel": "Bild über Gravatar oder URL",
+  "studio.basic.avatarUrlLabel": "Oder eigene Bild-URL verwenden",
   "studio.basic.requestVerify": "Verifizierung beantragen",
   "studio.basic.locationPlaceholder": "Brüssel, Belgien · remote",
   "studio.basic.location": "Standort",

@@ -1,0 +1,1657 @@
+{
+ "baseline": {
+  "by_jurisdiction": {
+   "CH": 2,
+   "EU-EEA": 27,
+   "UK": 2,
+   "US": 61,
+   "other": 7,
+   "unknown": 33
+  },
+  "total": 132,
+  "unknown": 33,
+  "us_plus_unknown": 94
+ },
+ "note": "Per-package jurisdiction classification of DIRECT npm deps; transitive layer in infra/apex-wave4/npm/. unknown = unverified maintainer jurisdiction, explicit debt, not approval. Wave4 reclassified 44 unknown (81->37); wave5 reclassified 4 more sole-maintainer/org-steward entries (nitro EU-EEA, qrcode.react/troika-three-text/z3-solver US), unknown 37->33. Multi-maintainer orgs without a single steward location (fontsource, noble/scure, better-auth, prettier, typescript-eslint, react-three, simple-icons, recharts) stay unknown, not guessed. Ratchet: every direct dep classified exactly once; US+unknown and unknown counts may only shrink vs baseline; stale entries fail.",
+ "packages": {
+  "@better-auth/passkey": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.7.30"
+  },
+  "@dnd-kit/core": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^6.3.1"
+  },
+  "@dnd-kit/sortable": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10.0.0"
+  },
+  "@dnd-kit/utilities": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.2.2"
+  },
+  "@electric-sql/pglite": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.6.3"
+  },
+  "@eslint/js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9.32.0"
+  },
+  "@fontsource/dm-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/instrument-serif": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/inter": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/jetbrains-mono": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/lora": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/playfair-display": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/plus-jakarta-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/space-grotesk": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@fontsource/work-sans": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.3.1"
+  },
+  "@mdx-js/react": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/wooorm",
+   "version_spec": "^3.1.1"
+  },
+  "@mdx-js/rollup": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/wooorm",
+   "version_spec": "^3.1.1"
+  },
+  "@neondatabase/serverless": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.2"
+  },
+  "@noble/ciphers": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.5.0"
+  },
+  "@noble/curves": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2"
+  },
+  "@noble/hashes": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2.5.0"
+  },
+  "@noble/post-quantum": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.8.0"
+  },
+  "@radix-ui/react-alert-dialog": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-avatar": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-context-menu": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.4"
+  },
+  "@radix-ui/react-dialog": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-dropdown-menu": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.2.4"
+  },
+  "@radix-ui/react-hover-card": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-label": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.1.20"
+  },
+  "@radix-ui/react-menubar": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-popover": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-progress": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-select": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.4"
+  },
+  "@radix-ui/react-separator": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.3"
+  },
+  "@radix-ui/react-slot": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.5.3"
+  },
+  "@radix-ui/react-toast": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.3.4"
+  },
+  "@radix-ui/react-toggle": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.2.4"
+  },
+  "@radix-ui/react-tooltip": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.4.4"
+  },
+  "@react-email/components": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.0.12"
+  },
+  "@react-three/drei": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10"
+  },
+  "@react-three/fiber": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9"
+  },
+  "@resvg/resvg-wasm": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.6.2"
+  },
+  "@scure/bip39": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.4.0"
+  },
+  "@simplewebauthn/browser": {
+   "basis": "maintainer-location-self-reported:CA, USA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/MasterKale",
+   "version_spec": "13"
+  },
+  "@simplewebauthn/server": {
+   "basis": "maintainer-location-self-reported:CA, USA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/MasterKale",
+   "version_spec": "13"
+  },
+  "@stripe/react-stripe-js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^7.0.0"
+  },
+  "@stripe/stripe-js": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^10.5.0"
+  },
+  "@tailwindcss/typography": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.5.20"
+  },
+  "@tailwindcss/vite": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.3.5"
+  },
+  "@tanstack/react-query": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.101.1"
+  },
+  "@tanstack/react-router": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.170.41"
+  },
+  "@tanstack/react-start": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.168.60"
+  },
+  "@testing-library/jest-dom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.0.0"
+  },
+  "@testing-library/react": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^16.0.0"
+  },
+  "@types/bun": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "1.4.5"
+  },
+  "@types/node": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^22.16.5"
+  },
+  "@types/node-forge": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^1.3.14"
+  },
+  "@types/react": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^19.3.3"
+  },
+  "@types/react-dom": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^19.3.0"
+  },
+  "@types/three": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^0.187.0"
+  },
+  "@types/ws": {
+   "basis": "publishing-steward:DefinitelyTyped via Microsoft types-publisher (Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft/DefinitelyTyped-tools",
+   "version_spec": "^8.18.2"
+  },
+  "@vitejs/plugin-react": {
+   "basis": "org-steward:VoidZero Inc./Cloudflare (acquired 2026-06)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/",
+   "version_spec": "^5.2.0"
+  },
+  "animejs": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.5.0"
+  },
+  "aws4fetch": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "version_spec": "^1.0.20"
+  },
+  "better-auth": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.7.30"
+  },
+  "class-variance-authority": {
+   "basis": "maintainer-location-self-reported:Estonia",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/joe-bell",
+   "version_spec": "^0.7.1"
+  },
+  "clsx": {
+   "basis": "maintainer-location-self-reported:San Francisco, CA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/lukeed",
+   "version_spec": "^2.1.1"
+  },
+  "cmdk": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^1.1.1"
+  },
+  "embla-carousel-react": {
+   "basis": "maintainer-location-self-reported:Sweden",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/davidjerleke",
+   "version_spec": "^8.6.0"
+  },
+  "esbuild": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.28.0"
+  },
+  "eslint": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^9.32.0"
+  },
+  "eslint-config-prettier": {
+   "basis": "maintainer-location-self-reported:Sweden",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/lydell",
+   "version_spec": "^10.2.0"
+  },
+  "eslint-plugin-prettier": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.5.7"
+  },
+  "eslint-plugin-react-hooks": {
+   "basis": "org:facebook/react (Meta)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/facebook/react",
+   "version_spec": "^5.2.0"
+  },
+  "eslint-plugin-react-refresh": {
+   "basis": "maintainer-location-self-reported:France",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/ArnaudBarre",
+   "version_spec": "^0.5.8"
+  },
+  "fake-indexeddb": {
+   "basis": "maintainer-location-self-reported:NJ, USA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/dumbmatter",
+   "version_spec": "^6.2.9"
+  },
+  "fast-check": {
+   "basis": "maintainer-location-self-reported:France",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/dubzzz",
+   "version_spec": "^4.11.0"
+  },
+  "globals": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^15.15.0"
+  },
+  "i18next": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^26.3.6"
+  },
+  "ipaddr.js": {
+   "basis": "org-or-maintainer-non-us-non-eu",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^2.2.0"
+  },
+  "jose": {
+   "basis": "maintainer-location-self-reported:Czech Republic",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/panva",
+   "version_spec": "^6.3.1"
+  },
+  "jsdom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^20.0.3"
+  },
+  "jspdf": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.2.1"
+  },
+  "jszip": {
+   "basis": "maintainer-location-self-reported:California",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/Stuk",
+   "version_spec": "^3.10.1"
+  },
+  "kysely": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "0.29.9"
+  },
+  "lucide-react": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/ericfennis",
+   "version_spec": "^0.575.0"
+  },
+  "motion": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/mattgperry",
+   "version_spec": "^15.0.2"
+  },
+  "nanoid": {
+   "basis": "maintainer-location-self-reported:Spain",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/ai",
+   "version_spec": "^5.1.11"
+  },
+  "nitro": {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer)",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/pi0",
+   "version_spec": "3.0.260603-beta"
+  },
+  "node-forge": {
+   "basis": "org-hq:Digital Bazaar, Inc., Blacksburg, VA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/digitalbazaar",
+   "version_spec": "^1.4.4"
+  },
+  "openpgp": {
+   "basis": "org-ch",
+   "exit": "keep",
+   "jurisdiction": "CH",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "6.3.3"
+  },
+  "parse5": {
+   "basis": "maintainer-location-self-reported:London, UK",
+   "exit": "keep-review",
+   "jurisdiction": "UK",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/inikulin",
+   "version_spec": "^8.0.1"
+  },
+  "pdfjs-dist": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "4.10.38"
+  },
+  "playwright-core": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^1.64.1"
+  },
+  "postgres": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "devDependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "version_spec": "^4.3.0"
+  },
+  "prettier": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^3.10.2"
+  },
+  "qr-code-styling": {
+   "basis": "maintainer-location-self-reported:Lviv, Ukraine",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/kozakdenys",
+   "version_spec": "^1.9.2"
+  },
+  "qrcode-generator": {
+   "basis": "maintainer-location-self-reported:Tokyo, Japan",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/kazuhikoarase",
+   "version_spec": "^2.0.4"
+  },
+  "qrcode.react": {
+   "basis": "maintainer-location-self-reported:Seattle, WA (zpao, sole npm maintainer)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/zpao",
+   "version_spec": "^4.2.0"
+  },
+  "react": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.1"
+  },
+  "react-colorful": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.9.0"
+  },
+  "react-day-picker": {
+   "basis": "maintainer-location-self-reported:Spain",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/gpbl",
+   "version_spec": "^9.14.0"
+  },
+  "react-dom": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^19.3.1"
+  },
+  "react-easy-crop": {
+   "basis": "maintainer-location-self-reported:France",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/ValentinH",
+   "version_spec": "^6.2.4"
+  },
+  "react-hook-form": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^7.93.0"
+  },
+  "react-i18next": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^17.0.11"
+  },
+  "recharts": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.15.4"
+  },
+  "remark-frontmatter": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/wooorm",
+   "version_spec": "^5.0.0"
+  },
+  "remark-gfm": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/wooorm",
+   "version_spec": "^4.0.1"
+  },
+  "remark-mdx-frontmatter": {
+   "basis": "maintainer-location-self-reported:Netherlands",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/wooorm",
+   "version_spec": "^6.0.0"
+  },
+  "rrule": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "2.8.1"
+  },
+  "shamir-secret-sharing": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^0.0.4"
+  },
+  "sharp": {
+   "basis": "org-uk",
+   "exit": "keep-review",
+   "jurisdiction": "UK",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "worker/package.json"
+   ],
+   "version_spec": "^0.35.5"
+  },
+  "shiki": {
+   "basis": "maintainer-location-self-reported:Gifu, Japan",
+   "exit": "keep-review",
+   "jurisdiction": "other",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/antfu",
+   "version_spec": "^4.6.1"
+  },
+  "simple-icons": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^16.40.0"
+  },
+  "sonner": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.0.8"
+  },
+  "tailwind-merge": {
+   "basis": "maintainer-location-self-reported:Germany",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/dcastil",
+   "version_spec": "^3.7.3"
+  },
+  "tailwindcss": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^4.3.5"
+  },
+  "three": {
+   "basis": "maintainer-location:Barcelona, Spain (Ricardo Cabello)",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://www.oreilly.com/library/view/webgl-up-and/9781449326487/ch02.html",
+   "version_spec": "^0.187.0"
+  },
+  "tldts": {
+   "basis": "maintainer-location-self-reported:Germany",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/remusao",
+   "version_spec": "^7.6.6"
+  },
+  "troika-three-text": {
+   "basis": "maintainer-location-self-reported:Denver, CO (lojjic, sole npm maintainer)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/lojjic",
+   "version_spec": "0.54.0"
+  },
+  "tw-animate-css": {
+   "basis": "maintainer-location-self-reported:Zurich, Switzerland",
+   "exit": "keep-review",
+   "jurisdiction": "CH",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/Wombosvideo",
+   "version_spec": "^1.3.4"
+  },
+  "typescript": {
+   "basis": "org-hq-us",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^5.8.3"
+  },
+  "typescript-eslint": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^8.75.0"
+  },
+  "vite": {
+   "basis": "org-steward:VoidZero Inc./Cloudflare (acquired 2026-06)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/",
+   "version_spec": "8.4.2"
+  },
+  "vite-tsconfig-paths": {
+   "basis": "maintainer-location-self-reported:United States",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/aleclarson",
+   "version_spec": "^6.0.2"
+  },
+  "vitest": {
+   "basis": "org-steward:VoidZero Inc./Cloudflare (acquired 2026-06)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://siliconangle.com/2026/06/04/cloudflare-acquires-voidzero-maker-vite-javascript-toolchain/",
+   "version_spec": "^4.1.10"
+  },
+  "wabt": {
+   "basis": "unverified-maintainer-jurisdiction",
+   "exit": "classify-before-next-bump",
+   "jurisdiction": "unknown",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "1.0.39"
+  },
+  "ws": {
+   "basis": "maintainer-location-self-reported:Italy",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/lpinca",
+   "version_spec": "^8.23.1"
+  },
+  "yaml": {
+   "basis": "org-or-maintainer-eu-eea",
+   "exit": "keep",
+   "jurisdiction": "EU-EEA",
+   "kinds": [
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "version_spec": "^2.9.1"
+  },
+  "z3-solver": {
+   "basis": "org-steward:Microsoft Research (Z3Prover; microsoft org Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "devDependencies"
+   ],
+   "manifests": [
+    "package.json"
+   ],
+   "source": "https://github.com/microsoft",
+   "version_spec": "4.15.4"
+  },
+  "zod": {
+   "basis": "maintainer-location-self-reported:Seattle, WA",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
+   "kinds": [
+    "dependencies",
+    "dependencies"
+   ],
+   "manifests": [
+    "package.json",
+    "worker/package.json"
+   ],
+   "source": "https://github.com/colinhacks",
+   "version_spec": "4.6.7"
+  }
+ },
+ "schema": 1
+}

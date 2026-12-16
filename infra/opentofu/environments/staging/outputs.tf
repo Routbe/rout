@@ -31,3 +31,17 @@ output "pg_ha_policy" {
   description = "Gate G9 strict PostgreSQL HA policy: strict synchronous replication, remote_apply, watchdog-required fencing, 3-voter etcd quorum. Non-strict values fail variable validation."
   value       = local.pg_ha_policy
 }
+
+output "exit_f_parameters" {
+  description = "Exit F parameter state for this environment: failover shape, MTU, attestation, diode, WAL type, IPv6 mode, port 25. Unproven capabilities stay closed."
+  value = {
+    edge_failover_mode   = module.edge.failover_mode
+    private_mtu          = module.network.private_mtu
+    hw_attestation_mode  = var.hw_attestation_mode
+    object_storage_cidrs = var.object_storage_cidrs
+    egress_diode_open    = module.network.egress_diode.open
+    cinder_wal_type      = var.cinder_wal_type
+    ipv6_mode            = module.network.ipv6_mode
+    mail_port25_enabled  = var.mail_port25_enabled
+  }
+}

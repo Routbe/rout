@@ -1,0 +1,23 @@
+[Unit]
+Description=ROUT admin (single_sovereign, isolated; vault KEK only here)
+After=network-online.target
+[Service]
+ExecStart=/usr/local/bin/rout-admin
+User=rout-admin
+Group=rout-admin
+RuntimeDirectory=rout-admin
+RuntimeDirectoryMode=0700
+StateDirectory=rout-admin
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET6 AF_INET
+InaccessiblePaths=/run/rout-app /etc/rout-app /var/lib/rout-app
+[Install]
+WantedBy=multi-user.target
