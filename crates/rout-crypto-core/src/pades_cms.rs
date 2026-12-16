@@ -378,6 +378,42 @@ pub struct ParsedCertificate {
     /// Critical extension OIDs this profile does not evaluate.
     /// Chain verification refuses certificates carrying any.
     pub unknown_critical_extensions: Vec<String>,
+    /// subjectAltName names (evaluated against nameConstraints).
+    pub san_names: Vec<GeneralName>,
+    /// nameConstraints, if present (critical or not, always
+    /// evaluated; an ignored constraint is a bypass).
+    pub name_constraints: Option<NameConstraints>,
+    /// extKeyUsage OIDs, if present.
+    pub ext_key_usage: Option<Vec<String>>,
+    /// OCSP No Check extension present (delegated responders).
+    pub ocsp_no_check: bool,
+}
+
+/// GeneralName forms this profile evaluates. Anything else is
+/// `Other(tag)` and refuses whenever name constraints are active.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GeneralName {
+    /// rfc822Name.
+    Email(String),
+    /// dNSName.
+    Dns(String),
+    /// directoryName (Name DER).
+    DirectoryName(Vec<u8>),
+    /// uniformResourceIdentifier.
+    Uri(String),
+    /// iPAddress bytes (4/16 in SAN, 8/32 in constraints).
+    Ip(Vec<u8>),
+    /// Unsupported form, by DER tag.
+    Other(u8),
+}
+
+/// RFC 5280 nameConstraints subtrees.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameConstraints {
+    /// Permitted subtrees.
+    pub permitted: Vec<GeneralName>,
+    /// Excluded subtrees.
+    pub excluded: Vec<GeneralName>,
 }
 
 impl ParsedCertificate {
@@ -460,6 +496,11 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
     let mut path_len = None;
     let mut key_usage = None;
     let mut unknown_critical_extensions = Vec::new();
+    let mut san_names = Vec::new();
+    let mut name_constraints = None;
+    let mut ext_key_usage = None;
+    let mut ocsp_no_check = false;
+    let mut seen_extensions: Vec<String> = Vec::new();
     for field in &fields[i + 6..] {
         match field.tag {
             0x81 | 0x82 => {} // issuer/subject unique ID (implicit BIT STRING)
@@ -471,6 +512,10 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
                 expect_tag(&wrap[0], 0x30, "bad-cert", "extensions")?;
                 for ext in children(der, &wrap[0], "bad-cert")? {
                     let (ext_oid, critical, value) = parse_extension(der, &ext)?;
+                    if seen_extensions.contains(&ext_oid) {
+                        return fail("bad-cert", "duplicate certificate extension");
+                    }
+                    seen_extensions.push(ext_oid.clone());
                     match ext_oid.as_str() {
                         // basicConstraints
                         "2.5.29.19" => {
@@ -491,14 +536,31 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
                             }
                             key_usage = Some(c[1..].to_vec());
                         }
+                        // subjectAltName: parsed and evaluated
+                        // against nameConstraints in chain verify.
+                        "2.5.29.17" => {
+                            san_names = parse_general_names(value)?;
+                        }
+                        // nameConstraints: parsed and enforced
+                        // (pinnacle spoor1; previously refused as
+                        // unknown-critical).
+                        "2.5.29.30" => {
+                            name_constraints = Some(parse_name_constraints(value)?);
+                        }
+                        // extKeyUsage: parsed (OCSP responder gate).
+                        "2.5.29.37" => {
+                            ext_key_usage = Some(parse_oid_sequence(value)?);
+                        }
+                        // OCSP No Check.
+                        "1.3.6.1.5.5.7.48.1.5" => {
+                            ocsp_no_check = true;
+                        }
                         // Evaluated-or-benign profile extensions:
-                        // subject/authority key identifier, extKeyUsage,
-                        // subjectAltName, CRL distribution points,
-                        // authority info access, certificate policies,
-                        // policy mappings/constraints, name constraints
-                        // is NOT benign and stays unknown-critical.
-                        "2.5.29.14" | "2.5.29.35" | "2.5.29.37" | "2.5.29.17" | "2.5.29.31"
-                        | "1.3.6.1.5.5.7.1.1" | "2.5.29.32" => {}
+                        // subject/authority key identifier, CRL
+                        // distribution points, authority info access,
+                        // certificate policies.
+                        "2.5.29.14" | "2.5.29.35" | "2.5.29.31" | "1.3.6.1.5.5.7.1.1"
+                        | "2.5.29.32" => {}
                         _ => {
                             if critical {
                                 unknown_critical_extensions.push(ext_oid);
@@ -534,6 +596,10 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
         path_len,
         key_usage,
         unknown_critical_extensions,
+        san_names,
+        name_constraints,
+        ext_key_usage,
+        ocsp_no_check,
     })
 }
 
@@ -1423,6 +1489,241 @@ fn _der_read_parity(bytes: &[u8]) -> bool {
     der_read(bytes, 0).is_ok()
 }
 
+// ------------------------------------------------------------------ name constraints
+// Pinnacle spoor1: RFC 5280 4.2.1.10 nameConstraints are parsed and
+// enforced in path validation (previously a critical NC refused as
+// unknown-critical). Permitted/excluded subtrees for dNSName,
+// rfc822Name, uniformResourceIdentifier, iPAddress and directoryName;
+// any other GeneralName form refuses while constraints are active
+// (fail-closed, never silently unconstrained).
+
+fn parse_general_name(bytes: &[u8], node: &DerNode) -> Result<GeneralName, PadesError> {
+    let c = content(bytes, node);
+    let text = |b: &[u8]| -> Result<String, PadesError> {
+        core::str::from_utf8(b)
+            .map(|s| s.to_ascii_lowercase())
+            .map_err(|_| PadesError {
+                code: "bad-cert",
+                message: "GeneralName is not ASCII".to_string(),
+            })
+    };
+    Ok(match node.tag {
+        0x81 => GeneralName::Email(text(c)?),
+        0x82 => GeneralName::Dns(text(c)?),
+        0xa4 => {
+            let inner = children(bytes, node, "bad-cert")?;
+            if inner.len() != 1 || inner[0].tag != 0x30 {
+                return fail("bad-cert", "malformed directoryName GeneralName");
+            }
+            GeneralName::DirectoryName(raw(bytes, &inner[0]).to_vec())
+        }
+        0x86 => GeneralName::Uri(text(c)?),
+        0x87 => GeneralName::Ip(c.to_vec()),
+        other => GeneralName::Other(other),
+    })
+}
+
+fn parse_general_names(value: &[u8]) -> Result<Vec<GeneralName>, PadesError> {
+    let node = der_parse(value).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "subjectAltName DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-cert", "subjectAltName")?;
+    let mut out = Vec::new();
+    for name in children(value, &node, "bad-cert")? {
+        out.push(parse_general_name(value, &name)?);
+    }
+    if out.is_empty() {
+        return fail("bad-cert", "empty subjectAltName");
+    }
+    Ok(out)
+}
+
+fn parse_oid_sequence(value: &[u8]) -> Result<Vec<String>, PadesError> {
+    let node = der_parse(value).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "extKeyUsage DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-cert", "extKeyUsage")?;
+    let mut out = Vec::new();
+    for oid_node in children(value, &node, "bad-cert")? {
+        out.push(oid_string(value, &oid_node)?);
+    }
+    if out.is_empty() {
+        return fail("bad-cert", "empty extKeyUsage");
+    }
+    Ok(out)
+}
+
+fn parse_name_constraints(value: &[u8]) -> Result<NameConstraints, PadesError> {
+    let node = der_parse(value).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "nameConstraints DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-cert", "nameConstraints")?;
+    let mut permitted = Vec::new();
+    let mut excluded = Vec::new();
+    for part in children(value, &node, "bad-cert")? {
+        let target = match part.tag {
+            0xa0 => &mut permitted,
+            0xa1 => &mut excluded,
+            _ => return fail("bad-cert", "malformed nameConstraints subtree tag"),
+        };
+        let subtrees = children(value, &part, "bad-cert")?;
+        if subtrees.is_empty() {
+            return fail("bad-cert", "empty nameConstraints subtree list");
+        }
+        for subtree in subtrees {
+            expect_tag(&subtree, 0x30, "bad-cert", "GeneralSubtree")?;
+            let fields = children(value, &subtree, "bad-cert")?;
+            if fields.is_empty() {
+                return fail("bad-cert", "empty GeneralSubtree");
+            }
+            // minimum [0] must be 0/absent, maximum [1] must be
+            // absent (RFC 5280: both are not used in this profile).
+            for extra in &fields[1..] {
+                if extra.tag == 0x81 {
+                    return fail("bad-cert", "nameConstraints maximum not in profile");
+                }
+                if extra.tag != 0x80 || content(value, extra) != [0] {
+                    return fail("bad-cert", "nameConstraints minimum must be zero");
+                }
+            }
+            target.push(parse_general_name(value, &fields[0])?);
+        }
+    }
+    if permitted.is_empty() && excluded.is_empty() {
+        return fail("bad-cert", "nameConstraints with no subtrees");
+    }
+    Ok(NameConstraints {
+        permitted,
+        excluded,
+    })
+}
+
+fn dns_matches(host: &str, constraint: &str) -> bool {
+    let c = constraint.strip_prefix('.').unwrap_or(constraint);
+    if c.is_empty() {
+        return true;
+    }
+    host == c || host.ends_with(&format!(".{c}"))
+}
+
+fn email_matches(email: &str, constraint: &str) -> bool {
+    if let Some((_, host)) = constraint.split_once('@') {
+        return email == constraint && !host.is_empty();
+    }
+    let Some((_, host)) = email.split_once('@') else {
+        return false;
+    };
+    if let Some(domain) = constraint.strip_prefix('.') {
+        host != domain && host.ends_with(&format!(".{domain}"))
+    } else {
+        host == constraint
+    }
+}
+
+fn uri_host(uri: &str) -> Option<&str> {
+    let rest = uri.split_once("://")?.1;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host_port = authority.rsplit('@').next()?;
+    host_port.split(':').next()
+}
+
+fn ip_matches(ip: &[u8], constraint: &[u8]) -> bool {
+    // Constraint is address||mask (8 bytes v4, 32 bytes v6).
+    if constraint.len() != ip.len() * 2 {
+        return false;
+    }
+    let (addr, mask) = constraint.split_at(ip.len());
+    ip.iter()
+        .zip(addr.iter().zip(mask.iter()))
+        .all(|(i, (a, m))| i & m == a & m)
+}
+
+fn dn_within(subject_der: &[u8], constraint_der: &[u8]) -> bool {
+    // Constraint RDNs must be a prefix of the subject RDN sequence
+    // (C=BE,O=ROUT constrains C=BE,O=ROUT,CN=signer).
+    let (Ok(s_node), Ok(c_node)) = (der_parse(subject_der), der_parse(constraint_der)) else {
+        return false;
+    };
+    let (Ok(s_rdns), Ok(c_rdns)) = (
+        children(subject_der, &s_node, "bad-cert"),
+        children(constraint_der, &c_node, "bad-cert"),
+    ) else {
+        return false;
+    };
+    if c_rdns.len() > s_rdns.len() {
+        return false;
+    }
+    c_rdns
+        .iter()
+        .zip(s_rdns.iter())
+        .all(|(c, s)| raw(constraint_der, c) == raw(subject_der, s))
+}
+
+fn name_within(name: &GeneralName, constraint: &GeneralName) -> Option<bool> {
+    // None = different name form (constraint does not speak to it).
+    Some(match (name, constraint) {
+        (GeneralName::Dns(host), GeneralName::Dns(c)) => dns_matches(host, c),
+        (GeneralName::Email(email), GeneralName::Email(c)) => email_matches(email, c),
+        (GeneralName::Uri(uri), GeneralName::Uri(c)) => match uri_host(uri) {
+            Some(host) => dns_matches(host, c.strip_prefix('.').unwrap_or(c)),
+            None => false,
+        },
+        (GeneralName::Ip(ip), GeneralName::Ip(c)) => ip_matches(ip, c),
+        (GeneralName::DirectoryName(dn), GeneralName::DirectoryName(c)) => dn_within(dn, c),
+        _ => return None,
+    })
+}
+
+fn check_name_constraints(
+    cert: &ParsedCertificate,
+    active: &[NameConstraints],
+) -> Result<(), PadesError> {
+    if active.is_empty() {
+        return Ok(());
+    }
+    let mut names: Vec<GeneralName> = cert.san_names.clone();
+    names.push(GeneralName::DirectoryName(cert.subject_raw.clone()));
+    for name in &names {
+        if matches!(name, GeneralName::Other(_)) {
+            return fail(
+                "name-constraint",
+                "unsupported GeneralName form under active nameConstraints",
+            );
+        }
+        for nc in active {
+            for excluded in &nc.excluded {
+                if name_within(name, excluded) == Some(true) {
+                    return fail("name-constraint", "name in excluded subtree");
+                }
+            }
+            if !nc.permitted.is_empty() {
+                let mut spoke = false;
+                let mut allowed = false;
+                for permitted in &nc.permitted {
+                    match name_within(name, permitted) {
+                        Some(true) => {
+                            spoke = true;
+                            allowed = true;
+                        }
+                        Some(false) => spoke = true,
+                        None => {}
+                    }
+                }
+                // Permitted subtrees constrain only the name
+                // forms they name (RFC 5280 6.1.4): a DNS-only
+                // constraint does not constrain the subject DN.
+                if spoke && !allowed {
+                    return fail("name-constraint", "name outside permitted subtrees");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------------ chain + CRL revocation
 //
 // Apex wave5: the profile above pins signer/TSA SPKIs, which needs
@@ -1438,10 +1739,10 @@ fn _der_read_parity(bytes: &[u8]) -> bool {
 // CRLs must carry nextUpdate and be fresh at `now`, and with
 // `require_crl` every non-anchor certificate needs a fresh CRL
 // from its issuer (a missing CRL is a refusal, never a pass).
-// Name constraints / policy processing are NOT implemented: a
-// critical nameConstraints extension refuses via the unknown-
-// critical rule instead of being silently ignored. OCSP, delta
-// CRLs and indirect CRLs are out of scope and refuse by shape.
+// Name constraints ARE implemented (pinnacle spoor1, above) and
+// enforced for every certificate below the constraining CA. OCSP
+// is implemented below and wired into the same verification path.
+// Delta CRLs and indirect CRLs remain out of scope and refuse.
 
 /// Parsed CRL (profile fields only).
 #[derive(Debug, Clone)]
@@ -1643,6 +1944,63 @@ pub fn verify_certificate_chain(
     now_unix: i64,
     require_crl: bool,
 ) -> Result<VerifiedChain, PadesError> {
+    verify_chain_inner(
+        leaf_der,
+        intermediates,
+        trust_anchors,
+        crls,
+        now_unix,
+        require_crl,
+        &[],
+        false,
+        None,
+    )
+}
+
+/// Chain + CRL + OCSP: same path validation, plus RFC 6960 OCSP
+/// revocation wired into the verification path. Supplied OCSP
+/// responses that match a path certificate are always fully
+/// verified and enforced; with `require_ocsp`, every non-anchor
+/// certificate needs a fresh, correctly signed `good` response.
+/// `expected_nonce`, when supplied, must match the response nonce
+/// (replay binding); an unexpected nonce refuses.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_certificate_chain_with_ocsp(
+    leaf_der: &[u8],
+    intermediates: &[Vec<u8>],
+    trust_anchors: &[Vec<u8>],
+    crls: &[Vec<u8>],
+    now_unix: i64,
+    require_crl: bool,
+    ocsp_responses: &[Vec<u8>],
+    require_ocsp: bool,
+    expected_nonce: Option<&[u8]>,
+) -> Result<VerifiedChain, PadesError> {
+    verify_chain_inner(
+        leaf_der,
+        intermediates,
+        trust_anchors,
+        crls,
+        now_unix,
+        require_crl,
+        ocsp_responses,
+        require_ocsp,
+        expected_nonce,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verify_chain_inner(
+    leaf_der: &[u8],
+    intermediates: &[Vec<u8>],
+    trust_anchors: &[Vec<u8>],
+    crls: &[Vec<u8>],
+    now_unix: i64,
+    require_crl: bool,
+    ocsp_responses: &[Vec<u8>],
+    require_ocsp: bool,
+    expected_nonce: Option<&[u8]>,
+) -> Result<VerifiedChain, PadesError> {
     const MAX_DEPTH: usize = 8;
     if trust_anchors.is_empty() {
         return fail("bad-chain", "at least one trust anchor is required");
@@ -1745,6 +2103,22 @@ pub fn verify_certificate_chain(
         }
     }
 
+    // Name constraints: accumulate from the anchor down; each
+    // certificate is checked against constraints imposed by CAs
+    // above it (anchor constraints included, stricter than RFC
+    // minimum), then a CA's own constraints join the active set.
+    {
+        let mut active: Vec<NameConstraints> = Vec::new();
+        for cert in path.iter().rev() {
+            check_name_constraints(cert, &active)?;
+            if cert.is_ca == Some(true) {
+                if let Some(nc) = &cert.name_constraints {
+                    active.push(nc.clone());
+                }
+            }
+        }
+    }
+
     // Revocation: every non-anchor certificate against CRLs from
     // its issuer. A supplied CRL that is stale, mis-signed or
     // carries unknown critical extensions refuses the path even
@@ -1791,6 +2165,19 @@ pub fn verify_certificate_chain(
         }
         if require_crl && !checked {
             return fail("missing-crl", "no CRL supplied for issuer");
+        }
+        // OCSP: supplied responses matching this certificate are
+        // always enforced; require_ocsp makes a missing response
+        // a refusal, never a pass.
+        let mut ocsp_checked = false;
+        for response in ocsp_responses {
+            if ocsp_matches_cert(response, cert, issuer) {
+                ocsp_checked = true;
+                verify_ocsp_response(response, cert, issuer, now_unix, expected_nonce)?;
+            }
+        }
+        if require_ocsp && !ocsp_checked {
+            return fail("missing-ocsp", "no OCSP response supplied for issuer");
         }
     }
 
@@ -1899,6 +2286,531 @@ pub fn verify_hybrid_pades_cms_with_chain(
             policy.crls,
             now_unix,
             policy.require_crl,
+        )?;
+        verified.push(VerifiedPadesSignerWithChain { signer, chain });
+    }
+    Ok(verified)
+}
+
+// ------------------------------------------------------------------ OCSP (RFC 6960)
+// Pinnacle spoor1: OCSP wired into the chain/CMS verification path.
+// Profile: BasicOCSPResponse, SHA-256 CertID hash only (SHA-1
+// CertIDs refuse fail-closed; this core carries no SHA-1), signer
+// is the issuer itself or a delegated responder certificate issued
+// by that issuer carrying EKU OCSP Signing, nextUpdate required,
+// nonce bound when the caller supplies one. No AIA fetching: the
+// caller supplies responses out of band, like CRLs/intermediates.
+
+/// OCSP signing EKU OID.
+pub const OCSP_SIGNING_EKU: &str = "1.3.6.1.5.5.7.3.9";
+const SHA256_OID: &str = "2.16.840.1.101.3.4.2.1";
+const OCSP_BASIC_OID: &str = "1.3.6.1.5.5.7.48.1.1";
+const OCSP_NONCE_OID: &str = "1.3.6.1.5.5.7.48.1.2";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// OCSP certStatus (RFC 6960).
+pub enum OcspCertStatus {
+    /// Certificate is good.
+    Good,
+    /// Certificate is revoked.
+    Revoked,
+    /// Responder does not know the certificate.
+    Unknown,
+}
+
+#[derive(Debug, Clone)]
+/// One parsed SingleResponse.
+pub struct ParsedOcspSingle {
+    /// hash algorithm oid.
+    pub hash_algorithm_oid: String,
+    /// issuer name hash.
+    pub issuer_name_hash: Vec<u8>,
+    /// issuer key hash.
+    pub issuer_key_hash: Vec<u8>,
+    /// serial.
+    pub serial: u128,
+    /// status.
+    pub status: OcspCertStatus,
+    /// this update.
+    pub this_update: i64,
+    /// next update.
+    pub next_update: Option<i64>,
+    /// nonce.
+    pub nonce: Option<Vec<u8>>,
+}
+
+#[derive(Debug, Clone)]
+/// Parsed OCSPResponse (basic response profile).
+pub struct ParsedOcspResponse {
+    /// response status.
+    pub response_status: u128,
+    /// responder name raw.
+    pub responder_name_raw: Option<Vec<u8>>,
+    /// produced at.
+    pub produced_at: i64,
+    /// singles.
+    pub singles: Vec<ParsedOcspSingle>,
+    /// embedded certs.
+    pub embedded_certs: Vec<Vec<u8>>,
+    tbs_raw: Vec<u8>,
+    signature_algorithm_oid: String,
+    signature_has_parameters: bool,
+    signature_bytes: Vec<u8>,
+}
+
+fn bad_ocsp<T>(message: impl Into<String>) -> Result<T, PadesError> {
+    fail("bad-ocsp", message)
+}
+
+/// Parse a DER OCSPResponse (structural; signature/freshness/status
+/// are enforced in `verify_ocsp_response`).
+pub fn parse_ocsp_response(der: &[u8]) -> Result<ParsedOcspResponse, PadesError> {
+    let node = der_parse(der).map_err(|_| PadesError {
+        code: "bad-ocsp",
+        message: "OCSP response DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-ocsp", "OCSPResponse")?;
+    let parts = children(der, &node, "bad-ocsp")?;
+    if parts.is_empty() || parts.len() > 2 {
+        return bad_ocsp("malformed OCSPResponse");
+    }
+    if parts[0].tag != 0x0a {
+        return bad_ocsp("OCSP responseStatus must be ENUMERATED");
+    }
+    let status_content = content(der, &parts[0]);
+    if status_content.len() != 1 {
+        return bad_ocsp("malformed OCSP responseStatus");
+    }
+    let response_status = status_content[0] as u128;
+    if response_status != 0 {
+        return Ok(ParsedOcspResponse {
+            response_status,
+            responder_name_raw: None,
+            produced_at: 0,
+            singles: Vec::new(),
+            embedded_certs: Vec::new(),
+            tbs_raw: Vec::new(),
+            signature_algorithm_oid: String::new(),
+            signature_has_parameters: false,
+            signature_bytes: Vec::new(),
+        });
+    }
+    if parts.len() != 2 || parts[1].tag != 0xa0 {
+        return bad_ocsp("successful OCSP response without responseBytes");
+    }
+    let wrap = children(der, &parts[1], "bad-ocsp")?;
+    if wrap.len() != 1 {
+        return bad_ocsp("malformed responseBytes wrapper");
+    }
+    expect_tag(&wrap[0], 0x30, "bad-ocsp", "ResponseBytes")?;
+    let rb = children(der, &wrap[0], "bad-ocsp")?;
+    if rb.len() != 2 || oid_string(der, &rb[0])? != OCSP_BASIC_OID {
+        return bad_ocsp("OCSP responseType is not id-pkix-ocsp-basic");
+    }
+    expect_tag(&rb[1], 0x04, "bad-ocsp", "OCSP response OCTET STRING")?;
+    let basic = content(der, &rb[1]);
+    parse_basic_ocsp_response(basic, response_status)
+}
+
+fn parse_basic_ocsp_response(
+    der: &[u8],
+    response_status: u128,
+) -> Result<ParsedOcspResponse, PadesError> {
+    let node = der_parse(der).map_err(|_| PadesError {
+        code: "bad-ocsp",
+        message: "BasicOCSPResponse DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-ocsp", "BasicOCSPResponse")?;
+    let parts = children(der, &node, "bad-ocsp")?;
+    if parts.len() < 3 || parts.len() > 4 {
+        return bad_ocsp("malformed BasicOCSPResponse");
+    }
+    expect_tag(&parts[0], 0x30, "bad-ocsp", "tbsResponseData")?;
+    let (signature_algorithm_oid, _) = algorithm_oid(der, &parts[1])?;
+    let signature_has_parameters = algorithm_has_parameters(der, &parts[1])?;
+    expect_tag(&parts[2], 0x03, "bad-ocsp", "OCSP signatureValue")?;
+    let sig_content = content(der, &parts[2]);
+    if sig_content.is_empty() || sig_content[0] != 0 {
+        return bad_ocsp("OCSP signatureValue must have zero unused bits");
+    }
+    let mut embedded_certs = Vec::new();
+    if parts.len() == 4 {
+        if parts[3].tag != 0xa0 {
+            return bad_ocsp("malformed OCSP certs wrapper");
+        }
+        let wrap = children(der, &parts[3], "bad-ocsp")?;
+        if wrap.len() != 1 {
+            return bad_ocsp("malformed OCSP certs");
+        }
+        expect_tag(&wrap[0], 0x30, "bad-ocsp", "OCSP certs SEQUENCE")?;
+        for cert_node in children(der, &wrap[0], "bad-ocsp")? {
+            embedded_certs.push(raw(der, &cert_node).to_vec());
+        }
+    }
+    let fields = children(der, &parts[0], "bad-ocsp")?;
+    let mut i = 0;
+    if fields.first().map(|f| f.tag) == Some(0xa0) {
+        i = 1; // version [0] EXPLICIT
+    }
+    if fields.len() < i + 3 {
+        return bad_ocsp("tbsResponseData too short");
+    }
+    // responderID: [1] EXPLICIT Name (profile) — byKey [2] is a
+    // SHA-1 key hash and refuses fail-closed (no SHA-1 in core).
+    let responder_name_raw = match fields[i].tag {
+        0xa1 => {
+            let inner = children(der, &fields[i], "bad-ocsp")?;
+            if inner.len() != 1 || inner[0].tag != 0x30 {
+                return bad_ocsp("malformed responderID byName");
+            }
+            Some(raw(der, &inner[0]).to_vec())
+        }
+        0xa2 => return bad_ocsp("OCSP responderID byKey not in profile"),
+        _ => return bad_ocsp("malformed responderID"),
+    };
+    let produced_at = parse_time(der, &fields[i + 1])?;
+    expect_tag(&fields[i + 2], 0x30, "bad-ocsp", "OCSP responses")?;
+    let mut singles = Vec::new();
+    for single_node in children(der, &fields[i + 2], "bad-ocsp")? {
+        singles.push(parse_ocsp_single(der, &single_node)?);
+    }
+    if singles.is_empty() {
+        return bad_ocsp("OCSP response with no SingleResponse");
+    }
+    // Response extensions [1] EXPLICIT: nonce may live here too;
+    // unknown critical extensions refuse.
+    let mut response_nonce = None;
+    for extra in &fields[i + 3..] {
+        if extra.tag != 0xa1 {
+            return bad_ocsp("unexpected tbsResponseData field");
+        }
+        let wrap = children(der, extra, "bad-ocsp")?;
+        if wrap.len() != 1 {
+            return bad_ocsp("malformed OCSP responseExtensions");
+        }
+        for ext in children(der, &wrap[0], "bad-ocsp")? {
+            let (ext_oid, critical, value) = parse_extension(der, &ext)?;
+            if ext_oid == OCSP_NONCE_OID {
+                response_nonce = Some(parse_ocsp_nonce(value)?);
+            } else if critical {
+                return bad_ocsp("unknown critical OCSP response extension");
+            }
+        }
+    }
+    if let Some(nonce) = response_nonce {
+        for single in &mut singles {
+            if single.nonce.is_none() {
+                single.nonce = Some(nonce.clone());
+            }
+        }
+    }
+    Ok(ParsedOcspResponse {
+        response_status,
+        responder_name_raw,
+        produced_at,
+        singles,
+        embedded_certs,
+        tbs_raw: raw(der, &parts[0]).to_vec(),
+        signature_algorithm_oid,
+        signature_has_parameters,
+        signature_bytes: sig_content[1..].to_vec(),
+    })
+}
+
+fn parse_ocsp_nonce(value: &[u8]) -> Result<Vec<u8>, PadesError> {
+    // extnValue payload is an OCTET STRING wrapping the nonce bytes
+    // (some responders double-wrap; accept exactly one or two).
+    let node = der_parse(value).map_err(|_| PadesError {
+        code: "bad-ocsp",
+        message: "OCSP nonce DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x04, "bad-ocsp", "OCSP nonce")?;
+    let inner = content(value, &node);
+    if let Ok(inner_node) = der_parse(inner) {
+        if inner_node.tag == 0x04 && inner_node.start == 0 {
+            return Ok(content(inner, &inner_node).to_vec());
+        }
+    }
+    Ok(inner.to_vec())
+}
+
+fn parse_ocsp_single(bytes: &[u8], node: &DerNode) -> Result<ParsedOcspSingle, PadesError> {
+    expect_tag(node, 0x30, "bad-ocsp", "SingleResponse")?;
+    let fields = children(bytes, node, "bad-ocsp")?;
+    if fields.len() < 3 {
+        return bad_ocsp("SingleResponse too short");
+    }
+    expect_tag(&fields[0], 0x30, "bad-ocsp", "CertID")?;
+    let cert_id = children(bytes, &fields[0], "bad-ocsp")?;
+    if cert_id.len() != 4 {
+        return bad_ocsp("malformed CertID");
+    }
+    let (hash_algorithm_oid, _) = algorithm_oid(bytes, &cert_id[0])?;
+    expect_tag(&cert_id[1], 0x04, "bad-ocsp", "issuerNameHash")?;
+    expect_tag(&cert_id[2], 0x04, "bad-ocsp", "issuerKeyHash")?;
+    let serial = integer_u128(bytes, &cert_id[3])?;
+    let status = match fields[1].tag {
+        0x80 => OcspCertStatus::Good,
+        0xa1 => OcspCertStatus::Revoked,
+        0xa2 => OcspCertStatus::Unknown,
+        _ => return bad_ocsp("malformed certStatus"),
+    };
+    let this_update = parse_time(bytes, &fields[2])?;
+    let mut next_update = None;
+    let mut nonce = None;
+    for extra in &fields[3..] {
+        match extra.tag {
+            0xa0 => {
+                let inner = children(bytes, extra, "bad-ocsp")?;
+                if inner.len() != 1 {
+                    return bad_ocsp("malformed OCSP nextUpdate");
+                }
+                next_update = Some(parse_time(bytes, &inner[0])?);
+            }
+            0xa1 => {
+                let wrap = children(bytes, extra, "bad-ocsp")?;
+                if wrap.len() != 1 {
+                    return bad_ocsp("malformed OCSP singleExtensions");
+                }
+                for ext in children(bytes, &wrap[0], "bad-ocsp")? {
+                    let (ext_oid, critical, value) = parse_extension(bytes, &ext)?;
+                    if ext_oid == OCSP_NONCE_OID {
+                        nonce = Some(parse_ocsp_nonce(value)?);
+                    } else if critical {
+                        return bad_ocsp("unknown critical OCSP single extension");
+                    }
+                }
+            }
+            _ => return bad_ocsp("unexpected SingleResponse field"),
+        }
+    }
+    Ok(ParsedOcspSingle {
+        hash_algorithm_oid,
+        issuer_name_hash: content(bytes, &cert_id[1]).to_vec(),
+        issuer_key_hash: content(bytes, &cert_id[2]).to_vec(),
+        serial,
+        status,
+        this_update,
+        next_update,
+        nonce,
+    })
+}
+
+fn ocsp_single_matches(
+    single: &ParsedOcspSingle,
+    cert: &ParsedCertificate,
+    issuer: &ParsedCertificate,
+) -> bool {
+    single.hash_algorithm_oid == SHA256_OID
+        && single.serial == cert.serial
+        && single.issuer_name_hash == sha256(&issuer.subject_raw)
+        && single.issuer_key_hash == sha256(&issuer.public_key_bytes)
+}
+
+fn ocsp_matches_cert(
+    response_der: &[u8],
+    cert: &ParsedCertificate,
+    issuer: &ParsedCertificate,
+) -> bool {
+    match parse_ocsp_response(response_der) {
+        Ok(parsed) => parsed
+            .singles
+            .iter()
+            .any(|s| ocsp_single_matches(s, cert, issuer)),
+        Err(_) => false,
+    }
+}
+
+/// Verify one OCSP response for `cert` issued by `issuer`:
+/// successful status, SHA-256 CertID binding, issuer-or-delegated
+/// signer (EKU OCSP Signing for delegates), signature, freshness
+/// with required nextUpdate, `good` status, nonce binding.
+pub fn verify_ocsp_response(
+    response_der: &[u8],
+    cert: &ParsedCertificate,
+    issuer: &ParsedCertificate,
+    now_unix: i64,
+    expected_nonce: Option<&[u8]>,
+) -> Result<(), PadesError> {
+    let parsed = parse_ocsp_response(response_der)?;
+    if parsed.response_status != 0 {
+        return fail(
+            "ocsp-status",
+            format!(
+                "OCSP responseStatus {} is not successful",
+                parsed.response_status
+            ),
+        );
+    }
+    let single = parsed
+        .singles
+        .iter()
+        .find(|s| s.serial == cert.serial)
+        .ok_or(PadesError {
+            code: "bad-ocsp",
+            message: "OCSP response has no SingleResponse for this serial".to_string(),
+        })?;
+    if single.hash_algorithm_oid != SHA256_OID {
+        return fail(
+            "bad-ocsp",
+            "OCSP CertID hash algorithm not in profile (SHA-256 only)",
+        );
+    }
+    if single.issuer_name_hash != sha256(&issuer.subject_raw)
+        || single.issuer_key_hash != sha256(&issuer.public_key_bytes)
+    {
+        return fail("bad-ocsp", "OCSP CertID does not bind this issuer");
+    }
+    // Signer: issuer itself, or delegated responder cert embedded
+    // in the response and issued by this issuer with OCSP Signing.
+    let responder_name = parsed.responder_name_raw.clone().ok_or(PadesError {
+        code: "bad-ocsp",
+        message: "OCSP response without responderID".to_string(),
+    })?;
+    let signer: ParsedCertificate = if responder_name == issuer.subject_raw {
+        issuer.clone()
+    } else {
+        let mut found = None;
+        for der in &parsed.embedded_certs {
+            let candidate = parse_certificate(der)?;
+            if candidate.subject_raw == responder_name {
+                found = Some(candidate);
+                break;
+            }
+        }
+        let delegate = found.ok_or(PadesError {
+            code: "bad-ocsp",
+            message: "OCSP delegated responder certificate not embedded".to_string(),
+        })?;
+        if delegate.issuer_raw != issuer.subject_raw || !verify_cert_signature(&delegate, issuer) {
+            return fail("bad-ocsp", "OCSP responder not issued by this issuer");
+        }
+        if now_unix < delegate.not_before || now_unix > delegate.not_after {
+            return fail("expired", "OCSP responder certificate outside validity");
+        }
+        if delegate.is_ca == Some(true) {
+            return fail("bad-ocsp", "OCSP responder must not be a CA certificate");
+        }
+        if !key_usage_permits(&delegate, 0) {
+            return fail("bad-ocsp", "OCSP responder keyUsage lacks digitalSignature");
+        }
+        let eku_ok = delegate
+            .ext_key_usage
+            .as_ref()
+            .map(|eku| eku.iter().any(|o| o == OCSP_SIGNING_EKU))
+            .unwrap_or(false);
+        if !eku_ok {
+            return fail(
+                "bad-ocsp",
+                "OCSP delegated responder lacks EKU OCSP Signing",
+            );
+        }
+        if !delegate.unknown_critical_extensions.is_empty() {
+            return fail("bad-ocsp", "OCSP responder has unknown critical extension");
+        }
+        delegate
+    };
+    if !verify_cms_signature(
+        &parsed.signature_algorithm_oid,
+        parsed.signature_has_parameters,
+        signature_digest(&parsed.signature_algorithm_oid),
+        &parsed.tbs_raw,
+        &parsed.signature_bytes,
+        &signer,
+    ) {
+        return fail("bad-signature", "OCSP signature does not verify");
+    }
+    // Freshness: nextUpdate required, window must contain now,
+    // producedAt must be sane relative to the window.
+    let next = single.next_update.ok_or(PadesError {
+        code: "stale-ocsp",
+        message: "OCSP response without nextUpdate not in profile".to_string(),
+    })?;
+    if next <= single.this_update
+        || now_unix < single.this_update
+        || now_unix >= next
+        || parsed.produced_at < single.this_update - 300
+        || parsed.produced_at > now_unix + 300
+    {
+        return fail(
+            "stale-ocsp",
+            "OCSP response is not fresh at validation time",
+        );
+    }
+    match (expected_nonce, &single.nonce) {
+        (Some(expected), Some(actual)) if expected == actual.as_slice() => {}
+        (Some(_), _) => return fail("bad-ocsp", "OCSP nonce mismatch"),
+        (None, Some(_)) => return fail("bad-ocsp", "unexpected OCSP nonce"),
+        (None, None) => {}
+    }
+    match single.status {
+        OcspCertStatus::Good => Ok(()),
+        OcspCertStatus::Revoked => fail("revoked", "OCSP status revoked"),
+        OcspCertStatus::Unknown => fail("ocsp-unknown", "OCSP status unknown"),
+    }
+}
+
+// ------------------------------------------------------------------ CMS chain+OCSP profile
+/// Opt-in CMS profile with OCSP: pinning first, then chain + CRL
+/// (per `chain`) + OCSP revocation for both signer certificates.
+#[derive(Debug, Clone, Copy)]
+pub struct CmsChainOcspPolicy<'a> {
+    /// chain.
+    pub chain: CmsChainPolicy<'a>,
+    /// ocsp responses.
+    pub ocsp_responses: &'a [Vec<u8>],
+    /// require ocsp.
+    pub require_ocsp: bool,
+    /// expected nonce.
+    pub expected_nonce: Option<&'a [u8]>,
+}
+
+/// Verify hybrid CMS under pinning + chain/CRL + OCSP profile.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_hybrid_pades_cms_with_chain_ocsp(
+    cms_der: &[u8],
+    hash_algorithm: HashAlgorithm,
+    byte_range_digest: &[u8],
+    trusted_signer_spki_sha256: &[String],
+    trusted_tsa_spki_sha256: &[String],
+    now_unix: i64,
+    policy: &CmsChainOcspPolicy<'_>,
+) -> Result<Vec<VerifiedPadesSignerWithChain>, PadesError> {
+    if policy.chain.trust_anchors.is_empty() {
+        return fail(
+            "bad-chain",
+            "opt-in chain profile requires at least one trust anchor",
+        );
+    }
+    let signers = verify_hybrid_pades_cms(
+        cms_der,
+        hash_algorithm,
+        byte_range_digest,
+        trusted_signer_spki_sha256,
+        trusted_tsa_spki_sha256,
+        now_unix,
+    )?;
+    let parts = parse_signed_data(cms_der, "bad-cms")?;
+    let mut verified = Vec::with_capacity(signers.len());
+    for signer in signers {
+        let cert = parts
+            .certificates
+            .iter()
+            .find(|c| c.spki_sha256() == signer.spki_sha256)
+            .ok_or(PadesError {
+                code: "untrusted-signer",
+                message: "verified signer certificate not embedded in CMS".to_string(),
+            })?;
+        let chain = verify_certificate_chain_with_ocsp(
+            &cert.raw,
+            policy.chain.intermediates,
+            policy.chain.trust_anchors,
+            policy.chain.crls,
+            now_unix,
+            policy.chain.require_crl,
+            policy.ocsp_responses,
+            policy.require_ocsp,
+            policy.expected_nonce,
         )?;
         verified.push(VerifiedPadesSignerWithChain { signer, chain });
     }
