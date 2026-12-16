@@ -36,7 +36,7 @@ export ROUT_IMAGE=rout-single-ci:public@sha256:000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
 DC="docker compose -f compose.yml -f compose.ci.yml"
-cleanup() { $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
   $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
