@@ -135,6 +135,94 @@ def check(reg, dns, policies, toml):
          "mail queue must be encrypted at rest")
     need(pol.get("storage_encryption_at_rest") is True,
          "mailbox storage must be encrypted at rest")
+    # MTA-STS max_age: 86400 during enforce soak, >=604800 after it.
+    # Both values are pinned so neither stage can silently shorten.
+    need(pol.get("mta_sts_max_age") == 86400,
+         "MTA-STS max_age during soak must be 86400")
+    after_soak = pol.get("mta_sts_max_age_after_soak")
+    need(isinstance(after_soak, int) and not isinstance(after_soak, bool)
+         and after_soak >= 604800,
+         "MTA-STS max_age after soak must be >=604800")
+
+    # BIMI: desired state only, activated after the DMARC-reject soak.
+    # The certificate token is deliberately not REPLACE_*: BIMI must
+    # never block the mail cutover gate, but an empty/foreign a= or a
+    # third-party logo host is refused here.
+    bimi = _dict(pol.get("bimi"))
+    need(bimi.get("selector") == "default", "BIMI selector must be default")
+    need(bimi.get("logo_url") == "https://rout.be/brand/bimi.svg",
+         "BIMI logo must be the self-hosted SVG Tiny-PS")
+    cert = bimi.get("certificate")
+    need(cert == "PENDING_BIMI_CERT_DECISION"
+         or (isinstance(cert, str) and cert.startswith("https://")),
+         "BIMI certificate must be the pending-decision token or https URL")
+    need(bimi.get("required_before_cutover") is False,
+         "BIMI must not gate the mail cutover")
+    bimi_domains = bimi.get("domains")
+    need(isinstance(bimi_domains, list)
+         and set(d for d in bimi_domains if isinstance(d, str))
+         == {"rout.be", "send.rout.be", "maximilien.brussels",
+             "delplanche.com"},
+         "BIMI domains must be exactly the sending domains")
+
+    # CAA: intent pinned, publication gated on a CA inventory (an
+    # LE-only CAA published while another CA renews a host in the zone
+    # would break that renewal).
+    caa = _dict(pol.get("caa"))
+    need(caa.get("issue") == ["letsencrypt.org"]
+         and caa.get("issuewild") == ["letsencrypt.org"],
+         "CAA issue/issuewild must allow only the own ACME CA")
+    need(caa.get("iodef") == "mailto:postmaster@rout.be",
+         "CAA iodef must report to postmaster@rout.be")
+    need(caa.get("publish_gate") == "ca-inventory-verified",
+         "CAA publication must stay gated on the CA inventory")
+
+    # DNSSEC: DANE TLSA in an unsigned zone is decoration. Every zone
+    # must be signed with DS at the registrar; the DS placeholders in
+    # dns-desired.json keep --apply-ready refused until proven.
+    dnssec = _dict(pol.get("dnssec"))
+    need(dnssec.get("required") is True and dnssec.get("ds_at_registrar") is True
+         and dnssec.get("ad_bit_required_for_verification") is True,
+         "DNSSEC signed zones + DS + AD-bit verification are required")
+    need(dnssec.get("algorithm") == "ecdsa-p256-sha256-or-ed25519",
+         "DNSSEC algorithm must be ECDSA P-256 or Ed25519")
+    dnssec_zones = dnssec.get("zones")
+    need(isinstance(dnssec_zones, list)
+         and set(z for z in dnssec_zones if isinstance(z, str))
+         == EXPECTED_DOMAINS - {"send.rout.be"},
+         "DNSSEC zones must be every zone (send.rout.be is in rout.be)")
+    dnssec_desired = _dict(dns.get("dnssec"))
+    for zone in sorted(EXPECTED_DOMAINS - {"send.rout.be"}):
+        entry = _dict(dnssec_desired.get(zone))
+        digest = entry.get("ds_digest")
+        need(digest == "REPLACE_DNSSEC_DS_DIGEST"
+             or (isinstance(digest, str)
+                 and re.fullmatch(r"[0-9a-fA-F]{64}", digest) is not None),
+             f"{zone}: DNSSEC DS digest placeholder or SHA-256 hex required")
+
+    # Warmup: volume caps per domain/day, automatic pause thresholds,
+    # auth stream is never warmup traffic.
+    warmup = _dict(pol.get("warmup"))
+    need(warmup.get("auth_stream_is_never_warmup_traffic") is True,
+         "auth stream must never be warmup traffic")
+    need(warmup.get("automatic_pause") is True
+         and warmup.get("seed_list_per_major_receiver_required") is True,
+         "warmup needs automatic pause and seed lists")
+    bounce = warmup.get("bounce_rate_pause_pct")
+    complaint = warmup.get("complaint_rate_pause_pct")
+    need(isinstance(bounce, (int, float)) and not isinstance(bounce, bool)
+         and 0 < bounce <= 2,
+         "warmup bounce pause threshold must be <=2%")
+    need(isinstance(complaint, (int, float))
+         and not isinstance(complaint, bool) and 0 < complaint <= 0.1,
+         "warmup complaint pause threshold must be <=0.1%")
+    stages = [s for s in _list(warmup.get("stages")) if isinstance(s, dict)]
+    caps = [s.get("max_per_domain_per_day") for s in stages]
+    need(len(stages) >= 7
+         and all(isinstance(c, int) and not isinstance(c, bool) and c > 0
+                 for c in caps)
+         and caps == sorted(caps) and caps[0] <= 50,
+         "warmup stages: >=7 days, monotonic caps, day-1 cap <=50")
 
     mx_hosts = [h for h in _list(reg.get("mx_hosts")) if isinstance(h, dict)]
     mx_names = [h.get("name") for h in mx_hosts]
@@ -186,11 +274,29 @@ def check(reg, dns, policies, toml):
         rsa = by.get((f"default-rsa._domainkey.{dom}", "TXT"), [])
         need(bool(rsa) and "k=rsa" in rsa[0],
              f"{dom}: RSA-2048 DKIM selector missing")
+        caa_recs = sorted(by.get((dom, "CAA"), []))
+        need(caa_recs == ['0 iodef "mailto:postmaster@rout.be"',
+                          '0 issue "letsencrypt.org"',
+                          '0 issuewild "letsencrypt.org"'],
+             f"{dom}: CAA desired records drift: {caa_recs}")
+        bimi_recs = by.get((f"default._bimi.{dom}", "TXT"), [])
+        if dom in {"rout.be", "send.rout.be", "maximilien.brussels",
+                   "delplanche.com"}:
+            need(len(bimi_recs) == 1
+                 and bimi_recs[0].startswith(
+                     "v=BIMI1; l=https://rout.be/brand/bimi.svg; a=")
+                 and (bimi_recs[0].endswith("PENDING_BIMI_CERT_DECISION")
+                      or "; a=https://" in bimi_recs[0]),
+                 f"{dom}: BIMI desired record drift: {bimi_recs}")
+        else:
+            need(not bimi_recs,
+                 f"{dom}: BIMI on a non-sending domain is refused")
         policy = _str(policies.get(dom))
         need("mode: enforce" in policy, f"{dom}: MTA-STS policy must enforce")
         need("mx: mx1.rout.be" in policy and "mx: mx2.rout.be" in policy,
              f"{dom}: MTA-STS policy MX set drift")
-        need("max_age: 86400" in policy, f"{dom}: MTA-STS max_age must be 86400")
+        need("max_age: 86400" in policy or "max_age: 604800" in policy,
+             f"{dom}: MTA-STS max_age must be 86400 (soak) or 604800 (after)")
 
     host_recs = _records(dns.get("mx_host_records"))
     for name in mx_names:

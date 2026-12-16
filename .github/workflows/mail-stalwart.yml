@@ -20,6 +20,7 @@ on:
       - "infra/tests/test_stalwart_ci.py"
       - "infra/tests/test_mail_exit.py"
       - "infra/tests/test_mail_validator_fuzz.py"
+      - "infra/tests/test_mail_desired_state.py"
       - "infra/supply-chain/pins.json"
       - ".github/workflows/mail-stalwart.yml"
   push:
@@ -31,6 +32,7 @@ on:
       - "infra/tests/test_stalwart_ci.py"
       - "infra/tests/test_mail_exit.py"
       - "infra/tests/test_mail_validator_fuzz.py"
+      - "infra/tests/test_mail_desired_state.py"
       - "infra/supply-chain/pins.json"
       - ".github/workflows/mail-stalwart.yml"
   workflow_dispatch:
@@ -64,6 +66,7 @@ jobs:
           python3 infra/scripts/mail-exit-check.py --check
           python3 -m unittest discover -s infra/tests -p 'test_mail_exit.py' -v
           python3 -m unittest discover -s infra/tests -p 'test_mail_validator_fuzz.py' -v
+          python3 -m unittest discover -s infra/tests -p 'test_mail_desired_state.py' -v
           python3 -m unittest discover -s infra/tests -p 'test_stalwart_ci.py' -v
 
       - name: Generate ephemeral Stalwart config from desired state
