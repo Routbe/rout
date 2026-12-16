@@ -91,4 +91,6 @@ jobs:
           set -euo pipefail
           cargo install cargo-vet --version 0.10.2 --locked
           cargo vet --version
+          cargo vet fmt
+          git -C ../.. diff -- crates/rout-crypto-core/supply-chain | head -200
           cargo vet check --locked
