@@ -1,0 +1,6 @@
+# cargo-vet audits (Apex wave2). No human audits recorded yet:
+# every crate is an exemption in config.toml. Recording an audit
+# here and deleting its exemption is the only way this shrinks.
+
+[criteria.safe-to-deploy]
+description = "Reviewed for safe deployment in ROUT production."
