@@ -1,7 +1,7 @@
 
 # cargo-vet audits file
 
-[criteria.safe-to-deploy]
+[criteria.rout-safe-to-deploy]
 description = "Reviewed for safe deployment in ROUT production."
 
 [audits]
