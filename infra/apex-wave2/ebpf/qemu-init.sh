@@ -5,6 +5,7 @@
 # every assertion held; the host harness greps for exactly that.
 set -u
 export PATH=/bin:/sbin
+mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t cgroup2 cgroup2 /sys/fs/cgroup
