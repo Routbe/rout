@@ -4,7 +4,7 @@ on:
     paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", ".github/workflows/single-sovereign.yml"]
   workflow_dispatch:
 permissions: {contents: read}
-concurrency: {group: single-sovereign-${{ github.ref }}, cancel-in-progress: true}
+concurrency: {group: "single-sovereign-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   e2e:
     name: Boot + reboot e2e (Neon 0334 shape, no PG/OpenBao dependency)
