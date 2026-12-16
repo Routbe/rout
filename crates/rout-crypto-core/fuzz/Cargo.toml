@@ -10,6 +10,9 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "=0.4.10"
 rout-crypto-core = { path = ".." }
+# Production CBOR/PDF structural gate (parser-sandbox guest,
+# zero dependencies): fuzzed natively here, shipped as WASM.
+rout-parsers = { path = "../../../tools/parser-sandbox/guest" }
 
 # Prevent this from interfering with workspaces.
 [workspace]
@@ -53,6 +56,34 @@ bench = false
 [[bin]]
 name = "fuzz_token_opaque"
 path = "fuzz_targets/fuzz_token_opaque.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_cbor_attestation"
+path = "fuzz_targets/fuzz_cbor_attestation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_pdf_pades"
+path = "fuzz_targets/fuzz_pdf_pades.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_der_differential"
+path = "fuzz_targets/fuzz_der_differential.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dpop_differential"
+path = "fuzz_targets/fuzz_dpop_differential.rs"
 test = false
 doc = false
 bench = false

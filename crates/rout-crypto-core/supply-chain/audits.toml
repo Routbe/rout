@@ -1,4 +1,26 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.base64ct]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "1.8.3"
+notes = "Constant-time base64, no deps, no build.rs, forbid(unsafe) at crate root with scoped allows in encoding.rs: in-place decode raw-pointer chunks with separated read/write and bounds from chunk arithmetic, from_utf8_unchecked on alphabet-only output. Checksum 2af50177 matches Cargo.lock."
+
+[[audits.byteorder]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "1.5.1"
+notes = "Endian read/write, no deps, no build.rs. Unsafe is same-size signed/unsigned slice reinterpretation (i16<->u16 etc, identical layout/alignment) and bounded copy_nonoverlapping in write_uint/write_uint128 behind pack_size/nbytes asserts. Checksum 34fb07aa matches Cargo.lock."
+
+[[audits.cfg-if]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "1.0.5"
+notes = "Single macro_rules cfg_if, 234 lines incl tests, no deps (rustc-dep-of-std optional only), no build.rs, no unsafe. Checksum 4e764817 matches Cargo.lock."
+
+[[audits.subtle]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "2.6.1"
+notes = "Constant-time primitives, single src/lib.rs, no deps, no build.rs. Two unsafe: read_volatile black_box barrier (owned Copy input, aligned) and Ordering repr(i8) reinterpret of a value built from valid Ordering casts; both sound as written. Checksum 13c2bdde matches Cargo.lock. CT property itself is compiler-dependent (documented upstream); dudect gate covers ROUT usage."

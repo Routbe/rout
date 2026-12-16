@@ -24,7 +24,7 @@ pub const GUEST_WASM: &[u8] = include_bytes!("../guest/rout-parsers.wasm");
 /// so swapping the embedded bytes without updating this pin (and the
 /// review that comes with it) fails closed at startup.
 pub const GUEST_SHA256_HEX: &str =
-    "2ec682eac0232dbc65429fa4e33b85bb47abb214ea3ff94c4d4aab0a04f67507";
+    "5e71c4a19f58c482de636c3ac07989def1c61437dcdf72efbf223a9170ca3ae1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

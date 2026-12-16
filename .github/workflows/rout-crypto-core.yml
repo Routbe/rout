@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - "crates/rout-crypto-core/**"
+      - "tools/parser-sandbox/guest/**"
       - "wasm/rout-crypto/**"
       - "wasm/rout-opaque/**"
       - "src/lib/crypto-core/**"
@@ -30,6 +31,7 @@ on:
     branches: [main]
     paths:
       - "crates/rout-crypto-core/**"
+      - "tools/parser-sandbox/guest/**"
       - "wasm/rout-crypto/**"
       - "wasm/rout-opaque/**"
       - "src/lib/crypto-core/**"
@@ -129,7 +131,7 @@ jobs:
       - name: Differential fuzz runs (60 s per target)
         run: |
           set -euo pipefail
-          for target in fuzz_token_policy fuzz_dpop_fapi fuzz_prompt_pkce fuzz_dpop_parse fuzz_envelope_ers fuzz_token_opaque; do
+          for target in fuzz_token_policy fuzz_dpop_fapi fuzz_prompt_pkce fuzz_dpop_parse fuzz_envelope_ers fuzz_token_opaque fuzz_cbor_attestation fuzz_pdf_pades fuzz_der_differential fuzz_dpop_differential; do
             echo "== $target =="
             cargo +nightly fuzz run "$target" -- -max_total_time=60 -timeout=10
           done

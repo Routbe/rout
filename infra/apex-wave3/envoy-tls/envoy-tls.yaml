@@ -1,0 +1,142 @@
+# Apex wave3 staging-prep Envoy: production TLS profile from
+# infra/edge/envoy.yaml (TLS 1.3 only, X25519MLKEM768 first,
+# wave2 HCM anti-abuse bounds) on loopback with throwaway CI
+# certs, plus the admin mTLS listener shape
+# (require_client_certificate + dedicated client CA).
+# Parity of bounds/TLS params vs production is asserted by
+# test_tls.py; only ports, cert paths, route source (static
+# instead of RDS file) and upstream differ. Deploys nothing.
+node:
+  id: rout-edge-tls-staging-prep
+  cluster: rout-edge-tls-staging-prep
+
+admin:
+  address:
+    pipe: { path: /tmp/rout-envoy-tls/admin.sock, mode: 384 }
+
+static_resources:
+  listeners:
+    - name: public_https
+      per_connection_buffer_limit_bytes: 1048576
+      address:
+        socket_address: { address: 127.0.0.1, port_value: 10443 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: public
+                use_remote_address: false
+                skip_xff_append: true
+                request_timeout: 10s
+                drain_timeout: 5s
+                delayed_close_timeout: 1s
+                max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
+                common_http_protocol_options:
+                  idle_timeout: 60s
+                  max_headers_count: 100
+                  headers_with_underscores_action: REJECT_REQUEST
+                http2_protocol_options:
+                  hpack_table_size: 4096
+                  max_concurrent_streams: 100
+                  initial_stream_window_size: 65536
+                  initial_connection_window_size: 1048576
+                  max_outbound_frames: 10000
+                  max_outbound_control_frames: 1000
+                  max_inbound_priority_frames_per_stream: 100
+                  max_inbound_window_update_frames_per_data_frame_sent: 10
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: public_routes
+                  virtual_hosts:
+                    - name: public_routes
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: app, timeout: 5s }
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                alpn_protocols: [h2, http/1.1]
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: [X25519MLKEM768, X25519, P-256]
+                tls_certificates:
+                  - certificate_chain: { filename: /tmp/rout-envoy-tls/server.crt }
+                    private_key: { filename: /tmp/rout-envoy-tls/server.key }
+              require_client_certificate: false
+    - name: admin_https
+      per_connection_buffer_limit_bytes: 1048576
+      address:
+        socket_address: { address: 127.0.0.1, port_value: 10444 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: admin
+                use_remote_address: false
+                skip_xff_append: true
+                request_timeout: 10s
+                drain_timeout: 5s
+                delayed_close_timeout: 1s
+                max_request_headers_kb: 64
+                stream_error_on_invalid_http_message: true
+                common_http_protocol_options:
+                  idle_timeout: 60s
+                  max_headers_count: 100
+                  headers_with_underscores_action: REJECT_REQUEST
+                http2_protocol_options:
+                  hpack_table_size: 4096
+                  max_concurrent_streams: 100
+                  initial_stream_window_size: 65536
+                  initial_connection_window_size: 1048576
+                  max_outbound_frames: 10000
+                  max_outbound_control_frames: 1000
+                  max_inbound_priority_frames_per_stream: 100
+                  max_inbound_window_update_frames_per_data_frame_sent: 10
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: admin_routes
+                  virtual_hosts:
+                    - name: admin_routes
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: app, timeout: 5s }
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                alpn_protocols: [h2, http/1.1]
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: [X25519MLKEM768, X25519, P-256]
+                tls_certificates:
+                  - certificate_chain: { filename: /tmp/rout-envoy-tls/server.crt }
+                    private_key: { filename: /tmp/rout-envoy-tls/server.key }
+                validation_context:
+                  trusted_ca: { filename: /tmp/rout-envoy-tls/client-ca.crt }
+              require_client_certificate: true
+  clusters:
+    - name: app
+      type: STATIC
+      lb_policy: ROUND_ROBIN
+      connect_timeout: 1s
+      load_assignment:
+        cluster_name: app
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: 127.0.0.1, port_value: 18084 }
