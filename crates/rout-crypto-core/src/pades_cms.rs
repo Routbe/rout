@@ -357,6 +357,27 @@ pub struct ParsedCertificate {
     pub spki_parameters_oid: Option<String>,
     /// Subject public key bytes (BIT STRING payload).
     pub public_key_bytes: Vec<u8>,
+    /// Subject Name DER (chain building compares it byte-for-byte
+    /// against the child certificate's issuer).
+    pub subject_raw: Vec<u8>,
+    /// TBSCertificate DER (the exact bytes the issuer signed).
+    pub tbs_raw: Vec<u8>,
+    /// Outer signatureAlgorithm OID.
+    pub signature_algorithm_oid: String,
+    /// Whether the outer signatureAlgorithm carries parameters.
+    pub signature_has_parameters: bool,
+    /// Signature BIT STRING payload.
+    pub signature_bytes: Vec<u8>,
+    /// basicConstraints cA, if the extension is present.
+    pub is_ca: Option<bool>,
+    /// basicConstraints pathLenConstraint, if present.
+    pub path_len: Option<u128>,
+    /// keyUsage BIT STRING payload bytes (after the unused-bits
+    /// octet), if the extension is present.
+    pub key_usage: Option<Vec<u8>>,
+    /// Critical extension OIDs this profile does not evaluate.
+    /// Chain verification refuses certificates carrying any.
+    pub unknown_critical_extensions: Vec<String>,
 }
 
 impl ParsedCertificate {
@@ -417,6 +438,83 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
     if bit_content.is_empty() || bit_content[0] != 0 {
         return fail("bad-cert", "subjectPublicKey must have zero unused bits");
     }
+    // tbs signature algorithm must equal the outer one (RFC 5280
+    // 4.1.1.2); a mismatch is a classic parser-differential vector.
+    let (tbs_sig_oid, _) = algorithm_oid(der, &fields[i + 1])?;
+    let (signature_algorithm_oid, _) = algorithm_oid(der, &parts[1])?;
+    if tbs_sig_oid != signature_algorithm_oid {
+        return fail(
+            "bad-cert",
+            "tbs signature algorithm differs from outer signatureAlgorithm",
+        );
+    }
+    let signature_has_parameters = algorithm_has_parameters(der, &parts[1])?;
+    expect_tag(&parts[2], 0x03, "bad-cert", "signatureValue")?;
+    let sig_content = content(der, &parts[2]);
+    if sig_content.is_empty() || sig_content[0] != 0 {
+        return fail("bad-cert", "signatureValue must have zero unused bits");
+    }
+    // Optional [1]/[2] unique IDs, then [3] extensions. Anything
+    // else after the SPKI is refused rather than skipped.
+    let mut is_ca = None;
+    let mut path_len = None;
+    let mut key_usage = None;
+    let mut unknown_critical_extensions = Vec::new();
+    for field in &fields[i + 6..] {
+        match field.tag {
+            0x81 | 0x82 => {} // issuer/subject unique ID (implicit BIT STRING)
+            0xa3 => {
+                let wrap = children(der, field, "bad-cert")?;
+                if wrap.len() != 1 {
+                    return fail("bad-cert", "malformed extensions [3]");
+                }
+                expect_tag(&wrap[0], 0x30, "bad-cert", "extensions")?;
+                for ext in children(der, &wrap[0], "bad-cert")? {
+                    let (ext_oid, critical, value) = parse_extension(der, &ext)?;
+                    match ext_oid.as_str() {
+                        // basicConstraints
+                        "2.5.29.19" => {
+                            let (ca, pl) = parse_basic_constraints(value)?;
+                            is_ca = Some(ca);
+                            path_len = pl;
+                        }
+                        // keyUsage: value is a BIT STRING.
+                        "2.5.29.15" => {
+                            let node = der_parse(value).map_err(|_| PadesError {
+                                code: "bad-cert",
+                                message: "keyUsage DER malformed".to_string(),
+                            })?;
+                            expect_tag(&node, 0x03, "bad-cert", "keyUsage")?;
+                            let c = content(value, &node);
+                            if c.is_empty() || c[0] > 7 {
+                                return fail("bad-cert", "malformed keyUsage BIT STRING");
+                            }
+                            key_usage = Some(c[1..].to_vec());
+                        }
+                        // Evaluated-or-benign profile extensions:
+                        // subject/authority key identifier, extKeyUsage,
+                        // subjectAltName, CRL distribution points,
+                        // authority info access, certificate policies,
+                        // policy mappings/constraints, name constraints
+                        // is NOT benign and stays unknown-critical.
+                        "2.5.29.14" | "2.5.29.35" | "2.5.29.37" | "2.5.29.17" | "2.5.29.31"
+                        | "1.3.6.1.5.5.7.1.1" | "2.5.29.32" => {}
+                        _ => {
+                            if critical {
+                                unknown_critical_extensions.push(ext_oid);
+                            }
+                        }
+                    }
+                }
+            }
+            other => {
+                return fail(
+                    "bad-cert",
+                    format!("unexpected tbsCertificate tag 0x{other:02x}"),
+                );
+            }
+        }
+    }
     Ok(ParsedCertificate {
         raw: der.to_vec(),
         issuer_raw: raw(der, &issuer).to_vec(),
@@ -427,7 +525,78 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, PadesError> {
         spki_algorithm_oid,
         spki_parameters_oid,
         public_key_bytes: bit_content[1..].to_vec(),
+        subject_raw: raw(der, &fields[i + 4]).to_vec(),
+        tbs_raw: raw(der, &parts[0]).to_vec(),
+        signature_algorithm_oid,
+        signature_has_parameters,
+        signature_bytes: sig_content[1..].to_vec(),
+        is_ca,
+        path_len,
+        key_usage,
+        unknown_critical_extensions,
     })
+}
+
+/// One X.509 extension: (oid, critical, extnValue OCTET STRING
+/// payload). Duplicate handling is the caller's; malformed shapes
+/// are refused.
+fn parse_extension<'a>(
+    bytes: &'a [u8],
+    node: &DerNode,
+) -> Result<(String, bool, &'a [u8]), PadesError> {
+    expect_tag(node, 0x30, "bad-cert", "extension")?;
+    let parts = children(bytes, node, "bad-cert")?;
+    if parts.len() < 2 || parts.len() > 3 {
+        return fail("bad-cert", "malformed extension");
+    }
+    let ext_oid = oid_string(bytes, &parts[0])?;
+    let (critical, value_node) = if parts.len() == 3 {
+        expect_tag(&parts[1], 0x01, "bad-cert", "extension critical")?;
+        let c = content(bytes, &parts[1]);
+        if c.len() != 1 {
+            return fail("bad-cert", "malformed extension critical BOOLEAN");
+        }
+        (c[0] != 0, &parts[2])
+    } else {
+        (false, &parts[1])
+    };
+    expect_tag(value_node, 0x04, "bad-cert", "extnValue")?;
+    Ok((ext_oid, critical, content(bytes, value_node)))
+}
+
+/// basicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE,
+/// pathLenConstraint INTEGER OPTIONAL } (extnValue payload).
+fn parse_basic_constraints(value: &[u8]) -> Result<(bool, Option<u128>), PadesError> {
+    let node = der_parse(value).map_err(|_| PadesError {
+        code: "bad-cert",
+        message: "basicConstraints DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-cert", "basicConstraints")?;
+    let parts = children(value, &node, "bad-cert")?;
+    let mut is_ca = false;
+    let mut path_len = None;
+    for part in &parts {
+        match part.tag {
+            0x01 => {
+                let c = content(value, part);
+                if c.len() != 1 {
+                    return fail("bad-cert", "malformed basicConstraints cA");
+                }
+                is_ca = c[0] != 0;
+            }
+            0x02 => path_len = Some(integer_u128(value, part)?),
+            other => {
+                return fail(
+                    "bad-cert",
+                    format!("unexpected basicConstraints tag 0x{other:02x}"),
+                );
+            }
+        }
+    }
+    if path_len.is_some() && !is_ca {
+        return fail("bad-cert", "pathLenConstraint on non-CA certificate");
+    }
+    Ok((is_ca, path_len))
 }
 
 /// AlgorithmIdentifier -> (oid, parameters-oid if the parameters are
@@ -1252,4 +1421,381 @@ pub fn verify_hybrid_pades_cms(
 #[allow(dead_code)]
 fn _der_read_parity(bytes: &[u8]) -> bool {
     der_read(bytes, 0).is_ok()
+}
+
+// ------------------------------------------------------------------ chain + CRL revocation
+//
+// Apex wave5: the profile above pins signer/TSA SPKIs, which needs
+// no chain building. This section is the opt-in second gate for
+// issuers that are NOT pinned: strict RFC 5280 path validation to
+// a caller-supplied trust anchor plus RFC 5280 CRL revocation, in
+// the same in-profile algorithms (Ed25519, ML-DSA-65, P-256 ECDSA;
+// RSA/P-384/P-521 issuers fail closed like CMS signatures).
+// Fail-closed rules beyond the RFC minimum: unknown critical
+// extensions refuse, CA certificates must carry basicConstraints
+// cA=TRUE (v1/v3-without-extensions issuers refuse), keyUsage when
+// present must permit the use, pathLenConstraint is enforced,
+// CRLs must carry nextUpdate and be fresh at `now`, and with
+// `require_crl` every non-anchor certificate needs a fresh CRL
+// from its issuer (a missing CRL is a refusal, never a pass).
+// Name constraints / policy processing are NOT implemented: a
+// critical nameConstraints extension refuses via the unknown-
+// critical rule instead of being silently ignored. OCSP, delta
+// CRLs and indirect CRLs are out of scope and refuse by shape.
+
+/// Parsed CRL (profile fields only).
+#[derive(Debug, Clone)]
+pub struct ParsedCrl {
+    /// Issuer Name DER.
+    pub issuer_raw: Vec<u8>,
+    /// thisUpdate (unix seconds).
+    pub this_update: i64,
+    /// nextUpdate (unix seconds), if present.
+    pub next_update: Option<i64>,
+    /// Revoked serial numbers.
+    pub revoked_serials: Vec<u128>,
+    /// Critical extension OIDs this profile does not evaluate.
+    pub unknown_critical_extensions: Vec<String>,
+    tbs_raw: Vec<u8>,
+    signature_algorithm_oid: String,
+    signature_has_parameters: bool,
+    signature_bytes: Vec<u8>,
+}
+
+/// Parse a DER CRL (CertificateList). Structural only; signature
+/// and freshness are checked in `verify_certificate_chain`.
+pub fn parse_crl(der: &[u8]) -> Result<ParsedCrl, PadesError> {
+    let node = der_parse(der).map_err(|_| PadesError {
+        code: "bad-crl",
+        message: "CRL DER malformed".to_string(),
+    })?;
+    expect_tag(&node, 0x30, "bad-crl", "certificateList")?;
+    let parts = children(der, &node, "bad-crl")?;
+    if parts.len() != 3 {
+        return fail(
+            "bad-crl",
+            "CRL must have tbs/signatureAlgorithm/signatureValue",
+        );
+    }
+    expect_tag(&parts[0], 0x30, "bad-crl", "tbsCertList")?;
+    let fields = children(der, &parts[0], "bad-crl")?;
+    let mut i = 0;
+    if fields.first().map(|f| f.tag) == Some(0x02) {
+        i = 1; // version (v2 = 1)
+    }
+    if fields.len() < i + 3 {
+        return fail("bad-crl", "tbsCertList too short");
+    }
+    let (tbs_sig_oid, _) = algorithm_oid(der, &fields[i])?;
+    let (signature_algorithm_oid, _) = algorithm_oid(der, &parts[1])?;
+    if tbs_sig_oid != signature_algorithm_oid {
+        return fail("bad-crl", "CRL tbs signature algorithm differs from outer");
+    }
+    let issuer_raw = raw(der, &fields[i + 1]).to_vec();
+    let this_update = parse_time(der, &fields[i + 2])?;
+    let mut next_update = None;
+    let mut revoked_serials = Vec::new();
+    let mut unknown_critical_extensions = Vec::new();
+    for field in &fields[i + 3..] {
+        match field.tag {
+            0x17 | 0x18 => {
+                if next_update.is_some() {
+                    return fail("bad-crl", "duplicate CRL nextUpdate");
+                }
+                next_update = Some(parse_time(der, field)?);
+            }
+            0x30 => {
+                // revokedCertificates SEQUENCE OF { serial,
+                // revocationDate, entryExtensions OPTIONAL }
+                for entry in children(der, field, "bad-crl")? {
+                    expect_tag(&entry, 0x30, "bad-crl", "revokedCertificate")?;
+                    let e = children(der, &entry, "bad-crl")?;
+                    if e.len() < 2 || e.len() > 3 {
+                        return fail("bad-crl", "malformed revokedCertificate entry");
+                    }
+                    revoked_serials.push(integer_u128(der, &e[0])?);
+                    let _revoked_at = parse_time(der, &e[1])?;
+                    if e.len() == 3 {
+                        expect_tag(&e[2], 0x30, "bad-crl", "entry extensions")?;
+                        for ext in children(der, &e[2], "bad-crl")? {
+                            let (ext_oid, critical, _v) = parse_extension(der, &ext)?;
+                            // reasonCode / invalidityDate /
+                            // certificateIssuer (indirect CRL) —
+                            // certificateIssuer changes semantics,
+                            // so it refuses even when non-critical.
+                            if ext_oid == "2.5.29.29" {
+                                return fail("bad-crl", "indirect CRL not in profile");
+                            }
+                            if critical && ext_oid != "2.5.29.21" && ext_oid != "2.5.29.24" {
+                                unknown_critical_extensions.push(ext_oid);
+                            }
+                        }
+                    }
+                }
+            }
+            0xa0 => {
+                let wrap = children(der, field, "bad-crl")?;
+                if wrap.len() != 1 {
+                    return fail("bad-crl", "malformed CRL extensions [0]");
+                }
+                expect_tag(&wrap[0], 0x30, "bad-crl", "CRL extensions")?;
+                for ext in children(der, &wrap[0], "bad-crl")? {
+                    let (ext_oid, critical, _v) = parse_extension(der, &ext)?;
+                    match ext_oid.as_str() {
+                        // authorityKeyIdentifier, issuerAltName,
+                        // cRLNumber: evaluated-or-benign here.
+                        "2.5.29.35" | "2.5.29.18" | "2.5.29.20" => {}
+                        // deltaCRLIndicator: a delta CRL must never
+                        // be read as a complete CRL.
+                        "2.5.29.27" => return fail("bad-crl", "delta CRL not in profile"),
+                        _ => {
+                            if critical {
+                                unknown_critical_extensions.push(ext_oid);
+                            }
+                        }
+                    }
+                }
+            }
+            other => {
+                return fail(
+                    "bad-crl",
+                    format!("unexpected tbsCertList tag 0x{other:02x}"),
+                );
+            }
+        }
+    }
+    if let Some(next) = next_update {
+        if next <= this_update {
+            return fail("bad-crl", "CRL nextUpdate not after thisUpdate");
+        }
+    }
+    expect_tag(&parts[2], 0x03, "bad-crl", "CRL signatureValue")?;
+    let sig_content = content(der, &parts[2]);
+    if sig_content.is_empty() || sig_content[0] != 0 {
+        return fail("bad-crl", "CRL signatureValue must have zero unused bits");
+    }
+    Ok(ParsedCrl {
+        issuer_raw,
+        this_update,
+        next_update,
+        revoked_serials,
+        unknown_critical_extensions,
+        tbs_raw: raw(der, &parts[0]).to_vec(),
+        signature_algorithm_oid,
+        signature_has_parameters: algorithm_has_parameters(der, &parts[1])?,
+        signature_bytes: sig_content[1..].to_vec(),
+    })
+}
+
+/// keyUsage bit test (bit 0 = digitalSignature, 5 = keyCertSign,
+/// 6 = cRLSign). Absent extension permits (caller decides policy).
+fn key_usage_permits(cert: &ParsedCertificate, bit: usize) -> bool {
+    match &cert.key_usage {
+        None => true,
+        Some(bytes) => bytes
+            .get(bit / 8)
+            .map(|b| b & (0x80 >> (bit % 8)) != 0)
+            .unwrap_or(false),
+    }
+}
+
+/// Verify `cert` was signed by `issuer` (in-profile algorithms).
+fn signature_digest(oid_str: &str) -> HashAlgorithm {
+    match oid_str {
+        oid::ECDSA_SHA384 => HashAlgorithm::Sha384,
+        oid::ECDSA_SHA512 => HashAlgorithm::Sha512,
+        _ => HashAlgorithm::Sha256,
+    }
+}
+
+fn verify_cert_signature(cert: &ParsedCertificate, issuer: &ParsedCertificate) -> bool {
+    verify_cms_signature(
+        &cert.signature_algorithm_oid,
+        cert.signature_has_parameters,
+        signature_digest(&cert.signature_algorithm_oid),
+        &cert.tbs_raw,
+        &cert.signature_bytes,
+        issuer,
+    )
+}
+
+/// A validated path, leaf first, trust anchor last.
+#[derive(Debug, Clone)]
+pub struct VerifiedChain {
+    /// SPKI SHA-256 fingerprints, leaf -> anchor.
+    pub spki_sha256_path: Vec<String>,
+    /// Serial numbers, leaf -> anchor.
+    pub serial_path: Vec<u128>,
+}
+
+/// Strict path validation + CRL revocation. `intermediates` is an
+/// unordered pool; `trust_anchors` are DER certificates whose
+/// self-signature and CA status are verified before use (the
+/// caller pins the anchor set itself). With `require_crl`, every
+/// non-anchor certificate needs a fresh, correctly signed CRL
+/// from its issuer in `crls` and must not be listed in it; without
+/// it, any supplied CRL is still fully checked and enforced.
+pub fn verify_certificate_chain(
+    leaf_der: &[u8],
+    intermediates: &[Vec<u8>],
+    trust_anchors: &[Vec<u8>],
+    crls: &[Vec<u8>],
+    now_unix: i64,
+    require_crl: bool,
+) -> Result<VerifiedChain, PadesError> {
+    const MAX_DEPTH: usize = 8;
+    if trust_anchors.is_empty() {
+        return fail("bad-chain", "at least one trust anchor is required");
+    }
+    let leaf = parse_certificate(leaf_der)?;
+    let mut pool: Vec<ParsedCertificate> = Vec::new();
+    for der in intermediates {
+        pool.push(parse_certificate(der)?);
+    }
+    let mut anchors: Vec<ParsedCertificate> = Vec::new();
+    for der in trust_anchors {
+        anchors.push(parse_certificate(der)?);
+    }
+    let mut parsed_crls: Vec<ParsedCrl> = Vec::new();
+    for der in crls {
+        parsed_crls.push(parse_crl(der)?);
+    }
+
+    // Build leaf -> ... -> anchor by issuer/subject byte equality.
+    // Signature checks happen per link below; building only on
+    // names first keeps loop/depth handling explicit.
+    let mut path: Vec<ParsedCertificate> = alloc::vec![leaf];
+    loop {
+        if path.len() > MAX_DEPTH {
+            return fail("bad-chain", "certificate path too deep");
+        }
+        let current = path.last().expect("path non-empty");
+        if let Some(anchor) = anchors.iter().find(|a| a.subject_raw == current.issuer_raw) {
+            // Anchor must be self-issued and self-signed.
+            if anchor.issuer_raw != anchor.subject_raw || !verify_cert_signature(anchor, anchor) {
+                return fail("untrusted-anchor", "trust anchor is not self-signed");
+            }
+            if current.raw != anchor.raw {
+                path.push(anchor.clone());
+            }
+            break;
+        }
+        let next = pool
+            .iter()
+            .find(|c| c.subject_raw == current.issuer_raw)
+            .cloned();
+        match next {
+            Some(cert) => {
+                if path.iter().any(|c| c.raw == cert.raw) {
+                    return fail("bad-chain", "certificate path loops");
+                }
+                path.push(cert);
+            }
+            None => {
+                return fail("bad-chain", "no issuer found up to a trust anchor");
+            }
+        }
+    }
+
+    // Per-certificate checks.
+    for (depth, cert) in path.iter().enumerate() {
+        let is_leaf = depth == 0;
+        let is_anchor = depth == path.len() - 1;
+        if !cert.unknown_critical_extensions.is_empty() {
+            return fail(
+                "bad-chain",
+                format!(
+                    "unknown critical extension {}",
+                    cert.unknown_critical_extensions[0]
+                ),
+            );
+        }
+        if now_unix < cert.not_before || now_unix > cert.not_after {
+            return fail("expired", "certificate outside its validity window");
+        }
+        if is_leaf {
+            if cert.is_ca == Some(true) {
+                return fail("bad-chain", "leaf certificate is a CA certificate");
+            }
+            if !key_usage_permits(cert, 0) {
+                return fail("bad-chain", "leaf keyUsage lacks digitalSignature");
+            }
+        } else {
+            if cert.is_ca != Some(true) {
+                return fail("bad-chain", "issuer is not a CA certificate");
+            }
+            if !key_usage_permits(cert, 5) {
+                return fail("bad-chain", "issuer keyUsage lacks keyCertSign");
+            }
+            // pathLen: CA certificates below this one (excluding
+            // the leaf) must not exceed the constraint.
+            if let Some(path_len) = cert.path_len {
+                let ca_below = depth - 1; // intermediates between leaf and here
+                if ca_below as u128 > path_len {
+                    return fail("bad-chain", "pathLenConstraint exceeded");
+                }
+            }
+        }
+        // Link signature (anchor self-signature checked above).
+        if !is_anchor {
+            let issuer = &path[depth + 1];
+            if cert.issuer_raw != issuer.subject_raw || !verify_cert_signature(cert, issuer) {
+                return fail("bad-signature", "certificate signature does not verify");
+            }
+        }
+    }
+
+    // Revocation: every non-anchor certificate against CRLs from
+    // its issuer. A supplied CRL that is stale, mis-signed or
+    // carries unknown critical extensions refuses the path even
+    // when it does not list the serial.
+    for depth in 0..path.len() - 1 {
+        let cert = &path[depth];
+        let issuer = &path[depth + 1];
+        let mut checked = false;
+        for crl in parsed_crls
+            .iter()
+            .filter(|c| c.issuer_raw == issuer.subject_raw)
+        {
+            checked = true;
+            if !crl.unknown_critical_extensions.is_empty() {
+                return fail(
+                    "bad-crl",
+                    format!(
+                        "unknown critical CRL extension {}",
+                        crl.unknown_critical_extensions[0]
+                    ),
+                );
+            }
+            if !key_usage_permits(issuer, 6) {
+                return fail("bad-crl", "CRL issuer keyUsage lacks cRLSign");
+            }
+            let fresh = crl.this_update <= now_unix
+                && crl.next_update.map(|n| now_unix < n).unwrap_or(false);
+            if !fresh {
+                return fail("stale-crl", "CRL is not fresh at validation time");
+            }
+            if !verify_cms_signature(
+                &crl.signature_algorithm_oid,
+                crl.signature_has_parameters,
+                signature_digest(&crl.signature_algorithm_oid),
+                &crl.tbs_raw,
+                &crl.signature_bytes,
+                issuer,
+            ) {
+                return fail("bad-signature", "CRL signature does not verify");
+            }
+            if crl.revoked_serials.contains(&cert.serial) {
+                return fail("revoked", "certificate serial is revoked");
+            }
+        }
+        if require_crl && !checked {
+            return fail("missing-crl", "no CRL supplied for issuer");
+        }
+    }
+
+    Ok(VerifiedChain {
+        spki_sha256_path: path.iter().map(|c| c.spki_sha256()).collect(),
+        serial_path: path.iter().map(|c| c.serial).collect(),
+    })
 }

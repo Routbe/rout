@@ -2,17 +2,17 @@
  "baseline": {
   "by_jurisdiction": {
    "CH": 2,
-   "EU-EEA": 26,
+   "EU-EEA": 27,
    "UK": 2,
-   "US": 58,
+   "US": 61,
    "other": 7,
-   "unknown": 37
+   "unknown": 33
   },
   "total": 132,
-  "unknown": 37,
-  "us_plus_unknown": 95
+  "unknown": 33,
+  "us_plus_unknown": 94
  },
- "note": "Per-package jurisdiction classification of DIRECT npm deps; transitive layer in infra/apex-wave4/npm/. unknown = unverified maintainer jurisdiction, explicit debt, not approval. Wave4 (2026-12-16) reclassified 44 unknown with per-entry source (maintainer self-reported GitHub location or org steward); unknown 81->37, US+unknown 120->95. Ratchet: every direct dep classified exactly once; US+unknown and unknown counts may only shrink vs baseline; stale entries fail.",
+ "note": "Per-package jurisdiction classification of DIRECT npm deps; transitive layer in infra/apex-wave4/npm/. unknown = unverified maintainer jurisdiction, explicit debt, not approval. Wave4 reclassified 44 unknown (81->37); wave5 reclassified 4 more sole-maintainer/org-steward entries (nitro EU-EEA, qrcode.react/troika-three-text/z3-solver US), unknown 37->33. Multi-maintainer orgs without a single steward location (fontsource, noble/scure, better-auth, prettier, typescript-eslint, react-three, simple-icons, recharts) stay unknown, not guessed. Ratchet: every direct dep classified exactly once; US+unknown and unknown counts may only shrink vs baseline; stale entries fail.",
  "packages": {
   "@better-auth/passkey": {
    "basis": "unverified-maintainer-jurisdiction",
@@ -1098,15 +1098,16 @@
    "version_spec": "^5.1.11"
   },
   "nitro": {
-   "basis": "unverified-maintainer-jurisdiction",
-   "exit": "classify-before-next-bump",
-   "jurisdiction": "unknown",
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer)",
+   "exit": "keep-review",
+   "jurisdiction": "EU-EEA",
    "kinds": [
     "devDependencies"
    ],
    "manifests": [
     "package.json"
    ],
+   "source": "https://github.com/pi0",
    "version_spec": "3.0.260603-beta"
   },
   "node-forge": {
@@ -1224,15 +1225,16 @@
    "version_spec": "^2.0.4"
   },
   "qrcode.react": {
-   "basis": "unverified-maintainer-jurisdiction",
-   "exit": "classify-before-next-bump",
-   "jurisdiction": "unknown",
+   "basis": "maintainer-location-self-reported:Seattle, WA (zpao, sole npm maintainer)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
    "kinds": [
     "dependencies"
    ],
    "manifests": [
     "package.json"
    ],
+   "source": "https://github.com/zpao",
    "version_spec": "^4.2.0"
   },
   "react": {
@@ -1497,15 +1499,16 @@
    "version_spec": "^7.6.6"
   },
   "troika-three-text": {
-   "basis": "unverified-maintainer-jurisdiction",
-   "exit": "classify-before-next-bump",
-   "jurisdiction": "unknown",
+   "basis": "maintainer-location-self-reported:Denver, CO (lojjic, sole npm maintainer)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
    "kinds": [
     "dependencies"
    ],
    "manifests": [
     "package.json"
    ],
+   "source": "https://github.com/lojjic",
    "version_spec": "0.54.0"
   },
   "tw-animate-css": {
@@ -1622,15 +1625,16 @@
    "version_spec": "^2.9.1"
   },
   "z3-solver": {
-   "basis": "unverified-maintainer-jurisdiction",
-   "exit": "classify-before-next-bump",
-   "jurisdiction": "unknown",
+   "basis": "org-steward:Microsoft Research (Z3Prover; microsoft org Redmond, WA)",
+   "exit": "replace-or-self-host-at-exit",
+   "jurisdiction": "US",
    "kinds": [
     "devDependencies"
    ],
    "manifests": [
     "package.json"
    ],
+   "source": "https://github.com/microsoft",
    "version_spec": "4.15.4"
   },
   "zod": {

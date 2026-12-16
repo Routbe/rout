@@ -80,6 +80,10 @@
   "fuzz_pdf_pades/seed-signed": {
    "bytes": 117,
    "sha256": "9521951bf151d1283de5632d51d3169dcf047cc5c612cdae0e05c3223db9956a"
+  },
+  "fuzz_x509_chain_crl/seed-valid-chain": {
+   "bytes": 3213,
+   "sha256": "5af77899364601ecba7c9d146ba8fba39e0bab705215b0504d552c0f9cb96bde"
   }
  }
 }

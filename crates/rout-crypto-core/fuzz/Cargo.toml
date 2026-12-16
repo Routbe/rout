@@ -106,3 +106,10 @@ path = "fuzz_targets/fuzz_dpop_json_escape.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_x509_chain_crl"
+path = "fuzz_targets/fuzz_x509_chain_crl.rs"
+test = false
+doc = false
+bench = false

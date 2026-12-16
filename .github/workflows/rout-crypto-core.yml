@@ -147,6 +147,8 @@ jobs:
           cargo +nightly fuzz run fuzz_dpop_json_escape -- -max_total_time=120 -timeout=10
           echo "== fuzz_cms_x509_semantic =="
           cargo +nightly fuzz run fuzz_cms_x509_semantic -- -max_total_time=240 -timeout=10 -max_len=40000
+          echo "== fuzz_x509_chain_crl =="
+          cargo +nightly fuzz run fuzz_x509_chain_crl -- -max_total_time=180 -timeout=10 -max_len=40000
 
   dudect:
     name: rout-crypto-core dudect timing-leak gate

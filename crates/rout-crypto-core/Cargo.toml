@@ -111,3 +111,8 @@ incremental = false
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+# Apex wave5 chain/CRL negative harness (TEST keys only).
+[[example]]
+name = "apex_wave5_chain_harness"
+required-features = ["primitives"]
