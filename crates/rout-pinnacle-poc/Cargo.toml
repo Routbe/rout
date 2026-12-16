@@ -1,0 +1,26 @@
+[package]
+name = "rout-pinnacle-poc"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pinnacle Spoor 2 PoC: de-Node static daemon with SRI manifest verification, signed profile/link anchors with RFC 6962 transparency inclusion proofs, and M-of-N Shamir root-of-trust shares. Prepare-only; nothing here is wired to production."
+
+# Deliberately tiny dependency surface: hashing + Ed25519 + zeroize.
+# No async runtime, no HTTP framework: the daemon is std::net only, so the
+# whole serving path stays auditable in one file.
+[dependencies]
+sha2 = { version = "=0.10.9", default-features = false }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
+zeroize = { version = "=1.8.2", default-features = false, features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false

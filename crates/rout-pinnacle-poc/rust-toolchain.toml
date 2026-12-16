@@ -1,0 +1,6 @@
+# Same pinned toolchain as the wasm crates, crates/rout-crypto-core and
+# tools/rout-verify.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

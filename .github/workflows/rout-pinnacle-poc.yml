@@ -1,0 +1,71 @@
+# rout-pinnacle-poc (crates/rout-pinnacle-poc): Pinnacle Spoor 2 PoC —
+# de-Node static daemon with SRI manifest verification, signed
+# profile/link transparency anchors, M-of-N Shamir root shares.
+# Path-filtered so unrelated PRs do not pay for it; this workflow is not
+# a required check and must not become one without Jona's akkoord.
+name: rout-pinnacle-poc
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-pinnacle-poc/**"
+      - "docs/security/PINNACLE-SPOOR2-DE-NODE-SIGNED-LINKS-ROOT-CEREMONY.md"
+      - ".github/workflows/rout-pinnacle-poc.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-pinnacle-poc/**"
+      - "docs/security/PINNACLE-SPOOR2-DE-NODE-SIGNED-LINKS-ROOT-CEREMONY.md"
+      - ".github/workflows/rout-pinnacle-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-pinnacle-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-pinnacle-poc fmt + clippy + tests + demo smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/rout-pinnacle-poc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: Release build + demo + serve smoke (real binary, real HTTP)
+        run: |
+          cargo build --release --locked
+          ./target/release/rout-pinnacle-poc demo
+          mkdir -p /tmp/poc-site/assets
+          printf '<html>rout</html>' > /tmp/poc-site/index.html
+          printf 'console.log(1)' > /tmp/poc-site/assets/app.js
+          ./target/release/rout-pinnacle-poc manifest /tmp/poc-site ci-smoke > /tmp/poc-manifest.txt
+          ./target/release/rout-pinnacle-poc verify /tmp/poc-site /tmp/poc-manifest.txt
+          ./target/release/rout-pinnacle-poc serve /tmp/poc-site /tmp/poc-manifest.txt 127.0.0.1:18099 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          sleep 1
+          curl -fsS http://127.0.0.1:18099/assets/app.js | grep -q 'console.log(1)'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18099/missing.js)" = "404"
+          printf 'evil()........' > /tmp/poc-site/assets/app.js
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18099/assets/app.js)" = "500"
+          if ./target/release/rout-pinnacle-poc verify /tmp/poc-site /tmp/poc-manifest.txt; then
+            echo "tampered tree verified OK - integrity gate broken" >&2
+            exit 1
+          fi
