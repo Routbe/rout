@@ -10,7 +10,7 @@ x-app: &app
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
-  tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
   stop_grace_period: 35s
   logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
 services:
@@ -62,7 +62,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    tmpfs: [/tmp:size=16m,mode=1777]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
     networks: [rout-edge, admin-edge, edge-egress]
     mem_limit: 384m
     memswap_limit: 384m
@@ -83,7 +83,7 @@ services:
     environment: {POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password, POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256}
     secrets: [postgres_owner_password]
     volumes: [postgres-data:/var/lib/postgresql]
-    tmpfs: [/var/run/postgresql:uid=70,gid=70,mode=0770, /tmp:size=32m,mode=1777]
+    tmpfs: ["/var/run/postgresql:rw,noexec,nosuid,uid=70,gid=70", "/tmp:rw,noexec,nosuid,size=32m"]
     networks: [optional-data]
     mem_limit: 1024m
     memswap_limit: 1024m
@@ -97,7 +97,7 @@ services:
     security_opt: [no-new-privileges:true]
     command: [server, -config=/openbao/config/openbao.hcl]
     volumes: [./openbao.hcl:/openbao/config/openbao.hcl:ro, openbao-data:/openbao/data]
-    tmpfs: [/tmp:size=32m,mode=1777]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
     networks: [optional-data]
     mem_limit: 512m
     memswap_limit: 512m
