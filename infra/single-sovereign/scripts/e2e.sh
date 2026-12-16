@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 cd "$(dirname "$0")/.."
 mkdir -p ci/tls
 if [ ! -f ci/tls/server.crt ]; then
@@ -43,6 +43,7 @@ boot() {
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
   curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H 'Host: rout.be' http://127.0.0.1:18080/api/public/health > /tmp/health.json
+  cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
   grep -q '"schema":"0334"' /tmp/health.json
   curl -fsS -H 'Host: rout.be' http://127.0.0.1:18080/api/healthz >/dev/null
