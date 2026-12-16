@@ -6,6 +6,17 @@ const WS = "11111111-2222-4333-8444-555555555555";
 const NONCE = "0123456789abcdef0123456789abcdef";
 const WANT = `${WS}:${NONCE}`;
 
+/** EU DoH wire response: TXT answers, AD flag, RCODE. */
+function wireTxt(status: number, ad: boolean, values: string[] = []) {
+  const qname = [..."_rout-proof.example.be".split(".").flatMap((l) => [l.length, ...Buffer.from(l)]), 0];
+  const records = values.map((v) => {
+    const r = [Buffer.byteLength(v), ...Buffer.from(v)];
+    return [0xc0, 0x0c, 0, 16, 0, 1, 0, 0, 0, 60, (r.length >> 8) & 255, r.length & 255, ...r];
+  }).flat();
+  return new Response(new Uint8Array([0, 0, 0x81, 0x80 | (ad ? 0x20 : 0) | status,
+    0, 1, 0, values.length, 0, 0, 0, 0, ...qname, 0, 16, 0, 1, ...records]));
+}
+
 describe("DNSSEC authenticated absence", () => {
   it.each([{}, { AD: false }])("refuses unauthenticated NXDOMAIN: %j", (flags) => {
     expect(interpretDoh({ Status: 3, ...flags }, WANT)).toEqual({ status: "error", reason: "dnssec_required" });
@@ -21,13 +32,13 @@ describe("DNSSEC authenticated absence", () => {
   });
   it("tries the next resolver after an unvalidated answer", async () => {
     const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ Status: 3, AD: false }))
-      .mockResolvedValueOnce(Response.json({ Status: 0, AD: true, Answer: [{ type: 16, data: `"${WANT}"` }] }));
+      .mockResolvedValueOnce(wireTxt(3, false))
+      .mockResolvedValueOnce(wireTxt(0, true, [WANT]));
     expect(await checkDnsTxt("example.be", WS, NONCE, send)).toEqual({ status: "present" });
     expect(send).toHaveBeenCalledTimes(2);
   });
   it("leaves the seal unchanged when every resolver fails validation", async () => {
-    const send = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ Status: 3, AD: false }));
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => wireTxt(3, false));
     expect(await checkDnsTxt("example.be", WS, NONCE, send)).toEqual({ status: "error", reason: "dnssec_required" });
   });
 });

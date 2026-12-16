@@ -132,3 +132,9 @@ jobs:
         run: |
           bun install --frozen-lockfile --ignore-scripts
           bun audit --audit-level=high
+      # Golf 6: no US resolver/CDN/telemetry hosts in src/ (EU DoH only).
+      # The guard scans the real tree; its test proves hits are detected.
+      - name: Supply guard (banned hosts in src/)
+        run: |
+          python3 infra/scripts/supply-guard.py
+          python3 -m unittest discover -s infra/tests -p 'test_supply_guard.py' -v

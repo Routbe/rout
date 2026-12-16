@@ -93,7 +93,7 @@
   "studio.basic.copied": "Lien copié.",
   "studio.basic.copyLink": "Copier le lien",
   "studio.basic.editHandle": "Modifier l’identifiant",
-  "studio.basic.gravatarLabel": "Image via Gravatar ou URL",
+  "studio.basic.avatarUrlLabel": "Ou utilisez votre propre URL d'image",
   "studio.basic.requestVerify": "Demander la vérification",
   "studio.basic.locationPlaceholder": "Bruxelles, Belgique · à distance",
   "studio.basic.location": "Localisation",
