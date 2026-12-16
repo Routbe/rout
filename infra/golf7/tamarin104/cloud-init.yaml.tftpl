@@ -1,0 +1,8 @@
+#cloud-config
+# Deadman FIRST: runcmd order puts the shutdown wall before any
+# download/build step in run.sh, and the systemd timer survives the
+# shell that started it. Provider-side delete after artefact export
+# is still required: shutdown alone may not stop billing.
+runcmd:
+  - [ systemd-run, --on-active=${deadman_minutes}min, --unit=tamarin104-deadman, /sbin/shutdown, -h, now, "tamarin104 deadman ${deadman_minutes}min" ]
+  - [ sh, -c, "echo composition_ref=${composition_ref} > /etc/tamarin104.ref" ]

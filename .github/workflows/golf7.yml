@@ -1,0 +1,74 @@
+# Golf 7 proof lane: dc4 discovery fixtures, #104 runner kit
+# (mock-provider tofu test, plan-only), portability arithmetic,
+# artefact sign/verify. No cloud contact, no credentials, no apply.
+name: Golf7
+
+on:
+  pull_request:
+    paths:
+      - "infra/golf7/**"
+      - ".github/workflows/golf7.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/golf7/**"
+      - ".github/workflows/golf7.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golf7-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOFU_VERSION: "1.10.6"
+  TOFU_SHA256: "15b7bed76420b50da3e121769c43341df8cd57d751ca14e6dbe9c850124c6dac"
+
+jobs:
+  golf7:
+    name: Golf7 (discovery fixtures + tofu plan-only + signing)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned OpenTofu (checksum-verified, same pin as infra.yml)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o tofu.zip "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+          echo "${TOFU_SHA256}  tofu.zip" | sha256sum -c -
+          unzip -q tofu.zip tofu
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          ./tofu version
+
+      - name: Unit tests (discovery fixtures, allowlist, redaction, signing)
+        run: python3 -m unittest discover -s infra/golf7/tests -v
+
+      - name: Portability arithmetic + CX33 availability guard
+        run: python3 infra/golf7/portability/check.py
+
+      - name: Shell syntax
+        run: |
+          bash -n infra/golf7/tamarin104/run.sh \
+                  infra/golf7/tamarin104/sign-artefacts.sh \
+                  infra/golf7/tamarin104/verify-artefacts.sh
+
+      - name: Tofu fmt + validate + mock-provider test (plan-only, no apply)
+        working-directory: infra/golf7/tamarin104
+        run: |
+          set -euo pipefail
+          tofu fmt -check -recursive .
+          tofu init -backend=false -input=false
+          tofu validate -json > "$RUNNER_TEMP/validate.json"
+          python3 - "$RUNNER_TEMP/validate.json" <<'PY'
+          import json, sys
+          doc = json.load(open(sys.argv[1]))
+          assert doc.get("valid") and doc.get("error_count", 1) == 0, doc
+          print("tofu validate: valid, 0 errors")
+          PY
+          tofu test

@@ -1,0 +1,16 @@
+{
+  "_fixture": true,
+  "_note": "FIXTURE/MOCK API response for tests only; not live dc4-a truth.",
+  "data": [
+    {
+      "Name": "Debian 13 UEFI (fixture)",
+      "hw_firmware_type": "uefi",
+      "project_id": "fixture-project",
+      "os_admin_password": "fixture-secret-must-be-redacted"
+    },
+    {
+      "Name": "Debian 13 BIOS (fixture)",
+      "hw_firmware_type": "bios"
+    }
+  ]
+}

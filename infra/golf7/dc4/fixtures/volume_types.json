@@ -1,0 +1,12 @@
+{
+  "_fixture": true,
+  "_note": "FIXTURE/MOCK API response for tests only; not live dc4-a truth.",
+  "data": [
+    {
+      "Name": "ceph-ssd-fixture"
+    },
+    {
+      "Name": "ceph-hdd-fixture"
+    }
+  ]
+}
