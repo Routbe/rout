@@ -75,6 +75,12 @@ describe("self-host startup checks", () => {
     expect(selfhostConfigIssues({ ...valid, OPENBAO_ADDR: "https://10.10.2.21:8200" })).toContain("OPENBAO_ADDR_invalid");
     expect(selfhostConfigIssues({ ...valid, ROUT_KEK_PROVIDER: "vault" })).toContain("ROUT_KEK_PROVIDER_invalid");
   });
+  it("boots admin without KEK material and refuses it if present", () => {
+    const admin = { APP_MODE: "admin", PUBLIC_ORIGIN: "https://rout.dlp.li", DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_SECRET: valid.BETTER_AUTH_SECRET };
+    expect(selfhostConfigIssues(admin)).toEqual([]);
+    expect(selfhostConfigIssues({ ...admin, ROUT_VAULT_KEK: "v".repeat(48) })).toContain("ROUT_VAULT_KEK_forbidden");
+    expect(selfhostConfigIssues({ ...admin, CRON_SECRET: valid.CRON_SECRET })).toContain("CRON_SECRET_forbidden");
+  });
   it("accepts only the expected operational health release", () => {
     expect(selfhostHealthValid(200, { status: "operational", schema: "0304" }, "0304")).toBe(true);
     expect(selfhostHealthValid(200, { status: "operational", schema: "0303" }, "0304")).toBe(false);

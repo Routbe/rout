@@ -20,7 +20,9 @@ RUN bun install --frozen-lockfile --ignore-scripts \
 
 FROM dependencies AS builder
 ARG SOURCE_DATE_EPOCH=0
-ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C
+ARG VITE_APP_MODE=public
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} TZ=UTC LC_ALL=C LANG=C VITE_APP_MODE=${VITE_APP_MODE} APP_MODE=${VITE_APP_MODE}
+RUN test "$VITE_APP_MODE" = public -o "$VITE_APP_MODE" = admin
 COPY . .
 RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
  && bun run build:selfhost \
@@ -28,7 +30,8 @@ RUN find /app -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
 
 FROM oven/bun:1.3.3-slim@sha256:a67a3dbf9a9c370d36814fe6d375054bb71f14d6323594e17a7553b593bc12fb AS runtime
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
+ARG VITE_APP_MODE=public
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true APP_MODE=${VITE_APP_MODE}
 COPY --from=builder --chown=bun:bun /app/dist ./dist
 COPY --from=builder --chown=bun:bun /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
 COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts ./src/lib/

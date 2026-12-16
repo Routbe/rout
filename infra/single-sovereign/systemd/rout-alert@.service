@@ -1,0 +1,8 @@
+[Unit]
+Description=ROUT alert for %i
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/rout/alert.env
+ExecStart=/bin/sh -c 'logger -t rout-alert "unit %i failed"; test -n "$ROUT_ALERT_WEBHOOK" && curl -fsS -m 10 -X POST -H "content-type: application/json" --data "{\"unit\":\"%i\",\"event\":\"failed\"}" "$ROUT_ALERT_WEBHOOK" || true'
+MemoryMax=64M
+MemorySwapMax=0

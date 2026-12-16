@@ -53,8 +53,27 @@ variable "availability_zone" {
 }
 variable "image_id" {
   type        = string
-  description = "Debian 12 bookworm image id (verified 2026-12-12); production uses the dm-verity image built from it once Glance properties are proven."
-  default     = "a86e7c97-8a0e-4f5b-847c-9b78f9f4b8f2"
+  description = "Optional exact image id override. Empty uses image_name lookup."
+  default     = ""
+}
+variable "image_name" {
+  type        = string
+  description = "Jona dc4-a choice 2026-12-16: Debian 13 trixie (Horizon discovery)."
+  default     = "Debian 13 trixie"
+}
+variable "volume_type" {
+  type        = string
+  description = "Jona dc4-a choice: only Horizon volume type CEPH_1_perf1 (500 IOPS / 200 MB/s)."
+  default     = "CEPH_1_perf1"
+  validation {
+    condition     = var.volume_type == "CEPH_1_perf1"
+    error_message = "volume_type must stay CEPH_1_perf1, the only dc4-a type found in discovery."
+  }
+}
+variable "floating_mtu" {
+  type        = number
+  description = "Floating/external network MTU from Horizon discovery (ext-floating1/ext-provider1: 8950). Private edge MTU stays private_mtu."
+  default     = 8950
 }
 
 # The 4 GB versus 8 GB decision, required with no default. Both

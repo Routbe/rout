@@ -1,0 +1,113 @@
+name: rout-single
+# G0 deployable bundle: one Caddy edge, rout + rout-admin as separate
+# images/users/networks/env files. Neon schema 0334 is the startup DB.
+# PostgreSQL/OpenBao are optional profiles only: neither is a depends_on
+# of rout/rout-admin/caddy and no manual Shamir unseal can block boot.
+# Stalwart and omni-worker are deliberately absent from the first soak.
+x-app: &app
+  platform: linux/amd64
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp:size=64m,mode=1777]
+  stop_grace_period: 35s
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+services:
+  rout:
+    <<: *app
+    image: ${ROUT_IMAGE:?digest-pinned rout image required}
+    user: "10001:10001"
+    env_file: [/run/rout-app/runtime.env]
+    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env}
+    networks: [rout-edge, rout-egress]
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.50
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'const r=await fetch(\"http://127.0.0.1:3000/api/healthz\");process.exit(r.ok?0:1)'"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+  rout-admin:
+    <<: *app
+    image: ${ROUT_ADMIN_IMAGE:?digest-pinned rout-admin image required}
+    user: "10002:10002"
+    env_file: [/run/rout-admin/runtime.env]
+    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true"}
+    networks: [admin-edge, admin-egress]
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    cpus: 1.00
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'const r=await fetch(\"http://127.0.0.1:3000/api/healthz\");process.exit(r.ok?0:1)'"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+  caddy:
+    platform: linux/amd64
+    image: caddy:2.10.2-alpine@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83
+    user: "10003:10003"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["80:8080", "443:8443", "443:8443/udp"]
+    environment: {ACME_EMAIL: "${ACME_EMAIL:?required}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: [/tmp:size=16m,mode=1777]
+    networks: [rout-edge, admin-edge, edge-egress]
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
+    depends_on:
+      rout: {condition: service_healthy}
+      rout-admin: {condition: service_healthy}
+  postgres:
+    profiles: [optional-pg]
+    platform: linux/amd64
+    image: postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462
+    user: "70:70"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment: {POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password, POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256}
+    secrets: [postgres_owner_password]
+    volumes: [postgres-data:/var/lib/postgresql]
+    tmpfs: [/var/run/postgresql:uid=70,gid=70,mode=0770, /tmp:size=32m,mode=1777]
+    networks: [optional-data]
+    mem_limit: 1024m
+    memswap_limit: 1024m
+  openbao:
+    profiles: [optional-openbao]
+    platform: linux/amd64
+    image: openbao/openbao:2.7.3@sha256:b9418c63e2185157d8ee8689a8a93265d5aadad677d6320156172bd42ad3b10b
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [server, -config=/openbao/config/openbao.hcl]
+    volumes: [./openbao.hcl:/openbao/config/openbao.hcl:ro, openbao-data:/openbao/data]
+    tmpfs: [/tmp:size=32m,mode=1777]
+    networks: [optional-data]
+    mem_limit: 512m
+    memswap_limit: 512m
+networks:
+  rout-edge: {internal: true}
+  admin-edge: {internal: true}
+  rout-egress: {}
+  admin-egress: {}
+  edge-egress: {}
+  optional-data: {internal: true}
+volumes: {caddy-data: {}, caddy-config: {}, postgres-data: {}, openbao-data: {}}
+secrets:
+  postgres_owner_password: {file: /run/rout-secrets/postgres_owner_password}

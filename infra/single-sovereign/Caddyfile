@@ -1,0 +1,53 @@
+{
+	admin off
+	email {$ACME_EMAIL}
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>remote_port delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+				request>headers>Cf-Connecting-Ip delete
+			}
+		}
+	}
+}
+http:// {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	redir https://{host}{uri} permanent
+}
+(rout_proxy) {
+	@internal path /api/internal /api/internal/* /api/readyz
+	respond @internal 403
+	reverse_proxy {args[0]} {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+		header_up -CF-Connecting-IP
+		header_up -X-Vercel-Forwarded-For
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}
+rout.be {
+	tls { curves x25519mlkem768 x25519 secp256r1 }
+	header -Server
+	import rout_proxy rout:3000
+}
+rout.dlp.li {
+	tls { curves x25519mlkem768 x25519 secp256r1 }
+	header -Server
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	import rout_proxy rout-admin:3000
+}

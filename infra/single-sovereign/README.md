@@ -1,0 +1,42 @@
+# G0 single-sovereign bundle
+
+Decision bundle for Jona's GO proposal. **€0, no live mutation, no merge
+without separate akkoord.**
+
+## Chosen shape
+- dc4-a Level 1 is enough; do not wait for Level 2.
+- `a4-ram8-disk50-perf1`, Debian 13 trixie, `ext-net1` dual-stack,
+  private MTU 1500, floating network MTU 8950, `CEPH_1_perf1`.
+- Start directly as Vercel-exit on **Neon schema 0334**. Local PostgreSQL
+  and OpenBao are optional compose profiles, never `depends_on`, and no
+  manual Shamir unseal exists in the boot path.
+- One edge only: Caddy. Envoy is not run beside it. Stalwart and
+  omni-worker are out of the first soak; mail stays with Infomaniak.
+- `rout` and `rout-admin` are separate build modes/images/users/env
+  files/networks. They share no Docker network; Caddy is the only bridge.
+  KEK governance: vault/evidence/PSP/subject/cron material only in rout;
+  admin startup policy refuses it if present.
+- Witness/attestation gate decision for G0: **explicitly deferred, not a
+  startup dependency**. With zero deployed witnesses, enforcing quorum
+  would make reboot fail by design. Bundle integrity for G0 is digest pins
+  + signed manifest + cosign verify in `scripts/install.sh`; witness
+  enforcement returns only with real external witnesses.
+- Swap off (`swapoff`, masked swap target, `MemorySwapMax=0`,
+  compose `memswap_limit` equals `mem_limit`).
+- RAM sampler: 10s JSONL with MemAvailable, PSI, cgroup
+  `memory.peak/events`, PSS by process; alert check every minute for
+  OOM/RAM/disk, systemd `OnFailure` webhook/logger route.
+
+## Boot/reboot contract
+`rout-single.service` is enabled at boot and runs compose `--wait` for
+rout, rout-admin and Caddy. CI proves first boot and a second boot after
+`compose down` (reboot simulation) with the same volumes/env: health
+schema 0334, passkey authenticate-options, WASM asset execution check,
+admin isolation negatives, zero-IP log scan, and no PG/OpenBao profile
+running. Production reboot proof still happens in the 24-48h soak.
+
+## GO proposal
+GO means: merge this PR after CI green, then separately approve exact
+tofu plan/apply for one 8 GB staging node on credits, deliver env values
+via tmpfs/SOPS, point staging DNS only, run 24-48h soak. Live DNS,
+Neon drain, Stalwart and witness enforcement are later separate gates.

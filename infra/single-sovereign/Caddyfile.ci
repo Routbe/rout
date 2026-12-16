@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+	http_port 8080
+	https_port 8443
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+			}
+		}
+	}
+}
+http://rout.be:8080 {
+	reverse_proxy rout:3000 {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+	}
+}
+http://rout.dlp.li:8080 {
+	reverse_proxy rout-admin:3000 {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+	}
+}
