@@ -10,6 +10,7 @@ describe("response edge", () => {
     expect(originRedirect(req("http://rout.be/x"))).toBe("https://rout.be/x");
     expect(originRedirect(req("http://rout.be/api/healthz"))).toBeNull();
     expect(originRedirect(req("http://rout.be/api/readyz"))).toBeNull();
+    expect(originRedirect(req("http://rout.be/api/public/health"))).toBeNull();
   });
   it("strips trailing slash but not on / or /api", () => {
     expect(originRedirect(req("https://rout.be/pricing/"))).toBe("https://rout.be/pricing");

@@ -86,7 +86,7 @@ export function originRedirect(request: Request): string | null {
   // Local liveness/readiness probes must answer on the node itself; a
   // canonical https redirect would send container healthchecks to the
   // public origin instead of proving this process is alive.
-  if (url.pathname === "/api/healthz" || url.pathname === "/api/readyz") return null;
+  if (underPrefix(url.pathname, "/api")) return null;
   const host = requestHost(request, url);
   const proto = requestProto(request, url);
   let path = url.pathname;
