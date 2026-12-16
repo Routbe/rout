@@ -1,0 +1,38 @@
+[package]
+name = "rout-privacy-pass"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT Privacy Pass (RFC 9576-9578) issuer/verifier proof: VOPRF P-384 + blind RSA issuance, redemption and single-use replay burn. Hard-off until ADR conditions (independent attester/issuer, audited implementation, key custody) are met."
+
+# Exact pins, like crates/rout-crypto-core: the committed Cargo.lock is
+# the reproducible dependency set. Protocol cryptography is NOT written
+# here: `privacypass` implements RFC 9578 issuance/redemption (VOPRF
+# P384-SHA384 per RFC 9497, blind RSA per RFC 9474) and ships KAT
+# vectors. Honest status, recorded in README.md and the ADR: upstream
+# states it has not been independently audited, so this crate is a
+# CI-proven seam, never a production issuer, until that changes.
+[dependencies]
+privacypass = { version = "=0.2.0-pre.4" }
+p384 = { version = "=0.14.0", default-features = false, features = ["oprf"] }
+blind-rsa-signatures = { version = "=0.18.0" }
+async-trait = { version = "=0.1.92" }
+# Resolution pin only: blind-rsa-signatures 0.18.0 builds against
+# rsa 0.10.0-rc.18's PrivateKeyParts trait; rsa 0.10.0 final changed
+# that trait and breaks the build (verified locally 2026-12-15).
+# Remove when privacypass/blind-rsa-signatures move to rsa 0.10 final.
+rsa = { version = "=0.10.0-rc.18" }
+pkcs1 = { version = "=0.8.0-rc.4" }
+
+[dev-dependencies]
+tokio = { version = "=1.49.0", features = ["macros", "rt-multi-thread"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false

@@ -17,7 +17,7 @@ Type=exec
 ExecStartPre=/usr/local/bin/bun /opt/rout/scripts/attestation-gate.ts --manifest /etc/rout/release-manifest.json --policy /etc/rout/attestation-policy.json --state /var/lib/rout/attestation/trusted-checkpoint.json
 # Digest-pinned reference from the release manifest; never a tag.
 # The deploy step renders this unit with the manifest digest.
-ExecStart=/usr/bin/docker run --rm --name rout-app --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --env-file /run/rout/runtime.env --network rout-private rout-app@sha256:REPLACE_WITH_RELEASE_MANIFEST_DIGEST
+ExecStart=/usr/bin/docker run --rm --name rout-app --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --env-file /run/rout-app/runtime.env --network rout-private rout-app@sha256:REPLACE_WITH_RELEASE_MANIFEST_DIGEST
 ExecStop=/usr/bin/docker stop rout-app
 Restart=on-failure
 RestartSec=30s
