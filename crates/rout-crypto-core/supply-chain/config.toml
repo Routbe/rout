@@ -1,14 +1,8 @@
-# cargo-vet configuration (Apex wave2). Every third-party crate is an
-# explicit unaudited exemption: debt register, not approval. Human
-# audits land in audits.toml and remove exemptions one by one.
-# CI runs `cargo vet check` so a new/changed dependency without an
-# exemption or audit fails the build.
+
+# cargo-vet config file
 
 [cargo-vet]
 version = "0.10"
-
-[criteria.safe-to-deploy]
-description = "Reviewed for safe deployment in ROUT production."
 
 [[exemptions.aead]]
 version = "0.6.1"
@@ -103,11 +97,11 @@ version = "0.2.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.const-oid]]
-version = "0.10.3"
+version = "0.9.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.const-oid]]
-version = "0.9.6"
+version = "0.10.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.constant_time_eq]]
@@ -383,11 +377,11 @@ version = "7.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand]]
-version = "0.10.5"
+version = "0.8.8"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand]]
-version = "0.8.8"
+version = "0.10.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand_chacha]]
@@ -395,11 +389,11 @@ version = "0.10.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand_core]]
-version = "0.10.0"
+version = "0.6.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand_core]]
-version = "0.6.4"
+version = "0.10.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand_xorshift]]

@@ -1,3 +1,2 @@
-# cargo-vet imports lock (Apex wave2): no imported audit sets yet.
-[cargo-vet]
-version = "0.10"
+
+# cargo-vet imports lock
