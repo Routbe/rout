@@ -4,7 +4,7 @@
 # prepares users, Docker, WireGuard, swap-off and host hardening.
 hostname: rout-single-1
 package_update: true
-packages: [docker.io, docker-compose, wireguard, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign]
+packages: [docker.io, docker-compose, wireguard, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign, age, sops]
 users:
   - {name: rout-app, uid: 10001, system: true, shell: /usr/sbin/nologin}
   - {name: rout-admin, uid: 10002, system: true, shell: /usr/sbin/nologin}
@@ -34,6 +34,7 @@ runcmd:
   - install -d -m 0700 -o rout-app -g rout-app /run/rout-app
   - install -d -m 0700 -o rout-admin -g rout-admin /run/rout-admin
   - install -d -m 0700 /run/rout-secrets
+  - install -d -m 0700 /etc/rout/secrets
   - install -d -m 0750 -o rout-monitor -g rout-monitor /var/log/rout
   - systemctl enable --now docker chrony nftables
   - sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config

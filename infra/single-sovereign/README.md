@@ -35,8 +35,27 @@ schema 0334, passkey authenticate-options, WASM asset execution check,
 admin isolation negatives, zero-IP log scan, and no PG/OpenBao profile
 running. Production reboot proof still happens in the 24-48h soak.
 
+## Secrets: age/SOPS into tmpfs, reboot-safe
+Ciphertext (`rout.env.sops`, `rout-admin.env.sops`) and the age identity
+(`age.key`, root-only `0600`) live in `/etc/rout/secrets`. They are
+delivered out of band, never via Git, chat, cloud-init or OpenStack
+metadata. `rout-secrets.service` runs before `rout-single.service` on
+every boot: it decrypts both files with SOPS, validates required keys
+and the admin KEK/cron ban, and only then atomically installs
+`/run/rout-app/runtime.env` and `/run/rout-admin/runtime.env` on tmpfs,
+mode `0600`, owned by `10001`/`10002`. Any failure removes both runtime
+files and blocks the app (fail closed, no stale plaintext, no manual
+unseal). CI proves this with real pinned age/SOPS binaries: boot,
+tmpfs-wipe reboot, wrong identity, tampered ciphertext, forbidden
+admin KEK, missing/placeholder values, wide identity mode, symlink
+ciphertext and non-tmpfs runtime all behave as specified
+(`ci/test-secrets.sh`). Honest limit: the age identity on the root disk
+means a full disk snapshot plus ciphertext can decrypt; this unit is
+reboot automation and tmpfs hygiene, not a hardware root of trust.
+TPM/systemd-credential sealing is a later hardening gate.
+
 ## GO proposal
-GO means: merge this PR after CI green, then separately approve exact
-tofu plan/apply for one 8 GB staging node on credits, deliver env values
-via tmpfs/SOPS, point staging DNS only, run 24-48h soak. Live DNS,
-Neon drain, Stalwart and witness enforcement are later separate gates.
+GO means: separately approve exact tofu plan/apply for one 8 GB staging
+node on credits, deliver the SOPS ciphertext + age identity out of
+band, point staging DNS only, run 24-48h soak. Live DNS, Neon drain,
+Stalwart and witness enforcement are later separate gates.

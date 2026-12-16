@@ -1,8 +1,8 @@
 [Unit]
 Description=ROUT single-sovereign bundle (Caddy + rout + rout-admin, Neon 0334)
-After=network-online.target docker.service
+After=network-online.target docker.service rout-secrets.service
 Wants=network-online.target
-Requires=docker.service
+Requires=docker.service rout-secrets.service
 OnFailure=rout-alert@%n.service
 [Service]
 Type=oneshot

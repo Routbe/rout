@@ -1,20 +1,29 @@
 output "node_inventory" {
-  description = "Fixed internal IP of the one node (1 node by design, no HA)."
-  value       = { "rout-single-1" = "10.10.1.11" }
+  description = "The one node (1 node by design, no HA) and its Neutron-assigned ext-net1 addresses; unknown until apply, new after every recreation (no floating IP to retain)."
+  value = {
+    "rout-single-1" = {
+      network      = var.external_network_name
+      access_ipv4  = openstack_compute_instance_v2.single.access_ip_v4
+      access_ipv6  = openstack_compute_instance_v2.single.access_ip_v6
+      fixed_ip_v4  = one(openstack_compute_instance_v2.single.network).fixed_ip_v4
+      fixed_ip_v6  = one(openstack_compute_instance_v2.single.network).fixed_ip_v6
+      network_uuid = one(openstack_compute_instance_v2.single.network).uuid
+    }
+  }
 }
 output "public_ipv4_addresses" {
-  description = "A-record address after apply and parity verification; shared by edge and MX."
-  value       = [openstack_networking_floatingip_v2.single_v4.address]
+  description = "A-record address after apply and parity verification: the direct ext-net1 IPv4, shared by edge and MX."
+  value       = [openstack_compute_instance_v2.single.access_ip_v4]
 }
 output "public_ipv6_addresses" {
-  description = "AAAA-record address after apply and parity verification; publish with the A record, never alone."
-  value       = [openstack_networking_floatingip_v2.single_v6.address]
+  description = "AAAA-record address after apply and parity verification: the direct ext-net1 IPv6; publish with the A record, never alone."
+  value       = [openstack_compute_instance_v2.single.access_ip_v6]
 }
 output "mail_public_addresses" {
-  description = "Mail MX addresses: the same floating pair as the edge in this shape; PTR proof gates port 25."
+  description = "Mail MX addresses: the same direct ext-net1 pair as the edge in this shape; PTR proof on these addresses gates port 25."
   value = {
-    ipv4 = [openstack_networking_floatingip_v2.single_v4.address]
-    ipv6 = [openstack_networking_floatingip_v2.single_v6.address]
+    ipv4 = [openstack_compute_instance_v2.single.access_ip_v4]
+    ipv6 = [openstack_compute_instance_v2.single.access_ip_v6]
   }
 }
 output "backup_buckets" {
@@ -30,7 +39,12 @@ output "single_sovereign_parameters" {
   value = {
     ram_gb                   = var.ram_gb
     flavor                   = local.sizing.flavor_name
-    private_mtu              = var.private_mtu
+    network_topology         = "direct-ext-net1"
+    external_network_name    = var.external_network_name
+    ext_net_mtu              = var.ext_net_mtu
+    private_networks         = 0
+    routers                  = 0
+    floating_ips             = 0
     hw_attestation_mode      = var.hw_attestation_mode
     object_storage_cidrs     = var.object_storage_cidrs
     egress_diode_open        = length(var.object_storage_cidrs) > 0
@@ -39,11 +53,11 @@ output "single_sovereign_parameters" {
     q7_evidence_ref          = var.q7_evidence_ref
     host_isolation_proof_ref = var.host_isolation_proof_ref
     ha                       = "none-single-node"
-    apply_gates_still_open   = "dc4-a ticket answers, Level 2 confirmation, working credential route, exact flavor-name discovery, host isolation proof, explicit akkoord; mock-provider plans prove shape and cost only"
+    apply_gates_still_open   = "explicit GO/akkoord, working credential route, exact real plan review, host isolation proof, dc4-a answers for attestation/PTR/port 25/UDP 443/diode CIDRs; Level 1 quota enough and flavor a4-ram8-disk50-perf1 / Debian 13 trixie / ext-net1 dual-stack verified in Horizon 2026-12-16; mock-provider plans prove shape and cost only, no apply without GO"
   }
 }
 output "quota_budget" {
-  description = "Resource budget versus verified Level 1 quotas, the requested Level 2, and the EUR 300 credits."
+  description = "Resource budget versus verified Level 1 quotas (enough for this shape, no Level 2 wait) and the EUR 300 credits."
   value       = local.quota_budget
 }
 output "sizing_breakdown" {
