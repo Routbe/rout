@@ -1,16 +1,16 @@
 {
  "baseline": {
   "by_jurisdiction": {
-   "EU-EEA": 136,
-   "UK": 34,
-   "US": 225,
-   "other": 30,
-   "unknown": 401
+   "EU-EEA": 150,
+   "UK": 36,
+   "US": 239,
+   "other": 37,
+   "unknown": 364
   },
   "transitive": 826,
-  "unknown": 401
+  "unknown": 364
  },
- "note": "Transitive npm classification rules (Apex wave4, extended wave5: scope rules for @emnapi/@humanfs/@humanwhocodes/@use-gesture/@adobe/@date-fns/@dimforge/@standard-schema/@tybys/@hexagon/@monogrid plus sole-maintainer exact rules, all with self-reported GitHub location or org-steward source checked 2026-12-16; mixed-location orgs @rollup/@babel/@peculiar/@typescript-eslint/@floating-ui stay unknown). Every distinct package name in bun.lock + worker/bun.lock that is not a direct dep is classified by exact rule, else scope rule, else explicitly unknown (debt, not approval). Rules carry basis+source; stale rules (matching nothing) fail. Baseline is exact: any lockfile change requires a reviewed baseline update, unknown may only shrink.",
+ "note": "Transitive npm classification rules (Apex wave4, extended wave5, wave6 sole-maintainer exact rules: scope rules for @emnapi/@humanfs/@humanwhocodes/@use-gesture/@adobe/@date-fns/@dimforge/@standard-schema/@tybys/@hexagon/@monogrid plus sole-maintainer exact rules, all with self-reported GitHub location or org-steward source checked 2026-12-16; mixed-location orgs @rollup/@babel/@peculiar/@typescript-eslint/@floating-ui stay unknown). Every distinct package name in bun.lock + worker/bun.lock that is not a direct dep is classified by exact rule, else scope rule, else explicitly unknown (debt, not approval). Rules carry basis+source; stale rules (matching nothing) fail. Baseline is exact: any lockfile change requires a reviewed baseline update, unknown may only shrink.",
  "rules": [
   {
    "basis": "inherit-direct:@radix-ui org-hq-us",
@@ -1523,6 +1523,265 @@
    "kind": "exact",
    "match": "yallist",
    "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "agent-base",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Paris, France (davidbonnet, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "astring",
+   "source": "https://github.com/davidbonnet"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Palo Alto, CA (alexindigo, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "asynckit",
+   "source": "https://github.com/alexindigo"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Kaufbeuren, Germany (juliangruber, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "balanced-match",
+   "source": "https://github.com/juliangruber"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "base64-arraybuffer",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "call-bind-apply-helpers",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "collapse-white-space",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "cookie-es",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Oakland CA (isaacs, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "core-util-is",
+   "source": "https://github.com/isaacs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "crossws",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "css-line-break",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "db0",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sydney (thekashey, sole npm maintainer kashey); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "detect-node-es",
+   "source": "https://github.com/thekashey"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (tibetty, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "eckey-utils",
+   "source": "https://github.com/tibetty"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Zoetermeer, Netherlands (Kilian Valkhof, sole npm maintainer kilianvalkhof); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "electron-to-chromium",
+   "source": "https://github.com/Kilian"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sweden (davidjerleke, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "embla-carousel-reactive-utils",
+   "source": "https://github.com/davidjerleke"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "env-runner",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-define-property",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-errors",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "es-object-atoms",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (lukeed, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "escalade",
+   "source": "https://github.com/lukeed"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "exsolve",
+   "source": "https://github.com/pi0"
+  },
+  {
+   "basis": "maintainer-location-self-reported:London (mmkal, sole npm maintainer mmkale); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "expect-type",
+   "source": "https://github.com/mmkal"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Verona, Italy (planttheidea, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "fast-equals",
+   "source": "https://github.com/planttheidea"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "fault",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Edinburgh, UK (danielroe, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "UK",
+   "kind": "exact",
+   "match": "fetchdts",
+   "source": "https://github.com/danielroe"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Victoria, BC (samsonjs, sole npm maintainer sjs); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "format",
+   "source": "https://github.com/samsonjs"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "get-intrinsic",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Sydney (thekashey, sole npm maintainer kashey); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "get-nonce",
+   "source": "https://github.com/thekashey"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "get-proto",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Brooklyn, NY (terkelg, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "globrex",
+   "source": "https://github.com/terkelg"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Hillsborough, CA (ljharb, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "gopd",
+   "source": "https://github.com/ljharb"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Amsterdam, Netherlands (wooorm, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "html-void-elements",
+   "source": "https://github.com/wooorm"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Singapore (niklasvh, sole npm maintainer); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "other",
+   "kind": "exact",
+   "match": "html2canvas",
+   "source": "https://github.com/niklasvh"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "http-proxy-agent",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:San Francisco, CA (TooTallNate, sole npm maintainer tootallnate); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "US",
+   "kind": "exact",
+   "match": "https-proxy-agent",
+   "source": "https://github.com/TooTallNate"
+  },
+  {
+   "basis": "maintainer-location-self-reported:Netherlands (pi0, sole npm maintainer; same basis as direct nitro); npm registry maintainer + GitHub location checked 2026-12-16 (wave6)",
+   "jurisdiction": "EU-EEA",
+   "kind": "exact",
+   "match": "httpxy",
+   "source": "https://github.com/pi0"
   }
  ]
 }

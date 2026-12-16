@@ -1,11 +1,11 @@
 # cargo-vet audit-debt reduction plan (Apex wave3)
 
-State after wave5: **101 exemptions** (wave4: 121, wave3: 138),
-**41 audits** (wave4: 21), 89 distinct crates still exempted in
+State after wave6: **97 exemptions** (wave5: 101, wave4: 121,
+wave3: 138), **45 audits** (wave5: 41), 86 distinct crates still exempted in
 `crates/rout-crypto-core/supply-chain/`. `cargo vet check
 --locked` must stay green; the ratchet
 (`infra/apex-wave3/supply/check.py`) fails if exemptions grow
-past 101, audits drop below 41, or an audited crate version
+past 97, audits drop below 45, or an audited crate version
 reappears as an exemption. Exemptions are unaudited debt,
 never approval.
 
@@ -45,7 +45,10 @@ decision from wave2, still open).
    base16ct, generic-array/hybrid-array) so the big-crate
    audits shrink to their own code.
 2. **Build-time execution** (supply-chain blast radius):
-   cc, proc-macro2, quote, syn (x2 versions), zerocopy-derive,
+   cc, proc-macro2, quote, syn (x2 versions) done in wave5/6
+   (quote wave5; cc/proc-macro2/syn x2 wave6, systematic
+   unsafe/effect-site audit, see audits.toml notes); remaining
+   zerocopy-derive,
    zeroize_derive, der_derive, curve25519-dalek-derive,
    thiserror-impl, serde_derive, displaydoc, rustversion.
    A compromised proc-macro/build.rs runs at build time with
@@ -79,7 +82,7 @@ decision from wave2, still open).
 
 ## GAP
 
-- 101/142 exemptions remain. Direct hash/KDF/trait deps are
+- 97/142 exemptions remain. Direct hash/KDF/trait deps are
   audited; no big primitive (dalek/fips204/ml-kem/opaque-ke/
   p256/cms/x509-cert/der) is audited yet.
 - Audits are agent-performed with the method above, not an
