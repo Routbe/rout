@@ -20,7 +20,8 @@ jobs:
       - name: rout-pull tests
         run: python3 infra/single-sovereign/ci/test-pull.py
       - name: systemd units verify
-        run: systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
+        run: |
+          systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
           grep -q 'rout-alert@.service' infra/single-sovereign/gitops/cloud-init-v4.yaml
           grep -q 's3.pub2.infomaniak.cloud' infra/single-sovereign/gitops/cloud-init-v4.yaml
           grep -q 'chronyc waitsync' infra/single-sovereign/gitops/cloud-init-v4.yaml
