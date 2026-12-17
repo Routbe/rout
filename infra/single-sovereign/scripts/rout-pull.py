@@ -14,7 +14,7 @@ Trust root, stated plainly: TLS to GitHub + branch protection / required
 signed squash merges on main. A compromised GitHub account with merge rights
 can deploy code here; that is the same trust already placed in main. Secret ciphertext lives only in a private
 Infomaniak Object Storage bucket; desired-state carries a presigned URL
-valid at most 3600s plus the sha256 pin, and the object is deleted after
+valid at most 900s plus the sha256 pin, and the object is deleted after
 install. Ciphertext is age-encrypted to an identity generated on the VM
 whose private key never leaves it.
 """
@@ -57,7 +57,10 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 # Production ciphertext: private Infomaniak Object Storage only, fetched
 # via a short-lived presigned URL. Never a public GitHub release asset.
 SECRET_HOSTS_SUFFIX = (".infomaniak.cloud", ".infomaniak.com")
-MAX_PRESIGN_SECONDS = 3600
+# 15 min cap: raw.githubusercontent cache (~5 min) + 2 min timer +
+# repo fetch must fit inside the presign window; generate the URL
+# immediately before merging the desired-state PR.
+MAX_PRESIGN_SECONDS = 900
 
 
 def validate_secret_url(url):
@@ -73,11 +76,11 @@ def validate_secret_url(url):
     if "X-Amz-Signature" in q:
         exp = q.get("X-Amz-Expires", [""])[0]
         if not exp.isdigit() or not (0 < int(exp) <= MAX_PRESIGN_SECONDS):
-            raise ValueError("presigned url expiry must be 1..3600 seconds")
+            raise ValueError("presigned url expiry must be 1..900 seconds")
     elif "temp_url_sig" in q:
         exp = q.get("temp_url_expires", [""])[0]
         if not exp.isdigit() or int(exp) - int(time.time()) > MAX_PRESIGN_SECONDS:
-            raise ValueError("tempurl expiry must be within 3600 seconds")
+            raise ValueError("tempurl expiry must be within 900 seconds")
     else:
         raise ValueError("secret url is not presigned (no signature)")
     return url
@@ -118,10 +121,10 @@ def validate_desired(d):
         raise ValueError("commit must be a full 40-hex SHA")
     if not EMAIL_RE.match(d["acme_email"] or ""):
         raise ValueError("acme_email invalid")
-    if d["enabled"]:
+    if d["enabled"] and d["secrets"] is not None:
         s = d["secrets"]
         if not isinstance(s, dict) or set(s) != {"rout", "rout_admin"}:
-            raise ValueError("enabled deploy requires secrets.rout and secrets.rout_admin")
+            raise ValueError("secrets must be null (keep installed ciphertext) or rout+rout_admin")
         for name, spec in s.items():
             if not isinstance(spec, dict) or set(spec) != {"url", "sha256"}:
                 raise ValueError(f"secrets.{name} must have url+sha256")
@@ -190,6 +193,15 @@ def ensure_repo(commit):
 
 
 def install_secrets(desired):
+    if desired["secrets"] is None:
+        # Follow-up generation after the presigned URLs were removed:
+        # ciphertext already persisted on disk (0600) is the source.
+        for filename in ("rout.env.sops", "rout-admin.env.sops"):
+            p = SECRETS_DIR / filename
+            if not p.is_file() or (p.stat().st_mode & 0o777) != 0o600:
+                raise RuntimeError(f"{filename}: installed ciphertext missing or not 0600")
+        log("secrets null in desired-state; keeping installed ciphertext 0600")
+        return
     SECRETS_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(SECRETS_DIR, 0o700)
     if not (SECRETS_DIR / "age.key").exists():
@@ -200,8 +212,10 @@ def install_secrets(desired):
         digest = hashlib.sha256(data).hexdigest()
         if digest != spec["sha256"]:
             raise RuntimeError(f"{filename}: sha256 mismatch, refusing install")
-        if b"sops" not in data[:4096].lower():
-            raise RuntimeError(f"{filename}: does not look like SOPS ciphertext")
+        # Binary-mode SOPS JSON: {"data":"ENC[...]","sops":{...}}; the
+        # sops metadata sits after the encrypted payload, so scan all.
+        if b"ENC[" not in data or b'"sops"' not in data:
+            raise RuntimeError(f"{filename}: does not look like binary SOPS ciphertext")
         write_bytes_atomic(SECRETS_DIR / filename, data, 0o600)
         log(f"installed {filename} sha256={digest[:12]}")
 
@@ -268,7 +282,7 @@ def activate():
            "ROUT_SECRETS_APP_RUNTIME": str(ROOT / "run/rout-app/runtime.env"),
            "ROUT_SECRETS_ADMIN_RUNTIME": str(ROOT / "run/rout-admin/runtime.env"),
            "ROUT_SECRETS_SOPS_BIN": os.environ.get(
-               "ROUT_SECRETS_SOPS_BIN", "/usr/local/bin/sops")}
+               "ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")}
     run([sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py")], env=env)
     if not SKIP_SYSTEMD:
         run([SYSTEMCTL, "enable", "rout-secrets.service", "rout-single.service",
@@ -310,6 +324,17 @@ def main():
     if not desired["enabled"]:
         log(f"generation {desired['generation']} disabled; no deploy")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "disabled"})
+        return 0
+    if (desired["secrets"] is None and state.get("commit") == desired["commit"]
+            and state["generation"] >= 0):
+        # URL-removal follow-up generation: same commit already running,
+        # ciphertext persisted on disk; record and no-op (no rebuild).
+        write_json_atomic(STATE_DIR / "applied.json",
+                          {**state, "generation": desired["generation"],
+                           "desired_sha256": digest,
+                           "applied_at": int(time.time())})
+        write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
+        log(f"generation {desired['generation']} secrets-url removal recorded; no-op")
         return 0
     if digest == state["desired_sha256"]:
         log(f"generation {desired['generation']} already applied; no-op")

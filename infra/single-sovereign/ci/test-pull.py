@@ -81,8 +81,8 @@ def main():
         # --- HTTP fixture
         www = tmp / "www"
         www.mkdir()
-        rout_sops = b'{"sops": {"age": []}, "data": "ciphertext-rout"}'
-        admin_sops = b'{"sops": {"age": []}, "data": "ciphertext-admin"}'
+        rout_sops = b'{"data": "ENC[AES256_GCM,data:rout]", "sops": {"age": []}}'
+        admin_sops = b'{"data": "ENC[AES256_GCM,data:admin]", "sops": {"age": []}}'
         (www / "rout.env.sops").write_bytes(rout_sops)
         (www / "rout-admin.env.sops").write_bytes(admin_sops)
         handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(
@@ -195,6 +195,7 @@ def main():
             "https://github.com/Routbe/rout/releases/download/v1/rout.env.sops",
             "https://s3.pub2.infomaniak.cloud/bucket/rout.env.sops",
             "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=86400",
+            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=901",
             "http://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=60",
         ):
             try:

@@ -42,8 +42,8 @@ EOF
 
 encrypt() {
   "$SOPS_BIN" encrypt --age "$RECIPIENT" \
-    --input-type dotenv --output-type dotenv "$1" >"$2"
-  chmod 640 "$2"
+    --input-type binary --output-type binary "$1" >"$2"
+  chmod 600 "$2"
 }
 encrypt "$WORK/rout.plain.env" "$WORK/secrets/rout.env.sops"
 encrypt "$WORK/rout-admin.plain.env" "$WORK/secrets/rout-admin.env.sops"
@@ -99,7 +99,7 @@ expect_fail_closed() {
 restore_good() {
   cp "$WORK/rout.env.sops.good" "$WORK/secrets/rout.env.sops"
   cp "$WORK/rout-admin.env.sops.good" "$WORK/secrets/rout-admin.env.sops"
-  chmod 640 "$WORK/secrets/rout.env.sops" "$WORK/secrets/rout-admin.env.sops"
+  chmod 600 "$WORK/secrets/rout.env.sops" "$WORK/secrets/rout-admin.env.sops"
   chmod 600 "$WORK/secrets/age.key"
 }
 
@@ -157,7 +157,7 @@ ln -s "$WORK/rout.real.sops" "$WORK/secrets/rout.env.sops"
 expect_fail_closed symlink-ciphertext
 rm "$WORK/secrets/rout.env.sops"
 mv "$WORK/rout.real.sops" "$WORK/secrets/rout.env.sops"
-chmod 640 "$WORK/secrets/rout.env.sops"
+chmod 600 "$WORK/secrets/rout.env.sops"
 
 # Plaintext must never land on a non-tmpfs runtime directory.
 NON_TMPFS_WORK=$(mktemp -d "$PWD/.rout-secrets-negative.XXXXXX")
