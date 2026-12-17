@@ -36,7 +36,7 @@ def main():
         (bundle / "scripts").mkdir(parents=True)
         (bundle / "systemd").mkdir()
         shutil.copyfile(PULL, bundle / "scripts/rout-pull.py")
-        for unit in ("rout-pull.service", "rout-pull.timer"):
+        for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         (bundle / "compose.yml").write_text("name: rout-single\n")
         (bundle / "nftables-single.nft").write_text("table inet x {}\n")
@@ -85,8 +85,19 @@ def main():
         admin_sops = b'{"data": "ENC[AES256_GCM,data:admin]", "sops": {"age": []}}'
         (www / "rout.env.sops").write_bytes(rout_sops)
         (www / "rout-admin.env.sops").write_bytes(admin_sops)
-        handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(
-            *a, directory=str(www), **k)
+        requests_seen = []
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self):
+                requests_seen.append((self.path, self.headers.get("Cache-Control")))
+                # Strip cache-buster query before file lookup.
+                self.path = self.path.split("?")[0]
+                super().do_GET()
+
+            def log_message(self, *a):
+                pass
+
+        handler = lambda *a, **k: Handler(*a, directory=str(www), **k)
         httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -132,7 +143,8 @@ def main():
                "ROUT_PULL_SYSTEMCTL": str(stubbin / "systemctl"),
                "ROUT_PULL_ALLOW_LOCAL_ASSETS": "1",
                "ROUT_PULL_SKIP_NFT": "1",
-               "ROUT_PULL_SKIP_VERIFY": "1"}
+               "ROUT_PULL_SKIP_VERIFY": "1",
+               "ROUT_PULL_CONSOLE": str(tmp / "console.log")}
 
         def pull(expect=0):
             r = subprocess.run([sys.executable, str(PULL)], env=env,
@@ -145,15 +157,19 @@ def main():
         pull(0)
         assert not (root / "opt/rout/single-sovereign").exists()
 
-        # unmerged side commit refused (ancestor check)
-        desired(1, side_sha)
-        pull(1)
-        assert not (root / "var/lib/rout-pull/applied.json").exists()
-
         # tampered secret hash refused before install
         desired(1, main_sha, rout_hash="0" * 64)
         pull(1)
         assert not (root / "etc/rout/secrets/rout.env.sops").exists()
+
+        # unmerged side commit refused (ancestor check), but secrets are
+        # downloaded+installed BEFORE the repo phase so the presign
+        # window never burns on clone/fetch.
+        desired(1, side_sha)
+        pull(1)
+        assert not (root / "var/lib/rout-pull/applied.json").exists()
+        assert (root / "etc/rout/secrets/rout.env.sops").exists(), \
+            "secrets must install before ensure_repo"
 
         # happy path: secrets installed 0600, bundle+env+units, applied state
         desired(1, main_sha)
@@ -168,6 +184,18 @@ def main():
         assert "ACME_EMAIL=hallo@rout.be" in env_text
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
+        assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
+            "OnFailure alert unit must be installed with the bundle"
+        console = (tmp / "console.log").read_text()
+        for phase in ("start", "desired_fetch", "desired_validated",
+                      "secrets_ok", "repo_ok", "build_ok", "bundle_ok",
+                      "activate_ok", "applied"):
+            assert f"phase={phase}" in console, phase
+        assert "vm_epoch=" in console and "generation=1" in console
+        assert "http_status=200" in console
+        assert any("_rout_pull=" in path and cc == "no-cache"
+                   for path, cc in requests_seen
+                   if "desired-state" in path), requests_seen
         log = calls.read_text()
         assert "docker build" in log and "VITE_APP_MODE=public" in log
         assert "VITE_APP_MODE=admin" in log
@@ -178,11 +206,23 @@ def main():
         pull(0)
         assert "docker build" not in calls.read_text()
 
+        # origin/main must move on fetch (explicit refspec): advance the
+        # bare main, then a generation pinning the new commit applies.
+        (src / "advance.txt").write_text("y")
+        sh(["git", "-C", str(src), "add", "-A"], env=env_git)
+        sh(["git", "-C", str(src), "commit", "-m", "advance"], env=env_git)
+        new_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
+        sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
+        desired(2, new_sha)
+        pull(0)
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 2 and applied["commit"] == new_sha
+
         # generation rollback refused
         desired(0, main_sha)
         pull(1)
         # same generation, different content refused
-        d = desired(1, main_sha)
+        d = desired(2, new_sha)
         d["acme_email"] = "ander@rout.be"
         (www / "desired-state.json").write_text(json.dumps(d))
         pull(1)
@@ -195,7 +235,7 @@ def main():
             "https://github.com/Routbe/rout/releases/download/v1/rout.env.sops",
             "https://s3.pub2.infomaniak.cloud/bucket/rout.env.sops",
             "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=86400",
-            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=901",
+            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=3601",
             "http://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=60",
         ):
             try:
@@ -203,8 +243,57 @@ def main():
             except ValueError:
                 pass
         mod.validate_secret_url(
-            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=900")
-        print("test-pull OK: disabled, non-ancestor, tamper, apply, noop, rollback, secret-url policy")
+            "https://s3.pub2.infomaniak.cloud/b/k?X-Amz-Signature=x&X-Amz-Expires=3600")
+        # TempURL strict window 0 < expiry-vm_epoch <= 3600, expired class
+        now = 1_800_000_000
+        for delta, want in ((-1, mod.ExpiredSecretUrlError),
+                            (0, mod.ExpiredSecretUrlError),
+                            (3601, ValueError)):
+            try:
+                mod.validate_secret_url(
+                    "https://s3.pub2.infomaniak.cloud/b/k?temp_url_sig=x"
+                    f"&temp_url_expires={now + delta}", now=now)
+                raise AssertionError(delta)
+            except want:
+                pass
+        for delta in (1, 3600):
+            mod.validate_secret_url(
+                "https://s3.pub2.infomaniak.cloud/b/k?temp_url_sig=x"
+                f"&temp_url_expires={now + delta}", now=now)
+        # Redaction: signatures/tokens/query strings never survive
+        dirty = ("GET https://s3.pub2.infomaniak.cloud/b/k?temp_url_sig=SIGSECRET"
+                 "&temp_url_expires=1 token=TOKSECRET X-Amz-Signature=SIG2")
+        clean = mod.redact(dirty)
+        for secret in ("SIGSECRET", "TOKSECRET", "SIG2"):
+            assert secret not in clean, clean
+        assert "s3.pub2.infomaniak.cloud/b/k" in clean
+        # Subprocess timeout is enforced
+        try:
+            mod.run(["sleep", "5"], timeout=0.2)
+            raise AssertionError("timeout not enforced")
+        except subprocess.TimeoutExpired:
+            pass
+        # IPv4 fallback: first attempt URLError, retry succeeds
+        import urllib.error as _ue
+        calls_n = {"n": 0}
+        real_urlopen = mod.urllib.request.urlopen
+
+        def flaky(req, timeout=None):
+            calls_n["n"] += 1
+            if calls_n["n"] == 1:
+                raise _ue.URLError("ipv6 route broken")
+            return real_urlopen(req, timeout=timeout)
+        mod.urllib.request.urlopen = flaky
+        try:
+            data = mod.fetch(f"{base}/rout.env.sops", phase="secrets_download",
+                             ipv4_fallback=True)
+        finally:
+            mod.urllib.request.urlopen = real_urlopen
+        assert data == rout_sops and calls_n["n"] == 2
+        print("test-pull OK: disabled, tamper, secrets-before-repo, non-ancestor, "
+              "apply, alert-unit, console markers, cache-buster, noop, "
+              "origin-main-advance, rollback, secret-url 3600/expired, "
+              "redaction, subprocess-timeout, ipv4-fallback")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

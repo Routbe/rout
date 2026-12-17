@@ -1,0 +1,198 @@
+#cloud-config
+# ROUT single-sovereign staging bootstrap v5 (v4 stays as-booted history
+# for VM c3224108; do not edit it).
+# v5 adds: OnFailure rout-alert@.service installed by bootstrap,
+# ROUT_DIAG console markers before first poll (vm_epoch, chrony
+# sync/offset after short NTP wait, timer active/next tick, separate
+# IPv4/IPv6 egress to raw.githubusercontent.com, github.com and the
+# exact Object Storage host s3.pub2.infomaniak.cloud over its public
+# route -- Object Storage is public-network-only, prefixes may change
+# (prefixes.infomaniak.com/json), so no static IP allowlist), explicit
+# origin/main fetch refspec + git timeouts, pin at main 97e66d1a.
+# Fixes v3 root cause: an unquoted runcmd plain scalar contained ": "
+# (sed 's/...public key: //p'), so YAML parsed that item as a dict,
+# cloud-init shellify() raised TypeError and NO runcmd command ran.
+# v4/v5: all logic in a write_files script, runcmd is one argv-list call,
+# every step logs ROUT_STEP=<name>_ok|_fail rc=<n> to the Nova console.
+# Security properties unchanged: sops pinned+SHA256, Docker from Debian
+# apt, pull only from protected main, no plaintext secrets/tokens here.
+hostname: rout-single-1
+package_update: true
+packages: [docker.io, docker-compose, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign, age, git, python3]
+users:
+  - {name: rout-app, uid: 10001, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-admin, uid: 10002, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-edge, uid: 10003, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-monitor, system: true, shell: /usr/sbin/nologin}
+bootcmd:
+  - [sh, -c, "echo ROUT_STEP=bootcmd_ok boot_id=$(cat /proc/sys/kernel/random/boot_id) | tee /dev/console"]
+write_files:
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"fixed-cidr-v6":"fd00:77::/80"}
+  - path: /etc/sysctl.d/99-rout-single.conf
+    permissions: '0644'
+    content: |
+      net.ipv4.tcp_syncookies=1
+      net.ipv4.conf.all.rp_filter=1
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv6.conf.all.accept_redirects=0
+      net.ipv6.conf.all.autoconf=1
+      kernel.kptr_restrict=2
+      kernel.dmesg_restrict=1
+      kernel.unprivileged_bpf_disabled=2
+      kernel.yama.ptrace_scope=2
+      vm.swappiness=0
+  - path: /usr/local/sbin/rout-bootstrap.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # shellcheck disable=SC2329 # do_* functions invoked indirectly via step
+      # Idempotent, resilient: no set -e, every step logged to console.
+      LOG=/var/log/rout-bootstrap.log
+      # Pin lags the fix PR by design (must already be on main); first
+      # successful pull self-updates rout-pull.py from the applied commit.
+      PIN_COMMIT=97e66d1a31786d8a6aa7e0b57a40ed0e13d1b0da
+      SOPS_VERSION=v3.13.3
+      SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+      FAILS=""
+      log() { echo "$*" | tee -a "$LOG" /dev/console >/dev/null; }
+      step() {
+        name=$1; shift
+        log "ROUT_STEP=${name}_start"
+        "$@" >"/tmp/rout-step-${name}.log" 2>&1
+        rc=$?
+        cat "/tmp/rout-step-${name}.log" >>"$LOG"
+        if [ "$rc" -eq 0 ]; then
+          log "ROUT_STEP=${name}_ok rc=0"
+        else
+          log "ROUT_STEP=${name}_fail rc=${rc}"
+          tail -n 5 "/tmp/rout-step-${name}.log" | while IFS= read -r line; do
+            log "ROUT_ERR step=${name} ${line}"
+          done
+          FAILS="${FAILS} ${name}"
+        fi
+        return 0
+      }
+      log "ROUT_STEP=bootstrap_start vm_epoch=$(date +%s) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      do_users() {
+        [ "$(id -u rout-app)" = 10001 ] && [ "$(id -u rout-admin)" = 10002 ] &&
+        [ "$(id -u rout-edge)" = 10003 ] && id rout-monitor >/dev/null
+      }
+      do_dirs() {
+        install -d -m 0700 -o rout-app -g rout-app /run/rout-app &&
+        install -d -m 0700 -o rout-admin -g rout-admin /run/rout-admin &&
+        install -d -m 0700 /run/rout-secrets /etc/rout/secrets &&
+        install -d -m 0750 -o rout-monitor -g rout-monitor /var/log/rout &&
+        install -d -m 0755 /opt/rout /opt/rout/pull &&
+        install -d -m 0700 /var/lib/rout-pull
+      }
+      do_sysctl() {
+        swapoff -a || true
+        systemctl mask swap.target || true
+        sed -i '/swap/d' /etc/fstab || true
+        sysctl --system
+      }
+      do_sops() {
+        if [ -x /usr/bin/sops ] && sops --version 2>/dev/null | grep -q "3.13.3"; then
+          sops --version; return 0
+        fi
+        curl -fsSL -o /tmp/sops "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64" &&
+        echo "${SOPS_SHA256}  /tmp/sops" | sha256sum -c - &&
+        install -m 0755 /tmp/sops /usr/bin/sops &&
+        sops --version
+      }
+      do_docker() {
+        install -d -m 0755 /etc/docker
+        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"fixed-cidr-v6":"fd00:77::/80"}' >/etc/docker/daemon.json
+        dockerd --validate --config-file=/etc/docker/daemon.json || return 1
+        systemctl enable chrony nftables || true
+        if ! systemctl enable --now docker chrony nftables; then
+          journalctl -u docker -n 20 --no-pager || true
+          return 1
+        fi
+        docker version --format '{{.Server.Version}}' &&
+        docker compose version
+      }
+      do_ssh_mask() { systemctl mask ssh sshd || true; }
+      do_clone() {
+        if [ -d /opt/rout/repo/.git ]; then
+          timeout 300 git -C /opt/rout/repo fetch --prune origin \
+            +refs/heads/main:refs/remotes/origin/main
+        else
+          timeout 600 git clone https://github.com/Routbe/rout.git /opt/rout/repo
+        fi &&
+        git -C /opt/rout/repo checkout --detach --force "$PIN_COMMIT" &&
+        [ "$(git -C /opt/rout/repo rev-parse HEAD)" = "$PIN_COMMIT" ] &&
+        rm -rf /opt/rout/single-sovereign &&
+        cp -a /opt/rout/repo/infra/single-sovereign /opt/rout/single-sovereign
+      }
+      do_age() {
+        install -d -m 0700 /etc/rout/secrets
+        if [ ! -f /etc/rout/secrets/age.key ]; then
+          umask 077
+          age-keygen -o /etc/rout/secrets/age.key
+        fi &&
+        chmod 0600 /etc/rout/secrets/age.key &&
+        pub=$(grep -o 'age1[0-9a-z]*' /etc/rout/secrets/age.key | head -n 1) &&
+        [ -n "$pub" ] &&
+        log "ROUT_AGE_PUBLIC_KEY=${pub}"
+      }
+      do_timer() {
+        cp /opt/rout/repo/infra/single-sovereign/scripts/rout-pull.py /opt/rout/pull/rout-pull.py &&
+        cp /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.service \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.timer \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-alert@.service \
+           /etc/systemd/system/ &&
+        systemctl daemon-reload &&
+        systemctl enable --now rout-pull.timer &&
+        systemctl is-enabled rout-pull.timer &&
+        systemctl is-active rout-pull.timer
+      }
+      do_diag() {
+        # Clock + egress proof on console BEFORE first poll: gen1/gen2
+        # failed journal-only with clock/egress unproven. Short NTP wait
+        # (max ~35s), then separate IPv4/IPv6 egress to the three hosts
+        # the pull needs. Object Storage host is exactly
+        # s3.pub2.infomaniak.cloud (TempURL host). Any HTTP status proves
+        # DNS+TCP+TLS; rc!=0 is the signal. Never logs URLs with query.
+        log "ROUT_DIAG vm_epoch=$(date +%s) chrony=$(chronyc tracking 2>/dev/null | grep -E '^(Reference ID|Stratum|System time)' | tr '\n' ';')"
+        timeout 35 chronyc waitsync 30 >/dev/null 2>&1
+        log "ROUT_DIAG ntp_waitsync_rc=$? vm_epoch=$(date +%s) offset=$(chronyc tracking 2>/dev/null | awk '/^System time/{print $4$5}')"
+        for host in raw.githubusercontent.com github.com s3.pub2.infomaniak.cloud; do
+          for fam in 4 6; do
+            code=$(curl -$fam -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}/" 2>/dev/null)
+            rc=$?
+            log "ROUT_DIAG egress host=${host} family=ipv${fam} http=${code:-000} rc=${rc} vm_epoch=$(date +%s)"
+          done
+        done
+        log "ROUT_DIAG timer_active=$(systemctl is-active rout-pull.timer 2>/dev/null) timer_next=$(systemctl show rout-pull.timer -p NextElapseUSecRealtime --value 2>/dev/null) timer_last=$(systemctl show rout-pull.timer -p LastTriggerUSec --value 2>/dev/null)"
+        systemctl list-timers rout-pull.timer --no-pager 2>/dev/null | head -n 3
+        return 0
+      }
+      do_pull() {
+        systemctl start rout-pull.service &&
+        cat /var/lib/rout-pull/status.json
+      }
+      step users do_users
+      step dirs do_dirs
+      step sysctl do_sysctl
+      step sops do_sops
+      step docker do_docker
+      step ssh_mask do_ssh_mask
+      step clone do_clone
+      step age do_age
+      step timer do_timer
+      step diag do_diag
+      step pull do_pull
+      log "ROUT_BOOT_PROOF vm_epoch=$(date +%s) sops=$(sops --version 2>/dev/null | head -n 1) docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null) compose=$(docker compose version --short 2>/dev/null) commit=$(git -C /opt/rout/repo rev-parse HEAD 2>/dev/null) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      if [ -z "$FAILS" ]; then
+        log "ROUT_STEP=bootstrap_ok"
+        exit 0
+      fi
+      log "ROUT_STEP=bootstrap_fail failed=${FAILS}"
+      exit 1
+runcmd:
+  - [/bin/bash, /usr/local/sbin/rout-bootstrap.sh]
+final_message: "ROUT_STEP=cloud_init_done uptime=$UPTIME"

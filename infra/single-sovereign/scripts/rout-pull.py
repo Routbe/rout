@@ -14,19 +14,22 @@ Trust root, stated plainly: TLS to GitHub + branch protection / required
 signed squash merges on main. A compromised GitHub account with merge rights
 can deploy code here; that is the same trust already placed in main. Secret ciphertext lives only in a private
 Infomaniak Object Storage bucket; desired-state carries a presigned URL
-valid at most 900s plus the sha256 pin, and the object is deleted after
+valid at most 3600s plus the sha256 pin, and the object is deleted after
 install. Ciphertext is age-encrypted to an identity generated on the VM
 whose private key never leaves it.
 """
+import calendar
 import hashlib
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -57,13 +60,22 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 # Production ciphertext: private Infomaniak Object Storage only, fetched
 # via a short-lived presigned URL. Never a public GitHub release asset.
 SECRET_HOSTS_SUFFIX = (".infomaniak.cloud", ".infomaniak.com")
-# 15 min cap: raw.githubusercontent cache (~5 min) + 2 min timer +
-# repo fetch must fit inside the presign window; generate the URL
-# immediately before merging the desired-state PR.
-MAX_PRESIGN_SECONDS = 900
+# 60 min cap: raw.githubusercontent cache (~5 min) + 2 min timer +
+# secret download (now before the repo fetch) must fit inside the
+# presign window; generate the URL immediately before merging the
+# desired-state PR. Note: a VM still running the pre-fix agent caps at
+# 900s until its first successful apply self-updates this file, so the
+# first generation after this change must still fit 900s.
+MAX_PRESIGN_SECONDS = 3600
+CONSOLE = os.environ.get("ROUT_PULL_CONSOLE", "/dev/console")
+CURRENT_GENERATION = -1
 
 
-def validate_secret_url(url):
+class ExpiredSecretUrlError(ValueError):
+    """Presigned secret URL whose expiry is not in the future."""
+
+
+def validate_secret_url(url, now=None):
     u = urllib.parse.urlparse(url)
     if u.scheme != "https" or not u.hostname:
         raise ValueError("secret url must be https")
@@ -72,36 +84,152 @@ def validate_secret_url(url):
     if not u.hostname.endswith(SECRET_HOSTS_SUFFIX):
         raise ValueError(f"secret url host not Infomaniak Object Storage: {u.hostname}")
     q = urllib.parse.parse_qs(u.query)
-    # S3 SigV4 presign or Swift TempURL; both must carry a signature.
+    now = int(time.time()) if now is None else int(now)
+    # S3 SigV4 presign or Swift TempURL; both must carry a signature and
+    # a strict 0 < expiry - vm_epoch <= MAX_PRESIGN_SECONDS window. An
+    # already-expired URL is its own error class so console/journal and
+    # status.json say "expired" instead of a generic validation failure
+    # (gen1/gen2 failed invisibly this way).
     if "X-Amz-Signature" in q:
         exp = q.get("X-Amz-Expires", [""])[0]
         if not exp.isdigit() or not (0 < int(exp) <= MAX_PRESIGN_SECONDS):
-            raise ValueError("presigned url expiry must be 1..900 seconds")
+            raise ValueError(
+                f"presigned url expiry must be 1..{MAX_PRESIGN_SECONDS} seconds")
+        amz_date = q.get("X-Amz-Date", [""])[0]
+        if amz_date:
+            try:
+                minted = calendar.timegm(time.strptime(
+                    amz_date, "%Y%m%dT%H%M%SZ"))
+            except (ValueError, OverflowError):
+                raise ValueError("presigned url X-Amz-Date invalid")
+            if minted + int(exp) - now <= 0:
+                raise ExpiredSecretUrlError(
+                    f"presigned url expired expiry_epoch={minted + int(exp)} vm_epoch={now}")
     elif "temp_url_sig" in q:
         exp = q.get("temp_url_expires", [""])[0]
-        if not exp.isdigit() or int(exp) - int(time.time()) > MAX_PRESIGN_SECONDS:
-            raise ValueError("tempurl expiry must be within 900 seconds")
+        if not exp.isdigit():
+            raise ValueError("tempurl expiry must be an epoch integer")
+        remaining = int(exp) - now
+        if remaining <= 0:
+            raise ExpiredSecretUrlError(
+                f"tempurl expired expiry_epoch={exp} vm_epoch={now}")
+        if remaining > MAX_PRESIGN_SECONDS:
+            raise ValueError(
+                f"tempurl expiry must be within {MAX_PRESIGN_SECONDS} seconds")
     else:
         raise ValueError("secret url is not presigned (no signature)")
     return url
+
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+_SENSITIVE_QS = re.compile(
+    r"((?:^|[?&;\s])(?:temp_url_sig|temp_url_expires|X-Amz-[A-Za-z-]+|sig|"
+    r"signature|token|secret|password|key)=)[^&\s'\"]+",
+    re.IGNORECASE | re.MULTILINE)
+_URL_QUERY = re.compile(r"(https?://[^\s'\"?]+)\?[^\s'\"]+")
+
+
+def redact(text):
+    """Strip every URL query string and any sensitive key=value pair.
+    TempURL/SigV4 signatures and tokens must never reach journal,
+    console or status; env names/values are never logged at all."""
+    out = _URL_QUERY.sub(r"\1?<redacted>", str(text))
+    return _SENSITIVE_QS.sub(r"\1<redacted>", out)
+
+
+def _emit(line):
+    print(line, flush=True)  # journal via systemd stdout
+    try:
+        with open(CONSOLE, "a") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass  # console is best-effort diagnostics, never a failure mode
+
+
 def log(msg):
-    print(f"rout-pull: {msg}", flush=True)
+    _emit(f"rout-pull: {redact(msg)}")
 
 
-def run(cmd, **kw):
+def marker(phase, http_status=None, exit_code=None, error=None):
+    parts = [f"ROUT_PULL vm_epoch={int(time.time())}",
+             f"generation={CURRENT_GENERATION}", f"phase={phase}"]
+    if http_status is not None:
+        parts.append(f"http_status={http_status}")
+    if exit_code is not None:
+        parts.append(f"exit_code={exit_code}")
+    if error is not None:
+        short = redact(str(error))[:160].replace(" ", "_")
+        parts.append(f"error={type(error).__name__}:{short}")
+    _emit(" ".join(parts))
+
+
+def run(cmd, timeout=300, **kw):
     log("+ " + " ".join(str(c) for c in cmd))
-    return subprocess.run(cmd, check=True, text=True, **kw)
+    try:
+        return subprocess.run(cmd, check=True, text=True, timeout=timeout, **kw)
+    except subprocess.CalledProcessError as e:
+        marker("subprocess", exit_code=e.returncode, error=e)
+        raise
+    except subprocess.TimeoutExpired as e:
+        marker("subprocess_timeout", error=e)
+        raise
 
 
-def fetch(url, limit=2_000_000):
-    req = urllib.request.Request(url, headers={"User-Agent": "rout-pull/1"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = resp.read(limit + 1)
+class _ForceIPv4:
+    """urllib has no Happy Eyeballs: a broken IPv6 route hangs/fails the
+    whole download. Retry with getaddrinfo filtered to AF_INET."""
+
+    def __enter__(self):
+        self._orig = socket.getaddrinfo
+        orig = self._orig
+
+        def filtered(host, port, family=0, *a, **kw):
+            return orig(host, port, socket.AF_INET, *a, **kw)
+        socket.getaddrinfo = filtered
+        return self
+
+    def __exit__(self, *exc):
+        socket.getaddrinfo = self._orig
+        return False
+
+
+def fetch(url, limit=2_000_000, timeout=30, phase="fetch",
+          cache_bust=False, ipv4_fallback=False):
+    if cache_bust:
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}_rout_pull={int(time.time())}"
+    headers = {"User-Agent": "rout-pull/1", "Cache-Control": "no-cache",
+               "Pragma": "no-cache"}
+
+    def _once():
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            marker(phase, http_status=resp.status)
+            return resp.read(limit + 1)
+
+    try:
+        data = _once()
+    except urllib.error.HTTPError as e:
+        marker(phase, http_status=e.code, error=e)
+        raise
+    except (urllib.error.URLError, OSError) as e:
+        marker(phase, error=e)
+        if not ipv4_fallback:
+            raise
+        log(f"{phase}: retrying over IPv4 only")
+        with _ForceIPv4():
+            try:
+                data = _once()
+            except urllib.error.HTTPError as e2:
+                marker(phase, http_status=e2.code, error=e2)
+                raise
+            except (urllib.error.URLError, OSError) as e2:
+                marker(phase, error=e2)
+                raise
     if len(data) > limit:
-        raise ValueError(f"response too large: {url}")
+        raise ValueError(f"response too large: {redact(url)}")
     return data
 
 
@@ -134,7 +262,7 @@ def validate_desired(d):
                 try:
                     validate_secret_url(spec["url"])
                 except ValueError as e:
-                    raise ValueError(f"secrets.{name}.url: {e}")
+                    raise type(e)(f"secrets.{name}.url: {e}") from e
             if not SHA256_RE.match(spec["sha256"] or ""):
                 raise ValueError(f"secrets.{name}.sha256 invalid")
     return d
@@ -179,14 +307,15 @@ def write_bytes_atomic(path, data, mode=0o600):
 def ensure_repo(commit):
     REPO_DIR.parent.mkdir(parents=True, exist_ok=True)
     if not (REPO_DIR / ".git").exists():
-        run([GIT, "clone", "--no-checkout", REPO_URL, str(REPO_DIR)])
-    run([GIT, "-C", str(REPO_DIR), "fetch", "--prune", "origin", "main"])
+        run([GIT, "clone", "--no-checkout", REPO_URL, str(REPO_DIR)], timeout=600)
+    run([GIT, "-C", str(REPO_DIR), "fetch", "--prune", "origin",
+         "+refs/heads/main:refs/remotes/origin/main"], timeout=300)
     # Only commits merged into main may deploy. This is the negative proof
     # against deploying an arbitrary pushed branch commit.
     run([GIT, "-C", str(REPO_DIR), "merge-base", "--is-ancestor", commit, "origin/main"])
     run([GIT, "-C", str(REPO_DIR), "checkout", "--detach", "--force", commit])
     head = subprocess.check_output(
-        [GIT, "-C", str(REPO_DIR), "rev-parse", "HEAD"], text=True
+        [GIT, "-C", str(REPO_DIR), "rev-parse", "HEAD"], text=True, timeout=60
     ).strip()
     if head != commit:
         raise RuntimeError(f"checkout mismatch: {head} != {commit}")
@@ -208,7 +337,8 @@ def install_secrets(desired):
         raise RuntimeError("age identity missing on VM; refusing to deploy secrets")
     for key, filename in (("rout", "rout.env.sops"), ("rout_admin", "rout-admin.env.sops")):
         spec = desired["secrets"][key]
-        data = fetch(spec["url"])
+        data = fetch(spec["url"], timeout=60, phase="secrets_download",
+                     ipv4_fallback=True)
         digest = hashlib.sha256(data).hexdigest()
         if digest != spec["sha256"]:
             raise RuntimeError(f"{filename}: sha256 mismatch, refusing install")
@@ -226,9 +356,10 @@ def build_images(commit):
     for mode, name in (("public", "rout"), ("admin", "rout-admin")):
         tag = f"rout-single:{name}-{short}"
         run([DOCKER, "build", "--target", "runtime",
-             "--build-arg", f"VITE_APP_MODE={mode}", "-t", tag, str(REPO_DIR)])
+             "--build-arg", f"VITE_APP_MODE={mode}", "-t", tag, str(REPO_DIR)],
+            timeout=1500)
         image_id = subprocess.check_output(
-            [DOCKER, "image", "inspect", "--format", "{{.Id}}", tag], text=True
+            [DOCKER, "image", "inspect", "--format", "{{.Id}}", tag], text=True, timeout=60
         ).strip()
         tags[name] = (tag, image_id)
         log(f"built {tag} id={image_id}")
@@ -309,9 +440,14 @@ def verify_local():
 
 
 def main():
+    global CURRENT_GENERATION
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    raw = fetch(DESIRED_URL, limit=100_000)
+    marker("start")
+    raw = fetch(DESIRED_URL, limit=100_000, timeout=30,
+                phase="desired_fetch", cache_bust=True)
     desired = validate_desired(json.loads(raw))
+    CURRENT_GENERATION = desired["generation"]
+    marker("desired_validated")
     digest = hashlib.sha256(raw).hexdigest()
     state = read_state()
     status = {"checked_at": int(time.time()), "generation": desired["generation"],
@@ -340,11 +476,24 @@ def main():
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0
-    ensure_repo(desired["commit"])
+    # Secrets first: the presign window must not burn on clone/fetch/
+    # build. Ciphertext is sha256-pinned and age-encrypted, so installing
+    # it before the ancestor check exposes nothing.
+    marker("secrets_start")
     install_secrets(desired)
+    marker("secrets_ok")
+    marker("repo_start")
+    ensure_repo(desired["commit"])
+    marker("repo_ok")
+    marker("build_start")
     tags = build_images(desired["commit"])
+    marker("build_ok")
+    marker("bundle_start")
     install_bundle(desired, tags)
+    marker("bundle_ok")
+    marker("activate_start")
     activate()
+    marker("activate_ok")
     if os.environ.get("ROUT_PULL_SKIP_VERIFY") != "1":
         verify_local()
     applied = {"generation": desired["generation"], "desired_sha256": digest,
@@ -353,6 +502,7 @@ def main():
                "applied_at": int(time.time())}
     write_json_atomic(STATE_DIR / "applied.json", applied)
     write_json_atomic(STATE_DIR / "status.json", {**status, "result": "applied"})
+    marker("applied")
     log(f"applied generation {desired['generation']} commit {desired['commit'][:12]}")
     return 0
 
@@ -361,6 +511,7 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as e:  # fail closed: keep previous applied state running
+        marker("failed", error=e)
         log(f"FAILED: {e}")
         try:
             write_json_atomic(STATE_DIR / "status.json",

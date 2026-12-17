@@ -9,7 +9,7 @@ open only 80/tcp, 443/tcp and 443/udp.
 
 ## Flow
 
-1. Cloud-init (v4; v3 never ran runcmd, see gitops/cloud-init-v4.yaml) generates the age identity on the VM
+1. Cloud-init (v5 for new VMs; v4 is the as-booted template of the current VM and stays untouched, v3 never ran runcmd) generates the age identity on the VM
    (`/etc/rout/secrets/age.key`, `0600`) and prints
    `ROUT_AGE_PUBLIC_KEY=age1...` to the
    console log. The private key never leaves the VM.
@@ -18,11 +18,13 @@ open only 80/tcp, 443/tcp and 443/udp.
    binary`), so env names are inside the encrypted payload, not readable
    metadata. Ciphertext is uploaded to a private Infomaniak Object
    Storage bucket, never to this public repo (no release assets). The VM
-   fetches it via a presigned URL valid at most 900s (15 min: raw
-   desired-state cache ~5 min + 2 min timer + repo fetch must fit;
+   fetches it via a presigned URL valid at most 3600s (raw
+   desired-state cache ~5 min + 2 min timer + secret download must fit;
    generate the URL immediately before merging the desired-state PR).
    `rout-pull.py` refuses any secret URL that is not https, presigned
-   <=900s and on an Infomaniak host, verifies sha256, and persists the
+   with strict `0 < expiry - vm_epoch <= 3600` (already-expired is its
+   own `ExpiredSecretUrlError` class) and on an Infomaniak host
+   (`s3.pub2.infomaniak.cloud` for TempURLs), verifies sha256, and persists the
    ciphertext on VM disk at `/etc/rout/secrets/*.sops` mode 0600 (dir
    0700). Plaintext exists only in tmpfs `/run/rout-{app,admin}/
    runtime.env` mode 0600, re-decrypted every boot by
@@ -32,9 +34,12 @@ open only 80/tcp, 443/tcp and 443/udp.
    `commit` = full SHA already merged to main, presigned secret URLs + sha256.
 4. `rout-pull.timer` (2 min) runs `scripts/rout-pull.py`, which:
    - refuses generation rollback and same-generation content changes;
-   - fetches the repo and refuses commits that are not ancestors of
-     `origin/main`;
-   - downloads secret ciphertext, verifies sha256 before install `0600`;
+   - downloads secret ciphertext FIRST (60s timeout, IPv4-only retry;
+     urllib has no Happy Eyeballs), verifies sha256 before install
+     `0600`, so the presign window never burns on clone/fetch/build;
+   - fetches the repo (explicit `+refs/heads/main:refs/remotes/origin/main`
+     refspec, subprocess timeouts on git/docker/systemctl) and refuses
+     commits that are not ancestors of `origin/main`;
    - builds `rout`/`rout-admin` images locally from the pinned commit
      (no registry digest exists yet; `install.sh`'s signed-manifest +
      digest path remains for when a registry publish exists);
@@ -50,7 +55,21 @@ open only 80/tcp, 443/tcp and 443/udp.
    it as a no-op (installed ciphertext stays the source), so the
    presigned URLs leave main HEAD; they are expired and the objects
    deleted, so history copies are useless.
-6. Status is minimal by design: `/var/lib/rout-pull/status.json` stays
+6. Every pull phase emits a `ROUT_PULL vm_epoch= generation= phase=
+   http_status=/exit_code=/error=` marker to BOTH journal and
+   `/dev/console` (Nova console log), with URL query strings and
+   signature/token values strictly redacted; env names/values are never
+   logged. Desired-state fetch is cache-busted (`_rout_pull=<epoch>` +
+   `Cache-Control: no-cache`). Bootstrap installs the `OnFailure=`
+   `rout-alert@.service` unit and, before the first poll, logs
+   `ROUT_DIAG` console markers: vm_epoch, chrony tracking/offset after a
+   short NTP wait, timer active/next tick, and separate IPv4/IPv6 egress
+   to raw.githubusercontent.com, github.com and s3.pub2.infomaniak.cloud.
+   A VM still running the pre-fix agent caps presigns at 900s and has no
+   console markers until its first successful apply self-updates
+   `rout-pull.py`, so the first generation after the fix must still fit
+   900s.
+7. Status is minimal by design: `/var/lib/rout-pull/status.json` stays
    local on the VM (generation, commit, result, error class only; never
    secrets, env values or log excerpts) and is not served over HTTP.
    Externally observable is only the existing HTTPS health/passkey

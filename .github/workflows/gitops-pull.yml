@@ -2,7 +2,7 @@ name: GitOps pull deploy
 
 on:
   pull_request:
-    paths: ["infra/single-sovereign/scripts/rout-pull.py", "infra/single-sovereign/ci/test-pull.py", "infra/single-sovereign/gitops/**", "infra/single-sovereign/systemd/rout-pull.*", ".github/workflows/gitops-pull.yml"]
+    paths: ["infra/single-sovereign/scripts/rout-pull.py", "infra/single-sovereign/ci/test-pull.py", "infra/single-sovereign/gitops/**", "infra/single-sovereign/systemd/*", ".github/workflows/gitops-pull.yml"]
   workflow_dispatch:
 
 permissions: {contents: read}
@@ -20,6 +20,10 @@ jobs:
       - name: rout-pull tests
         run: python3 infra/single-sovereign/ci/test-pull.py
       - name: systemd units verify
-        run: systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer
+        run: |
+          systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'rout-alert@.service' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          grep -q 's3.pub2.infomaniak.cloud' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          grep -q 'chronyc waitsync' infra/single-sovereign/gitops/cloud-init-v5.yaml
       - name: desired-state is valid JSON
         run: python3 -m json.tool infra/single-sovereign/gitops/desired-state.json
