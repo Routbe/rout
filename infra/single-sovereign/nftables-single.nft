@@ -8,8 +8,7 @@ table inet rout_single {
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
     tcp dport {80,443} accept
-    udp dport {443,51820} accept
-    iifname "wg0" tcp dport 22 accept
+    udp dport 443 accept
   }
   chain forward { type filter hook forward priority 0; policy drop; }
   chain output {
@@ -18,7 +17,6 @@ table inet rout_single {
     ct state established,related accept
     udp dport {53,123} accept
     tcp dport {53,80,443} accept
-    udp dport 51820 accept
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
   }

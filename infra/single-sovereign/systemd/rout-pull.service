@@ -1,0 +1,23 @@
+[Unit]
+Description=ROUT GitOps pull deploy (desired-state from protected main)
+After=network-online.target docker.service
+Wants=network-online.target
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/rout/pull/rout-pull.py
+TimeoutStartSec=1800
+MemoryMax=1G
+MemorySwapMax=0
+CPUQuota=200%
+TasksMax=512
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target
