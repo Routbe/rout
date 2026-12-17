@@ -22,8 +22,8 @@ jobs:
       - name: systemd units verify
         run: |
           systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
-          grep -q 'rout-alert@.service' infra/single-sovereign/gitops/cloud-init-v4.yaml
-          grep -q 's3.pub2.infomaniak.cloud' infra/single-sovereign/gitops/cloud-init-v4.yaml
-          grep -q 'chronyc waitsync' infra/single-sovereign/gitops/cloud-init-v4.yaml
+          grep -q 'rout-alert@.service' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          grep -q 's3.pub2.infomaniak.cloud' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          grep -q 'chronyc waitsync' infra/single-sovereign/gitops/cloud-init-v5.yaml
       - name: desired-state is valid JSON
         run: python3 -m json.tool infra/single-sovereign/gitops/desired-state.json

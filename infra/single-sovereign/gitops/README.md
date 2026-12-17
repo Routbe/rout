@@ -9,7 +9,7 @@ open only 80/tcp, 443/tcp and 443/udp.
 
 ## Flow
 
-1. Cloud-init (v4; v3 never ran runcmd, see gitops/cloud-init-v4.yaml) generates the age identity on the VM
+1. Cloud-init (v5 for new VMs; v4 is the as-booted template of the current VM and stays untouched, v3 never ran runcmd) generates the age identity on the VM
    (`/etc/rout/secrets/age.key`, `0600`) and prints
    `ROUT_AGE_PUBLIC_KEY=age1...` to the
    console log. The private key never leaves the VM.
