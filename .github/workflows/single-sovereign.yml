@@ -48,10 +48,13 @@ jobs:
           sudo nft -c -f infra/single-sovereign/nftables-single.nft
           # Gen4 egress gates: own-table replace only, never flush Docker
           # chains; bootstrap must not enable nftables.service on the
-          # Debian default ruleset; daemon ip6tables in both copies.
+          # Debian default ruleset; no container IPv6/ULA in daemon.json
+          # (ip6tables:true killed dockerd on the Debian VM).
           ! grep -q '^flush ruleset' infra/single-sovereign/nftables-single.nft
           grep -q '^delete table inet rout_single' infra/single-sovereign/nftables-single.nft
-          test "$(grep -c '"ip6tables":true' infra/single-sovereign/gitops/cloud-init-v5.yaml)" = 2
+          ! grep -q '"ip6tables":true' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          ! grep -q '"fixed-cidr-v6"' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          test "$(grep -c '"icc":false' infra/single-sovereign/gitops/cloud-init-v5.yaml)" = 2
           ! grep -q 'enable --now docker chrony nftables' infra/single-sovereign/gitops/cloud-init-v5.yaml
           grep -q 'step firewall do_firewall' infra/single-sovereign/gitops/cloud-init-v5.yaml
           mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
@@ -93,8 +96,8 @@ jobs:
             docker rm -f rout-egress-probe >/dev/null 2>&1 || true
             return $rc
           }
-          # Baseline: VM daemon.json alone (icc=false, ipv6 ULA,
-          # ip6tables) must not blackhole build egress.
+          # Baseline: VM daemon.json alone (icc=false, no container
+          # IPv6) must not blackhole build egress.
           egress
           echo "baseline_daemon_egress_ok"
           # Reproduce gen4: Debian-default nftables ruleset.
