@@ -120,7 +120,9 @@ def main():
         (stubbin / "docker").write_text(
             "#!/bin/sh\n"
             f"echo \"docker $*\" >> {calls}\n"
-            "if [ \"$1\" = image ]; then echo sha256:deadbeef; fi\n")
+            f"echo \"docker-env HOME=$HOME DOCKER_CONFIG=$DOCKER_CONFIG\" >> {calls}\n"
+            "if [ \"$1\" = image ]; then echo sha256:deadbeef; fi\n"
+            "if [ \"$1\" = buildx ]; then echo 'github.com/docker/buildx v0.0.0-test'; fi\n")
         (stubbin / "systemctl").write_text(
             f"#!/bin/sh\necho \"systemctl $*\" >> {calls}\n")
         for f in stubbin.iterdir():
@@ -199,6 +201,13 @@ def main():
         log = calls.read_text()
         assert "docker build" in log and "VITE_APP_MODE=public" in log
         assert "VITE_APP_MODE=admin" in log
+        assert "docker buildx version" in log
+        # Build env must point HOME/DOCKER_CONFIG under the agent state
+        # dir: ProtectHome=yes makes HOME=/root inaccessible and
+        # buildx exits 1 instantly without writable builder state.
+        state = root / "var/lib/rout-pull"
+        assert f"docker-env HOME={state}/home DOCKER_CONFIG={state}/docker" in log, log
+        assert (state / "home").is_dir() and (state / "docker").is_dir()
         assert "systemctl restart rout-single.service" in log
 
         # second run same desired: no-op, no rebuild
@@ -267,6 +276,18 @@ def main():
         for secret in ("SIGSECRET", "TOKSECRET", "SIG2"):
             assert secret not in clean, clean
         assert "s3.pub2.infomaniak.cloud/b/k" in clean
+        # run() failure emits a redacted stderr tail to the console
+        mod.CONSOLE = str(tmp / "console-stderr.log")
+        try:
+            mod.run([sys.executable, "-c",
+                     "import sys; print('boom https://s3.pub2.infomaniak.cloud/b/k"
+                     "?temp_url_sig=SIGSECRET', file=sys.stderr); sys.exit(1)"])
+            raise AssertionError("failing run did not raise")
+        except subprocess.CalledProcessError:
+            pass
+        tail = (tmp / "console-stderr.log").read_text()
+        assert "stderr: boom" in tail, tail
+        assert "SIGSECRET" not in tail, tail
         # Subprocess timeout is enforced
         try:
             mod.run(["sleep", "5"], timeout=0.2)
@@ -293,7 +314,7 @@ def main():
         print("test-pull OK: disabled, tamper, secrets-before-repo, non-ancestor, "
               "apply, alert-unit, console markers, cache-buster, noop, "
               "origin-main-advance, rollback, secret-url 3600/expired, "
-              "redaction, subprocess-timeout, ipv4-fallback")
+              "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

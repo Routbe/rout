@@ -18,7 +18,9 @@
 # apt, pull only from protected main, no plaintext secrets/tokens here.
 hostname: rout-single-1
 package_update: true
-packages: [docker.io, docker-compose, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign, age, git, python3]
+# docker-buildx explicit: it arrived only as an apt recommend of
+# docker-compose on v5; the build path must not depend on recommends.
+packages: [docker.io, docker-buildx, docker-compose, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign, age, git, python3]
 users:
   - {name: rout-app, uid: 10001, system: true, shell: /usr/sbin/nologin}
   - {name: rout-admin, uid: 10002, system: true, shell: /usr/sbin/nologin}
@@ -86,7 +88,7 @@ write_files:
         install -d -m 0700 /run/rout-secrets /etc/rout/secrets &&
         install -d -m 0750 -o rout-monitor -g rout-monitor /var/log/rout &&
         install -d -m 0755 /opt/rout /opt/rout/pull &&
-        install -d -m 0700 /var/lib/rout-pull
+        install -d -m 0700 /var/lib/rout-pull /var/lib/rout-pull/home /var/lib/rout-pull/docker
       }
       do_sysctl() {
         swapoff -a || true
@@ -113,6 +115,7 @@ write_files:
           return 1
         fi
         docker version --format '{{.Server.Version}}' &&
+        docker buildx version &&
         docker compose version
       }
       do_ssh_mask() { systemctl mask ssh sshd || true; }
