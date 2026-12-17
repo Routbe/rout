@@ -253,9 +253,15 @@ def main() -> int:
         )
 
         # Both plaintexts are valid before either runtime file appears.
-        write_atomic(app_runtime, app_plain, app_uid)
+        # Escape $ as $$ for compose dotenv interpolation: unescaped
+        # $VAR fragments inside secret values are blanked by compose
+        # (and leaked as warning variable names) before the app sees
+        # them -- gen6 database_verification_failed. Compose collapses
+        # $$ back to a literal $ in the container environment. The VM
+        # compose (2.26) has no env_file raw format (gen7 exit 15).
+        write_atomic(app_runtime, app_plain.replace(b"$", b"$$"), app_uid)
         try:
-            write_atomic(admin_runtime, admin_plain, admin_uid)
+            write_atomic(admin_runtime, admin_plain.replace(b"$", b"$$"), admin_uid)
         except BaseException:
             remove_runtime(runtime_paths)
             raise

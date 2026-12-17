@@ -28,7 +28,7 @@ test -n "$RECIPIENT"
 cat >"$WORK/rout.plain.env" <<'EOF'
 PUBLIC_ORIGIN=https://rout.be
 DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
-CRON_SECRET=ci-cron-secret-value
+CRON_SECRET=ci-cron-$fragment-secret-value
 BETTER_AUTH_SECRET=ci-auth-secret-value
 READYZ_TOKEN=ci-readyz-token-value
 ROUT_VAULT_KEK=ci-vault-kek-value
@@ -73,6 +73,9 @@ run_ok() {
   test "$(stat -c %a "$ROUT_SECRETS_ADMIN_RUNTIME")" = 600
   grep -q '^DATABASE_URL=' "$ROUT_SECRETS_APP_RUNTIME"
   grep -q '^ROUT_VAULT_KEK=' "$ROUT_SECRETS_APP_RUNTIME"
+  # $ must be $$-escaped for compose dotenv interpolation (gen6:
+  # unescaped $VAR fragments blanked + leaked as warning names).
+  grep -qF 'CRON_SECRET=ci-cron-$$fragment-secret-value' "$ROUT_SECRETS_APP_RUNTIME"
   if grep -Eq '^(ROUT_VAULT_KEK|CRON_SECRET)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
     echo "forbidden material in admin runtime env" >&2; exit 1
   fi

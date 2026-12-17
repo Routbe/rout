@@ -18,13 +18,12 @@ services:
     <<: *app
     image: ${ROUT_IMAGE:?digest-pinned rout image required}
     user: "10001:10001"
-    # format: raw is load-bearing: runtime.env is verbatim KEY=value
-    # plaintext; dotenv parsing interpolates $VAR fragments inside
-    # secret values (blanking them and leaking fragments as compose
-    # warnings) and mangles quotes/#. Raw = literal rest-of-line.
-    env_file:
-      - path: /run/rout-app/runtime.env
-        format: raw
+    # NOT env_file raw format: the VM docker compose (Debian 2.26)
+    # rejects it (unsupported env_file format, exit 15, gen7). Dotenv
+    # interpolation of $VAR fragments inside secret values is instead
+    # neutralised by rout-secrets.py writing $$ escapes, which compose
+    # collapses back to a literal $ for the container.
+    env_file: [/run/rout-app/runtime.env]
     environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env}
     networks: [rout-edge, rout-egress]
     mem_limit: 1536m
@@ -41,9 +40,7 @@ services:
     <<: *app
     image: ${ROUT_ADMIN_IMAGE:?digest-pinned rout-admin image required}
     user: "10002:10002"
-    env_file:
-      - path: /run/rout-admin/runtime.env
-        format: raw
+    env_file: [/run/rout-admin/runtime.env]
     environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true"}
     networks: [admin-edge, admin-egress]
     mem_limit: 1024m

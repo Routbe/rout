@@ -32,6 +32,9 @@ BETTER_AUTH_SECRET=ci-auth-secret-0123456789abcdef0123456789
 READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.dlp.li
 EOF
+# $$ escape probe: rout-secrets.py writes $$ for literal $ in secret
+# values; compose must collapse it back (gen6 interpolation mangling).
+printf 'ROUT_ENV_ESCAPE_PROBE=ci$$probe$$x\n' >> ci/rout.env
 export ROUT_IMAGE=rout-single-ci:public@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
@@ -65,7 +68,10 @@ boot() {
   if $DC logs --no-color rout rout-admin caddy | grep -q '203.0.113.99'; then echo "zero-IP leak" >&2; exit 1; fi
   # Isolation: rout cannot resolve/reach rout-admin service name.
   if $DC exec -T rout bun -e 'const r=await fetch("http://rout-admin:3000/api/healthz",{headers:{host:"rout.dlp.li"}});process.exit(r.ok?0:1)' >/dev/null 2>&1; then echo "rout reached admin" >&2; exit 1; fi
-  echo "boot_ok health0334 passkey_http_$code zero_ip isolation"
+  # $$ in env_file must arrive as literal $ in the container env.
+  probe=$(docker exec rout-single-rout-1 printenv ROUT_ENV_ESCAPE_PROBE)
+  test "$probe" = 'ci$probe$x'
+  echo "boot_ok health0334 passkey_http_$code zero_ip isolation dollar_escape"
 }
 boot
 # Reboot simulation: same volumes/env, full down/up must auto-healthy.
