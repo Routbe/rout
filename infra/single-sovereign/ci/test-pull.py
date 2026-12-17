@@ -39,7 +39,7 @@ def main():
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         (bundle / "compose.yml").write_text("name: rout-single\n")
-        (bundle / "nftables-single.nft").write_text("table inet x {}\n")
+        (bundle / "nftables-single.nft").write_text("table inet rout_single {}\n")
         # Minimal stand-ins for scripts whose real versions are proven by
         # test-secrets.sh / verify-bundle in the single-sovereign workflow.
         (bundle / "scripts/verify-bundle.py").write_text(
@@ -209,6 +209,11 @@ def main():
         assert f"docker-env HOME={state}/home DOCKER_CONFIG={state}/docker" in log, log
         assert (state / "home").is_dir() and (state / "docker").is_dir()
         assert "systemctl restart rout-single.service" in log
+        # Bundle ruleset persisted as /etc/nftables.conf for boot load,
+        # even with SKIP_NFT: the Debian default there (flush + forward
+        # drop) is what blackholed gen4 container egress.
+        nft_conf = root / "etc/nftables.conf"
+        assert nft_conf.read_text() == "table inet rout_single {}\n", nft_conf
 
         # second run same desired: no-op, no rebuild
         calls.write_text("")
@@ -314,7 +319,7 @@ def main():
         print("test-pull OK: disabled, tamper, secrets-before-repo, non-ancestor, "
               "apply, alert-unit, console markers, cache-buster, noop, "
               "origin-main-advance, rollback, secret-url 3600/expired, "
-              "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback")
+              "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

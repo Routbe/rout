@@ -46,6 +46,14 @@ jobs:
           ! grep -Eq 'ROUT_VAULT_KEK|PSP_ENCRYPTION_KEY' infra/single-sovereign/env/rout-admin.env.example
           sudo apt-get update -qq && sudo apt-get install -y -qq nftables
           sudo nft -c -f infra/single-sovereign/nftables-single.nft
+          # Gen4 egress gates: own-table replace only, never flush Docker
+          # chains; bootstrap must not enable nftables.service on the
+          # Debian default ruleset; daemon ip6tables in both copies.
+          ! grep -q '^flush ruleset' infra/single-sovereign/nftables-single.nft
+          grep -q '^delete table inet rout_single' infra/single-sovereign/nftables-single.nft
+          test "$(grep -c '"ip6tables":true' infra/single-sovereign/gitops/cloud-init-v5.yaml)" = 2
+          ! grep -q 'enable --now docker chrony nftables' infra/single-sovereign/gitops/cloud-init-v5.yaml
+          grep -q 'step firewall do_firewall' infra/single-sovereign/gitops/cloud-init-v5.yaml
           mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
         env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
       - name: Pull agent + systemd units + mock secret download
@@ -53,6 +61,69 @@ jobs:
           set -euo pipefail
           python3 infra/single-sovereign/ci/test-pull.py
           systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
+      - name: VM daemon + nftables parity (gen4 build-egress root cause)
+        run: |
+          set -euo pipefail
+          # Gen4 on the v6 VM: secrets_ok, repo_ok, build_start, then
+          # `bun install` hung the full 1500s timeout twice, no progress,
+          # while host egress/apt/git/base-image pulls worked. Mechanism:
+          # bootstrap enabled nftables.service with the Debian package
+          # default /etc/nftables.conf (flush ruleset + inet filter
+          # forward policy drop), wiping Docker NAT and blackholing all
+          # forwarded container traffic; the bundle ruleset had the same
+          # flush+forward-drop shape and was never persisted to
+          # /etc/nftables.conf, so reboot would reload the default too.
+          # Reproduce that exact failure here, then prove the fix path
+          # (VM daemon.json + bundle ruleset) before the real builds,
+          # which then run under this daemon+firewall, as does boot e2e.
+          python3 -c "import re,pathlib; s=pathlib.Path('infra/single-sovereign/gitops/cloud-init-v5.yaml').read_text(); m=re.search(r'\{\"log-driver\".*\}',s); pathlib.Path('/tmp/daemon.json').write_text(m.group(0)+'\n')"
+          cat /tmp/daemon.json
+          sudo install -m 0644 /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker version --format 'docker_server={{.Server.Version}}'
+          docker info 2>/dev/null | grep -iE 'ipv6|ip6tables|iptables|bridge' || true
+          sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding || true
+          BUN_IMAGE=$(grep -oE 'oven/bun:[^ ]+@sha256:[0-9a-f]+' Dockerfile | head -n 1)
+          echo "bun_image=$BUN_IMAGE"
+          docker pull "$BUN_IMAGE"
+          egress() {
+            rc=0
+            timeout 25 docker run --rm --name rout-egress-probe "$BUN_IMAGE" \
+              bun -e 'const r=await fetch("https://registry.npmjs.org/-/ping"); console.log("registry_http",r.status)' || rc=$?
+            docker rm -f rout-egress-probe >/dev/null 2>&1 || true
+            return $rc
+          }
+          # Baseline: VM daemon.json alone (icc=false, ipv6 ULA,
+          # ip6tables) must not blackhole build egress.
+          egress
+          echo "baseline_daemon_egress_ok"
+          # Reproduce gen4: Debian-default nftables ruleset.
+          printf '%s\n' '#!/usr/sbin/nft -f' 'flush ruleset' \
+            'table inet filter {' \
+            '  chain input { type filter hook input priority 0; policy drop; iif lo accept; ct state established,related accept; tcp dport 22 accept; }' \
+            '  chain forward { type filter hook forward priority 0; policy drop; }' \
+            '  chain output { type filter hook output priority 0; policy accept; }' \
+            '}' | sudo tee /tmp/debian-default.nft >/dev/null
+          sudo nft -f /tmp/debian-default.nft
+          if egress; then
+            echo "container egress unexpectedly succeeded under forward-drop; hypothesis wrong" >&2
+            exit 1
+          fi
+          echo "reproduced_gen4_egress_blackhole"
+          # Fix path, as v7 boot: default table gone, Docker recreates
+          # its chains, bundle ruleset installed as /etc/nftables.conf
+          # and applied twice (idempotent own-table replace, no flush).
+          sudo nft delete table inet filter
+          sudo systemctl restart docker
+          sudo install -m 0644 infra/single-sovereign/nftables-single.nft /etc/nftables.conf
+          sudo nft -c -f /etc/nftables.conf
+          sudo nft -f /etc/nftables.conf
+          sudo nft -f /etc/nftables.conf
+          sudo nft list table inet rout_single
+          sudo nft list tables | tee /tmp/nft-tables.txt
+          grep -Eq 'table ip6? nat' /tmp/nft-tables.txt
+          egress
+          echo "vm_parity_egress_ok docker_nat_intact"
       - name: Build public + admin images (VM sandbox parity)
         run: |
           set -euo pipefail
@@ -85,3 +156,15 @@ jobs:
           docker tag rout-single:rout-admin-000000000000 rout-single-ci:admin
       - name: Boot + reboot e2e
         run: sh infra/single-sovereign/scripts/e2e.sh
+      - name: Firewall still applied after boot e2e
+        run: |
+          set -euo pipefail
+          # Boot+reboot e2e above ran under the VM daemon+firewall; the
+          # persisted boot ruleset must still be the bundle file and
+          # container egress must still work after compose churn.
+          sudo cmp /etc/nftables.conf infra/single-sovereign/nftables-single.nft
+          sudo nft list table inet rout_single >/dev/null
+          BUN_IMAGE=$(grep -oE 'oven/bun:[^ ]+@sha256:[0-9a-f]+' Dockerfile | head -n 1)
+          timeout 25 docker run --rm "$BUN_IMAGE" \
+            bun -e 'const r=await fetch("https://registry.npmjs.org/-/ping"); console.log("registry_http",r.status)'
+          echo "post_e2e_firewall_egress_ok"
