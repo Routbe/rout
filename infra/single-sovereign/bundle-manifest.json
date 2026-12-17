@@ -5,7 +5,7 @@
     "Caddyfile.ci": "sha256:885ab0a8044a0a8c0cafb106acc4cba9b7e2b74261d291ca40a8459a364dc0fa",
     "README.md": "sha256:8e446c539f211d7035f7574a14533e6f22a32b3ff4c352c35559e99a6b78514e",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",
-    "ci/test-pull.py": "sha256:ed48a219405bedc166082b848c068db4d111059f818633921159d145b43fcff1",
+    "ci/test-pull.py": "sha256:03fff273557af4bc36281a842d77088b141d61f8c4d4418d306d3050e766e511",
     "ci/test-secrets.sh": "sha256:b5f5db6eb61545ee370ccfe3daca6bd77d482fa3acf2267914f243b1d0d7a018",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:54e92de7903e51217551ecad7e288d1ea69eb89996cbef4c9e2a09f5303a63a7",

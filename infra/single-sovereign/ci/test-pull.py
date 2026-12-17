@@ -291,7 +291,7 @@ def main():
         # compose.yml must keep env_file raw: dotenv interpolation
         # blanks $VAR fragments inside secret values and leaks them
         compose = (BUNDLE / "compose.yml").read_text()
-        assert compose.count("format: raw") == 2, compose
+        assert compose.count("\n        format: raw") == 2, compose
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:
