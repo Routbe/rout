@@ -21,6 +21,13 @@ table inet rout_single {
     ip6 nexthdr icmpv6 accept
     tcp dport {80,443} accept
     udp dport 443 accept
+    # Embedded Docker DNS: containers query the bridge gateway (host
+    # input hook) on 53; without this, service/Neon name resolution
+    # dies under the input drop (Boot e2e database_verification_failed).
+    iifname "docker0" udp dport 53 accept
+    iifname "docker0" tcp dport 53 accept
+    iifname "br-*" udp dport 53 accept
+    iifname "br-*" tcp dport 53 accept
   }
   chain forward {
     type filter hook forward priority 0; policy drop;
@@ -33,6 +40,11 @@ table inet rout_single {
     iifname "br-*" tcp dport {53,80,443} accept
     iifname "docker0" udp dport {53,443} accept
     iifname "br-*" udp dport {53,443} accept
+    # Intra-bridge container traffic when br_netfilter routes bridged
+    # frames through the forward hook: Caddy->app 3000, app->DB 5432
+    # (optional PG / CI ci-db), Caddy 8080/8443. Cross-bridge packets
+    # matching this are still dropped by Docker DOCKER-ISOLATION.
+    iifname "br-*" oifname "br-*" tcp dport {3000,5432,8080,8443} accept
     # Published Caddy ports after DNAT (compose 80:8080, 443:8443).
     iifname != "docker0" iifname != "br-*" oifname "docker0" tcp dport {8080,8443} accept
     iifname != "docker0" iifname != "br-*" oifname "br-*" tcp dport {8080,8443} accept
