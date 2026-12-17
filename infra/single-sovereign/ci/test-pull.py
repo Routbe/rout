@@ -288,10 +288,12 @@ def main():
         for secret in ("PASSWORDSECRET", "BEARERSECRET"):
             assert secret not in clean2, clean2
         assert "db.example/rout" in clean2
-        # compose.yml must keep env_file raw: dotenv interpolation
-        # blanks $VAR fragments inside secret values and leaks them
+        # VM compose 2.26 rejects env_file raw format (gen7 exit 15);
+        # $ escaping lives in rout-secrets.py instead. Guard both.
         compose = (BUNDLE / "compose.yml").read_text()
-        assert compose.count("\n        format: raw") == 2, compose
+        assert "\n        format: raw" not in compose, compose
+        secrets_py = (BUNDLE / "scripts/rout-secrets.py").read_text()
+        assert 'replace(b"$", b"$$")' in secrets_py, secrets_py
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:
