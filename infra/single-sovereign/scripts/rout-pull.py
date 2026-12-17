@@ -48,6 +48,7 @@ PULL_DIR = ROOT / "opt/rout/pull"
 SECRETS_DIR = ROOT / "etc/rout/secrets"
 ENV_FILE = ROOT / "etc/rout/single-sovereign.env"
 SYSTEMD_DIR = ROOT / "etc/systemd/system"
+NFT_CONF = ROOT / "etc/nftables.conf"
 # Command overrides exist for CI tests (docker/systemctl boundary only).
 DOCKER = os.environ.get("ROUT_PULL_DOCKER", "docker")
 SYSTEMCTL = os.environ.get("ROUT_PULL_SYSTEMCTL", "systemctl")
@@ -442,9 +443,18 @@ def install_bundle(desired, tags):
             if unit.suffix in (".service", ".timer"):
                 shutil.copyfile(unit, SYSTEMD_DIR / unit.name)
         run([SYSTEMCTL, "daemon-reload"])
+    # Persist exactly this ruleset as /etc/nftables.conf: nftables.service
+    # loads that file at boot, and the Debian package default there
+    # (flush ruleset + forward policy drop) blackholes container egress
+    # and wipes Docker's NAT chains -- gen4's 1500s bun-install hang, and
+    # a dead app after any reboot. The bundle file replaces only its own
+    # table and allows bridge egress/published ports beside Docker's
+    # chains. Written even when SKIP_NFT (CI) so persistence is testable.
+    NFT_CONF.parent.mkdir(parents=True, exist_ok=True)
+    write_bytes_atomic(NFT_CONF, (BUNDLE_DIR / "nftables-single.nft").read_bytes(), 0o644)
     if not SKIP_NFT:
-        run(["nft", "-c", "-f", str(BUNDLE_DIR / "nftables-single.nft")])
-        run(["nft", "-f", str(BUNDLE_DIR / "nftables-single.nft")])
+        run(["nft", "-c", "-f", str(NFT_CONF)])
+        run(["nft", "-f", str(NFT_CONF)])
 
 
 def activate():

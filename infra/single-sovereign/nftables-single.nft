@@ -1,5 +1,17 @@
 #!/usr/sbin/nft -f
-flush ruleset
+# ROUT single-sovereign host firewall. Installed as /etc/nftables.conf
+# (bootstrap + every bundle install) so nftables.service loads exactly
+# this table at boot, never the Debian package default.
+#
+# NEVER `flush ruleset` here: that deletes Docker's iptables-nft NAT and
+# filter chains, and a bare forward-drop chain (the Debian default
+# /etc/nftables.conf, and this file before gen5) silently blackholes all
+# container egress -- gen4 hung 1500s twice in `bun install` while host
+# egress, apt, git and base-image pulls all worked. Replace only our own
+# table; Docker's chains (masquerade, DOCKER-ISOLATION, icc=false) stay
+# authoritative beside it, and a drop in either still drops.
+table inet rout_single
+delete table inet rout_single
 table inet rout_single {
   chain input {
     type filter hook input priority 0; policy drop;
@@ -10,7 +22,23 @@ table inet rout_single {
     tcp dport {80,443} accept
     udp dport 443 accept
   }
-  chain forward { type filter hook forward priority 0; policy drop; }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    # Container egress from Docker bridges (build bridge docker0 and the
+    # compose br-* egress networks): DNS + HTTP(S) only. Docker's own
+    # isolation/NAT chains still apply; internal:true networks get no
+    # masquerade from Docker, so this accept alone opens nothing there.
+    iifname "docker0" tcp dport {53,80,443} accept
+    iifname "br-*" tcp dport {53,80,443} accept
+    iifname "docker0" udp dport {53,443} accept
+    iifname "br-*" udp dport {53,443} accept
+    # Published Caddy ports after DNAT (compose 80:8080, 443:8443).
+    iifname != "docker0" iifname != "br-*" oifname "docker0" tcp dport {8080,8443} accept
+    iifname != "docker0" iifname != "br-*" oifname "br-*" tcp dport {8080,8443} accept
+    iifname != "docker0" iifname != "br-*" oifname "docker0" udp dport 8443 accept
+    iifname != "docker0" iifname != "br-*" oifname "br-*" udp dport 8443 accept
+  }
   chain output {
     type filter hook output priority 0; policy drop;
     oif lo accept
@@ -19,5 +47,10 @@ table inet rout_single {
     tcp dport {53,80,443} accept
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
+    # Host to containers: docker-proxy to Caddy, local verify/health.
+    oifname "docker0" tcp dport {3000,8080,8443} accept
+    oifname "br-*" tcp dport {3000,8080,8443} accept
+    oifname "docker0" udp dport 8443 accept
+    oifname "br-*" udp dport 8443 accept
   }
 }

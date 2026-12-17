@@ -9,6 +9,16 @@
 # route -- Object Storage is public-network-only, prefixes may change
 # (prefixes.infomaniak.com/json), so no static IP allowlist), explicit
 # origin/main fetch refspec + git timeouts, pin at main 97e66d1a.
+# Egress fix (gen4): do_docker must NOT enable nftables.service before
+# /etc/nftables.conf is ours -- the Debian package default there is
+# `flush ruleset` + forward policy drop, which wiped Docker's NAT chains
+# and blackholed build-container egress (bun install hung 1500s twice;
+# host egress/apt/git/base pulls fine). do_firewall installs the bundle
+# ruleset (own-table replace, bridge egress 53/80/443, published
+# 8080/8443) as /etc/nftables.conf after clone, then enables nftables.
+# Requires PIN_COMMIT >= the egress-fix commit (pinned checkout supplies
+# the ruleset + agent); daemon.json gains ip6tables:true so the ULA
+# fixed-cidr-v6 gets NAT66 instead of a v6 blackhole. icc=false stays.
 # Fixes v3 root cause: an unquoted runcmd plain scalar contained ": "
 # (sed 's/...public key: //p'), so YAML parsed that item as a dict,
 # cloud-init shellify() raised TypeError and NO runcmd command ran.
@@ -32,7 +42,7 @@ write_files:
   - path: /etc/docker/daemon.json
     permissions: '0644'
     content: |
-      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"fixed-cidr-v6":"fd00:77::/80"}
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"ip6tables":true,"fixed-cidr-v6":"fd00:77::/80"}
   - path: /etc/sysctl.d/99-rout-single.conf
     permissions: '0644'
     content: |
@@ -107,10 +117,13 @@ write_files:
       }
       do_docker() {
         install -d -m 0755 /etc/docker
-        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"fixed-cidr-v6":"fd00:77::/80"}' >/etc/docker/daemon.json
+        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"ip6tables":true,"fixed-cidr-v6":"fd00:77::/80"}' >/etc/docker/daemon.json
         dockerd --validate --config-file=/etc/docker/daemon.json || return 1
-        systemctl enable chrony nftables || true
-        if ! systemctl enable --now docker chrony nftables; then
+        # nftables deliberately NOT enabled here: its Debian default
+        # /etc/nftables.conf (flush + forward drop) blackholes container
+        # egress. do_firewall enables it after installing our ruleset.
+        systemctl enable chrony || true
+        if ! systemctl enable --now docker chrony; then
           journalctl -u docker -n 20 --no-pager || true
           return 1
         fi
@@ -130,6 +143,13 @@ write_files:
         [ "$(git -C /opt/rout/repo rev-parse HEAD)" = "$PIN_COMMIT" ] &&
         rm -rf /opt/rout/single-sovereign &&
         cp -a /opt/rout/repo/infra/single-sovereign /opt/rout/single-sovereign
+      }
+      do_firewall() {
+        install -m 0644 /opt/rout/repo/infra/single-sovereign/nftables-single.nft /etc/nftables.conf &&
+        nft -c -f /etc/nftables.conf &&
+        systemctl enable --now nftables &&
+        nft list table inet rout_single >/dev/null &&
+        nft list tables
       }
       do_age() {
         install -d -m 0700 /etc/rout/secrets
@@ -185,6 +205,7 @@ write_files:
       step docker do_docker
       step ssh_mask do_ssh_mask
       step clone do_clone
+      step firewall do_firewall
       step age do_age
       step timer do_timer
       step diag do_diag

@@ -27,7 +27,10 @@ chown rout-app:rout-app /run/rout-app; chown rout-admin:rout-admin /run/rout-adm
 python3 "$BUNDLE_DIR/scripts/rout-secrets.py"
 swapoff -a || true
 systemctl mask swap.target >/dev/null 2>&1 || true
-nft -c -f "$BUNDLE_DIR/nftables-single.nft" && nft -f "$BUNDLE_DIR/nftables-single.nft"
+# Persist as /etc/nftables.conf (boot load) -- never the Debian default
+# flush+forward-drop ruleset, which blackholes container egress.
+install -m 0644 "$BUNDLE_DIR/nftables-single.nft" /etc/nftables.conf
+nft -c -f /etc/nftables.conf && nft -f /etc/nftables.conf
 cp "$BUNDLE_DIR"/systemd/*.service "$BUNDLE_DIR"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now rout-secrets.service rout-single.service rout-ram-sampler.service rout-alert-check.timer
