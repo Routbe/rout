@@ -17,8 +17,12 @@
 # ruleset (own-table replace, bridge egress 53/80/443, published
 # 8080/8443) as /etc/nftables.conf after clone, then enables nftables.
 # Requires PIN_COMMIT >= the egress-fix commit (pinned checkout supplies
-# the ruleset + agent); daemon.json gains ip6tables:true so the ULA
-# fixed-cidr-v6 gets NAT66 instead of a v6 blackhole. icc=false stays.
+# the ruleset + agent). daemon.json drops ipv6/fixed-cidr-v6 entirely:
+# ip6tables:true (first attempt) made dockerd fail to start on the
+# Debian 13 VM (docker.io 26.1.5; CI runner accepted it), and a ULA
+# without NAT66 is a v6 egress blackhole class. Containers are IPv4
+# (NAT + forward accepts); host IPv6 ingress still reaches published
+# ports via docker-proxy. icc=false stays.
 # Fixes v3 root cause: an unquoted runcmd plain scalar contained ": "
 # (sed 's/...public key: //p'), so YAML parsed that item as a dict,
 # cloud-init shellify() raised TypeError and NO runcmd command ran.
@@ -42,7 +46,7 @@ write_files:
   - path: /etc/docker/daemon.json
     permissions: '0644'
     content: |
-      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"ip6tables":true,"fixed-cidr-v6":"fd00:77::/80"}
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true}
   - path: /etc/sysctl.d/99-rout-single.conf
     permissions: '0644'
     content: |
@@ -80,7 +84,7 @@ write_files:
           log "ROUT_STEP=${name}_ok rc=0"
         else
           log "ROUT_STEP=${name}_fail rc=${rc}"
-          tail -n 5 "/tmp/rout-step-${name}.log" | while IFS= read -r line; do
+          tail -n 15 "/tmp/rout-step-${name}.log" | while IFS= read -r line; do
             log "ROUT_ERR step=${name} ${line}"
           done
           FAILS="${FAILS} ${name}"
@@ -117,7 +121,7 @@ write_files:
       }
       do_docker() {
         install -d -m 0755 /etc/docker
-        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"ipv6":true,"ip6tables":true,"fixed-cidr-v6":"fd00:77::/80"}' >/etc/docker/daemon.json
+        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true}' >/etc/docker/daemon.json
         dockerd --validate --config-file=/etc/docker/daemon.json || return 1
         # nftables deliberately NOT enabled here: its Debian default
         # /etc/nftables.conf (flush + forward drop) blackholes container
