@@ -165,15 +165,37 @@ def marker(phase, http_status=None, exit_code=None, error=None):
     _emit(" ".join(parts))
 
 
+def _stderr_tail(text, lines=15):
+    """Last lines of captured stderr, redacted and length-capped, for
+    console/journal. Gen3 failed with docker exit 1 and no visible
+    reason because stderr went only to the journal; the Nova console
+    is the only vantage point, so the tail must reach it. Redaction
+    strips URL query strings and sensitive key=value pairs first."""
+    if not text:
+        return []
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    return [redact(line)[:240] for line in text.strip().splitlines()[-lines:]
+            if line.strip()]
+
+
 def run(cmd, timeout=300, **kw):
     log("+ " + " ".join(str(c) for c in cmd))
+    # Capture stderr (stdout stays inherited for journal): on failure
+    # the redacted tail is emitted to console+journal, on success it
+    # is dropped so build progress cannot flood the console.
+    kw.setdefault("stderr", subprocess.PIPE)
     try:
         return subprocess.run(cmd, check=True, text=True, timeout=timeout, **kw)
     except subprocess.CalledProcessError as e:
         marker("subprocess", exit_code=e.returncode, error=e)
+        for line in _stderr_tail(e.stderr):
+            log(f"stderr: {line}")
         raise
     except subprocess.TimeoutExpired as e:
         marker("subprocess_timeout", error=e)
+        for line in _stderr_tail(e.stderr):
+            log(f"stderr: {line}")
         raise
 
 
@@ -350,16 +372,41 @@ def install_secrets(desired):
         log(f"installed {filename} sha256={digest[:12]}")
 
 
+def docker_env():
+    """Environment for docker CLI calls from the pull agent.
+
+    rout-pull.service runs as root with ProtectHome=yes, so HOME=/root
+    is inaccessible (tmpfs, EACCES). Buildx keeps its builder state in
+    $HOME/.docker/buildx (or $DOCKER_CONFIG/buildx) and `docker build`
+    exits 1 instantly when it cannot create that directory -- gen3 on
+    the v5 VM failed exactly this way, twice, within a second, while
+    CI (writable HOME, no ProtectHome) stayed green. Point HOME and
+    DOCKER_CONFIG at the agent state dir, which is writable under the
+    unit sandbox and persists builder state across timer runs."""
+    home = STATE_DIR / "home"
+    config = STATE_DIR / "docker"
+    for d in (home, config):
+        d.mkdir(parents=True, exist_ok=True)
+        os.chmod(d, 0o700)
+    return {**os.environ, "HOME": str(home), "DOCKER_CONFIG": str(config)}
+
+
 def build_images(commit):
     short = commit[:12]
     tags = {}
+    env = docker_env()
+    # Prove the buildx plugin is present and runnable under the unit
+    # sandbox before the real builds; its stderr tail now reaches the
+    # console if it is not.
+    run([DOCKER, "buildx", "version"], timeout=60, env=env)
     for mode, name in (("public", "rout"), ("admin", "rout-admin")):
         tag = f"rout-single:{name}-{short}"
         run([DOCKER, "build", "--target", "runtime",
              "--build-arg", f"VITE_APP_MODE={mode}", "-t", tag, str(REPO_DIR)],
-            timeout=1500)
+            timeout=1500, env=env)
         image_id = subprocess.check_output(
-            [DOCKER, "image", "inspect", "--format", "{{.Id}}", tag], text=True, timeout=60
+            [DOCKER, "image", "inspect", "--format", "{{.Id}}", tag],
+            text=True, timeout=60, env=env
         ).strip()
         tags[name] = (tag, image_id)
         log(f"built {tag} id={image_id}")

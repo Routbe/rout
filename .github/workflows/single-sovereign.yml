@@ -53,9 +53,35 @@ jobs:
           set -euo pipefail
           python3 infra/single-sovereign/ci/test-pull.py
           systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
-      - name: Build public + admin images
+      - name: Build public + admin images (VM sandbox parity)
         run: |
-          docker build --target runtime --build-arg VITE_APP_MODE=public -t rout-single-ci:public .
-          docker build --target runtime --build-arg VITE_APP_MODE=admin -t rout-single-ci:admin .
+          set -euo pipefail
+          # VM parity, gen3 root cause: rout-pull.service runs as root
+          # with ProtectHome=yes, so HOME=/root is inaccessible and
+          # buildx cannot create $HOME/.docker/buildx state; plain
+          # `docker build` exited 1 within a second on the v5 VM,
+          # twice, while this workflow (writable HOME) stayed green.
+          # Reproduce that exact failure under the unit sandbox first:
+          # same properties, context bind-mounted at the VM path
+          # /opt/rout/repo (workspace itself is under /home).
+          sudo mkdir -p /opt/rout/repo /var/lib/rout-pull
+          SANDBOX="-p ProtectHome=yes -p PrivateTmp=yes -p NoNewPrivileges=yes -p MemoryMax=1G -p CPUQuota=200% -p BindPaths=$GITHUB_WORKSPACE:/opt/rout/repo"
+          if sudo systemd-run --wait --pipe $SANDBOX -E HOME=/root \
+              docker build --target runtime --build-arg VITE_APP_MODE=public \
+              -t rout-single-ci:public /opt/rout/repo \
+              >"$RUNNER_TEMP/vm-sandbox-build.log" 2>&1; then
+            echo "VM-sandbox build unexpectedly succeeded; ProtectHome hypothesis wrong" >&2
+            cat "$RUNNER_TEMP/vm-sandbox-build.log" >&2
+            exit 1
+          fi
+          tail -n 20 "$RUNNER_TEMP/vm-sandbox-build.log"
+          grep -qiE 'permission denied|\.docker|buildx' "$RUNNER_TEMP/vm-sandbox-build.log"
+          # Fixed path: the agent's own build_images (HOME/DOCKER_CONFIG
+          # under /var/lib/rout-pull) under the identical sandbox.
+          sudo systemd-run --wait --pipe $SANDBOX -E HOME=/root \
+            -E ROUT_PULL_CONSOLE=/tmp/rout-ci-console.log \
+            python3 -c "import importlib.util; spec=importlib.util.spec_from_file_location('rout_pull','/opt/rout/repo/infra/single-sovereign/scripts/rout-pull.py'); mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); print(mod.build_images('0'*40))"
+          docker tag rout-single:rout-000000000000 rout-single-ci:public
+          docker tag rout-single:rout-admin-000000000000 rout-single-ci:admin
       - name: Boot + reboot e2e
         run: sh infra/single-sovereign/scripts/e2e.sh
