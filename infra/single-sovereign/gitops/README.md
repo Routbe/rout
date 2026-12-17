@@ -9,16 +9,25 @@ open only 80/tcp, 443/tcp and 443/udp.
 
 ## Flow
 
-1. Cloud-init (v3) generates the age identity on the VM
+1. Cloud-init (v4; v3 never ran runcmd, see gitops/cloud-init-v4.yaml) generates the age identity on the VM
    (`/etc/rout/secrets/age.key`, `0600`) and prints
    `ROUT_AGE_PUBLIC_KEY=age1...` to the
    console log. The private key never leaves the VM.
-2. Secrets are SOPS-encrypted to that recipient off-VM and uploaded to a
-   private Infomaniak Object Storage bucket. Production ciphertext is
-   never stored in this public repo (no release assets). The VM fetches it
-   via a presigned URL valid at most 3600s; the object is deleted after
-   install. `rout-pull.py` refuses any secret URL that is not https,
-   presigned and on an Infomaniak host.
+2. Secrets are SOPS-encrypted to that recipient off-VM in **binary mode**
+   (`sops encrypt --age <recipient> --input-type binary --output-type
+   binary`), so env names are inside the encrypted payload, not readable
+   metadata. Ciphertext is uploaded to a private Infomaniak Object
+   Storage bucket, never to this public repo (no release assets). The VM
+   fetches it via a presigned URL valid at most 900s (15 min: raw
+   desired-state cache ~5 min + 2 min timer + repo fetch must fit;
+   generate the URL immediately before merging the desired-state PR).
+   `rout-pull.py` refuses any secret URL that is not https, presigned
+   <=900s and on an Infomaniak host, verifies sha256, and persists the
+   ciphertext on VM disk at `/etc/rout/secrets/*.sops` mode 0600 (dir
+   0700). Plaintext exists only in tmpfs `/run/rout-{app,admin}/
+   runtime.env` mode 0600, re-decrypted every boot by
+   `rout-secrets.service` (fail-closed, tmpfs-checked), which prints
+   `ROUT_STEP=secrets_ok boot_id=...` to the console as reboot proof.
 3. A PR bumps `desired-state.json`: `generation` +1, `enabled: true`,
    `commit` = full SHA already merged to main, presigned secret URLs + sha256.
 4. `rout-pull.timer` (2 min) runs `scripts/rout-pull.py`, which:
@@ -34,7 +43,14 @@ open only 80/tcp, 443/tcp and 443/udp.
    - restarts `rout-single.service` (compose `--wait` healthchecks gate)
      and checks Caddy host routing locally (rout.be redirect, unknown
      host 421).
-5. Status is minimal by design: `/var/lib/rout-pull/status.json` stays
+5. After the VM confirms the apply (HTTPS health/passkey green, or
+   console `ROUT_STEP=secrets_ok` + Caddy 421/redirect pre-DNS): delete
+   the Object Storage objects and merge a follow-up generation+1 with
+   `enabled: true`, same commit, `secrets: null`. The pull agent records
+   it as a no-op (installed ciphertext stays the source), so the
+   presigned URLs leave main HEAD; they are expired and the objects
+   deleted, so history copies are useless.
+6. Status is minimal by design: `/var/lib/rout-pull/status.json` stays
    local on the VM (generation, commit, result, error class only; never
    secrets, env values or log excerpts) and is not served over HTTP.
    Externally observable is only the existing HTTPS health/passkey

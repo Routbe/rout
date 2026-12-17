@@ -159,10 +159,12 @@ def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> byte
             [
                 sops_bin,
                 "--decrypt",
+                # Binary mode: env names are inside the encrypted payload,
+                # not readable metadata as with dotenv-type SOPS.
                 "--input-type",
-                "dotenv",
+                "binary",
                 "--output-type",
-                "dotenv",
+                "binary",
                 str(ciphertext),
             ],
             env=env,
@@ -235,8 +237,8 @@ def main() -> int:
 
     try:
         check_regular_file(identity, "age identity", 0o600)
-        check_regular_file(app_ciphertext, "rout ciphertext", 0o640)
-        check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o640)
+        check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
+        check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o600)
         check_runtime_dir(app_runtime, app_uid, "rout")
         check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
 
@@ -262,7 +264,12 @@ def main() -> int:
         print(f"rout-secrets: FAIL {exc}", file=sys.stderr)
         return 1
 
-    print("rout-secrets: ok app+admin decrypted to tmpfs mode=0600")
+    try:
+        boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        boot_id = "unknown"
+    # Console-visible reboot proof marker; contains no secret material.
+    print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin decrypted to tmpfs mode=0600")
     return 0
 
 
