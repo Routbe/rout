@@ -130,6 +130,8 @@ _SENSITIVE_QS = re.compile(
     r"signature|token|secret|password|key)=)[^&\s'\"]+",
     re.IGNORECASE | re.MULTILINE)
 _URL_QUERY = re.compile(r"(https?://[^\s'\"?]+)\?[^\s'\"]+")
+_URL_USERINFO = re.compile(r"(://)[^/@\s'\"]+@")
+_BEARER = re.compile(r"(?i)(authorization:\s*bearer\s+)[^\s'\"]+")
 
 
 def redact(text):
@@ -137,6 +139,8 @@ def redact(text):
     TempURL/SigV4 signatures and tokens must never reach journal,
     console or status; env names/values are never logged at all."""
     out = _URL_QUERY.sub(r"\1?<redacted>", str(text))
+    out = _URL_USERINFO.sub(r"\1<redacted>@", out)
+    out = _BEARER.sub(r"\1<redacted>", out)
     return _SENSITIVE_QS.sub(r"\1<redacted>", out)
 
 
@@ -480,10 +484,25 @@ def activate():
         except Exception:
             # Activate failure must be diagnosable from the Nova console
             # alone (no SSH): dump redacted unit journal + compose state.
-            for cmd in ([SYSTEMCTL, "status", "rout-single.service", "--no-pager", "-l"],
-                        ["journalctl", "-u", "rout-single.service", "-n", "60", "--no-pager"],
-                        [DOCKER, "compose", "-f", str(BUNDLE_DIR / "compose.yml"), "ps", "-a"],
-                        [DOCKER, "compose", "-f", str(BUNDLE_DIR / "compose.yml"), "logs", "--tail", "40", "--no-color"]):
+            # docker logs/inspect by container name, NOT compose:
+            # compose needs ROUT_IMAGE etc. from the unit
+            # EnvironmentFile (absent here, interpolation error) and
+            # would re-parse runtime.env. Container logs are the
+            # app crash reason; redact() strips userinfo/query/
+            # token material before anything reaches the console.
+            diag_cmds = [[SYSTEMCTL, "status", "rout-single.service", "--no-pager", "-l"],
+                         ["journalctl", "-u", "rout-single.service", "-n", "40", "--no-pager"]]
+            for name in ("rout-single-rout-1", "rout-single-rout-admin-1",
+                         "rout-single-caddy-1"):
+                diag_cmds.append([DOCKER, "inspect", "--format",
+                                  "{{.Name}} state={{.State.Status}} "
+                                  "exit={{.State.ExitCode}} "
+                                  "oom={{.State.OOMKilled}} "
+                                  "restarts={{.RestartCount}} "
+                                  "health={{if .State.Health}}{{.State.Health.Status}}{{end}}",
+                                  name])
+                diag_cmds.append([DOCKER, "logs", "--tail", "40", name])
+            for cmd in diag_cmds:
                 try:
                     out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
                     for line in (out.stdout + out.stderr).splitlines()[-60:]:

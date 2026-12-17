@@ -281,6 +281,17 @@ def main():
         for secret in ("SIGSECRET", "TOKSECRET", "SIG2"):
             assert secret not in clean, clean
         assert "s3.pub2.infomaniak.cloud/b/k" in clean
+        # Container-log redaction: DB URL userinfo + Bearer never survive
+        dirty2 = ("connect postgres://rout:PASSWORDSECRET@db.example/rout "
+                  "Authorization: Bearer BEARERSECRET")
+        clean2 = mod.redact(dirty2)
+        for secret in ("PASSWORDSECRET", "BEARERSECRET"):
+            assert secret not in clean2, clean2
+        assert "db.example/rout" in clean2
+        # compose.yml must keep env_file raw: dotenv interpolation
+        # blanks $VAR fragments inside secret values and leaks them
+        compose = (BUNDLE / "compose.yml").read_text()
+        assert compose.count("format: raw") == 2, compose
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:
