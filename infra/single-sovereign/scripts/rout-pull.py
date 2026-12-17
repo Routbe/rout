@@ -475,7 +475,22 @@ def activate():
     if not SKIP_SYSTEMD:
         run([SYSTEMCTL, "enable", "rout-secrets.service", "rout-single.service",
              "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer"])
-        run([SYSTEMCTL, "restart", "rout-single.service"])
+        try:
+            run([SYSTEMCTL, "restart", "rout-single.service"])
+        except Exception:
+            # Activate failure must be diagnosable from the Nova console
+            # alone (no SSH): dump redacted unit journal + compose state.
+            for cmd in ([SYSTEMCTL, "status", "rout-single.service", "--no-pager", "-l"],
+                        ["journalctl", "-u", "rout-single.service", "-n", "60", "--no-pager"],
+                        [DOCKER, "compose", "-f", str(BUNDLE_DIR / "compose.yml"), "ps", "-a"],
+                        [DOCKER, "compose", "-f", str(BUNDLE_DIR / "compose.yml"), "logs", "--tail", "40", "--no-color"]):
+                try:
+                    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                    for line in (out.stdout + out.stderr).splitlines()[-60:]:
+                        log("activate-diag: " + line[:240])
+                except Exception as diag_error:
+                    log(f"activate-diag failed: {diag_error}")
+            raise
 
 
 def verify_local():

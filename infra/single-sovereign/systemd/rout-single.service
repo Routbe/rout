@@ -16,5 +16,7 @@ MemoryMax=6G
 MemorySwapMax=0
 CPUQuota=350%
 TasksMax=1024
+StandardOutput=journal+console
+StandardError=journal+console
 [Install]
 WantedBy=multi-user.target
