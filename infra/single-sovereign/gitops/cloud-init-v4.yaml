@@ -42,7 +42,9 @@ write_files:
       # shellcheck disable=SC2329 # do_* functions invoked indirectly via step
       # Idempotent, resilient: no set -e, every step logged to console.
       LOG=/var/log/rout-bootstrap.log
-      PIN_COMMIT=628d2f69967bb737ae9f0bea6f5212049e98e7ce
+      # Pin lags the fix PR by design (must already be on main); first
+      # successful pull self-updates rout-pull.py from the applied commit.
+      PIN_COMMIT=97e66d1a31786d8a6aa7e0b57a40ed0e13d1b0da
       SOPS_VERSION=v3.13.3
       SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
       FAILS=""
@@ -64,7 +66,7 @@ write_files:
         fi
         return 0
       }
-      log "ROUT_STEP=bootstrap_start boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      log "ROUT_STEP=bootstrap_start vm_epoch=$(date +%s) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
       do_users() {
         [ "$(id -u rout-app)" = 10001 ] && [ "$(id -u rout-admin)" = 10002 ] &&
         [ "$(id -u rout-edge)" = 10003 ] && id rout-monitor >/dev/null
@@ -107,9 +109,10 @@ write_files:
       do_ssh_mask() { systemctl mask ssh sshd || true; }
       do_clone() {
         if [ -d /opt/rout/repo/.git ]; then
-          git -C /opt/rout/repo fetch --prune origin main
+          timeout 300 git -C /opt/rout/repo fetch --prune origin \
+            +refs/heads/main:refs/remotes/origin/main
         else
-          git clone https://github.com/Routbe/rout.git /opt/rout/repo
+          timeout 600 git clone https://github.com/Routbe/rout.git /opt/rout/repo
         fi &&
         git -C /opt/rout/repo checkout --detach --force "$PIN_COMMIT" &&
         [ "$(git -C /opt/rout/repo rev-parse HEAD)" = "$PIN_COMMIT" ] &&
@@ -130,11 +133,34 @@ write_files:
       do_timer() {
         cp /opt/rout/repo/infra/single-sovereign/scripts/rout-pull.py /opt/rout/pull/rout-pull.py &&
         cp /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.service \
-           /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.timer /etc/systemd/system/ &&
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.timer \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-alert@.service \
+           /etc/systemd/system/ &&
         systemctl daemon-reload &&
         systemctl enable --now rout-pull.timer &&
         systemctl is-enabled rout-pull.timer &&
         systemctl is-active rout-pull.timer
+      }
+      do_diag() {
+        # Clock + egress proof on console BEFORE first poll: gen1/gen2
+        # failed journal-only with clock/egress unproven. Short NTP wait
+        # (max ~35s), then separate IPv4/IPv6 egress to the three hosts
+        # the pull needs. Object Storage host is exactly
+        # s3.pub2.infomaniak.cloud (TempURL host). Any HTTP status proves
+        # DNS+TCP+TLS; rc!=0 is the signal. Never logs URLs with query.
+        log "ROUT_DIAG vm_epoch=$(date +%s) chrony=$(chronyc tracking 2>/dev/null | grep -E '^(Reference ID|Stratum|System time)' | tr '\n' ';')"
+        timeout 35 chronyc waitsync 30 >/dev/null 2>&1
+        log "ROUT_DIAG ntp_waitsync_rc=$? vm_epoch=$(date +%s) offset=$(chronyc tracking 2>/dev/null | awk '/^System time/{print $4$5}')"
+        for host in raw.githubusercontent.com github.com s3.pub2.infomaniak.cloud; do
+          for fam in 4 6; do
+            code=$(curl -$fam -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}/" 2>/dev/null)
+            rc=$?
+            log "ROUT_DIAG egress host=${host} family=ipv${fam} http=${code:-000} rc=${rc} vm_epoch=$(date +%s)"
+          done
+        done
+        log "ROUT_DIAG timer_active=$(systemctl is-active rout-pull.timer 2>/dev/null) timer_next=$(systemctl show rout-pull.timer -p NextElapseUSecRealtime --value 2>/dev/null) timer_last=$(systemctl show rout-pull.timer -p LastTriggerUSec --value 2>/dev/null)"
+        systemctl list-timers rout-pull.timer --no-pager 2>/dev/null | head -n 3
+        return 0
       }
       do_pull() {
         systemctl start rout-pull.service &&
@@ -149,8 +175,9 @@ write_files:
       step clone do_clone
       step age do_age
       step timer do_timer
+      step diag do_diag
       step pull do_pull
-      log "ROUT_BOOT_PROOF sops=$(sops --version 2>/dev/null | head -n 1) docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null) compose=$(docker compose version --short 2>/dev/null) commit=$(git -C /opt/rout/repo rev-parse HEAD 2>/dev/null) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      log "ROUT_BOOT_PROOF vm_epoch=$(date +%s) sops=$(sops --version 2>/dev/null | head -n 1) docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null) compose=$(docker compose version --short 2>/dev/null) commit=$(git -C /opt/rout/repo rev-parse HEAD 2>/dev/null) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
       if [ -z "$FAILS" ]; then
         log "ROUT_STEP=bootstrap_ok"
         exit 0
