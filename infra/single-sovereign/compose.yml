@@ -18,7 +18,13 @@ services:
     <<: *app
     image: ${ROUT_IMAGE:?digest-pinned rout image required}
     user: "10001:10001"
-    env_file: [/run/rout-app/runtime.env]
+    # format: raw is load-bearing: runtime.env is verbatim KEY=value
+    # plaintext; dotenv parsing interpolates $VAR fragments inside
+    # secret values (blanking them and leaking fragments as compose
+    # warnings) and mangles quotes/#. Raw = literal rest-of-line.
+    env_file:
+      - path: /run/rout-app/runtime.env
+        format: raw
     environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env}
     networks: [rout-edge, rout-egress]
     mem_limit: 1536m
@@ -35,7 +41,9 @@ services:
     <<: *app
     image: ${ROUT_ADMIN_IMAGE:?digest-pinned rout-admin image required}
     user: "10002:10002"
-    env_file: [/run/rout-admin/runtime.env]
+    env_file:
+      - path: /run/rout-admin/runtime.env
+        format: raw
     environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true"}
     networks: [admin-edge, admin-egress]
     mem_limit: 1024m
