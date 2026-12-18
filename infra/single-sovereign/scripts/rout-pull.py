@@ -959,6 +959,14 @@ def diag_v6():
             return []
 
     show("addr6", ["ip", "-6", "-brief", "addr", "show", "scope", "global"])
+    # All interfaces + link state + neighbor table: a second attached
+    # port (ext-v6only1) that the guest never configured, or a gateway
+    # neighbor stuck FAILED/INCOMPLETE, is invisible in the global
+    # address list alone and looks exactly like a provider ND block.
+    show("link", ["ip", "-brief", "link", "show"])
+    show("addr-all", ["ip", "-brief", "addr", "show"])
+    show("neigh6", ["ip", "-6", "neigh", "show"])
+    show("route6-all", ["ip", "-6", "route", "show"], limit=20)
     # Address lifetimes: a SLAAC address whose RA stopped being
     # accepted (forwarding=1 without accept_ra=2) expires silently.
     show("addr6-lifetimes", ["ip", "-6", "addr", "show", "scope", "global"],
@@ -1001,6 +1009,53 @@ def diag_v6():
     show("legacy-v6-is-active",
          [SYSTEMCTL, "is-active", *LEGACY_V6_UNITS])
     show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
+    # Whole-ruleset chain policies + counters: Docker/ip6tables chains
+    # beside ours could drop inbound v6 while our table accepts it.
+    show("nft-ruleset", ["nft", "list", "ruleset"],
+         keep=lambda l: ("table " in l or "chain " in l or "policy" in l
+                         or "counter packets" in l), limit=60)
+    # Internal HTTPS e2e proof on this VM (standby/internal CA, hence
+    # unverified TLS to loopback with SNI rout.be): health schema,
+    # passkey options, login + root document status. Status/bytes and
+    # the schema field only -- never bodies, cookies or challenges.
+    try:
+        import http.client
+        import ssl as ssl_mod
+        ctx = ssl_mod._create_unverified_context()
+        for label, method, path, headers in (
+                ("health", "GET", "/api/public/health", {}),
+                ("passkey-options", "GET",
+                 "/api/auth/passkey/generate-authenticate-options",
+                 {"Origin": "https://rout.be"}),
+                ("login", "GET", "/login", {}),
+                ("root", "GET", "/", {})):
+            try:
+                conn = http.client.HTTPSConnection(
+                    "127.0.0.1", 443, timeout=15, context=ctx)
+                conn.sock = ctx.wrap_socket(
+                    __import__("socket").create_connection(
+                        ("127.0.0.1", 443), timeout=15),
+                    server_hostname="rout.be")
+                conn.request(method, path,
+                             headers={"Host": "rout.be", **headers})
+                resp = conn.getresponse()
+                body = resp.read(65536)
+                extra = ""
+                if label == "health":
+                    try:
+                        extra = " schema=" + str(
+                            json.loads(body).get("schema"))
+                    except Exception:
+                        extra = " schema=unparsed"
+                if label == "passkey-options":
+                    extra = " challenge=" + str(b'"challenge"' in body)
+                log(f"diag-e2e {label} HTTP {resp.status} "
+                    f"bytes={len(body)}{extra}")
+                conn.close()
+            except Exception as e:
+                log(f"diag-e2e {label} error={type(e).__name__}: {e}")
+    except Exception as e:
+        log(f"diag-e2e failed: {type(e).__name__}: {e}")
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args):
