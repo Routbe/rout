@@ -10,12 +10,8 @@ if [ ! -f ci/tls/server.crt ]; then
   # postgres uid 70 in container; CI runner owns the throwaway key file.
   chown 70:70 ci/tls/server.key 2>/dev/null || sudo chown 70:70 ci/tls/server.key
 fi
-if [ ! -f ci/tls/caddy.crt ]; then
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
-    -keyout ci/tls/caddy.key -out ci/tls/caddy.crt -days 2 \
-    -subj "/CN=rout.be" -addext "subjectAltName=DNS:rout.be,DNS:www.rout.be,DNS:rout.dlp.li"
-  chmod 644 ci/tls/caddy.crt ci/tls/caddy.key
-fi
+# Caddy TLS in CI is the internal CA (Caddyfile.internal): no cert
+# fixtures, same sites/proxy shape as production.
 CA=$(awk 'BEGIN{ORS="\\n"} {print}' ci/tls/server.crt)
 cat > ci/rout.env <<EOF
 PUBLIC_ORIGIN=https://rout.be
@@ -45,41 +41,37 @@ export ROUT_IMAGE=rout-single-ci:public@sha256:000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
 DC="docker compose -f compose.yml -f compose.ci.yml"
-# Mirror the VM: IPv6 inbound via rout-v6-* systemd-socket-proxyd
-# units ([::]:80/443 -> 127.0.0.1 Caddy publish), installed exactly
-# as rout-pull install_bundle + activate enable/restart does.
-sudo install -m 0644 systemd/rout-v6-http.socket systemd/rout-v6-http.service \
-  systemd/rout-v6-https.socket systemd/rout-v6-https.service \
-  systemd/rout-v6-https-udp.socket systemd/rout-v6-https-udp.service \
-  /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl restart rout-v6-http.socket rout-v6-https.socket rout-v6-https-udp.socket
-systemctl is-active rout-v6-http.socket rout-v6-https.socket rout-v6-https-udp.socket
-cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; ss -lntup || true; fi; sudo systemctl stop rout-v6-http.socket rout-v6-https.socket rout-v6-https-udp.socket >/dev/null 2>&1 || true; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+# Mirror the VM: host-network Caddy binds 80/443 dual-stack itself;
+# no rout-v6-* socket-proxyd units exist any more (rout-pull disables
+# and removes them before rout-single starts on upgraded nodes).
+test ! -e systemd/rout-v6-http.socket
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
   $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
-  curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H 'Host: rout.be' http://127.0.0.1/api/public/health > /tmp/health.json
+  # Prod-shape Caddy: http sites redirect to https; health over https
+  # (internal CA in CI, hence -k + --resolve to loopback).
+  curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health > /tmp/health.json
   cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
   grep -q '"schema":"0334"' /tmp/health.json
-  curl -fsS -H 'Host: rout.be' http://127.0.0.1/api/healthz >/dev/null
-  curl -fsS -H 'Host: rout.dlp.li' http://127.0.0.1/api/healthz >/dev/null
+  curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
+  curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
   # Admin isolation: public build must not serve admin, admin host only portal.
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: rout.be' http://127.0.0.1/admin)
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve rout.be:443:127.0.0.1 https://rout.be/admin)
   test "$code" = 404
   code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1/api/healthz)
   test "$code" != 200
   # Passkey options must be a structured auth answer, never a 500.
-  code=$(curl -s -o /tmp/passkey.json -w '%{http_code}' -H 'Host: rout.be' -H 'Origin: https://rout.be' http://127.0.0.1/api/auth/passkey/generate-authenticate-options)
+  code=$(curl -sk -o /tmp/passkey.json -w '%{http_code}' --resolve rout.be:443:127.0.0.1 -H 'Origin: https://rout.be' https://rout.be/api/auth/passkey/generate-authenticate-options)
   cat /tmp/passkey.json; echo; test "$code" = 200; grep -q '"challenge"' /tmp/passkey.json
   # WASM crypto engine executes inside the built public image.
   docker exec rout-single-rout-1 bun -e 'const fs=require("fs"); const p="dist/server/index.mjs"; if(!fs.existsSync(p)) process.exit(1); console.log("wasm_bundle_present")' || \
   $DC exec -T rout bun -e 'console.log("wasm_runtime_ok", typeof WebAssembly)'
   # Zero-IP: send a marker forwarded IP, assert it never lands in logs.
-  curl -s -H 'Host: rout.be' -H 'X-Forwarded-For: 203.0.113.99' http://127.0.0.1/api/healthz >/dev/null
+  curl -sk --resolve rout.be:443:127.0.0.1 -H 'X-Forwarded-For: 203.0.113.99' https://rout.be/api/healthz >/dev/null
   sleep 2
   if $DC logs --no-color rout rout-admin caddy | grep -q '203.0.113.99'; then echo "zero-IP leak" >&2; exit 1; fi
   # Isolation: rout cannot resolve/reach rout-admin service name.
@@ -88,19 +80,45 @@ boot() {
   probe=$(docker exec rout-single-rout-1 printenv ROUT_ENV_ESCAPE_PROBE)
   test "$probe" = 'ci$probe#x y'
 
-  # Dual-stack proof (gen23): 80/tcp, 443/tcp, 443/udp listen on BOTH
-  # stacks, no bind conflict; curl -4 and curl -6 all three hosts.
+  # Dual-stack proof: host-network Caddy listens on 80/tcp, 443/tcp,
+  # 443/udp (one [::] dual-stack socket per port, or a wildcard pair);
+  # curl -4 and curl -6 below are the per-stack reachability proof.
+  # Backends listen on 127.0.0.1:3000/3001 only, never wildcard.
   ss -lntup > /tmp/ss.txt 2>/dev/null || ss -lntu > /tmp/ss.txt
   cat /tmp/ss.txt
   for spec in 'tcp 80' 'tcp 443' 'udp 443'; do
     set -- $spec
-    grep -E "^$1 .*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|\*):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no IPv4 $1/$2 listener" >&2; exit 1; }
-    grep -E "^$1 .*(\[::\]|\*):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no IPv6 $1/$2 listener" >&2; exit 1; }
+    grep -E "^$1 .*(\[::\]|\*|0\.0\.0\.0):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 listener" >&2; exit 1; }
   done
+  # Backends: the 127.0.0.1 publish is DNAT (userland-proxy=false on
+  # the VM; docker-proxy in CI) -- either way the app sees a bridge
+  # gateway as transport peer, never 127.0.0.1, and there may be no
+  # listening socket in ss. Loopback reachability + no wildcard
+  # listener is the proof. Direct backend health, right Host per app.
+  # Pinned IPAM gateways + ROUT_TRUSTED_PEERS must match exactly, or
+  # x-real-ip is stripped and every client shares the unknown bucket
+  # (the bucket proof below then fails on the IPv6 first request).
+  for net_gw in 'rout-single_rout-egress 172.31.240.1' 'rout-single_admin-egress 172.31.241.1' 'rout-single_ci-db-public 172.31.242.1' 'rout-single_ci-db-admin 172.31.243.1'; do
+    set -- $net_gw
+    gw=$(docker network inspect "$1" --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
+    test "$gw" = "$2" || { echo "gateway $1: $gw != $2" >&2; exit 1; }
+  done
+  test "$(docker exec rout-single-rout-1 printenv ROUT_TRUSTED_PEERS)" = '127.0.0.1,::1,172.31.240.1,172.31.242.1'
+  test "$(docker exec rout-single-rout-admin-1 printenv ROUT_TRUSTED_PEERS)" = '127.0.0.1,::1,172.31.241.1,172.31.243.1'
+  echo "pinned_gateways_trusted_peers_ok"
+  curl -fsS -H 'Host: rout.be' http://127.0.0.1:3000/api/healthz >/dev/null
+  curl -fsS -H 'Host: rout.dlp.li' http://127.0.0.1:3001/api/healthz >/dev/null
+  if grep -E '^tcp .*(\[::\]|\*|0\.0\.0\.0):300[01][[:space:]]' /tmp/ss.txt >/dev/null; then echo "backend wildcard-bound" >&2; exit 1; fi
+  echo "backends_loopback_only_3000_3001"
+  # Caddy container really is host-network with only NET_BIND_SERVICE.
+  docker inspect rout-single-caddy-1 --format '{{.HostConfig.NetworkMode}} {{json .HostConfig.CapAdd}} {{json .HostConfig.CapDrop}}' | tee /tmp/caddy-inspect.txt
+  grep -q '^host ' /tmp/caddy-inspect.txt
+  grep -q 'NET_BIND_SERVICE' /tmp/caddy-inspect.txt
   for stack in 4 6; do
     if [ "$stack" = 4 ]; then base='http://127.0.0.1'; else base='http://[::1]'; fi
-    curl -fsS -$stack -H 'Host: rout.be' $base/api/healthz >/dev/null
-    curl -fsS -$stack -H 'Host: rout.dlp.li' $base/api/healthz >/dev/null
+    # http on both stacks is the redirect site (prod shape).
+    loc=$(curl -s -$stack -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: rout.be' "$base/api/healthz")
+    case "$loc" in '301 https://rout.be/api/healthz') ;; *) echo "http redirect wrong ipv$stack: $loc" >&2; exit 1;; esac
     loc=$(curl -s -$stack -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: www.rout.be' "$base/test?a=1")
     echo "www_http_ipv$stack $loc"
     case "$loc" in '301 https://rout.be/test?a=1'|'308 https://rout.be/test?a=1') ;; *) echo "www redirect wrong: $loc" >&2; exit 1;; esac
@@ -114,14 +132,30 @@ boot() {
     echo "www_https_ipv$stack $loc"
     case "$loc" in '301 https://rout.be/test?a=1'|'308 https://rout.be/test?a=1') ;; *) echo "www https redirect wrong: $loc" >&2; exit 1;; esac
   done
-  # Honest client-IP measurement: what source does Caddy see per stack?
-  # (Prod log deletes remote_ip and X-Real-IP is stripped upstream, so
-  # the app rate-limit bucket is the shared "unknown" either way; this
-  # measures whether userland-proxy also hides IPv6 behind the bridge.)
-  cip4=$(curl -fsS -4 -H 'Host: rout.be' http://127.0.0.1/ci-client-ip)
-  cip6=$(curl -fsS -6 -H 'Host: rout.be' 'http://[::1]/ci-client-ip')
-  echo "client_ip_seen_by_caddy ipv4=$cip4 ipv6=$cip6"
-  test -n "$cip4"; test -n "$cip6"
+  # Real client-IP buckets, spoof-proof: /api/access/verify allows
+  # 30/min per client IP (400 on empty body, 429 when limited). Rotate
+  # spoofed X-Forwarded-For/X-Real-IP/CF-Connecting-IP on every request:
+  # if any spoof minted a bucket, 35 requests would never trip 429.
+  # IPv4 first (bucket 127.0.0.1), then IPv6 must start un-limited
+  # (bucket ::1, distinct) and trip on its own count. A shared
+  # "unknown" bucket would make the first IPv6 request 429 already.
+  bucket_proof() {
+    stack=$1; addr=$2; tripped=0; i=1
+    while [ $i -le 35 ]; do
+      code=$(curl -sk -$stack --resolve rout.be:443:$addr -o /dev/null -w '%{http_code}' \
+        -H 'Content-Type: application/json' \
+        -H "X-Forwarded-For: 203.0.113.$i" -H "X-Real-IP: 203.0.113.$i" \
+        -H "CF-Connecting-IP: 203.0.113.$i" \
+        -d '{}' https://rout.be/api/access/verify)
+      if [ "$code" = 429 ]; then tripped=$i; break; fi
+      test "$code" = 400 || { echo "bucket proof ipv$stack req $i: HTTP $code" >&2; exit 1; }
+      i=$((i+1))
+    done
+    test "$tripped" -gt 0 || { echo "spoofed forwarding headers minted buckets on ipv$stack" >&2; exit 1; }
+    echo "client_bucket_ipv$stack spoof_ignored_429_at_$tripped"
+  }
+  bucket_proof 4 127.0.0.1
+  bucket_proof 6 ::1
   # Caddy /data persistence across recreate (cert storage volume).
   if docker exec rout-single-caddy-1 test -f /data/caddy/ci-persist-marker; then
     echo "caddy_data_persist_ok"
@@ -133,8 +167,9 @@ boot() {
   # (+ docker-bridge DNS 53). Syntax-check when nft is available; the
   # host ruleset itself loads on the VM, not in CI.
   grep -q 'table inet rout_single' nftables-single.nft
-  grep -q 'tcp dport {80,443} accept' nftables-single.nft
-  grep -q 'udp dport 443 accept' nftables-single.nft
+  grep -q 'ip6 nexthdr tcp tcp dport 443 counter accept' nftables-single.nft
+  grep -q 'ip protocol tcp tcp dport 443 counter accept' nftables-single.nft
+  grep -q 'counter drop' nftables-single.nft
   if command -v nft >/dev/null; then sudo -n nft -c -f nftables-single.nft; fi
   # Prod Caddyfile carries all three ACME names; www never proxies.
   grep -q '^www\.rout\.be {' Caddyfile
@@ -150,3 +185,14 @@ boot
 $DC down --remove-orphans
 boot
 echo "reboot_ok"
+# Standby cron-off gate (v9 beside live v8, one shared DB): with
+# ROUT_STANDBY=true the cron endpoint is a hard 404 even with the
+# correct secret, while health keeps answering. Wrong-secret 401 in
+# normal mode first, so the 404 is the standby gate, not a dead route.
+code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer wrong-secret' https://rout.be/api/public/cron/cleanup-assets)
+test "$code" = 401 || { echo "cron wrong-secret: HTTP $code, want 401" >&2; exit 1; }
+ROUT_STANDBY=true $DC up -d --wait --wait-timeout 180 rout
+code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret-0123456789abcdef' https://rout.be/api/public/cron/cleanup-assets)
+test "$code" = 404 || { echo "standby cron: HTTP $code, want 404" >&2; exit 1; }
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
+echo "standby_cron_off_ok"

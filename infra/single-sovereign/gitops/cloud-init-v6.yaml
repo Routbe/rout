@@ -1,0 +1,363 @@
+#cloud-config
+# ROUT single-sovereign bootstrap v6: blue/green instance v9 beside
+# live v8 (v5 stays as-booted history for v8; do not edit it).
+# Shape: a4-ram8-disk80-perf1, Debian 13, ext-net1 dual-stack,
+# security group rout-staging-public (80/tcp, 443/tcp, 443/udp only).
+# The 80GB disk is headroom, not a substitute for caps: journald and
+# docker/BuildKit log+GC caps below are installed by cloud-init from
+# the first boot, independent of any app build/apply, and the daily
+# rout-prune.timer is enabled by bootstrap (gen27 filled v8's 50GB
+# disk with per-generation images/build cache and the pull agent
+# could no longer self-update a fix).
+# Instance pin: /etc/rout/instance-id=v9 (0444, cloud-init only,
+# never touched by install_bundle) makes rout-pull poll
+# desired-state-v9.json and refuse any other instance's file before
+# any secret download. v8 has no instance-id and keeps polling the
+# legacy desired-state.json byte-for-byte. desired-state-v9.json
+# generation 1 is enabled:false, role standby, caddy_mode internal,
+# secrets null: a fresh VM has no installed ciphertext, so
+# enabled:true+secrets:null would fail install_secrets every poll
+# and fail bootstrap; disabled is the clean waiting state until
+# generation 2 delivers secrets presigned to this VM's age key.
+# v6 keeps every v5 property: OnFailure rout-alert@.service,
+# ROUT_DIAG console markers before first poll (vm_epoch, chrony
+# sync/offset after short NTP wait, timer active/next tick, separate
+# IPv4/IPv6 egress to raw.githubusercontent.com, github.com and the
+# exact Object Storage host s3.pub2.infomaniak.cloud over its public
+# route -- Object Storage is public-network-only, prefixes may change
+# (prefixes.infomaniak.com/json), so no static IP allowlist), explicit
+# origin/main fetch refspec + git timeouts. PIN_COMMIT is main
+# 19f93276 (PR-A instance/disk agent + PR-B host-network Caddy).
+# IPv6: accept_ra=2 + autoconf pinned explicitly -- with forwarding
+# on (Docker bridges), RA is otherwise ignored and the SLAAC
+# address/route expire silently; diag_net logs addr/lifetimes/
+# route/disable_ipv6/nft counters so external-v6 failure is proven
+# host-side vs security-group/DNS, not guessed.
+# Egress fix (gen4): do_docker must NOT enable nftables.service before
+# /etc/nftables.conf is ours -- the Debian package default there is
+# `flush ruleset` + forward policy drop, which wiped Docker's NAT chains
+# and blackholed build-container egress (bun install hung 1500s twice;
+# host egress/apt/git/base pulls fine). do_firewall installs the bundle
+# ruleset (own-table replace, bridge egress 53/80/443, published
+# 8080/8443) as /etc/nftables.conf after clone, then enables nftables.
+# Requires PIN_COMMIT >= the egress-fix commit (pinned checkout supplies
+# the ruleset + agent). daemon.json drops ipv6/fixed-cidr-v6 entirely:
+# ip6tables:true (first attempt) made dockerd fail to start on the
+# Debian 13 VM (docker.io 26.1.5; CI runner accepted it), and a ULA
+# without NAT66 is a v6 egress blackhole class. Containers are IPv4
+# (NAT + forward accepts); host IPv6 ingress still reaches published
+# ports via docker-proxy. icc=false stays.
+# Fixes v3 root cause: an unquoted runcmd plain scalar contained ": "
+# (sed 's/...public key: //p'), so YAML parsed that item as a dict,
+# cloud-init shellify() raised TypeError and NO runcmd command ran.
+# v4/v5: all logic in a write_files script, runcmd is one argv-list call,
+# every step logs ROUT_STEP=<name>_ok|_fail rc=<n> to the Nova console.
+# Security properties unchanged: sops pinned+SHA256, Docker from Debian
+# apt, pull only from protected main, no plaintext secrets/tokens here.
+hostname: rout-v9
+package_update: true
+# docker-buildx explicit: it arrived only as an apt recommend of
+# docker-compose on v5; the build path must not depend on recommends.
+packages: [docker.io, docker-buildx, docker-compose, nftables, chrony, curl, jq, openssl, unattended-upgrades, cosign, age, git, python3, logrotate, iproute2]
+users:
+  - {name: rout-app, uid: 10001, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-admin, uid: 10002, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-edge, uid: 10003, system: true, shell: /usr/sbin/nologin}
+  - {name: rout-monitor, system: true, shell: /usr/sbin/nologin}
+bootcmd:
+  - [sh, -c, "echo ROUT_STEP=bootcmd_ok boot_id=$(cat /proc/sys/kernel/random/boot_id) | tee /dev/console"]
+write_files:
+  # Instance pin first: identity exists before any agent run.
+  # 0444 root-owned; install_bundle never writes this path.
+  - path: /etc/rout/instance-id
+    permissions: '0444'
+    content: |
+      v9
+  # Journal cap from boot 1 (exact bundle drop-in bytes, so the
+  # first apply sees no change and does not restart journald).
+  # Debian default allows the journal up to 10% of disk.
+  - path: /etc/systemd/journald.conf.d/rout.conf
+    permissions: '0644'
+    content: |
+      # Bundle-managed journald cap (installed by rout-pull install_bundle to
+      # /etc/systemd/journald.conf.d/rout.conf). Debian default allows the
+      # journal up to 10% of disk; on the single-sovereign VM that competes
+      # with image builds. Rate limits stay at the systemd defaults so the
+      # rout-pull console/journal markers are never throttled away.
+      [Journal]
+      SystemMaxUse=1G
+      SystemKeepFree=5G
+      MaxRetentionSec=14day
+  # Docker log caps + BuildKit GC from boot 1, before any build.
+  # Superset of bundle docker/daemon.json plus userland-proxy:false
+  # (compose loopback publishes are DNAT; see compose.yml
+  # ROUT_TRUSTED_PEERS). First apply installs the bundle file and
+  # restarts docker once if it differs, before activate.
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {"builder":{"gc":{"defaultKeepStorage":"15GB","enabled":true}},"icc":false,"live-restore":true,"log-driver":"json-file","log-opts":{"max-file":"3","max-size":"10m"},"no-new-privileges":true,"userland-proxy":false}
+  - path: /etc/logrotate.d/rout-bootstrap
+    permissions: '0644'
+    content: |
+      /var/log/rout-bootstrap.log {
+          weekly
+          rotate 4
+          compress
+          missingok
+          notifempty
+          copytruncate
+          size 10M
+      }
+  - path: /etc/sysctl.d/99-rout-single.conf
+    permissions: '0644'
+    content: |
+      net.ipv4.tcp_syncookies=1
+      net.ipv4.conf.all.rp_filter=1
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv6.conf.all.accept_redirects=0
+      net.ipv6.conf.all.disable_ipv6=0
+      net.ipv6.conf.all.autoconf=1
+      net.ipv6.conf.all.accept_ra=2
+      net.ipv6.conf.default.accept_ra=2
+      net.ipv6.conf.default.autoconf=1
+      kernel.kptr_restrict=2
+      kernel.dmesg_restrict=1
+      kernel.unprivileged_bpf_disabled=2
+      kernel.yama.ptrace_scope=2
+      vm.swappiness=0
+  - path: /usr/local/sbin/rout-bootstrap.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # shellcheck disable=SC2329 # do_* functions invoked indirectly via step
+      # Idempotent, resilient: no set -e, every step logged to console.
+      LOG=/var/log/rout-bootstrap.log
+      # Pin lags the fix PR by design (must already be on main); first
+      # successful pull self-updates rout-pull.py from the applied commit.
+      PIN_COMMIT=19f93276317308837b2ee0bd7ddbfd3d668bd7b4
+      SOPS_VERSION=v3.13.3
+      SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+      FAILS=""
+      log() { echo "$*" | tee -a "$LOG" /dev/console >/dev/null; }
+      step() {
+        name=$1; shift
+        log "ROUT_STEP=${name}_start"
+        "$@" >"/tmp/rout-step-${name}.log" 2>&1
+        rc=$?
+        cat "/tmp/rout-step-${name}.log" >>"$LOG"
+        if [ "$rc" -eq 0 ]; then
+          log "ROUT_STEP=${name}_ok rc=0"
+        else
+          log "ROUT_STEP=${name}_fail rc=${rc}"
+          tail -n 15 "/tmp/rout-step-${name}.log" | while IFS= read -r line; do
+            log "ROUT_ERR step=${name} ${line}"
+          done
+          FAILS="${FAILS} ${name}"
+        fi
+        return 0
+      }
+      log "ROUT_STEP=bootstrap_start vm_epoch=$(date +%s) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      do_users() {
+        [ "$(id -u rout-app)" = 10001 ] && [ "$(id -u rout-admin)" = 10002 ] &&
+        [ "$(id -u rout-edge)" = 10003 ] && id rout-monitor >/dev/null
+      }
+      do_dirs() {
+        install -d -m 0700 -o rout-app -g rout-app /run/rout-app &&
+        install -d -m 0700 -o rout-admin -g rout-admin /run/rout-admin &&
+        install -d -m 0700 /run/rout-secrets /etc/rout/secrets &&
+        install -d -m 0750 -o rout-monitor -g rout-monitor /var/log/rout &&
+        install -d -m 0755 /opt/rout /opt/rout/pull &&
+        install -d -m 0700 /var/lib/rout-pull /var/lib/rout-pull/home /var/lib/rout-pull/docker
+      }
+      do_instance() {
+        # Verify (or repair) the cloud-init instance pin before any
+        # agent run: wrong/missing pin = wrong desired-state file.
+        install -d -m 0755 /etc/rout
+        if [ "$(cat /etc/rout/instance-id 2>/dev/null)" != "v9" ]; then
+          printf 'v9\n' >/etc/rout/instance-id
+        fi
+        chmod 0444 /etc/rout/instance-id
+        [ "$(cat /etc/rout/instance-id)" = "v9" ] &&
+        [ "$(stat -c %a /etc/rout/instance-id)" = "444" ] &&
+        log "ROUT_DIAG instance=v9 instance_id_mode=444 hostname=$(hostname)"
+      }
+      do_journald() {
+        # Cap applies from boot 1: write_files placed the drop-in,
+        # but journald started before cloud-init, so restart it and
+        # prove the parsed config on console. Repair if missing.
+        install -d -m 0755 /etc/systemd/journald.conf.d
+        if ! grep -q '^SystemMaxUse=1G' /etc/systemd/journald.conf.d/rout.conf 2>/dev/null; then
+          printf '[Journal]\nSystemMaxUse=1G\nSystemKeepFree=5G\nMaxRetentionSec=14day\n' \
+            >/etc/systemd/journald.conf.d/rout.conf
+          chmod 0644 /etc/systemd/journald.conf.d/rout.conf
+        fi
+        systemctl restart systemd-journald
+        cap=$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -E '^SystemMaxUse=' | tail -n 1)
+        log "ROUT_DIAG journald ${cap:-SystemMaxUse=missing} keepfree=$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -E '^SystemKeepFree=' | tail -n 1)"
+        [ "$cap" = "SystemMaxUse=1G" ]
+      }
+      do_sysctl() {
+        swapoff -a || true
+        systemctl mask swap.target || true
+        sed -i '/swap/d' /etc/fstab || true
+        sysctl --system
+      }
+      do_sops() {
+        if [ -x /usr/bin/sops ] && sops --version 2>/dev/null | grep -q "3.13.3"; then
+          sops --version; return 0
+        fi
+        curl -fsSL -o /tmp/sops "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64" &&
+        echo "${SOPS_SHA256}  /tmp/sops" | sha256sum -c - &&
+        install -m 0755 /tmp/sops /usr/bin/sops &&
+        sops --version
+      }
+      do_docker() {
+        install -d -m 0755 /etc/docker
+        printf '%s\n' '{"builder":{"gc":{"defaultKeepStorage":"15GB","enabled":true}},"icc":false,"live-restore":true,"log-driver":"json-file","log-opts":{"max-file":"3","max-size":"10m"},"no-new-privileges":true,"userland-proxy":false}' >/etc/docker/daemon.json
+        dockerd --validate --config-file=/etc/docker/daemon.json || return 1
+        # nftables deliberately NOT enabled here: its Debian default
+        # /etc/nftables.conf (flush + forward drop) blackholes container
+        # egress. do_firewall enables it after installing our ruleset.
+        systemctl enable chrony || true
+        if ! systemctl enable --now docker chrony; then
+          journalctl -u docker -n 20 --no-pager || true
+          return 1
+        fi
+        docker version --format '{{.Server.Version}}' &&
+        docker buildx version &&
+        docker compose version || return 1
+        log "ROUT_DIAG docker_daemon_gc_keep=15GB log_cap=10mx3 userland_proxy=false"
+        docker buildx du 2>/dev/null | head -n 5 || true
+        return 0
+      }
+      do_ssh_mask() { systemctl mask ssh sshd || true; }
+      do_clone() {
+        if [ -d /opt/rout/repo/.git ]; then
+          timeout 300 git -C /opt/rout/repo fetch --prune origin \
+            +refs/heads/main:refs/remotes/origin/main
+        else
+          timeout 600 git clone https://github.com/Routbe/rout.git /opt/rout/repo
+        fi &&
+        git -C /opt/rout/repo checkout --detach --force "$PIN_COMMIT" &&
+        [ "$(git -C /opt/rout/repo rev-parse HEAD)" = "$PIN_COMMIT" ] &&
+        rm -rf /opt/rout/single-sovereign &&
+        cp -a /opt/rout/repo/infra/single-sovereign /opt/rout/single-sovereign
+      }
+      do_firewall() {
+        install -m 0644 /opt/rout/repo/infra/single-sovereign/nftables-single.nft /etc/nftables.conf &&
+        nft -c -f /etc/nftables.conf &&
+        systemctl enable --now nftables &&
+        nft list table inet rout_single >/dev/null &&
+        nft list tables
+      }
+      do_age() {
+        install -d -m 0700 /etc/rout/secrets
+        if [ ! -f /etc/rout/secrets/age.key ]; then
+          umask 077
+          age-keygen -o /etc/rout/secrets/age.key
+        fi &&
+        chmod 0600 /etc/rout/secrets/age.key &&
+        pub=$(grep -o 'age1[0-9a-z]*' /etc/rout/secrets/age.key | head -n 1) &&
+        [ -n "$pub" ] &&
+        log "ROUT_AGE_PUBLIC_KEY=${pub}"
+      }
+      do_timer() {
+        # Pull timer + daily prune timer from boot 1: the disk layer
+        # must not wait for the first successful app apply (on v8
+        # the prune fix could not bootstrap onto the full disk).
+        cp /opt/rout/repo/infra/single-sovereign/scripts/rout-pull.py /opt/rout/pull/rout-pull.py &&
+        cp /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.service \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-pull.timer \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-prune.service \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-prune.timer \
+           /opt/rout/repo/infra/single-sovereign/systemd/rout-alert@.service \
+           /etc/systemd/system/ &&
+        systemctl daemon-reload &&
+        systemctl enable --now rout-pull.timer rout-prune.timer &&
+        systemctl is-enabled rout-pull.timer rout-prune.timer &&
+        systemctl is-active rout-pull.timer rout-prune.timer
+      }
+      do_diag_net() {
+        # Dual-stack inbound evidence on console before first poll:
+        # global v6 addresses+lifetimes, default route, the sysctls
+        # that silently kill SLAAC (disable_ipv6, accept_ra vs
+        # forwarding), nft input counters per family+port, listeners
+        # and free disk. Discriminates SG/DNS vs host-side for any
+        # external IPv6 failure; counters at 0 = packets never arrive.
+        ip -6 -brief addr show scope global 2>/dev/null | while IFS= read -r line; do
+          log "ROUT_DIAG ip6_addr ${line}"
+        done
+        ip -6 addr show scope global 2>/dev/null | grep -E 'inet6|valid_lft' | while IFS= read -r line; do
+          log "ROUT_DIAG ip6_lifetime $(echo "$line" | sed 's/^ *//')"
+        done
+        ip -4 -brief addr show scope global 2>/dev/null | while IFS= read -r line; do
+          log "ROUT_DIAG ip4_addr ${line}"
+        done
+        log "ROUT_DIAG ip6_route_default=$(ip -6 route show default 2>/dev/null | head -n 1)"
+        log "ROUT_DIAG ip6_route_get=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | head -n 1)"
+        for key in net.ipv6.conf.all.disable_ipv6 net.ipv6.conf.all.accept_ra \
+                   net.ipv6.conf.default.accept_ra net.ipv6.conf.all.autoconf \
+                   net.ipv6.conf.all.forwarding net.ipv6.bindv6only; do
+          log "ROUT_DIAG sysctl ${key}=$(sysctl -n "$key" 2>/dev/null)"
+        done
+        nft list chain inet rout_single input 2>/dev/null | grep -E 'counter|policy' | while IFS= read -r line; do
+          log "ROUT_DIAG nft_input $(echo "$line" | sed 's/^ *//')"
+        done
+        ss -lntup 2>/dev/null | grep -E ':(80|443|3000|3001)[[:space:]]' | while IFS= read -r line; do
+          log "ROUT_DIAG ss ${line}"
+        done
+        log "ROUT_DIAG disk_root=$(df -BG --output=size,avail,pcent / 2>/dev/null | tail -n 1 | tr -s ' ')"
+        log "ROUT_DIAG disk_docker=$(df -BG --output=size,avail,pcent /var/lib/docker 2>/dev/null | tail -n 1 | tr -s ' ')"
+        return 0
+      }
+      do_diag() {
+        # Clock + egress proof on console BEFORE first poll: gen1/gen2
+        # failed journal-only with clock/egress unproven. Short NTP wait
+        # (max ~35s), then separate IPv4/IPv6 egress to the three hosts
+        # the pull needs. Object Storage host is exactly
+        # s3.pub2.infomaniak.cloud (TempURL host). Any HTTP status proves
+        # DNS+TCP+TLS; rc!=0 is the signal. Never logs URLs with query.
+        log "ROUT_DIAG vm_epoch=$(date +%s) chrony=$(chronyc tracking 2>/dev/null | grep -E '^(Reference ID|Stratum|System time)' | tr '\n' ';')"
+        timeout 35 chronyc waitsync 30 >/dev/null 2>&1
+        log "ROUT_DIAG ntp_waitsync_rc=$? vm_epoch=$(date +%s) offset=$(chronyc tracking 2>/dev/null | awk '/^System time/{print $4$5}')"
+        for host in raw.githubusercontent.com github.com s3.pub2.infomaniak.cloud; do
+          for fam in 4 6; do
+            code=$(curl -$fam -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}/" 2>/dev/null)
+            rc=$?
+            log "ROUT_DIAG egress host=${host} family=ipv${fam} http=${code:-000} rc=${rc} vm_epoch=$(date +%s)"
+          done
+        done
+        log "ROUT_DIAG timer_active=$(systemctl is-active rout-pull.timer 2>/dev/null) timer_next=$(systemctl show rout-pull.timer -p NextElapseUSecRealtime --value 2>/dev/null) timer_last=$(systemctl show rout-pull.timer -p LastTriggerUSec --value 2>/dev/null)"
+        systemctl list-timers rout-pull.timer --no-pager 2>/dev/null | head -n 3
+        return 0
+      }
+      do_pull() {
+        systemctl start rout-pull.service &&
+        cat /var/lib/rout-pull/status.json
+      }
+      step users do_users
+      step dirs do_dirs
+      step instance do_instance
+      step journald do_journald
+      step sysctl do_sysctl
+      step sops do_sops
+      step docker do_docker
+      step ssh_mask do_ssh_mask
+      step clone do_clone
+      step firewall do_firewall
+      step age do_age
+      step timer do_timer
+      step diag_net do_diag_net
+      step diag do_diag
+      step pull do_pull
+      log "ROUT_BOOT_PROOF vm_epoch=$(date +%s) sops=$(sops --version 2>/dev/null | head -n 1) docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null) compose=$(docker compose version --short 2>/dev/null) commit=$(git -C /opt/rout/repo rev-parse HEAD 2>/dev/null) boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+      if [ -z "$FAILS" ]; then
+        log "ROUT_STEP=bootstrap_ok"
+        exit 0
+      fi
+      log "ROUT_STEP=bootstrap_fail failed=${FAILS}"
+      exit 1
+runcmd:
+  - [/bin/bash, /usr/local/sbin/rout-bootstrap.sh]
+final_message: "ROUT_STEP=cloud_init_done uptime=$UPTIME"

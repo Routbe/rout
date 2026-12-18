@@ -31,7 +31,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true
 COPY --from=builder --chown=bun:bun /app/dist ./dist
 COPY --from=builder --chown=bun:bun /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
-COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts ./src/lib/
+COPY --from=builder --chown=bun:bun /app/src/lib/selfhost-policy.ts /app/src/lib/client-ip.ts /app/src/lib/schema-version.ts ./src/lib/
 COPY --from=builder --chown=bun:bun /app/node_modules/postgres ./node_modules/postgres
 USER bun
 EXPOSE 3000
