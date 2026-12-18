@@ -9,10 +9,22 @@ open only 80/tcp, 443/tcp and 443/udp.
 
 ## Flow
 
-1. Cloud-init (v5 for new VMs; v4 is the as-booted template of the current VM and stays untouched, v3 never ran runcmd) generates the age identity on the VM
+1. Cloud-init (v6 for the blue/green v9 VM beside live v8; v5 is v8's
+   as-booted template and stays untouched, v4/v3 likewise) generates the age identity on the VM
    (`/etc/rout/secrets/age.key`, `0600`) and prints
    `ROUT_AGE_PUBLIC_KEY=age1...` to the
-   console log. The private key never leaves the VM.
+   console log. The private key never leaves the VM. v6 also writes the
+   instance pin `/etc/rout/instance-id` (`v9`, `0444`): that VM polls
+   `desired-state-v9.json` only and refuses another instance's file
+   before any secret download; v8 (no pin) keeps polling the legacy
+   `desired-state.json`. Journald/docker log+GC caps and the daily
+   prune timer are installed by cloud-init from the first boot,
+   independent of any app build. `desired-state-v9.json` generation 1
+   is `enabled: false`, `role: standby`, `caddy_mode: internal`,
+   `secrets: null` -- the clean waiting state for a VM with no
+   installed ciphertext yet (`enabled: true` + `secrets: null` would
+   fail `install_secrets` every poll); generation 2 enables it with
+   secrets presigned to v9's age recipient.
 2. Secrets are SOPS-encrypted to that recipient off-VM in **binary mode**
    (`sops encrypt --age <recipient> --input-type binary --output-type
    binary`), so env names are inside the encrypted payload, not readable
