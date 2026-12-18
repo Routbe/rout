@@ -18,6 +18,13 @@ describe("cleanup job password", () => {
     expect((await cronGuard(req({ authorization: "Bearer nope" }), env))?.status).toBe(401);
     expect((await cronGuard(req({}), env))?.status).toBe(401);
   });
+  it("standby node refuses cron with 404 even with the correct secret", async () => {
+    const standby = { ...env, ROUT_STANDBY: "true" };
+    expect((await cronGuard(req({ authorization: "Bearer vercel-secret-0123456789" }), standby))?.status).toBe(404);
+    expect((await cronGuard(req({}), standby))?.status).toBe(404);
+    // Promotion (flag off) restores the normal secret check.
+    expect(await cronGuard(req({ authorization: "Bearer vercel-secret-0123456789" }), { ...env, ROUT_STANDBY: "false" })).toBeNull();
+  });
   it("is closed when no secret is configured", async () => {
     expect((await cronGuard(req({ authorization: "Bearer x" }), {}))?.status).toBe(503);
   });

@@ -1,3 +1,5 @@
+import { parseTrustedPeers } from "./client-ip";
+
 /** Strict ASCII DNS names only: no URL, port, wildcard, address or normalization tricks. */
 export function tlsDomain(raw: string | null): string | null {
   if (!raw || raw.length > 253 || raw !== raw.trim()) return null;
@@ -13,6 +15,14 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
   const issues: string[] = [];
   const admin = env["APP_MODE"] === "admin";
   if (env["APP_MODE"] && !["public", "admin"].includes(env["APP_MODE"])) issues.push("APP_MODE_invalid");
+  // Standby (blue/green node beside live) is an explicit boolean: a typo
+  // must fail startup, never silently run cron on both nodes.
+  if (env["ROUT_STANDBY"] && !["true", "false"].includes(env["ROUT_STANDBY"])) issues.push("ROUT_STANDBY_invalid");
+  // Trusted forwarding-header peers: loopback + the pinned Docker bridge
+  // gateway only (DNAT publish presents the gateway, not 127.0.0.1; see
+  // client-ip.ts). A malformed or public entry is a startup failure,
+  // never a silently wider trust boundary.
+  if (parseTrustedPeers(env["ROUT_TRUSTED_PEERS"]).invalid.length) issues.push("ROUT_TRUSTED_PEERS_invalid");
   // Admin is a separate deployment and must boot without vault/evidence/
   // subject/cron key material. Presence is a governance failure, not a
   // convenience fallback (KEK stays strictly out of rout-admin).

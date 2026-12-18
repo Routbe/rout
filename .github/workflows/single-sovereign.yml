@@ -1,7 +1,7 @@
 name: Single sovereign G0
 on:
   pull_request:
-    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", ".github/workflows/single-sovereign.yml"]
+    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 env:
@@ -81,6 +81,15 @@ jobs:
           ! grep -q '"ip6tables":true' infra/single-sovereign/gitops/cloud-init-v5.yaml
           ! grep -q '"fixed-cidr-v6"' infra/single-sovereign/gitops/cloud-init-v5.yaml
           test "$(grep -c '"icc":false' infra/single-sovereign/gitops/cloud-init-v5.yaml)" = 2
+          # userland-proxy off: loopback backend DNAT preserves the
+          # loopback peer the app gates x-real-ip trust on.
+          test "$(grep -c '"userland-proxy":false' infra/single-sovereign/gitops/cloud-init-v5.yaml)" = 2
+          # Host-network Caddy, loopback backends, no v6 shim units.
+          grep -q 'network_mode: host' infra/single-sovereign/compose.yml
+          grep -q '127.0.0.1:3000:3000' infra/single-sovereign/compose.yml
+          grep -q '127.0.0.1:3001:3000' infra/single-sovereign/compose.yml
+          test ! -e infra/single-sovereign/systemd/rout-v6-http.socket
+          grep -q 'ip6 nexthdr tcp tcp dport 443 counter accept' infra/single-sovereign/nftables-single.nft
           ! grep -q 'enable --now docker chrony nftables' infra/single-sovereign/gitops/cloud-init-v5.yaml
           grep -q 'step firewall do_firewall' infra/single-sovereign/gitops/cloud-init-v5.yaml
           mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
