@@ -14,7 +14,7 @@ services:
   caddy:
     # Same IPv4 publish as production; IPv6 via rout-v6-* socket
     # units installed by e2e.sh, exactly as rout-pull does on the VM.
-    ports: !override ["80:8080", "443:8443", "443:8443/udp"]
+    ports: !override ["0.0.0.0:80:8080", "0.0.0.0:443:8443", "0.0.0.0:443:8443/udp"]
     environment: {ACME_EMAIL: ci@rout.be}
     volumes: !override
       - ./Caddyfile.ci:/etc/caddy/Caddyfile:ro

@@ -70,7 +70,7 @@ services:
     # conflicts with 0.0.0.0 (address already in use, Boot e2e) or,
     # alone, refuses IPv4 (docker-proxy binds v6-only), and daemon
     # ipv6/ip6tables is off since #157. Boot e2e proves both stacks.
-    ports: ["80:8080", "443:8443", "443:8443/udp"]
+    ports: ["0.0.0.0:80:8080", "0.0.0.0:443:8443", "0.0.0.0:443:8443/udp"]
     environment: {ACME_EMAIL: "${ACME_EMAIL:?required}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
