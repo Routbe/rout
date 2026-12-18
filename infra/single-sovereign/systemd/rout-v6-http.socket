@@ -1,0 +1,10 @@
+[Unit]
+Description=ROUT IPv6 http listener (AAAA/ACME inbound)
+After=network.target
+
+[Socket]
+ListenStream=[::]:80
+BindIPv6Only=ipv6-only
+
+[Install]
+WantedBy=sockets.target

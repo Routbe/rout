@@ -15,17 +15,43 @@
 		}
 	}
 }
-http://rout.be:8080 {
-	reverse_proxy rout:3000 {
-		header_up -X-Forwarded-For
-		header_up -X-Real-IP
+(ci_rout) {
+	handle /ci-client-ip {
+		respond "{http.request.remote.host}" 200
 	}
+	handle {
+		reverse_proxy rout:3000 {
+			header_up -X-Forwarded-For
+			header_up -X-Real-IP
+		}
+	}
+}
+http://rout.be:8080 {
+	import ci_rout
+}
+https://rout.be:8443 {
+	tls /etc/caddy/ci.crt /etc/caddy/ci.key
+	import ci_rout
 }
 http://rout.dlp.li:8080 {
 	reverse_proxy rout-admin:3000 {
 		header_up -X-Forwarded-For
 		header_up -X-Real-IP
 	}
+}
+https://rout.dlp.li:8443 {
+	tls /etc/caddy/ci.crt /etc/caddy/ci.key
+	reverse_proxy rout-admin:3000 {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+	}
+}
+http://www.rout.be:8080 {
+	redir https://rout.be{uri} permanent
+}
+https://www.rout.be:8443 {
+	tls /etc/caddy/ci.crt /etc/caddy/ci.key
+	redir https://rout.be{uri} permanent
 }
 
 :8080 {

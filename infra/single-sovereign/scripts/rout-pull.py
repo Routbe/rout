@@ -478,7 +478,12 @@ def activate():
     run([sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py")], env=env)
     if not SKIP_SYSTEMD:
         run([SYSTEMCTL, "enable", "rout-secrets.service", "rout-single.service",
-             "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer"])
+             "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer",
+             "rout-v6-http.socket", "rout-v6-https.socket",
+             "rout-v6-https-udp.socket"])
+        # IPv6 inbound proxy sockets ([::] -> 127.0.0.1 Caddy publish).
+        run([SYSTEMCTL, "restart", "rout-v6-http.socket",
+             "rout-v6-https.socket", "rout-v6-https-udp.socket"])
         try:
             run([SYSTEMCTL, "restart", "rout-single.service"])
         except Exception:
@@ -660,19 +665,25 @@ def verify_local():
             return None
 
     opener = urllib.request.build_opener(NoRedirect())
-    for host, want in (("rout.be", (301, 302, 307, 308)), ("evil.example", (421,))):
+    for host, want in (("rout.be", (301, 302, 307, 308)),
+                       ("www.rout.be", (301, 308)),
+                       ("evil.example", (421,))):
         # Caddy has no healthcheck; --wait only proves it started.
         # Gen15 activate_ok then ConnectionReset on first probe:
         # retry while Caddy finishes starting, diag if it never does.
         code = None
         last_error = None
         for _ in range(15):
-            req = urllib.request.Request("http://127.0.0.1/", headers={"Host": host})
+            path = "/test?a=1" if host == "www.rout.be" else "/"
+            req = urllib.request.Request(
+                "http://127.0.0.1" + path, headers={"Host": host})
             try:
                 with opener.open(req, timeout=10) as resp:
                     code = resp.status
+                    location = resp.headers.get("Location")
             except urllib.error.HTTPError as e:
                 code = e.code
+                location = e.headers.get("Location") if e.headers else None
             except Exception as e:  # reset/refused while starting
                 last_error = e
                 code = None
@@ -693,6 +704,10 @@ def verify_local():
                     log(f"verify-diag failed: {diag_error}")
             raise RuntimeError(
                 f"caddy host {host}: HTTP {code}, want {want}, last_error={last_error}")
+        if host == "www.rout.be" and location != "https://rout.be/test?a=1":
+            raise RuntimeError(
+                f"www redirect Location {location!r}, "
+                "want https://rout.be/test?a=1 (path+query preserved)")
         log(f"caddy host {host}: HTTP {code}")
 
 
