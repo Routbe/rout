@@ -444,7 +444,7 @@ def install_bundle(desired, tags):
     write_bytes_atomic(ENV_FILE, env.encode(), 0o600)
     if not SKIP_SYSTEMD:
         for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
-            if unit.suffix in (".service", ".timer"):
+            if unit.suffix in (".service", ".timer", ".socket"):
                 shutil.copyfile(unit, SYSTEMD_DIR / unit.name)
         run([SYSTEMCTL, "daemon-reload"])
     # Persist exactly this ruleset as /etc/nftables.conf: nftables.service
