@@ -515,6 +515,22 @@ def main():
         applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
         assert applied2["instance"] == "v9" and applied2["role"] == "standby"
 
+        # Self-heal: the bootstrap agent that first applies gen2 on
+        # v9 predates ROUT_STANDBY rendering, so its env lacks the key
+        # and compose defaults cron ON beside live. Simulate that env:
+        # same generation/digest must re-apply under the self-updated
+        # agent (not noop on applied.json), restoring ROUT_STANDBY.
+        env_path = root2 / "etc/rout/single-sovereign.env"
+        env_path.write_text(env2_text.replace("ROUT_STANDBY=true\n", ""))
+        calls.write_text("")
+        pull2(0)
+        assert "docker build" in calls.read_text(), calls.read_text()
+        assert "ROUT_STANDBY=true\n" in env_path.read_text(), env_path.read_text()
+        # And with env correct again, same generation is a true noop.
+        calls.write_text("")
+        pull2(0)
+        assert "docker build" not in calls.read_text(), calls.read_text()
+
         # Mismatch: desired-state for v8 on the v9 VM fails closed,
         # zero secret downloads, applied state untouched.
         before_secrets = secret_requests()

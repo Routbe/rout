@@ -623,6 +623,42 @@ def _install_config_file(src, target, mode=0o644):
     return True
 
 
+def instance_env_switches(desired, instance):
+    """Compose interpolation switches for a pinned instance, in render
+    order. Single source for install_bundle (writer) and
+    rendered_env_matches (noop guard) so they cannot drift."""
+    return (
+        ("ROUT_INSTANCE", instance),
+        ("ROUT_INSTANCE_ROLE", desired["role"]),
+        # From role alone, never caddy_mode: standby gates cron off
+        # beside live even if its Caddy later flips to ACME.
+        ("ROUT_STANDBY", "true" if desired["role"] == "standby" else "false"),
+        ("CADDYFILE", "./Caddyfile.internal"
+         if desired["caddy_mode"] == "internal" else "./Caddyfile"),
+    )
+
+
+def rendered_env_matches(desired, instance):
+    """True when the installed single-sovereign.env already carries
+    exactly the switches this desired-state would render. Legacy
+    (unpinned) nodes always match: their env is the pre-blue/green
+    three lines and compose defaults reproduce it. A pinned node
+    whose env lacks a switch -- the bootstrap agent that first
+    applied gen2 predates ROUT_STANDBY rendering, so its env has
+    role/caddy but no standby key and compose defaults cron ON --
+    must re-apply once under the self-updated agent instead of
+    noop-ing on applied.json alone."""
+    if instance is None:
+        return True
+    try:
+        lines = ENV_FILE.read_text().splitlines()
+    except OSError:
+        return False
+    rendered = dict(line.split("=", 1) for line in lines if "=" in line)
+    return all(rendered.get(k) == v
+               for k, v in instance_env_switches(desired, instance))
+
+
 def install_bundle(desired, tags, instance=None):
     src = REPO_DIR / "infra/single-sovereign"
     if not src.is_dir():
@@ -671,21 +707,12 @@ def install_bundle(desired, tags, instance=None):
         f"ACME_EMAIL={desired['acme_email']}\n"
     )
     if instance is not None:
-        # Cutover switches consumed by compose.yml interpolation:
-        # CADDYFILE selects internal-CA vs ACME Caddyfile, ROUT_STANDBY
-        # (from role alone, never caddy_mode) gates cron off on a
-        # standby beside live. Legacy env stays byte-identical above:
-        # compose defaults ${CADDYFILE:-./Caddyfile} and
-        # ${ROUT_STANDBY:-false} reproduce the pre-blue/green node.
-        caddyfile = "./Caddyfile.internal" \
-            if desired["caddy_mode"] == "internal" else "./Caddyfile"
-        standby = "true" if desired["role"] == "standby" else "false"
-        env += (
-            f"ROUT_INSTANCE={instance}\n"
-            f"ROUT_INSTANCE_ROLE={desired['role']}\n"
-            f"ROUT_STANDBY={standby}\n"
-            f"CADDYFILE={caddyfile}\n"
-        )
+        # Cutover switches consumed by compose.yml interpolation.
+        # Legacy env stays byte-identical above: compose defaults
+        # ${CADDYFILE:-./Caddyfile} and ${ROUT_STANDBY:-false}
+        # reproduce the pre-blue/green node.
+        env += "".join(f"{k}={v}\n"
+                       for k, v in instance_env_switches(desired, instance))
     write_bytes_atomic(ENV_FILE, env.encode(), 0o600)
     if not SKIP_SYSTEMD:
         for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
@@ -1119,7 +1146,10 @@ def main():
             # real apply, not a secrets-url-removal noop.
             and (instance is None
                  or (state.get("role") == desired["role"]
-                     and state.get("caddy_mode") == desired["caddy_mode"]))):
+                     and state.get("caddy_mode") == desired["caddy_mode"]))
+            # Applied state alone is not proof the rendered env
+            # carries the switches (bootstrap-agent gen2 apply).
+            and rendered_env_matches(desired, instance)):
         # URL-removal follow-up generation: same commit already running,
         # ciphertext persisted on disk; record and no-op (no rebuild).
         write_json_atomic(STATE_DIR / "applied.json",
@@ -1129,10 +1159,14 @@ def main():
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         log(f"generation {desired['generation']} secrets-url removal recorded; no-op")
         return 0
-    if digest == state["desired_sha256"]:
+    if digest == state["desired_sha256"] \
+            and rendered_env_matches(desired, instance):
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0
+    if not rendered_env_matches(desired, instance):
+        log("rendered env switches missing/mismatched for desired "
+            "role/caddy_mode; re-applying under current agent")
     # Disk preflight before secrets: do not burn the presign window
     # on an apply that aborts for space. If pruning is needed here
     # while secrets are in the generation, the daily prune timer
