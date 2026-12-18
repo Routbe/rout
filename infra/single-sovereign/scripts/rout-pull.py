@@ -649,6 +649,15 @@ def verify_local():
     on them). Full health/passkey/WASM/zero-IP proof runs over HTTPS after
     DNS, and in CI e2e before merge."""
     import urllib.error
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        # Gen17: urlopen followed Caddy's 308 to https://rout.be/
+        # (public DNS, Vercel 402) and reported HTTP 402. The local
+        # proof is the redirect itself; never follow it off-VM.
+        def redirect_request(self, *args):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect())
     for host, want in (("rout.be", (301, 302, 307, 308)), ("evil.example", (421,))):
         # Caddy has no healthcheck; --wait only proves it started.
         # Gen15 activate_ok then ConnectionReset on first probe:
@@ -658,7 +667,7 @@ def verify_local():
         for _ in range(15):
             req = urllib.request.Request("http://127.0.0.1/", headers={"Host": host})
             try:
-                with urllib.request.urlopen(req, timeout=10) as resp:
+                with opener.open(req, timeout=10) as resp:
                     code = resp.status
             except urllib.error.HTTPError as e:
                 code = e.code
