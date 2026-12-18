@@ -12,7 +12,9 @@ services:
     networks: [admin-edge, admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
   caddy:
-    ports: !override ["127.0.0.1:18080:8080", "127.0.0.1:18443:8443"]
+    # Same dual-stack publish as production compose.yml so Boot e2e
+    # proves 80/443 tcp+udp listen on IPv4 and IPv6 (userland-proxy).
+    ports: !override ["80:8080", "[::]:80:8080", "443:8443", "[::]:443:8443", "443:8443/udp", "[::]:443:8443/udp"]
     environment: {ACME_EMAIL: ci@rout.be}
     volumes: !override
       - ./Caddyfile.ci:/etc/caddy/Caddyfile:ro
