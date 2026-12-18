@@ -39,6 +39,31 @@ www.rout.be {
 	redir https://rout.be{uri} permanent
 }
 (rout_proxy) {
+	# First-party worker scripts: origin-isolated headers at the edge too
+	# (the app/Nitro hook sets the same; a COEP document blocks a worker
+	# whose response lacks COEP, even same-origin). Byte-identical values
+	# to the root Caddyfile, scripts/nitro-target.ts and
+	# scripts/nitro-worker-headers-plugin.ts — parity is test-enforced
+	# (src/lib/worker-headers-parity.test.ts). This edge is the backstop
+	# if the Nitro response hook ever stops firing for static assets.
+	@workers path_regexp ^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$
+	header @workers {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	@pdfworker path_regexp ^/assets/pdf\.worker\.min-[^/]+\.mjs$
+	header @pdfworker {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
 	@internal path /api/internal /api/internal/* /api/readyz
 	respond @internal 403
 	reverse_proxy {args[0]} {

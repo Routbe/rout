@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "files": {
-    "Caddyfile": "sha256:21a17f909b9852c1af163e9ad6a852c4c686f8318eaab6d0389634fb9d1d8e9e",
+    "Caddyfile": "sha256:1fd3445e92c40bf577b371d94c740c072f9c2311dc68bc9f080843872026c395",
     "Caddyfile.ci": "sha256:5c40bdd9d627a753a2acfc6afd4b49139335682a3fcca56e1aa3a150f842013c",
     "README.md": "sha256:8e446c539f211d7035f7574a14533e6f22a32b3ff4c352c35559e99a6b78514e",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",

@@ -49,6 +49,46 @@ jobs:
       - name: Build (self-host target)
         if: ${{ inputs.url == '' }}
         run: bun run build:selfhost
+      # The TrustedScriptURL allowlist (src/lib/trusted-types.ts), the
+      # Nitro worker-header copies and both Caddyfiles all assume the
+      # emitted worker basename shape; nothing asserted the build still
+      # emits it. Fail here, not as enclave_unavailable in a browser.
+      - name: Emitted worker filenames match the allowlist shape
+        if: ${{ inputs.url == '' }}
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          // Served worker entries live in dist/public/assets; the actual
+          // pdf.js worker is the .mjs, its same-stem .js is a 65-byte URL
+          // shim chunk (verified by content below), never a Worker target.
+          const dir = "dist/public/assets";
+          const shapes = [
+            [/^crypto\.worker-[A-Za-z0-9_-]+\.js$/, "crypto"],
+            [/^qr\.worker-[A-Za-z0-9_-]+\.js$/, "qr"],
+            [/^physics\.worker-[A-Za-z0-9_-]+\.js$/, "physics"],
+            [/^pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs$/, "pdf"],
+          ];
+          const seen = new Set();
+          for (const name of fs.readdirSync(dir)) {
+            if (!/\.worker(-|\.)/.test(name)) continue;
+            const hit = shapes.find(([re]) => re.test(name));
+            if (hit) { seen.add(hit[1]); console.log(`ok ${name}`); continue; }
+            if (/^pdf\.worker\.min-[A-Za-z0-9_-]+\.js$/.test(name)) {
+              const body = fs.readFileSync(path.join(dir, name), "utf8");
+              if (/^var \w+=`\/assets\/pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs`;export\{\w+ as default\};?$/.test(body.trim())) {
+                console.log(`ok ${name} (url shim for the .mjs worker)`);
+                continue;
+              }
+            }
+            console.error(`emitted worker name outside allowlist shape: ${name}`);
+            process.exit(1);
+          }
+          for (const kind of ["crypto", "qr", "physics", "pdf"]) {
+            if (!seen.has(kind)) { console.error(`no emitted ${kind} worker asset`); process.exit(1); }
+          }
+          EOF
       - name: Start app and run the Chromium gate
         env:
           ALTCHA_HMAC_KEY: ci-throwaway-pow-hmac-key-not-a-secret
