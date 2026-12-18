@@ -3399,6 +3399,20 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_STANDBY",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/cron-auth.ts",
+    "src/lib/selfhost-policy.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_SUBJECT_MASTER_KEY",
    "class": "required-secret",
    "owner": "rout-core",

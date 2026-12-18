@@ -51,25 +51,27 @@ boot() {
   $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
-  curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H 'Host: rout.be' http://127.0.0.1/api/public/health > /tmp/health.json
+  # Prod-shape Caddy: http sites redirect to https; health over https
+  # (internal CA in CI, hence -k + --resolve to loopback).
+  curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health > /tmp/health.json
   cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
   grep -q '"schema":"0334"' /tmp/health.json
-  curl -fsS -H 'Host: rout.be' http://127.0.0.1/api/healthz >/dev/null
-  curl -fsS -H 'Host: rout.dlp.li' http://127.0.0.1/api/healthz >/dev/null
+  curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
+  curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
   # Admin isolation: public build must not serve admin, admin host only portal.
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: rout.be' http://127.0.0.1/admin)
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve rout.be:443:127.0.0.1 https://rout.be/admin)
   test "$code" = 404
   code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1/api/healthz)
   test "$code" != 200
   # Passkey options must be a structured auth answer, never a 500.
-  code=$(curl -s -o /tmp/passkey.json -w '%{http_code}' -H 'Host: rout.be' -H 'Origin: https://rout.be' http://127.0.0.1/api/auth/passkey/generate-authenticate-options)
+  code=$(curl -sk -o /tmp/passkey.json -w '%{http_code}' --resolve rout.be:443:127.0.0.1 -H 'Origin: https://rout.be' https://rout.be/api/auth/passkey/generate-authenticate-options)
   cat /tmp/passkey.json; echo; test "$code" = 200; grep -q '"challenge"' /tmp/passkey.json
   # WASM crypto engine executes inside the built public image.
   docker exec rout-single-rout-1 bun -e 'const fs=require("fs"); const p="dist/server/index.mjs"; if(!fs.existsSync(p)) process.exit(1); console.log("wasm_bundle_present")' || \
   $DC exec -T rout bun -e 'console.log("wasm_runtime_ok", typeof WebAssembly)'
   # Zero-IP: send a marker forwarded IP, assert it never lands in logs.
-  curl -s -H 'Host: rout.be' -H 'X-Forwarded-For: 203.0.113.99' http://127.0.0.1/api/healthz >/dev/null
+  curl -sk --resolve rout.be:443:127.0.0.1 -H 'X-Forwarded-For: 203.0.113.99' https://rout.be/api/healthz >/dev/null
   sleep 2
   if $DC logs --no-color rout rout-admin caddy | grep -q '203.0.113.99'; then echo "zero-IP leak" >&2; exit 1; fi
   # Isolation: rout cannot resolve/reach rout-admin service name.
@@ -101,8 +103,9 @@ boot() {
   grep -q 'NET_BIND_SERVICE' /tmp/caddy-inspect.txt
   for stack in 4 6; do
     if [ "$stack" = 4 ]; then base='http://127.0.0.1'; else base='http://[::1]'; fi
-    curl -fsS -$stack -H 'Host: rout.be' $base/api/healthz >/dev/null
-    curl -fsS -$stack -H 'Host: rout.dlp.li' $base/api/healthz >/dev/null
+    # http on both stacks is the redirect site (prod shape).
+    loc=$(curl -s -$stack -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: rout.be' "$base/api/healthz")
+    case "$loc" in '301 https://rout.be/api/healthz') ;; *) echo "http redirect wrong ipv$stack: $loc" >&2; exit 1;; esac
     loc=$(curl -s -$stack -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: www.rout.be' "$base/test?a=1")
     echo "www_http_ipv$stack $loc"
     case "$loc" in '301 https://rout.be/test?a=1'|'308 https://rout.be/test?a=1') ;; *) echo "www redirect wrong: $loc" >&2; exit 1;; esac
@@ -178,5 +181,5 @@ test "$code" = 401 || { echo "cron wrong-secret: HTTP $code, want 401" >&2; exit
 ROUT_STANDBY=true $DC up -d --wait --wait-timeout 180 rout
 code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret-0123456789abcdef' https://rout.be/api/public/cron/cleanup-assets)
 test "$code" = 404 || { echo "standby cron: HTTP $code, want 404" >&2; exit 1; }
-curl -fsS -H 'Host: rout.be' http://127.0.0.1/api/healthz >/dev/null
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
 echo "standby_cron_off_ok"
