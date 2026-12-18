@@ -45,6 +45,32 @@ DC="docker compose -f compose.yml -f compose.ci.yml"
 # no rout-v6-* socket-proxyd units exist any more (rout-pull disables
 # and removes them before rout-single starts on upgraded nodes).
 test ! -e systemd/rout-v6-http.socket
+# Standby/internal wiring through PRODUCTION compose interpolation.
+# compose.ci.yml overrides the caddy volume to Caddyfile.internal, so
+# proving it under $DC would mask a hardcoded ./Caddyfile in
+# compose.yml (ACME on the standby beside live). Render compose.yml
+# with only env_file redirected to the CI fixtures: agent-rendered
+# CADDYFILE/ROUT_STANDBY must select internal+standby, and unset vars
+# must reproduce the legacy node (ACME Caddyfile, cron on).
+cat > /tmp/compose-wiring.yml <<EOF
+services:
+  rout:
+    env_file: !override [$(pwd)/ci/rout.env]
+  rout-admin:
+    env_file: !override [$(pwd)/ci/rout-admin.env]
+EOF
+CADDYFILE=./Caddyfile.internal ROUT_STANDBY=true docker compose -f compose.yml -f /tmp/compose-wiring.yml config > /tmp/compose-standby.yml
+grep -Eq 'source: .*/Caddyfile\.internal$' /tmp/compose-standby.yml
+grep -q 'target: /etc/caddy/Caddyfile' /tmp/compose-standby.yml
+grep -Eq 'ROUT_STANDBY: "?true"?' /tmp/compose-standby.yml
+env -u CADDYFILE -u ROUT_STANDBY docker compose -f compose.yml -f /tmp/compose-wiring.yml config > /tmp/compose-legacy.yml
+grep -Eq 'source: .*/Caddyfile$' /tmp/compose-legacy.yml
+if grep -q 'Caddyfile\.internal' /tmp/compose-legacy.yml; then echo "legacy render leaked internal Caddyfile" >&2; exit 1; fi
+grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
+# Bundle daemon.json is what first apply installs over cloud-init:
+# userland-proxy must stay false there (DNAT gateway peer rule).
+grep -q '"userland-proxy":false' docker/daemon.json
+echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
 cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
@@ -191,8 +217,18 @@ echo "reboot_ok"
 # normal mode first, so the 404 is the standby gate, not a dead route.
 code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer wrong-secret' https://rout.be/api/public/cron/cleanup-assets)
 test "$code" = 401 || { echo "cron wrong-secret: HTTP $code, want 401" >&2; exit 1; }
+test "$(docker exec rout-single-rout-1 printenv ROUT_STANDBY)" = false
+# Internal CA at runtime, no ACME: mounted Caddyfile is the internal
+# variant (tls internal, no email directive) and Caddy never logs an
+# ACME attempt while serving the boot/reboot proof above.
+docker inspect rout-single-caddy-1 --format '{{json .Mounts}}' | grep -q 'Caddyfile.internal'
+docker exec rout-single-caddy-1 grep -q 'tls internal' /etc/caddy/Caddyfile
+if docker exec rout-single-caddy-1 grep -Eq '^[[:space:]]*email[[:space:]]' /etc/caddy/Caddyfile; then echo "internal Caddyfile carries ACME email" >&2; exit 1; fi
+if $DC logs --no-color caddy | grep -qi 'acme'; then echo "caddy attempted ACME in internal mode" >&2; $DC logs --no-color caddy | grep -i 'acme' >&2; exit 1; fi
+echo "internal_no_acme_ok"
 ROUT_STANDBY=true $DC up -d --wait --wait-timeout 180 rout
 code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret-0123456789abcdef' https://rout.be/api/public/cron/cleanup-assets)
 test "$code" = 404 || { echo "standby cron: HTTP $code, want 404" >&2; exit 1; }
 curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
-echo "standby_cron_off_ok"
+test "$(docker exec rout-single-rout-1 printenv ROUT_STANDBY)" = true
+echo "standby_cron_off_ok internal_no_acme_ok"

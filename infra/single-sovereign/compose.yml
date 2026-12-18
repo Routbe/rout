@@ -88,7 +88,9 @@ services:
     network_mode: host
     environment: {ACME_EMAIL: "${ACME_EMAIL:?required}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Agent renders CADDYFILE from caddy_mode (internal standby vs
+      # ACME active); legacy nodes without the key keep ./Caddyfile.
+      - ${CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
