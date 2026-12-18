@@ -8,8 +8,8 @@
     "ci/test-pull.py": "sha256:880cda125dc3b632eb91135c50196c0605779faf687df9b02a3e5d4e93012ef0",
     "ci/test-secrets.sh": "sha256:f519f868c1e81a236a164761bb33fa6109023cc963d485a492a484527702eb45",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
-    "compose.ci.yml": "sha256:d77c7c18405831798683895e80398d042ea0753b06cf722c3dd352744e5df492",
-    "compose.yml": "sha256:a652d4963811b6ddab938446254de1bd02917180d8ce879a897292f3baeff1ee",
+    "compose.ci.yml": "sha256:7c4c2dbfc1b173e6d0be93c1e289f01396603fc6f0a5a5d859a6aff1c5588f40",
+    "compose.yml": "sha256:88af1604dc4fbab7dc434dede62390e88e9490c2cc27fcfba14faf0b39c0b728",
     "env/rout-admin.env.example": "sha256:ebb39cc6a3d706f8ba330407905b9934b874f81da1ead2508e7a89b38b65077d",
     "env/rout.env.example": "sha256:8f58471f124bbe3eb454afc5ee9b70f4fc16b484a26217052586e76fff84137f",
     "gitops/README.md": "sha256:c73432260330a8eea1a306f1feb62f45703bbd252216186b604094e4166cef32",
@@ -20,11 +20,11 @@
     "nftables-single.nft": "sha256:07eda0071ee3067711c9ad43e92e00cddde8557996d08b46e86f98396bb9414f",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
     "scripts/check-alerts.py": "sha256:922c66502b19bb70f16874bc755ac099a9dce17277d4424907648ebb78d54a23",
-    "scripts/e2e.sh": "sha256:94890182ab73e3e83cba1ea9edae065923d586680412490952c852b9ec6df859",
+    "scripts/e2e.sh": "sha256:7e5fb21ec0131fc200974475f4db927b563e7baf775e23b7ed2d4a0336482e77",
     "scripts/install.sh": "sha256:135ec1c24a8c4eef66b1bf3509c96d6662f939888f2d4fc9d7c5aed56448cc28",
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
     "scripts/ram-sampler.py": "sha256:a1d0c3ec0ccadadd58a76f842da2c4644832115b7e016612821e5710b5957705",
-    "scripts/rout-pull.py": "sha256:00e9d7ccc348daccdcd85452c9ab8c832da176b69878a149b7dbdcdc77d46fe8",
+    "scripts/rout-pull.py": "sha256:0ada2f5174908910717742b2c584f22d6c25b9b4f345269e5568481d82851ee2",
     "scripts/rout-secrets.py": "sha256:e0c65456ec53defceb2e6f986291cfcf4e6b7f30026daa4e962c1890c329a40d",
     "scripts/verify-bundle.py": "sha256:a12fbf342da2d44b2221e2f63a704140f699b1bc5be55818e59162aae39b7d42",
     "systemd/rout-alert-check.service": "sha256:eaf3cb6d012054cd22a7f725a4a8f6c5d1845f170739757abd7ec2e3a7b7ed35",
@@ -34,6 +34,12 @@
     "systemd/rout-pull.timer": "sha256:0939558cf437f26a1ef4fa60c8259e52ef306ff51b737499abe30d8b21b0f9d6",
     "systemd/rout-ram-sampler.service": "sha256:46998055e27f2f8819897bca100d08d4abc3ee1b9eafb7076684f716a6e498eb",
     "systemd/rout-secrets.service": "sha256:d18346ad7559cb27126661e67a4123c1d4017905903f5fe81930e8e2d481ee51",
-    "systemd/rout-single.service": "sha256:7a0a70aa980cb82be93c4f0afe614e7c9d5cce1a5cda01311881af623f193e01"
+    "systemd/rout-single.service": "sha256:7a0a70aa980cb82be93c4f0afe614e7c9d5cce1a5cda01311881af623f193e01",
+    "systemd/rout-v6-http.service": "sha256:0cd1dea8e818a9391d26cd4c541ed4d1c83b56faf7c36e273759001e0cb2397f",
+    "systemd/rout-v6-http.socket": "sha256:ce9674021dc663fafde0756f634b7afda835c692ce85c29157e67e6a60ae08da",
+    "systemd/rout-v6-https-udp.service": "sha256:d8868d1fbd2ecd6f98779d4b7161e6532d47282f1b6ef542b6b8a514eadecaf3",
+    "systemd/rout-v6-https-udp.socket": "sha256:ba434d11a338a23d876380442d6ab42794f7d746b83a3f48bc3df34b3a60c4b8",
+    "systemd/rout-v6-https.service": "sha256:485f41353faa2c6fdefc62caf8542dd3cae66cbca696cd08264dea3663a32e8f",
+    "systemd/rout-v6-https.socket": "sha256:dc8b1b9854317990a2540cf07ca424be9641db600791acc0054a445b0ce3194f"
   }
 }
