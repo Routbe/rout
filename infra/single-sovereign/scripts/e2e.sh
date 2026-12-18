@@ -135,7 +135,7 @@ boot() {
   grep -q 'table inet rout_single' nftables-single.nft
   grep -q 'tcp dport {80,443} accept' nftables-single.nft
   grep -q 'udp dport 443 accept' nftables-single.nft
-  if command -v nft >/dev/null; then nft -c -f nftables-single.nft; fi
+  if command -v nft >/dev/null; then sudo -n nft -c -f nftables-single.nft; fi
   # Prod Caddyfile carries all three ACME names; www never proxies.
   grep -q '^www\.rout\.be {' Caddyfile
   grep -q '^rout\.be {' Caddyfile
