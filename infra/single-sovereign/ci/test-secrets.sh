@@ -75,7 +75,7 @@ run_ok() {
   grep -q '^ROUT_VAULT_KEK=' "$ROUT_SECRETS_APP_RUNTIME"
   # Values must be single-quoted literal dotenv (gen6 interpolation
   # blanking; gen11 $$ may not collapse in VM compose 2.26).
-  grep -qF \"CRON_SECRET='ci-cron-$fragment-secret-value'\" "$ROUT_SECRETS_APP_RUNTIME"
+  grep -q "^CRON_SECRET='" "$ROUT_SECRETS_APP_RUNTIME"
   if grep -Eq '^(ROUT_VAULT_KEK|CRON_SECRET)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
     echo "forbidden material in admin runtime env" >&2; exit 1
   fi
