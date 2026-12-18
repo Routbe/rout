@@ -102,16 +102,37 @@ try {
   await send("Log.enable");
   await send("Network.enable");
   // Intercept the magic-link submit: capture the proof header, answer
-  // locally, never send e-mail and never touch a database.
+  // locally, never send e-mail and never touch a database. Also pause
+  // the crypto-enclave worker script at the response stage to capture
+  // its real status/headers (the dedicated-worker response is reported
+  // on the worker target, so Network.responseReceived on this page
+  // session never sees it), then continue it unchanged.
   await send("Fetch.enable", {
-    patterns: [{ urlPattern: "*sign-in/magic-link*", requestStage: "Request" }],
+    patterns: [
+      { urlPattern: "*sign-in/magic-link*", requestStage: "Request" },
+      { urlPattern: "*/assets/crypto.worker-*.js", requestStage: "Response" },
+    ],
   });
   let magicLinkProof = null;
+  let cryptoWorkerFetchResponse = null;
   const handledFetch = new Set();
   const pumpFetch = setInterval(async () => {
     for (const e of events) {
       if (e.method === "Fetch.requestPaused" && !handledFetch.has(e.params.requestId)) {
         handledFetch.add(e.params.requestId);
+        if (e.params.responseStatusCode !== undefined) {
+          const headers = {};
+          for (const h of e.params.responseHeaders || []) {
+            headers[h.name.toLowerCase()] = h.value;
+          }
+          cryptoWorkerFetchResponse = {
+            url: e.params.request.url,
+            status: e.params.responseStatusCode,
+            headers,
+          };
+          await send("Fetch.continueResponse", { requestId: e.params.requestId });
+          continue;
+        }
         magicLinkProof =
           e.params.request.headers["x-altcha"] || e.params.request.headers["X-Altcha"] || null;
         await send("Fetch.fulfillRequest", {
@@ -288,44 +309,10 @@ try {
   // allowlist shape, and the response must carry the origin-isolated
   // headers a COEP document demands (the Nitro hook app-direct, the
   // Caddy backstop at the edge — same values, parity-tested).
-  // The dedicated-worker script response is reported on the worker
-  // target, not the page session, so responseReceived may never fire
-  // here even though the request did. Fetch the exact emitted URL the
-  // browser requested and assert status/headers on that response; the
-  // browser-side fetch itself is proven by the request + roundtrip.
-  let cryptoWorker = cryptoWorkerResponses[0];
-  if (!cryptoWorker && cryptoWorkerRequests[0]) {
-    try {
-      // Reconstruct from the operator-supplied base plus the
-      // regex-pinned basename only: the browser-reported URL is never
-      // fetched as-is (no SSRF surface through a page-controlled URL).
-      const reported = new URL(cryptoWorkerRequests[0]);
-      const baseUrl = new URL(base);
-      const basename = /^\/assets\/(crypto\.worker-[A-Za-z0-9_-]+\.js)$/.exec(
-        reported.pathname,
-      )?.[1];
-      // Host allowlist: the gate only ever fetches its known targets
-      // (local CI app, the two production hosts), never a host taken
-      // from the page or an arbitrary --url value.
-      const allowedHosts = new Set(["127.0.0.1", "localhost", "rout.be", "rout.dlp.li"]);
-      if (!allowedHosts.has(baseUrl.hostname)) {
-        throw new Error(`gate target host not allowlisted for worker fetch: ${baseUrl.hostname}`);
-      }
-      if (reported.origin !== baseUrl.origin || !basename) {
-        throw new Error(`crypto worker URL outside gate origin/allowlist: ${reported.pathname}`);
-      }
-      const workerUrl = new URL(`/assets/${basename}`, baseUrl);
-      const res = await fetch(workerUrl);
-      const headers = {};
-      res.headers.forEach((v, k) => {
-        headers[k.toLowerCase()] = v;
-      });
-      await res.arrayBuffer();
-      cryptoWorker = { url: workerUrl.href, status: res.status, headers };
-    } catch (err) {
-      check("crypto-enclave worker URL fetchable from gate", false, String(err));
-    }
-  }
+  // Status/headers come from the Fetch response-stage capture above
+  // (real browser response), falling back to Network.responseReceived
+  // if the browser ever reports the worker script there.
+  const cryptoWorker = cryptoWorkerResponses[0] || cryptoWorkerFetchResponse;
   check(
     "crypto-enclave worker fetched under allowlisted emitted name",
     Boolean(cryptoWorker),
