@@ -123,10 +123,10 @@ boot() {
   echo "client_ip_seen_by_caddy ipv4=$cip4 ipv6=$cip6"
   test -n "$cip4"; test -n "$cip6"
   # Caddy /data persistence across recreate (cert storage volume).
-  if docker exec rout-single-caddy-1 test -f /data/ci-persist-marker; then
+  if docker exec rout-single-caddy-1 test -f /data/caddy/ci-persist-marker; then
     echo "caddy_data_persist_ok"
   else
-    docker exec rout-single-caddy-1 sh -c 'echo ok > /data/ci-persist-marker'
+    docker exec rout-single-caddy-1 sh -c 'echo ok > /data/caddy/ci-persist-marker'
     echo "caddy_data_marker_written"
   fi
   # nftables parity: inet table (v4+v6), input only 80/443 tcp + 443 udp
