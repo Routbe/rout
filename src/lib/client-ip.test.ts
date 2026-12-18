@@ -170,6 +170,11 @@ describe("trusted-proxy client IP (Prio-1)", () => {
     expect(compose).toContain("subnet: 172.31.241.0/24, gateway: 172.31.241.1");
     expect(compose).toContain('ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1"');
     expect(compose).toContain('ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1"');
+    // Runtime images copy selfhost-policy.ts by name for the pre-flight;
+    // its client-ip import must be copied too or boot crash-loops.
+    for (const file of ["Dockerfile", "Dockerfile.hermetic"]) {
+      expect(readFileSync(file, "utf8"), file).toContain("/app/src/lib/client-ip.ts");
+    }
     const composeCi = readFileSync("infra/single-sovereign/compose.ci.yml", "utf8");
     expect(composeCi).toContain("subnet: 172.31.242.0/24, gateway: 172.31.242.1");
     expect(composeCi).toContain("subnet: 172.31.243.0/24, gateway: 172.31.243.1");
