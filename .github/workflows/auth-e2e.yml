@@ -113,7 +113,7 @@ jobs:
             sleep 2
           done
           curl -sf -o /dev/null http://127.0.0.1:3000/login
-          node scripts/auth-e2e-chromium.mjs --url http://127.0.0.1:3000 2>&1 | tee "$RUNNER_TEMP/chromium-report.txt"
+          node scripts/auth-e2e-chromium.mjs --url http://127.0.0.1:3000 --mobile 2>&1 | tee "$RUNNER_TEMP/chromium-report.txt"
 
       # Evidence only for the local-build gate at this commit; a
       # post-deploy run against a live URL proves nothing about the SHA.

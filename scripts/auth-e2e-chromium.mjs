@@ -34,8 +34,15 @@ import path from "node:path";
 const args = process.argv.slice(2);
 const urlFlag = args.indexOf("--url");
 const base = (urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:3000").replace(/\/$/, "");
+const mobile = args.includes("--mobile");
+const expectXRobots = args.includes("--expect-x-robots");
 const chromeBin = process.env.CHROME_BIN || "google-chrome";
 const extraFlags = (process.env.CHROME_FLAGS || "").split(/\s+/).filter(Boolean);
+// Host-resolver rules contain spaces; pass via dedicated env so they
+// stay one flag (space-split = "Multiple targets are not supported").
+if (process.env.CHROME_HOST_RESOLVER_RULES) {
+  extraFlags.push(`--host-resolver-rules=${process.env.CHROME_HOST_RESOLVER_RULES}`);
+}
 const port = 9339;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "rout-auth-e2e-"));
 const chrome = spawn(
@@ -101,6 +108,19 @@ try {
   await send("Runtime.enable");
   await send("Log.enable");
   await send("Network.enable");
+  // Cold cache always (fresh profile + cache disabled): the live
+  // enclave_crashed was observed incognito/cold, where no stale good
+  // asset copy can mask a broken worker response.
+  await send("Network.setCacheDisabled", { cacheDisabled: true });
+  if (mobile) {
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: 412, height: 915, deviceScaleFactor: 2.625, mobile: true,
+    });
+    await send("Emulation.setUserAgentOverride", {
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36",
+    });
+  }
   // Intercept the magic-link submit: capture the proof header, answer
   // locally, never send e-mail and never touch a database. Also pause
   // the crypto-enclave worker script at the response stage to capture
@@ -111,10 +131,21 @@ try {
     patterns: [
       { urlPattern: "*sign-in/magic-link*", requestStage: "Request" },
       { urlPattern: "*/assets/crypto.worker-*.js", requestStage: "Response" },
+      { urlPattern: "*/login*", requestStage: "Response" },
+      { urlPattern: "*/auth/sign-in*", requestStage: "Response" },
     ],
   });
   let magicLinkProof = null;
   let cryptoWorkerFetchResponse = null;
+  let documentHeaderCounts = null;
+  const countHeaders = (list) => {
+    const counts = {};
+    for (const h of list || []) {
+      const k = h.name.toLowerCase();
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    return counts;
+  };
   const handledFetch = new Set();
   const pumpFetch = setInterval(async () => {
     for (const e of events) {
@@ -125,11 +156,21 @@ try {
           for (const h of e.params.responseHeaders || []) {
             headers[h.name.toLowerCase()] = h.value;
           }
-          cryptoWorkerFetchResponse = {
-            url: e.params.request.url,
-            status: e.params.responseStatusCode,
-            headers,
-          };
+          // Raw list counts, case-insensitive, no dict collapse:
+          // duplicated COEP (Nitro + plain Caddy header ops) is
+          // invalid and blocks the worker — enclave_crashed live
+          // 2026-12-18. Values alone cannot see that class.
+          const headerCounts = countHeaders(e.params.responseHeaders);
+          if (/\/assets\/crypto\.worker-/.test(e.params.request.url)) {
+            cryptoWorkerFetchResponse = {
+              url: e.params.request.url,
+              status: e.params.responseStatusCode,
+              headers,
+              headerCounts,
+            };
+          } else if (e.params.responseStatusCode === 200) {
+            documentHeaderCounts = headerCounts;
+          }
           await send("Fetch.continueResponse", { requestId: e.params.requestId });
           continue;
         }
@@ -200,7 +241,7 @@ try {
   check("passkey sign-in button present", passkeyButton === true);
 
   await evl(
-    "[...document.querySelectorAll('button')].find(b => /continue with email|verder met e-mail/i.test(b.textContent))?.click(); true",
+    "[...document.querySelectorAll('button')].find(b => /continue with email|verder met e-mail|send me a sign-in link|stuur me een inloglink/i.test(b.textContent))?.click(); true",
   );
   await waitFor("true", 1, "noop").catch(() => {});
   await sleep(8000);
@@ -312,7 +353,7 @@ try {
   // Status/headers come from the Fetch response-stage capture above
   // (real browser response), falling back to Network.responseReceived
   // if the browser ever reports the worker script there.
-  const cryptoWorker = cryptoWorkerResponses[0] || cryptoWorkerFetchResponse;
+  const cryptoWorker = cryptoWorkerFetchResponse || cryptoWorkerResponses[0];
   check(
     "crypto-enclave worker fetched under allowlisted emitted name",
     Boolean(cryptoWorker),
@@ -344,6 +385,31 @@ try {
         (h["content-security-policy"] || "").includes("connect-src 'none'") &&
         (h["content-security-policy"] || "").includes("'wasm-unsafe-eval'"),
       h["content-security-policy"] || "(missing)",
+    );
+  }
+  if (cryptoWorker?.headerCounts) {
+    for (const name of [
+      "cross-origin-embedder-policy",
+      "cross-origin-opener-policy",
+      "cross-origin-resource-policy",
+      "content-security-policy",
+      "x-content-type-options",
+      "referrer-policy",
+    ]) {
+      check(
+        `crypto-enclave worker ${name} exactly once on the wire`,
+        cryptoWorker.headerCounts[name] === 1,
+        `count=${cryptoWorker.headerCounts[name] ?? 0}`,
+      );
+    }
+  } else {
+    check("crypto-enclave worker raw header counts captured", false, "no Fetch response capture");
+  }
+  if (expectXRobots) {
+    check(
+      "admin document x-robots-tag exactly once on the wire",
+      documentHeaderCounts?.["x-robots-tag"] === 1,
+      `count=${documentHeaderCounts?.["x-robots-tag"] ?? 0}`,
     );
   }
   // Enclave roundtrip: the intercepted magic-link proof could only be

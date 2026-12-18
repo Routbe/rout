@@ -925,6 +925,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "CHROME_HOST_RESOLVER_RULES",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "CHROMIUM_PATH",
    "class": "worker-config",
    "owner": "rout-app",

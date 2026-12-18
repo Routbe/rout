@@ -43,6 +43,26 @@ www.rout.be {
 	redir https://rout.be{uri} permanent
 }
 (rout_proxy) {
+	@workers path_regexp ^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$
+	header @workers {
+		defer
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	@pdfworker path_regexp ^/assets/pdf\.worker\.min-[^/]+\.mjs$
+	header @pdfworker {
+		defer
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
 	@internal path /api/internal /api/internal/* /api/readyz
 	respond @internal 403
 	reverse_proxy {args[0]} {
@@ -66,7 +86,10 @@ rout.be {
 rout.dlp.li {
 	tls internal
 	header -Server
-	header X-Robots-Tag "noindex, nofollow, noarchive"
+	header {
+		defer
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
 	import rout_proxy 127.0.0.1:3001
 }
 

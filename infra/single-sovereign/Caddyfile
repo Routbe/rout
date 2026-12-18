@@ -48,11 +48,14 @@ www.rout.be {
 	# (the app/Nitro hook sets the same; a COEP document blocks a worker
 	# whose response lacks COEP, even same-origin). Byte-identical values
 	# to the root Caddyfile, scripts/nitro-target.ts and
-	# scripts/nitro-worker-headers-plugin.ts — parity is test-enforced
+	# scripts/nitro-worker-headers-plugin.ts — defer = replace upstream copy at write time, exactly one
+	# copy on the wire (plain header ops duplicate Nitro's; duplicated
+	# COEP is invalid and blocks the worker). Parity is test-enforced
 	# (src/lib/worker-headers-parity.test.ts). This edge is the backstop
 	# if the Nitro response hook ever stops firing for static assets.
 	@workers path_regexp ^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$
 	header @workers {
+		defer
 		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
 		Cross-Origin-Embedder-Policy "require-corp"
 		Cross-Origin-Opener-Policy "same-origin"
@@ -62,6 +65,7 @@ www.rout.be {
 	}
 	@pdfworker path_regexp ^/assets/pdf\.worker\.min-[^/]+\.mjs$
 	header @pdfworker {
+		defer
 		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'"
 		Cross-Origin-Embedder-Policy "require-corp"
 		Cross-Origin-Opener-Policy "same-origin"
@@ -96,7 +100,10 @@ rout.dlp.li {
 		curves x25519mlkem768 x25519 secp256r1
 	}
 	header -Server
-	header X-Robots-Tag "noindex, nofollow, noarchive"
+	header {
+		defer
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
 	import rout_proxy 127.0.0.1:3001
 }
 
