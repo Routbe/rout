@@ -212,6 +212,11 @@ def main():
         assert daemon["builder"]["gc"]["defaultKeepStorage"] == "15GB", daemon
         assert daemon["log-opts"] == {"max-size": "10m", "max-file": "3"}, daemon
         assert daemon["icc"] is False and daemon["live-restore"] is True, daemon
+        # DNAT loopback publish (compose ROUT_TRUSTED_PEERS gateway
+        # rule) requires userland-proxy off in the BUNDLE daemon.json,
+        # not only in cloud-init: first apply installs the bundle file
+        # over the bootstrap one and must not drop the key.
+        assert daemon["userland-proxy"] is False, daemon
         journald = (root / "etc/systemd/journald.conf.d/rout.conf").read_text()
         assert "SystemMaxUse=1G" in journald, journald
         assert (root / "etc/systemd/system/rout-prune.timer").exists()
@@ -348,6 +353,18 @@ def main():
         # $ escaping lives in rout-secrets.py instead. Guard both.
         compose = (BUNDLE / "compose.yml").read_text()
         assert "\n        format: raw" not in compose, compose
+        # Standby/internal wiring: compose must consume the agent-
+        # rendered CADDYFILE/ROUT_STANDBY, with legacy defaults that
+        # reproduce the pre-blue/green node (ACME Caddyfile, cron on).
+        # A hardcoded ./Caddyfile volume would run ACME on the standby
+        # beside live v8; a missing ROUT_STANDBY render leaves cron on.
+        assert "- ${CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro" in compose, compose
+        assert "- ./Caddyfile:/etc/caddy/Caddyfile:ro" not in compose, compose
+        assert 'ROUT_STANDBY: "${ROUT_STANDBY:-false}"' in compose, compose
+        internal = (BUNDLE / "Caddyfile.internal").read_text()
+        assert internal.count("tls internal") == 3, internal
+        assert "email" not in internal and "acme" not in internal.lower().replace(
+            "no acme account, no public issuance", ""), internal
         secrets_py = (BUNDLE / "scripts/rout-secrets.py").read_text()
         assert "def render_runtime" in secrets_py, secrets_py
         pull_py = (BUNDLE / "scripts/rout-pull.py").read_text()
@@ -493,6 +510,7 @@ def main():
         env2_text = (root2 / "etc/rout/single-sovereign.env").read_text()
         assert "ROUT_INSTANCE=v9\n" in env2_text, env2_text
         assert "ROUT_INSTANCE_ROLE=standby\n" in env2_text, env2_text
+        assert "ROUT_STANDBY=true\n" in env2_text, env2_text
         assert "CADDYFILE=./Caddyfile.internal\n" in env2_text, env2_text
         applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
         assert applied2["instance"] == "v9" and applied2["role"] == "standby"
@@ -516,6 +534,7 @@ def main():
         pull2(0)
         env2_text = (root2 / "etc/rout/single-sovereign.env").read_text()
         assert "ROUT_INSTANCE_ROLE=active\n" in env2_text, env2_text
+        assert "ROUT_STANDBY=false\n" in env2_text, env2_text
         assert "CADDYFILE=./Caddyfile\n" in env2_text, env2_text
 
         # Disk abort: thresholds above any real free space abort

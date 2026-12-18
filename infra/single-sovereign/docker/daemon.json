@@ -1,1 +1,1 @@
-{"builder":{"gc":{"defaultKeepStorage":"15GB","enabled":true}},"icc":false,"live-restore":true,"log-driver":"json-file","log-opts":{"max-file":"3","max-size":"10m"},"no-new-privileges":true}
+{"builder":{"gc":{"defaultKeepStorage":"15GB","enabled":true}},"icc":false,"live-restore":true,"log-driver":"json-file","log-opts":{"max-file":"3","max-size":"10m"},"no-new-privileges":true,"userland-proxy":false}

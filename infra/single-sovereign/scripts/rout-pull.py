@@ -671,13 +671,19 @@ def install_bundle(desired, tags, instance=None):
         f"ACME_EMAIL={desired['acme_email']}\n"
     )
     if instance is not None:
-        # Cutover switches for compose (PR-B consumes them; inert
-        # until then). Legacy env stays byte-identical above.
+        # Cutover switches consumed by compose.yml interpolation:
+        # CADDYFILE selects internal-CA vs ACME Caddyfile, ROUT_STANDBY
+        # (from role alone, never caddy_mode) gates cron off on a
+        # standby beside live. Legacy env stays byte-identical above:
+        # compose defaults ${CADDYFILE:-./Caddyfile} and
+        # ${ROUT_STANDBY:-false} reproduce the pre-blue/green node.
         caddyfile = "./Caddyfile.internal" \
             if desired["caddy_mode"] == "internal" else "./Caddyfile"
+        standby = "true" if desired["role"] == "standby" else "false"
         env += (
             f"ROUT_INSTANCE={instance}\n"
             f"ROUT_INSTANCE_ROLE={desired['role']}\n"
+            f"ROUT_STANDBY={standby}\n"
             f"CADDYFILE={caddyfile}\n"
         )
     write_bytes_atomic(ENV_FILE, env.encode(), 0o600)
