@@ -90,9 +90,22 @@ boot() {
     set -- $spec
     grep -E "^$1 .*(\[::\]|\*|0\.0\.0\.0):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 listener" >&2; exit 1; }
   done
-  # Backends: DNAT-only publish (userland-proxy=false) has no listening
-  # socket in ss; loopback reachability + no wildcard listener is the
-  # proof. Direct backend health with the right Host per app.
+  # Backends: the 127.0.0.1 publish is DNAT (userland-proxy=false on
+  # the VM; docker-proxy in CI) -- either way the app sees a bridge
+  # gateway as transport peer, never 127.0.0.1, and there may be no
+  # listening socket in ss. Loopback reachability + no wildcard
+  # listener is the proof. Direct backend health, right Host per app.
+  # Pinned IPAM gateways + ROUT_TRUSTED_PEERS must match exactly, or
+  # x-real-ip is stripped and every client shares the unknown bucket
+  # (the bucket proof below then fails on the IPv6 first request).
+  for net_gw in 'rout-single_rout-egress 172.31.240.1' 'rout-single_admin-egress 172.31.241.1' 'rout-single_ci-db-public 172.31.242.1' 'rout-single_ci-db-admin 172.31.243.1'; do
+    set -- $net_gw
+    gw=$(docker network inspect "$1" --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
+    test "$gw" = "$2" || { echo "gateway $1: $gw != $2" >&2; exit 1; }
+  done
+  test "$(docker exec rout-single-rout-1 printenv ROUT_TRUSTED_PEERS)" = '127.0.0.1,::1,172.31.240.1,172.31.242.1'
+  test "$(docker exec rout-single-rout-admin-1 printenv ROUT_TRUSTED_PEERS)" = '127.0.0.1,::1,172.31.241.1,172.31.243.1'
+  echo "pinned_gateways_trusted_peers_ok"
   curl -fsS -H 'Host: rout.be' http://127.0.0.1:3000/api/healthz >/dev/null
   curl -fsS -H 'Host: rout.dlp.li' http://127.0.0.1:3001/api/healthz >/dev/null
   if grep -E '^tcp .*(\[::\]|\*|0\.0\.0\.0):300[01][[:space:]]' /tmp/ss.txt >/dev/null; then echo "backend wildcard-bound" >&2; exit 1; fi

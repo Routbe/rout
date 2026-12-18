@@ -5,8 +5,10 @@
 	# Host-network Caddy binds 80/443 itself, dual-stack ([::] with
 	# bindv6only=0): no docker-proxy publish, no systemd-socket-proxyd
 	# IPv6 shim. Backends are loopback-only publishes (127.0.0.1:3000
-	# rout, 127.0.0.1:3001 rout-admin); the app trusts x-real-ip only
-	# from a loopback transport peer (src/lib/client-ip.ts).
+	# rout, 127.0.0.1:3001 rout-admin). The publish is DNAT, so the
+	# app sees the pinned bridge gateway as peer, not 127.0.0.1; it
+	# trusts x-real-ip only from loopback + that gateway
+	# (ROUT_TRUSTED_PEERS, src/lib/client-ip.ts).
 	log {
 		format filter {
 			wrap json

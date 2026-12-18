@@ -3516,6 +3516,20 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_TRUSTED_PEERS",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/client-ip.ts",
+    "src/lib/selfhost-policy.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_VAT_NUMBER",
    "class": "public-config",
    "owner": "rout-core",

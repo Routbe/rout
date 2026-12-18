@@ -26,11 +26,15 @@ services:
     # neutralised by rout-secrets.py writing $$ escapes, which compose
     # collapses back to a literal $ for the container.
     env_file: [/run/rout-app/runtime.env]
-    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}"}
+    # ROUT_TRUSTED_PEERS: loopback + the pinned rout-egress gateway.
+    # The 127.0.0.1 publish is DNAT (daemon userland-proxy=false), so
+    # inside the container Caddy's connection arrives from the bridge
+    # gateway 172.31.240.1, NOT from 127.0.0.1; trusting loopback only
+    # would strip x-real-ip and collapse every client into the shared
+    # "unknown" bucket. Only loopback/private entries are accepted.
+    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1"}
     # Loopback publish only: host-network Caddy is the sole external
     # ingress; nftables input-drop keeps non-local callers off 3000.
-    # The app trusts x-real-ip only from a loopback peer, which the
-    # DNAT publish preserves (daemon userland-proxy=false, cloud-init).
     ports: ["127.0.0.1:3000:3000"]
     networks: [rout-egress]
     mem_limit: 1536m
@@ -48,7 +52,9 @@ services:
     image: ${ROUT_ADMIN_IMAGE:?digest-pinned rout-admin image required}
     user: "10002:10002"
     env_file: [/run/rout-admin/runtime.env]
-    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true"}
+    # Same DNAT/gateway peer rule as rout, with the pinned
+    # admin-egress gateway 172.31.241.1.
+    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1"}
     ports: ["127.0.0.1:3001:3000"]
     networks: [admin-egress]
     mem_limit: 1024m
@@ -126,9 +132,14 @@ services:
 networks:
   # One egress network per app, shared with nobody: rout and rout-admin
   # cannot resolve or reach each other; Caddy reaches both over host
-  # loopback publishes, not a Docker network.
-  rout-egress: {}
-  admin-egress: {}
+  # loopback publishes, not a Docker network. IPAM is pinned so the
+  # bridge gateway the DNAT publish presents as transport peer is a
+  # known constant the app can allowlist (ROUT_TRUSTED_PEERS above);
+  # an unpinned gateway would drift with Docker's address pools.
+  rout-egress:
+    ipam: {config: [{subnet: 172.31.240.0/24, gateway: 172.31.240.1}]}
+  admin-egress:
+    ipam: {config: [{subnet: 172.31.241.0/24, gateway: 172.31.241.1}]}
   optional-data: {internal: true}
 volumes: {caddy-data: {}, caddy-config: {}, postgres-data: {}, openbao-data: {}}
 secrets:

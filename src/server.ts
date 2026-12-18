@@ -65,9 +65,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(rawRequest: Request, _env?: unknown, _ctx?: unknown) {
-    // Self-host loopback trust (src/lib/client-ip.ts): forwarding headers
-    // survive only from a loopback transport peer (host-network Caddy ->
-    // 127.0.0.1 backend). Every handler below sees the sanitized request.
+    // Self-host peer trust (src/lib/client-ip.ts): forwarding headers
+    // survive only from loopback or the pinned bridge gateway that the
+    // 127.0.0.1 DNAT publish presents for host-network Caddy. Every
+    // handler below sees the sanitized request.
     const request = sanitizeSelfhostForwardingHeaders(rawRequest);
     const nonce = ensureRequestNonce(request);
     const mode = appMode();

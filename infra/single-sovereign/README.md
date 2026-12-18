@@ -20,9 +20,17 @@ without separate akkoord.**
   files, published on loopback only (`127.0.0.1:3000` / `127.0.0.1:3001`)
   and sharing no Docker network. Caddy overwrites `X-Real-IP` with the
   socket peer and deletes `X-Forwarded-For`; the app trusts that header
-  only from a loopback transport peer (DNAT publish, daemon
-  `userland-proxy=false`), so spoofed forwarding headers cannot mint
-  rate-limit buckets and IPv4/IPv6 clients get real, separate buckets.
+  only from loopback or the pinned bridge gateway in
+  `ROUT_TRUSTED_PEERS`. That gateway entry is load-bearing: a
+  `127.0.0.1` publish is DNAT (daemon `userland-proxy=false`), so
+  inside the container Caddy's connection arrives masqueraded from the
+  bridge gateway, not from `127.0.0.1` — loopback-only trust would
+  strip `X-Real-IP` and collapse all clients into one `unknown`
+  bucket. Compose pins each app network's IPAM subnet+gateway
+  (`172.31.240.1` rout, `172.31.241.1` admin) so that peer is a known
+  constant, and only loopback/private entries are accepted. Spoofed
+  forwarding headers therefore cannot mint rate-limit buckets and
+  IPv4/IPv6 clients get real, separate buckets.
   nftables input counters per family+port prove whether external IPv6
   packets arrive.
 - Blue/green standby: `ROUT_STANDBY=true` (compose interpolation from
