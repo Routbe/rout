@@ -297,6 +297,7 @@ def main():
         pull_py = (BUNDLE / "scripts/rout-pull.py").read_text()
         assert "db-probe" in pull_py and "env-shape" in pull_py, pull_py
         assert "verify_full" in pull_py and "verify-selfhost" in pull_py, pull_py
+        assert "verify-diag" in pull_py, pull_py
         assert "render_runtime(app_values)" in secrets_py, secrets_py
         # Container egress must include external Neon 5432 (gen9:
         # database_verification_failed, egress was 53/80/443 only).

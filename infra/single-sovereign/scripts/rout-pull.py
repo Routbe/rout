@@ -650,14 +650,38 @@ def verify_local():
     DNS, and in CI e2e before merge."""
     import urllib.error
     for host, want in (("rout.be", (301, 302, 307, 308)), ("evil.example", (421,))):
-        req = urllib.request.Request("http://127.0.0.1/", headers={"Host": host})
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                code = resp.status
-        except urllib.error.HTTPError as e:
-            code = e.code
+        # Caddy has no healthcheck; --wait only proves it started.
+        # Gen15 activate_ok then ConnectionReset on first probe:
+        # retry while Caddy finishes starting, diag if it never does.
+        code = None
+        last_error = None
+        for _ in range(15):
+            req = urllib.request.Request("http://127.0.0.1/", headers={"Host": host})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    code = resp.status
+            except urllib.error.HTTPError as e:
+                code = e.code
+            except Exception as e:  # reset/refused while starting
+                last_error = e
+                code = None
+                time.sleep(2)
+                continue
+            break
         if code not in want:
-            raise RuntimeError(f"caddy host {host}: HTTP {code}, want {want}")
+            for cmd in ([DOCKER, "inspect", "--format",
+                         "{{.Name}} state={{.State.Status}} "
+                         "exit={{.State.ExitCode}} restarts={{.RestartCount}}",
+                         "rout-single-caddy-1"],
+                        [DOCKER, "logs", "--tail", "40", "rout-single-caddy-1"]):
+                try:
+                    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                    for line in (out.stdout + out.stderr).splitlines()[-40:]:
+                        log("verify-diag: " + line[:240])
+                except Exception as diag_error:
+                    log(f"verify-diag failed: {diag_error}")
+            raise RuntimeError(
+                f"caddy host {host}: HTTP {code}, want {want}, last_error={last_error}")
         log(f"caddy host {host}: HTTP {code}")
 
 
