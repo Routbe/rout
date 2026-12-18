@@ -37,7 +37,11 @@ const base = (urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:3000").replac
 const mobile = args.includes("--mobile");
 const expectXRobots = args.includes("--expect-x-robots");
 const chromeBin = process.env.CHROME_BIN || "google-chrome";
-const extraFlags = (process.env.CHROME_FLAGS || "").split(/\s+/).filter(Boolean);
+// Quote-aware split: --host-resolver-rules="MAP a 127.0.0.1, MAP b 127.0.0.1"
+// must stay one flag (naive split = "Multiple targets are not supported").
+const extraFlags = [...(process.env.CHROME_FLAGS || "").matchAll(/"([^"]*)"|'([^']*)'|\S+/g)].map(
+  (m) => m[1] ?? m[2] ?? m[0],
+);
 const port = 9339;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "rout-auth-e2e-"));
 const chrome = spawn(
