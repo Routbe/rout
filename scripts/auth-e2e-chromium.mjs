@@ -13,6 +13,15 @@
  *      the gate asserts the request carried a v2 proof header.
  *   2. Passkey button with a CDP virtual authenticator present.
  *   3. OAuth authorize page load.
+ *   4. Crypto-enclave worker: fetched under its emitted hashed name
+ *      (TrustedScriptURL allowlist shape), answered 200 with the
+ *      origin-isolated worker headers (COEP/CSP/CORP), no loading
+ *      failure — and a real enclave roundtrip: the magic-link proof
+ *      above only exists if takeProof's enclave hash op answered
+ *      (altcha-client identity hash), so proof + crypto-worker fetch
+ *      together prove the enclave started and replied. Any runtime
+ *      exception (incl. TrustedHTML sink throws, which the old
+ *      /trustedscript/ filter missed) fails the gate.
  * Usage: node scripts/auth-e2e-chromium.mjs [--url https://rout.dlp.li]
  * Chrome binary: $CHROME_BIN, else google-chrome / chromium on PATH.
  * Extra Chromium flags: $CHROME_FLAGS (space-separated).
@@ -93,16 +102,37 @@ try {
   await send("Log.enable");
   await send("Network.enable");
   // Intercept the magic-link submit: capture the proof header, answer
-  // locally, never send e-mail and never touch a database.
+  // locally, never send e-mail and never touch a database. Also pause
+  // the crypto-enclave worker script at the response stage to capture
+  // its real status/headers (the dedicated-worker response is reported
+  // on the worker target, so Network.responseReceived on this page
+  // session never sees it), then continue it unchanged.
   await send("Fetch.enable", {
-    patterns: [{ urlPattern: "*sign-in/magic-link*", requestStage: "Request" }],
+    patterns: [
+      { urlPattern: "*sign-in/magic-link*", requestStage: "Request" },
+      { urlPattern: "*/assets/crypto.worker-*.js", requestStage: "Response" },
+    ],
   });
   let magicLinkProof = null;
+  let cryptoWorkerFetchResponse = null;
   const handledFetch = new Set();
   const pumpFetch = setInterval(async () => {
     for (const e of events) {
       if (e.method === "Fetch.requestPaused" && !handledFetch.has(e.params.requestId)) {
         handledFetch.add(e.params.requestId);
+        if (e.params.responseStatusCode !== undefined) {
+          const headers = {};
+          for (const h of e.params.responseHeaders || []) {
+            headers[h.name.toLowerCase()] = h.value;
+          }
+          cryptoWorkerFetchResponse = {
+            url: e.params.request.url,
+            status: e.params.responseStatusCode,
+            headers,
+          };
+          await send("Fetch.continueResponse", { requestId: e.params.requestId });
+          continue;
+        }
         magicLinkProof =
           e.params.request.headers["x-altcha"] || e.params.request.headers["X-Altcha"] || null;
         await send("Fetch.fulfillRequest", {
@@ -197,38 +227,133 @@ try {
 
   clearInterval(pumpFetch);
 
-  // Console/network verdict: zero CSP / Trusted Types errors anywhere.
+  // Console/network verdict: zero CSP / Trusted Types errors anywhere,
+  // and zero uncaught runtime exceptions — a TrustedHTML sink throw
+  // ("Failed to set the 'innerHTML' property ... requires 'TrustedHTML'
+  // assignment") is a Runtime.exceptionThrown whose text matches
+  // neither /trustedscript/ nor the old Log-only breadth.
   const securityErrors = [];
+  const exceptions = [];
+  const enclaveSignals = [];
   const workerRequests = [];
+  const cryptoWorkerResponses = [];
+  const cryptoWorkerRequests = [];
+  const requestUrls = new Map();
+  const SECURITY_TEXT = /trusted ?(types|html|script)|content security policy|refused to/i;
+  const ENCLAVE_TEXT = /enclave_(unavailable|crashed)|trusted_types_policy_unavailable:[a-z-]+/i;
   for (const e of events) {
     if (e.method === "Log.entryAdded" && e.params.entry.level === "error") {
       const text = e.params.entry.text || "";
-      if (/content security policy|trusted ?types|trustedscript|refused to/i.test(text)) {
-        securityErrors.push(text);
-      }
+      if (SECURITY_TEXT.test(text)) securityErrors.push(text);
+      if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
+    }
+    if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") {
+      const text = (e.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ");
+      if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
     }
     if (e.method === "Runtime.exceptionThrown") {
-      const text = e.params.exceptionDetails?.exception?.description || "";
-      if (/trustedscript|content security policy/i.test(text)) securityErrors.push(text);
+      const text =
+        e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || "";
+      exceptions.push(text);
+      if (SECURITY_TEXT.test(text)) securityErrors.push(text);
+      if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
     }
-    if (
-      e.method === "Network.requestWillBeSent" &&
-      e.params.request.url.includes("/workers/rout-pow.js")
-    ) {
-      workerRequests.push(e.params.request.url);
+    if (e.method === "Network.requestWillBeSent") {
+      requestUrls.set(e.params.requestId, e.params.request.url);
+      if (e.params.request.url.includes("/workers/rout-pow.js")) {
+        workerRequests.push(e.params.request.url);
+      }
+      if (
+        /\/assets\/crypto\.worker-[A-Za-z0-9_-]+\.js$/.test(new URL(e.params.request.url).pathname)
+      ) {
+        cryptoWorkerRequests.push(e.params.request.url);
+      }
     }
-    if (
-      e.method === "Network.loadingFailed" &&
-      e.params.blockedReason === "coep-frame-resource-needs-coep-header"
-    ) {
-      securityErrors.push("COEP blocked a worker/resource: ERR_BLOCKED_BY_RESPONSE");
+    if (e.method === "Network.responseReceived") {
+      const url = e.params.response?.url || "";
+      if (/\/assets\/crypto\.worker-[A-Za-z0-9_-]+\.js$/.test(new URL(url).pathname)) {
+        const headers = {};
+        for (const [k, v] of Object.entries(e.params.response.headers || {})) {
+          headers[k.toLowerCase()] = v;
+        }
+        cryptoWorkerResponses.push({ url, status: e.params.response.status, headers });
+      }
+    }
+    if (e.method === "Network.loadingFailed") {
+      const url = requestUrls.get(e.params.requestId) || "";
+      if (e.params.blockedReason === "coep-frame-resource-needs-coep-header") {
+        securityErrors.push("COEP blocked a worker/resource: ERR_BLOCKED_BY_RESPONSE");
+      } else if (/\/assets\/[^/]*worker[^/]*\.(js|mjs)$/.test(url)) {
+        securityErrors.push(
+          `worker asset failed to load: ${new URL(url).pathname} (${e.params.errorText || "loadingFailed"})`,
+        );
+      }
     }
   }
-  check("zero CSP/Trusted-Types console errors", securityErrors.length === 0, securityErrors.join(" | "));
+  check(
+    "zero CSP/Trusted-Types console errors",
+    securityErrors.length === 0,
+    securityErrors.join(" | "),
+  );
+  check(
+    "zero uncaught runtime exceptions (TrustedHTML sinks included)",
+    exceptions.length === 0,
+    exceptions.join(" | ").slice(0, 500),
+  );
   check(
     "dedicated proof-of-work worker fetched same-origin",
     workerRequests.length > 0,
     JSON.stringify(workerRequests),
+  );
+  // Crypto-enclave worker: emitted name must match the TrustedScriptURL
+  // allowlist shape, and the response must carry the origin-isolated
+  // headers a COEP document demands (the Nitro hook app-direct, the
+  // Caddy backstop at the edge — same values, parity-tested).
+  // Status/headers come from the Fetch response-stage capture above
+  // (real browser response), falling back to Network.responseReceived
+  // if the browser ever reports the worker script there.
+  const cryptoWorker = cryptoWorkerResponses[0] || cryptoWorkerFetchResponse;
+  check(
+    "crypto-enclave worker fetched under allowlisted emitted name",
+    Boolean(cryptoWorker),
+    cryptoWorker
+      ? new URL(cryptoWorker.url).pathname
+      : "no /assets/crypto.worker-<hash>.js response seen",
+  );
+  if (cryptoWorker) {
+    const h = cryptoWorker.headers;
+    check(
+      "crypto-enclave worker answered 200",
+      cryptoWorker.status === 200,
+      String(cryptoWorker.status),
+    );
+    check(
+      "crypto-enclave worker carries COEP/CORP/COOP isolation headers",
+      h["cross-origin-embedder-policy"] === "require-corp" &&
+        h["cross-origin-resource-policy"] === "same-origin" &&
+        h["cross-origin-opener-policy"] === "same-origin",
+      JSON.stringify({
+        coep: h["cross-origin-embedder-policy"],
+        corp: h["cross-origin-resource-policy"],
+        coop: h["cross-origin-opener-policy"],
+      }),
+    );
+    check(
+      "crypto-enclave worker carries worker CSP (no network, wasm only in worker)",
+      (h["content-security-policy"] || "").includes("default-src 'none'") &&
+        (h["content-security-policy"] || "").includes("connect-src 'none'") &&
+        (h["content-security-policy"] || "").includes("'wasm-unsafe-eval'"),
+      h["content-security-policy"] || "(missing)",
+    );
+  }
+  // Enclave roundtrip: the intercepted magic-link proof could only be
+  // produced after takeProof(email) resolved the enclave identity hash
+  // (hash.sha256Hex in the crypto worker) and the PoW worker solved.
+  // Attribute failure with any enclave error name the page surfaced.
+  check(
+    "enclave roundtrip answered (identity hash -> proof header)",
+    Boolean(magicLinkProof) && Boolean(cryptoWorker),
+    enclaveSignals.length ? enclaveSignals.join(" | ").slice(0, 300) : "no enclave error signal",
   );
 
   ws.close();
