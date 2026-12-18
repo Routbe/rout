@@ -33,6 +33,24 @@ jobs:
           AGE_KEYGEN_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age-keygen" \
             sh infra/single-sovereign/ci/test-secrets.sh
           systemd-analyze verify infra/single-sovereign/systemd/rout-secrets.service
+          # Gen19 hard-reboot root cause: ProtectSystem=strict +
+          # ReadWritePaths=/run/rout-app fails namespace setup when the
+          # tmpfs dirs do not exist yet (reboot), before ExecStartPre.
+          # Reproduce with the exact sandbox properties and no dirs,
+          # then prove RuntimeDirectory (the unit fix) creates them.
+          sudo rm -rf /run/rout-app /run/rout-admin
+          if sudo systemd-run --wait --pipe -p ProtectSystem=strict \
+              -p ReadWritePaths=/run/rout-app \
+              /usr/bin/install -d -m 0700 /run/rout-app; then
+            echo "namespace setup unexpectedly succeeded without RuntimeDirectory" >&2
+            exit 1
+          fi
+          echo "reproduced_gen19_namespace_failure"
+          sudo systemd-run --wait --pipe -p ProtectSystem=strict \
+            -p RuntimeDirectory=rout-app -p RuntimeDirectoryMode=0700 \
+            -p ReadWritePaths=/run/rout-app \
+            /usr/bin/install -d -m 0700 /run/rout-app
+          echo "runtime_directory_fix_ok"
           grep -q 'Requires=docker.service rout-secrets.service' \
             infra/single-sovereign/systemd/rout-single.service
       - name: Static bundle gates
