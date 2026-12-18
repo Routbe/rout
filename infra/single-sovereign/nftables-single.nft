@@ -33,11 +33,14 @@ table inet rout_single {
     type filter hook forward priority 0; policy drop;
     ct state established,related accept
     # Container egress from Docker bridges (build bridge docker0 and the
-    # compose br-* egress networks): DNS + HTTP(S) only. Docker's own
+    # compose br-* egress networks): DNS + HTTP(S) + Neon PG. Docker's own
     # isolation/NAT chains still apply; internal:true networks get no
     # masquerade from Docker, so this accept alone opens nothing there.
     iifname "docker0" tcp dport {53,80,443} accept
-    iifname "br-*" tcp dport {53,80,443} accept
+    # 5432: app containers -> external Neon PostgreSQL (gen9
+    # database_verification_failed: egress was 53/80/443 only, and
+    # Boot e2e ci-db is intra-bridge so CI never caught it).
+    iifname "br-*" tcp dport {53,80,443,5432} accept
     iifname "docker0" udp dport {53,443} accept
     iifname "br-*" udp dport {53,443} accept
     # Intra-bridge container traffic when br_netfilter routes bridged
