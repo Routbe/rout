@@ -491,7 +491,9 @@ def activate():
             # app crash reason; redact() strips userinfo/query/
             # token material before anything reaches the console.
             diag_cmds = [[SYSTEMCTL, "status", "rout-single.service", "--no-pager", "-l"],
-                         ["journalctl", "-u", "rout-single.service", "-n", "40", "--no-pager"]]
+                         ["journalctl", "-u", "rout-single.service", "-n", "40", "--no-pager"],
+                         [SYSTEMCTL, "status", "rout-secrets.service", "--no-pager", "-l"],
+                         ["journalctl", "-u", "rout-secrets.service", "-n", "20", "--no-pager"]]
             for name in ("rout-single-rout-1", "rout-single-rout-admin-1",
                          "rout-single-caddy-1"):
                 diag_cmds.append([DOCKER, "inspect", "--format",

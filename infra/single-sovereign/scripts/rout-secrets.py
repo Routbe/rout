@@ -102,8 +102,13 @@ def check_runtime_dir(path: Path, uid: int, label: str) -> None:
         raise SecretsError(
             f"{label} runtime directory mode must be 0700, got {stat.S_IMODE(st.st_mode):04o}: {parent}"
         )
-    if os.geteuid() == 0 and st.st_uid != uid:
-        raise SecretsError(f"{label} runtime directory must be owned by uid {uid}: {parent}")
+    # Root-owned 0700 is the systemd RuntimeDirectory shape (owner is
+    # reset before every Exec*); app-uid-owned is the activate()/CI
+    # shape. Anything else is refused.
+    if os.geteuid() == 0 and st.st_uid not in (0, uid):
+        raise SecretsError(
+            f"{label} runtime directory must be owned by root or uid {uid}: {parent}"
+        )
     if os.environ.get("ROUT_SECRETS_ALLOW_NON_TMPFS") != "1" and not is_tmpfs(parent):
         raise SecretsError(f"{label} runtime directory is not tmpfs: {parent}")
 
