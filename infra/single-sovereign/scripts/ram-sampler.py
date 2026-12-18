@@ -25,13 +25,26 @@ def sample(cgroups):
    pss[comm]=pss.get(comm,0)+val
   except (OSError,ValueError,StopIteration): pass
  return {'ts':time.time(),'meminfo_kib':{k:int(mem[k]) for k in ('MemTotal','MemAvailable','SwapTotal','SwapFree','Committed_AS') if k in mem},'psi':psi,'cgroups':cg,'pss_bytes_by_comm':dict(sorted(pss.items(),key=lambda x:-x[1])[:20])}
+def rotate(out,max_bytes,keep):
+ # Self-rotation: 10s JSONL append-only forever is ~8640 rows/day
+ # with no cap. At max_bytes, shift .1..keep and start fresh;
+ # check-alerts reads the last line of the current file, unaffected.
+ try:
+  if out.stat().st_size<max_bytes: return
+ except OSError: return
+ for i in range(keep,0,-1):
+  src=pathlib.Path(f'{out}.{i-1}') if i>1 else out
+  dst=pathlib.Path(f'{out}.{i}')
+  try: src.replace(dst)
+  except OSError: pass
 def main():
- a=argparse.ArgumentParser(); a.add_argument('--output',default='/var/log/rout/ram-sampler.jsonl'); a.add_argument('--interval',type=float,default=10); a.add_argument('--once',action='store_true'); a.add_argument('--marker',default=''); args=a.parse_args()
+ a=argparse.ArgumentParser(); a.add_argument('--output',default='/var/log/rout/ram-sampler.jsonl'); a.add_argument('--interval',type=float,default=10); a.add_argument('--once',action='store_true'); a.add_argument('--marker',default=''); a.add_argument('--max-bytes',type=int,default=50_000_000); a.add_argument('--keep',type=int,default=7); args=a.parse_args()
  cgroups={}
  for item in os.environ.get('ROUT_CGROUPS','rout=/sys/fs/cgroup/system.slice/rout-single.service').split(','):
   if '=' in item: k,v=item.split('=',1); cgroups[k]=v
  out=pathlib.Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
  while True:
+  rotate(out,args.max_bytes,args.keep)
   row=sample(cgroups); row['marker']=args.marker
   with out.open('a') as f: f.write(json.dumps(row,separators=(',',':'))+'\n')
   if args.once: break

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily ROUT disk prune
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+Unit=rout-prune.service
+
+[Install]
+WantedBy=timers.target

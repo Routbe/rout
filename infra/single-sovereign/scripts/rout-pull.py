@@ -19,6 +19,7 @@ install. Ciphertext is age-encrypted to an identity generated on the VM
 whose private key never leaves it.
 """
 import calendar
+import fcntl
 import hashlib
 import json
 import os
@@ -35,10 +36,14 @@ import urllib.request
 from pathlib import Path
 
 REPO = "Routbe/rout"
-DESIRED_URL = os.environ.get(
-    "ROUT_PULL_DESIRED_URL",
-    f"https://raw.githubusercontent.com/{REPO}/main/infra/single-sovereign/gitops/desired-state.json",
+DESIRED_BASE_URL = os.environ.get(
+    "ROUT_PULL_DESIRED_BASE_URL",
+    f"https://raw.githubusercontent.com/{REPO}/main/infra/single-sovereign/gitops",
 )
+# Explicit full URL wins (CI fixture); otherwise the file name is
+# derived from the instance pin below. Legacy VMs (no instance-id)
+# keep polling desired-state.json exactly as before.
+DESIRED_URL = os.environ.get("ROUT_PULL_DESIRED_URL")
 REPO_URL = os.environ.get("ROUT_PULL_REPO_URL", f"https://github.com/{REPO}.git")
 ROOT = Path(os.environ.get("ROUT_PULL_ROOT", "/"))
 STATE_DIR = ROOT / "var/lib/rout-pull"
@@ -49,8 +54,30 @@ SECRETS_DIR = ROOT / "etc/rout/secrets"
 ENV_FILE = ROOT / "etc/rout/single-sovereign.env"
 SYSTEMD_DIR = ROOT / "etc/systemd/system"
 NFT_CONF = ROOT / "etc/nftables.conf"
+# Instance pin (blue/green): written by cloud-init only, never touched
+# by install_bundle (which overwrites systemd units every apply, so
+# unit env cannot carry identity). Absent = legacy single VM (v8):
+# desired-state.json, schema-1 strict, byte-identical behaviour.
+# Present = this VM polls desired-state-<instance>.json and refuses
+# any desired-state whose instance field differs, before any secret
+# download (ciphertext is age-encrypted to one VM; installing the
+# other VM's ciphertext would destroy this VM's working copy).
+INSTANCE_ID_FILE = ROOT / "etc/rout/instance-id"
+DOCKER_DAEMON_JSON = ROOT / "etc/docker/daemon.json"
+DOCKER_ROOT = ROOT / "var/lib/docker"
+JOURNALD_DROPIN = ROOT / "etc/systemd/journald.conf.d/rout.conf"
+# Shared with rout-prune.py: a prune must never race a deploy.
+DEPLOY_LOCK = ROOT / "run/rout-deploy.lock"
+# Disk preflight: prune below 15GiB free, abort the apply below 8GiB
+# (gen27 filled the disk with per-generation images/build cache and
+# the agent could no longer self-update a fix). Env overrides exist
+# for CI fixtures, like the docker/systemctl boundary overrides.
+DISK_PRUNE_BYTES = int(float(os.environ.get("ROUT_PULL_DISK_PRUNE_GIB", "15")) * 1024**3)
+DISK_ABORT_BYTES = int(float(os.environ.get("ROUT_PULL_DISK_ABORT_GIB", "8")) * 1024**3)
+BUILDER_KEEP_STORAGE = "15GB"
 # Command overrides exist for CI tests (docker/systemctl boundary only).
 DOCKER = os.environ.get("ROUT_PULL_DOCKER", "docker")
+DOCKERD = os.environ.get("ROUT_PULL_DOCKERD", "dockerd")
 SYSTEMCTL = os.environ.get("ROUT_PULL_SYSTEMCTL", "systemctl")
 GIT = os.environ.get("ROUT_PULL_GIT", "git")
 SKIP_SYSTEMD = os.environ.get("ROUT_PULL_SKIP_SYSTEMD") == "1"
@@ -70,10 +97,44 @@ SECRET_HOSTS_SUFFIX = (".infomaniak.cloud", ".infomaniak.com")
 MAX_PRESIGN_SECONDS = 3600
 CONSOLE = os.environ.get("ROUT_PULL_CONSOLE", "/dev/console")
 CURRENT_GENERATION = -1
+STATUS_RESULT = "failed"  # disk_abort/instance_mismatch set this before raising
 
 
 class ExpiredSecretUrlError(ValueError):
     """Presigned secret URL whose expiry is not in the future."""
+
+
+class InstanceMismatchError(ValueError):
+    """Desired-state addressed to a different instance than this VM."""
+
+
+class DiskPreflightError(RuntimeError):
+    """Free disk below the abort threshold even after pruning."""
+
+
+INSTANCE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
+INSTANCE_ROLES = ("standby", "active")
+CADDY_MODES = ("internal", "acme")
+
+
+def read_instance_id():
+    """None = legacy VM. A present but unreadable/invalid pin fails
+    closed: silently falling back to the legacy file on a blue/green
+    VM would make both VMs fight over one desired-state again."""
+    if not INSTANCE_ID_FILE.exists():
+        return None
+    instance = INSTANCE_ID_FILE.read_text().strip()
+    if not INSTANCE_RE.match(instance):
+        raise ValueError(f"instance-id invalid: {instance!r}")
+    return instance
+
+
+def desired_url(instance):
+    if DESIRED_URL:
+        return DESIRED_URL
+    name = "desired-state.json" if instance is None \
+        else f"desired-state-{instance}.json"
+    return f"{DESIRED_BASE_URL}/{name}"
 
 
 def validate_secret_url(url, now=None):
@@ -260,12 +321,25 @@ def fetch(url, limit=2_000_000, timeout=30, phase="fetch",
     return data
 
 
-def validate_desired(d):
+def validate_desired(d, instance=None):
     if not isinstance(d, dict):
         raise ValueError("desired-state must be an object")
     allowed = {"schema", "generation", "enabled", "commit", "acme_email", "secrets"}
+    if instance is not None:
+        # Blue/green file: schema 1 plus the instance pin and the two
+        # cutover switches. Legacy validation above stays exact, so a
+        # v9 file landing in the legacy path is refused on v8 too.
+        allowed |= {"instance", "role", "caddy_mode"}
     if set(d) != allowed:
         raise ValueError(f"desired-state keys must be exactly {sorted(allowed)}")
+    if instance is not None:
+        if d["instance"] != instance:
+            raise InstanceMismatchError(
+                f"desired-state instance {d['instance']!r} != VM instance {instance!r}")
+        if d["role"] not in INSTANCE_ROLES:
+            raise ValueError(f"role must be one of {INSTANCE_ROLES}")
+        if d["caddy_mode"] not in CADDY_MODES:
+            raise ValueError(f"caddy_mode must be one of {CADDY_MODES}")
     if d["schema"] != 1:
         raise ValueError("schema must be 1")
     if not isinstance(d["generation"], int) or d["generation"] < 0:
@@ -329,6 +403,118 @@ def write_bytes_atomic(path, data, mode=0o600):
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+def write_applied(applied):
+    """Rotate applied -> applied-prev before overwriting, but only
+    when the commit actually changes: a secrets-url-removal noop or a
+    same-commit re-apply must not evict the N-1 rollback images from
+    the prune keep-set."""
+    current = STATE_DIR / "applied.json"
+    if current.exists():
+        try:
+            previous = json.loads(current.read_text())
+        except ValueError:
+            previous = {}
+        if previous.get("commit") != applied.get("commit"):
+            write_json_atomic(STATE_DIR / "applied-prev.json", previous)
+    write_json_atomic(current, applied)
+
+
+def keep_image_tags():
+    tags = set()
+    for name in ("applied.json", "applied-prev.json"):
+        try:
+            state = json.loads((STATE_DIR / name).read_text())
+        except (OSError, ValueError):
+            continue
+        for image in (state.get("images") or {}).values():
+            if isinstance(image, dict) and image.get("tag"):
+                tags.add(image["tag"])
+    return tags
+
+
+def prune_docker(keep):
+    """Same logic as scripts/rout-prune.py (timer), inline here
+    because the pre-secrets preflight runs before any bundle install
+    could provide the script -- on the first apply of this agent the
+    bundle on disk predates it. Only old rout-single tags outside the
+    active+N-1 keep-set, dangling images and BuildKit cache above
+    15GB. Never `docker system prune -a`, never volumes (caddy-data
+    is certificates). Best-effort: the disk recheck decides."""
+    env = docker_env()
+
+    def quiet(cmd, timeout=300):
+        try:
+            return subprocess.run(cmd, text=True, timeout=timeout,
+                                  capture_output=True, env=env)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log(f"prune: {cmd[0]} failed: {e}")
+            return None
+
+    out = quiet([DOCKER, "images", "--format", "{{.Repository}}:{{.Tag}}"],
+                timeout=120)
+    if out is not None and out.returncode == 0:
+        for tag in sorted(set(out.stdout.split())):
+            if not tag.startswith(("rout-single:rout-",
+                                   "rout-single:rout-admin-")) or tag in keep:
+                continue
+            r = quiet([DOCKER, "rmi", tag])
+            log(f"prune: rmi {tag} rc={None if r is None else r.returncode}")
+    out = quiet([DOCKER, "images", "-f", "dangling=true", "-q"], timeout=120)
+    if out is not None and out.returncode == 0:
+        for image_id in sorted(set(out.stdout.split())):
+            quiet([DOCKER, "rmi", image_id])
+    quiet([DOCKER, "builder", "prune", "-f",
+           "--keep-storage", BUILDER_KEEP_STORAGE], timeout=600)
+    if (REPO_DIR / ".git").exists():
+        quiet([GIT, "-C", str(REPO_DIR), "gc", "--auto"])
+
+
+def disk_free_bytes():
+    """Minimum free bytes over the root filesystem and the docker
+    root (separate filesystems in the split-volume layout)."""
+    paths, seen = [], set()
+    for path in (ROOT, DOCKER_ROOT):
+        if path.exists() and path.stat().st_dev not in seen:
+            seen.add(path.stat().st_dev)
+            paths.append(path)
+    return min(shutil.disk_usage(p).free for p in paths)
+
+
+def disk_preflight(phase):
+    """Prune below 15GiB free, abort below 8GiB. Runs before
+    install_secrets (do not burn the presign window on an apply that
+    will abort) and again before install_bundle/activate (the build
+    itself can fill the disk; aborting there leaves the old stack
+    running)."""
+    free = disk_free_bytes()
+    log(f"disk_preflight {phase}: free_gib={free / 1024**3:.1f}")
+    if free < DISK_PRUNE_BYTES:
+        marker("disk_preflight")
+        log(f"disk_preflight {phase}: below prune threshold, pruning")
+        prune_docker(keep_image_tags())
+        free = disk_free_bytes()
+        log(f"disk_preflight {phase}: after prune free_gib={free / 1024**3:.1f}")
+    if free < DISK_ABORT_BYTES:
+        raise DiskPreflightError(
+            f"disk_preflight {phase}: free_gib={free / 1024**3:.1f} "
+            f"below abort threshold {DISK_ABORT_BYTES / 1024**3:.0f}GiB")
+
+
+def acquire_deploy_lock():
+    """Exclusive, non-blocking: the timer already serialises
+    pull-vs-pull, this serialises pull-vs-prune. Returns the open fd
+    (keep it referenced) or None when another deploy/prune holds it;
+    the caller then no-ops instead of failing into the alert path."""
+    DEPLOY_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(DEPLOY_LOCK, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    return fd
 
 
 def ensure_repo(commit):
@@ -418,7 +604,21 @@ def build_images(commit):
     return tags
 
 
-def install_bundle(desired, tags):
+def _install_config_file(src, target, mode=0o644):
+    """Copy a bundle config file only when content changes; returns
+    True when the target changed (caller restarts the daemon). An
+    absent bundle file (older bundle pinned by a rollback generation)
+    leaves the installed config untouched."""
+    if not src.is_file():
+        return False
+    data = src.read_bytes()
+    if target.is_file() and target.read_bytes() == data:
+        return False
+    write_bytes_atomic(target, data, mode)
+    return True
+
+
+def install_bundle(desired, tags, instance=None):
     src = REPO_DIR / "infra/single-sovereign"
     if not src.is_dir():
         raise RuntimeError("bundle missing in checkout")
@@ -436,11 +636,45 @@ def install_bundle(desired, tags):
     # Self-update the pull agent for the next timer run.
     PULL_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(BUNDLE_DIR / "scripts/rout-pull.py", PULL_DIR / "rout-pull.py")
+    # Bundle-managed docker daemon config (log caps + BuildKit GC):
+    # validate before installing, restart docker only on change
+    # (live-restore keeps containers running) and before activate.
+    # A daemon.json this dockerd rejects aborts the apply here with
+    # the old stack still running, never half-activated.
+    daemon_src = BUNDLE_DIR / "docker/daemon.json"
+    if daemon_src.is_file():
+        json.loads(daemon_src.read_text())  # malformed bundle fails closed
+        run([DOCKERD, "--validate", f"--config-file={daemon_src}"], timeout=60)
+    daemon_changed = _install_config_file(daemon_src, DOCKER_DAEMON_JSON)
+    if not SKIP_SYSTEMD and daemon_changed:
+        run([SYSTEMCTL, "restart", "docker"])
+    elif not SKIP_SYSTEMD:
+        # A previous apply may have installed daemon.json and then
+        # failed the docker restart; content-equal must not skip the
+        # restart forever while docker is down.
+        active = subprocess.run([SYSTEMCTL, "is-active", "docker"],
+                                capture_output=True, text=True, timeout=60)
+        if active.returncode != 0:
+            run([SYSTEMCTL, "restart", "docker"])
+    journald_changed = _install_config_file(
+        BUNDLE_DIR / "systemd/journald.conf.d/rout.conf", JOURNALD_DROPIN)
+    if journald_changed and not SKIP_SYSTEMD:
+        run([SYSTEMCTL, "restart", "systemd-journald"])
     env = (
         f"ROUT_IMAGE={tags['rout'][0]}\n"
         f"ROUT_ADMIN_IMAGE={tags['rout-admin'][0]}\n"
         f"ACME_EMAIL={desired['acme_email']}\n"
     )
+    if instance is not None:
+        # Cutover switches for compose (PR-B consumes them; inert
+        # until then). Legacy env stays byte-identical above.
+        caddyfile = "./Caddyfile.internal" \
+            if desired["caddy_mode"] == "internal" else "./Caddyfile"
+        env += (
+            f"ROUT_INSTANCE={instance}\n"
+            f"ROUT_INSTANCE_ROLE={desired['role']}\n"
+            f"CADDYFILE={caddyfile}\n"
+        )
     write_bytes_atomic(ENV_FILE, env.encode(), 0o600)
     if not SKIP_SYSTEMD:
         for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
@@ -481,6 +715,11 @@ def activate():
              "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer",
              "rout-v6-http.socket", "rout-v6-https.socket",
              "rout-v6-https-udp.socket"])
+        # Daily disk prune; guarded so a rollback generation pinning a
+        # bundle without the unit cannot fail activate on it.
+        if (SYSTEMD_DIR / "rout-prune.timer").exists():
+            run([SYSTEMCTL, "enable", "rout-prune.timer"])
+            run([SYSTEMCTL, "start", "rout-prune.timer"])
         # IPv6 inbound proxy sockets ([::] -> 127.0.0.1 Caddy publish).
         run([SYSTEMCTL, "restart", "rout-v6-http.socket",
              "rout-v6-https.socket", "rout-v6-https-udp.socket"])
@@ -676,11 +915,40 @@ def diag_v6():
             return []
 
     show("addr6", ["ip", "-6", "-brief", "addr", "show", "scope", "global"])
+    # Address lifetimes: a SLAAC address whose RA stopped being
+    # accepted (forwarding=1 without accept_ra=2) expires silently.
+    show("addr6-lifetimes", ["ip", "-6", "addr", "show", "scope", "global"],
+         keep=lambda l: ("inet6" in l or "valid_lft" in l))
     show("route6", ["ip", "-6", "route", "show", "default"])
+    show("route6-get", ["ip", "-6", "route", "get", "2606:4700:4700::1111"])
     show("sysctl", ["sysctl", "net.ipv6.conf.all.disable_ipv6",
                     "net.ipv6.bindv6only",
                     "net.ipv6.conf.all.accept_ra",
-                    "net.ipv6.conf.default.accept_ra"])
+                    "net.ipv6.conf.default.accept_ra",
+                    "net.ipv6.conf.all.forwarding"])
+    # DNS AAAA vs addresses actually on the VM: a stale AAAA (SLAAC
+    # address rotated) looks exactly like a security-group block
+    # from outside, and self-probes via lo cannot tell them apart.
+    try:
+        local = set()
+        out = subprocess.run(["ip", "-6", "-brief", "addr", "show",
+                              "scope", "global"],
+                             capture_output=True, text=True, timeout=30)
+        for tok in out.stdout.replace("/", " ").split():
+            if tok.count(":") >= 2 and not tok.startswith("fe80"):
+                local.add(tok)
+        for host in ("rout.be", "www.rout.be", "rout.dlp.li"):
+            try:
+                answers = {info[4][0] for info in socket.getaddrinfo(
+                    host, 443, socket.AF_INET6, socket.SOCK_STREAM)}
+            except OSError as e:
+                log(f"diag-v6 dns-aaaa {host} error={type(e).__name__}: {e}")
+                continue
+            log(f"diag-v6 dns-aaaa {host} answers={sorted(answers)} "
+                f"on_vm={sorted(answers & local)} "
+                f"match={bool(answers & local)}")
+    except Exception as e:
+        log(f"diag-v6 dns-aaaa failed: {type(e).__name__}: {e}")
     show("ss", ["ss", "-lntup"],
          keep=lambda l: (":80 " in l or ":443 " in l or "State" in l))
     units = ["rout-v6-http.socket", "rout-v6-https.socket",
@@ -796,9 +1064,28 @@ def main():
     global CURRENT_GENERATION
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     marker("start")
-    raw = fetch(DESIRED_URL, limit=100_000, timeout=30,
+    lock_fd = acquire_deploy_lock()
+    if lock_fd is None:
+        marker("deploy_locked")
+        log("deploy lock held (prune or another pull); skipping this run")
+        return 0
+    instance = read_instance_id()
+    if instance is not None:
+        log(f"instance pin: {instance}")
+    raw = fetch(desired_url(instance), limit=100_000, timeout=30,
                 phase="desired_fetch", cache_bust=True)
-    desired = validate_desired(json.loads(raw))
+    try:
+        desired = validate_desired(json.loads(raw), instance)
+    except InstanceMismatchError as e:
+        # Fail closed before any download: the other VM's ciphertext
+        # must never reach install_secrets on this VM.
+        globals()["STATUS_RESULT"] = "instance_mismatch"
+        marker("instance_mismatch", error=e)
+        write_json_atomic(STATE_DIR / "status.json",
+                          {"checked_at": int(time.time()),
+                           "result": "instance_mismatch",
+                           "error_class": type(e).__name__})
+        raise
     CURRENT_GENERATION = desired["generation"]
     marker("desired_validated")
     digest = hashlib.sha256(raw).hexdigest()
@@ -815,7 +1102,12 @@ def main():
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "disabled"})
         return 0
     if (desired["secrets"] is None and state.get("commit") == desired["commit"]
-            and state["generation"] >= 0):
+            and state["generation"] >= 0
+            # A role/caddy_mode flip at the same commit (cutover) is a
+            # real apply, not a secrets-url-removal noop.
+            and (instance is None
+                 or (state.get("role") == desired["role"]
+                     and state.get("caddy_mode") == desired["caddy_mode"]))):
         # URL-removal follow-up generation: same commit already running,
         # ciphertext persisted on disk; record and no-op (no rebuild).
         write_json_atomic(STATE_DIR / "applied.json",
@@ -829,6 +1121,19 @@ def main():
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0
+    # Disk preflight before secrets: do not burn the presign window
+    # on an apply that aborts for space. If pruning is needed here
+    # while secrets are in the generation, the daily prune timer
+    # failed -- the marker says so explicitly.
+    try:
+        disk_preflight("pre_secrets")
+    except DiskPreflightError as e:
+        globals()["STATUS_RESULT"] = "disk_abort"
+        marker("disk_abort", error=e)
+        write_json_atomic(STATE_DIR / "status.json",
+                          {**status, "result": "disk_abort",
+                           "error_class": type(e).__name__})
+        raise
     # Secrets first: the presign window must not burn on clone/fetch/
     # build. Ciphertext is sha256-pinned and age-encrypted, so installing
     # it before the ancestor check exposes nothing.
@@ -841,8 +1146,19 @@ def main():
     marker("build_start")
     tags = build_images(desired["commit"])
     marker("build_ok")
+    # The build itself can fill the disk; aborting here leaves the
+    # old stack running untouched.
+    try:
+        disk_preflight("pre_activate")
+    except DiskPreflightError as e:
+        globals()["STATUS_RESULT"] = "disk_abort"
+        marker("disk_abort", error=e)
+        write_json_atomic(STATE_DIR / "status.json",
+                          {**status, "result": "disk_abort",
+                           "error_class": type(e).__name__})
+        raise
     marker("bundle_start")
-    install_bundle(desired, tags)
+    install_bundle(desired, tags, instance)
     marker("bundle_ok")
     marker("activate_start")
     activate()
@@ -853,7 +1169,10 @@ def main():
                "commit": desired["commit"],
                "images": {k: {"tag": v[0], "id": v[1]} for k, v in tags.items()},
                "applied_at": int(time.time())}
-    write_json_atomic(STATE_DIR / "applied.json", applied)
+    if instance is not None:
+        applied.update({"instance": instance, "role": desired["role"],
+                        "caddy_mode": desired["caddy_mode"]})
+    write_applied(applied)
     write_json_atomic(STATE_DIR / "status.json", {**status, "result": "applied"})
     marker("applied")
     log(f"applied generation {desired['generation']} commit {desired['commit'][:12]}")
@@ -868,7 +1187,7 @@ if __name__ == "__main__":
         log(f"FAILED: {e}")
         try:
             write_json_atomic(STATE_DIR / "status.json",
-                              {"checked_at": int(time.time()), "result": "failed",
+                              {"checked_at": int(time.time()), "result": STATUS_RESULT,
                                "error_class": type(e).__name__})
         except Exception:
             pass
