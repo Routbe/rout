@@ -18,7 +18,7 @@
     "gitops/cloud-init-v4.yaml": "sha256:daeb65950d39f116e15706949e20285ada80d4bcd619611a09ffa237625ca6cc",
     "gitops/cloud-init-v5.yaml": "sha256:e61c6adb603b8326a4d3237cddfcda54f92b05924e497f8d551196aa6d0f64b3",
     "gitops/cloud-init-v6.yaml": "sha256:b5f0c7debd0c7f45c6fca4cfb2f030c4759c9c41c954587443f2466b4e39cc65",
-    "gitops/desired-state-v9.json": "sha256:0008026b62a1f491c20545f23e16243783520013fe77d1e0159bb88ed581db37",
+    "gitops/desired-state-v9.json": "sha256:9fb6949f502d24e23a7638685491a6a0c15d70fd6f093e185830e2aebbe80087",
     "gitops/desired-state.json": "sha256:b70661de585b80e14480ff0c1219ac63cdb5969299a250c04d660f599edfdea6",
     "nftables-single.nft": "sha256:f5a1ded789053fdfae8223f9728f1267a610f50bc7a9b8767e4a1f8de9f0132c",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
