@@ -46,10 +46,18 @@ jobs:
             exit 1
           fi
           echo "reproduced_gen19_namespace_failure"
+          # Gen20: systemd resets RuntimeDirectory owner to root
+          # before every Exec*, undoing an ExecStartPre chown; the
+          # unit must not rely on it and rout-secrets.py must accept
+          # root-owned 0700. Prove the owner ExecStart actually sees.
           sudo systemd-run --wait --pipe -p ProtectSystem=strict \
             -p RuntimeDirectory=rout-app -p RuntimeDirectoryMode=0700 \
             -p ReadWritePaths=/run/rout-app \
-            /usr/bin/install -d -m 0700 /run/rout-app
+            /usr/bin/python3 -c 'import os,stat; st=os.stat("/run/rout-app"); assert st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o700, (st.st_uid, oct(st.st_mode))'
+          ! grep -q 'ExecStartPre=/usr/bin/install' \
+            infra/single-sovereign/systemd/rout-secrets.service
+          grep -q 'st_uid not in (0, uid)' \
+            infra/single-sovereign/scripts/rout-secrets.py
           echo "runtime_directory_fix_ok"
           grep -q 'Requires=docker.service rout-secrets.service' \
             infra/single-sovereign/systemd/rout-single.service

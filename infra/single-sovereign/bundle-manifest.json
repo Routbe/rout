@@ -24,8 +24,8 @@
     "scripts/install.sh": "sha256:135ec1c24a8c4eef66b1bf3509c96d6662f939888f2d4fc9d7c5aed56448cc28",
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
     "scripts/ram-sampler.py": "sha256:a1d0c3ec0ccadadd58a76f842da2c4644832115b7e016612821e5710b5957705",
-    "scripts/rout-pull.py": "sha256:5fb211253fec5fecdf5def8b10434234acc657419ef811de2d428759b4224d57",
-    "scripts/rout-secrets.py": "sha256:d713cfa316c47e733df789e1b3d3ec50c33f45d4aa4b37c9084ce19c6e097b27",
+    "scripts/rout-pull.py": "sha256:1c21ef5ad1276c227cf6e9200f272f480cb23ea54b445f3b6c3224e2e0199870",
+    "scripts/rout-secrets.py": "sha256:e0c65456ec53defceb2e6f986291cfcf4e6b7f30026daa4e962c1890c329a40d",
     "scripts/verify-bundle.py": "sha256:a12fbf342da2d44b2221e2f63a704140f699b1bc5be55818e59162aae39b7d42",
     "systemd/rout-alert-check.service": "sha256:eaf3cb6d012054cd22a7f725a4a8f6c5d1845f170739757abd7ec2e3a7b7ed35",
     "systemd/rout-alert-check.timer": "sha256:152c083b21cac6ae7149cae2eaac5f2317e547e81f6916d7b4d03586207cde36",
@@ -33,7 +33,7 @@
     "systemd/rout-pull.service": "sha256:0118b8925d83c716504e8a3971129476b6dc7f7591f46cf8b01bfa8148a2410f",
     "systemd/rout-pull.timer": "sha256:0939558cf437f26a1ef4fa60c8259e52ef306ff51b737499abe30d8b21b0f9d6",
     "systemd/rout-ram-sampler.service": "sha256:46998055e27f2f8819897bca100d08d4abc3ee1b9eafb7076684f716a6e498eb",
-    "systemd/rout-secrets.service": "sha256:fdea0cc53b562a9c947e452b7e0dd799fb9315a711201762ba642839fc8599c7",
+    "systemd/rout-secrets.service": "sha256:d18346ad7559cb27126661e67a4123c1d4017905903f5fe81930e8e2d481ee51",
     "systemd/rout-single.service": "sha256:7a0a70aa980cb82be93c4f0afe614e7c9d5cce1a5cda01311881af623f193e01"
   }
 }
