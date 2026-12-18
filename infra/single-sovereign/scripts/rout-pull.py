@@ -531,6 +531,72 @@ def activate():
                         f"count={len(env_list)} " + " ".join(shape))
                 except Exception as diag_error:
                     log(f"activate-diag env-shape failed: {diag_error}")
+            # DB probe from a one-off container on the egress network:
+            # DNS, TCP 5432 and a real postgres query, printing only
+            # error codes/names (never host, user or password). Gen12
+            # env is clean yet database_verification_failed persists;
+            # this separates DNS/egress/TLS/auth causes.
+            try:
+                out = subprocess.run(
+                    [DOCKER, "inspect", "--format",
+                     "{{.Config.Image}}", "rout-single-rout-1"],
+                    capture_output=True, text=True, timeout=60)
+                image = out.stdout.strip()
+                out = subprocess.run(
+                    [DOCKER, "inspect", "--format",
+                     "{{json .Config.Env}}", "rout-single-rout-1"],
+                    capture_output=True, text=True, timeout=60)
+                db_url = ""
+                tls_shape = []
+                for entry in json.loads(out.stdout or "[]"):
+                    key, _, value = entry.partition("=")
+                    if key == "DATABASE_URL":
+                        db_url = value
+                    if key.startswith("DATABASE_TLS_"):
+                        tls_shape.append(f"{key}:len={len(value)}")
+                log("activate-diag: db-tls-shape "
+                    + (" ".join(tls_shape) or "none"))
+                probe_js = (
+                    "const dns=require('dns').promises;"
+                    "const net=require('net');"
+                    "const u=new URL(process.env.DATABASE_URL);"
+                    "console.log('db-probe sslmode='+(u.searchParams.get('sslmode')||'none')"
+                    "+' port='+(u.port||'5432')+' user_len='+decodeURIComponent(u.username).length);"
+                    "try{const a=await dns.lookup(u.hostname,{all:true});"
+                    "console.log('db-probe dns_ok addrs='+a.map(x=>x.family).join(','));}"
+                    "catch(e){console.log('db-probe dns_fail code='+(e.code||e.name));}"
+                    "await new Promise(r=>{const s=net.connect(Number(u.port||5432),u.hostname);"
+                    "s.setTimeout(8000);s.on('connect',()=>{console.log('db-probe tcp_ok');s.end();r();});"
+                    "s.on('timeout',()=>{console.log('db-probe tcp_timeout');s.destroy();r();});"
+                    "s.on('error',e=>{console.log('db-probe tcp_fail code='+(e.code||e.name));r();});});"
+                    "try{const postgres=(await import('postgres')).default;"
+                    "const sql=postgres(process.env.DATABASE_URL,{ssl:'require',max:1,connect_timeout:10});"
+                    "const rows=await sql`select 1 as ok`;await sql.end();"
+                    "console.log('db-probe query_ok rows='+rows.length);}"
+                    "catch(e){console.log('db-probe query_fail code='+(e.code||'none')"
+                    "+' name='+(e.name||'none'));}"
+                )
+                fd, probe_env = tempfile.mkstemp(prefix=".db-probe-env.")
+                try:
+                    os.write(fd, f"DATABASE_URL={db_url}\n".encode())
+                    os.close(fd)
+                    os.chmod(probe_env, 0o600)
+                    out = subprocess.run(
+                        [DOCKER, "run", "--rm", "--network",
+                         "rout-single_rout-egress", "--env-file", probe_env,
+                         "--entrypoint", "bun", image, "-e", probe_js],
+                        capture_output=True, text=True, timeout=90)
+                    for line in (out.stdout + out.stderr).splitlines()[-10:]:
+                        if "db-probe" in line:
+                            log("activate-diag: " + line.strip()[:200])
+                    log(f"activate-diag: db-probe exit={out.returncode}")
+                finally:
+                    try:
+                        os.unlink(probe_env)
+                    except OSError:
+                        pass
+            except Exception as diag_error:
+                log(f"activate-diag db-probe failed: {diag_error}")
             raise
 
 
