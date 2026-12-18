@@ -10,6 +10,12 @@ if [ ! -f ci/tls/server.crt ]; then
   # postgres uid 70 in container; CI runner owns the throwaway key file.
   chown 70:70 ci/tls/server.key 2>/dev/null || sudo chown 70:70 ci/tls/server.key
 fi
+if [ ! -f ci/tls/caddy.crt ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+    -keyout ci/tls/caddy.key -out ci/tls/caddy.crt -days 2 \
+    -subj "/CN=rout.be" -addext "subjectAltName=DNS:rout.be,DNS:www.rout.be,DNS:rout.dlp.li"
+  chmod 644 ci/tls/caddy.crt ci/tls/caddy.key
+fi
 CA=$(awk 'BEGIN{ORS="\\n"} {print}' ci/tls/server.crt)
 cat > ci/rout.env <<EOF
 PUBLIC_ORIGIN=https://rout.be
