@@ -13,6 +13,9 @@ export function selfhostConfigIssues(env: Record<string, string | undefined>): s
   const issues: string[] = [];
   const admin = env["APP_MODE"] === "admin";
   if (env["APP_MODE"] && !["public", "admin"].includes(env["APP_MODE"])) issues.push("APP_MODE_invalid");
+  // Standby (blue/green node beside live) is an explicit boolean: a typo
+  // must fail startup, never silently run cron on both nodes.
+  if (env["ROUT_STANDBY"] && !["true", "false"].includes(env["ROUT_STANDBY"])) issues.push("ROUT_STANDBY_invalid");
   // Admin is a separate deployment and must boot without vault/evidence/
   // subject/cron key material. Presence is a governance failure, not a
   // convenience fallback (KEK stays strictly out of rout-admin).

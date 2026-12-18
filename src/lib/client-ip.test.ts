@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { canonicalIp, clientIp, trustedClientIp } from "./client-ip";
+import { canonicalIp, clientIp, isLoopbackIp, peerIp, sanitizeSelfhostForwardingHeaders, trustedClientIp } from "./client-ip";
 
 const req = (headers: Record<string, string>) => new Request("https://rout.be/api/x", { headers });
 
@@ -84,6 +84,50 @@ describe("trusted-proxy client IP (Prio-1)", () => {
     };
     roots.forEach(walk);
     expect(offenders).toEqual([]);
+  });
+
+  it("self-host: forwarding headers survive only from a loopback peer", () => {
+    const selfhost = { SELFHOST_ENABLED: "true" };
+    const withPeer = (peer: string | undefined, headers: Record<string, string>) => {
+      const r = req(headers) as Request & { ip?: string };
+      if (peer !== undefined) r.ip = peer;
+      return r;
+    };
+    const spoof = { "x-real-ip": "203.0.113.9", "x-forwarded-for": "203.0.113.9" };
+    // Host-network Caddy -> 127.0.0.1 backend: peer loopback, edge header kept.
+    for (const peer of ["127.0.0.1", "127.5.0.9", "::1", "::ffff:127.0.0.1"]) {
+      const out = sanitizeSelfhostForwardingHeaders(withPeer(peer, spoof), selfhost);
+      expect(clientIp(out), peer).toBe("203.0.113.9");
+    }
+    // Direct/non-loopback or unknown peer: headers deleted, shared bucket.
+    for (const peer of ["198.51.100.7", "172.18.0.1", "2001:db8::1", "garbage", undefined]) {
+      const out = sanitizeSelfhostForwardingHeaders(withPeer(peer, spoof), selfhost);
+      expect(out.headers.get("x-real-ip"), String(peer)).toBeNull();
+      expect(out.headers.get("x-forwarded-for"), String(peer)).toBeNull();
+      expect(clientIp(out), String(peer)).toBe("unknown");
+    }
+    // Non-self-host (Vercel edge) is untouched even without a peer.
+    const vercel = sanitizeSelfhostForwardingHeaders(withPeer(undefined, spoof), {});
+    expect(clientIp(vercel)).toBe("203.0.113.9");
+    expect(isLoopbackIp("::ffff:198.51.100.7")).toBe(false);
+    expect(peerIp(withPeer("::ffff:127.0.0.1", {}))).toBe("127.0.0.1");
+  });
+
+  it("the single-sovereign Caddy edges set x-real-ip from the socket, loopback backends only", () => {
+    for (const file of ["infra/single-sovereign/Caddyfile", "infra/single-sovereign/Caddyfile.internal"]) {
+      const caddy = readFileSync(file, "utf8");
+      expect(caddy.match(/header_up X-Real-IP \{remote_host\}/g), file).toHaveLength(1);
+      expect(caddy, file).toContain("import rout_proxy 127.0.0.1:3000");
+      expect(caddy, file).toContain("import rout_proxy 127.0.0.1:3001");
+      expect(caddy, file).not.toContain("rout:3000");
+      expect(caddy, file).not.toContain("rout-admin:3000");
+      expect(caddy, file).toContain("header_up -X-Forwarded-For");
+    }
+    const compose = readFileSync("infra/single-sovereign/compose.yml", "utf8");
+    expect(compose).toContain('"127.0.0.1:3000:3000"');
+    expect(compose).toContain('"127.0.0.1:3001:3000"');
+    expect(compose).toContain("network_mode: host");
+    expect(compose).not.toContain("0.0.0.0:80");
   });
 
   it("the Fase 5 Caddy edge overwrites/strips every forwarding header", () => {

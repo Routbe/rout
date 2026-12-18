@@ -8,11 +8,24 @@
  *
  * Exactly two edge-set headers are trusted, because each deployment's edge
  * overwrites them with the connection's source address:
- * - `x-real-ip`: Vercel's edge sets it; the Fase 5 Caddyfile does
- *   `header_up X-Real-IP {remote_host}`.
+ * - `x-real-ip`: Vercel's edge sets it; the single-sovereign Caddyfile
+ *   does `header_up X-Real-IP {remote_host}`.
  * - `x-vercel-forwarded-for`: set by Vercel's edge; the Caddyfile strips
  *   any visitor-supplied copy (`header_up -X-Vercel-Forwarded-For`), so it
  *   cannot be spoofed on the self-host stack either.
+ *
+ * Self-host loopback trust, stated plainly: header trust alone would let
+ * anyone who can reach the app port mint buckets. The single-sovereign
+ * topology therefore publishes the app only on 127.0.0.1:3000/3001 behind
+ * a host-network Caddy, and `sanitizeSelfhostForwardingHeaders` (wired in
+ * src/server.ts, the one entry every handler passes through) deletes the
+ * forwarding headers unless the transport peer itself is loopback. The
+ * peer comes from srvx's `ServerRequest.ip` (the socket remote address,
+ * set by the node-server adapter; never a header). Unknown peer fails
+ * closed. Residual: a host-local process can still write x-real-ip to the
+ * loopback backend; host-local code already sits beside the secrets, so
+ * that is inside the trust boundary, and nftables input-drop keeps every
+ * non-local caller off 3000/3001.
  *
  * Fail closed: no trusted header, a malformed value, a chain instead of a
  * single address, or the two headers disagreeing (spoof attempt or edge
@@ -162,4 +175,54 @@ export function clientIp(request: Request): string {
 /** Same rule for callers holding a header getter (server functions). */
 export function clientIpFromHeader(header: (name: string) => string | null | undefined): string {
   return trustedClientIp({ get: (name) => header(name) ?? null }) ?? "unknown";
+}
+
+/** Loopback only: 127.0.0.0/8, ::1, and the IPv4-mapped form of either. */
+export function isLoopbackIp(ip: string): boolean {
+  const bytes = parseIp(ip);
+  if (!bytes) return false;
+  if (bytes.length === 4) return bytes[0] === 127;
+  if (bytes.slice(0, 10).every((b) => b === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
+    return bytes[12] === 127;
+  }
+  return bytes.every((b, i) => (i === 15 ? b === 1 : b === 0));
+}
+
+/**
+ * Transport peer address from srvx's ServerRequest.ip. This is the socket
+ * remote address stamped by the node-server adapter, not a header, so a
+ * caller cannot write it. Null when the runtime does not supply one
+ * (Vercel, unit tests) or it is malformed.
+ */
+export function peerIp(request: Request): string | null {
+  const ip = (request as { ip?: unknown }).ip;
+  return typeof ip === "string" ? canonicalIp(ip) : null;
+}
+
+const FORWARDING_HEADERS = [
+  "x-real-ip",
+  "x-vercel-forwarded-for",
+  "x-forwarded-for",
+  "cf-connecting-ip",
+] as const;
+
+/**
+ * Self-host gate for edge-header trust: only a loopback peer (the
+ * host-network Caddy proxying to the 127.0.0.1 backend) may carry
+ * forwarding headers into the app. Any other peer, or an unknown peer,
+ * gets them deleted before any handler, rate limit or session binding
+ * reads them, so a direct-to-app request can never mint a bucket.
+ * Non-self-host (Vercel edge) requests pass through unchanged.
+ */
+export function sanitizeSelfhostForwardingHeaders(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): Request {
+  if (env["SELFHOST_ENABLED"] !== "true") return request;
+  const peer = peerIp(request);
+  if (peer && isLoopbackIp(peer)) return request;
+  if (!FORWARDING_HEADERS.some((name) => request.headers.has(name))) return request;
+  const headers = new Headers(request.headers);
+  for (const name of FORWARDING_HEADERS) headers.delete(name);
+  return new Request(request, { headers });
 }

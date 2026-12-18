@@ -82,6 +82,11 @@ SYSTEMCTL = os.environ.get("ROUT_PULL_SYSTEMCTL", "systemctl")
 GIT = os.environ.get("ROUT_PULL_GIT", "git")
 SKIP_SYSTEMD = os.environ.get("ROUT_PULL_SKIP_SYSTEMD") == "1"
 SKIP_NFT = os.environ.get("ROUT_PULL_SKIP_NFT") == "1"
+# Pre-host-network IPv6 shim units; removed/disabled on every apply so
+# they can never hold [::]:80/443 against Caddy's dual-stack bind.
+LEGACY_V6_UNITS = ("rout-v6-http.socket", "rout-v6-https.socket",
+                   "rout-v6-https-udp.socket", "rout-v6-http.service",
+                   "rout-v6-https.service", "rout-v6-https-udp.service")
 
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -680,6 +685,11 @@ def install_bundle(desired, tags, instance=None):
         for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
             if unit.suffix in (".service", ".timer", ".socket"):
                 shutil.copyfile(unit, SYSTEMD_DIR / unit.name)
+        # Legacy IPv6 socket-proxyd units (pre-host-network Caddy): the
+        # files must go too, or a later enable resurrects a [::]:80/443
+        # listener that conflicts with Caddy's own dual-stack bind.
+        for legacy in LEGACY_V6_UNITS:
+            (SYSTEMD_DIR / legacy).unlink(missing_ok=True)
         run([SYSTEMCTL, "daemon-reload"])
     # Persist exactly this ruleset as /etc/nftables.conf: nftables.service
     # loads that file at boot, and the Debian package default there
@@ -711,18 +721,19 @@ def activate():
                "ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")}
     run([sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py")], env=env)
     if not SKIP_SYSTEMD:
+        # Order matters: stop+disable the legacy IPv6 socket-proxyd
+        # units BEFORE rout-single restarts, or their [::]:80/443
+        # listeners make host-network Caddy fail its dual-stack bind.
+        # Tolerant: on a fresh node the units never existed.
+        subprocess.run([SYSTEMCTL, "disable", "--now", *LEGACY_V6_UNITS],
+                       capture_output=True, text=True, timeout=60)
         run([SYSTEMCTL, "enable", "rout-secrets.service", "rout-single.service",
-             "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer",
-             "rout-v6-http.socket", "rout-v6-https.socket",
-             "rout-v6-https-udp.socket"])
+             "rout-ram-sampler.service", "rout-alert-check.timer", "rout-pull.timer"])
         # Daily disk prune; guarded so a rollback generation pinning a
         # bundle without the unit cannot fail activate on it.
         if (SYSTEMD_DIR / "rout-prune.timer").exists():
             run([SYSTEMCTL, "enable", "rout-prune.timer"])
             run([SYSTEMCTL, "start", "rout-prune.timer"])
-        # IPv6 inbound proxy sockets ([::] -> 127.0.0.1 Caddy publish).
-        run([SYSTEMCTL, "restart", "rout-v6-http.socket",
-             "rout-v6-https.socket", "rout-v6-https-udp.socket"])
         try:
             run([SYSTEMCTL, "restart", "rout-single.service"])
         except Exception:
@@ -890,14 +901,14 @@ def activate():
 
 
 def diag_v6():
-    """Redacted IPv6 inbound diagnostics to console (gen26): gen25 is
-    live on IPv4 with certs, but external IPv6 cannot connect on any
-    of the three names while SG/nftables allow it. Log the exact
-    host state -- global v6 addresses, default route, listeners,
-    rout-v6 socket/service state, local [::1] and global-address
-    probes, nft input chain -- so the cause is proven, not guessed.
-    Never raises: diagnostics must not fail an otherwise good apply.
-    No env values, tokens or URL queries (log() redacts)."""
+    """Redacted dual-stack inbound diagnostics to console: host-network
+    Caddy binds [::]:80/443 itself, backends are loopback publishes.
+    Log global v6 addresses, default route, listeners (80/443/3000/
+    3001), local [::1] and global-address probes, and the nft input
+    chain with its per-family counters -- so an external IPv6 failure
+    is proven (packets counted or not), not guessed. Never raises:
+    diagnostics must not fail an otherwise good apply. No env values,
+    tokens or URL queries (log() redacts)."""
     import urllib.error
 
     def show(label, cmd, keep=None, limit=40):
@@ -950,17 +961,12 @@ def diag_v6():
     except Exception as e:
         log(f"diag-v6 dns-aaaa failed: {type(e).__name__}: {e}")
     show("ss", ["ss", "-lntup"],
-         keep=lambda l: (":80 " in l or ":443 " in l or "State" in l))
-    units = ["rout-v6-http.socket", "rout-v6-https.socket",
-             "rout-v6-https-udp.socket", "rout-v6-http.service",
-             "rout-v6-https.service", "rout-v6-https-udp.service"]
-    show("is-active", [SYSTEMCTL, "is-active", *units])
-    show("is-enabled", [SYSTEMCTL, "is-enabled", *units[:3]])
-    show("status", [SYSTEMCTL, "status", "--no-pager", "-l", *units],
-         keep=lambda l: any(k in l for k in
-                            ("Loaded:", "Active:", "Listen:", "Main PID",
-                             "rout-v6", "error", "Error", "failed")),
-         limit=60)
+         keep=lambda l: (":80 " in l or ":443 " in l or ":3000 " in l
+                         or ":3001 " in l or "State" in l))
+    # Legacy shim must be gone/inactive; a live rout-v6 listener here
+    # means the activate order regressed and Caddy shares its bind.
+    show("legacy-v6-is-active",
+         [SYSTEMCTL, "is-active", *LEGACY_V6_UNITS])
     show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -968,7 +974,7 @@ def diag_v6():
             return None
 
     opener = urllib.request.build_opener(NoRedirect())
-    # Local loopback v6 (socket-proxyd path) and the VM's own global
+    # Local loopback v6 (Caddy dual-stack bind) and the VM's own global
     # AAAA (full inbound path incl. nftables input + SG-equivalent).
     targets = ["[::1]"]
     try:

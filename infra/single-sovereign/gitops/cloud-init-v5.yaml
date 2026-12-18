@@ -46,7 +46,7 @@ write_files:
   - path: /etc/docker/daemon.json
     permissions: '0644'
     content: |
-      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true}
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"userland-proxy":false}
   - path: /etc/sysctl.d/99-rout-single.conf
     permissions: '0644'
     content: |
@@ -121,7 +121,7 @@ write_files:
       }
       do_docker() {
         install -d -m 0755 /etc/docker
-        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true}' >/etc/docker/daemon.json
+        printf '%s\n' '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true,"icc":false,"no-new-privileges":true,"userland-proxy":false}' >/etc/docker/daemon.json
         dockerd --validate --config-file=/etc/docker/daemon.json || return 1
         # nftables deliberately NOT enabled here: its Debian default
         # /etc/nftables.conf (flush + forward drop) blackholes container

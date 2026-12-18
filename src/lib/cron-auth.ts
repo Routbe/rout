@@ -1,5 +1,11 @@
 /**
  * Scheduler authentication for /api/public/cron/* (server-only use).
+ * Standby nodes (ROUT_STANDBY=true, the v9 blue/green node beside live
+ * v8 sharing one database) refuse every cron call with a hard 404 before
+ * the secret is even compared: exactly one node may run scheduled work,
+ * and a scheduler pointed at the standby must see a refusal, not a
+ * duplicate run. Promotion is flipping the flag off on the new node and
+ * on on the old one.
  * Accepts CRON_SECRET (Vercel sends `Authorization: Bearer $CRON_SECRET`) from a header only — never a URL, which ends up in logs.
  * Comparison is constant-time over SHA-256 digests.
  */
@@ -19,6 +25,7 @@ export function cronSecrets(env: Record<string, string | undefined> = process.en
 
 /** null = authorised; otherwise the Response to return (503 unconfigured, 401 wrong/missing). */
 export async function cronGuard(request: Request, env: Record<string, string | undefined> = process.env): Promise<Response | null> {
+  if (env["ROUT_STANDBY"] === "true") return new Response("Not found", { status: 404 });
   const secrets = cronSecrets(env);
   if (!secrets.length) return new Response("Not configured", { status: 503 });
   const provided = request.headers.get("x-cron-secret") ?? /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1]?.trim() ?? "";

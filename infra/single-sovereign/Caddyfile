@@ -1,9 +1,12 @@
 {
 	admin off
 	email {$ACME_EMAIL}
-	http_port 8080
-	https_port 8443
 	auto_https disable_redirects
+	# Host-network Caddy binds 80/443 itself, dual-stack ([::] with
+	# bindv6only=0): no docker-proxy publish, no systemd-socket-proxyd
+	# IPv6 shim. Backends are loopback-only publishes (127.0.0.1:3000
+	# rout, 127.0.0.1:3001 rout-admin); the app trusts x-real-ip only
+	# from a loopback transport peer (src/lib/client-ip.ts).
 	log {
 		format filter {
 			wrap json
@@ -42,8 +45,12 @@ www.rout.be {
 	@internal path /api/internal /api/internal/* /api/readyz
 	respond @internal 403
 	reverse_proxy {args[0]} {
+		# Overwrite, never append: the visitor's own forwarding headers
+		# die here; x-real-ip is the socket peer Caddy actually saw
+		# (real IPv4 or IPv6 client), x-forwarded-for is deleted so no
+		# downstream reader can pick a spoofed hop.
+		header_up X-Real-IP {remote_host}
 		header_up -X-Forwarded-For
-		header_up -X-Real-IP
 		header_up -CF-Connecting-IP
 		header_up -X-Vercel-Forwarded-For
 		header_up X-Forwarded-Proto {scheme}
@@ -55,7 +62,7 @@ rout.be {
 		curves x25519mlkem768 x25519 secp256r1
 	}
 	header -Server
-	import rout_proxy rout:3000
+	import rout_proxy 127.0.0.1:3000
 }
 rout.dlp.li {
 	tls {
@@ -63,9 +70,9 @@ rout.dlp.li {
 	}
 	header -Server
 	header X-Robots-Tag "noindex, nofollow, noarchive"
-	import rout_proxy rout-admin:3000
+	import rout_proxy 127.0.0.1:3001
 }
 
-:8080 {
+:80 {
 	respond 421
 }

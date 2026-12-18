@@ -10,10 +10,27 @@ without separate akkoord.**
 - Start directly as Vercel-exit on **Neon schema 0334**. Local PostgreSQL
   and OpenBao are optional compose profiles, never `depends_on`, and no
   manual Shamir unseal exists in the boot path.
-- One edge only: Caddy. Envoy is not run beside it. Stalwart and
-  omni-worker are out of the first soak; mail stays with Infomaniak.
+- One edge only: Caddy, host-network, binding 80/443 dual-stack itself
+  (`cap_drop: [ALL]` + `NET_BIND_SERVICE`, cert state in the `/data`
+  volume). No docker-proxy publish, no `rout-v6-*` socket-proxyd shim;
+  rout-pull disables/removes those legacy units before rout-single
+  starts. Envoy is not run beside it. Stalwart and omni-worker are out
+  of the first soak; mail stays with Infomaniak.
 - `rout` and `rout-admin` are separate build modes/images/users/env
-  files/networks. They share no Docker network; Caddy is the only bridge.
+  files, published on loopback only (`127.0.0.1:3000` / `127.0.0.1:3001`)
+  and sharing no Docker network. Caddy overwrites `X-Real-IP` with the
+  socket peer and deletes `X-Forwarded-For`; the app trusts that header
+  only from a loopback transport peer (DNAT publish, daemon
+  `userland-proxy=false`), so spoofed forwarding headers cannot mint
+  rate-limit buckets and IPv4/IPv6 clients get real, separate buckets.
+  nftables input counters per family+port prove whether external IPv6
+  packets arrive.
+- Blue/green standby: `ROUT_STANDBY=true` (compose interpolation from
+  the node env file) makes every cron endpoint a hard 404, so a standby
+  node beside live never double-runs scheduled work against the shared
+  database. `Caddyfile.internal` (internal CA, identical sites/proxy)
+  proves the standby before DNS/ACME can point at it; CI Boot e2e runs
+  exactly that shape.
   KEK governance: vault/evidence/PSP/subject/cron material only in rout;
   admin startup policy refuses it if present.
 - Witness/attestation gate decision for G0: **explicitly deferred, not a

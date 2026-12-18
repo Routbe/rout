@@ -4,22 +4,19 @@ services:
   rout:
     image: rout-single-ci:public
     env_file: !override [./ci/rout.env]
-    networks: [rout-edge, rout-egress, ci-db-public]
+    networks: [rout-egress, ci-db-public]
     depends_on: {ci-db: {condition: service_healthy}}
   rout-admin:
     image: rout-single-ci:admin
     env_file: !override [./ci/rout-admin.env]
-    networks: [admin-edge, admin-egress, ci-db-admin]
+    networks: [admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
   caddy:
-    # Same IPv4 publish as production; IPv6 via rout-v6-* socket
-    # units installed by e2e.sh, exactly as rout-pull does on the VM.
-    ports: !override ["0.0.0.0:80:8080", "0.0.0.0:443:8443", "0.0.0.0:443:8443/udp"]
+    # Same host-network shape as production; only the TLS issuer
+    # differs (Caddyfile.internal = internal CA, no ACME in CI).
     environment: {ACME_EMAIL: ci@rout.be}
     volumes: !override
-      - ./Caddyfile.ci:/etc/caddy/Caddyfile:ro
-      - ./ci/tls/caddy.crt:/etc/caddy/ci.crt:ro
-      - ./ci/tls/caddy.key:/etc/caddy/ci.key:ro
+      - ./Caddyfile.internal:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
   ci-db:

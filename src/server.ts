@@ -10,6 +10,7 @@ import { redirectDocument, withRedirectBody } from "./lib/seo/redirect-body";
 import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 import { installGracefulShutdown } from "./lib/draining";
 import { appMode, hostAllowed, serverModeDecision } from "./lib/app-mode";
+import { sanitizeSelfhostForwardingHeaders } from "./lib/client-ip";
 
 type ServerEntry = {
   fetch: (
@@ -63,7 +64,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, _env?: unknown, _ctx?: unknown) {
+  async fetch(rawRequest: Request, _env?: unknown, _ctx?: unknown) {
+    // Self-host loopback trust (src/lib/client-ip.ts): forwarding headers
+    // survive only from a loopback transport peer (host-network Caddy ->
+    // 127.0.0.1 backend). Every handler below sees the sanitized request.
+    const request = sanitizeSelfhostForwardingHeaders(rawRequest);
     const nonce = ensureRequestNonce(request);
     const mode = appMode();
     try {
