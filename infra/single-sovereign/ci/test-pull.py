@@ -294,6 +294,10 @@ def main():
         assert "\n        format: raw" not in compose, compose
         secrets_py = (BUNDLE / "scripts/rout-secrets.py").read_text()
         assert 'replace(b"$", b"$$")' in secrets_py, secrets_py
+        # Container egress must include external Neon 5432 (gen9:
+        # database_verification_failed, egress was 53/80/443 only).
+        nft = (BUNDLE / "nftables-single.nft").read_text()
+        assert 'iifname "br-*" tcp dport {53,80,443,5432} accept' in nft, nft
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:
