@@ -41,7 +41,11 @@ const CANONICAL_PDF_HEADERS: Record<string, string> = {
 const WORKERS_MATCHER = String.raw`^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$`;
 const PDF_WORKER_MATCHER = String.raw`^/assets/pdf\.worker\.min-[^/]+\.mjs$`;
 
-const CADDYFILES = ["Caddyfile", "infra/single-sovereign/Caddyfile"] as const;
+const CADDYFILES = [
+  "Caddyfile",
+  "infra/single-sovereign/Caddyfile",
+  "infra/single-sovereign/Caddyfile.internal",
+] as const;
 
 /** Extract `@name path_regexp <re>` + the following `header @name { ... }`. */
 function caddyWorkerBlock(text: string, name: string, path: string) {
@@ -54,7 +58,12 @@ function caddyWorkerBlock(text: string, name: string, path: string) {
     const m = /^\s*([A-Za-z-]+)\s+"([^"]*)"\s*$/.exec(line);
     if (m) headers[m[1].toLowerCase()] = m[2];
   }
-  return { matcher: matcher?.[1] ?? "", headers };
+  // defer = replace-at-write-time. Plain header ops run before
+  // reverse_proxy copies upstream headers, duplicating every worker
+  // header on the wire; duplicated COEP is invalid and blocks the
+  // worker (enclave_crashed live 2026-12-18, PR #200 regression).
+  const defer = /^\s*defer\s*$/m.test(block?.[1] ?? "");
+  return { matcher: matcher?.[1] ?? "", headers, defer };
 }
 
 describe("worker header parity across every copy", () => {
@@ -64,9 +73,24 @@ describe("worker header parity across every copy", () => {
       const workers = caddyWorkerBlock(text, "workers", path);
       expect(workers.matcher, `${path} @workers matcher`).toBe(WORKERS_MATCHER);
       expect(workers.headers, `${path} @workers headers`).toEqual(CANONICAL_HEADERS);
+      expect(workers.defer, `${path} @workers defer`).toBe(true);
       const pdf = caddyWorkerBlock(text, "pdfworker", path);
       expect(pdf.matcher, `${path} @pdfworker matcher`).toBe(PDF_WORKER_MATCHER);
       expect(pdf.headers, `${path} @pdfworker headers`).toEqual(CANONICAL_PDF_HEADERS);
+      expect(pdf.defer, `${path} @pdfworker defer`).toBe(true);
+    }
+  });
+
+  it("admin X-Robots-Tag is deferred (same duplication class)", () => {
+    for (const path of [
+      "infra/single-sovereign/Caddyfile",
+      "infra/single-sovereign/Caddyfile.internal",
+    ]) {
+      const text = readFileSync(path, "utf8");
+      expect(text, path).toMatch(
+        /header \{\s*\n\s*defer\s*\n\s*X-Robots-Tag "noindex, nofollow, noarchive"/,
+      );
+      expect(text.match(/X-Robots-Tag/g), `${path} X-Robots copies`).toHaveLength(1);
     }
   });
 

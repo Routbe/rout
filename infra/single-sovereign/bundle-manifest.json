@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "files": {
-    "Caddyfile": "sha256:4d006392c4a11fa76144116fe871a3a3cd12c34ca296e0d758ee4fa774a8914a",
-    "Caddyfile.internal": "sha256:60bb0287e55a0769903c1943c8e784f0f12474420fe57ab696fdb2e11fbe55cf",
+    "Caddyfile": "sha256:438f4effde7125ed9635070c7c6dac5f0f0555050b7d03d8dfb54f5d312213e6",
+    "Caddyfile.internal": "sha256:2005bc0433c4a1666425d4d0ed07bf56a3ec279a088e49a80bfc4916400ccf13",
     "README.md": "sha256:7ae37e7a0eccd63322262e35fd33d91182f6022768331596a444019bc70f3757",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",
     "ci/test-pull.py": "sha256:7ac4654ec8e31fac58c507e9bd1a406fb8c9cb23d79cbecf02f0f76f8c54114e",
@@ -23,7 +23,7 @@
     "nftables-single.nft": "sha256:82ab1239713a48c11cfc7264efe2e9d8300e9e2b5f91f85217e76ea44c87b906",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
     "scripts/check-alerts.py": "sha256:bc7b9293df5d3712bb03c6b76b4cf146f1b8286ab1d9739d4362d39d5c0fa4ca",
-    "scripts/e2e.sh": "sha256:a03b4aa977893ae85f78caae8474af2dfbf67cdf78eff62dd9d585445db50298",
+    "scripts/e2e.sh": "sha256:8c94cd7d56764cfceb2fed42d50b2d03da810c6bf41868e647789496ac044c74",
     "scripts/install.sh": "sha256:135ec1c24a8c4eef66b1bf3509c96d6662f939888f2d4fc9d7c5aed56448cc28",
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
     "scripts/ram-sampler.py": "sha256:bfaa3106d4544e83d86eb0f604b5189e1b80bd0b34a98f6f86f0dca18de34ff6",
