@@ -19,8 +19,15 @@ table inet rout_single {
     ct state established,related accept
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
-    tcp dport {80,443} accept
-    udp dport 443 accept
+    # Host-network Caddy ingress, counted per family+port: the counters
+    # are the on-VM proof whether external IPv6 (AAAA) packets arrive at
+    # all, separate from IPv4 (nft list chain inet rout_single input).
+    ip protocol tcp tcp dport 80 counter accept
+    ip protocol tcp tcp dport 443 counter accept
+    ip protocol udp udp dport 443 counter accept
+    ip6 nexthdr tcp tcp dport 80 counter accept
+    ip6 nexthdr tcp tcp dport 443 counter accept
+    ip6 nexthdr udp udp dport 443 counter accept
     # Embedded Docker DNS: containers query the bridge gateway (host
     # input hook) on 53; without this, service/Neon name resolution
     # dies under the input drop (Boot e2e database_verification_failed).
@@ -28,6 +35,9 @@ table inet rout_single {
     iifname "docker0" tcp dport 53 accept
     iifname "br-*" udp dport 53 accept
     iifname "br-*" tcp dport 53 accept
+    # Everything else (incl. direct 3000/3001 backend probes) drops,
+    # counted so scans/bypass attempts are visible on the VM.
+    counter drop
   }
   chain forward {
     type filter hook forward priority 0; policy drop;
@@ -44,15 +54,12 @@ table inet rout_single {
     iifname "docker0" udp dport {53,443} accept
     iifname "br-*" udp dport {53,443} accept
     # Intra-bridge container traffic when br_netfilter routes bridged
-    # frames through the forward hook: Caddy->app 3000, app->DB 5432
-    # (optional PG / CI ci-db), Caddy 8080/8443. Cross-bridge packets
-    # matching this are still dropped by Docker DOCKER-ISOLATION.
-    iifname "br-*" oifname "br-*" tcp dport {3000,5432,8080,8443} accept
-    # Published Caddy ports after DNAT (compose 80:8080, 443:8443).
-    iifname != "docker0" iifname != "br-*" oifname "docker0" tcp dport {8080,8443} accept
-    iifname != "docker0" iifname != "br-*" oifname "br-*" tcp dport {8080,8443} accept
-    iifname != "docker0" iifname != "br-*" oifname "docker0" udp dport 8443 accept
-    iifname != "docker0" iifname != "br-*" oifname "br-*" udp dport 8443 accept
+    # frames through the forward hook: app->DB 5432 (optional PG / CI
+    # ci-db) only. Caddy is host-network now (no DNAT publish to
+    # forward), and the loopback app publishes are locally generated
+    # (output hook), never forwarded. Cross-bridge packets matching
+    # this are still dropped by Docker DOCKER-ISOLATION.
+    iifname "br-*" oifname "br-*" tcp dport {5432} accept
   }
   chain output {
     type filter hook output priority 0; policy drop;
@@ -62,10 +69,10 @@ table inet rout_single {
     tcp dport {53,80,443} accept
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
-    # Host to containers: docker-proxy to Caddy, local verify/health.
-    oifname "docker0" tcp dport {3000,8080,8443} accept
-    oifname "br-*" tcp dport {3000,8080,8443} accept
-    oifname "docker0" udp dport 8443 accept
-    oifname "br-*" udp dport 8443 accept
+    # Host to containers: Caddy (host net) to the loopback-published
+    # backends after DNAT (container port 3000 for both rout and
+    # rout-admin), local verify/health.
+    oifname "docker0" tcp dport {3000} accept
+    oifname "br-*" tcp dport {3000} accept
   }
 }

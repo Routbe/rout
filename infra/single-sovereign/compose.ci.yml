@@ -4,22 +4,25 @@ services:
   rout:
     image: rout-single-ci:public
     env_file: !override [./ci/rout.env]
-    networks: [rout-edge, rout-egress, ci-db-public]
+    # CI adds the ci-db-public network; whichever pinned gateway the
+    # loopback publish presents (DNAT or docker-proxy, both arrive
+    # from a bridge gateway, never 127.0.0.1) must be trusted, and
+    # nothing else. Production trusts only the rout-egress gateway.
+    environment: {ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1,172.31.242.1"}
+    networks: [rout-egress, ci-db-public]
     depends_on: {ci-db: {condition: service_healthy}}
   rout-admin:
     image: rout-single-ci:admin
     env_file: !override [./ci/rout-admin.env]
-    networks: [admin-edge, admin-egress, ci-db-admin]
+    environment: {ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1,172.31.243.1"}
+    networks: [admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
   caddy:
-    # Same IPv4 publish as production; IPv6 via rout-v6-* socket
-    # units installed by e2e.sh, exactly as rout-pull does on the VM.
-    ports: !override ["0.0.0.0:80:8080", "0.0.0.0:443:8443", "0.0.0.0:443:8443/udp"]
+    # Same host-network shape as production; only the TLS issuer
+    # differs (Caddyfile.internal = internal CA, no ACME in CI).
     environment: {ACME_EMAIL: ci@rout.be}
     volumes: !override
-      - ./Caddyfile.ci:/etc/caddy/Caddyfile:ro
-      - ./ci/tls/caddy.crt:/etc/caddy/ci.crt:ro
-      - ./ci/tls/caddy.key:/etc/caddy/ci.key:ro
+      - ./Caddyfile.internal:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
   ci-db:
@@ -34,4 +37,8 @@ services:
     # cannot resolve or reach each other by service name.
     networks: [ci-db-public, ci-db-admin]
     healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres -d rout"], interval: 2s, timeout: 2s, retries: 30}
-networks: {ci-db-public: {internal: true}, ci-db-admin: {internal: true}}
+# Pinned IPAM, same reason as compose.yml: the publish peer is a
+# bridge gateway and must be a known constant, not a pool draw.
+networks:
+  ci-db-public: {internal: true, ipam: {config: [{subnet: 172.31.242.0/24, gateway: 172.31.242.1}]}}
+  ci-db-admin: {internal: true, ipam: {config: [{subnet: 172.31.243.0/24, gateway: 172.31.243.1}]}}

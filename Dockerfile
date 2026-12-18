@@ -40,7 +40,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SELFHOST_ENABLED=true APP_MODE=${
 COPY --from=builder /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/scripts/cleanup-nightly.ts /app/scripts/verify-selfhost.ts ./scripts/
-COPY --from=builder --chown=node:node /app/src/lib/selfhost-policy.ts /app/src/lib/schema-version.ts /app/src/lib/db-tls.ts ./src/lib/
+COPY --from=builder --chown=node:node /app/src/lib/selfhost-policy.ts /app/src/lib/client-ip.ts /app/src/lib/schema-version.ts /app/src/lib/db-tls.ts ./src/lib/
 # postgres has no runtime dependencies; needed by the independent pre-flight only.
 COPY --from=builder --chown=node:node /app/node_modules/postgres ./node_modules/postgres
 USER node
