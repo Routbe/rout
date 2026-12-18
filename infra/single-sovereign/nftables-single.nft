@@ -31,6 +31,14 @@ table inet rout_single {
     # Embedded Docker DNS: containers query the bridge gateway (host
     # input hook) on 53; without this, service/Neon name resolution
     # dies under the input drop (Boot e2e database_verification_failed).
+    # DHCP replies: stateful DHCPv6 (ext-net1 ipv6_address_mode=
+    # dhcpv6-stateful) and DHCPv4 leases must renew or the global
+    # addresses silently expire -- gen4 diag proved addr6 lines=0
+    # (lease gone, route src link-local) while RA default remained,
+    # so external IPv6 died at provider ND (!H) with Caddy healthy.
+    # Initial lease at boot predates this ruleset; renewal did not.
+    udp sport 67 udp dport 68 accept
+    udp sport 547 udp dport 546 accept
     iifname "docker0" udp dport 53 accept
     iifname "docker0" tcp dport 53 accept
     iifname "br-*" udp dport 53 accept
@@ -66,6 +74,8 @@ table inet rout_single {
     oif lo accept
     ct state established,related accept
     udp dport {53,123} accept
+    # DHCP renewals (see input): DHCPv4 server 67, DHCPv6 server 547.
+    udp dport {67,547} accept
     tcp dport {53,80,443} accept
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept

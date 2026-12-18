@@ -196,6 +196,8 @@ boot() {
   grep -q 'ip6 nexthdr tcp tcp dport 443 counter accept' nftables-single.nft
   grep -q 'ip protocol tcp tcp dport 443 counter accept' nftables-single.nft
   grep -q 'counter drop' nftables-single.nft
+grep -q 'udp dport {67,547} accept' nftables-single.nft
+grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   if command -v nft >/dev/null; then sudo -n nft -c -f nftables-single.nft; fi
   # Prod Caddyfile carries all three ACME names; www never proxies.
   grep -q '^www\.rout\.be {' Caddyfile
