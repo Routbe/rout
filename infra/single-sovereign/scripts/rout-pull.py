@@ -509,6 +509,28 @@ def activate():
                         log("activate-diag: " + line[:240])
                 except Exception as diag_error:
                     log(f"activate-diag failed: {diag_error}")
+            # Env shape only (name/length/dollar count, never values):
+            # proves whether compose dotenv mangling reached the app.
+            for name in ("rout-single-rout-1", "rout-single-rout-admin-1"):
+                try:
+                    out = subprocess.run(
+                        [DOCKER, "inspect", "--format",
+                         "{{json .Config.Env}}", name],
+                        capture_output=True, text=True, timeout=60)
+                    env_list = json.loads(out.stdout or "[]")
+                    shape = []
+                    for entry in env_list:
+                        key, _, value = entry.partition("=")
+                        if key in ("DATABASE_URL", "READYZ_TOKEN",
+                                   "BETTER_AUTH_SECRET"):
+                            shape.append(
+                                f"{key}:len={len(value)}"
+                                f":dollars={value.count('$')}"
+                                f":quotes={value.count(chr(39))}")
+                    log(f"activate-diag: env-shape {name} "
+                        f"count={len(env_list)} " + " ".join(shape))
+                except Exception as diag_error:
+                    log(f"activate-diag env-shape failed: {diag_error}")
             raise
 
 

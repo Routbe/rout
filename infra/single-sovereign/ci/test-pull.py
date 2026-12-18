@@ -293,7 +293,8 @@ def main():
         compose = (BUNDLE / "compose.yml").read_text()
         assert "\n        format: raw" not in compose, compose
         secrets_py = (BUNDLE / "scripts/rout-secrets.py").read_text()
-        assert 'replace(b"$", b"$$")' in secrets_py, secrets_py
+        assert "def render_runtime" in secrets_py, secrets_py
+        assert "render_runtime(app_values)" in secrets_py, secrets_py
         # Container egress must include external Neon 5432 (gen9:
         # database_verification_failed, egress was 53/80/443 only).
         nft = (BUNDLE / "nftables-single.nft").read_text()

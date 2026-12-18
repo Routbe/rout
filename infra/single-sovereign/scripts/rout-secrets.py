@@ -133,6 +133,27 @@ def parse_dotenv(data: bytes, label: str) -> dict[str, str]:
     return values
 
 
+def render_runtime(values: dict[str, str]) -> bytes:
+    # Single-quoted dotenv values are literal in every compose/godotenv
+    # version: no $VAR interpolation (gen6 blanking + warning leak), no
+    # # comment truncation, no whitespace trimming. $$ escaping (gen9)
+    # removed the warnings but the VM compose 2.26 may not collapse $$
+    # back to $ inside env_file, corrupting passwords (gen11 still
+    # database_verification_failed with 5432 egress open). Values with
+    # a single quote fall back to double quotes with \\, \" and \$
+    # escaped. The VM compose has no env_file raw format (gen7).
+    lines = []
+    for key, value in values.items():
+        if "'" not in value:
+            lines.append(f"{key}='{value}'")
+        else:
+            escaped = (
+                value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+            )
+            lines.append(f'{key}="{escaped}"')
+    return ("\n".join(lines) + "\n").encode()
+
+
 def validate(values: dict[str, str], required: set[str], forbidden: set[str], label: str) -> None:
     missing = sorted(required - values.keys())
     if missing:
@@ -244,24 +265,16 @@ def main() -> int:
 
         app_plain = decrypt(sops_bin, identity, app_ciphertext, "rout")
         admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
-        validate(parse_dotenv(app_plain, "rout"), APP_REQUIRED, set(), "rout")
-        validate(
-            parse_dotenv(admin_plain, "rout-admin"),
-            ADMIN_REQUIRED,
-            ADMIN_FORBIDDEN,
-            "rout-admin",
-        )
+        app_values = parse_dotenv(app_plain, "rout")
+        admin_values = parse_dotenv(admin_plain, "rout-admin")
+        validate(app_values, APP_REQUIRED, set(), "rout")
+        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN, "rout-admin")
 
         # Both plaintexts are valid before either runtime file appears.
-        # Escape $ as $$ for compose dotenv interpolation: unescaped
-        # $VAR fragments inside secret values are blanked by compose
-        # (and leaked as warning variable names) before the app sees
-        # them -- gen6 database_verification_failed. Compose collapses
-        # $$ back to a literal $ in the container environment. The VM
-        # compose (2.26) has no env_file raw format (gen7 exit 15).
-        write_atomic(app_runtime, app_plain.replace(b"$", b"$$"), app_uid)
+        # Render single-quoted (literal dotenv) -- see render_runtime.
+        write_atomic(app_runtime, render_runtime(app_values), app_uid)
         try:
-            write_atomic(admin_runtime, admin_plain.replace(b"$", b"$$"), admin_uid)
+            write_atomic(admin_runtime, render_runtime(admin_values), admin_uid)
         except BaseException:
             remove_runtime(runtime_paths)
             raise
