@@ -41,12 +41,16 @@ http://rout.be, http://rout.dlp.li {
 	}
 }
 rout.be {
-	tls { curves x25519mlkem768 x25519 secp256r1 }
+	tls {
+		curves x25519mlkem768 x25519 secp256r1
+	}
 	header -Server
 	import rout_proxy rout:3000
 }
 rout.dlp.li {
-	tls { curves x25519mlkem768 x25519 secp256r1 }
+	tls {
+		curves x25519mlkem768 x25519 secp256r1
+	}
 	header -Server
 	header X-Robots-Tag "noindex, nofollow, noarchive"
 	import rout_proxy rout-admin:3000

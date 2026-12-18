@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "files": {
-    "Caddyfile": "sha256:3eed87556876d109fad82cf4d66e65a2b4c3e61e6553b31b3016ee65afa04f1e",
+    "Caddyfile": "sha256:fbefc4ca3bb440543c047b3ee07b2cc091e5bd20b13aa7108e913b003cbeedd3",
     "Caddyfile.ci": "sha256:885ab0a8044a0a8c0cafb106acc4cba9b7e2b74261d291ca40a8459a364dc0fa",
     "README.md": "sha256:8e446c539f211d7035f7574a14533e6f22a32b3ff4c352c35559e99a6b78514e",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",
-    "ci/test-pull.py": "sha256:a1cc0b6876c2f673724364728d00c3e8f206203490db4d4985dc936a4326a2c8",
+    "ci/test-pull.py": "sha256:dbbeb369de3fdf30497c87bae542de5f75167ab1dc77fe7aa9504ee0744e0d49",
     "ci/test-secrets.sh": "sha256:f519f868c1e81a236a164761bb33fa6109023cc963d485a492a484527702eb45",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:54e92de7903e51217551ecad7e288d1ea69eb89996cbef4c9e2a09f5303a63a7",
