@@ -5,7 +5,7 @@
     "Caddyfile.ci": "sha256:885ab0a8044a0a8c0cafb106acc4cba9b7e2b74261d291ca40a8459a364dc0fa",
     "README.md": "sha256:8e446c539f211d7035f7574a14533e6f22a32b3ff4c352c35559e99a6b78514e",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",
-    "ci/test-pull.py": "sha256:aaa3872ca587d6dafb39bae910cc3572808899afc5368e95fa9c443265c2ee6b",
+    "ci/test-pull.py": "sha256:880cda125dc3b632eb91135c50196c0605779faf687df9b02a3e5d4e93012ef0",
     "ci/test-secrets.sh": "sha256:f519f868c1e81a236a164761bb33fa6109023cc963d485a492a484527702eb45",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:54e92de7903e51217551ecad7e288d1ea69eb89996cbef4c9e2a09f5303a63a7",
@@ -16,7 +16,7 @@
     "gitops/cloud-init-v3.yaml": "sha256:0a81facb9c02cc8a2284f5673d968147bfba34f87cbb3e04b9c126dacea88f5a",
     "gitops/cloud-init-v4.yaml": "sha256:daeb65950d39f116e15706949e20285ada80d4bcd619611a09ffa237625ca6cc",
     "gitops/cloud-init-v5.yaml": "sha256:5465b9dcd76bd65e2abff1dc1d513b1e122a85698efb5de792440596ecf954a6",
-    "gitops/desired-state.json": "sha256:d3dad2e6118e57af412d52b6a03fa0c56f42c2709ea99398c618c0621f04a4ac",
+    "gitops/desired-state.json": "sha256:772b156c7c675f18b237c47409c076e3b8e82da574cdad849aa7c4798658a608",
     "nftables-single.nft": "sha256:07eda0071ee3067711c9ad43e92e00cddde8557996d08b46e86f98396bb9414f",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
     "scripts/check-alerts.py": "sha256:922c66502b19bb70f16874bc755ac099a9dce17277d4424907648ebb78d54a23",
@@ -33,7 +33,7 @@
     "systemd/rout-pull.service": "sha256:0118b8925d83c716504e8a3971129476b6dc7f7591f46cf8b01bfa8148a2410f",
     "systemd/rout-pull.timer": "sha256:0939558cf437f26a1ef4fa60c8259e52ef306ff51b737499abe30d8b21b0f9d6",
     "systemd/rout-ram-sampler.service": "sha256:46998055e27f2f8819897bca100d08d4abc3ee1b9eafb7076684f716a6e498eb",
-    "systemd/rout-secrets.service": "sha256:aec6be343bad85cc8412b5220b02e433074ce11826bf2963a0dbceafc784a7b8",
+    "systemd/rout-secrets.service": "sha256:fdea0cc53b562a9c947e452b7e0dd799fb9315a711201762ba642839fc8599c7",
     "systemd/rout-single.service": "sha256:7a0a70aa980cb82be93c4f0afe614e7c9d5cce1a5cda01311881af623f193e01"
   }
 }
