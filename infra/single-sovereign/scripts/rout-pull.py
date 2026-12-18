@@ -459,6 +459,14 @@ def install_bundle(desired, tags):
     if not SKIP_NFT:
         run(["nft", "-c", "-f", str(NFT_CONF)])
         run(["nft", "-f", str(NFT_CONF)])
+    # Dual-stack Caddy publish is a single [::] socket per port; it
+    # accepts IPv4-mapped only under bindv6only=0. Persist for reboot
+    # and apply now, before activate recreates the caddy container.
+    sysctl_conf = ROOT / "etc/sysctl.d/99-rout-dualstack.conf"
+    sysctl_conf.parent.mkdir(parents=True, exist_ok=True)
+    write_bytes_atomic(sysctl_conf, b"net.ipv6.bindv6only=0\n", 0o644)
+    if not SKIP_NFT:
+        run(["sysctl", "-w", "net.ipv6.bindv6only=0"])
 
 
 def activate():

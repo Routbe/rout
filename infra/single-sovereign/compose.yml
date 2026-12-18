@@ -66,10 +66,14 @@ services:
     security_opt: [no-new-privileges:true]
     # Dual-stack publish: without [::] bindings AAAA inbound has no
     # listener and ACME over IPv6 fails (DNS switch 2026-12-18).
-    # daemon.json has no ipv6/ip6tables (#157), so [::] rides the
-    # docker userland-proxy to the IPv4 container; Boot e2e proves
-    # both stacks listen and measures the client IP Caddy sees.
-    ports: ["80:8080", "[::]:80:8080", "443:8443", "[::]:443:8443", "443:8443/udp", "[::]:443:8443/udp"]
+    # Publishing 0.0.0.0 AND [::] for one port conflicts under
+    # bindv6only=0 (Boot e2e: address already in use), so publish
+    # only [::]: one dual socket accepts IPv6 + IPv4-mapped.
+    # rout-pull install persists net.ipv6.bindv6only=0. daemon.json
+    # has no ipv6/ip6tables (#157), so [::] rides the docker
+    # userland-proxy to the IPv4 container; Boot e2e proves both
+    # stacks answer and measures the client IP Caddy sees.
+    ports: ["[::]:80:8080", "[::]:443:8443", "[::]:443:8443/udp"]
     environment: {ACME_EMAIL: "${ACME_EMAIL:?required}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

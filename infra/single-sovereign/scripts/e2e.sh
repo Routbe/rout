@@ -39,6 +39,11 @@ export ROUT_IMAGE=rout-single-ci:public@sha256:000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
 DC="docker compose -f compose.yml -f compose.ci.yml"
+# Mirror the VM bundle install: [::] publish is one dual socket only
+# under bindv6only=0 (IPv4-mapped accepted). Report the runner value.
+echo "bindv6only_before=$(sysctl -n net.ipv6.bindv6only 2>/dev/null || echo unknown)"
+sudo -n sysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+echo "bindv6only_after=$(sysctl -n net.ipv6.bindv6only 2>/dev/null || echo unknown)"
 cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
@@ -78,8 +83,9 @@ boot() {
   cat /tmp/ss.txt
   for spec in 'tcp 80' 'tcp 443' 'udp 443'; do
     set -- $spec
-    grep -E "^$1 .*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|\*):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no IPv4 $1/$2 listener" >&2; exit 1; }
-    grep -E "^$1 .*(\[::\]|\*):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no IPv6 $1/$2 listener" >&2; exit 1; }
+    # One [::] dual socket per port (bindv6only=0): ss shows [::],
+    # curl -4 below proves IPv4-mapped accept on the same socket.
+    grep -E "^$1 .*(\[::\]|\*):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no dual-stack $1/$2 listener" >&2; exit 1; }
   done
   for stack in 4 6; do
     if [ "$stack" = 4 ]; then base='http://127.0.0.1'; else base='http://[::1]'; fi
