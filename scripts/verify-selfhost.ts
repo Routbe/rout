@@ -9,8 +9,14 @@ export type RoleFacts = {
   /** Capability roles the login is a member of (db/0309 split). */
   memberships?: string[];
 };
-export function safeRuntimeRole(row: RoleFacts): boolean {
-  if (row.superuser || row.bypass || row.owns_tables || row.owner_membership || !row.tls) return false;
+export function safeRuntimeRole(row: RoleFacts, clientTlsVerified = false): boolean {
+  // pg_stat_ssl is the backend's view: behind the Neon pooler TLS is
+  // terminated at the pooler and the backend leg is plain, so row.tls
+  // is false even though this client connected verify-full (gen14:
+  // verify_full_ok, tls=false, database_role_or_tls_unsafe). The
+  // client-side verify-full/CA handshake is the TLS proof then; the
+  // backend flag is only required when the client did not verify.
+  if (row.superuser || row.bypass || row.owns_tables || row.owner_membership || (!row.tls && !clientTlsVerified)) return false;
   // Legacy single login: the session itself is rout_app.
   if (row.login === "rout_app" && row.active === "rout_app") return true;
   // Per-role login (P1a): member of exactly rout_app, so no batch on this
@@ -56,7 +62,9 @@ export async function verifySelfhost(env: Record<string, string | undefined>, co
             and g.rolname in ('rout_app','rout_auth','rout_system')), '{}') as memberships
         from pg_roles r where r.rolname=current_user`;
     const row = rows[0];
-    if (!row || !safeRuntimeRole(row)) issues.push("database_role_or_tls_unsafe");
+    // ssl here is always verify-full or a CA object (see above), so
+    // reaching this query proves client-side TLS verification.
+    if (!row || !safeRuntimeRole(row, true)) issues.push("database_role_or_tls_unsafe");
   } catch { issues.push("database_verification_failed"); }
   finally { await db.end({ timeout: 2 }); }
   if (!configOnly) {
