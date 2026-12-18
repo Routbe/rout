@@ -36,8 +36,17 @@ def main():
         (bundle / "scripts").mkdir(parents=True)
         (bundle / "systemd").mkdir()
         shutil.copyfile(PULL, bundle / "scripts/rout-pull.py")
-        for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service"):
+        shutil.copyfile(BUNDLE / "scripts/rout-prune.py",
+                        bundle / "scripts/rout-prune.py")
+        for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
+                     "rout-prune.service", "rout-prune.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
+        (bundle / "docker").mkdir()
+        shutil.copyfile(BUNDLE / "docker/daemon.json",
+                        bundle / "docker/daemon.json")
+        (bundle / "systemd/journald.conf.d").mkdir()
+        shutil.copyfile(BUNDLE / "systemd/journald.conf.d/rout.conf",
+                        bundle / "systemd/journald.conf.d/rout.conf")
         (bundle / "compose.yml").write_text("name: rout-single\n")
         (bundle / "nftables-single.nft").write_text("table inet rout_single {}\n")
         # Minimal stand-ins for scripts whose real versions are proven by
@@ -125,6 +134,8 @@ def main():
             "if [ \"$1\" = buildx ]; then echo 'github.com/docker/buildx v0.0.0-test'; fi\n")
         (stubbin / "systemctl").write_text(
             f"#!/bin/sh\necho \"systemctl $*\" >> {calls}\n")
+        (stubbin / "dockerd").write_text(
+            f"#!/bin/sh\necho \"dockerd $*\" >> {calls}\n")
         for f in stubbin.iterdir():
             f.chmod(0o755)
 
@@ -142,8 +153,14 @@ def main():
                "ROUT_PULL_DESIRED_URL": f"{base}/desired-state.json",
                "ROUT_PULL_REPO_URL": str(bare),
                "ROUT_PULL_DOCKER": str(stubbin / "docker"),
+               "ROUT_PULL_DOCKERD": str(stubbin / "dockerd"),
                "ROUT_PULL_SYSTEMCTL": str(stubbin / "systemctl"),
                "ROUT_PULL_ALLOW_LOCAL_ASSETS": "1",
+               # Deterministic on any runner disk size; the 15/8GiB
+               # defaults are asserted at unit level below and the
+               # disk cases override these explicitly.
+               "ROUT_PULL_DISK_PRUNE_GIB": "0.001",
+               "ROUT_PULL_DISK_ABORT_GIB": "0.0005",
                "ROUT_PULL_SKIP_NFT": "1",
                "ROUT_PULL_SKIP_VERIFY": "1",
                "ROUT_PULL_CONSOLE": str(tmp / "console.log")}
@@ -184,6 +201,21 @@ def main():
         env_text = (root / "etc/rout/single-sovereign.env").read_text()
         assert f"rout-single:rout-{main_sha[:12]}" in env_text
         assert "ACME_EMAIL=hallo@rout.be" in env_text
+        # Legacy (no instance-id): env is exactly the pre-blue/green
+        # three lines, no instance/role/caddy keys leak in.
+        assert env_text == (f"ROUT_IMAGE=rout-single:rout-{main_sha[:12]}\n"
+                            f"ROUT_ADMIN_IMAGE=rout-single:rout-admin-{main_sha[:12]}\n"
+                            "ACME_EMAIL=hallo@rout.be\n"), env_text
+        # Bundle-managed daemon.json (BuildKit GC + log caps) and
+        # journald cap installed; prune units installed with bundle.
+        daemon = json.loads((root / "etc/docker/daemon.json").read_text())
+        assert daemon["builder"]["gc"]["defaultKeepStorage"] == "15GB", daemon
+        assert daemon["log-opts"] == {"max-size": "10m", "max-file": "3"}, daemon
+        assert daemon["icc"] is False and daemon["live-restore"] is True, daemon
+        journald = (root / "etc/systemd/journald.conf.d/rout.conf").read_text()
+        assert "SystemMaxUse=1G" in journald, journald
+        assert (root / "etc/systemd/system/rout-prune.timer").exists()
+        assert (root / "etc/systemd/system/rout-prune.service").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
         assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
@@ -209,6 +241,10 @@ def main():
         assert f"docker-env HOME={state}/home DOCKER_CONFIG={state}/docker" in log, log
         assert (state / "home").is_dir() and (state / "docker").is_dir()
         assert "systemctl restart rout-single.service" in log
+        assert "dockerd --validate" in log, log
+        assert "systemctl restart docker" in log, log
+        assert "systemctl restart systemd-journald" in log, log
+        assert "systemctl enable rout-prune.timer" in log, log
         # Bundle ruleset persisted as /etc/nftables.conf for boot load,
         # even with SKIP_NFT: the Debian default there (flush + forward
         # drop) is what blackholed gen4 container egress.
@@ -228,15 +264,35 @@ def main():
         new_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
         sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
         desired(2, new_sha)
+        calls.write_text("")
         pull(0)
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 2 and applied["commit"] == new_sha
+        # applied-prev holds generation 1 (N-1 rollback images for the
+        # prune keep-set); unchanged daemon.json/journald must not
+        # restart docker/journald again.
+        prev = json.loads((root / "var/lib/rout-pull/applied-prev.json").read_text())
+        assert prev["generation"] == 1 and prev["commit"] == main_sha, prev
+        assert prev["images"]["rout"]["tag"] == f"rout-single:rout-{main_sha[:12]}"
+        log = calls.read_text()
+        assert "systemctl restart docker" not in log, log
+        assert "systemctl restart systemd-journald" not in log, log
+        # Secrets-url-removal noop (same commit, secrets null) records
+        # the generation without evicting N-1 from applied-prev.
+        d = desired(3, new_sha)
+        d["secrets"] = None
+        (www / "desired-state.json").write_text(json.dumps(d))
+        pull(0)
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 3, applied
+        prev = json.loads((root / "var/lib/rout-pull/applied-prev.json").read_text())
+        assert prev["generation"] == 1, prev
 
         # generation rollback refused
         desired(0, main_sha)
         pull(1)
         # same generation, different content refused
-        d = desired(2, new_sha)
+        d = desired(3, new_sha)
         d["acme_email"] = "ander@rout.be"
         (www / "desired-state.json").write_text(json.dumps(d))
         pull(1)
@@ -343,10 +399,242 @@ def main():
         finally:
             mod.urllib.request.urlopen = real_urlopen
         assert data == rout_sops and calls_n["n"] == 2
+        # --- blue/green instance pin + disk (PR-A)
+        # Unit: default thresholds are the design values.
+        assert mod.DISK_PRUNE_BYTES == 15 * 1024**3, mod.DISK_PRUNE_BYTES
+        assert mod.DISK_ABORT_BYTES == 8 * 1024**3, mod.DISK_ABORT_BYTES
+        # Unit: preflight prunes below 15GiB and proceeds once space
+        # is back; still below 8GiB after prune aborts.
+        gib = 1024**3
+        for frees, want_raise in (((14 * gib, 20 * gib), False),
+                                  ((14 * gib, 7 * gib), True),
+                                  ((20 * gib,), False)):
+            seq = iter(frees)
+            pruned = []
+            mod.disk_free_bytes = lambda: next(seq)
+            mod.prune_docker = lambda keep: pruned.append(keep)
+            try:
+                mod.disk_preflight("unit")
+                assert not want_raise, frees
+            except mod.DiskPreflightError:
+                assert want_raise, frees
+            assert bool(pruned) == (frees[0] < 15 * gib), frees
+        # Unit: instance validation is strict both ways.
+        base_desired = {"schema": 1, "generation": 1, "enabled": True,
+                        "commit": main_sha, "acme_email": "hallo@rout.be",
+                        "secrets": None}
+        mod.validate_desired(dict(base_desired))  # legacy exact
+        for bad in (dict(base_desired, instance="v9", role="standby",
+                         caddy_mode="internal"),  # v9 file on legacy VM
+                    ):
+            try:
+                mod.validate_desired(bad); raise AssertionError(bad)
+            except ValueError:
+                pass
+        v9_desired = dict(base_desired, instance="v9", role="standby",
+                          caddy_mode="internal")
+        mod.validate_desired(v9_desired, "v9")
+        try:
+            mod.validate_desired(dict(v9_desired, instance="v8"), "v9")
+            raise AssertionError("mismatch accepted")
+        except mod.InstanceMismatchError:
+            pass
+        for bad in (dict(v9_desired, role="primary"),
+                    dict(v9_desired, caddy_mode="letsencrypt"),
+                    dict(base_desired)):  # legacy file on pinned VM
+            try:
+                mod.validate_desired(bad, "v9"); raise AssertionError(bad)
+            except ValueError:
+                pass
+
+        # Subprocess: pinned v9 VM reads only desired-state-v9.json,
+        # renders role/caddy_mode into the env file.
+        root2 = tmp / "root2"
+        (root2 / "etc/rout/secrets").mkdir(parents=True)
+        (root2 / "etc/rout/secrets/age.key").write_text("AGE-SECRET-KEY-test")
+        (root2 / "etc/rout/instance-id").write_text("v9\n")
+        (root2 / "etc/systemd/system").mkdir(parents=True)
+        env2 = {k: v for k, v in env.items() if k != "ROUT_PULL_DESIRED_URL"}
+        env2.update({"ROUT_PULL_ROOT": str(root2),
+                     "ROUT_PULL_DESIRED_BASE_URL": base,
+                     "ROUT_PULL_CONSOLE": str(tmp / "console2.log")})
+
+        def desired_v9(gen, commit, instance="v9", role="standby",
+                       caddy_mode="internal", secrets=True):
+            d = {"schema": 1, "generation": gen, "enabled": True,
+                 "commit": commit, "acme_email": "hallo@rout.be",
+                 "instance": instance, "role": role,
+                 "caddy_mode": caddy_mode,
+                 "secrets": {"rout": {"url": f"{base}/rout.env.sops",
+                                      "sha256": hashlib.sha256(rout_sops).hexdigest()},
+                             "rout_admin": {"url": f"{base}/rout-admin.env.sops",
+                                            "sha256": hashlib.sha256(admin_sops).hexdigest()}}
+                 if secrets else None}
+            (www / "desired-state-v9.json").write_text(json.dumps(d))
+            return d
+
+        def pull2(expect=0, extra_env=None):
+            r = subprocess.run([sys.executable, str(PULL)],
+                               env={**env2, **(extra_env or {})},
+                               text=True, capture_output=True)
+            assert r.returncode == expect, \
+                f"rc={r.returncode} want {expect}\n{r.stdout}\n{r.stderr}"
+            return r
+
+        def secret_requests():
+            return sum(1 for path, _ in requests_seen if path.endswith(".sops"))
+
+        requests_seen.clear()
+        desired_v9(1, main_sha)
+        pull2(0)
+        paths = [p.split("?")[0] for p, _ in requests_seen]
+        assert "/desired-state-v9.json" in paths, paths
+        assert "/desired-state.json" not in paths, paths
+        env2_text = (root2 / "etc/rout/single-sovereign.env").read_text()
+        assert "ROUT_INSTANCE=v9\n" in env2_text, env2_text
+        assert "ROUT_INSTANCE_ROLE=standby\n" in env2_text, env2_text
+        assert "CADDYFILE=./Caddyfile.internal\n" in env2_text, env2_text
+        applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
+        assert applied2["instance"] == "v9" and applied2["role"] == "standby"
+
+        # Mismatch: desired-state for v8 on the v9 VM fails closed,
+        # zero secret downloads, applied state untouched.
+        before_secrets = secret_requests()
+        desired_v9(2, new_sha, instance="v8")
+        pull2(1)
+        assert secret_requests() == before_secrets, requests_seen
+        assert "phase=instance_mismatch" in (tmp / "console2.log").read_text()
+        status2 = json.loads((root2 / "var/lib/rout-pull/status.json").read_text())
+        assert status2["result"] == "instance_mismatch", status2
+        applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
+        assert applied2["generation"] == 1, applied2
+
+        # Role/caddy flip at same commit with secrets null is a real
+        # apply (cutover), not swallowed by the noop path.
+        desired_v9(2, main_sha, role="active", caddy_mode="acme",
+                   secrets=False)
+        pull2(0)
+        env2_text = (root2 / "etc/rout/single-sovereign.env").read_text()
+        assert "ROUT_INSTANCE_ROLE=active\n" in env2_text, env2_text
+        assert "CADDYFILE=./Caddyfile\n" in env2_text, env2_text
+
+        # Disk abort: thresholds above any real free space abort
+        # before secret download, status=disk_abort.
+        before_secrets = secret_requests()
+        desired_v9(3, new_sha, role="active", caddy_mode="acme")
+        pull2(1, {"ROUT_PULL_DISK_PRUNE_GIB": "999999",
+                  "ROUT_PULL_DISK_ABORT_GIB": "999999"})
+        assert secret_requests() == before_secrets, requests_seen
+        status2 = json.loads((root2 / "var/lib/rout-pull/status.json").read_text())
+        assert status2["result"] == "disk_abort", status2
+        assert "phase=disk_abort" in (tmp / "console2.log").read_text()
+        # Prune-then-proceed: prune threshold huge, abort tiny; the
+        # prune runs (builder prune in stub log) and the apply lands.
+        calls.write_text("")
+        pull2(0, {"ROUT_PULL_DISK_PRUNE_GIB": "999999",
+                  "ROUT_PULL_DISK_ABORT_GIB": "0.0005"})
+        assert "docker builder prune -f --keep-storage 15GB" in calls.read_text()
+        applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
+        assert applied2["generation"] == 3 and applied2["commit"] == new_sha
+        prev2 = json.loads((root2 / "var/lib/rout-pull/applied-prev.json").read_text())
+        assert prev2["commit"] == main_sha, prev2
+
+        # Deploy lock held: pull no-ops cleanly, no desired fetch.
+        import fcntl as _fcntl
+        lock_path = root2 / "run/rout-deploy.lock"
+        lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR)
+        _fcntl.flock(lock_fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+        try:
+            requests_seen.clear()
+            pull2(0)
+            assert requests_seen == [], requests_seen
+            assert "phase=deploy_locked" in (tmp / "console2.log").read_text()
+        finally:
+            os.close(lock_fd)
+
+        # Prune script fixture: keep active+N-1, remove only older
+        # rout-single tags, never caddy/postgres/volumes/system.
+        prune_root = tmp / "prune-root"
+        (prune_root / "var/lib/rout-pull").mkdir(parents=True)
+        for name, tag in (("applied.json", "rout-single:rout-aaaaaaaaaaaa"),
+                          ("applied-prev.json", "rout-single:rout-bbbbbbbbbbbb")):
+            (prune_root / "var/lib/rout-pull" / name).write_text(json.dumps(
+                {"images": {"rout": {"tag": tag},
+                            "rout-admin": {"tag": tag.replace(":rout-", ":rout-admin-")}}}))
+        prune_calls = tmp / "prune-calls.log"
+        prune_stub = tmp / "prune-docker"
+        prune_stub.write_text(
+            "#!/bin/sh\n"
+            f"echo \"docker $*\" >> {prune_calls}\n"
+            "if [ \"$1\" = images ] && [ \"$2\" = --format ]; then\n"
+            " printf '%s\\n' rout-single:rout-aaaaaaaaaaaa"
+            " rout-single:rout-admin-aaaaaaaaaaaa"
+            " rout-single:rout-bbbbbbbbbbbb rout-single:rout-admin-bbbbbbbbbbbb"
+            " rout-single:rout-cccccccccccc rout-single:rout-admin-cccccccccccc"
+            " caddy:2.10.2-alpine postgres:17-alpine; fi\n"
+            "if [ \"$1\" = images ] && [ \"$2\" = -f ]; then echo dangling123; fi\n")
+        prune_stub.chmod(0o755)
+        r = subprocess.run([sys.executable, str(BUNDLE / "scripts/rout-prune.py"),
+                            "--root", str(prune_root),
+                            "--docker", str(prune_stub)],
+                           text=True, capture_output=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        plog = prune_calls.read_text()
+        assert "docker rmi rout-single:rout-cccccccccccc" in plog, plog
+        assert "docker rmi rout-single:rout-admin-cccccccccccc" in plog, plog
+        assert "rmi rout-single:rout-aaaaaaaaaaaa" not in plog, plog
+        assert "rmi rout-single:rout-bbbbbbbbbbbb" not in plog, plog
+        assert "caddy" not in plog.split("rmi")[-1] or "rmi caddy" not in plog, plog
+        assert "rmi caddy" not in plog and "rmi postgres" not in plog, plog
+        assert "volume" not in plog and "system prune" not in plog, plog
+        assert "docker builder prune -f --keep-storage 15GB" in plog, plog
+        assert "docker rmi dangling123" in plog, plog
+        # Locked prune skips instead of racing a deploy.
+        lock_fd = os.open(prune_root / "run/rout-deploy.lock",
+                          os.O_CREAT | os.O_RDWR)
+        _fcntl.flock(lock_fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+        try:
+            prune_calls.write_text("")
+            r = subprocess.run([sys.executable,
+                                str(BUNDLE / "scripts/rout-prune.py"),
+                                "--root", str(prune_root),
+                                "--docker", str(prune_stub)],
+                               text=True, capture_output=True)
+            assert r.returncode == 0 and "skipping" in r.stdout, r.stdout
+            assert prune_calls.read_text() == ""
+        finally:
+            os.close(lock_fd)
+
+        # Ram-sampler self-rotation + check-alerts disk thresholds.
+        sampler_out = tmp / "ram.jsonl"
+        sampler_out.write_text("x" * 200 + "\n")
+        r = subprocess.run([sys.executable, str(BUNDLE / "scripts/ram-sampler.py"),
+                            "--once", "--output", str(sampler_out),
+                            "--max-bytes", "100", "--keep", "2"],
+                           text=True, capture_output=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert (tmp / "ram.jsonl.1").read_text().startswith("xxx")
+        assert json.loads(sampler_out.read_text().splitlines()[-1])["ts"]
+        for extra, want_rc, want_text in (
+                (["--warn-disk-free-gib", "999999",
+                  "--crit-disk-free-gib", "0.0001"], 1, "disk_warn"),
+                (["--crit-disk-free-gib", "999999"], 1, "disk_crit"),
+                (["--min-disk-free-gib", "0.1", "--min-available-mib", "1"],
+                 0, "alerts_ok")):
+            r = subprocess.run([sys.executable,
+                                str(BUNDLE / "scripts/check-alerts.py"),
+                                "--sampler", str(sampler_out), *extra],
+                               text=True, capture_output=True)
+            assert r.returncode == want_rc, (extra, r.stdout, r.stderr)
+            assert want_text in r.stdout, (extra, r.stdout)
+
         print("test-pull OK: disabled, tamper, secrets-before-repo, non-ancestor, "
               "apply, alert-unit, console markers, cache-buster, noop, "
               "origin-main-advance, rollback, secret-url 3600/expired, "
-              "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist")
+              "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist, "
+              "legacy-env-exact, daemon-journald-install, applied-prev, "
+              "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
+              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
