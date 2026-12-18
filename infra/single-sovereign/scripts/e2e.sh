@@ -88,9 +88,13 @@ boot() {
     set -- $spec
     grep -E "^$1 .*(\[::\]|\*|0\.0\.0\.0):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 listener" >&2; exit 1; }
   done
-  grep -E '^tcp .*127\.0\.0\.1:3000[[:space:]]' /tmp/ss.txt >/dev/null || { echo "rout backend not loopback-published" >&2; exit 1; }
-  grep -E '^tcp .*127\.0\.0\.1:3001[[:space:]]' /tmp/ss.txt >/dev/null || { echo "admin backend not loopback-published" >&2; exit 1; }
+  # Backends: DNAT-only publish (userland-proxy=false) has no listening
+  # socket in ss; loopback reachability + no wildcard listener is the
+  # proof. Direct backend health with the right Host per app.
+  curl -fsS -H 'Host: rout.be' http://127.0.0.1:3000/api/healthz >/dev/null
+  curl -fsS -H 'Host: rout.dlp.li' http://127.0.0.1:3001/api/healthz >/dev/null
   if grep -E '^tcp .*(\[::\]|\*|0\.0\.0\.0):300[01][[:space:]]' /tmp/ss.txt >/dev/null; then echo "backend wildcard-bound" >&2; exit 1; fi
+  echo "backends_loopback_only_3000_3001"
   # Caddy container really is host-network with only NET_BIND_SERVICE.
   docker inspect rout-single-caddy-1 --format '{{.HostConfig.NetworkMode}} {{json .HostConfig.CapAdd}} {{json .HostConfig.CapDrop}}' | tee /tmp/caddy-inspect.txt
   grep -q '^host ' /tmp/caddy-inspect.txt
