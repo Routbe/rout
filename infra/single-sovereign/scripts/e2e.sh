@@ -245,8 +245,8 @@ echo "standby_cron_off_ok internal_no_acme_ok"
 # Referrer-Policy exactly once on the worker, X-Robots-Tag once on
 # admin. Magic-link submit is intercepted in-browser: no mail sent.
 command -v node >/dev/null && command -v google-chrome >/dev/null
-CHROME_FLAGS='--ignore-certificate-errors --host-resolver-rules="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1"' \
+CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.be --mobile
-CHROME_FLAGS='--ignore-certificate-errors --host-resolver-rules="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1"' \
+CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.dlp.li --mobile --expect-x-robots
 echo "through_caddy_auth_e2e_ok public_admin_mobile_cold"
