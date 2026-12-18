@@ -23,8 +23,17 @@ import type { HostBookingKeyDoc } from "@/lib/booking-engine/sealed-booking";
 export type { LedgerDraft, SealedForUser, VaultSummary } from "./protocol";
 
 export class EnclaveError extends Error {
-  constructor(readonly code: EnclaveErrorCode) {
-    super(`enclave:${code}`);
+  constructor(
+    readonly code: EnclaveErrorCode,
+    cause?: unknown,
+  ) {
+    // Preserve the synchronous construction failure (Trusted Types
+    // policy, worker-URL allowlist, Worker constructor) as `cause` so
+    // enclave_unavailable is attributable instead of a bare code. The
+    // cause stays local to the browser; reporters log the code/name
+    // only, never the cause message (it may carry a URL).
+    super(`enclave:${code}`, cause === undefined ? undefined : { cause });
+    this.name = "EnclaveError";
   }
 }
 
@@ -89,8 +98,8 @@ function getWorker(): Worker {
   let w: Worker;
   try {
     w = new Worker(trustedWorkerUrl(new URL(cryptoWorkerUrl, window.location.href)), { type: "module", name: "rout-crypto-enclave" });
-  } catch {
-    throw new EnclaveError("enclave_unavailable");
+  } catch (err) {
+    throw new EnclaveError("enclave_unavailable", err);
   }
   w.onmessage = (event: MessageEvent<EnclaveResponse>) => {
     const msg = event.data;
@@ -135,7 +144,7 @@ export function callEnclave<K extends EnclaveOp>(op: K, args: EnclaveArgs<K>, tr
       w = getWorker();
     } catch (e) {
       wipeMessage(args);
-      reject(e instanceof EnclaveError ? e : new EnclaveError("enclave_unavailable"));
+      reject(e instanceof EnclaveError ? e : new EnclaveError("enclave_unavailable", e));
       return;
     }
     const id = ++seq;

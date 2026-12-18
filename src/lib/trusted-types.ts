@@ -41,25 +41,84 @@ function factory(): TrustedTypesFactory | null {
   return tt ?? null;
 }
 
-const policies = new Map<string, TrustedTypePolicy | null>();
+/**
+ * Created policies live in a document-global registry, not in module
+ * state. The bundler may duplicate this tiny module across chunks (main
+ * shell + lazy route chunk, public + admin shell); each copy would
+ * otherwise hold its own Map, the second copy's createPolicy would throw
+ * (CSP deliberately has no 'allow-duplicates'), and — in the old code —
+ * that failure was cached as null and every wrapper silently returned a
+ * plain string into a Trusted Types sink: innerHTML throws TrustedHTML
+ * and `new Worker(plain)` throws, surfacing as enclave_unavailable.
+ * Symbol.for makes every copy share one registry per document, so the
+ * first copy's policy is reused and createPolicy runs once per name.
+ */
+const REGISTRY_KEY = Symbol.for("rout.trustedTypes");
 
+type PolicyRegistry = Map<string, TrustedTypePolicy>;
+
+/** Trusted Types is present but the named policy could not be obtained. */
+export class TrustedTypesPolicyError extends Error {
+  constructor(
+    readonly policyName: string,
+    cause: unknown,
+  ) {
+    super(`trusted_types_policy_unavailable:${policyName}`, { cause });
+    this.name = "TrustedTypesPolicyError";
+  }
+}
+
+function registry(): PolicyRegistry {
+  const holder = globalThis as unknown as Record<symbol, unknown>;
+  const existing = holder[REGISTRY_KEY];
+  if (existing instanceof Map) return existing as PolicyRegistry;
+  const created: PolicyRegistry = new Map();
+  holder[REGISTRY_KEY] = created;
+  return created;
+}
+
+function isPolicy(value: unknown): value is TrustedTypePolicy {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return ["createHTML", "createScript", "createScriptURL"].some(
+    (method) => typeof candidate[method] === "function",
+  );
+}
+
+/**
+ * The named policy, or null ONLY when Trusted Types is genuinely absent
+ * (SSR, or a browser without window.trustedTypes) — the one case where a
+ * plain string is not a sink violation. When Trusted Types IS present
+ * but the policy cannot be created (name already taken by a foreign
+ * creator in this document, e.g. an inline script), this throws a named
+ * error instead of returning a plain string that would crash at the
+ * sink with no attribution. Fail closed and visible.
+ */
 function policy(
   name: string,
   rules: Parameters<TrustedTypesFactory["createPolicy"]>[1],
 ): TrustedTypePolicy | null {
-  if (!policies.has(name)) {
-    const tt = factory();
-    let created: TrustedTypePolicy | null = null;
-    if (tt) {
-      try {
-        created = tt.createPolicy(name, rules);
-      } catch {
-        created = null; // Already created (HMR / double bundle).
-      }
+  const tt = factory();
+  if (!tt) return null;
+  const reg = registry();
+  const existing = reg.get(name);
+  if (existing !== undefined) {
+    if (!isPolicy(existing)) {
+      throw new TrustedTypesPolicyError(name, new TypeError("registry entry is not a policy"));
     }
-    policies.set(name, created);
+    return existing;
   }
-  return policies.get(name) ?? null;
+  let created: TrustedTypePolicy;
+  try {
+    created = tt.createPolicy(name, rules);
+  } catch (err) {
+    throw new TrustedTypesPolicyError(name, err);
+  }
+  if (!isPolicy(created)) {
+    throw new TrustedTypesPolicyError(name, new TypeError("createPolicy returned no policy"));
+  }
+  reg.set(name, created);
+  return created;
 }
 
 const identity = (input: string) => input;

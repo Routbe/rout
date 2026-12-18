@@ -11,18 +11,26 @@ vi.mock("@/lib/trusted-types", () => ({
 class FakeWorker {
   static current: FakeWorker | null = null;
   static fail = false;
+  static constructError: Error | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   onmessageerror: (() => void) | null = null;
   requests: { id: number; op: string; args: unknown }[] = [];
   terminated = false;
-  constructor() { FakeWorker.current = this; }
+  constructor() {
+    if (FakeWorker.constructError) throw FakeWorker.constructError;
+    FakeWorker.current = this;
+  }
   postMessage(request: { id: number; op: string; args: unknown }) {
     if (FakeWorker.fail) throw new DOMException("Cannot clone", "DataCloneError");
     this.requests.push(request);
   }
-  terminate() { this.terminated = true; }
-  reply(data: unknown) { this.onmessage?.({ data }); }
+  terminate() {
+    this.terminated = true;
+  }
+  reply(data: unknown) {
+    this.onmessage?.({ data });
+  }
 }
 
 function currentWorker() {
@@ -34,6 +42,7 @@ function currentWorker() {
 describe("enclave message ownership", () => {
   beforeEach(() => {
     FakeWorker.fail = false;
+    FakeWorker.constructError = null;
     FakeWorker.current = null;
     vi.stubGlobal("Worker", FakeWorker);
   });
@@ -46,7 +55,9 @@ describe("enclave message ownership", () => {
   it("fails closed and wipes input if workers are unavailable", async () => {
     vi.stubGlobal("Worker", undefined);
     const plaintext = new Uint8Array([1, 2, 3]);
-    await expect(callEnclave("data.seal", { userId: "u", aad: "a", plaintext })).rejects.toMatchObject({ code: "enclave_unavailable" });
+    await expect(
+      callEnclave("data.seal", { userId: "u", aad: "a", plaintext }),
+    ).rejects.toMatchObject({ code: "enclave_unavailable" });
     expect([...plaintext]).toEqual([0, 0, 0]);
   });
 
@@ -54,7 +65,9 @@ describe("enclave message ownership", () => {
     vi.useFakeTimers();
     FakeWorker.fail = true;
     const plaintext = new Uint8Array([10, 20]);
-    await expect(callEnclave("data.seal", { userId: "u", aad: "a", plaintext })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      callEnclave("data.seal", { userId: "u", aad: "a", plaintext }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
     expect([...plaintext]).toEqual([0, 0]);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -124,5 +137,28 @@ describe("enclave message ownership", () => {
     await enclave.vault.discard("old-handle");
     await enclave.masterKey.discardPending("old-master");
     expect(FakeWorker.current).toBeNull();
+  });
+});
+describe("enclave construction failure attribution", () => {
+  beforeEach(() => {
+    FakeWorker.fail = false;
+    FakeWorker.current = null;
+    vi.stubGlobal("Worker", FakeWorker);
+  });
+  afterEach(() => {
+    FakeWorker.constructError = null;
+    terminateEnclave();
+    vi.unstubAllGlobals();
+  });
+
+  it("preserves the synchronous construction error as cause of enclave_unavailable", async () => {
+    const boom = new TypeError("trusted_types_policy_unavailable:rout-worker");
+    FakeWorker.constructError = boom;
+    const err = await callEnclave("hash.sha256Hex", { text: "x" }).catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: "enclave_unavailable",
+      message: "enclave:enclave_unavailable",
+    });
+    expect((err as { cause?: unknown }).cause).toBe(boom);
   });
 });
