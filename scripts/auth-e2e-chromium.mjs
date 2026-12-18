@@ -296,13 +296,24 @@ try {
   let cryptoWorker = cryptoWorkerResponses[0];
   if (!cryptoWorker && cryptoWorkerRequests[0]) {
     try {
-      const res = await fetch(cryptoWorkerRequests[0]);
+      // Reconstruct from the operator-supplied base plus the
+      // regex-pinned basename only: the browser-reported URL is never
+      // fetched as-is (no SSRF surface through a page-controlled URL).
+      const reported = new URL(cryptoWorkerRequests[0]);
+      const baseUrl = new URL(base);
+      const basename = /^\/assets\/(crypto\.worker-[A-Za-z0-9_-]+\.js)$/.exec(
+        reported.pathname,
+      )?.[1];
+      if (reported.origin !== baseUrl.origin || !basename) {
+        throw new Error(`crypto worker URL outside gate origin/allowlist: ${reported.pathname}`);
+      }
+      const res = await fetch(`${base}/assets/${basename}`);
       const headers = {};
       res.headers.forEach((v, k) => {
         headers[k.toLowerCase()] = v;
       });
       await res.arrayBuffer();
-      cryptoWorker = { url: cryptoWorkerRequests[0], status: res.status, headers };
+      cryptoWorker = { url: `${base}/assets/${basename}`, status: res.status, headers };
     } catch (err) {
       check("crypto-enclave worker URL fetchable from gate", false, String(err));
     }
