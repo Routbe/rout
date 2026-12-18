@@ -24,7 +24,7 @@
     "scripts/install.sh": "sha256:135ec1c24a8c4eef66b1bf3509c96d6662f939888f2d4fc9d7c5aed56448cc28",
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
     "scripts/ram-sampler.py": "sha256:a1d0c3ec0ccadadd58a76f842da2c4644832115b7e016612821e5710b5957705",
-    "scripts/rout-pull.py": "sha256:7b1d52ff3d0f2e56c7c2e4c8c4f6bb81138ad47f32f1446e38df71c7cdd85c81",
+    "scripts/rout-pull.py": "sha256:0cd6d27ce85a7a7b077043dec1db492793206a0fa185af70cbdf6bbd9249e3f7",
     "scripts/rout-secrets.py": "sha256:e0c65456ec53defceb2e6f986291cfcf4e6b7f30026daa4e962c1890c329a40d",
     "scripts/verify-bundle.py": "sha256:a12fbf342da2d44b2221e2f63a704140f699b1bc5be55818e59162aae39b7d42",
     "systemd/rout-alert-check.service": "sha256:eaf3cb6d012054cd22a7f725a4a8f6c5d1845f170739757abd7ec2e3a7b7ed35",

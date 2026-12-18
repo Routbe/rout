@@ -650,6 +650,86 @@ def activate():
             raise
 
 
+def diag_v6():
+    """Redacted IPv6 inbound diagnostics to console (gen26): gen25 is
+    live on IPv4 with certs, but external IPv6 cannot connect on any
+    of the three names while SG/nftables allow it. Log the exact
+    host state -- global v6 addresses, default route, listeners,
+    rout-v6 socket/service state, local [::1] and global-address
+    probes, nft input chain -- so the cause is proven, not guessed.
+    Never raises: diagnostics must not fail an otherwise good apply.
+    No env values, tokens or URL queries (log() redacts)."""
+    import urllib.error
+
+    def show(label, cmd, keep=None, limit=40):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            lines = [l for l in (out.stdout + out.stderr).splitlines() if l.strip()]
+            if keep:
+                lines = [l for l in lines if keep(l)]
+            log(f"diag-v6 {label} rc={out.returncode} lines={len(lines)}")
+            for line in lines[:limit]:
+                log(f"diag-v6 {label}: {line[:240]}")
+            return lines
+        except Exception as e:
+            log(f"diag-v6 {label} failed: {type(e).__name__}: {e}")
+            return []
+
+    show("addr6", ["ip", "-6", "-brief", "addr", "show", "scope", "global"])
+    show("route6", ["ip", "-6", "route", "show", "default"])
+    show("sysctl", ["sysctl", "net.ipv6.conf.all.disable_ipv6",
+                    "net.ipv6.bindv6only",
+                    "net.ipv6.conf.all.accept_ra",
+                    "net.ipv6.conf.default.accept_ra"])
+    show("ss", ["ss", "-lntup"],
+         keep=lambda l: (":80 " in l or ":443 " in l or "State" in l))
+    units = ["rout-v6-http.socket", "rout-v6-https.socket",
+             "rout-v6-https-udp.socket", "rout-v6-http.service",
+             "rout-v6-https.service", "rout-v6-https-udp.service"]
+    show("is-active", [SYSTEMCTL, "is-active", *units])
+    show("is-enabled", [SYSTEMCTL, "is-enabled", *units[:3]])
+    show("status", [SYSTEMCTL, "status", "--no-pager", "-l", *units],
+         keep=lambda l: any(k in l for k in
+                            ("Loaded:", "Active:", "Listen:", "Main PID",
+                             "rout-v6", "error", "Error", "failed")),
+         limit=60)
+    show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect())
+    # Local loopback v6 (socket-proxyd path) and the VM's own global
+    # AAAA (full inbound path incl. nftables input + SG-equivalent).
+    targets = ["[::1]"]
+    try:
+        out = subprocess.run(["ip", "-6", "-brief", "addr", "show",
+                              "scope", "global"],
+                             capture_output=True, text=True, timeout=30)
+        for tok in out.stdout.replace("/", " ").split():
+            if tok.count(":") >= 2 and not tok.startswith("fe80"):
+                targets.append(f"[{tok}]")
+                break
+    except Exception as e:
+        log(f"diag-v6 global-addr failed: {type(e).__name__}: {e}")
+    for target in targets:
+        for host in ("rout.be", "www.rout.be", "evil.example"):
+            path = "/test?a=1" if host == "www.rout.be" else "/"
+            req = urllib.request.Request(
+                f"http://{target}{path}", headers={"Host": host})
+            try:
+                with opener.open(req, timeout=10) as resp:
+                    log(f"diag-v6 probe {target} host={host} HTTP {resp.status}")
+            except urllib.error.HTTPError as e:
+                loc = e.headers.get("Location") if e.headers else None
+                log(f"diag-v6 probe {target} host={host} HTTP {e.code} "
+                    f"location={loc}")
+            except Exception as e:
+                log(f"diag-v6 probe {target} host={host} "
+                    f"error={type(e).__name__}: {e}")
+
+
 def verify_local():
     """Pre-DNS proof from inside the VM: Caddy answers, unknown host 421,
     app health via compose healthchecks (rout-single --wait already gated
@@ -709,6 +789,7 @@ def verify_local():
                 f"www redirect Location {location!r}, "
                 "want https://rout.be/test?a=1 (path+query preserved)")
         log(f"caddy host {host}: HTTP {code}")
+    diag_v6()
 
 
 def main():
