@@ -304,16 +304,24 @@ try {
       const basename = /^\/assets\/(crypto\.worker-[A-Za-z0-9_-]+\.js)$/.exec(
         reported.pathname,
       )?.[1];
+      // Host allowlist: the gate only ever fetches its known targets
+      // (local CI app, the two production hosts), never a host taken
+      // from the page or an arbitrary --url value.
+      const allowedHosts = new Set(["127.0.0.1", "localhost", "rout.be", "rout.dlp.li"]);
+      if (!allowedHosts.has(baseUrl.hostname)) {
+        throw new Error(`gate target host not allowlisted for worker fetch: ${baseUrl.hostname}`);
+      }
       if (reported.origin !== baseUrl.origin || !basename) {
         throw new Error(`crypto worker URL outside gate origin/allowlist: ${reported.pathname}`);
       }
-      const res = await fetch(`${base}/assets/${basename}`);
+      const workerUrl = new URL(`/assets/${basename}`, baseUrl);
+      const res = await fetch(workerUrl);
       const headers = {};
       res.headers.forEach((v, k) => {
         headers[k.toLowerCase()] = v;
       });
       await res.arrayBuffer();
-      cryptoWorker = { url: `${base}/assets/${basename}`, status: res.status, headers };
+      cryptoWorker = { url: workerUrl.href, status: res.status, headers };
     } catch (err) {
       check("crypto-enclave worker URL fetchable from gate", false, String(err));
     }
