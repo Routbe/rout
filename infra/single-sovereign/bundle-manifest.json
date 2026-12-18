@@ -6,7 +6,7 @@
     "README.md": "sha256:8e446c539f211d7035f7574a14533e6f22a32b3ff4c352c35559e99a6b78514e",
     "ci/init.sql": "sha256:65f27e2b96341a6a8705ddc06f0cc89f0f4f6be68149f49be8f66d44cb8e713d",
     "ci/test-pull.py": "sha256:d08db68bec7e2a2fdcb1761fc7a61fc4f8cb9494e539add893d87e3369d87215",
-    "ci/test-secrets.sh": "sha256:4fd8ed9c1b3468bceee3e697998567bcc394e170677fcec9a78e77468158b0be",
+    "ci/test-secrets.sh": "sha256:8d1cfe7fe5d7001f082d778183fe72186c5cfab9bfcada1e8f887567b438e092",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:54e92de7903e51217551ecad7e288d1ea69eb89996cbef4c9e2a09f5303a63a7",
     "compose.yml": "sha256:eb2b6962f80890d4e33f54a4c20f7bce2176908f91d469098559f0ab60cd3c84",

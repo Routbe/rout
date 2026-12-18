@@ -71,7 +71,7 @@ run_ok() {
   esac
   test "$(stat -c %a "$ROUT_SECRETS_APP_RUNTIME")" = 600
   test "$(stat -c %a "$ROUT_SECRETS_ADMIN_RUNTIME")" = 600
-  grep -q \"^DATABASE_URL=''\" "$ROUT_SECRETS_APP_RUNTIME"
+  grep -q "^DATABASE_URL='" "$ROUT_SECRETS_APP_RUNTIME"
   grep -q '^ROUT_VAULT_KEK=' "$ROUT_SECRETS_APP_RUNTIME"
   # Values must be single-quoted literal dotenv (gen6 interpolation
   # blanking; gen11 $$ may not collapse in VM compose 2.26).
