@@ -575,6 +575,18 @@ def activate():
                     "console.log('db-probe query_ok rows='+rows.length);}"
                     "catch(e){console.log('db-probe query_fail code='+(e.code||'none')"
                     "+' name='+(e.name||'none'));}"
+                    # verify-selfhost demands verify-full (public roots)
+                    # when no internal CA is configured; gen13 require
+                    # query_ok, so probe the stricter mode + role facts.
+                    "try{const postgres=(await import('postgres')).default;"
+                    "const sql=postgres(process.env.DATABASE_URL,{ssl:'verify-full',max:1,connect_timeout:10});"
+                    "const r=await sql`select session_user::text as login,current_user::text as active,"
+                    "coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as tls`;"
+                    "await sql.end();"
+                    "console.log('db-probe verify_full_ok login_eq_active='+(r[0].login===r[0].active)"
+                    "+' tls='+r[0].tls);}"
+                    "catch(e){console.log('db-probe verify_full_fail code='+(e.code||'none')"
+                    "+' name='+(e.name||'none'));}"
                 )
                 fd, probe_env = tempfile.mkstemp(prefix=".db-probe-env.")
                 try:
@@ -590,6 +602,35 @@ def activate():
                         if "db-probe" in line:
                             log("activate-diag: " + line.strip()[:200])
                     log(f"activate-diag: db-probe exit={out.returncode}")
+                    # Exact verify-selfhost issue codes, one-off with
+                    # the full container env (0600 temp file, deleted
+                    # in finally). Output is fixed codes only.
+                    out = subprocess.run(
+                        [DOCKER, "inspect", "--format",
+                         "{{json .Config.Env}}", "rout-single-rout-1"],
+                        capture_output=True, text=True, timeout=60)
+                    fd2, full_env = tempfile.mkstemp(prefix=".verify-env.")
+                    try:
+                        os.write(fd2, ("\n".join(
+                            json.loads(out.stdout or "[]")) + "\n").encode())
+                        os.close(fd2)
+                        os.chmod(full_env, 0o600)
+                        out = subprocess.run(
+                            [DOCKER, "run", "--rm", "--network",
+                             "rout-single_rout-egress", "--env-file", full_env,
+                             "--entrypoint", "bun", image,
+                             "scripts/verify-selfhost.ts", "--config-only"],
+                            capture_output=True, text=True, timeout=90)
+                        for line in (out.stdout + out.stderr).splitlines()[-10:]:
+                            log("activate-diag: verify-selfhost "
+                                + line.strip()[:160])
+                        log("activate-diag: verify-selfhost "
+                            f"exit={out.returncode}")
+                    finally:
+                        try:
+                            os.unlink(full_env)
+                        except OSError:
+                            pass
                 finally:
                     try:
                         os.unlink(probe_env)
