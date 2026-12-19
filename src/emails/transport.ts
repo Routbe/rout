@@ -105,7 +105,7 @@ export function resolveMailTransport(env: Env, box: Mailbox): ResolvedTransport 
     return { ok: false, error: "Mail geblokkeerd: MAIL_PROVIDER=postmark is verwijderd. Gebruik MAIL_TRANSPORT=infomaniak-smtp of 6a-direct." };
   }
   if (legacy === undefined || legacy === "infomaniak") return infomaniak(env, box);
-  return infomaniak(env, box, `MAIL_PROVIDER heeft een onherkende waarde; legacy-gedrag (infomaniak-smtp) behouden. Zet MAIL_TRANSPORT om dit fail-closed te maken.`);
+  return { ok: false, error: "MAIL_PROVIDER heeft een onherkende waarde; verzending geweigerd (geen stille SMTP-fallback). Zet MAIL_PROVIDER=brevo of MAIL_TRANSPORT." };
 }
 
 /** True when at least one mailbox can send through the resolved transport. */

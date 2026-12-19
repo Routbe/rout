@@ -19,19 +19,27 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Mail contract (2026-12-19): sign-in mail leaves via Brevo HTTPS 443
+# on both hosts. SMTP 465/587 is dropped by nftables egress, so a
+# bundle without MAIL_PROVIDER=brevo + a v3 BREVO_API_KEY silently
+# loses every login mail; refuse to boot instead. MAIL_TRANSPORT must
+# stay unset (any value disables the legacy Brevo route), and the CI
+# fake-Brevo override must never reach production.
+MAIL_REQUIRED = {"MAIL_PROVIDER", "BREVO_API_KEY"}
+MAIL_FORBIDDEN = {"MAIL_TRANSPORT", "BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO"}
 APP_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
     "CRON_SECRET",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
-}
+} | MAIL_REQUIRED
 ADMIN_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
-}
+} | MAIL_REQUIRED
 ADMIN_FORBIDDEN = {
     "ROUT_VAULT_KEK",
     "PSP_ENCRYPTION_KEY",
@@ -170,6 +178,11 @@ def validate(values: dict[str, str], required: set[str], forbidden: set[str], la
         value = values[key]
         if not value or PLACEHOLDER_RE.fullmatch(value):
             raise SecretsError(f"{label}: required key {key} is empty or a placeholder")
+    # Mail contract values (names only in errors, never values).
+    if values.get("MAIL_PROVIDER", "").strip().lower() != "brevo":
+        raise SecretsError(f"{label}: MAIL_PROVIDER must be brevo (HTTPS 443; SMTP egress is dropped)")
+    if not re.fullmatch(r"xkeysib-[A-Za-z0-9_-]{16,}", values.get("BREVO_API_KEY", "").strip()):
+        raise SecretsError(f"{label}: BREVO_API_KEY missing or not a v3 xkeysib- key")
 
 
 def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
@@ -272,8 +285,8 @@ def main() -> int:
         admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
         app_values = parse_dotenv(app_plain, "rout")
         admin_values = parse_dotenv(admin_plain, "rout-admin")
-        validate(app_values, APP_REQUIRED, set(), "rout")
-        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN, "rout-admin")
+        validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
+        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
 
         # Both plaintexts are valid before either runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
