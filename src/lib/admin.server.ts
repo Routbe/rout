@@ -5,6 +5,7 @@
  * boundary test and the bundle leak gate enforce that.
  */
 import { sql } from "@/lib/neon";
+import { writeAudit } from "./admin-assert.server";
 
 export {
   assertAdminRole,

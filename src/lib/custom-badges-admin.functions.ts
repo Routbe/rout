@@ -81,7 +81,20 @@ export const adminUploadBadgeImage = createServerFn({ method: "POST" })
     const bytes = s.base64ToBytes(data.base64);
     // Bewaar de originele bytes: geen canvas, JPEG-conversie of achtergrond.
     const svg = new TextDecoder().decode(bytes).trim();
-    const safeSvg = /^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg)
+    // Linear prefix scan (optional XML declaration, then comments, then
+    // <svg): the equivalent regex backtracks exponentially on crafted
+    // comment runs, which CodeQL flags in this admin upload path.
+    let svgRest = svg;
+    if (/^<\?xml/i.test(svgRest)) {
+      const end = svgRest.indexOf("?>");
+      svgRest = end >= 0 ? svgRest.slice(end + 2).trimStart() : "";
+    }
+    while (svgRest.startsWith("<!--")) {
+      const end = svgRest.indexOf("-->", 4);
+      if (end < 0) { svgRest = ""; break; }
+      svgRest = svgRest.slice(end + 3).trimStart();
+    }
+    const safeSvg = /^<svg[\s>]/i.test(svgRest)
       && !/<(?:script|foreignObject|iframe|object|embed|style)\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|javascript:|data:|url\s*\(/i.test(svg)
       && !/\b(?:href|src)\s*=\s*["'](?!#)/i.test(svg);
     const real = s.sniffType(bytes) ?? (safeSvg ? "image/svg+xml" : null);

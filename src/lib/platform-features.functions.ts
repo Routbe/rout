@@ -1,6 +1,6 @@
 /**
  * Public platform-feature flags (no personal data), split out of
- * admin-platform.functions.ts so public pages (Studio) never import the
+ * the admin platform handler file so public pages (Studio) never import the
  * admin switch/workspace handlers into the public bundle.
  */
 import { createServerFn } from "@tanstack/react-start";

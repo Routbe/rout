@@ -1,6 +1,6 @@
 /**
  * Public custom-badge read for profile pages. Admin management lives in
- * custom-badges-admin.functions.ts and never ships to rout.be.
+ * the admin badge handler file and never ships to rout.be.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";

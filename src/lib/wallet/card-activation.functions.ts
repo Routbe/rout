@@ -1,5 +1,5 @@
 /**
- * Member card activation, split out of card-admin.functions.ts: the
+ * Member card activation, split out of the card admin handler file: the
  * public /t tap route imports this file, so it must never carry the
  * admin batch/station handlers into the public bundle.
  */

@@ -3,7 +3,7 @@
  * public page may import. It answers "is the signed-in member an admin"
  * for shell/menu/post-login routing and exposes nothing else.
  *
- * It lives apart from admin.functions.ts on purpose: importing that file
+ * It lives apart from the admin handler file on purpose: importing that file
  * from a public page would register all ~42 admin server functions on
  * the public deployment (bundle leak gate, scripts/bundle-leak-gate.ts).
  */
