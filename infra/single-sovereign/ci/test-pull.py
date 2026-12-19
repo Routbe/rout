@@ -71,7 +71,7 @@ def main():
                     "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
         (bundle / "bundle-manifest.json").write_text(
             json.dumps({"schema": 1, "files": files}, indent=2) + "\n")
-        (src / "Dockerfile").write_text("FROM scratch\n")
+        (src / "Dockerfile").write_text("FROM scratch AS runtime\nFROM scratch AS unbound\n")
         env_git = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
         sh(["git", "init", "-b", "main", str(src)], env=env_git)
@@ -381,9 +381,17 @@ def main():
         # Container egress must include external Neon 5432 (gen9:
         # database_verification_failed, egress was 53/80/443 only).
         nft = (BUNDLE / "nftables-single.nft").read_text()
-        assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
-        assert 'iifname "br-*" udp dport 53 accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {53,80,443,5432} accept' in nft, nft
         assert '5053' not in nft, nft
+        # Rollback compat: a pinned Dockerfile without an unbound
+        # stage builds only rout/rout-admin (previous-bundle agent
+        # executing a rollback generation), and install_bundle
+        # renders no ROUT_UNBOUND_IMAGE line for absent tags.
+        pull_src = (BUNDLE / "scripts/rout-pull.py").read_text()
+        assert '"unbound" in stages' in pull_src, pull_src
+        assert '"unbound" in tags' in pull_src, pull_src
+        unit = (BUNDLE / "systemd/rout-single.service").read_text()
+        assert "--remove-orphans rout rout-admin caddy" in unit, unit
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:

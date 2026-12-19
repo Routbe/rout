@@ -43,9 +43,14 @@ export function normalizeAtHandle(input: string, network: AtNetwork): string | n
 
 async function resolveViaDns(handle: string): Promise<string | null> {
   try {
-    const { dohQuery } = await import("./doh-eu.server");
-    // Local Unbound first, then EU/CH RFC 8484 DoH over HTTP/2:443.
-    const answer = await dohQuery(`_atproto.${handle}`, "TXT", { timeoutMs: 5000 });
+    const { pinnedOutboundFetch } = await import("./security/ssrf-guard.server");
+    const { EU_DOH_ENDPOINTS, decodeDohResponse, dohWireUrl } = await import("./doh-eu.server");
+    // Pinned egress to the EU resolver (port 443); wire format, no JSON API.
+    const res = await pinnedOutboundFetch(dohWireUrl(EU_DOH_ENDPOINTS[0], `_atproto.${handle}`, "TXT"), {
+      headers: { accept: "application/dns-message" },
+    }, { timeoutMs: 5000, maxBytes: 256 * 1024 });
+    if (!res.ok) return null;
+    const answer = decodeDohResponse(new Uint8Array(await res.arrayBuffer()));
     if (answer.status !== 0) return null;
     for (const a of answer.records.filter((r) => r.type === 16)) {
       const did = didFromTxt(a.data);

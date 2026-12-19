@@ -595,7 +595,23 @@ def build_images(commit):
     # sandbox before the real builds; its stderr tail now reaches the
     # console if it is not.
     run([DOCKER, "buildx", "version"], timeout=60, env=env)
-    for mode, name in (("public", "rout"), ("admin", "rout-admin"), (None, "unbound")):
+    # Build only stages the pinned Dockerfile actually defines. The
+    # agent executing a generation is the PREVIOUS bundle's agent
+    # (self-update happens in install_bundle, after the build), so a
+    # rollback pinning a pre-Unbound commit must not demand an
+    # unbound stage that commit never had -- and an upgrade pinning
+    # a commit with one must build it even under an older agent that
+    # only knew rout/rout-admin is impossible; that direction is
+    # covered by rendering ROUT_UNBOUND_IMAGE only when built and
+    # by the two-step generation rule in the bundle README.
+    dockerfile = (REPO_DIR / "Dockerfile").read_text()
+    stages = {line.rsplit(" AS ", 1)[-1].strip().lower()
+              for line in dockerfile.splitlines()
+              if line.startswith("FROM ") and " AS " in line}
+    targets = [("public", "rout"), ("admin", "rout-admin")]
+    if "unbound" in stages:
+        targets.append((None, "unbound"))
+    for mode, name in targets:
         tag = f"rout-single:{name}-{short}"
         build = [DOCKER, "build", "--target", "runtime" if mode else "unbound"]
         if mode:
@@ -705,8 +721,9 @@ def install_bundle(desired, tags, instance=None):
     env = (
         f"ROUT_IMAGE={tags['rout'][0]}\n"
         f"ROUT_ADMIN_IMAGE={tags['rout-admin'][0]}\n"
-        f"ROUT_UNBOUND_IMAGE={tags['unbound'][0]}\n"
-        f"ACME_EMAIL={desired['acme_email']}\n"
+        + (f"ROUT_UNBOUND_IMAGE={tags['unbound'][0]}\n"
+           if "unbound" in tags else "")
+        + f"ACME_EMAIL={desired['acme_email']}\n"
     )
     if instance is not None:
         # Cutover switches consumed by compose.yml interpolation.
