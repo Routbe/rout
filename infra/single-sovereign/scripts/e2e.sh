@@ -213,6 +213,17 @@ boot
 $DC down --remove-orphans
 boot
 echo "reboot_ok"
+# Negative (gen8): one sick app must not take the edge down. Stop
+# rout-admin; caddy (no depends_on service_healthy) keeps serving
+# rout + www, then admin recovers healthy.
+docker stop rout-single-rout-admin-1 >/dev/null
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health >/dev/null
+loc=$(curl -sk --resolve www.rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code} %{redirect_url}' 'https://www.rout.be/test?a=1')
+case "$loc" in '301 https://rout.be/test?a=1'|'308 https://rout.be/test?a=1') ;; *) echo "www down with admin: $loc" >&2; exit 1;; esac
+docker start rout-single-rout-admin-1 >/dev/null
+$DC up -d --wait --wait-timeout 180 rout-admin
+curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
+echo "caddy_decoupled_admin_down_ok"
 # Standby cron-off gate (v9 beside live v8, one shared DB): with
 # ROUT_STANDBY=true the cron endpoint is a hard 404 even with the
 # correct secret, while health keeps answering. Wrong-secret 401 in

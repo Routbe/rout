@@ -98,9 +98,11 @@ services:
     memswap_limit: 384m
     cpus: 0.75
     pids_limit: 128
-    depends_on:
-      rout: {condition: service_healthy}
-      rout-admin: {condition: service_healthy}
+    # Deliberately NO depends_on service_healthy (gen8 outage): one
+    # sick app must never keep the whole edge in `created`. Caddy
+    # starts immediately and 502s only the sick upstream; the pull
+    # agent health-gates rout + rout-admin + caddy itself and rolls
+    # back to N-1 on failure.
   postgres:
     profiles: [optional-pg]
     platform: linux/amd64
