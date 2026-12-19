@@ -117,6 +117,18 @@ def handle(conn):
             chunk = conn.recv(4096)
             if not chunk: return
             req += chunk
+        # Read the full body before deciding: headers and body may
+        # arrive in separate packets (CI race that returned 200).
+        head, _, body = req.partition(b"\r\n\r\n")
+        length = 0
+        for line in head.split(b"\r\n")[1:]:
+            if line.lower().startswith(b"content-length:"):
+                length = int(line.split(b":",1)[1])
+        while len(body) < length:
+            chunk = conn.recv(4096)
+            if not chunk: break
+            body += chunk
+        req = head + b"\r\n\r\n" + body
         path = req.split(b" ")[1].decode()
         if mode == "hang" or (mode == "healthy" and "sign-in" in path and b"hang" in req):
             time.sleep(30); return
