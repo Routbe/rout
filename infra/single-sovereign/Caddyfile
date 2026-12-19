@@ -73,6 +73,8 @@ www.rout.be {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 	}
+	@assets path /assets/*
+	encode @assets zstd gzip
 	@internal path /api/internal /api/internal/* /api/readyz
 	respond @internal 403
 	reverse_proxy {args[0]} {
