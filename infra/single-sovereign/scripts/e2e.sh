@@ -209,6 +209,9 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   # Through-Caddy proxy-image both hosts: allowlisted public image
   # (Wikimedia) must return 200 image/* via local Unbound pinned fetch;
   # SSRF/private targets refused fast, never a >60s hang.
+  docker exec rout-single-rout-1 printenv ROUT_LOCAL_RESOLVER || true
+  docker exec rout-single-rout-1 node -e 'const d=require("dgram").createSocket("udp4");const q=Buffer.from([0,7,1,0,0,1,0,0,0,0,0,1,7,97,118,97,116,97,114,115,22,103,105,116,104,117,98,117,115,101,114,99,111,110,116,101,110,116,3,99,111,109,0,0,1,0,1,0,0,41,4,208,0,0,128,0,0,0]);const t=setTimeout(()=>{console.log("unbound_diag_timeout");process.exit(0)},4000);d.on("message",(m,r)=>{clearTimeout(t);console.log("unbound_diag",r.address,m.length,m[3]&15);process.exit(0)});d.send(q,53,"172.31.240.53")' || true
+  docker exec rout-single-unbound-rout-1 sh -c 'cat /etc/unbound/rout.conf | head -5; ls -la /var/lib/unbound' || true
   img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
   for host in rout.be rout.dlp.li; do
     out=$(curl -sk --max-time 20 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
