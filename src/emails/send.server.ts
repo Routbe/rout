@@ -183,7 +183,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   const box: Mailbox = sender === AUTH_SENDER ? "auth" : "system";
   const resolved = resolveMailTransport(process.env, box);
   if (!resolved.ok) {
-    console.error(`[Mailer] ${resolved.error}`, { correlationId, to: maskEmail(opts.to) });
+    console.error("[Mailer] transport refused", { correlationId, provider: "none", errorClass: "transport_config", category: opts.category ?? "(none)" });
     return { sent: false, error: resolved.error };
   }
   if (resolved.warning) console.warn("[Mailer]", resolved.warning, { correlationId });
@@ -192,7 +192,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   const account = provider === "legacy-brevo" ? null : resolved.transport;
   if (provider === "legacy-brevo" && !brevoKey) {
     const msg = brevoKeyStatus().error ?? "BREVO_API_KEY ontbreekt.";
-    console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+    console.error("[Mailer] brevo key refused", { correlationId, provider: "legacy-brevo", errorClass: "brevo_key_config" });
     return { sent: false, error: msg };
   }
   if (!opts.html && !opts.text) {
@@ -218,7 +218,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   if (opts.pgp) {
     if (provider === "legacy-brevo" && opts.pgp.mode === "required") {
       const msg = "PGP-vereiste mail wordt niet via de legacy Brevo-route verstuurd; niets verzonden.";
-      console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+      console.error("[Mailer] brevo key refused", { correlationId, provider: "legacy-brevo", errorClass: "brevo_key_config" });
       return { sent: false, error: msg };
     }
     try {
@@ -226,7 +226,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       if (!armored) {
         if (opts.pgp.mode === "required") {
           const msg = "PGP vereist maar geen sleutel gepubliceerd (WKD); niets verzonden.";
-          console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+          console.error("[Mailer] brevo key refused", { correlationId, provider: "legacy-brevo", errorClass: "brevo_key_config" });
           return { sent: false, error: msg };
         }
         console.warn("[Mailer] PGP preferred but no WKD key; sending plaintext", { correlationId, to: maskEmail(opts.to) });
@@ -239,7 +239,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       }
     } catch (error) {
       const msg = `PGP-versleuteling mislukt; niets verzonden (${error instanceof Error ? error.message : "onbekend"}).`;
-      console.error(`[Mailer] ${msg}`, { correlationId, to: maskEmail(opts.to) });
+      console.error("[Mailer] brevo key refused", { correlationId, provider: "legacy-brevo", errorClass: "brevo_key_config" });
       return { sent: false, error: msg };
     }
   }
@@ -259,11 +259,11 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       });
       const r = await sendViaBrevo(brevoKey, payload, remaining());
       result = r.sent ? { sent: true } : { sent: false, error: r.error ?? "Brevo failed." };
-      console[r.sent ? "info" : "error"](`[Mailer] ${label} ${r.sent ? "sent" : "failed"} via Brevo`, { correlationId, error: r.error });
+      console[r.sent ? "info" : "error"]("[Mailer] brevo result", { correlationId, provider: "legacy-brevo", status: r.status ?? null, sent: r.sent, errorClass: r.sent ? null : r.transient ? "brevo_transient" : "brevo_refused", errorName: r.errorName ?? null });
     } catch (error) {
       // DMARC guard refusal: fail closed, nothing is sent.
       result = { sent: false, error: error instanceof Error ? error.message : "Brevo sender blocked." };
-      console.error(`[Mailer] ${label} blocked before Brevo`, { correlationId, error: result.error });
+      console.error("[Mailer] blocked before Brevo", { correlationId, provider: "legacy-brevo", errorClass: "dmarc_guard" });
     }
   }
   if (account) {
@@ -291,7 +291,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
     } catch (error) {
       const transient = !(error instanceof SmtpError) || error.transient;
       result = { sent: false, error: error instanceof Error ? error.message : "SMTP failed." };
-      console.error(`[Mailer] SMTP ${label} failed`, { correlationId, transient, error: result.error });
+      console.error("[Mailer] smtp failed", { correlationId, provider: account.kind, transient, errorClass: "smtp" });
     }
   }
   if (!result.sent && !opts.skipAdminAlert) {

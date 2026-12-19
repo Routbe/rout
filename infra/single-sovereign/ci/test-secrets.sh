@@ -32,8 +32,12 @@ CRON_SECRET=ci-cron-$fragment-secret-value
 BETTER_AUTH_SECRET=ci-auth-secret-value
 READYZ_TOKEN=ci-readyz-token-value
 ROUT_VAULT_KEK=ci-vault-kek-value
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
 PUBLIC_ORIGIN=https://rout.dlp.li
 DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
 BETTER_AUTH_SECRET=ci-auth-secret-value
@@ -149,6 +153,22 @@ sed 's/^READYZ_TOKEN=.*/READYZ_TOKEN=<redacted>/' \
   "$WORK/rout.plain.env" >"$WORK/rout-placeholder.env"
 encrypt "$WORK/rout-placeholder.env" "$WORK/secrets/rout.env.sops"
 expect_fail_closed placeholder-value
+restore_good
+
+# Mail contract: SMTP provider, MAIL_TRANSPORT, bad Brevo key and the
+# CI fake override all refuse (sign-in mail would silently drop).
+sed 's/^MAIL_PROVIDER=.*/MAIL_PROVIDER=infomaniak/' "$WORK/rout.plain.env" >"$WORK/rout-mail.env"
+encrypt "$WORK/rout-mail.env" "$WORK/secrets/rout.env.sops"
+expect_fail_closed mail-provider-not-brevo
+cp "$WORK/rout.plain.env" "$WORK/rout-mail.env"; echo 'MAIL_TRANSPORT=infomaniak-smtp' >>"$WORK/rout-mail.env"
+encrypt "$WORK/rout-mail.env" "$WORK/secrets/rout.env.sops"
+expect_fail_closed mail-transport-set
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" | sed 's/^BREVO_API_KEY=.*/BREVO_API_KEY=xsmtpsib-wrongkind0123456789/' >"$WORK/admin-mail.env"
+encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed brevo-key-wrong-kind
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" >"$WORK/admin-mail.env"; echo 'BREVO_ENDPOINT_OVERRIDE=http://127.0.0.1:9/x' >>"$WORK/admin-mail.env"
+encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed brevo-override-in-prod
 restore_good
 
 # Identity permissions and symlink ciphertext are refused before decrypt.
