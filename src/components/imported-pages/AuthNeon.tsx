@@ -288,6 +288,8 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
         return;
       }
       window.location.assign(res.link);
+    } catch (err) {
+      toast.error(errorMessage(err, t("auth.ui.code.invalid")));
     } finally {
       setLoading(false);
     }

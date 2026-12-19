@@ -48,10 +48,15 @@ describe("mail transport layer (6A exit)", () => {
     expect(r.ok && r.transport.kind).toBe("legacy-brevo");
     expect(resolveMailTransport({ MAIL_PROVIDER: "postmark", ...ik }, "auth").ok).toBe(false);
   });
-  it("unrecognised legacy MAIL_PROVIDER keeps infomaniak but warns", () => {
-    const r = resolveMailTransport({ ...ik, MAIL_PROVIDER: "x".repeat(980) }, "auth");
-    expect(r.ok && r.transport.kind).toBe("infomaniak-smtp");
-    expect(r.ok && "warning" in r && r.warning).toBeTruthy();
+  it("unrecognised legacy MAIL_PROVIDER refuses, never silent SMTP fallback", () => {
+    expect(resolveMailTransport({ ...ik, MAIL_PROVIDER: "x".repeat(980) }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...ik, MAIL_PROVIDER: "sendgrid" }, "auth").ok).toBe(false);
+  });
+  it("empty/whitespace MAIL_TRANSPORT counts as unset", () => {
+    const r = resolveMailTransport({ MAIL_TRANSPORT: "  ", MAIL_PROVIDER: " brevo " }, "auth");
+    expect(r.ok && r.transport.kind).toBe("legacy-brevo");
+    const r2 = resolveMailTransport({ ...ik, MAIL_TRANSPORT: "", MAIL_PROVIDER: " " }, "auth");
+    expect(r2.ok && r2.transport.kind).toBe("infomaniak-smtp");
   });
   it("missing infomaniak pass refuses; transportConfigured reflects that", () => {
     expect(resolveMailTransport({}, "auth").ok).toBe(false);

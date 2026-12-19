@@ -411,6 +411,22 @@ export function createRoutAuth(request?: Request) {
       },
       session: {
         create: {
+          // Zero-IP contract (db/0334): session."ipAddress" is pinned
+          // NULL by CHECK, but Better Auth writes "" (not null) when
+          // disableIpTracking is on, which failed every session INSERT
+          // with SQLSTATE 23514 -> HTTP 500 on magic-link verify and
+          // fresh passkey login (2026-12-19). Normalise at the write
+          // boundary: ipAddress always null, empty userAgent null.
+          // Audit 2026-12-19: the only other 0334 always-null columns
+          // are ip_hash on user_sessions/ledgers, written null by app
+          // code already (links.server, oidc-identifiers, audit definer).
+          before: async (session: { ipAddress?: string | null; userAgent?: string | null }) => ({
+            data: {
+              ...session,
+              ipAddress: null,
+              userAgent: session.userAgent?.trim() ? session.userAgent : null,
+            },
+          }),
           after: async (session: { id: string; userId?: string; userAgent?: string | null }) => {
             if (!session.userId) return;
             const { sql } = await import("@/lib/neon");
