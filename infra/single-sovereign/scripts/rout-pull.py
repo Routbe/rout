@@ -1253,7 +1253,7 @@ def diag_v6():
                          or ":3001 " in l or "State" in l))
     # Legacy shim must be gone/inactive; a live rout-v6 listener here
     # means the activate order regressed and Caddy shares its bind.
-    # Gen11 images diag: unbound listeners/state + per-app resolver
+    # Gen11/12 images diag (force re-apply so diag agent runs): unbound listeners/state + per-app resolver
     # proof (admin proxy placeholder while rout works). Redacted:
     # resolver address is infra, no env values/secrets.
     show("ss53", ["ss", "-lntup"], keep=lambda l: ":53 " in l)

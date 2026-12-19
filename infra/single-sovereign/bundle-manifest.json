@@ -29,7 +29,7 @@
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
     "scripts/ram-sampler.py": "sha256:bfaa3106d4544e83d86eb0f604b5189e1b80bd0b34a98f6f86f0dca18de34ff6",
     "scripts/rout-prune.py": "sha256:e1e0cf66af2e2e829a3756278b0c35d8339a21e304a849ec6c9fe9bbd3119524",
-    "scripts/rout-pull.py": "sha256:e440a25ce1cf34cb4c79ec7d26382df134f78632791378da3f39eb700c577c78",
+    "scripts/rout-pull.py": "sha256:aff841f6fadb511e449db9e84816a41c17e2907a9c1c09bfb5e51751df45e374",
     "scripts/rout-secrets.py": "sha256:e0c65456ec53defceb2e6f986291cfcf4e6b7f30026daa4e962c1890c329a40d",
     "scripts/verify-bundle.py": "sha256:a12fbf342da2d44b2221e2f63a704140f699b1bc5be55818e59162aae39b7d42",
     "systemd/journald.conf.d/rout.conf": "sha256:b9b170cbf99d97708665dfc39210290b940a3a8103c345b9ec329e7f107ec7ce",
