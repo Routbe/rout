@@ -1,7 +1,7 @@
 name: Single sovereign G0
 on:
   pull_request:
-    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml"]
+    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", "src/lib/auth-degradation.ts", "src/lib/auth-degradation.server.ts", "src/lib/auth-degradation.test.ts", "docs/adr/**", ".github/workflows/single-sovereign.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 env:
@@ -65,6 +65,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 infra/single-sovereign/scripts/verify-bundle.py infra/single-sovereign
+          # ADR-13: slot-agent state machine/render/gates/fallback plus
+          # real fault injection (SIGKILL mid-login, half-TCP RST,
+          # stalled upstream, dead upstream, proxy-image never SVG)
+          # against the production rout_proxy snippet in a real Caddy.
+          python3 infra/single-sovereign/ci/test-slot.py
+          python3 infra/single-sovereign/ci/fault-injection.py
           python3 infra/single-sovereign/scripts/ram-sampler.py --once --output "$RUNNER_TEMP/ram.jsonl"
           python3 infra/single-sovereign/scripts/check-alerts.py --sampler "$RUNNER_TEMP/ram.jsonl" --min-available-mib 1 --min-disk-free-gib 0.1
           grep -q 'MemorySwapMax=0' infra/single-sovereign/systemd/rout-single.service

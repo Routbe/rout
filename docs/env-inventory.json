@@ -3272,6 +3272,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_DEGRADATION_STATE_FILE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth-degradation.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_DEVICE_BINDING",
    "class": "optional-config",
    "owner": "rout-app",

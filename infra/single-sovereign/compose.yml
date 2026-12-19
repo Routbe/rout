@@ -67,6 +67,57 @@ services:
       timeout: 15s
       start_period: 10s
       retries: 12
+  # ADR-13 slot B (profile-gated, stopped outside the switch window):
+  # second container pair on loopback 3010/3011 with its own pinned
+  # egress gateways, started only for a slot switch, never hot
+  # permanently on the 8GB node. Same env files as slot A (admin slot
+  # therefore also never holds ROUT_VAULT_KEK). The degradation state
+  # file is mounted read-only; a missing file fails the slot closed
+  # (MAINTENANCE) until the slot agent writes it. Wiring the same
+  # mount+env into slot A, and Unbound listeners for the .242/.243
+  # gateways, belong to the post-F0 wiring akkoord (ADR-13 gaps):
+  # adding the mount to slot A before the agent owns the file would
+  # fail production closed on the next generation apply.
+  rout-b:
+    <<: *app
+    profiles: [slot-b]
+    image: ${ROUT_IMAGE:?digest-pinned rout image required}
+    user: "10001:10001"
+    env_file: [/run/rout-app/runtime.env]
+    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.242.1", ROUT_LOCAL_RESOLVER: "172.31.242.1", ROUT_DEGRADATION_STATE_FILE: "/run/rout-slot/state.json"}
+    ports: ["127.0.0.1:3010:3000"]
+    volumes: ["/run/rout-slot:/run/rout-slot:ro"]
+    networks: [rout-egress-b]
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.50
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'const r=await fetch(\"http://127.0.0.1:3000/api/healthz\",{headers:{host:\"rout.be\"}});process.exit(r.ok?0:1)'"]
+      interval: 5s
+      timeout: 15s
+      start_period: 10s
+      retries: 12
+  rout-admin-b:
+    <<: *app
+    profiles: [slot-b]
+    image: ${ROUT_ADMIN_IMAGE:?digest-pinned rout-admin image required}
+    user: "10002:10002"
+    env_file: [/run/rout-admin/runtime.env]
+    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.243.1", ROUT_LOCAL_RESOLVER: "172.31.243.1", ROUT_DEGRADATION_STATE_FILE: "/run/rout-slot/state.json"}
+    ports: ["127.0.0.1:3011:3000"]
+    volumes: ["/run/rout-slot:/run/rout-slot:ro"]
+    networks: [admin-egress-b]
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    cpus: 1.00
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'const r=await fetch(\"http://127.0.0.1:3000/api/healthz\",{headers:{host:\"rout.dlp.li\"}});process.exit(r.ok?0:1)'"]
+      interval: 5s
+      timeout: 15s
+      start_period: 10s
+      retries: 12
   # Local DNSSEC-validating recursive Unbound, ONLY for
   # pinnedOutboundFetch via ROUT_LOCAL_RESOLVER (gen11). Deliberately
   # NOT container system DNS (no dns: on apps, Neon resolves via the
@@ -176,6 +227,10 @@ networks:
     ipam: {config: [{subnet: 172.31.240.0/24, gateway: 172.31.240.1}]}
   admin-egress:
     ipam: {config: [{subnet: 172.31.241.0/24, gateway: 172.31.241.1}]}
+  rout-egress-b:
+    ipam: {config: [{subnet: 172.31.242.0/24, gateway: 172.31.242.1}]}
+  admin-egress-b:
+    ipam: {config: [{subnet: 172.31.243.0/24, gateway: 172.31.243.1}]}
   optional-data: {internal: true}
 volumes: {caddy-data: {}, caddy-config: {}, postgres-data: {}, openbao-data: {}}
 secrets:
