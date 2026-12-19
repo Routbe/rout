@@ -1,4 +1,4 @@
-// TEMPORARY diag probe (gen15/16, admin proxy-image hang). Remove in
+// TEMPORARY diag probe (gen15/16 re-apply, admin proxy-image hang). Remove in
 // the fix PR. Runs inside rout / rout-admin via `bun -e` from the pull
 // agent diag; prints one `bun-probe key=value` line per step, timings
 // in ms, env NAMES/presence only -- never secret values.
