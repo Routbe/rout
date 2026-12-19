@@ -1253,6 +1253,30 @@ def diag_v6():
                          or ":3001 " in l or "State" in l))
     # Legacy shim must be gone/inactive; a live rout-v6 listener here
     # means the activate order regressed and Caddy shares its bind.
+    # Gen11 images diag: unbound listeners/state + per-app resolver
+    # proof (admin proxy placeholder while rout works). Redacted:
+    # resolver address is infra, no env values/secrets.
+    show("ss53", ["ss", "-lntup"], keep=lambda l: ":53 " in l)
+    show("unbound-state", [DOCKER, "inspect", "--format",
+         "{{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} restarts={{.RestartCount}}",
+         "rout-single-unbound-1"])
+    show("unbound-logs", [DOCKER, "logs", "--tail", "15",
+         "rout-single-unbound-1"], limit=15)
+    probe = (
+        "const d=require('dgram').createSocket('udp4');"
+        "const srv=process.env.ROUT_LOCAL_RESOLVER;"
+        "console.log('resolver='+srv);"
+        "const q=Buffer.from([0,7,1,0,0,1,0,0,0,0,0,0,1,105,5,121,116,105,109,103,3,99,111,109,0,0,1,0,1]);"
+        "const t=setTimeout(()=>{console.log('unbound_query=timeout');"
+        "require('dns').lookup('dns.quad9.net',(e,a)=>{console.log('sysdns_quad9='+(e?e.code:a));process.exit(0)})},4000);"
+        "d.on('message',(m,r)=>{clearTimeout(t);console.log('unbound_query=ok from='+r.address+' rcode='+(m[3]&15)+' answers='+m.readUInt16BE(6));"
+        "require('dns').lookup('dns.quad9.net',(e,a)=>{console.log('sysdns_quad9='+(e?e.code:a));process.exit(0)})});"
+        "d.on('error',e=>console.log('unbound_query=error '+e.code));"
+        "d.send(q,53,srv);")
+    for svc in ("rout", "rout-admin"):
+        show(f"dns-probe-{svc}",
+             [DOCKER, "exec", f"rout-single-{svc}-1", "node", "-e", probe],
+             limit=6)
     show("legacy-v6-is-active",
          [SYSTEMCTL, "is-active", *LEGACY_V6_UNITS])
     show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
