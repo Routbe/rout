@@ -19,10 +19,12 @@ services:
     dns: ["127.0.0.11"]
     networks: [admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
-  unbound-rout:
+  unbound:
     image: rout-single-ci:unbound
-  unbound-admin:
-    image: rout-single-ci:unbound
+    # CI runner may run systemd-resolved on 127.0.0.53:53; publish on
+    # the two pinned bridge gateways instead of host-network bind.
+    network_mode: !override bridge
+    ports: ["172.31.240.1:53:53/udp", "172.31.240.1:53:53/tcp", "172.31.241.1:53:53/udp", "172.31.241.1:53:53/tcp"]
   caddy:
     # Same host-network shape as production; only the TLS issuer
     # differs (Caddyfile.internal = internal CA, no ACME in CI).

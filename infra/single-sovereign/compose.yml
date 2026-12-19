@@ -32,9 +32,9 @@ services:
     # gateway 172.31.240.1, NOT from 127.0.0.1; trusting loopback only
     # would strip x-real-ip and collapse every client into the shared
     # "unknown" bucket. Only loopback/private entries are accepted.
-    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1", ROUT_LOCAL_RESOLVER: "172.31.240.53"}
-    dns: ["172.31.240.53"]
-    depends_on: {unbound-rout: {condition: service_started}}
+    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1", ROUT_LOCAL_RESOLVER: "172.31.240.1"}
+    dns: ["172.31.240.1"]
+    depends_on: {unbound: {condition: service_started}}
     # Loopback publish only: host-network Caddy is the sole external
     # ingress; nftables input-drop keeps non-local callers off 3000.
     ports: ["127.0.0.1:3000:3000"]
@@ -56,9 +56,9 @@ services:
     env_file: [/run/rout-admin/runtime.env]
     # Same DNAT/gateway peer rule as rout, with the pinned
     # admin-egress gateway 172.31.241.1.
-    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1", ROUT_LOCAL_RESOLVER: "172.31.241.53"}
-    dns: ["172.31.241.53"]
-    depends_on: {unbound-admin: {condition: service_started}}
+    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1", ROUT_LOCAL_RESOLVER: "172.31.241.1"}
+    dns: ["172.31.241.1"]
+    depends_on: {unbound: {condition: service_started}}
     ports: ["127.0.0.1:3001:3000"]
     networks: {admin-egress: {ipv4_address: 172.31.241.10}}
     mem_limit: 1024m
@@ -71,7 +71,13 @@ services:
       timeout: 15s
       start_period: 10s
       retries: 12
-  unbound-rout: &unbound
+  # One host-network Unbound: icc=false (daemon.json) blocks
+  # container-to-container traffic on a bridge, so a per-app bridge
+  # resolver is unreachable from the app (CI diag proved timeout).
+  # Host net binds :53; nftables input accepts 53 only from docker
+  # bridges and drops external 53, SG has no 53 ingress: no new
+  # external port. Apps query their pinned bridge gateway (.1).
+  unbound:
     platform: linux/amd64
     image: ${ROUT_UNBOUND_IMAGE:?unbound image required}
     restart: unless-stopped
@@ -79,8 +85,8 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
     security_opt: [no-new-privileges:true]
+    network_mode: host
     tmpfs: ["/var/lib/unbound:rw,noexec,nosuid,size=16m", "/tmp:rw,noexec,nosuid,size=16m"]
-    networks: {rout-egress: {ipv4_address: 172.31.240.53}}
     mem_limit: 192m
     memswap_limit: 192m
     cpus: 0.50
@@ -92,9 +98,6 @@ services:
       timeout: 5s
       start_period: 5s
       retries: 6
-  unbound-admin:
-    <<: *unbound
-    networks: {admin-egress: {ipv4_address: 172.31.241.53}}
   caddy:
     platform: linux/amd64
     image: caddy:2.10.2-alpine@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83

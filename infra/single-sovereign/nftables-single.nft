@@ -58,10 +58,8 @@ table inet rout_single {
     # 5432: app containers -> external Neon PostgreSQL (gen9
     # database_verification_failed: egress was 53/80/443 only, and
     # Boot e2e ci-db is intra-bridge so CI never caught it).
-    iifname "br-*" ip saddr {172.31.240.53, 172.31.241.53} tcp dport 53 accept
     iifname "br-*" tcp dport {80,443,5432} accept
     iifname "docker0" udp dport {53,443} accept
-    iifname "br-*" ip saddr {172.31.240.53, 172.31.241.53} udp dport 53 accept
     iifname "br-*" udp dport {443} accept
     # Intra-bridge container traffic when br_netfilter routes bridged
     # frames through the forward hook: app->DB 5432 (optional PG / CI

@@ -382,7 +382,7 @@ def main():
         # database_verification_failed, egress was 53/80/443 only).
         nft = (BUNDLE / "nftables-single.nft").read_text()
         assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
-        assert 'ip saddr {172.31.240.53, 172.31.241.53} udp dport 53' in nft, nft
+        assert 'iifname "br-*" udp dport 53 accept' in nft, nft
         assert '5053' not in nft, nft
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
