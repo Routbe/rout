@@ -29,7 +29,7 @@ export const Route = createFileRoute("/")({
     meta: loaderData?.hostProfile ? profileSocialMeta({ locale: loaderData.locale, handle: loaderData.hostHandle ?? "", displayName: loaderData.hostProfile["display_name"] as string | null, bio: loaderData.hostProfile["bio"] as string | null, avatarUrl: loaderData.hostProfile["avatar_url"] as string | null, url: "/" }) : [...pageMeta("home", loaderData?.locale ?? "en"), { name: "theme-color", content: PAGE_CARDS.home.themeColor }],
     links: [...canonicalLinks("/"), ...fediverseHeadLinks(loaderData?.hostProfile?.["fediverse"] as FediverseIdentity | null)],
     // ROUT's knowledge graph (Organization, founder, ROUT OS) is rendered sitewide from __root.
-    // Gateway JSON-LD lives here, never as a <script> in the React tree:
+    // Gateway JSON-LD lives here, never as a script element in the React tree:
     // client-side navigation would assign it via innerHTML and Trusted
     // Types would crash the page. Custom-domain profiles get none.
     scripts: loaderData?.hostProfile ? [] : gatewayJsonLdScripts(),

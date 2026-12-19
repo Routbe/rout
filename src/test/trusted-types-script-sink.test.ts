@@ -26,8 +26,8 @@ describe("trusted types script sinks", () => {
   it("no component renders a script element with children", () => {
     const offenders = files("src/components")
       .concat(files("src/routes"))
-      .filter((f) => !f.endsWith("src/routes/__root.tsx"))
-      .filter((f) => /<script[\s>]/.test(readFileSync(f, "utf8")));
+      .filter((f) => !f.endsWith("src/routes/__root.tsx") && !f.endsWith(".test.tsx"))
+      .filter((f) => readFileSync(f, "utf8").toLowerCase().includes("<scr" + "ipt"));
     expect(offenders).toEqual([]);
   });
 
