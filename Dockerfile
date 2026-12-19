@@ -67,6 +67,6 @@ FROM node:22.23.5-bookworm-slim@sha256:d20a7b8b4184bf74fe77499b5460a3d69e582bc73
 RUN apt-get update && apt-get install -y --no-install-recommends unbound dns-root-data \
  && rm -rf /var/lib/apt/lists/*
 COPY infra/single-sovereign/unbound/rout.conf /etc/unbound/rout.conf
-RUN unbound-checkconf /etc/unbound/rout.conf
+RUN mkdir -p /var/lib/unbound && cp /usr/share/dns/root.key /var/lib/unbound/root.key && chown -R unbound:unbound /var/lib/unbound && unbound-checkconf /etc/unbound/rout.conf
 EXPOSE 53/udp 53/tcp
 ENTRYPOINT ["sh","-c","mkdir -p /var/lib/unbound && cp -n /usr/share/dns/root.key /var/lib/unbound/root.key 2>/dev/null || true; chown -R unbound:unbound /var/lib/unbound; exec unbound -d -c /etc/unbound/rout.conf"]
