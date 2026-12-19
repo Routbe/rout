@@ -1,5 +1,4 @@
 {
-  "schema": 1,
   "files": {
     "Caddyfile": "sha256:438f4effde7125ed9635070c7c6dac5f0f0555050b7d03d8dfb54f5d312213e6",
     "Caddyfile.internal": "sha256:2005bc0433c4a1666425d4d0ed07bf56a3ec279a088e49a80bfc4916400ccf13",
@@ -20,7 +19,7 @@
     "gitops/cloud-init-v6.yaml": "sha256:b5f0c7debd0c7f45c6fca4cfb2f030c4759c9c41c954587443f2466b4e39cc65",
     "gitops/desired-state-v9.json": "sha256:7906fa0b5c842c5fd6f0ec2a214d84d5f98dab3162a45ad3a9e793fa19e060a9",
     "gitops/desired-state.json": "sha256:b70661de585b80e14480ff0c1219ac63cdb5969299a250c04d660f599edfdea6",
-    "nftables-single.nft": "sha256:a832f84d664dd1281cc4d823b862774e6cc3d95c138a756a43e1e57c2f199686",
+    "nftables-single.nft": "7791785ab0d7e57f5175db7b1a1fe241641b76e2e3d6b80d279d04ac606a3519",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
     "scripts/check-alerts.py": "sha256:bc7b9293df5d3712bb03c6b76b4cf146f1b8286ab1d9739d4362d39d5c0fa4ca",
     "scripts/e2e.sh": "sha256:086022ecae61ca3e174c0431420478e0016803e32fb0ad5243dca4d2a5f550b8",
@@ -43,5 +42,6 @@
     "systemd/rout-secrets.service": "sha256:d18346ad7559cb27126661e67a4123c1d4017905903f5fe81930e8e2d481ee51",
     "systemd/rout-single.service": "sha256:0f48d79868d61def4c664572511cfecdab2761f2f463acd5bd6eccd3baab2df7",
     "unbound/rout.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc"
-  }
+  },
+  "schema": 1
 }
