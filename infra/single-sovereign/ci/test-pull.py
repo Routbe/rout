@@ -741,8 +741,13 @@ def main():
         # agent x previous bundle (gen8 ROUT_UNBOUND_IMAGE class).
         prev_agent = os.environ.get("ROUT_PULL_PREV_AGENT")
         if prev_agent and Path(prev_agent).is_file():
-            (bundle / "scripts/rout-pull.py").write_bytes(
-                Path(prev_agent).read_bytes())
+            prev_bytes = Path(prev_agent).read_bytes()
+            if prev_bytes == PULL.read_bytes():
+                # Desired-state PR after the agent PR merged: prev ==
+                # current. Mark the fixture copy so the prev-bundle
+                # commit exists; behaviour is identical by construction.
+                prev_bytes += b"\n# prev-bundle fixture marker\n"
+            (bundle / "scripts/rout-pull.py").write_bytes(prev_bytes)
             regen_manifest()
             sh(["git", "-C", str(src), "add", "-A"], env=env_git)
             sh(["git", "-C", str(src), "commit", "-m", "prev bundle"],
