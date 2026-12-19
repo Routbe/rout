@@ -174,6 +174,7 @@ export async function putObject(
     method: "PUT",
     headers,
     body: payload as BodyInit,
+    signal: AbortSignal.timeout(10000),
   });
   } catch (error) {
     console.error("[storage] PUT failed", { kind, code: storageNetworkCode(error) });
@@ -188,7 +189,7 @@ export async function putObject(
 
 export async function deleteObject(kind: BucketKind, key: string): Promise<void> {
   const { client, bucket, endpoint } = resolve(kind);
-  const res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "DELETE" });
+  const res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "DELETE", signal: AbortSignal.timeout(10000) });
   if (!res.ok && res.status !== 404) {
     console.error(`[storage] DELETE ${bucket}/${key} failed [${res.status}]`);
     throw new Error(`Verwijderen uit opslag mislukt (${res.status}).`);
@@ -200,7 +201,7 @@ export async function deleteObject(kind: BucketKind, key: string): Promise<void>
  *  the Infomaniak provider is a policy violation and fails closed. */
 export async function getObject(kind: BucketKind, key: string): Promise<Response> {
   const { client, bucket, endpoint, source } = resolve(kind);
-  const res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "GET" });
+  const res = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: "GET", signal: AbortSignal.timeout(10000) });
   if (!res.ok) return res;
   const meta: Record<string, string | null> = {};
   for (const name of ["rout-envelope", "rout-wrapped-dek", "rout-iv", "rout-sha256", "rout-content-type"]) {
