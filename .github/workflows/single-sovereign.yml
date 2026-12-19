@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 0}
       - name: Secrets age/SOPS tmpfs boot + reboot + negatives (real binaries)
         run: |
           set -euo pipefail
@@ -97,7 +97,8 @@ jobs:
       - name: Pull agent + systemd units + mock secret download
         run: |
           set -euo pipefail
-          python3 infra/single-sovereign/ci/test-pull.py
+          git show HEAD^1:infra/single-sovereign/scripts/rout-pull.py > /tmp/prev-agent.py 2>/dev/null || git show HEAD~1:infra/single-sovereign/scripts/rout-pull.py > /tmp/prev-agent.py
+          ROUT_PULL_PREV_AGENT=/tmp/prev-agent.py python3 infra/single-sovereign/ci/test-pull.py
           systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service
       - name: VM daemon + nftables parity (gen4 build-egress root cause)
         run: |

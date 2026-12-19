@@ -16,9 +16,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 0}
       - name: rout-pull tests
-        run: python3 infra/single-sovereign/ci/test-pull.py
+        run: |
+          git show HEAD^1:infra/single-sovereign/scripts/rout-pull.py > /tmp/prev-agent.py 2>/dev/null || git show HEAD~1:infra/single-sovereign/scripts/rout-pull.py > /tmp/prev-agent.py
+          ROUT_PULL_PREV_AGENT=/tmp/prev-agent.py python3 infra/single-sovereign/ci/test-pull.py
       - name: systemd units verify
         run: |
           systemd-analyze verify infra/single-sovereign/systemd/rout-pull.service infra/single-sovereign/systemd/rout-pull.timer infra/single-sovereign/systemd/rout-alert@.service

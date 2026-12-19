@@ -131,7 +131,9 @@ def main():
             f"echo \"docker $*\" >> {calls}\n"
             f"echo \"docker-env HOME=$HOME DOCKER_CONFIG=$DOCKER_CONFIG\" >> {calls}\n"
             "if [ \"$1\" = image ]; then echo sha256:deadbeef; fi\n"
-            "if [ \"$1\" = buildx ]; then echo 'github.com/docker/buildx v0.0.0-test'; fi\n")
+            "if [ \"$1\" = buildx ]; then echo 'github.com/docker/buildx v0.0.0-test'; fi\n"
+            "if [ \"$1\" = inspect ]; then echo 'running healthy'; fi\n"
+            "if [ \"$1\" = ps ]; then printf '%s\\n' rout-single-rout-1 rout-single-rout-admin-1 rout-single-caddy-1 rout-single-unbound-1; fi\n")
         (stubbin / "systemctl").write_text(
             f"#!/bin/sh\necho \"systemctl $*\" >> {calls}\n")
         (stubbin / "dockerd").write_text(
@@ -354,6 +356,12 @@ def main():
         # $ escaping lives in rout-secrets.py instead. Guard both.
         compose = (BUNDLE / "compose.yml").read_text()
         assert "\n        format: raw" not in compose, compose
+        # Gen8: caddy must not depends_on service_healthy (one sick
+        # app kept the whole edge in `created`); agent health-gates.
+        assert "condition: service_healthy" not in compose, compose
+        pull_src_early = PULL.read_text()
+        assert "def health_gate" in pull_src_early and "def rollback_to_prev" in pull_src_early
+        assert "circuit_open" in pull_src_early and "snapshot_healthy" in pull_src_early
         # Standby/internal wiring: compose must consume the agent-
         # rendered CADDYFILE/ROUT_STANDBY, with legacy defaults that
         # reproduce the pre-blue/green node (ACME Caddyfile, cron on).
@@ -674,13 +682,105 @@ def main():
             assert r.returncode == want_rc, (extra, r.stdout, r.stderr)
             assert want_text in r.stdout, (extra, r.stdout)
 
+        # --- negative: unhealthy generation auto-rolls-back to N-1,
+        # circuit breaker stops after 3 identical failures (gen8).
+        def regen_manifest():
+            files = {}
+            for fp in sorted(bundle.rglob("*")):
+                if fp.is_file() and fp.name != "bundle-manifest.json":
+                    files[str(fp.relative_to(bundle))] = \
+                        "sha256:" + hashlib.sha256(fp.read_bytes()).hexdigest()
+            (bundle / "bundle-manifest.json").write_text(
+                json.dumps({"schema": 1, "files": files}, indent=2) + "\n")
+        good_secrets = (bundle / "scripts/rout-secrets.py").read_text()
+        (bundle / "scripts/rout-secrets.py").write_text(
+            "import sys; print('unhealthy generation'); sys.exit(1)\n")
+        regen_manifest()
+        sh(["git", "-C", str(src), "add", "-A"], env=env_git)
+        sh(["git", "-C", str(src), "commit", "-m", "bad gen"], env=env_git)
+        bad_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
+        sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
+        d = desired(4, bad_sha); d["secrets"] = None
+        (www / "desired-state.json").write_text(json.dumps(d))
+        env_bad = {**env, "ROUT_PULL_HEALTH_TIMEOUT": "5",
+                   "ROUT_PULL_HEALTH_POLL": "0.1"}
+        for attempt in (1, 2, 3):
+            r = subprocess.run([sys.executable, str(PULL)], env=env_bad,
+                               text=True, capture_output=True)
+            assert r.returncode == 1, (attempt, r.stdout, r.stderr)
+            # N-1 restored: bundle secrets script is the good one,
+            # env tags back to the healthy commit, applied untouched.
+            assert (root / "opt/rout/single-sovereign/scripts/"
+                    "rout-secrets.py").read_text() == good_secrets
+            assert f"rout-single:rout-{new_sha[:12]}" in \
+                (root / "etc/rout/single-sovereign.env").read_text()
+            applied = json.loads(
+                (root / "var/lib/rout-pull/applied.json").read_text())
+            assert applied["generation"] == 3, applied
+        console = (tmp / "console.log").read_text()
+        assert "phase=rollback_ok" in console, console[-2000:]
+        assert "phase=circuit_open" in console, console[-2000:]
+        assert "rout-single-unbound-1" in console, "diag must cover sidecars"
+        # 4th poll: breaker open, clean no-op, no rebuild/retry loop.
+        calls.write_text("")
+        r = subprocess.run([sys.executable, str(PULL)], env=env_bad,
+                           text=True, capture_output=True)
+        assert r.returncode == 0, (r.stdout, r.stderr)
+        assert "docker build" not in calls.read_text(), calls.read_text()
+        status = json.loads((root / "var/lib/rout-pull/status.json").read_text())
+        assert status["result"] == "circuit_open", status
+        # Restore good bundle commit for matrix section.
+        (bundle / "scripts/rout-secrets.py").write_text(good_secrets)
+        regen_manifest()
+        sh(["git", "-C", str(src), "add", "-A"], env=env_git)
+        sh(["git", "-C", str(src), "commit", "-m", "good again"], env=env_git)
+        good2_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
+        sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
+
+        # --- upgrade matrix: previous agent x new bundle and new
+        # agent x previous bundle (gen8 ROUT_UNBOUND_IMAGE class).
+        prev_agent = os.environ.get("ROUT_PULL_PREV_AGENT")
+        if prev_agent and Path(prev_agent).is_file():
+            (bundle / "scripts/rout-pull.py").write_bytes(
+                Path(prev_agent).read_bytes())
+            regen_manifest()
+            sh(["git", "-C", str(src), "add", "-A"], env=env_git)
+            sh(["git", "-C", str(src), "commit", "-m", "prev bundle"],
+               env=env_git)
+            prev_bundle_sha = sh(["git", "-C", str(src), "rev-parse",
+                                  "HEAD"]).stdout.strip()
+            sh(["git", "-C", str(src), "push", str(bare), "main"],
+               env=env_git)
+            for label, agent, commit in (
+                    ("prev-agent-x-new-bundle", prev_agent, good2_sha),
+                    ("new-agent-x-prev-bundle", str(PULL), prev_bundle_sha)):
+                mroot = tmp / f"matrix-{label}"
+                (mroot / "etc/rout/secrets").mkdir(parents=True)
+                (mroot / "etc/rout/secrets/age.key").write_text("AGE-test")
+                (mroot / "etc/systemd/system").mkdir(parents=True)
+                desired(1, commit)
+                menv = {**env, "ROUT_PULL_ROOT": str(mroot),
+                        "ROUT_PULL_CONSOLE": str(tmp / f"{label}.log"),
+                        "ROUT_PULL_HEALTH_TIMEOUT": "5",
+                        "ROUT_PULL_HEALTH_POLL": "0.1"}
+                r = subprocess.run([sys.executable, agent], env=menv,
+                                   text=True, capture_output=True)
+                assert r.returncode == 0, (label, r.stdout, r.stderr)
+                mapp = json.loads((mroot / "var/lib/rout-pull/"
+                                   "applied.json").read_text())
+                assert mapp["commit"] == commit, (label, mapp)
+            print("upgrade_matrix_ok prev-agent-x-new-bundle "
+                  "new-agent-x-prev-bundle")
+        else:
+            print("upgrade_matrix_skipped no ROUT_PULL_PREV_AGENT")
         print("test-pull OK: disabled, tamper, secrets-before-repo, non-ancestor, "
               "apply, alert-unit, console markers, cache-buster, noop, "
               "origin-main-advance, rollback, secret-url 3600/expired, "
               "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist, "
               "legacy-env-exact, daemon-journald-install, applied-prev, "
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
-              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds")
+              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, "
+              "auto-rollback-n-1, circuit-breaker-3, diag-sidecars")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
