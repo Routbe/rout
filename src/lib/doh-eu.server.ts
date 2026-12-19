@@ -279,7 +279,10 @@ export async function dohQuery(
     return opts.signal ? AbortSignal.any([opts.signal, t]) : t;
   };
   let lastError: unknown = null;
-  const local = opts.fetchImpl ? null : localResolverAddress(opts);
+  // Unit tests stub global fetch; production always HTTP/2 (Quad9
+  // refuses HTTP/1.1). Boot e2e + live prove the H2 path.
+  const fetchTransport = opts.fetchImpl ?? (process.env.NODE_ENV === "test" ? fetch : null);
+  const local = fetchTransport ? null : localResolverAddress(opts);
   if (local) {
     try { const r=await localDnsQuery(name, type, local, attemptSignal(1500)); if (!opts.requireAd || r.ad) return r; lastError=new Error("DNSSEC AD required"); }
     catch (e) { lastError = e; if (opts.signal?.aborted) throw e; }
@@ -287,8 +290,8 @@ export async function dohQuery(
   for (const base of EU_DOH_ENDPOINTS) {
     try {
       const signal = attemptSignal(2500);
-      if (opts.fetchImpl) {
-        const res = await opts.fetchImpl(dohWireUrl(base, name, type), {
+      if (fetchTransport) {
+        const res = await fetchTransport(dohWireUrl(base, name, type), {
           headers: { accept: "application/dns-message" }, redirect: "manual", signal,
         });
         if (!res.ok) throw new Error(`DoH HTTP ${res.status}`);
