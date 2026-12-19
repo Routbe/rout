@@ -36,6 +36,12 @@ const urlFlag = args.indexOf("--url");
 const base = (urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:3000").replace(/\/$/, "");
 const mobile = args.includes("--mobile");
 const expectXRobots = args.includes("--expect-x-robots");
+// Real-mail mode (boot e2e): do not intercept the magic-link submit;
+// the app sends through the CI fake Brevo endpoint, this gate reads
+// the captured payload, redeems the 6-digit code in the UI (which
+// navigates to the magic link) and asserts a session, never a 500.
+const realMailEmail = process.env.AUTH_E2E_REAL_MAIL_EMAIL || "";
+const fakeBrevoCapture = process.env.AUTH_E2E_FAKE_BREVO_CAPTURE || "";
 const chromeBin = process.env.CHROME_BIN || "google-chrome";
 const extraFlags = (process.env.CHROME_FLAGS || "").split(/\s+/).filter(Boolean);
 // Host-resolver rules contain spaces; pass via dedicated env so they
@@ -176,6 +182,10 @@ try {
         }
         magicLinkProof =
           e.params.request.headers["x-altcha"] || e.params.request.headers["X-Altcha"] || null;
+        if (realMailEmail) {
+          await send("Fetch.continueRequest", { requestId: e.params.requestId });
+          continue;
+        }
         await send("Fetch.fulfillRequest", {
           requestId: e.params.requestId,
           responseCode: 200,
@@ -215,7 +225,7 @@ try {
   const isolated = await evl("crossOriginIsolated");
   check("login document cross-origin isolated (COOP/COEP)", isolated === true, String(isolated));
   await evl("document.querySelector('#auth-email').focus(); true");
-  await send("Input.insertText", { text: "test@example.invalid" });
+  await send("Input.insertText", { text: realMailEmail || "test@example.invalid" });
   // The proof-of-work worker must be fetched and solve: the retry line
   // ("Security check could not load") is the #67 regression signature.
   await sleep(6000);
@@ -256,6 +266,47 @@ try {
       );
     } catch {
       check("proof is v2 memory-hard with nonce", false, "unparseable proof");
+    }
+  }
+
+  if (realMailEmail) {
+    // Wait for the fake Brevo capture for this host's sign-in mail.
+    let mail = null;
+    for (let i = 0; i < 60 && !mail; i++) {
+      try {
+        const lines = fs.readFileSync(fakeBrevoCapture, "utf8").trim().split("\n").filter(Boolean);
+        for (const line of lines) {
+          const rec = JSON.parse(line);
+          const html = rec.payload?.htmlContent || "";
+          if (rec.payload?.to?.[0]?.email === realMailEmail && html.includes(new URL(base).host)) mail = rec;
+        }
+      } catch {}
+      if (!mail) await sleep(500);
+    }
+    check("fake Brevo captured sign-in mail (HTTPS payload, no SMTP)", Boolean(mail));
+    if (mail) {
+      check("brevo api-key header format", mail.apiKeyFormatOk === true);
+      check("brevo sender is @send.rout.be (DMARC guard)", /@send\.rout\.be$/.test(mail.payload?.sender?.email || ""), mail.payload?.sender?.email);
+      const html = mail.payload.htmlContent || "";
+      const link = (html.match(/https:\/\/[^"'\s<>]+magic-link\/verify[^"'\s<>]*/) || [])[0]?.replace(/&amp;/g, "&");
+      const code = (html.match(/\b(\d{6})\b/) || [])[1];
+      check("mail carries magic link + 6-digit code", Boolean(link && code));
+      await waitFor("Boolean(document.querySelector('#auth-mail-code'))", 15_000, "code redeem form renders");
+      await evl("document.querySelector('#auth-mail-code').focus(); true");
+      await send("Input.insertText", { text: code || "" });
+      await sleep(500);
+      await evl("[...document.querySelectorAll('button')].find(b => !b.disabled && b.type === 'submit')?.click(); true");
+      // Code redeem assigns the magic link; verify creates the session
+      // (or the 2FA step). Either way: no 500 page, session cookie set.
+      let sessionOk = false;
+      for (let i = 0; i < 40 && !sessionOk; i++) {
+        await sleep(500);
+        const cookies = await send("Network.getCookies", { urls: [base] });
+        sessionOk = (cookies.result?.cookies || []).some((c) => /session_token|two_factor/.test(c.name));
+      }
+      const loc = await evl("location.href");
+      const bodyText = await evl("document.body.innerText.slice(0,200)");
+      check("code+link verify created session/2FA, no HTTP 500", sessionOk, `${loc} ${bodyText}`);
     }
   }
 

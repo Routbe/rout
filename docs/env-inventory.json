@@ -387,6 +387,32 @@
    "vercelAdmin": false
   },
   {
+   "name": "AUTH_E2E_FAKE_BREVO_CAPTURE",
+   "class": "ci-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "AUTH_E2E_REAL_MAIL_EMAIL",
+   "class": "ci-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "AUTH_GITHUB_ID",
    "class": "alias-deprecated",
    "owner": "rout-app",
@@ -640,6 +666,19 @@
     ]
    ],
    "vercelAdmin": true
+  },
+  {
+   "name": "BREVO_ENDPOINT_OVERRIDE",
+   "class": "ci-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/brevo-driver.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
   },
   {
    "name": "BREVO_REPLY_TO_EMAIL",
@@ -3136,6 +3175,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_CI_FAKE_BREVO",
+   "class": "ci-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/brevo-driver.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

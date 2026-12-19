@@ -27,6 +27,10 @@ READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.be
 S3_CLIENT_BUCKET=ci-canon-bucket
 SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_ENDPOINT_OVERRIDE=http://172.31.240.10:443/v3/smtp/email
+ROUT_CI_FAKE_BREVO=1
 EOF
 cat > ci/rout-admin.env <<EOF
 PUBLIC_ORIGIN=https://rout.dlp.li
@@ -37,6 +41,10 @@ READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.dlp.li
 S3_CLIENT_BUCKET=ci-canon-bucket
 SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_ENDPOINT_OVERRIDE=http://172.31.241.10:443/v3/smtp/email
+ROUT_CI_FAKE_BREVO=1
 EOF
 # Single-quote probe: rout-secrets.py renders literal single-quoted
 # dotenv; $/# /space must arrive verbatim (gen6/gen11 mangling).
@@ -76,10 +84,10 @@ grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
 # userland-proxy must stay false there (DNAT gateway peer rule).
 grep -q '"userland-proxy":false' docker/daemon.json
 echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
-cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound fake-brevo-public fake-brevo-admin || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
-  $DC up -d --wait --wait-timeout 240 ci-db unbound rout rout-admin caddy
+  $DC up -d --wait --wait-timeout 240 ci-db unbound fake-brevo-public fake-brevo-admin rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
   # Prod-shape Caddy: http sites redirect to https; health over https
@@ -249,6 +257,8 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   echo "dualstack_ok ss_80_443_tcp_udp_v4_v6 www_redirect_path_query nft_inet_parity"
   echo "boot_ok health0334 passkey_http_$code zero_ip isolation single_quote_escape"
 }
+mkdir -p ci/fake-capture; chmod 777 ci/fake-capture
+$DC up -d fake-brevo-public fake-brevo-admin
 boot
 # Reboot simulation: same volumes/env, full down/up must auto-healthy.
 $DC down --remove-orphans
@@ -313,8 +323,22 @@ echo "standby_cron_off_ok internal_no_acme_ok"
 # Referrer-Policy exactly once on the worker, X-Robots-Tag once on
 # admin. Magic-link submit is intercepted in-browser: no mail sent.
 command -v node >/dev/null && command -v google-chrome >/dev/null
+$DC exec -T rout bun -e 'const r=await fetch("http://172.31.240.10:443/v3/smtp/email",{method:"POST",headers:{"content-type":"application/json","api-key":"xkeysib-ci0123456789abcdef"},body:JSON.stringify({probe:true})}); console.log("fake_brevo_probe_rout",r.status)'
+$DC exec -T rout-admin bun -e 'const r=await fetch("http://172.31.241.10:443/v3/smtp/email",{method:"POST",headers:{"content-type":"application/json","api-key":"xkeysib-ci0123456789abcdef"},body:JSON.stringify({probe:true})}); console.log("fake_brevo_probe_admin",r.status)'
+AUTH_E2E_REAL_MAIL_EMAIL=hallo@rout.be AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
 CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.be --mobile
+AUTH_E2E_REAL_MAIL_EMAIL=hallo@rout.be AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
 CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.dlp.li --mobile --expect-x-robots
-echo "through_caddy_auth_e2e_ok public_admin_mobile_cold"
+# Expired/invalid token: nette redirect, nooit 500 (beide hosts).
+for host in rout.be rout.dlp.li; do
+  code=$(curl -sk --resolve $host:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://$host/api/auth/magic-link/verify?token=bogus-expired-token&callbackURL=/auth/continue")
+  echo "invalid_token $host $code"; test "$code" != 500 || { echo "invalid token 500 on $host" >&2; exit 1; }
+done
+# Zero-IP contract in the real DB: sessions exist, ipAddress always NULL.
+sessions=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from neon_auth.session')
+nonnull=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from neon_auth.session where "ipAddress" is not null')
+echo "mail_auth_sessions=$sessions ip_nonnull=$nonnull"
+test "$sessions" -ge 2; test "$nonnull" = 0
+echo "through_caddy_auth_e2e_ok public_admin_mobile_cold mail_code_link_session_ok"

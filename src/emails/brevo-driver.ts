@@ -11,6 +11,25 @@ import { FORBIDDEN_HEADER } from "./mime";
 import { guardExternalSender } from "./dmarc-guard";
 
 export const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+
+/**
+ * CI-only fake endpoint override. Production bundles must never carry
+ * BREVO_ENDPOINT_OVERRIDE (bundle validator forbids it); when set it
+ * must be https, or http to a private/loopback address with the
+ * explicit CI flag, so a stray env value can never reroute auth mail
+ * (with its sign-in link) to a third party.
+ */
+export function brevoEndpoint(env: Record<string, string | undefined> = process.env): string {
+  const raw = env["BREVO_ENDPOINT_OVERRIDE"]?.trim();
+  if (!raw) return BREVO_ENDPOINT;
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error("BREVO_ENDPOINT_OVERRIDE is not a URL; refusing to send."); }
+  if (url.username || url.password) throw new Error("BREVO_ENDPOINT_OVERRIDE carries credentials; refusing to send.");
+  if (url.protocol === "https:") return url.toString();
+  const privateHost = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|localhost$|fake-brevo(-public|-admin)?$)/.test(url.hostname);
+  if (url.protocol === "http:" && privateHost && env["ROUT_CI_FAKE_BREVO"] === "1") return url.toString();
+  throw new Error("BREVO_ENDPOINT_OVERRIDE must be https (or CI fake http on a private address); refusing to send.");
+}
 export const BREVO_TRACKING_OFF = {
   "X-Mailin-Track": "0",
   "X-Mailin-Track-Opens": "0",
@@ -69,7 +88,7 @@ export function buildBrevoPayload(input: BrevoPayloadInput): Record<string, unkn
 const BACKOFF_MS = [400, 1200];
 
 /** Retry transient failures only within one shared transport deadline. */
-export async function sendViaBrevo(key: string, payload: Record<string, unknown>, timeoutMs: number): Promise<{ sent: boolean; error?: string; transient: boolean }> {
+export async function sendViaBrevo(key: string, payload: Record<string, unknown>, timeoutMs: number): Promise<{ sent: boolean; error?: string; transient: boolean; status?: number; errorName?: string }> {
   const deadline = Date.now() + timeoutMs;
   let last: { sent: boolean; error?: string; transient: boolean } = { sent: false, error: "Brevo unreachable.", transient: true };
   for (let i = 0; i < 3; i++) {
@@ -84,18 +103,18 @@ export async function sendViaBrevo(key: string, payload: Record<string, unknown>
   return last;
 }
 
-async function attempt(key: string, payload: Record<string, unknown>, timeoutMs: number): Promise<{ sent: boolean; error?: string; transient: boolean }> {
+async function attempt(key: string, payload: Record<string, unknown>, timeoutMs: number): Promise<{ sent: boolean; error?: string; transient: boolean; status?: number; errorName?: string }> {
   try {
-    const res = await fetch(BREVO_ENDPOINT, {
+    const res = await fetch(brevoEndpoint(), {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", "api-key": key },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.ok) return { sent: true, transient: false };
-    const detail = (await res.text().catch(() => "")).slice(0, 300);
-    return { sent: false, error: `Brevo refused the message (${res.status}): ${detail}`, transient: res.status >= 500 || res.status === 429 || res.status === 408 };
+    if (res.ok) return { sent: true, transient: false, status: res.status };
+    await res.text().catch(() => "");
+    return { sent: false, error: `Brevo refused the message (HTTP ${res.status}).`, transient: res.status >= 500 || res.status === 429 || res.status === 408, status: res.status };
   } catch (error) {
-    return { sent: false, error: error instanceof Error ? error.message : "Brevo unreachable.", transient: true };
+    return { sent: false, error: "Brevo unreachable.", transient: true, errorName: error instanceof Error ? `${error.name}:${(error as {cause?:{code?:string}}).cause?.code ?? ""}` : "unknown" };
   }
 }
