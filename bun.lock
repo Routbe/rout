@@ -138,6 +138,11 @@
       },
     },
   },
+  "patchedDependencies": {
+    "get-nonce@1.0.1": "patches/get-nonce@1.0.1.patch",
+    "@radix-ui/react-select@2.4.4": "patches/@radix-ui%2Freact-select@2.4.4.patch",
+    "@tanstack/react-router@1.170.41": "patches/@tanstack%2Freact-router@1.170.41.patch",
+  },
   "overrides": {
     "cross-spawn": ">=7.1.0 <8",
     "dompurify": ">=3.5.0 <4",

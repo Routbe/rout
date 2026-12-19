@@ -2,27 +2,23 @@ import { useLayoutEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ROUT_BUTTON_LABELS, routButtonSnippet, type RoutButtonMode, type RoutButtonTheme } from "@/lib/oauth/button-kit";
-import { trustedPreview } from "@/lib/trusted-types";
+import { LOGO_INNER, LOGO_VIEWBOX } from "@/lib/brand/logo";
+import { SvgMarkup } from "@/components/SvgMarkup";
 
 /**
- * Renders the exact snippet markup as a non-submitting preview. The
- * snippet's <style> element cannot carry our CSP nonce, so it is lifted
- * out and applied as a constructable stylesheet instead; the markup and
- * rules the integrator copies are unchanged.
+ * Renders the snippet's button as React elements — no raw HTML, so no
+ * Trusted Types policy. The markup mirrors routButtonSnippet exactly
+ * (same classes, logo, label; a test pins the two together) but is
+ * built from the same constants instead of parsing the snippet string
+ * back into the DOM. The snippet's <style> element cannot carry our
+ * CSP nonce, so its rules are lifted out and applied as a
+ * constructable stylesheet; the code the integrator copies is
+ * unchanged. The preview button never submits: type="button",
+ * tabIndex -1, inside an aria-hidden wrapper.
  */
-function previewParts(mode: RoutButtonMode, theme: RoutButtonTheme) {
-  // Global + repeated until stable: a single non-global replace can leave
-  // a spliced-together comment/style element behind.
-  let snippet = routButtonSnippet(mode, theme);
-  for (;;) {
-    const next = snippet.replace(/<!--[\s\S]*?-->/g, "");
-    if (next === snippet) break;
-    snippet = next;
-  }
-  snippet = snippet
-    .replace(/<form[^>]*>/g, "<div>").replace(/<\/form>/g, "</div>")
-    .replace(/type="submit"/g, 'type="button" tabindex="-1"');
+function snippetCss(mode: RoutButtonMode, theme: RoutButtonTheme) {
   const cssParts: string[] = [];
+  let snippet = routButtonSnippet(mode, theme);
   for (;;) {
     const next = snippet.replace(/<style>([\s\S]*?)<\/style>/g, (_match, css: string) => {
       cssParts.push(css);
@@ -31,11 +27,11 @@ function previewParts(mode: RoutButtonMode, theme: RoutButtonTheme) {
     if (next === snippet) break;
     snippet = next;
   }
-  return { html: snippet, css: cssParts.join("\n") };
+  return cssParts.join("\n");
 }
 
 function ButtonPreview({ mode, theme }: { mode: RoutButtonMode; theme: RoutButtonTheme }) {
-  const { html, css } = previewParts(mode, theme);
+  const css = snippetCss(mode, theme);
   useLayoutEffect(() => {
     if (!css || !("adoptedStyleSheets" in document) || typeof CSSStyleSheet === "undefined") return;
     const sheet = new CSSStyleSheet();
@@ -45,7 +41,24 @@ function ButtonPreview({ mode, theme }: { mode: RoutButtonMode; theme: RoutButto
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
     };
   }, [css]);
-  return <div aria-hidden dangerouslySetInnerHTML={{ __html: trustedPreview(html) }} />;
+  return (
+    <div aria-hidden>
+      <button className={`rout-button rout-button--${theme}`} type="button" tabIndex={-1}>
+        <svg
+          viewBox={`0 0 ${LOGO_VIEWBOX.width} ${LOGO_VIEWBOX.height}`}
+          width={22}
+          height={22}
+          fill="currentColor"
+          aria-hidden
+        >
+          <g>
+            <SvgMarkup markup={LOGO_INNER} />
+          </g>
+        </svg>
+        <span>{ROUT_BUTTON_LABELS[mode]}</span>
+      </button>
+    </div>
+  );
 }
 
 export function RoutButtonKit() {

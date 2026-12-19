@@ -96,8 +96,6 @@ describe("policy registry (duplicated module copies)", () => {
 
     vi.resetModules();
     const first = await import("./trusted-types");
-    const svg1 = first.trustedSvg("<svg/>") as unknown as { __trusted: string; value: string };
-    expect(svg1).toMatchObject({ __trusted: "createHTML", value: "<svg/>" });
     const worker1 = first.trustedWorkerUrl(
       `${ORIGIN}/assets/crypto.worker-DCt4jo6_.js`,
     ) as unknown as { __trusted: string; value: string };
@@ -111,10 +109,6 @@ describe("policy registry (duplicated module copies)", () => {
     // Trusted Types factory whose names are now taken).
     vi.resetModules();
     const second = await import("./trusted-types");
-    const svg2 = second.trustedSvg("<svg/>") as unknown as { __trusted: string; value: string };
-    expect(svg2).toMatchObject({ __trusted: "createHTML", value: "<svg/>" });
-    const style2 = second.trustedStyle(".a{}") as unknown as { __trusted: string };
-    expect(style2.__trusted).toBe("createHTML");
     const worker2 = second.trustedWorkerUrl(
       `${ORIGIN}/assets/crypto.worker-DCt4jo6_.js`,
     ) as unknown as { __trusted: string };
@@ -122,8 +116,7 @@ describe("policy registry (duplicated module copies)", () => {
 
     // createPolicy ran once per name across both copies: no duplicate
     // creation was even attempted for the shared names.
-    expect(tt.calls.filter((n) => n === "rout-svg")).toHaveLength(1);
-    expect(tt.calls.filter((n) => n === "rout-worker")).toHaveLength(1);
+    expect(tt.calls).toEqual(["rout-worker"]);
   });
 
   it("fails closed with a named error when Trusted Types is present but the name is foreign-owned", async () => {
@@ -142,19 +135,13 @@ describe("policy registry (duplicated module copies)", () => {
 
     let caught: unknown;
     try {
-      mod.trustedSvg("<svg/>");
+      mod.trustedWorkerUrl(`${ORIGIN}/assets/crypto.worker-DCt4jo6_.js`);
     } catch (err) {
       caught = err;
     }
     expect(caught).toBeInstanceOf(mod.TrustedTypesPolicyError);
-    expect((caught as Error).message).toBe("trusted_types_policy_unavailable:rout-svg");
+    expect((caught as Error).message).toBe("trusted_types_policy_unavailable:rout-worker");
     expect((caught as { cause?: unknown }).cause).toBe(foreign);
-
-    // The worker path must throw too — never a plain string into
-    // `new Worker(...)` under require-trusted-types-for.
-    expect(() => mod.trustedWorkerUrl(`${ORIGIN}/assets/crypto.worker-DCt4jo6_.js`)).toThrow(
-      "trusted_types_policy_unavailable:rout-worker",
-    );
   });
 
   it("fails closed on a poisoned registry entry instead of trusting it", async () => {
@@ -164,11 +151,13 @@ describe("policy registry (duplicated module copies)", () => {
       location: { origin: ORIGIN, href: `${ORIGIN}/login` },
     });
     (globalThis as unknown as Record<symbol, unknown>)[REGISTRY_KEY] = new Map([
-      ["rout-svg", { createHTML: "not-a-function" }],
+      ["rout-worker", { createScriptURL: "not-a-function" }],
     ]);
     vi.resetModules();
     const mod = await import("./trusted-types");
-    expect(() => mod.trustedSvg("<svg/>")).toThrow("trusted_types_policy_unavailable:rout-svg");
+    expect(() => mod.trustedWorkerUrl(`${ORIGIN}/workers/rout-pow.js`)).toThrow(
+      "trusted_types_policy_unavailable:rout-worker",
+    );
   });
 
   it("returns plain strings only when Trusted Types is genuinely absent", async () => {
@@ -176,7 +165,6 @@ describe("policy registry (duplicated module copies)", () => {
     clearRegistry();
     vi.resetModules();
     const mod = await import("./trusted-types");
-    expect(mod.trustedSvg("<svg/>")).toBe("<svg/>");
     expect(mod.trustedWorkerUrl(`${ORIGIN}/workers/rout-pow.js`)).toBe(
       `${ORIGIN}/workers/rout-pow.js`,
     );
