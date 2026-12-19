@@ -340,6 +340,13 @@ try {
     (csp || "").split("; ").find((d) => d.startsWith("trusted-types")) || "(missing)",
   );
 
+  // The admin host (--expect-x-robots) serves no public surfaces:
+  // gateway/studio/developers/docs redirect to sign-in there, so the
+  // former-sink checks below run only on the public host. The CSP
+  // check above and the zero-error verdict still cover both hosts.
+  if (expectXRobots) {
+    check("public former-sink surfaces skipped on admin host", true);
+  } else {
   // Gateway: full load, then the frame library in the QR studio.
   await send("Page.navigate", { url: `${base}/` });
   await waitFor(
@@ -451,6 +458,8 @@ try {
       "client navigation back to gateway renders",
     );
     await sleep(2000);
+  }
+
   }
 
   clearInterval(pumpFetch);
