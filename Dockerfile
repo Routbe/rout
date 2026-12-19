@@ -60,3 +60,13 @@ COPY --chown=bun:bun scripts/migrate.ts scripts/migration-plan.ts scripts/securi
 COPY --chown=bun:bun src/lib/db-tls.ts ./src/lib/
 USER bun
 ENTRYPOINT ["bun", "scripts/migrate.ts"]
+# Local DNSSEC-validating recursive resolver (one instance per app
+# egress network; no published port). Debian-signed packages on the
+# same digest-pinned base as runtime.
+FROM node:22.23.5-bookworm-slim@sha256:d20a7b8b4184bf74fe77499b5460a3d69e582bc733d50287e40c3fe791764851 AS unbound
+RUN apt-get update && apt-get install -y --no-install-recommends unbound dns-root-data \
+ && rm -rf /var/lib/apt/lists/*
+COPY infra/single-sovereign/unbound/rout.conf /etc/unbound/rout.conf
+RUN unbound-checkconf /etc/unbound/rout.conf
+EXPOSE 53/udp 53/tcp
+ENTRYPOINT ["sh","-c","mkdir -p /var/lib/unbound && cp -n /usr/share/dns/root.key /var/lib/unbound/root.key 2>/dev/null || true; chown -R unbound:unbound /var/lib/unbound; exec unbound -d -c /etc/unbound/rout.conf"]

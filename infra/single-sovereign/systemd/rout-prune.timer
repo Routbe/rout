@@ -2,6 +2,7 @@
 Description=Daily ROUT disk prune
 
 [Timer]
+OnBootSec=30min
 OnCalendar=daily
 RandomizedDelaySec=1h
 Persistent=true

@@ -93,7 +93,7 @@ jobs:
           ! grep -q 'enable --now docker chrony nftables' infra/single-sovereign/gitops/cloud-init-v5.yaml
           grep -q 'step firewall do_firewall' infra/single-sovereign/gitops/cloud-init-v5.yaml
           mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
-        env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
+        env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_UNBOUND_IMAGE: "unbound@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
       - name: Pull agent + systemd units + mock secret download
         run: |
           set -euo pipefail
@@ -192,6 +192,7 @@ jobs:
             python3 -c "import importlib.util; spec=importlib.util.spec_from_file_location('rout_pull','/opt/rout/repo/infra/single-sovereign/scripts/rout-pull.py'); mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); print(mod.build_images('0'*40))"
           docker tag rout-single:rout-000000000000 rout-single-ci:public
           docker tag rout-single:rout-admin-000000000000 rout-single-ci:admin
+          docker tag rout-single:unbound-000000000000 rout-single-ci:unbound
       - name: Boot + reboot e2e
         run: sh infra/single-sovereign/scripts/e2e.sh
       - name: Firewall still applied after boot e2e

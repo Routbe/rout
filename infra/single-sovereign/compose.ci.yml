@@ -9,14 +9,20 @@ services:
     # from a bridge gateway, never 127.0.0.1) must be trusted, and
     # nothing else. Production trusts only the rout-egress gateway.
     environment: {ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1,172.31.242.1"}
+    dns: ["127.0.0.11"]
     networks: [rout-egress, ci-db-public]
     depends_on: {ci-db: {condition: service_healthy}}
   rout-admin:
     image: rout-single-ci:admin
     env_file: !override [./ci/rout-admin.env]
     environment: {ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1,172.31.243.1"}
+    dns: ["127.0.0.11"]
     networks: [admin-egress, ci-db-admin]
     depends_on: {ci-db: {condition: service_healthy}}
+  unbound-rout:
+    image: rout-single-ci:unbound
+  unbound-admin:
+    image: rout-single-ci:unbound
   caddy:
     # Same host-network shape as production; only the TLS issuer
     # differs (Caddyfile.internal = internal CA, no ACME in CI).

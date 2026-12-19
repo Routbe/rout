@@ -201,10 +201,10 @@ def main():
         env_text = (root / "etc/rout/single-sovereign.env").read_text()
         assert f"rout-single:rout-{main_sha[:12]}" in env_text
         assert "ACME_EMAIL=hallo@rout.be" in env_text
-        # Legacy (no instance-id): env is exactly the pre-blue/green
-        # three lines, no instance/role/caddy keys leak in.
+        # Legacy (no instance-id): env is exactly the image lines, no instance/role/caddy keys leak in.
         assert env_text == (f"ROUT_IMAGE=rout-single:rout-{main_sha[:12]}\n"
                             f"ROUT_ADMIN_IMAGE=rout-single:rout-admin-{main_sha[:12]}\n"
+                            f"ROUT_UNBOUND_IMAGE=rout-single:unbound-{main_sha[:12]}\n"
                             "ACME_EMAIL=hallo@rout.be\n"), env_text
         # Bundle-managed daemon.json (BuildKit GC + log caps) and
         # journald cap installed; prune units installed with bundle.
@@ -238,6 +238,7 @@ def main():
         log = calls.read_text()
         assert "docker build" in log and "VITE_APP_MODE=public" in log
         assert "VITE_APP_MODE=admin" in log
+        assert "--target unbound" in log
         assert "docker buildx version" in log
         # Build env must point HOME/DOCKER_CONFIG under the agent state
         # dir: ProtectHome=yes makes HOME=/root inaccessible and

@@ -595,11 +595,12 @@ def build_images(commit):
     # sandbox before the real builds; its stderr tail now reaches the
     # console if it is not.
     run([DOCKER, "buildx", "version"], timeout=60, env=env)
-    for mode, name in (("public", "rout"), ("admin", "rout-admin")):
+    for mode, name in (("public", "rout"), ("admin", "rout-admin"), (None, "unbound")):
         tag = f"rout-single:{name}-{short}"
-        run([DOCKER, "build", "--target", "runtime",
-             "--build-arg", f"VITE_APP_MODE={mode}", "-t", tag, str(REPO_DIR)],
-            timeout=1500, env=env)
+        build = [DOCKER, "build", "--target", "runtime" if mode else "unbound"]
+        if mode:
+            build += ["--build-arg", f"VITE_APP_MODE={mode}"]
+        run(build + ["-t", tag, str(REPO_DIR)], timeout=1500, env=env)
         image_id = subprocess.check_output(
             [DOCKER, "image", "inspect", "--format", "{{.Id}}", tag],
             text=True, timeout=60, env=env
@@ -704,6 +705,7 @@ def install_bundle(desired, tags, instance=None):
     env = (
         f"ROUT_IMAGE={tags['rout'][0]}\n"
         f"ROUT_ADMIN_IMAGE={tags['rout-admin'][0]}\n"
+        f"ROUT_UNBOUND_IMAGE={tags['unbound'][0]}\n"
         f"ACME_EMAIL={desired['acme_email']}\n"
     )
     if instance is not None:
