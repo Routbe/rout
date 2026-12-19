@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedProxyUrl, proxied, profileImageSrc } from "./image-proxy-rules";
+import { isAllowedProxyUrl, proxied, profileImageSrc, storageProxyHosts } from "./image-proxy-rules";
 
 describe("image proxy allowlist", () => {
   it("routes Google member photos through ROUT", () => {
@@ -33,5 +33,16 @@ describe("image proxy allowlist", () => {
   it("only authorizes the exact configured storage bucket on the server", () => {
     expect(isAllowedProxyUrl("https://members.s3.fr-par.scw.cloud/a.webp", ["members.s3.fr-par.scw.cloud"])).not.toBeNull();
     expect(isAllowedProxyUrl("https://other.s3.fr-par.scw.cloud/a.webp", ["members.s3.fr-par.scw.cloud"])).toBeNull();
+  });
+});
+
+describe("storageProxyHosts env priority (E1)", () => {
+  it("canonical S3_* wins over legacy SCALEWAY_*", () => {
+    expect(storageProxyHosts({ S3_CLIENT_BUCKET: "canon", SCALEWAY_CLIENT_BUCKET: "legacy", S3_REGION: "nl-ams", SCALEWAY_REGION: "fr-par" })).toEqual(["canon.s3.nl-ams.scw.cloud"]);
+    expect(storageProxyHosts({ S3_BUCKET_NAME: "shared", SCALEWAY_CLIENT_BUCKET: "legacy" })).toEqual(["shared.s3.fr-par.scw.cloud"]);
+  });
+  it("legacy fallback intact for secrets:null generations", () => {
+    expect(storageProxyHosts({ SCALEWAY_CLIENT_BUCKET: "legacy", SCALEWAY_REGION: "pl-waw" })).toEqual(["legacy.s3.pl-waw.scw.cloud"]);
+    expect(storageProxyHosts({})).toEqual([]);
   });
 });

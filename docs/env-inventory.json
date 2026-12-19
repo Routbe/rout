@@ -3316,6 +3316,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_LOCAL_RESOLVER",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/doh-eu.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_PROVIDER_PAIRWISE_SECRET",
    "class": "required-secret",
    "owner": "rout-core",

@@ -25,6 +25,8 @@ PSP_ENCRYPTION_KEY=pppppppppppppppppppppppppppppppppppppppp
 ROUT_SUBJECT_MASTER_KEY=ssssssssssssssssssssssssssssssssssssssssssss
 READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.be
+S3_CLIENT_BUCKET=ci-canon-bucket
+SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
 EOF
 cat > ci/rout-admin.env <<EOF
 PUBLIC_ORIGIN=https://rout.dlp.li
@@ -33,12 +35,15 @@ DATABASE_TLS_CA_PEM=$CA
 BETTER_AUTH_SECRET=ci-auth-secret-0123456789abcdef0123456789
 READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.dlp.li
+S3_CLIENT_BUCKET=ci-canon-bucket
+SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
 EOF
 # Single-quote probe: rout-secrets.py renders literal single-quoted
 # dotenv; $/# /space must arrive verbatim (gen6/gen11 mangling).
 printf "ROUT_ENV_ESCAPE_PROBE='ci\$probe#x y'\n" >> ci/rout.env
 export ROUT_IMAGE=rout-single-ci:public@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
+export ROUT_UNBOUND_IMAGE=rout-single-ci:unbound@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
 DC="docker compose -f compose.yml -f compose.ci.yml"
 # Mirror the VM: host-network Caddy binds 80/443 dual-stack itself;
@@ -71,10 +76,10 @@ grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
 # userland-proxy must stay false there (DNAT gateway peer rule).
 grep -q '"userland-proxy":false' docker/daemon.json
 echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
-cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
-  $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
+  $DC up -d --wait --wait-timeout 240 ci-db unbound rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
   # Prod-shape Caddy: http sites redirect to https; health over https
@@ -205,6 +210,39 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   grep -q '^rout\.dlp\.li {' Caddyfile
   awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'redir https://rout.be{uri} permanent'
   if awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'reverse_proxy\|rout_proxy'; then echo "www proxies to app" >&2; exit 1; fi
+
+  # Gen11 images: through-Caddy proxy-image 200 image/* both hosts
+  # (allowlisted host, no dns: override anywhere -- apps resolve
+  # system names via embedded DNS, pinned fetch via Unbound gateway).
+  if grep -Eq '^[[:space:]]+dns:' compose.yml compose.ci.yml; then echo "dns override present" >&2; exit 1; fi
+  if grep -A3 '^  rout:' compose.yml | grep -q depends_on; then echo "rout depends_on" >&2; exit 1; fi
+  test "$(docker exec rout-single-rout-1 printenv ROUT_LOCAL_RESOLVER)" = 172.31.240.1
+  test "$(docker exec rout-single-rout-admin-1 printenv ROUT_LOCAL_RESOLVER)" = 172.31.241.1
+  # Port 53 must never listen on a wildcard/external address.
+  if grep -E '^(tcp|udp)[[:space:]]+[^[:space:]]+[[:space:]]+[0-9]+[[:space:]]+[0-9]+[[:space:]]+(\\[::\\]|\\*|0\\.0\\.0\\.0):53[[:space:]]' /tmp/ss.txt >/dev/null; then echo "53 wildcard listener" >&2; exit 1; fi
+  grep -E '172\.31\.24[01]\.1:53[[:space:]]' /tmp/ss.txt >/dev/null || { echo "unbound gateway 53 listeners missing" >&2; exit 1; }
+  img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
+  for host in rout.be rout.dlp.li; do
+    out=$(curl -sk --max-time 25 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
+    echo "proxy_image $host $out"
+    case "$out" in '200 image/'*) ;; *) echo "proxy-image failed $host: $out" >&2; exit 1;; esac
+  done
+  # Scaleway avatar form + E1: canonical S3_CLIENT_BUCKET host is
+  # allowlisted (not 400 Not allowed; upstream bucket is a CI fake so
+  # placeholder/502 is fine), legacy SCALEWAY bucket host is refused.
+  canon='https%3A%2F%2Fci-canon-bucket.s3.fr-par.scw.cloud%2Fusers%2F00000000-0000-4000-8000-000000000000%2Favatar%2Fx.png'
+  legacy='https%3A%2F%2Fci-legacy-bucket.s3.fr-par.scw.cloud%2Fusers%2F00000000-0000-4000-8000-000000000000%2Favatar%2Fx.png'
+  code=$(curl -sk --max-time 25 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://rout.be/api/public/proxy-image?url=$canon")
+  echo "proxy_avatar_canon $code"; test "$code" != 400 || { echo "canonical bucket host refused (E1)" >&2; exit 1; }
+  code=$(curl -sk --max-time 15 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://rout.be/api/public/proxy-image?url=$legacy")
+  echo "proxy_avatar_legacy $code"; test "$code" = 400 || { echo "legacy bucket host not refused: $code" >&2; exit 1; }
+  # SSRF: loopback/metadata/RFC1918/resolver targets refused fast.
+  for bad in 'https%3A%2F%2F127.0.0.1%2Fx.png' 'https%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data' 'https%3A%2F%2F172.31.240.1%2Fx.png' 'https%3A%2F%2F10.0.0.1%2Fx.png'; do
+    out=$(curl -sk --max-time 15 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code} %{time_total}' "https://rout.be/api/public/proxy-image?url=$bad")
+    echo "proxy_ssrf_refused $out"
+    case "$out" in '200 '*) echo "SSRF target proxied" >&2; exit 1;; esac
+  done
+  echo "proxy_image_ok both_hosts avatar_e1 ssrf_refused no_dns_override"
   echo "dualstack_ok ss_80_443_tcp_udp_v4_v6 www_redirect_path_query nft_inet_parity"
   echo "boot_ok health0334 passkey_http_$code zero_ip isolation single_quote_escape"
 }
@@ -224,6 +262,22 @@ docker start rout-single-rout-admin-1 >/dev/null
 $DC up -d --wait --wait-timeout 180 rout-admin
 curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
 echo "caddy_decoupled_admin_down_ok"
+# Negative (gen11): Unbound stopped must not break DB/login/health
+# (apps have no depends_on/dns coupling to it) and proxy-image must
+# fall back cleanly to RFC8484 DoH:443, bounded, never >60s hang.
+docker stop rout-single-unbound-1 >/dev/null
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health >/dev/null
+curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
+code=$(curl -sk --max-time 20 --resolve rout.be:443:127.0.0.1 -o /tmp/passkey2.json -w '%{http_code}' -H 'Origin: https://rout.be' https://rout.be/api/auth/passkey/generate-authenticate-options)
+test "$code" = 200 || { echo "passkey with unbound down: $code" >&2; exit 1; }
+img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
+out=$(curl -sk --max-time 30 --resolve rout.dlp.li:443:127.0.0.1 -o /tmp/proxy-img2 -w '%{http_code} %{content_type} %{time_total}' "https://rout.dlp.li/api/public/proxy-image?url=$img" || echo curl_failed)
+echo "proxy_image_unbound_down_doh_fallback $out"
+case "$out" in '200 image/'*) ;; *) echo "DoH fallback failed: $out" >&2; exit 1;; esac
+docker start rout-single-unbound-1 >/dev/null
+$DC up -d --wait --wait-timeout 120 unbound
+echo "unbound_down_db_login_ok doh443_fallback_ok"
+
 # Standby cron-off gate (v9 beside live v8, one shared DB): with
 # ROUT_STANDBY=true the cron endpoint is a hard 404 even with the
 # correct secret, while health keeps answering. Wrong-secret 401 in

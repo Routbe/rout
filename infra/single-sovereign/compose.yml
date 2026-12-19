@@ -32,7 +32,7 @@ services:
     # gateway 172.31.240.1, NOT from 127.0.0.1; trusting loopback only
     # would strip x-real-ip and collapse every client into the shared
     # "unknown" bucket. Only loopback/private entries are accepted.
-    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1"}
+    environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1", ROUT_LOCAL_RESOLVER: "172.31.240.1"}
     # Loopback publish only: host-network Caddy is the sole external
     # ingress; nftables input-drop keeps non-local callers off 3000.
     ports: ["127.0.0.1:3000:3000"]
@@ -54,7 +54,7 @@ services:
     env_file: [/run/rout-admin/runtime.env]
     # Same DNAT/gateway peer rule as rout, with the pinned
     # admin-egress gateway 172.31.241.1.
-    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1"}
+    environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1", ROUT_LOCAL_RESOLVER: "172.31.241.1"}
     ports: ["127.0.0.1:3001:3000"]
     networks: [admin-egress]
     mem_limit: 1024m
@@ -67,6 +67,38 @@ services:
       timeout: 15s
       start_period: 10s
       retries: 12
+  # Local DNSSEC-validating recursive Unbound, ONLY for
+  # pinnedOutboundFetch via ROUT_LOCAL_RESOLVER (gen11). Deliberately
+  # NOT container system DNS (no dns: on apps, Neon resolves via the
+  # standard embedded-DNS/host path) and NO depends_on from apps: an
+  # Unbound hiccup must never block DB/login at boot or reboot.
+  # Host-network because icc=false blocks bridge container-to-
+  # container traffic; rout.conf binds ONLY loopback + the two pinned
+  # bridge gateways (172.31.240.1/241.1), no ports: publish, nft
+  # input accepts 53 only from docker bridges: port 53 never listens
+  # externally (ss proof in Boot e2e). Agent health_gate verifies
+  # unbound separately at deploy time.
+  unbound:
+    platform: linux/amd64
+    image: ${ROUT_UNBOUND_IMAGE:?unbound image required}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
+    security_opt: [no-new-privileges:true]
+    network_mode: host
+    tmpfs: ["/var/lib/unbound:rw,noexec,nosuid,size=16m", "/tmp:rw,noexec,nosuid,size=16m"]
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.50
+    pids_limit: 64
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    healthcheck:
+      test: ["CMD-SHELL", "node -e 'const d=require(\"dgram\").createSocket(\"udp4\");const q=Buffer.from([0,1,1,0,0,1,0,0,0,0,0,0,4,114,111,117,116,2,98,101,0,0,1,0,1]);const t=setTimeout(()=>process.exit(1),3000);d.on(\"message\",()=>{clearTimeout(t);process.exit(0)});d.send(q,53,\"127.0.0.1\")'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 6
   caddy:
     platform: linux/amd64
     image: caddy:2.10.2-alpine@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83

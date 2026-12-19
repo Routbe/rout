@@ -31,12 +31,13 @@ function response(opts: {
 
 describe("EU DoH wire codec", () => {
   it("only EU resolvers, DO bit set, underscore labels allowed", () => {
-    expect(EU_DOH_ENDPOINTS.join(" ")).not.toMatch(/cloudflare|google/);
+    expect(EU_DOH_ENDPOINTS.join(" ")).not.toMatch(/cloudflare|google|5053/);
+    for (const e of EU_DOH_ENDPOINTS) expect(new URL(e).port).toBe("");
     const q = encodeDohQuery("_rout.example.be", "TXT");
     expect(q[2]).toBe(0x01); // RD
     expect(q[q.length - 4]).toBe(0x80); // EDNS0 DO
     expect(dohWireUrl(EU_DOH_ENDPOINTS[0], "example.be", "A")).toContain(
-      "unfiltered.joindns4.eu/dns-query?dns=",
+      "dns.quad9.net/dns-query?dns=",
     );
     expect(() => encodeDohQuery("bad name!", "A")).toThrow();
   });

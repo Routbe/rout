@@ -3,6 +3,14 @@ import { cachedRemoteImage, limitedImageBody } from "./integrations/mastodon.ser
 
 /** Optional persistent caching must not prevent the same protected server fetch. */
 export async function readPublicImage(raw: string): Promise<Response> {
+  // Hard overall deadline: no outbound step may hold the proxy open.
+  return Promise.race([
+    readPublicImageInner(raw),
+    new Promise<Response>((resolve) => setTimeout(() => resolve(new Response("Image unavailable", { status: 502 })), 12000)),
+  ]);
+}
+
+async function readPublicImageInner(raw: string): Promise<Response> {
   try {
     const cached = await cachedRemoteImage(raw);
     if (cached.ok || cached.status !== 503) return cached;
