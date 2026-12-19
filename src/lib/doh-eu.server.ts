@@ -283,10 +283,11 @@ export async function dohQuery(
   // refuses HTTP/1.1). Boot e2e + live prove the H2 path.
   const fetchTransport = opts.fetchImpl ?? (process.env.NODE_ENV === "test" ? fetch : null);
   const local = fetchTransport ? null : localResolverAddress(opts);
+  const t0 = Date.now();
   if (local) {
-    try { const r=await localDnsQuery(name, type, local, attemptSignal(1500)); if (!opts.requireAd || r.ad) return r; lastError=new Error("DNSSEC AD required"); }
-    catch (e) { lastError = e; if (opts.signal?.aborted) throw e; }
-  }
+    try { const r=await localDnsQuery(name, type, local, attemptSignal(1500)); console.info(`[proxy-image] step=doh_local_${type} ms=${Date.now()-t0}`); if (!opts.requireAd || r.ad) return r; lastError=new Error("DNSSEC AD required"); }
+    catch (e) { console.info(`[proxy-image] step=doh_local_${type}_error ms=${Date.now()-t0} error=${e instanceof Error ? e.name : "unknown"}`); lastError = e; if (opts.signal?.aborted) throw e; }
+  } else console.info(`[proxy-image] step=doh_local_${type}_skipped ms=0`);
   for (const base of EU_DOH_ENDPOINTS) {
     try {
       const signal = attemptSignal(2500);
@@ -297,7 +298,7 @@ export async function dohQuery(
         if (!res.ok) throw new Error(`DoH HTTP ${res.status}`);
         const r=decodeDohResponse(new Uint8Array(await res.arrayBuffer())); if (!opts.requireAd || r.ad) return r; throw new Error("DNSSEC AD required");
       }
-      const r=await dohHttp2(base, name, type, signal); if (!opts.requireAd || r.ad) return r; throw new Error("DNSSEC AD required");
+      const r=await dohHttp2(base, name, type, signal); console.info(`[proxy-image] step=doh_h2_${type} ms=${Date.now()-t0}`); if (!opts.requireAd || r.ad) return r; throw new Error("DNSSEC AD required");
     } catch (e) {
       lastError = e;
       if (opts.signal?.aborted) throw e;
