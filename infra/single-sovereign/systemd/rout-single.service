@@ -10,7 +10,10 @@ RemainAfterExit=yes
 WorkingDirectory=/opt/rout/single-sovereign
 EnvironmentFile=/etc/rout/single-sovereign.env
 ExecStartPre=/usr/bin/python3 scripts/verify-bundle.py /opt/rout/single-sovereign
-ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait --wait-timeout 180 --remove-orphans rout rout-admin caddy
+# No --wait: an Unbound (or app) health hiccup must not fail the
+# boot unit / block DB+login at reboot; the pull agent health_gate
+# enforces health at deploy time, containers restart on their own.
+ExecStart=/usr/bin/docker compose -f compose.yml up -d --remove-orphans unbound rout rout-admin caddy
 ExecStop=/usr/bin/docker compose -f compose.yml down --remove-orphans
 MemoryMax=6G
 MemorySwapMax=0

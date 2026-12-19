@@ -389,7 +389,9 @@ def main():
         # Container egress must include external Neon 5432 (gen9:
         # database_verification_failed, egress was 53/80/443 only).
         nft = (BUNDLE / "nftables-single.nft").read_text()
-        assert 'iifname "br-*" tcp dport {53,80,443,5432} accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
+        assert 'iifname "br-*" udp dport {443} accept' in nft, nft
+        assert 'br-*" tcp dport {53' not in nft and 'br-*" udp dport {53' not in nft, nft
         assert '5053' not in nft, nft
         # Rollback compat: a pinned Dockerfile without an unbound
         # stage builds only rout/rout-admin (previous-bundle agent
@@ -399,7 +401,8 @@ def main():
         assert '"unbound" in stages' in pull_src, pull_src
         assert '"unbound" in tags' in pull_src, pull_src
         unit = (BUNDLE / "systemd/rout-single.service").read_text()
-        assert "--remove-orphans rout rout-admin caddy" in unit, unit
+        assert "--remove-orphans unbound rout rout-admin caddy" in unit, unit
+        assert "--wait" not in [l for l in unit.splitlines() if l.startswith("ExecStart=")][0], unit
         # run() failure emits a redacted stderr tail to the console
         mod.CONSOLE = str(tmp / "console-stderr.log")
         try:

@@ -37,6 +37,16 @@ export const PROXY_HOSTS = [
   "upload.wikimedia.org",
 ];
 
+/** Storage host allowlist for own avatars. Canonical S3_* names win
+ *  over legacy SCALEWAY_* (E1: the route read SCALEWAY first and never
+ *  S3_CLIENT_BUCKET, so canonical-only env broke own avatars). Legacy
+ *  stays as fallback so secrets:null generations keep working. */
+export function storageProxyHosts(env: Record<string, string | undefined>): string[] {
+  const region = env.S3_REGION || env.SCALEWAY_REGION || "fr-par";
+  const bucket = env.S3_CLIENT_BUCKET || env.S3_BUCKET_NAME || env.SCALEWAY_CLIENT_BUCKET || env.SCALEWAY_DEFAULT_BUCKET;
+  return bucket ? [`${bucket}.s3.${region}.scw.cloud`] : [];
+}
+
 export function isAllowedProxyUrl(raw: string, storageHosts: readonly string[] = []): URL | null {
   let u: URL;
   try {

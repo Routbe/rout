@@ -867,13 +867,20 @@ def health_gate():
     if SKIP_SYSTEMD:
         log("health_gate skipped (SKIP_SYSTEMD, CI boundary stub)")
         return
+    # Unbound verified separately when the bundle defines it (gen11):
+    # apps never depends_on it, so a deploy-time gate is the only
+    # place its health is enforced; at reboot apps start regardless.
+    compose = BUNDLE_DIR / "compose.yml"
+    want_unbound = compose.is_file() and "\n  unbound:" in compose.read_text()
     deadline = time.time() + HEALTH_TIMEOUT
     while True:
+        names = ("rout", "rout-admin", "caddy") + (("unbound",) if want_unbound else ())
         states = {name: _container_state(f"rout-single-{name}-1")
-                  for name in ("rout", "rout-admin", "caddy")}
+                  for name in names}
         ok = states["rout"].endswith("healthy") \
             and states["rout-admin"].endswith("healthy") \
-            and states["caddy"].startswith("running")
+            and states["caddy"].startswith("running") \
+            and (not want_unbound or states["unbound"].endswith("healthy"))
         log(f"health_gate states={states}")
         if ok:
             marker("health_gate_ok")
