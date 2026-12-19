@@ -134,7 +134,9 @@ export const PUBLIC_FORBIDDEN_MARKERS: readonly BundleMarker[] = [
 
 /** Public-only strings that must never appear in an admin (rout.dlp.li) bundle. */
 export const ADMIN_FORBIDDEN_MARKERS: readonly BundleMarker[] = [
-  ...m("cron-route", ["api_.public.cron", "/api/public/cron", "cleanup-assets", "purge-altcha"]),
+  // Not "/api/public/cron": the shared fetch-metadata allowlist names
+  // that prefix in both builds. Route-file/handler markers only.
+  ...m("cron-route", ["api_.public.cron", "cleanup-assets", "purge-altcha"]),
 ];
 
 export function markersFor(mode: BundleMode): readonly BundleMarker[] {
