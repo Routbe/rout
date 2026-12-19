@@ -70,20 +70,11 @@ export async function limitedImageBody(response: Response): Promise<Uint8Array> 
 
 /** Persistent object cache; no upstream request when cache storage is unavailable. */
 export async function cachedRemoteImage(raw: string): Promise<Response> {
-  let work = pending.get(raw);
-  if (!work) {
-    work = readOrFetchImage(raw);
-    pending.set(raw, work);
-    void work.catch(() => {}).finally(() => { if (pending.get(raw) === work) pending.delete(raw); });
-  }
-  // Hard caller deadline: a hung storage/DoH step must never hold the
-  // proxy (or every single-flight waiter) open. Background work stays
-  // bounded by the per-step timeouts in storage/pinned fetch.
-  const timed = await Promise.race([
-    work,
-    new Promise<Response>((resolve) => setTimeout(() => resolve(new Response("Image cache timeout", { status: 503 })), 4000)),
-  ]);
-  return timed.clone();
+  const existing = pending.get(raw);
+  if (existing) return (await existing).clone();
+  const work = readOrFetchImage(raw);
+  pending.set(raw, work);
+  try { return (await work).clone(); } finally { pending.delete(raw); }
 }
 
 async function readOrFetchImage(raw: string): Promise<Response> {
@@ -105,8 +96,7 @@ async function readOrFetchImage(raw: string): Promise<Response> {
   if (!response.ok) return new Response("Image unavailable", { status: 502 });
   const bytes = await limitedImageBody(response);
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  // Cache write must not block serving the already-fetched image.
-  void putObject("internal", key, bytes, { contentType: type, cacheControl: `public, max-age=${IMAGE_CACHE_SECONDS}` }).catch(() => {});
+  await putObject("internal", key, bytes, { contentType: type, cacheControl: `public, max-age=${IMAGE_CACHE_SECONDS}` });
   return imageResponse(bytes, type);
 }
 

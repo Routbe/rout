@@ -8,7 +8,7 @@
  */
 import { expectedProof, txtRecordName, unquoteTxt } from "./proofs";
 import { pinnedOutboundFetch, validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
-import { EU_DOH_ENDPOINTS, decodeDohResponse, dohQuery, dohWireUrl } from "@/lib/doh-eu.server";
+import { EU_DOH_ENDPOINTS, decodeDohResponse, dohWireUrl } from "@/lib/doh-eu.server";
 
 export type ProofResult = { status: "present" } | { status: "absent"; reason: string } | { status: "error"; reason: string };
 
@@ -21,14 +21,6 @@ interface DohResponse { Status: number; AD?: boolean; Answer?: DohAnswer[] }
 
 export async function checkDnsTxt(domain: string, workspaceId: string, nonce: string, fetchImpl: Fetch = fetch): Promise<ProofResult> {
   const want = expectedProof(workspaceId, nonce);
-  if (fetchImpl === fetch) {
-    try {
-      const answer = await dohQuery(txtRecordName(domain), "TXT", { timeoutMs: TIMEOUT_MS, requireAd: true });
-      return interpretDoh({ Status: answer.status, AD: answer.ad, Answer: answer.records.map((r) => ({ type: r.type, data: r.data })) }, want);
-    } catch (e) {
-      return { status: "error", reason: e instanceof Error && e.message === "DNSSEC AD required" ? "dnssec_required" : "doh_unreachable" };
-    }
-  }
   let lastError = "doh_unreachable";
   // EU resolvers only (DNS4EU, then Quad9). An unvalidated answer is
   // an error, not an absence: try the next resolver before refusing,

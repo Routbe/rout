@@ -29,7 +29,7 @@ export function dnssecFromWire(bytes: Uint8Array): DnssecState {
   return (bytes[3]! & 0x20) !== 0 ? "valid" : "unsigned";
 }
 
-const RESOLVERS = ["https://unfiltered.joindns4.eu/dns-query", "https://dns.quad9.net/dns-query"] as const;
+const RESOLVERS = ["https://unfiltered.joindns4.eu/dns-query", "https://dns.quad9.net:5053/dns-query"] as const;
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export async function dnssecStatus(domain: string, fetcher: typeof fetch = fetch): Promise<DnssecState> {
@@ -38,15 +38,6 @@ export async function dnssecStatus(domain: string, fetcher: typeof fetch = fetch
   const hit = cache.get(d);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.state;
   let state: DnssecState = "unknown";
-  if (fetcher === fetch) {
-    try {
-      const { dohQuery } = await import("../doh-eu.server");
-      const r = await dohQuery(d, "SOA", { timeoutMs: 3000 });
-      state = r.status !== 0 ? "unknown" : r.ad ? "valid" : "unsigned";
-    } catch { state = "unknown"; }
-    cache.set(d, { state, at: Date.now() });
-    return state;
-  }
   for (const resolver of RESOLVERS) {
     try {
       const res = await fetcher(`${resolver}?dns=${b64url(dnsQuery(d))}`, {

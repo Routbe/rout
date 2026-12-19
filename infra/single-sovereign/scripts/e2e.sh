@@ -39,7 +39,6 @@ EOF
 printf "ROUT_ENV_ESCAPE_PROBE='ci\$probe#x y'\n" >> ci/rout.env
 export ROUT_IMAGE=rout-single-ci:public@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ROUT_ADMIN_IMAGE=rout-single-ci:admin@sha256:0000000000000000000000000000000000000000000000000000000000000000
-export ROUT_UNBOUND_IMAGE=rout-single-ci:unbound@sha256:0000000000000000000000000000000000000000000000000000000000000000
 export ACME_EMAIL=ci@rout.be
 DC="docker compose -f compose.yml -f compose.ci.yml"
 # Mirror the VM: host-network Caddy binds 80/443 dual-stack itself;
@@ -72,10 +71,10 @@ grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
 # userland-proxy must stay false there (DNAT gateway peer rule).
 grep -q '"userland-proxy":false' docker/daemon.json
 echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
-cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
-  $DC up -d --wait --wait-timeout 240 ci-db unbound rout rout-admin caddy
+  $DC up -d --wait --wait-timeout 240 ci-db rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
   # Prod-shape Caddy: http sites redirect to https; health over https
@@ -206,24 +205,6 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   grep -q '^rout\.dlp\.li {' Caddyfile
   awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'redir https://rout.be{uri} permanent'
   if awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'reverse_proxy\|rout_proxy'; then echo "www proxies to app" >&2; exit 1; fi
-  # Through-Caddy proxy-image both hosts: allowlisted public image
-  # (Wikimedia) must return 200 image/* via local Unbound pinned fetch;
-  # SSRF/private targets refused fast, never a >60s hang.
-  docker exec rout-single-rout-1 printenv ROUT_LOCAL_RESOLVER || true
-  docker exec rout-single-rout-1 node -e 'const d=require("dgram").createSocket("udp4");const q=Buffer.from([0,7,1,0,0,1,0,0,0,0,0,1,7,97,118,97,116,97,114,115,22,103,105,116,104,117,98,117,115,101,114,99,111,110,116,101,110,116,3,99,111,109,0,0,1,0,1,0,0,41,4,208,0,0,128,0,0,0]);const t=setTimeout(()=>{console.log("unbound_diag_timeout");process.exit(0)},4000);d.on("message",(m,r)=>{clearTimeout(t);console.log("unbound_diag",r.address,m.length,m[3]&15);process.exit(0)});d.send(q,53,"172.31.240.1")' || true
-  docker exec rout-single-unbound-1 sh -c 'cat /etc/unbound/rout.conf | head -5; ls -la /var/lib/unbound' || true
-  img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
-  for host in rout.be rout.dlp.li; do
-    out=$(curl -sk --max-time 20 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
-    echo "proxy_image $host $out"
-    case "$out" in '200 image/'*) ;; *) echo "proxy-image failed $host: $out" >&2; exit 1;; esac
-  done
-  for bad in 'https%3A%2F%2F127.0.0.1%2Fx.png' 'https%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data' 'https%3A%2F%2F172.31.240.1%2Fx.png'; do
-    out=$(curl -sk --max-time 15 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code} %{time_total}' "https://rout.be/api/public/proxy-image?url=$bad")
-    echo "proxy_ssrf_refused $out"
-    case "$out" in '200 '*) echo "SSRF target proxied" >&2; exit 1;; esac
-  done
-  echo "proxy_image_ok public_admin_200 ssrf_refused"
   echo "dualstack_ok ss_80_443_tcp_udp_v4_v6 www_redirect_path_query nft_inet_parity"
   echo "boot_ok health0334 passkey_http_$code zero_ip isolation single_quote_escape"
 }
