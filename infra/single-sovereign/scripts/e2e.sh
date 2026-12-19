@@ -209,9 +209,9 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   # Through-Caddy proxy-image both hosts: allowlisted public image
   # (Wikimedia) must return 200 image/* via local Unbound pinned fetch;
   # SSRF/private targets refused fast, never a >60s hang.
-  img='https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2F3%2F3f%2FPlaceholder_view_vector.svg%2F200px-Placeholder_view_vector.svg.png'
+  img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
   for host in rout.be rout.dlp.li; do
-    out=$(curl -sk --max-time 20 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img")
+    out=$(curl -sk --max-time 20 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
     echo "proxy_image $host $out"
     case "$out" in '200 image/'*) ;; *) echo "proxy-image failed $host: $out" >&2; exit 1;; esac
   done
