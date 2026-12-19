@@ -76,6 +76,41 @@ www.rout.be {
 		header_up -X-Vercel-Forwarded-For
 		header_up X-Forwarded-Proto {scheme}
 		header_up X-Forwarded-Host {host}
+		# ADR-13: a stalled upstream (slow DB lock, hung process) must
+		# fail bounded into handle_errors below, never hang the client.
+		transport http {
+			dial_timeout 3s
+			response_header_timeout {$ROUT_UPSTREAM_RESPONSE_HEADER_TIMEOUT:60s}
+		}
+	}
+	# ADR-13 deterministic degradation, edge producer: when no upstream
+	# can answer (both slots dead, SIGKILL, RST, stall past the bound
+	# above) the edge itself emits the contract the app emits when it
+	# is up but degraded (src/lib/auth-degradation.ts). API/auth paths
+	# always get structured JSON, never raw 502 HTML; page routes get
+	# the standalone 503 (inline SVG/CSS, zero external calls, no
+	# credential form). Retry-After here is the bounded default: the
+	# edge does not know the drain deadline, and the page says so.
+	handle_errors {
+		@api path /api /api/*
+		@page not path /api /api/*
+		header @api {
+			Content-Type "application/json"
+			Cache-Control "no-store"
+			Retry-After "30"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+		}
+		respond @api `{"state":"MAINTENANCE","error_code":"upstream_unavailable","drain_deadline":null,"retry_after_seconds":30,"retryable":true}` 503
+		header @page {
+			Content-Type "text/html; charset=utf-8"
+			Cache-Control "no-store"
+			Retry-After "30"
+			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+		}
+		respond @page `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ROUT — tijdelijk onderhoud</title><style>body{font-family:system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#101418;color:#e8ecef}main{max-width:32rem;padding:2rem;text-align:center}svg{width:3rem;height:3rem}</style></head><body><main data-rout-maintenance><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><h1>Tijdelijk onderhoud</h1><p>ROUT is even niet bereikbaar. Er is niets verloren: probeer het zo opnieuw. Inloggen kan pas weer zodra de dienst terug is.</p><p>Probeer opnieuw over ongeveer 30 seconden.</p></main></body></html>` 503
 	}
 }
 rout.be {

@@ -11,6 +11,12 @@ import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 import { installGracefulShutdown } from "./lib/draining";
 import { appMode, hostAllowed, serverModeDecision } from "./lib/app-mode";
 import { sanitizeSelfhostForwardingHeaders } from "./lib/client-ip";
+import {
+  degradationDecision,
+  degradationJsonResponse,
+  maintenancePageResponse,
+} from "./lib/auth-degradation";
+import { currentDegradation } from "./lib/auth-degradation.server";
 
 type ServerEntry = {
   fetch: (
@@ -124,6 +130,20 @@ export default {
           }),
           { nonce, mode },
         );
+      }
+      // ADR-13 deterministic degradation: in a non-ONLINE state (agent
+      // state file or SIGTERM drain) auth/API mutations get the
+      // structured JSON contract and MAINTENANCE page routes the
+      // standalone 503, before any handler can send OTP mail or write.
+      // ONLINE (no state file configured) is a pass-through.
+      const degradation = currentDegradation();
+      const degradationGate = degradationDecision(degradation, request.method, url.pathname);
+      if (degradationGate.kind !== "pass") {
+        const response =
+          degradationGate.kind === "json"
+            ? degradationJsonResponse(degradation, Date.now())
+            : maintenancePageResponse(degradation, Date.now());
+        return withEdgeHeaders(request, response, { nonce, mode });
       }
       // Caddy's private ask endpoint must not cross page-origin redirects or site auth.
       // Disabled unless the self-host operator explicitly enables it; never returns rows.
