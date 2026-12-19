@@ -1191,9 +1191,10 @@ def diag_v6():
     tokens or URL queries (log() redacts)."""
     import urllib.error
 
-    def show(label, cmd, keep=None, limit=40):
+    def show(label, cmd, keep=None, limit=40, timeout=30):
         try:
-            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=timeout)
             lines = [l for l in (out.stdout + out.stderr).splitlines() if l.strip()]
             if keep:
                 lines = [l for l in lines if keep(l)]
@@ -1277,6 +1278,61 @@ def diag_v6():
         show(f"dns-probe-{svc}",
              [DOCKER, "exec", f"rout-single-{svc}-1", "node", "-e", probe],
              limit=6)
+    # Gen15/16 admin proxy-image hang: one decisive Bun probe in BOTH
+    # apps (env presence, Unbound A/AAAA, DoH h2, TCP/TLS 443 v4+v6,
+    # pinned-https replica, direct fetch) plus the host network shape
+    # around them. TEMPORARY: remove probe + this block in the fix PR.
+    for net in ("rout-single_rout-egress", "rout-single_admin-egress"):
+        show(f"net-{net}", [DOCKER, "network", "inspect", net],
+             keep=lambda l: any(k in l for k in (
+                 '"Internal"', '"EnableIPv6"', '"Subnet"', '"Gateway"',
+                 '"Driver"', 'bridge.name', 'enable_ip_masquerade',
+                 'enable_icc', '"Name": "rout-single')),
+             limit=12)
+    for svc in ("rout", "rout-admin"):
+        show(f"container-net-{svc}",
+             [DOCKER, "inspect", "--format",
+              "{{range $k,$v := .NetworkSettings.Networks}}"
+              "{{$k}} ip={{$v.IPAddress}} gw={{$v.Gateway}} "
+              "ip6={{$v.GlobalIPv6Address}} {{end}}",
+              f"rout-single-{svc}-1"], limit=3)
+    show("sysctl-fwd", ["sysctl", "net.ipv4.ip_forward",
+                        "net.bridge.bridge-nf-call-iptables",
+                        "net.ipv6.conf.all.forwarding"])
+    show("nft-forward-before",
+         ["nft", "list", "chain", "inet", "rout_single", "forward"],
+         limit=25)
+    show("nft-nat-before", ["nft", "list", "ruleset"],
+         keep=lambda l: ("172.31.24" in l or "MASQUERADE" in l
+                         or "DOCKER-ISOLATION" in l
+                         or "DOCKER-FORWARD" in l),
+         limit=40)
+    try:
+        bun_probe = (BUNDLE_DIR / "scripts" / "diag-bun-probe.js").read_text()
+    except Exception as e:
+        bun_probe = None
+        log(f"diag-v6 bun-probe script unreadable: {e}")
+    if bun_probe:
+        for svc in ("rout", "rout-admin"):
+            show(f"bun-probe-{svc}",
+                 [DOCKER, "exec", f"rout-single-{svc}-1",
+                  "bun", "-e", bun_probe],
+                 limit=60, timeout=120)
+    show("nft-forward-after",
+         ["nft", "list", "chain", "inet", "rout_single", "forward"],
+         limit=25)
+    show("nft-nat-after", ["nft", "list", "ruleset"],
+         keep=lambda l: ("172.31.24" in l or "MASQUERADE" in l
+                         or "DOCKER-ISOLATION" in l
+                         or "DOCKER-FORWARD" in l),
+         limit=40)
+    show("prune-timer", [SYSTEMCTL, "list-timers", "rout-prune.timer",
+                         "--no-pager"], limit=6)
+    show("prune-journal",
+         ["journalctl", "-u", "rout-prune.service", "--no-pager",
+          "-n", "40"],
+         keep=lambda l: ("freed" in l or "prune" in l.lower()),
+         limit=15)
     show("legacy-v6-is-active",
          [SYSTEMCTL, "is-active", *LEGACY_V6_UNITS])
     show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
