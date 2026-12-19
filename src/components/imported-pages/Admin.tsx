@@ -60,8 +60,8 @@ import {
   isExpired,
   retentionLabel,
 } from "@/lib/export-retention";
+import { amIAdmin } from "@/lib/role-probe.functions";
 import {
-  amIAdmin,
   approveVerification,
   banUser,
   bulkGrantVipToUsers,

@@ -59,7 +59,7 @@ export async function setPlatformFeature(opts: { adminId: string; feature: Platf
       updated_by = excluded.updated_by, updated_at = now()
   `;
   cache = null;
-  const { writeAudit } = await import("./admin.server");
+  const { writeAudit } = await import("./admin-assert.server");
   await writeAudit({
     adminId: opts.adminId,
     action: opts.enabled ? "feature.enable" : "feature.disable",

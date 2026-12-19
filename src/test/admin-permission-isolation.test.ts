@@ -4,7 +4,7 @@ vi.mock("@/lib/app-mode", () => ({ isPublicMode: mocks.publicMode }));
 vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
 vi.mock("@/lib/brevo/client", () => ({ sendVerificationApproved: vi.fn(), sendVerificationRejected: vi.fn() }));
 import { assertAdminPermission } from "@/lib/admin-access.server";
-import { assertVipConsoleRole } from "@/lib/admin.server";
+import { assertVipConsoleRole } from "@/lib/admin-assert.server";
 
 describe("administrative RPC deployment boundary", () => {
   beforeEach(() => { vi.resetAllMocks(); });

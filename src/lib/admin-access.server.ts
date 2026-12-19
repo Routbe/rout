@@ -3,7 +3,7 @@
  * insight and per-user feature blocks. Server-only.
  */
 import { sql } from "@/lib/neon";
-import { writeAudit } from "./admin.server";
+import { writeAudit } from "./admin-assert.server";
 import { normalizeLegalName } from "./legal-name";
 import { verifiedHandleError, verifiedHandleSuggestionList } from "./verified-handle";
 import { sendVerificationApproved, sendVerificationRejected } from "@/lib/brevo/client";

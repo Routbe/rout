@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), admin: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ getSessionUser: mocks.session }));
-vi.mock("@/lib/admin.functions", () => ({ amIAdmin: mocks.admin }));
+vi.mock("@/lib/role-probe.functions", () => ({ amIAdmin: mocks.admin }));
 import { controlAccess } from "@/lib/admin-control-access";
 describe("control center route access", () => {
   beforeEach(() => vi.resetAllMocks());

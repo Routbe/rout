@@ -163,18 +163,3 @@ export const resumeBunqPayment = createServerFn({ method: "POST" })
       return { ok: false as const, open: false as const };
     }
   });
-
-/** Compacte bunq API-status voor de admin (SessionServer-check). */
-
-export const getBunqApiHealth = createServerFn({ method: "GET" })
-  .middleware([requireAuth])
-  .handler(async ({ context }) => {
-    const { assertAdminRole } = await import("./admin.server");
-    await assertAdminRole(context.userId);
-    const { bunqConfigured, checkBunqApiStatus } = await import("./bunq.server");
-    if (!bunqConfigured()) {
-      return { ok: false, status: 0, message: "Niet geconfigureerd", configured: false };
-    }
-    const result = await checkBunqApiStatus();
-    return { ...result, configured: true };
-  });

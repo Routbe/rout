@@ -125,6 +125,8 @@ export const PUBLIC_FORBIDDEN_MARKERS: readonly BundleMarker[] = [
     "admin-platform.functions",
     "card-admin.functions",
     "admin-members.functions",
+    "fetchAuditLog",
+    "overrideUser",
     "admin-ops.functions",
     "admin-control.functions",
   ]),

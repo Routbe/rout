@@ -23,7 +23,7 @@ vi.mock("@/lib/better-auth.server", () => ({
   resolveAuthSecret: () => ({ secret: "s".repeat(40) }),
 }));
 
-import { assertAdminRole } from "@/lib/admin.server";
+import { assertAdminRole } from "@/lib/admin-assert.server";
 import { handleAuthRequest } from "@/routes/api_.auth.$";
 
 beforeEach(() => {

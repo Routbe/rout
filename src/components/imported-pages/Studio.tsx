@@ -17,7 +17,7 @@ import { getVerificationState } from "@/lib/verification.functions";
 import { getWorkspaceContext } from "@/lib/workspaces.functions";
 import { getAccountStudioVariant, saveAccountStudioVariant } from "@/lib/ui-preferences.functions";
 import { studioPageModes, verifiedTabUnlocked, type StudioPageMode } from "@/lib/studio-access";
-import { getPlatformFeatures } from "@/lib/admin-platform.functions";
+import { getPlatformFeatures } from "@/lib/platform-features.functions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IdentityVerification } from "@/components/settings/IdentityVerification";
 import { BookingStudioPanel } from "@/components/imported-pages/BookingStudio";
