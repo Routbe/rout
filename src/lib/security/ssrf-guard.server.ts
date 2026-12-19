@@ -237,6 +237,12 @@ function pinnedHttpsRequest(
       (res) => resolve(res),
     );
     req.on("error", reject);
+    // Bun node:https may not settle the request on AbortSignal alone;
+    // destroy explicitly so the per-hop timeout is a hard bound.
+    const onAbort = () => req.destroy(new Error("outbound aborted"));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+    req.once("close", () => signal.removeEventListener("abort", onAbort));
     if (init.body) req.write(init.body);
     req.end();
   });
@@ -279,8 +285,10 @@ export async function pinnedOutboundFetch(
       if (options.signal.aborted) controller.abort();
       else options.signal.addEventListener("abort", onCallerAbort, { once: true });
     }
+    const hopT0 = Date.now();
     try {
       const { url, addresses } = await validateOutboundUrlWithAddresses(current, controller.signal);
+      console.info(`[proxy-image] step=pinned_validate ms=${Date.now()-hopT0} addresses=${addresses.length}`);
       if (options.hopAllowed && !options.hopAllowed(url)) {
         throw new SsrfBlockedError("Outbound hop not allowed");
       }
@@ -291,6 +299,7 @@ export async function pinnedOutboundFetch(
         { method, headers, body: prepared.bytes },
         controller.signal,
       );
+      console.info(`[proxy-image] step=pinned_https_response ms=${Date.now()-hopT0} status=${res.statusCode ?? 0}`);
       const status = res.statusCode ?? 0;
       const location = res.headers["location"];
       if (REDIRECT_STATUSES.has(status) && location && hop < maxRedirects) {
@@ -332,6 +341,7 @@ export async function pinnedOutboundFetch(
         throw new OutboundTooLargeError();
       }
       const body = await readCappedBody(res, maxBytes, () => controller.abort());
+      console.info(`[proxy-image] step=pinned_body ms=${Date.now()-hopT0}`);
       if (body === null) throw new OutboundTooLargeError();
       const responseHeaders = new Headers();
       for (const [key, value] of Object.entries(res.headers)) {

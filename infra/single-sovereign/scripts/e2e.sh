@@ -221,9 +221,12 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   # Port 53 must never listen on a wildcard/external address.
   if grep -E '^(tcp|udp)[[:space:]]+[^[:space:]]+[[:space:]]+[0-9]+[[:space:]]+[0-9]+[[:space:]]+(\\[::\\]|\\*|0\\.0\\.0\\.0):53[[:space:]]' /tmp/ss.txt >/dev/null; then echo "53 wildcard listener" >&2; exit 1; fi
   grep -E '172\.31\.24[01]\.1:53[[:space:]]' /tmp/ss.txt >/dev/null || { echo "unbound gateway 53 listeners missing" >&2; exit 1; }
+  # Admin storage must stay unconfigured here: this is the direct
+  # pinnedOutboundFetch path that hung in prod (gen16), not cache.
+  if docker exec rout-single-rout-admin-1 sh -c 'test -n "$SCALEWAY_ACCESS_KEY" -o -n "$S3_ACCESS_KEY_ID"'; then echo "admin storage configured in CI" >&2; exit 1; fi
   img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
   for host in rout.be rout.dlp.li; do
-    out=$(curl -sk --max-time 25 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
+    out=$(curl -sk --max-time 5 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
     echo "proxy_image $host $out"
     case "$out" in '200 image/'*) ;; *) echo "proxy-image failed $host: $out" >&2; exit 1;; esac
   done
@@ -271,7 +274,7 @@ curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >
 code=$(curl -sk --max-time 20 --resolve rout.be:443:127.0.0.1 -o /tmp/passkey2.json -w '%{http_code}' -H 'Origin: https://rout.be' https://rout.be/api/auth/passkey/generate-authenticate-options)
 test "$code" = 200 || { echo "passkey with unbound down: $code" >&2; exit 1; }
 img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
-out=$(curl -sk --max-time 30 --resolve rout.dlp.li:443:127.0.0.1 -o /tmp/proxy-img2 -w '%{http_code} %{content_type} %{time_total}' "https://rout.dlp.li/api/public/proxy-image?url=$img" || echo curl_failed)
+out=$(curl -sk --max-time 5 --resolve rout.dlp.li:443:127.0.0.1 -o /tmp/proxy-img2 -w '%{http_code} %{content_type} %{time_total}' "https://rout.dlp.li/api/public/proxy-image?url=$img" || echo curl_failed)
 echo "proxy_image_unbound_down_doh_fallback $out"
 case "$out" in '200 image/'*) ;; *) echo "DoH fallback failed: $out" >&2; exit 1;; esac
 docker start rout-single-unbound-1 >/dev/null
