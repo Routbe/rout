@@ -24,7 +24,7 @@
     "nftables-single.nft": "sha256:229c5b30d3a9ec83980c2e64302ac7901bf9500bcb273a1af480c8c91f5f2086",
     "openbao.hcl": "sha256:7ccb862857b96151b41687d4da14b2d288fda3b98c38dcbc4c8ab9bf41ecbd2f",
     "scripts/check-alerts.py": "sha256:bc7b9293df5d3712bb03c6b76b4cf146f1b8286ab1d9739d4362d39d5c0fa4ca",
-    "scripts/diag-bun-probe.js": "sha256:4ea4ba0b20e21f766c9dc9eb5d20f68521cebeafed9a81b11b59a9d1823dd298",
+    "scripts/diag-bun-probe.js": "sha256:979b87f7fa05b3c86c993b6acd3b27ae6c82e8f875355135e9579134d95f6064",
     "scripts/e2e.sh": "sha256:73f8d3fac3e73c48a6ea27c1df8ef9b62b091fd85e6e7b684d073346b8cafc38",
     "scripts/install.sh": "sha256:135ec1c24a8c4eef66b1bf3509c96d6662f939888f2d4fc9d7c5aed56448cc28",
     "scripts/make-manifest.py": "sha256:00c31e563d27005e282a537c5e876593c76c18f2a7dad40133c4e7f996f3f551",
