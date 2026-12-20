@@ -1,0 +1,59 @@
+# Track H: v10 immutable nodes (mkosi UKI/dm-verity contracts,
+# per-node nft, egress proxy, admin WG+PIV mTLS edge, staging
+# verify probe, three-domain PITR drill). Draft/CI only during F0:
+# no live infra, no single-sovereign, no provisioning, no signing.
+# Image build/boot and Infomaniak vTPM/Secure Boot remain staging
+# gates; see infra/v10-immutable/README.md honest limits.
+name: V10 Immutable
+
+on:
+  pull_request:
+    paths:
+      - "infra/v10-immutable/**"
+      - ".github/workflows/v10-immutable.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v10-immutable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Invariants, nft parse, proxy/mTLS/verify tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nftables (real parser, not a regex)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nftables
+      - name: nftables syntax for every node ruleset
+        run: |
+          set -euo pipefail
+          for f in infra/v10-immutable/nft/*.nft; do
+            sudo nft -c -f "$f"
+            echo "nft OK $f"
+          done
+      - name: Cross-file invariants (topology vs nft/mkosi/edge/proxy)
+        run: python3 infra/v10-immutable/ci/validate.py
+      - name: Shell syntax
+        run: |
+          bash -n infra/v10-immutable/staging/verify-node.sh
+          bash -n infra/v10-immutable/pitr/drill.sh
+      - name: Unit + wire tests (proxy rebinding negatives, mTLS, mutants)
+        run: python3 infra/v10-immutable/ci/test_v10.py
+
+  pitr:
+    name: Three-domain PITR restore drill
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PITR drill (pinned postgres:18.1, synthetic data, no network)
+        run: bash infra/v10-immutable/pitr/drill.sh

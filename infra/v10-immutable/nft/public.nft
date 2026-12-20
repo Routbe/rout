@@ -1,0 +1,39 @@
+#!/usr/sbin/nft -f
+# ROUT v10 node firewall: public. Only internet-facing node. No route to db-identity, db-audit or admin exists in this ruleset; a public RCE cannot even SYN them.
+# Generated contract, checked against ../topology.json by
+# ../ci/validate.py and parsed by `nft -c -f` in CI. Replace only our
+# own table; NEVER `flush ruleset` (that deletes co-resident chains --
+# single-sovereign gen4 lesson). Static addressing: no DHCP, no DNS
+# for peer names, peers are IP literals with mTLS SANs.
+table inet rout_v10_public
+delete table inet rout_v10_public
+table inet rout_v10_public {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip protocol tcp tcp dport { 80, 443 } counter accept
+    ip6 nexthdr tcp tcp dport { 80, 443 } counter accept
+    ip protocol udp udp dport 443 counter accept  # HTTP/3
+    ip6 nexthdr udp udp dport 443 counter accept
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip daddr 10.20.0.12 tcp dport 443 accept  # public -> id:443
+    ip daddr 10.20.0.12 tcp dport 8443 accept  # public -> id:8443
+    ip daddr 10.20.0.22 tcp dport 5432 accept  # public -> db-public:5432
+    ip daddr 10.20.0.31 tcp dport 3128 accept  # public -> egress-proxy:3128
+    counter drop
+  }
+}

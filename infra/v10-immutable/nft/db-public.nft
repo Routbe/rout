@@ -1,0 +1,33 @@
+#!/usr/sbin/nft -f
+# ROUT v10 node firewall: db-public. DB domain node: ZERO new outbound connections of any kind (output chain has no accept beyond loopback/established/ICMPv6-ND). Backups are pulled inbound; WAL archiving push is forbidden by construction, see ../pitr/README.md.
+# Generated contract, checked against ../topology.json by
+# ../ci/validate.py and parsed by `nft -c -f` in CI. Replace only our
+# own table; NEVER `flush ruleset` (that deletes co-resident chains --
+# single-sovereign gen4 lesson). Static addressing: no DHCP, no DNS
+# for peer names, peers are IP literals with mTLS SANs.
+table inet rout_v10_db_public
+delete table inet rout_v10_db_public
+table inet rout_v10_db_public {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip saddr 10.20.0.11 tcp dport 5432 accept  # public -> :5432
+    ip saddr 10.20.0.41 tcp dport 5432 accept  # backup puller: base backup + WAL pull, initiated inbound
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    counter drop
+  }
+}

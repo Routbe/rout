@@ -1,0 +1,7 @@
+{
+  "_comment": "EXAMPLE ONLY. Production allowlist is a separate akkoord per destination. Exact host:443 per client CN, no wildcards (proxy.py refuses them at load). Empty list = client may reach nothing, which is the correct starting state for public.",
+  "rout-public": [],
+  "rout-mail-worker": [
+    "api.brevo.com:443"
+  ]
+}

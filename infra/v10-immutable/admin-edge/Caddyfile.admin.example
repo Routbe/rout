@@ -1,0 +1,30 @@
+# ROUT v10 admin edge: mTLS with YubiKey-PIV client certificates.
+# Bound to the admin node's internal address and reachable only via
+# wg-admin (nft/admin.nft). WireGuard proves network possession,
+# PIV mTLS proves the non-exportable operator key, WebAuthn step-up
+# inside the admin app authorises mutations. Any one alone is
+# insufficient by design.
+{
+	admin off
+	auto_https off
+}
+
+https://10.20.0.13 {
+	bind 10.20.0.13
+	tls /run/rout-secrets/admin-edge.crt /run/rout-secrets/admin-edge.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/rout/admin-client-ca.crt
+		}
+		# Hybrid PQ group, same pin as the public edge.
+		curves x25519mlkem768 x25519
+	}
+	# Strip anything a client could use to impersonate a proxy hop;
+	# the verified client CN is the only identity forwarded.
+	request_header -X-Forwarded-For
+	request_header -X-Real-IP
+	reverse_proxy 127.0.0.1:3001 {
+		header_up X-Rout-Client-CN {http.request.tls.client.subject}
+		header_up X-Rout-Client-Cert-Fingerprint {http.request.tls.client.fingerprint}
+	}
+}

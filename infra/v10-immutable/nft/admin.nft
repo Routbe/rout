@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# ROUT v10 node firewall: admin. Admin edge: WireGuard first, YubiKey-PIV mTLS second, WebAuthn step-up third. No public 443, no direct db-identity route.
+# Generated contract, checked against ../topology.json by
+# ../ci/validate.py and parsed by `nft -c -f` in CI. Replace only our
+# own table; NEVER `flush ruleset` (that deletes co-resident chains --
+# single-sovereign gen4 lesson). Static addressing: no DHCP, no DNS
+# for peer names, peers are IP literals with mTLS SANs.
+table inet rout_v10_admin
+delete table inet rout_v10_admin
+table inet rout_v10_admin {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    udp dport 51820 counter accept  # WireGuard, the only internet ingress
+    iifname "wg-admin" tcp dport 443 accept  # mTLS admin edge, WG interface only
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip daddr 10.20.0.12 tcp dport 8443 accept  # admin -> id:8443
+    ip daddr 10.20.0.23 tcp dport 5432 accept  # admin -> db-audit:5432
+    counter drop
+  }
+}

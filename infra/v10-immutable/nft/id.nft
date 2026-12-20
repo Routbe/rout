@@ -1,0 +1,37 @@
+#!/usr/sbin/nft -f
+# ROUT v10 node firewall: id. rout-id: zero internet egress, zero internet ingress. OIDC TLS terminates here; public only SNI-passes-through. No DNS, no proxy, no NTP egress (host RTC + drift alarm).
+# Generated contract, checked against ../topology.json by
+# ../ci/validate.py and parsed by `nft -c -f` in CI. Replace only our
+# own table; NEVER `flush ruleset` (that deletes co-resident chains --
+# single-sovereign gen4 lesson). Static addressing: no DHCP, no DNS
+# for peer names, peers are IP literals with mTLS SANs.
+table inet rout_v10_id
+delete table inet rout_v10_id
+table inet rout_v10_id {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip saddr 10.20.0.11 tcp dport 443 accept  # public -> :443
+    ip saddr 10.20.0.11 tcp dport 8443 accept  # public -> :8443
+    ip saddr 10.20.0.13 tcp dport 8443 accept  # admin -> :8443
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip daddr 10.20.0.21 tcp dport 5432 accept  # id -> db-identity:5432
+    ip daddr 10.20.0.23 tcp dport 5432 accept  # id -> db-audit:5432
+    ip daddr 10.20.0.32 tcp dport 8443 accept  # id -> mail-worker:8443
+    counter drop
+  }
+}
