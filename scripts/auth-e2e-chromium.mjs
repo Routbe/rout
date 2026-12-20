@@ -639,7 +639,7 @@ try {
       const text =
         e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || "";
       const frames = (e.params.exceptionDetails?.stackTrace?.callFrames || [])
-        .slice(0, 4)
+        .slice(0, 12)
         .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}:${f.lineNumber}`)
         .join(" <- ");
       exceptions.push(`${currentPage} :: ${frames ? `${text.split("\n")[0]} [${frames}]` : text}`);
@@ -686,7 +686,7 @@ try {
   check(
     "zero uncaught runtime exceptions (TrustedHTML sinks included)",
     exceptions.length === 0,
-    exceptions.join(" | ").slice(0, 500),
+    exceptions.join(" | ").slice(0, 2000),
   );
   check(
     "dedicated proof-of-work worker fetched same-origin",
