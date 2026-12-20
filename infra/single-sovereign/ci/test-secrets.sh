@@ -27,21 +27,27 @@ test -n "$RECIPIENT"
 
 cat >"$WORK/rout.plain.env" <<'EOF'
 PUBLIC_ORIGIN=https://rout.be
-DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
-CRON_SECRET=ci-cron-$fragment-secret-value
-BETTER_AUTH_SECRET=ci-auth-secret-value
-READYZ_TOKEN=ci-readyz-token-value
+DATABASE_URL=postgres://rout_app:ci-app-db-password@db.invalid/rout
+CRON_SECRET=ci-cron-secret-value-0123456789abcdef
+BETTER_AUTH_SECRET=ci-auth-secret-value-0123456789abcdef
+READYZ_TOKEN=ci-readyz-app-token-0123456789abcdef
 ROUT_VAULT_KEK=ci-vault-kek-value
+ROUT_PROVIDER_SIGNING_KEK=ci-signing-kek-value-0123456789abcdef
+ROUT_AUDIT_SIGNING_SECRET=ci-audit-secret-value-0123456789abcdef
+SCALEWAY_ACCESS_KEY=SCWCIAPP000000000001
+SCALEWAY_SECRET_KEY=ci-scaleway-app-secret-0123456789
 MAIL_PROVIDER=brevo
-BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_API_KEY=xkeysib-ciappkey0123456789abcdef
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
 MAIL_PROVIDER=brevo
-BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_API_KEY=xkeysib-ciadminkey0123456789abcde
 PUBLIC_ORIGIN=https://rout.dlp.li
-DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
-BETTER_AUTH_SECRET=ci-auth-secret-value
-READYZ_TOKEN=ci-readyz-token-value
+DATABASE_URL=postgres://rout_app:ci-app-db-password@db.invalid/rout
+BETTER_AUTH_SECRET=ci-auth-secret-value-0123456789abcdef
+READYZ_TOKEN=ci-readyz-admin-token-0123456789abcde
+SCALEWAY_ACCESS_KEY=SCWCIADM000000000002
+SCALEWAY_SECRET_KEY=ci-scaleway-admin-secret-01234567
 EOF
 
 encrypt() {
@@ -181,6 +187,35 @@ expect_fail_closed symlink-ciphertext
 rm "$WORK/secrets/rout.env.sops"
 mv "$WORK/rout.real.sops" "$WORK/secrets/rout.env.sops"
 chmod 600 "$WORK/secrets/rout.env.sops"
+
+# Allowlist + cross-file gates (APP_MODE preflight): identical
+# Brevo/READYZ/Scaleway across bundles, admin migration/signing/Stripe
+# material and unknown keys all refuse, by name only.
+cp "$WORK/rout-admin.plain.env" "$WORK/admin-good.env"
+sed 's/^BREVO_API_KEY=.*/BREVO_API_KEY=xkeysib-ciappkey0123456789abcdef/' "$WORK/admin-good.env" >"$WORK/admin-x.env"
+encrypt "$WORK/admin-x.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed identical-brevo-across-bundles
+sed 's/^READYZ_TOKEN=.*/READYZ_TOKEN=ci-readyz-app-token-0123456789abcdef/' "$WORK/admin-good.env" >"$WORK/admin-x.env"
+encrypt "$WORK/admin-x.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed identical-readyz-across-bundles
+sed 's/^SCALEWAY_SECRET_KEY=.*/SCALEWAY_SECRET_KEY=ci-scaleway-app-secret-0123456789/' "$WORK/admin-good.env" >"$WORK/admin-x.env"
+encrypt "$WORK/admin-x.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed identical-scaleway-across-bundles
+for kv in 'MIGRATION_URL=postgres://owner:pw@db.invalid/rout' \
+  'ROUT_PROVIDER_SIGNING_KEK=ci-signing-kek-value-0123456789abcdef' \
+  'STRIPE_SECRET_KEY=sk_test_ci0123456789' \
+  'TOTALLY_UNKNOWN_KEY=ci-unknown'; do
+  cp "$WORK/admin-good.env" "$WORK/admin-x.env"; echo "$kv" >>"$WORK/admin-x.env"
+  encrypt "$WORK/admin-x.env" "$WORK/secrets/rout-admin.env.sops"
+  expect_fail_closed "admin-refused-${kv%%=*}"
+done
+cp "$WORK/rout.plain.env" "$WORK/app-x.env"; echo 'TOTALLY_UNKNOWN_KEY=ci-unknown' >>"$WORK/app-x.env"
+encrypt "$WORK/app-x.env" "$WORK/secrets/rout.env.sops"
+expect_fail_closed app-unknown-key
+grep -v '^ROUT_PROVIDER_SIGNING_KEK=' "$WORK/rout.plain.env" >"$WORK/app-x.env"
+encrypt "$WORK/app-x.env" "$WORK/secrets/rout.env.sops"
+expect_fail_closed app-missing-signing-kek
+restore_good
 
 # Plaintext must never land on a non-tmpfs runtime directory.
 NON_TMPFS_WORK=$(mktemp -d "$PWD/.rout-secrets-negative.XXXXXX")

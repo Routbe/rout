@@ -16,16 +16,21 @@ export interface SecurityEvent {
 /**
  * Zero-IP: no client address or address hash is ever written to the audit
  * log (db/0334 makes the definer refuse a non-null ip_hash). The
- * user-agent hash uses a server-only key: the dedicated audit secret,
- * else a domain-separated derivation of the auth secret. Without either,
- * it is not stored at all (a public fallback key would make it reversible).
+ * user-agent hash uses only the dedicated audit secret. It is never
+ * derived from BETTER_AUTH_SECRET: that secret is shared with rout-admin,
+ * so a derivation would let an admin compromise recompute audit hashes.
+ * Without the dedicated secret the hash is not stored at all (fail
+ * closed for the field; the audit event itself still records).
  */
+export async function resolveAuditSalt(
+  env: Record<string, string | undefined>,
+): Promise<string | null> {
+  const dedicated = env["ROUT_AUDIT_SIGNING_SECRET"]?.trim();
+  return dedicated && dedicated.length >= 32 ? dedicated : null;
+}
+
 async function auditSalt(): Promise<string | null> {
-  const dedicated = process.env["ROUT_AUDIT_SIGNING_SECRET"];
-  if (dedicated) return dedicated;
-  const auth = process.env["BETTER_AUTH_SECRET"];
-  if (auth) return hmacSha256Hex(auth, "rout-audit-visitor-salt-v1");
-  return null;
+  return resolveAuditSalt(process.env);
 }
 
 async function salted(value: string | null | undefined): Promise<string | null> {

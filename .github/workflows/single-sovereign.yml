@@ -1,7 +1,7 @@
 name: Single sovereign G0
 on:
   pull_request:
-    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml"]
+    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml", "infra/tests/test_rout_secrets_allowlist.py"]
   workflow_dispatch:
 permissions: {contents: read}
 env:
@@ -18,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
+      - name: Secrets allowlist + cross-file unit gates
+        run: python3 infra/tests/test_rout_secrets_allowlist.py -v
       - name: Secrets age/SOPS tmpfs boot + reboot + negatives (real binaries)
         run: |
           set -euo pipefail

@@ -168,7 +168,7 @@ Optional. Defaults to <BETTER_AUTH_URL>/api/auth/callback/gitlab (e.g. https://r
 Optional, server-only, 32+ random characters. Pepper for "Login met ROUT" client-secret hashes. Falls back to the auth secret. Changing it invalidates every app secret created since (rotate them in the console).
 
 ## ROUT_PROVIDER_SIGNING_KEK
-Server-only, 32+ random characters, identical on every deployment that shares the database (Vercel Production + Preview and the Lovable preview). Key-encryption key for the "Login met ROUT" signing keys: each private key is stored AES-256-GCM sealed with a per-key key derived via HMAC from this value. Without it a KEK is derived from the auth secret (with a warning). Changing it makes the next signature rotate to a new key automatically; tokens from the old key stay valid for 48 hours. After every deployment runs the sealed-key code, run `bun scripts/seal-signing-keys.ts` once to replace the legacy plaintext key.
+Server-only, 32+ random characters, identical on every deployment that shares the database (Vercel Production + Preview and the Lovable preview). Key-encryption key for the "Login met ROUT" signing keys: each private key is stored AES-256-GCM sealed with a per-key key derived via HMAC from this value. Mandatory on the public app and forbidden on rout-admin: without it (or under 32 characters) signing hard-fails — there is no derivation from the shared auth secret. Changing it makes the next signature rotate to a new key automatically; tokens from the old key stay valid for 48 hours. After every deployment runs the sealed-key code, run `bun scripts/seal-signing-keys.ts` once to replace the legacy plaintext key.
 
 ## SMS_PROVIDER
 Optional: `android-gateway` (default), `twilio` or `brevo`. Without the keys below, phone verification shows "not configured" and sends nothing.
@@ -225,7 +225,7 @@ Public site base URL (e.g. https://rout.be) used for stamp claim links created o
 ## YouTube vault
 Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add redirect URI `https://rout.be/api/public/youtube/callback` in Google Cloud and enable YouTube Data API v3.
 
-- `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also salts audit IP/UA hashes.
+- `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also the only key for audit user-agent hashes (never derived from `BETTER_AUTH_SECRET`; without it the hash is omitted). Mandatory in the public bundle, forbidden on rout-admin.
 - `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — preferred over the HMAC secret: Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints asymmetrically (M2). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
 - `ROUT_AUDIT_ANCHOR_URL` / `ROUT_AUDIT_ANCHOR_TOKEN` — optional external append-only anchor: the signed daily checkpoint is POSTed here (https, Bearer token when set) and the checkpoint run fails if anchoring fails. Point this at storage outside the production database (e.g. object storage with Object Lock).
 - `ROUT_TLOG_APPEND_URL` — https append endpoint of the C2SP transparency log for `scripts/audit-anchor-worker.ts` (audit-chain-head anchoring, db/0333); without it the worker exits non-zero and anchors nothing.

@@ -31,6 +31,8 @@ MAIL_PROVIDER=brevo
 BREVO_API_KEY=xkeysib-ci0123456789abcdef
 BREVO_ENDPOINT_OVERRIDE=http://172.31.240.10:443/v3/smtp/email
 ROUT_CI_FAKE_BREVO=1
+ROUT_PROVIDER_SIGNING_KEK=ci-signing-kek-value-0123456789abcdef
+ROUT_AUDIT_SIGNING_SECRET=ci-audit-secret-value-0123456789abcdef
 EOF
 cat > ci/rout-admin.env <<EOF
 PUBLIC_ORIGIN=https://rout.dlp.li

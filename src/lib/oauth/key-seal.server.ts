@@ -1,8 +1,11 @@
 /**
  * Envelope encryption for the private signing keys of "Login met ROUT".
  *
- * KEK  = ROUT_PROVIDER_SIGNING_KEK (>= 32 chars). Without it a KEK is derived
- *        from the auth secret so sign-ins keep working, with a warning.
+ * KEK  = ROUT_PROVIDER_SIGNING_KEK (>= 32 chars), dedicated and mandatory.
+ *        There is no fallback: deriving it from BETTER_AUTH_SECRET would let
+ *        anyone holding the shared auth secret (present on rout-admin too)
+ *        unseal the OIDC signing keys from the shared database. Missing or
+ *        short KEK is a hard failure, never a silent derivation.
  * DEK  = HMAC-SHA256(KEK, "rout:oidc-signing:v1:" + kid) — one key per kid.
  * Seal = AES-256-GCM(DEK, iv = 12 random bytes, aad = "rout:oidc-signing:v1:" + kid).
  *
@@ -26,23 +29,18 @@ const b64u = (bytes: Uint8Array): string => {
 const unb64u = (value: string): Uint8Array =>
   Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-export type KekSource = "env" | "derived";
+export type KekSource = "env";
 export type Kek = { material: string; source: KekSource };
-
-let warnedDerived = false;
 
 /** The current key-encryption key; reads process.env on every call. */
 export async function currentKek(): Promise<Kek> {
   const own = (process.env[KEK_ENV] ?? "").trim();
-  if (own.length >= MIN_KEK_LENGTH) return { material: own, source: "env" };
-  const { resolveAuthSecret } = await import("@/lib/better-auth.server");
-  const resolved = resolveAuthSecret();
-  if (!resolved) throw new Error(`${KEK_ENV} ontbreekt en er is geen auth-secret om op terug te vallen.`);
-  if (!warnedDerived) {
-    warnedDerived = true;
-    console.warn(`[oidc-keys] ${KEK_ENV} is not set; sealing signing keys with a KEK derived from the auth secret.`);
+  if (own.length < MIN_KEK_LENGTH) {
+    throw new Error(
+      `${KEK_ENV} ontbreekt of is te kort (min ${MIN_KEK_LENGTH} tekens); er is geen fallback naar het auth-secret.`,
+    );
   }
-  return { material: `derived:${resolved.secret}`, source: "derived" };
+  return { material: own, source: "env" };
 }
 
 async function hmac(keyMaterial: string, message: string): Promise<Uint8Array> {
