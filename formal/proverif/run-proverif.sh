@@ -30,7 +30,7 @@ expect_main() { # name pvfile
   local true_n false_n witness_false bad_false
   true_n="$(grep -c '^RESULT .* is true\.' "$log" || true)"
   false_n="$(grep -c '^RESULT .* is false\.' "$log" || true)"
-  witness_false="$(grep -c '^RESULT .*==> false is false\.' "$log" || true)"
+  witness_false="$(grep -c '^RESULT not event(.* is false\.' "$log" || true)"
   bad_false=$((false_n - witness_false))
   if [ "$true_n" -gt 0 ] && [ "$witness_false" = 1 ] && [ "$bad_false" = 0 ]; then
     echo "PASS  $name: $true_n queries true, reachability witness reached." | tee -a "$SUMMARY"
@@ -65,7 +65,7 @@ expect_main yubikey_admin_mutation yubikey_admin_mutation.pv
 echo "== Mutants (named query must be falsified)" | tee -a "$SUMMARY"
 expect_falsified mutant-login-no-pkce mutants/login_no_pkce.pv TokenIssued ClientStart
 expect_falsified mutant-login-no-redirect mutants/login_no_redirect.pv CodeIssued redirectUri
-expect_falsified mutant-login-no-nonce mutants/login_no_nonce.pv ClientAccept UserConsent
+expect_falsified mutant-login-no-nonce mutants/login_no_nonce.pv ClientAccept 'n = n2'
 expect_falsified mutant-login-code-reuse mutants/login_code_reuse.pv 'inj-event(TokenIssued' 'inj-event(CodeIssued'
 expect_falsified mutant-yubikey-no-origin mutants/yubikey_no_origin.pv MutationExecuted KeySigned
 expect_falsified mutant-yubikey-no-uv mutants/yubikey_no_uv.pv MutationExecuted UserVerified

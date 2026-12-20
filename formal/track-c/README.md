@@ -28,7 +28,7 @@ reachability query must be reached, so a green run is not vacuous.
 | `formal/slot-drain/SlotDrain.tla` | `formal/track-c/run-tlc.sh` | + `_live` liveness | 5 | 5 |
 | `formal/totp-lockout/TotpLockout.tla` | idem | incl. `LockoutEnds` | 4 | 4 |
 | `formal/audit-outbox/AuditOutbox.tla` | idem | incl. `EventuallySettled` | 5 | 5 |
-| `formal/proverif/login_with_rout.pv` | `formal/proverif/run-proverif.sh` | 5 queries + witness | 4 | 1 |
+| `formal/proverif/login_with_rout.pv` | `formal/proverif/run-proverif.sh` | 6 queries + witness | 4 | 1 |
 | `formal/proverif/yubikey_admin_mutation.pv` | idem | 4 queries + witness | 4 | 1 |
 
 ## What each model pins
