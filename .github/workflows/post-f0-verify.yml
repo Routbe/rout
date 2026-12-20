@@ -1,0 +1,38 @@
+# post-f0-verify: fixture suite for the read-only post-F0 verification
+# machine. Path-filtered, not a required check. Live checks never run
+# in CI (they probe production DNS/HTTPS); see
+# docs/runbooks/post-f0-cutover.md.
+name: post-f0-verify
+
+on:
+  pull_request:
+    paths:
+      - "scripts/post-f0-verify/**"
+      - "docs/runbooks/post-f0-cutover.md"
+      - ".github/workflows/post-f0-verify.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/post-f0-verify/**"
+      - "docs/runbooks/post-f0-cutover.md"
+      - ".github/workflows/post-f0-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: post-f0-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    name: post-f0-verify fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fixture suite (positive + negative, stdlib only)
+        run: python3 scripts/post-f0-verify/test_post_f0_verify.py
