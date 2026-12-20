@@ -255,3 +255,18 @@ INSERT INTO public.alias_profiles (user_id, handle, display_name)
 VALUES ('00000000-0000-4000-8000-0000000000aa', 'ci-owner', 'CI Owner');
 INSERT INTO public.profile_drafts (user_id, space, published_at)
 VALUES ('00000000-0000-4000-8000-0000000000aa', 'alias', now());
+
+-- Public-profile read (wallet payload, identity card): the fallback
+-- query still needs these profile columns or it throws through.
+ALTER TABLE public.profiles
+  ADD COLUMN bio text, ADD COLUMN profile_descriptions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN is_suspended boolean NOT NULL DEFAULT false,
+  ADD COLUMN is_banned boolean NOT NULL DEFAULT false,
+  ADD COLUMN url_style text, ADD COLUMN show_total_reach boolean NOT NULL DEFAULT false,
+  ADD COLUMN total_reach_count bigint NOT NULL DEFAULT 0,
+  ADD COLUMN display_prefs jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN country_code text, ADD COLUMN subdomain_alias text,
+  ADD COLUMN is_business boolean NOT NULL DEFAULT false, ADD COLUMN business_name text,
+  ADD COLUMN is_influencer boolean NOT NULL DEFAULT false;
