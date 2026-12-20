@@ -430,6 +430,34 @@ try {
       60_000,
       "studio renders analytics tab after profile load",
     );
+    // Logged-in profile Select (live /studio crash 2026-12-20):
+    // opening it mounts Radix SelectViewport's <style>; unpatched
+    // that is a dangerouslySetInnerHTML TrustedHTML throw.
+    await waitFor(
+      "Boolean(document.querySelector('[role=combobox]'))",
+      30_000,
+      "studio renders profile combobox",
+    );
+    const profileSelect = await evl(
+      `const cs=[...document.querySelectorAll('[role=combobox]')];
+       const c=cs.find(x=>/geverifieerd|verified|vérifié|verifiziert/i.test(x.textContent)) || cs[0];
+       if(c){c.click(); true} else false`,
+    );
+    await waitFor(
+      "Boolean(document.querySelector('[role=listbox]'))",
+      10_000,
+      "studio profile Select opens listbox",
+    );
+    const viewportStyle = await evl(
+      "[...document.querySelectorAll('style')].some(s => s.textContent.includes('[data-radix-select-viewport]'))",
+    );
+    check(
+      "studio profile Select opens under TT/CSP (patched viewport style)",
+      profileSelect === true && viewportStyle === true,
+      `click=${JSON.stringify(profileSelect)} style=${JSON.stringify(viewportStyle)}`,
+    );
+    await evl("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})), true");
+    await sleep(500);
     const analyticsTab = await evl(
       `const b=[...document.querySelectorAll('button[role="tab"]')]
          .find(x=>/^(statistieken|analytics|statistiques|statistiken)$/i.test(x.getAttribute('aria-label')||x.textContent.trim()));
