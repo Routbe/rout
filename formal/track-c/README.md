@@ -11,10 +11,12 @@ properties of the *models*, not of any implementation.
 
 CI: `.github/workflows/formal-track-c.yml` on every pull request and
 push to `main`. Toolchain pinning: tla2tools v1.7.4 / TLC 2.19 by
-SHA-256 (same pin as `tla-recovery-v4.yml`); ProVerif 2.05 source
-tarball by SHA-512 + size, built in CI inside the digest-pinned
-`ocaml/opam:debian-13-ocaml-5.4` container (no Linux ProVerif binary
-is published; the runner image's apt has no OCaml candidate).
+SHA-256 (same pin as `tla-recovery-v4.yml`); ProVerif 2.05 exact
+version via opam (source hash verified by opam) inside the
+digest-pinned `ocaml/opam:debian-13-ocaml-5.4` container — no Linux
+ProVerif binary is published, the runner image's apt has no OCaml
+candidate, and the manual tarball build hard-fails without the GTK
+interactive simulator's lablgtk2.
 
 Discipline, same as `formal/recovery-v4` and `formal/auth`: main
 models must hold, every mutant (exactly one protection switched off)

@@ -83,38 +83,29 @@ jobs:
         HOME: /home/opam
         OPAMROOT: /home/opam/.opam
     env:
-      # ProVerif 2.05 source distribution (no Linux binary is
-      # published), pinned by SHA-512 + size and built with the
-      # digest-pinned OCaml container above. The verifier source is
-      # hash-pinned before it is built.
-      PROVERIF_URL: https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz
-      PROVERIF_SHA512: e20d6dc40b0e4957590b9ce019ef654361f3514f53e0a5c3240a40d296ff2a50093630982b7a230c2277eadf4ed22ba1b6d09b48764c2ad3ec0e102033d1c486
-      PROVERIF_SIZE: "980879"
+      # ProVerif 2.05, exact version pin. Installed via opam inside
+      # the digest-pinned OCaml container: opam verifies the source
+      # hash from its repository metadata, and its build skips the
+      # GTK interactive simulator (the manual tarball ./build hard-
+      # fails without lablgtk2). No Linux binary is published.
+      PROVERIF_VERSION: "2.05"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Fetch, verify and build ProVerif 2.05
+      - name: Install ProVerif 2.05 (opam, exact version)
         run: |
           eval "$(opam env)"
           ocaml -version
-          # ProVerif's ./build needs ocamlfind; exact version pin
-          # (opam verifies the package hash from its repository).
-          opam install -y ocamlfind.1.9.8
+          opam install -y "proverif.$PROVERIF_VERSION"
           eval "$(opam env)"
-          ocamlfind printconf path
-          curl --fail --silent --show-error --location --retry 3 \
-            -o "$RUNNER_TEMP/proverif2.05.tar.gz" "$PROVERIF_URL"
-          test "$(stat -c%s "$RUNNER_TEMP/proverif2.05.tar.gz")" = "$PROVERIF_SIZE"
-          echo "$PROVERIF_SHA512  $RUNNER_TEMP/proverif2.05.tar.gz" | sha512sum --check --strict
-          tar -xzf "$RUNNER_TEMP/proverif2.05.tar.gz" -C "$RUNNER_TEMP" --no-same-owner
-          cd "$RUNNER_TEMP/proverif2.05" && eval "$(opam env)" && ./build
-          "$RUNNER_TEMP/proverif2.05/proverif" -help 2>&1 | head -3 || true
+          proverif -help 2>&1 | head -3 || true
+          echo "PROVERIF_BIN=$(command -v proverif)" >> "$GITHUB_ENV"
 
       - name: Run ProVerif (main theories, mutants)
         env:
-          PROVERIF: ${{ runner.temp }}/proverif2.05/proverif
+          PROVERIF: ${{ env.PROVERIF_BIN }}
           PROVERIF_OUT: ${{ runner.temp }}/proverif-track-c
         run: formal/proverif/run-proverif.sh
 
