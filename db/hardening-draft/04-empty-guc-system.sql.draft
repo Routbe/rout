@@ -1,0 +1,73 @@
+-- Track F DRAFT — see 01 header. Not a migration; replay-only.
+--
+-- Problem (Track D, db/0334): 254 definers take the caller from the
+-- app-set GUC rout.current_user_id; 140 treat an EMPTY context as the
+-- trusted system path; 145 decide admin-ness from that GUC. While one
+-- login (rout_app) serves public+admin, clearing the GUC = system and
+-- setting it to an admin UUID = admin, with no session proof
+-- (forged-admin proof: Track D PR, rout_any_admin probe).
+--
+-- Fix shape: "system" must be a property of the LOGIN, never of a
+-- GUC the caller controls. Canonical guard below; every one of the
+-- 140 empty-context definers gets its empty branch replaced by
+--   if caller is null and not public.rout_system_caller() then
+--     raise exception ... using errcode = '42501';
+--   end if;
+-- and cron/system callers connect as a login that is a member of
+-- rout_system (and of nothing else). The GUC then only ever narrows
+-- authority, never grants it.
+--
+-- This draft applies the guard + ONE exemplar (rout_any_admin, the
+-- Track D probe) so the matrix can prove the pattern end-to-end.
+-- Rewriting the other 139 is deliberately NOT done blind here: each
+-- needs its caller classified (user / admin / system / public-safe)
+-- and its own negative test. Inventory query in README.md.
+
+create or replace function public.rout_system_caller()
+returns boolean
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  -- session_user is the LOGIN, unaffected by SET ROLE and by the
+  -- SECURITY DEFINER owner switch (current_user inside a definer is
+  -- the owner and proves nothing about the caller).
+  select pg_catalog.pg_has_role(session_user, 'rout_system', 'member')
+     and not pg_catalog.pg_has_role(session_user, 'rout_app_public', 'member')
+     and not pg_catalog.pg_has_role(session_user, 'rout_app', 'member')
+$$;
+revoke execute on function public.rout_system_caller() from public;
+grant execute on function public.rout_system_caller()
+  to rout_app, rout_auth, rout_system;
+comment on function public.rout_system_caller() is
+  'True only for a system LOGIN (member of rout_system, not of rout_app/rout_app_public). Empty GUC alone never means system again.';
+
+-- Exemplar: rout_any_admin. Before (db/0323): empty GUC fell through
+-- as system. After: empty GUC requires a system login; a named caller
+-- must still be admin. Forged-admin-GUC from the rout_app login stays
+-- possible until per-process logins land — the matrix pins that as a
+-- residual, it does not claim this file closes it.
+create or replace function public.rout_any_admin()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if public.rout_current_user_id() is null then
+    if not public.rout_system_caller() then
+      raise exception 'rout_any_admin: system or admin only'
+        using errcode = '42501';
+    end if;
+  elsif not public.rout_caller_is_admin() then
+    raise exception 'rout_any_admin: system or admin only'
+      using errcode = '42501';
+  end if;
+  return exists (select 1 from public.user_roles r where r.role::text = 'admin');
+end
+$$;
+revoke execute on function public.rout_any_admin() from public;
+-- rout_auth deliberately absent: the auth process never needs admin probes.
+grant execute on function public.rout_any_admin()
+  to rout_app, rout_system;
