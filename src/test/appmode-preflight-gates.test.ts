@@ -49,7 +49,7 @@ describe("audit salt: no BETTER_AUTH_SECRET derivation", () => {
 
 describe("claimFirstAdmin gate: pinned mode + configured token", () => {
   const token = "t".repeat(48);
-  it.each([
+  it.each<[Record<string, string>, string]>([
     [{}, "unset"],
     [{ APP_MODE: "all" }, "all"],
     [{ VITE_APP_MODE: "all" }, "all"],
