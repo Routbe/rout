@@ -1,7 +1,7 @@
 # Exit C: Neon exit engine proof against the REAL rout schema and a
 # REAL OpenBao container. Two throwaway PostgreSQL 18 containers
-# replay every db/ migration to 0334 (all tables, exact RLS state,
-# exactly 598 SECURITY DEFINER functions on both sides), then:
+# replay every db/ migration to 0335 (all tables, exact RLS state,
+# exactly 601 SECURITY DEFINER functions on both sides), then:
 # 15-minute OpenBao dynamic DB credentials + 15-minute PKI client
 # certificates (CN = dynamic username, mTLS verify-full +
 # SCRAM-SHA-256-PLUS), 0333 ZK provision/seal/blind-index through
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   neon-exit:
-    name: Two PG18 (0334 replay) + OpenBao replication/Merkle/drain/ZK
+    name: Two PG18 (0335 replay) + OpenBao replication/Merkle/drain/ZK
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -71,7 +71,7 @@ jobs:
           fi
           python3 -m py_compile infra/neon-exit/ci_harness.py
 
-      - name: Real OpenBao + two PG18 (0334 replay, replication, ZK)
+      - name: Real OpenBao + two PG18 (0335 replay, replication, ZK)
         env:
           EXIT_WORKDIR: ${{ runner.temp }}/neon-exit-work
           EXIT_VERDICT: ${{ runner.temp }}/neon-exit-verdict.json

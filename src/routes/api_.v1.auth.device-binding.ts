@@ -125,7 +125,7 @@ async function handle(request: Request): Promise<Response> {
         nowSec,
       });
       const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-      void recordSecurityEvent({ eventType: "device_binding.enrolled", userId: ctx.userId, payload: { method: "webcrypto" } });
+      await recordSecurityEvent({ eventType: "device_binding.enrolled", userId: ctx.userId, payload: { method: "webcrypto" } });
       return answer({ ok: true, bound: true, method: "webcrypto" }, 200, {
         "set-cookie": deviceBoundSetCookie(minted.token),
       });

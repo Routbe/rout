@@ -440,6 +440,6 @@ export async function retireMemberCards(userId: string, deps: Deps = {}): Promis
   } catch {
     console.error("[card] physical card revoke failed");
     const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-    void recordSecurityEvent({ eventType: "card.physical_revoke_failed", userId, payload: {} });
+    await recordSecurityEvent({ eventType: "card.physical_revoke_failed", userId, payload: {} });
   }
 }

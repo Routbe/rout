@@ -106,7 +106,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             if (!scopes) return fail("invalid_scope", "Deze scopes zijn niet toegestaan voor machine-toegang.");
             const claims = m2mClaims({ issuer: issuer(), clientId: id, scopes, nowSec: Math.floor(Date.now() / 1000), jti: crypto.randomUUID() });
             const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-            void recordSecurityEvent({ eventType: "oauth.m2m_token", payload: { clientId: id, scopes } });
+            await recordSecurityEvent({ eventType: "oauth.m2m_token", payload: { clientId: id, scopes } });
             return Response.json(
               { access_token: await signJwt(claims), token_type: "Bearer", expires_in: M2M_TOKEN_TTL_SEC, scope: scopes.join(" ") },
               { headers: { ...cors, "cache-control": "no-store", pragma: "no-cache" } },

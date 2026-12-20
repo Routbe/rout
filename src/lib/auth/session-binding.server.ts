@@ -90,7 +90,7 @@ export async function enforceSessionBinding(
       () => null,
     );
     if (!proof) {
-      void recordSecurityEvent({
+      await recordSecurityEvent({
         eventType: "session.context_drift_hard",
         userId: publicUserId,
         userAgent: currentUa,
@@ -109,7 +109,7 @@ export async function enforceSessionBinding(
     }
     // Fresh step-up in the new context: re-anchor to it.
     await writeBinding(session.id, current.ipPrefixHash, current.uaFamily, "ok", true, false);
-    void recordSecurityEvent({
+    await recordSecurityEvent({
       eventType: "session.context_reanchored",
       userId: publicUserId,
       userAgent: currentUa,
@@ -123,7 +123,7 @@ export async function enforceSessionBinding(
     await writeBinding(session.id, anchor.ipPrefixHash, anchor.uaFamily, verdict, false, notify);
   }
   if (notify) {
-    void recordSecurityEvent({
+    await recordSecurityEvent({
       eventType: "session.context_drift_soft",
       userId: publicUserId,
       userAgent: currentUa,

@@ -127,7 +127,7 @@ export const finishPasswordRegistration = createServerFn({ method: "POST" })
       return failureOf(e);
     }
     const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-    void recordSecurityEvent({ eventType: "password.opaque_set", userId: context.userId, payload: {} });
+    await recordSecurityEvent({ eventType: "password.opaque_set", userId: context.userId, payload: {} });
     return { ok: true as const, memberId: context.userId };
   });
 
@@ -145,6 +145,6 @@ export const removePassword = createServerFn({ method: "POST" })
     const ok = await vaultPort().removePakeRegistration({ userId: context.userId }, { verified: true, proofId: stepUpProofId(proof.jti) });
     if (!ok) return { ok: false as const, error: "refused" as Failure };
     const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-    void recordSecurityEvent({ eventType: "password.opaque_removed", userId: context.userId, payload: {} });
+    await recordSecurityEvent({ eventType: "password.opaque_removed", userId: context.userId, payload: {} });
     return { ok: true as const };
   });
