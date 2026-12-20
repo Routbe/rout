@@ -123,13 +123,18 @@ export function responseHeaderProblems(
   const frameAncestors = csp.get("frame-ancestors") ?? "";
   if (frameAncestors !== "'self'" && frameAncestors !== "'none'")
     problems.push(`frame-ancestors widened: ${frameAncestors || "(missing)"}`);
-  // Trusted Types: enforced, named policies only, never a default policy.
+  // Trusted Types: enforced, and the policy list is exactly the
+  // rout-worker createScriptURL allowlist. Any other name — a default
+  // policy, an identity createHTML policy (rout-svg/-style/-code/
+  // -preview), 'allow-duplicates' — means an HTML sink was blessed
+  // instead of removed, which is a compliance failure, not a warning.
   if (csp.get("require-trusted-types-for") !== "'script'")
     problems.push("require-trusted-types-for 'script' missing");
   const tt = (csp.get("trusted-types") ?? "").split(/\s+/).filter(Boolean);
-  if (tt.length === 0) problems.push("trusted-types policy list missing");
-  if (tt.includes("default")) problems.push("trusted-types allows a default policy");
-  if (tt.includes("'allow-duplicates'")) problems.push("trusted-types allows duplicates");
+  if (tt.length !== 1 || tt[0] !== "rout-worker")
+    problems.push(
+      `trusted-types policy list is not exactly [rout-worker]: ${tt.join(" ") || "(missing)"}`,
+    );
 
   if (header(r, "cross-origin-opener-policy") !== "same-origin")
     problems.push("COOP is not same-origin");

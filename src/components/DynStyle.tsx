@@ -1,6 +1,5 @@
 import * as React from "react";
 import { declarationsToCss, styleDeclarations, type CssDeclaration } from "@/lib/dynamic-style";
-import { trustedStyle } from "@/lib/trusted-types";
 
 /**
  * Dynamic styles without a style attribute (CSP `style-src-attr 'none'`).
@@ -171,12 +170,11 @@ export function DynStyle({
 
   return (
     <>
-      <style
-        nonce={nonce}
-        dangerouslySetInnerHTML={{
-          __html: trustedStyle(`.${className}.${className}{${css}}`),
-        }}
-      />
+      {/* CSS as a text child, not an HTML sink: React assigns style
+          text through textContent, so no Trusted Types policy is
+          needed. The declarations are sanitized in dynamic-style.ts
+          (no `<`, so the raw-text element cannot be closed early). */}
+      <style nonce={nonce}>{`.${className}.${className}{${css}}`}</style>
       {child}
     </>
   );
