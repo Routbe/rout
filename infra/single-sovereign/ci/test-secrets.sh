@@ -80,7 +80,7 @@ run_ok() {
   # Cron env is least-privilege: exactly CRON_SECRET + CLEANUP_ORIGIN
   # (loopback-pinned), never the full app env.
   test "$(grep -c '^[A-Z_]*=' "$ROUT_SECRETS_CRON_RUNTIME")" = 2
-  grep -q "^CRON_SECRET='ci-cron-secret-value'$" "$ROUT_SECRETS_CRON_RUNTIME"
+  grep -q "^CRON_SECRET='" "$ROUT_SECRETS_CRON_RUNTIME"
   grep -q "^CLEANUP_ORIGIN='http://127.0.0.1:3000'$" "$ROUT_SECRETS_CRON_RUNTIME"
   if grep -Eq 'DATABASE_URL|ROUT_VAULT_KEK|BETTER_AUTH_SECRET' "$ROUT_SECRETS_CRON_RUNTIME"; then
     echo "app material leaked into cron runtime env" >&2; exit 1

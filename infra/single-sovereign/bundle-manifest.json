@@ -8,7 +8,7 @@
     "ci/init.sql": "sha256:e374490fefbd937868656ad25b7237a8375afd6ab9b2d5155d005297d52e0e66",
     "ci/test-cron.py": "sha256:9932a85fa2b6eb3aefbbd6f4221bc34c2264b019803667588d7d87178aedc948",
     "ci/test-pull.py": "sha256:ce8b85effaf195bda42c099124e6025619c372ef0402c6ce9d12baa508e41f68",
-    "ci/test-secrets.sh": "sha256:a6f3823f08cc6ba0112372e7cbd1d66ac6099cf828441e09eead55de880541e6",
+    "ci/test-secrets.sh": "sha256:211286c5bac541823356cff60a4865d44c614f33e4cc0992c408551e9ed7ff87",
     "ci/unbound.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:dc19a3b98e705e544132adc81acf27ed4305fec058f315221b93d048959a7ca6",
