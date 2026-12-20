@@ -617,7 +617,11 @@ try {
   const requestUrls = new Map();
   const SECURITY_TEXT = /trusted ?(types|html|script)|content security policy|refused to/i;
   const ENCLAVE_TEXT = /enclave_(unavailable|crashed)|trusted_types_policy_unavailable:[a-z-]+/i;
+  let currentPage = "";
   for (const e of events) {
+    if (e.method === "Page.frameNavigated" && !e.params.frame.parentId) {
+      currentPage = e.params.frame.url;
+    }
     if (e.method === "Log.entryAdded" && e.params.entry.level === "error") {
       const text = e.params.entry.text || "";
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
@@ -634,7 +638,7 @@ try {
         .slice(0, 4)
         .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}:${f.lineNumber}`)
         .join(" <- ");
-      exceptions.push(frames ? `${text.split("\n")[0]} [${frames}]` : text);
+      exceptions.push(`${currentPage} :: ${frames ? `${text.split("\n")[0]} [${frames}]` : text}`);
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
       if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
     }
