@@ -36,6 +36,12 @@ jobs:
       # runs before install as a fail-fast step of this required check.
       - name: Env inventory check
         run: bun run env:check
+      # db-audit gate (tools/db-audit): 285 tables classified
+      # identity/public/audit, cross-domain FKs, FORCE RLS / TO public /
+      # 598-definer GUC counts pinned at db/0334. Zero dependencies, so it
+      # also runs before install. A moved pin needs its reason in the PR.
+      - name: DB audit check (0334 classification)
+        run: bun tools/db-audit/audit.mjs --check
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run typecheck
 
