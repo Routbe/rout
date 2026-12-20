@@ -14,7 +14,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error zero-dependency .mjs tool, no type declarations
 import { auditSnapshot, checkReport } from "../../tools/db-audit/audit.mjs";
 
 const ROOT = join(__dirname, "..", "..");
