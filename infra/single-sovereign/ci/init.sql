@@ -362,3 +362,7 @@ CREATE TABLE public.badge_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.badge_events TO rout_app;
+
+-- IdentityCard reads the studio profile on the assets overview;
+-- profileQuery selects root_subdomain_status.
+ALTER TABLE public.profiles ADD COLUMN root_subdomain_status text;
