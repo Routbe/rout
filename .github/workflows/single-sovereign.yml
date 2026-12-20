@@ -88,11 +88,13 @@ jobs:
           grep -q '"useradd"' infra/single-sovereign/scripts/rout-pull.py && grep -q '"10004"' infra/single-sovereign/scripts/rout-pull.py
           grep -q 'useradd.*10004.*rout-cron' infra/single-sovereign/scripts/install.sh
           sudo groupadd --system --gid 10004 rout-cron && sudo useradd --system --uid 10004 --gid 10004 --no-create-home --shell /usr/sbin/nologin rout-cron
+          # ProtectHome hides /home/runner: run from /opt like the VM.
+          sudo cp -r infra/single-sovereign /opt/rout-single-sovereign-ci
           sudo systemd-run --wait --pipe -p User=10004 -p Group=10004 \
             -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
             -p NoNewPrivileges=yes -p IPAddressDeny=any -p IPAddressAllow=localhost \
             -p RestrictAddressFamilies="AF_INET AF_INET6 AF_UNIX" \
-            /usr/bin/python3 "$GITHUB_WORKSPACE/infra/single-sovereign/ci/test-cron.py"
+            /usr/bin/python3 /opt/rout-single-sovereign-ci/ci/test-cron.py
           python3 infra/single-sovereign/scripts/ram-sampler.py --once --output "$RUNNER_TEMP/ram.jsonl"
           python3 infra/single-sovereign/scripts/check-alerts.py --sampler "$RUNNER_TEMP/ram.jsonl" --min-available-mib 1 --min-disk-free-gib 0.1
           grep -q 'MemorySwapMax=0' infra/single-sovereign/systemd/rout-single.service
