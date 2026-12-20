@@ -339,11 +339,16 @@ try {
       30_000,
       "post-auth landing is the logged-in dashboard",
     );
-    await sleep(3000); // hydration + CommandCenter data
+    await waitFor(
+      "Boolean(document.querySelector('a[href=\"/dashboard/assets\"]'))",
+      60_000,
+      "dashboard renders assets link after session check",
+    );
     const assetsLink = await evl(
       "const a=document.querySelector('a[href=\"/dashboard/assets\"]'); if(a){a.click(); true} else false",
     );
-    check("dashboard links to /dashboard/assets (client nav)", assetsLink === true);
+    check("dashboard links to /dashboard/assets (client nav)", assetsLink === true,
+      assetsLink ? "" : `${await evl("location.href")} ${(await evl("document.body.innerText.slice(0,300)")) || ""}`);
     await waitFor(
       "location.pathname === '/dashboard/assets'",
       30_000,
@@ -396,7 +401,11 @@ try {
       30_000,
       "client navigation reaches /studio",
     );
-    await sleep(3000); // hydration + profile load
+    await waitFor(
+      "[...document.querySelectorAll('button[role=\"tab\"]')].some(b => /^(statistieken|analytics|statistiques|statistiken)$/i.test(b.getAttribute('aria-label') || b.textContent.trim()))",
+      60_000,
+      "studio renders analytics tab after profile load",
+    );
     const analyticsTab = await evl(
       `const b=[...document.querySelectorAll('button[role="tab"]')]
          .find(x=>/^(statistieken|analytics|statistiques|statistiken)$/i.test(x.getAttribute('aria-label')||x.textContent.trim()));

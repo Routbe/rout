@@ -194,3 +194,35 @@ AS $$
 $$;
 GRANT EXECUTE ON FUNCTION public.rout_current_user_id(),
   public.rout_resolve_account(text) TO rout_app;
+
+-- Account row for the logged-in fixture: getMyAccount joins profiles
+-- with user_roles and reads the private columns; the root-handle
+-- gate reads identity_verifications. Without these the authenticated
+-- layout never finishes its account check.
+ALTER TABLE public.profiles
+  ADD COLUMN email text, ADD COLUMN avatar_url text, ADD COLUMN tier text,
+  ADD COLUMN status text, ADD COLUMN verified boolean NOT NULL DEFAULT false,
+  ADD COLUMN verified_at timestamptz,
+  ADD COLUMN is_early_believer boolean NOT NULL DEFAULT false,
+  ADD COLUMN is_paid boolean NOT NULL DEFAULT false,
+  ADD COLUMN show_email_publicly boolean NOT NULL DEFAULT false,
+  ADD COLUMN forwarding_email text,
+  ADD COLUMN forwarding_email_verified boolean NOT NULL DEFAULT false,
+  ADD COLUMN forwarding_email_token text,
+  ADD COLUMN forwarding_email_token_expires_at timestamptz,
+  ADD COLUMN bluesky_did text, ADD COLUMN tagline text,
+  ADD COLUMN favicon_url text, ADD COLUMN theme text, ADD COLUMN card_style text,
+  ADD COLUMN verified_legal_name text, ADD COLUMN legal_first_name text,
+  ADD COLUMN legal_last_name text, ADD COLUMN last_city text,
+  ADD COLUMN last_country text, ADD COLUMN last_location_at timestamptz;
+UPDATE public.profiles SET email = 'hallo@rout.be', tier = 'free', status = 'active'
+ WHERE id = '00000000-0000-4000-8000-0000000000aa';
+CREATE TABLE public.user_roles (user_id uuid NOT NULL, role text NOT NULL);
+CREATE TABLE public.identity_verifications (
+  user_id uuid PRIMARY KEY, is_verified boolean NOT NULL DEFAULT false,
+  verification_provider text
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles,
+  public.identity_verifications TO rout_app;
+INSERT INTO public.user_roles (user_id, role)
+VALUES ('00000000-0000-4000-8000-0000000000aa', 'member');
