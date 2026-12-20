@@ -347,3 +347,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.notifications,
   public.user_presence_connections, public.user_integrations,
   public.workspaces, public.workspace_members TO rout_app;
 GRANT EXECUTE ON FUNCTION public.rout_accept_workspace_invites(text) TO rout_app;
+
+-- LanguageSync reads the account language on every signed-in page;
+-- its hook has try/finally without catch, so a missing column is an
+-- uncaught rejection on every route.
+ALTER TABLE public.profiles ADD COLUMN preferred_language text;
