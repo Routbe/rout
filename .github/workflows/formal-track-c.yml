@@ -76,6 +76,12 @@ jobs:
     # apt has no ocaml-nox candidate). Debian 13 + OCaml 5.4.
     container:
       image: ocaml/opam:debian-13-ocaml-5.4@sha256:8c62cc7b043f64833949d4049211997093b28a2f1b98377748d3e185ae301c04
+      # Image defaults to the opam user, which cannot write the
+      # runner temp/command files; run as root, opam root stays put.
+      options: --user root
+      env:
+        HOME: /home/opam
+        OPAMROOT: /home/opam/.opam
     env:
       # ProVerif 2.05 source distribution (no Linux binary is
       # published), pinned by SHA-512 + size and built with the
