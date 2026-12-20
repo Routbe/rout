@@ -7,9 +7,11 @@ OnFailure=rout-alert@%n.service
 
 [Service]
 Type=oneshot
-# Dedicated numeric uid (10004, next after rout-edge 10003): no passwd
-# entry needed on existing nodes, and every job instance plus the
-# heartbeat checker share one owner for /var/lib/rout-cron.
+# Dedicated uid 10004 (next after rout-edge 10003): every job instance
+# plus the heartbeat checker share one owner for /var/lib/rout-cron.
+# systemd refuses a bare numeric uid without a passwd entry (217/USER,
+# proven in CI), so rout-pull/install.sh create the rout-cron system
+# user on first apply/install.
 User=10004
 Group=10004
 # Least privilege: PID 1 reads this root-owned 0600 file; it carries

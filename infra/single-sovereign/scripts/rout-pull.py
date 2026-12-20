@@ -1044,6 +1044,20 @@ def sync_cron_schedule():
     timers = _cron_timers()
     if not timers:
         return
+    # User=10004 in the cron units needs a passwd entry: systemd
+    # refuses a bare numeric uid with 217/USER on Debian (proven in
+    # CI). Existing nodes have no rout-cron user yet, so the agent
+    # creates it on first apply; fresh nodes get it from install.sh.
+    # Fixture roots (CI test-pull) never touch the host passwd file.
+    if str(ROOT) == "/" and os.geteuid() == 0:
+        import pwd
+        try:
+            pwd.getpwuid(10004)
+        except KeyError:
+            run(["useradd", "--system", "--uid", "10004",
+                 "--no-create-home", "--shell", "/usr/sbin/nologin",
+                 "rout-cron"])
+            log("cron: created rout-cron user uid=10004")
     try:
         env_lines = ENV_FILE.read_text().splitlines()
     except OSError:

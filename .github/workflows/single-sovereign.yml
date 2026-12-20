@@ -85,6 +85,9 @@ jobs:
           # Runner + heartbeat under the unit sandbox shape (uid 10004,
           # loopback-only IP allowlist, strict filesystem): the sandbox
           # must not break the job it protects.
+          grep -q 'useradd.*10004.*rout-cron' infra/single-sovereign/scripts/rout-pull.py
+          grep -q 'useradd.*10004.*rout-cron' infra/single-sovereign/scripts/install.sh
+          sudo useradd --system --uid 10004 --no-create-home --shell /usr/sbin/nologin rout-cron
           sudo systemd-run --wait --pipe -p User=10004 -p Group=10004 \
             -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
             -p NoNewPrivileges=yes -p IPAddressDeny=any -p IPAddressAllow=localhost \

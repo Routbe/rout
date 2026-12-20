@@ -34,6 +34,9 @@ nft -c -f /etc/nftables.conf && nft -f /etc/nftables.conf
 cp "$BUNDLE_DIR"/systemd/*.service "$BUNDLE_DIR"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now rout-secrets.service rout-single.service rout-ram-sampler.service rout-alert-check.timer
+# Cron units run as uid 10004; systemd refuses a bare numeric uid
+# without a passwd entry (217/USER), so create the system user first.
+id rout-cron >/dev/null 2>&1 || useradd --system --uid 10004 --no-create-home --shell /usr/sbin/nologin rout-cron
 # Cron schedule (15 generated timers + heartbeat): active node only.
 # Standby is read from the rendered node env, same switch rout-pull
 # syncs on every apply; the marker makes the units skip even if a
