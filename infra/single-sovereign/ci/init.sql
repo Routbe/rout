@@ -270,3 +270,80 @@ ALTER TABLE public.profiles
   ADD COLUMN country_code text, ADD COLUMN subdomain_alias text,
   ADD COLUMN is_business boolean NOT NULL DEFAULT false, ADD COLUMN business_name text,
   ADD COLUMN is_influencer boolean NOT NULL DEFAULT false;
+
+-- Dashboard widget sources: every CommandCenter/assets panel reads
+-- its own table; missing ones surface as uncaught DB exceptions in
+-- the browser, which the zero-exception verdict rightly rejects.
+-- Minimal query-shaped tables, empty for the CI owner.
+CREATE TABLE public.notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+  kind text, title text, body text, read_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.profile_questions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL,
+  body text, answer text, is_quarantined boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.guestbook_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL,
+  body text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.bookings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), host_user_id uuid NOT NULL,
+  start_utc timestamptz NOT NULL, status text NOT NULL DEFAULT 'confirmed',
+  guest_name text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.oauth_consents (
+  user_id uuid NOT NULL, client_id text NOT NULL,
+  revoked_at timestamptz, granted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.identity_relays (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'active'
+);
+CREATE TABLE public.oauth_clients (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_id text NOT NULL, name text
+);
+CREATE TABLE public.identity_disclosure_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+  client_id text, disclosed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.lead_captures (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), handle text NOT NULL,
+  name text, message text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.oauth_email_forwarding_rules (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, client_id text
+);
+CREATE TABLE public.oauth_email_deliveries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rule_id uuid,
+  status text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.user_presence_connections (
+  user_id uuid NOT NULL, provider text, show_on_profile boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.user_integrations (
+  user_id uuid NOT NULL, provider text, visible boolean NOT NULL DEFAULT true,
+  connection_status text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.workspaces (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text, slug text,
+  avatar_url text, icon text, category text, plan text
+);
+CREATE TABLE public.workspace_members (
+  workspace_id uuid NOT NULL, user_id uuid NOT NULL, role text NOT NULL DEFAULT 'member'
+);
+ALTER TABLE public.users ADD COLUMN sunset_at timestamptz,
+  ADD COLUMN migrated_to_workspace_id uuid;
+CREATE OR REPLACE FUNCTION public.rout_accept_workspace_invites(p_email text)
+RETURNS void LANGUAGE sql AS $$ SELECT NULL::void $$;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.notifications,
+  public.profile_questions, public.guestbook_entries, public.bookings,
+  public.oauth_consents, public.identity_relays, public.oauth_clients,
+  public.identity_disclosure_logs, public.lead_captures,
+  public.oauth_email_forwarding_rules, public.oauth_email_deliveries,
+  public.user_presence_connections, public.user_integrations,
+  public.workspaces, public.workspace_members TO rout_app;
+GRANT EXECUTE ON FUNCTION public.rout_accept_workspace_invites(text) TO rout_app;

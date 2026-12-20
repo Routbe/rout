@@ -5,7 +5,7 @@
     "Caddyfile.internal": "sha256:2005bc0433c4a1666425d4d0ed07bf56a3ec279a088e49a80bfc4916400ccf13",
     "README.md": "sha256:7ae37e7a0eccd63322262e35fd33d91182f6022768331596a444019bc70f3757",
     "ci/fake-brevo.mjs": "sha256:7ccd49e2d8715a2272e838c965e9dc78755de1e5a4ee3fb327e0ea0389f8ad55",
-    "ci/init.sql": "sha256:56202dadb6ff7a292422b825d794ab84981a2a0c53c007216e4fd5dafa504969",
+    "ci/init.sql": "sha256:fa5434902878c0735eaede81b94d6dddd6fc82ad243d5239d21a93053b62037a",
     "ci/test-pull.py": "sha256:176a7997b7e0bf8fdd1556ace1cc0aed38dc10407714198f31caed059a55974b",
     "ci/test-secrets.sh": "sha256:cd77256285e327c888f2738e007c1cc2721668a61cd6f18c3c6cce02a4dfbb27",
     "ci/unbound.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc",
