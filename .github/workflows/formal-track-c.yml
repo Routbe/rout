@@ -99,6 +99,11 @@ jobs:
         run: |
           eval "$(opam env)"
           ocaml -version
+          # ProVerif's ./build needs ocamlfind; exact version pin
+          # (opam verifies the package hash from its repository).
+          opam install -y ocamlfind.1.9.8
+          eval "$(opam env)"
+          ocamlfind printconf path
           curl --fail --silent --show-error --location --retry 3 \
             -o "$RUNNER_TEMP/proverif2.05.tar.gz" "$PROVERIF_URL"
           test "$(stat -c%s "$RUNNER_TEMP/proverif2.05.tar.gz")" = "$PROVERIF_SIZE"
