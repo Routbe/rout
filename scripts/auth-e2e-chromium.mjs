@@ -622,6 +622,9 @@ try {
     if (e.method === "Page.frameNavigated" && !e.params.frame.parentId) {
       currentPage = e.params.frame.url;
     }
+    if (e.method === "Page.navigatedWithinDocument") {
+      currentPage = e.params.url;
+    }
     if (e.method === "Log.entryAdded" && e.params.entry.level === "error") {
       const text = e.params.entry.text || "";
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
