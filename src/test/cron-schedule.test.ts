@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { CRON_JOBS } from "../../scripts/cron-schedule";
 import { runCronJob } from "../../scripts/cron-runner";
+import { generatedCronFiles } from "../../scripts/generate-cron-systemd";
 import { devOriginsAllowed, selfhostEnabled } from "@/lib/runtime-env";
 import { trustedClientIp } from "@/lib/client-ip";
 import { beginDraining, installGracefulShutdown, isDraining, resetDrainingForTest } from "@/lib/draining";
@@ -33,6 +34,63 @@ describe("cron schedule completeness", () => {
       expect(job.timeoutSec).toBeGreaterThan(0);
     }
     expect(existsSync(join(ROOT, "deploy/systemd/rout-cron@.service"))).toBe(true);
+  });
+
+  it("single-sovereign bundle carries all 15 generated timers, byte-exact", () => {
+    // The v9 bundle is the live shape: timers that only exist under
+    // deploy/systemd never run there (cron-scheduler unproven on v9).
+    // Every generated file must match the generator output exactly, so
+    // a hand-edited timer or a schedule row without regeneration fails.
+    const generated = generatedCronFiles();
+    expect(CRON_JOBS).toHaveLength(15);
+    for (const [rel, content] of generated) {
+      const path = join(ROOT, rel);
+      expect(existsSync(path), rel).toBe(true);
+      expect(readFileSync(path, "utf8"), rel).toBe(content);
+    }
+    const bundleTimers = readdirSync(join(ROOT, "infra/single-sovereign/systemd"))
+      .filter((f) => f.startsWith("rout-cron-") && f.endsWith(".timer") && f !== "rout-cron-heartbeat.timer")
+      .sort();
+    expect(bundleTimers).toEqual(CRON_JOBS.map((j) => `rout-cron-${j.name}.timer`).sort());
+    for (const job of CRON_JOBS) {
+      expect(job.cadenceSec, job.name).toBeGreaterThan(0);
+      // A job that can run longer than its cadence piles up against the
+      // overlap lock and silently skips runs; heartbeat math assumes
+      // timeout < cadence.
+      expect(job.timeoutSec, job.name).toBeLessThan(job.cadenceSec);
+    }
+  });
+
+  it("bundle cron service is least-privilege and alarms on failure", () => {
+    const service = readFileSync(
+      join(ROOT, "infra/single-sovereign/systemd/rout-cron@.service"),
+      "utf8",
+    );
+    // Only the two-key cron env, never the full app runtime env.
+    expect(service).toContain("EnvironmentFile=/run/rout-cron/runtime.env");
+    expect(service).not.toContain("/run/rout-app/runtime.env");
+    expect(service).not.toMatch(/DATABASE_URL|ROUT_VAULT_KEK|BETTER_AUTH_SECRET/);
+    // Failure must alarm through the existing alert unit, and a standby
+    // node must skip (ExecCondition) instead of failing every cadence.
+    expect(service).toContain("OnFailure=rout-alert@%n.service");
+    expect(service).toContain("ExecCondition=/usr/bin/test ! -e /etc/rout/cron-standby");
+    // Loopback only: the runner may not reach anything but the app.
+    expect(service).toContain("IPAddressDeny=any");
+    expect(service).toContain("IPAddressAllow=localhost");
+    expect(service).toContain("User=10004");
+    expect(service).not.toContain("docker");
+    const heartbeat = readFileSync(
+      join(ROOT, "infra/single-sovereign/systemd/rout-cron-heartbeat.service"),
+      "utf8",
+    );
+    expect(heartbeat).toContain("OnFailure=rout-alert@%n.service");
+    expect(heartbeat).toContain("ExecCondition=/usr/bin/test ! -e /etc/rout/cron-standby");
+    const heartbeatTimer = readFileSync(
+      join(ROOT, "infra/single-sovereign/systemd/rout-cron-heartbeat.timer"),
+      "utf8",
+    );
+    expect(heartbeatTimer).toContain("OnUnitActiveSec=1min");
+    expect(heartbeatTimer).toContain("Unit=rout-cron-heartbeat.service");
   });
 });
 

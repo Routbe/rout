@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "jobs": [
+    {
+      "name": "deliver-webhooks",
+      "onCalendar": "*:0/5",
+      "timeoutSec": 240,
+      "cadenceSec": 300
+    },
+    {
+      "name": "scan-transfers",
+      "onCalendar": "*:0/10",
+      "timeoutSec": 300,
+      "cadenceSec": 600
+    },
+    {
+      "name": "availability",
+      "onCalendar": "hourly",
+      "timeoutSec": 600,
+      "cadenceSec": 3600
+    },
+    {
+      "name": "check-dns",
+      "onCalendar": "hourly",
+      "timeoutSec": 600,
+      "cadenceSec": 3600
+    },
+    {
+      "name": "sync-socials",
+      "onCalendar": "hourly",
+      "timeoutSec": 600,
+      "cadenceSec": 3600
+    },
+    {
+      "name": "sync-followers",
+      "onCalendar": "*-*-* 01,07,13,19:15:00",
+      "timeoutSec": 900,
+      "cadenceSec": 21600
+    },
+    {
+      "name": "cleanup-assets",
+      "onCalendar": "*-*-* 03:00:00",
+      "timeoutSec": 900,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "audit-checkpoint",
+      "onCalendar": "*-*-* 03:20:00",
+      "timeoutSec": 300,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "attestation-sweep",
+      "onCalendar": "*-*-* 03:30:00",
+      "timeoutSec": 600,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "purge-altcha",
+      "onCalendar": "*-*-* 03:40:00",
+      "timeoutSec": 300,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "purge-shared-files",
+      "onCalendar": "*-*-* 03:50:00",
+      "timeoutSec": 900,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "purge-agent-workspaces",
+      "onCalendar": "*-*-* 04:00:00",
+      "timeoutSec": 600,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "purge-accounts",
+      "onCalendar": "*-*-* 04:10:00",
+      "timeoutSec": 900,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "sunset-scrubber",
+      "onCalendar": "*-*-* 04:20:00",
+      "timeoutSec": 900,
+      "cadenceSec": 86400
+    },
+    {
+      "name": "secureshield-billing",
+      "onCalendar": "*-*-* 04:30:00",
+      "timeoutSec": 600,
+      "cadenceSec": 86400
+    }
+  ]
+}

@@ -48,6 +48,23 @@ without separate akkoord.**
   enforcement returns only with real external witnesses.
 - Swap off (`swapoff`, masked swap target, `MemorySwapMax=0`,
   compose `memswap_limit` equals `mem_limit`).
+- Cron: all 15 `/api/public/cron/*` jobs run from generated systemd
+  timers in this bundle (`scripts/cron-schedule.ts` is the source;
+  `scripts/generate-cron-systemd.ts` renders timers, `rout-cron@.service`
+  and `cron-schedule.json`, byte-checked in CI). The host-side runner
+  (`scripts/rout-cron.py`, uid 10004, `IPAddressAllow=localhost`) gets
+  exactly `CRON_SECRET` + `CLEANUP_ORIGIN` in root-owned
+  `/run/rout-cron/runtime.env` — never the full app env, no docker
+  socket. `rout-pull.py`/`install.sh` enable the timers only on the
+  active node (standby: disabled + `/etc/rout/cron-standby` marker
+  skip; the app also hard-404s cron on standby), prune stale cron
+  units on bundle swap/rollback, and write the heartbeat baseline on
+  first enable/promotion. A job failure fires `rout-alert@` via
+  `OnFailure`; `rout-cron-heartbeat.timer` (1 min) alarms when a job
+  has not succeeded for >2x its cadence, catching disabled/dead
+  timers OnFailure cannot see. Audit-checkpoint storage needs
+  db-pending/0335 (SECURITY DEFINER, prepared not applied) applied
+  before this code deploys.
 - RAM sampler: 10s JSONL with MemAvailable, PSI, cgroup
   `memory.peak/events`, PSS by process; alert check every minute for
   OOM/RAM/disk, systemd `OnFailure` webhook/logger route.

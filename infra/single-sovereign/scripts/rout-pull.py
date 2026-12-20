@@ -66,6 +66,12 @@ INSTANCE_ID_FILE = ROOT / "etc/rout/instance-id"
 DOCKER_DAEMON_JSON = ROOT / "etc/docker/daemon.json"
 DOCKER_ROOT = ROOT / "var/lib/docker"
 JOURNALD_DROPIN = ROOT / "etc/systemd/journald.conf.d/rout.conf"
+# Cron schedule state: standby marker (world-readable, no secret; the
+# cron units ExecCondition on it and the heartbeat checker skips on
+# standby) + heartbeat state dir (enabled-at baseline, per-job
+# heartbeats written by rout-cron.py as uid 10004).
+CRON_STANDBY_MARKER = ROOT / "etc/rout/cron-standby"
+CRON_STATE_DIR = ROOT / "var/lib/rout-cron"
 # Shared with rout-prune.py: a prune must never race a deploy.
 DEPLOY_LOCK = ROOT / "run/rout-deploy.lock"
 # Disk preflight: prune below 15GiB free, abort the apply below 8GiB
@@ -769,6 +775,7 @@ def install_bundle(desired, tags, instance=None):
         # listener that conflicts with Caddy's own dual-stack bind.
         for legacy in LEGACY_V6_UNITS:
             (SYSTEMD_DIR / legacy).unlink(missing_ok=True)
+        _prune_stale_cron_units()
         run([SYSTEMCTL, "daemon-reload"])
     # Persist exactly this ruleset as /etc/nftables.conf: nftables.service
     # loads that file at boot, and the Debian package default there
@@ -915,6 +922,7 @@ def rollback_to_prev():
         for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
             if unit.suffix in (".service", ".timer", ".socket"):
                 shutil.copyfile(unit, SYSTEMD_DIR / unit.name)
+        _prune_stale_cron_units()
         run([SYSTEMCTL, "daemon-reload"])
     nft_src = BUNDLE_DIR / "nftables-single.nft"
     if nft_src.is_file():
@@ -925,6 +933,8 @@ def rollback_to_prev():
     if not SKIP_SYSTEMD:
         run([SYSTEMCTL, "restart", "rout-single.service"])
     health_gate()
+    # Cron state follows the restored env/bundle, not the failed one.
+    sync_cron_schedule()
     marker("rollback_ok")
     log("rollback: N-1 restored and healthy")
     return True
@@ -985,6 +995,80 @@ def clear_failures():
         pass
 
 
+def _cron_timers():
+    """Generated cron timers in the installed bundle, heartbeat last.
+    Empty for a pre-cron bundle (rollback generation): sync is a no-op
+    and stale-unit pruning has already removed any newer units."""
+    systemd = BUNDLE_DIR / "systemd"
+    if not systemd.is_dir():
+        return []
+    timers = sorted(u.name for u in systemd.glob("rout-cron-*.timer")
+                    if u.name != "rout-cron-heartbeat.timer")
+    if (systemd / "rout-cron-heartbeat.timer").is_file():
+        timers.append("rout-cron-heartbeat.timer")
+    return timers
+
+
+def _prune_stale_cron_units():
+    """Remove installed rout-cron units the bundle no longer carries
+    (job removed from the schedule, or rollback to a pre-cron bundle):
+    a leftover enabled timer would keep firing a deleted job or point
+    at a runner script the restored bundle does not have."""
+    bundle_units = {u.name for u in (BUNDLE_DIR / "systemd").glob("rout-cron*")} \
+        if (BUNDLE_DIR / "systemd").is_dir() else set()
+    stale = [u for u in sorted(SYSTEMD_DIR.glob("rout-cron*"))
+             if u.name not in bundle_units]
+    if not stale:
+        return
+    if not SKIP_SYSTEMD:
+        subprocess.run([SYSTEMCTL, "disable", "--now",
+                        *[u.name for u in stale if u.suffix == ".timer"]],
+                       capture_output=True, text=True, timeout=60)
+    for unit in stale:
+        unit.unlink(missing_ok=True)
+        log(f"cron: pruned stale unit {unit.name}")
+
+
+def sync_cron_schedule():
+    """Enable the 15 cron timers + heartbeat on the active node,
+    disable them on standby. Role comes from the rendered env file
+    (ROUT_STANDBY), the same switch compose uses to 404 cron in the
+    app: exactly one node runs scheduled work. The marker file is the
+    unit-level second line (ExecCondition) if a timer is ever enabled
+    by hand on standby. Enabling is strict (a broken timer must fail
+    the apply visibly, CI systemd-analyze-verifies the units);
+    disabling is tolerant because marker + app 404 already prevent
+    double-runs. The enabled-at baseline is (re)written on first
+    enable and on promotion, so the heartbeat checker does not
+    false-alarm before the first daily run."""
+    timers = _cron_timers()
+    if not timers:
+        return
+    try:
+        env_lines = ENV_FILE.read_text().splitlines()
+    except OSError:
+        env_lines = []
+    standby = "ROUT_STANDBY=true" in env_lines
+    if standby:
+        CRON_STANDBY_MARKER.parent.mkdir(parents=True, exist_ok=True)
+        write_bytes_atomic(CRON_STANDBY_MARKER, b"standby\n", 0o644)
+        if not SKIP_SYSTEMD:
+            subprocess.run([SYSTEMCTL, "disable", "--now", *timers],
+                           capture_output=True, text=True, timeout=60)
+        log("cron: standby, timers disabled")
+        return
+    promotion = CRON_STANDBY_MARKER.exists()
+    CRON_STANDBY_MARKER.unlink(missing_ok=True)
+    baseline = CRON_STATE_DIR / "enabled-at"
+    if promotion or not baseline.exists():
+        CRON_STATE_DIR.mkdir(parents=True, exist_ok=True)
+        write_bytes_atomic(baseline, f"{int(time.time())}\n".encode(), 0o644)
+    if not SKIP_SYSTEMD:
+        run([SYSTEMCTL, "enable", *timers])
+        run([SYSTEMCTL, "start", *timers])
+    log(f"cron: active, {len(timers)} timers enabled")
+
+
 def activate():
     # Prove secret decryption into tmpfs before starting the app, exactly
     # like install.sh; rout-secrets.py refuses admin KEK/cron material.
@@ -993,10 +1077,16 @@ def activate():
         os.chmod(d, 0o700)
         if os.geteuid() == 0:
             os.chown(d, uid, uid)
+    # Cron runtime dir stays root-owned 0700: PID 1 reads the two-key
+    # cron env file, the runner uid never reads it from disk.
+    cron_run = ROOT / "run/rout-cron"
+    cron_run.mkdir(parents=True, exist_ok=True)
+    os.chmod(cron_run, 0o700)
     env = {**os.environ,
            "ROUT_SECRETS_DIR": str(SECRETS_DIR),
            "ROUT_SECRETS_APP_RUNTIME": str(ROOT / "run/rout-app/runtime.env"),
            "ROUT_SECRETS_ADMIN_RUNTIME": str(ROOT / "run/rout-admin/runtime.env"),
+           "ROUT_SECRETS_CRON_RUNTIME": str(ROOT / "run/rout-cron/runtime.env"),
            "ROUT_SECRETS_SOPS_BIN": os.environ.get(
                "ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")}
     run([sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py")], env=env)
@@ -1178,6 +1268,10 @@ def activate():
             except Exception as diag_error:
                 log(f"activate-diag db-probe failed: {diag_error}")
             raise
+    # App restarted: now sync the cron schedule to this node's role
+    # (catch-up timers fire against a started app; the runner also
+    # health-waits). A restart failure above leaves cron untouched.
+    sync_cron_schedule()
 
 
 def diag_v6():

@@ -4,7 +4,10 @@
 Production contract:
 - ciphertext and the age identity live under /etc/rout/secrets (root-only);
 - plaintext is written only to /run/rout-app/runtime.env and
-  /run/rout-admin/runtime.env, mode 0600, owned by the app users;
+  /run/rout-admin/runtime.env, mode 0600, owned by the app users, plus
+  /run/rout-cron/runtime.env (root-owned 0600, read by PID 1 for the
+  cron units) carrying exactly CRON_SECRET + CLEANUP_ORIGIN — the cron
+  runner never sees the full app env;
 - both files are decrypted and validated before either is installed;
 - any failure removes both runtime files (fail closed, no stale secrets);
 - secret values are never printed.
@@ -269,10 +272,15 @@ def main() -> int:
     admin_runtime = env_path(
         "ROUT_SECRETS_ADMIN_RUNTIME", "/run/rout-admin/runtime.env"
     )
+    cron_runtime = env_path("ROUT_SECRETS_CRON_RUNTIME", "/run/rout-cron/runtime.env")
     app_uid = int(os.environ.get("ROUT_SECRETS_APP_UID", "10001"))
     admin_uid = int(os.environ.get("ROUT_SECRETS_ADMIN_UID", "10002"))
+    # Root-owned: systemd (PID 1) reads EnvironmentFile before dropping
+    # to the cron uid, so no app/monitor user can read the cron secret.
+    cron_uid = int(os.environ.get(
+        "ROUT_SECRETS_CRON_UID", "0" if os.geteuid() == 0 else str(os.geteuid())))
     sops_bin = os.environ.get("ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")
-    runtime_paths = [app_runtime, admin_runtime]
+    runtime_paths = [app_runtime, admin_runtime, cron_runtime]
 
     try:
         check_regular_file(identity, "age identity", 0o600)
@@ -280,6 +288,7 @@ def main() -> int:
         check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o600)
         check_runtime_dir(app_runtime, app_uid, "rout")
         check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
+        check_runtime_dir(cron_runtime, cron_uid, "rout-cron")
 
         app_plain = decrypt(sops_bin, identity, app_ciphertext, "rout")
         admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
@@ -288,11 +297,19 @@ def main() -> int:
         validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
         validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
 
-        # Both plaintexts are valid before either runtime file appears.
+        # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
+        # The cron file is derived, never copied: exactly the two keys
+        # the runner needs, origin pinned to the loopback app publish
+        # (a CLEANUP_ORIGIN in the app env cannot redirect cron calls).
+        cron_values = {
+            "CRON_SECRET": app_values["CRON_SECRET"],
+            "CLEANUP_ORIGIN": "http://127.0.0.1:3000",
+        }
         write_atomic(app_runtime, render_runtime(app_values), app_uid)
         try:
             write_atomic(admin_runtime, render_runtime(admin_values), admin_uid)
+            write_atomic(cron_runtime, render_runtime(cron_values), cron_uid)
         except BaseException:
             remove_runtime(runtime_paths)
             raise
@@ -306,7 +323,7 @@ def main() -> int:
     except OSError:
         boot_id = "unknown"
     # Console-visible reboot proof marker; contains no secret material.
-    print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin decrypted to tmpfs mode=0600")
+    print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin+cron decrypted to tmpfs mode=0600")
     return 0
 
 

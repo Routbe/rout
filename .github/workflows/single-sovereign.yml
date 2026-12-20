@@ -65,6 +65,31 @@ jobs:
         run: |
           set -euo pipefail
           python3 infra/single-sovereign/scripts/verify-bundle.py infra/single-sovereign
+          # Cron: runner/heartbeat contract against a real local HTTP
+          # server, and every generated timer + the cron/heartbeat
+          # services must pass systemd's own unit verification.
+          python3 infra/single-sovereign/ci/test-cron.py
+          test "$(ls infra/single-sovereign/systemd/rout-cron-*.timer | grep -vc heartbeat)" = 15
+          systemd-analyze verify infra/single-sovereign/systemd/rout-cron@.service infra/single-sovereign/systemd/rout-cron-heartbeat.service infra/single-sovereign/systemd/rout-cron-heartbeat.timer infra/single-sovereign/systemd/rout-cron-*.timer infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'EnvironmentFile=/run/rout-cron/runtime.env' infra/single-sovereign/systemd/rout-cron@.service
+          ! grep -q '/run/rout-app/runtime.env' infra/single-sovereign/systemd/rout-cron@.service
+          grep -q 'OnFailure=rout-alert@%n.service' infra/single-sovereign/systemd/rout-cron@.service
+          grep -q 'IPAddressAllow=localhost' infra/single-sovereign/systemd/rout-cron@.service
+          # Real systemd parsing proof: rout-secrets.py renders the cron
+          # env single-quoted (compose dotenv shape); PID 1 must hand
+          # the runner the unquoted value, % included, or every cron
+          # call would fail auth on the VM while CI stayed green.
+          printf "CRON_SECRET='a%%b c'\nCLEANUP_ORIGIN='http://127.0.0.1:3000'\n" > "$RUNNER_TEMP/cron.env"
+          sudo systemd-run --wait --pipe -p EnvironmentFile="$RUNNER_TEMP/cron.env" \
+            /usr/bin/python3 -c 'import os; assert os.environ["CRON_SECRET"] == "a%b c", repr(os.environ.get("CRON_SECRET")); assert os.environ["CLEANUP_ORIGIN"] == "http://127.0.0.1:3000"'
+          # Runner + heartbeat under the unit sandbox shape (uid 10004,
+          # loopback-only IP allowlist, strict filesystem): the sandbox
+          # must not break the job it protects.
+          sudo systemd-run --wait --pipe -p User=10004 -p Group=10004 \
+            -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
+            -p NoNewPrivileges=yes -p IPAddressDeny=any -p IPAddressAllow=localhost \
+            -p RestrictAddressFamilies="AF_INET AF_INET6 AF_UNIX" \
+            /usr/bin/python3 "$GITHUB_WORKSPACE/infra/single-sovereign/ci/test-cron.py"
           python3 infra/single-sovereign/scripts/ram-sampler.py --once --output "$RUNNER_TEMP/ram.jsonl"
           python3 infra/single-sovereign/scripts/check-alerts.py --sampler "$RUNNER_TEMP/ram.jsonl" --min-available-mib 1 --min-disk-free-gib 0.1
           grep -q 'MemorySwapMax=0' infra/single-sovereign/systemd/rout-single.service

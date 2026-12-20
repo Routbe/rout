@@ -41,6 +41,12 @@ def main():
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
                      "rout-prune.service", "rout-prune.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
+        # Cron schedule: all 15 generated timers + service + heartbeat.
+        for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
+            shutil.copyfile(unit, bundle / "systemd" / unit.name)
+        shutil.copyfile(BUNDLE / "cron-schedule.json", bundle / "cron-schedule.json")
+        for script in ("rout-cron.py", "rout-cron-heartbeat.py"):
+            shutil.copyfile(BUNDLE / "scripts" / script, bundle / "scripts" / script)
         (bundle / "docker").mkdir()
         shutil.copyfile(BUNDLE / "docker/daemon.json",
                         bundle / "docker/daemon.json")
@@ -253,6 +259,17 @@ def main():
         assert "systemctl restart docker" in log, log
         assert "systemctl restart systemd-journald" in log, log
         assert "systemctl enable rout-prune.timer" in log, log
+        # Legacy node is active: all 15 cron timers + heartbeat enabled
+        # and started, baseline written, no standby marker.
+        cron_timers = sorted(p.name for p in
+                             (root / "etc/systemd/system").glob("rout-cron-*.timer")
+                             if p.name != "rout-cron-heartbeat.timer")
+        assert len(cron_timers) == 15, cron_timers
+        assert "rout-cron-deliver-webhooks.timer" in log, log
+        assert "rout-cron-audit-checkpoint.timer" in log, log
+        assert "rout-cron-heartbeat.timer" in log, log
+        assert (root / "var/lib/rout-cron/enabled-at").exists()
+        assert not (root / "etc/rout/cron-standby").exists()
         # Bundle ruleset persisted as /etc/nftables.conf for boot load,
         # even with SKIP_NFT: the Debian default there (flush + forward
         # drop) is what blackholed gen4 container egress.
@@ -536,6 +553,11 @@ def main():
         assert "CADDYFILE=./Caddyfile.internal\n" in env2_text, env2_text
         applied2 = json.loads((root2 / "var/lib/rout-pull/applied.json").read_text())
         assert applied2["instance"] == "v9" and applied2["role"] == "standby"
+        # Standby: cron timers disabled, marker present (unit-level
+        # skip), heartbeat never enabled beside live.
+        assert (root2 / "etc/rout/cron-standby").exists()
+        log2 = calls.read_text()
+        assert "systemctl disable --now rout-cron-" in log2, log2
 
         # Self-heal: the bootstrap agent that first applies gen2 on
         # v9 predates ROUT_STANDBY rendering, so its env lacks the key
@@ -569,7 +591,13 @@ def main():
         # apply (cutover), not swallowed by the noop path.
         desired_v9(2, main_sha, role="active", caddy_mode="acme",
                    secrets=False)
+        calls.write_text("")
         pull2(0)
+        # Promotion: marker removed, baseline (re)written, timers on.
+        assert not (root2 / "etc/rout/cron-standby").exists()
+        assert (root2 / "var/lib/rout-cron/enabled-at").exists()
+        assert "rout-cron-deliver-webhooks.timer" in calls.read_text(), \
+            calls.read_text()
         env2_text = (root2 / "etc/rout/single-sovereign.env").read_text()
         assert "ROUT_INSTANCE_ROLE=active\n" in env2_text, env2_text
         assert "ROUT_STANDBY=false\n" in env2_text, env2_text
@@ -787,7 +815,7 @@ def main():
               "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist, "
               "legacy-env-exact, daemon-journald-install, applied-prev, "
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
-              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, "
+              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, cron-active-standby-promotion, "
               "auto-rollback-n-1, circuit-breaker-3, diag-sidecars")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
