@@ -26,7 +26,17 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA neon_auth TO rout_a
 -- with the db/0334 CHECK above active. Owner e-mail so the admin
 -- portal may receive sign-in mail; login_codes + OTP functions mirror
 -- db/0232 semantics for the 6-digit code.
-CREATE TABLE public.users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), auth_user_id uuid, user_metadata jsonb NOT NULL DEFAULT '{}'::jsonb);
+CREATE TABLE public.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), auth_user_id uuid,
+  email text NOT NULL DEFAULT '', email_normalized text GENERATED ALWAYS AS (lower(email)) STORED,
+  email_confirmed_at timestamptz, last_sign_in_at timestamptz,
+  user_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  app_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  is_disabled boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  account_status text NOT NULL DEFAULT 'active'
+);
 CREATE TABLE public.login_codes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email_hash text NOT NULL, code_hash text NOT NULL, link text NOT NULL, expires_at timestamptz NOT NULL, attempts int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now());
 CREATE OR REPLACE FUNCTION public.rout_stateless_otp_issue(p_kind text, p_key text, p_code_hash text, p_payload text, p_ttl_sec int)
 RETURNS text LANGUAGE plpgsql AS $$
@@ -58,7 +68,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.users, public.login_codes TO rout
 GRANT EXECUTE ON FUNCTION public.rout_stateless_otp_issue(text,text,text,text,int), public.rout_stateless_otp_verify(text,text,text) TO rout_app;
 INSERT INTO neon_auth."user" (id, name, email, "emailVerified", "twoFactorEnabled")
 VALUES ('00000000-0000-4000-8000-0000000000aa', 'CI Owner', 'hallo@rout.be', true, false);
-INSERT INTO public.users (auth_user_id) VALUES ('00000000-0000-4000-8000-0000000000aa');
+INSERT INTO public.users (id, auth_user_id, email, email_confirmed_at, user_metadata)
+VALUES ('00000000-0000-4000-8000-0000000000aa',
+        '00000000-0000-4000-8000-0000000000aa', 'hallo@rout.be', now(),
+        '{"neon_auth_id":"00000000-0000-4000-8000-0000000000aa","full_name":"CI Owner"}'::jsonb);
 CREATE TABLE public.altcha_used (signature text PRIMARY KEY, expires_at timestamptz NOT NULL);
 CREATE TABLE public.signin_throttle (identity_hash text PRIMARY KEY, failures int NOT NULL DEFAULT 0, window_started_at timestamptz NOT NULL DEFAULT now());
 CREATE OR REPLACE FUNCTION public.rout_altcha_verify_and_burn(p_signature text, p_expires_at timestamptz)
@@ -83,3 +96,101 @@ RETURNS int LANGUAGE sql STABLE AS $$
 $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.altcha_used, public.signin_throttle TO rout_app;
 GRANT EXECUTE ON FUNCTION public.rout_altcha_verify_and_burn(text,timestamptz), public.rout_altcha_purge(), public.rout_altcha_store_ready(), public.rout_signin_throttle_failures(text) TO rout_app;
+
+-- Logged-in dashboard chart fixture seed (2026-12-20): the auth e2e
+-- gate client-navigates the real-mail session to /dashboard/assets
+-- and the Studio analytics tab and asserts real chart content under
+-- Trusted Types enforcement. Minimal baseline-shaped tables for the
+-- owner above: one tracked QR with scans spread over the last days
+-- (sparkline + recharts series) and profile visits on several days
+-- (visitor day chart). Counts vary per day so bar heights differ.
+CREATE TABLE public.tracked_qrs (
+  id uuid PRIMARY KEY, user_id uuid, slug text NOT NULL,
+  dashboard_token text NOT NULL, kind text NOT NULL, label text,
+  target_type text NOT NULL, target_url text NOT NULL,
+  custom_domain text, short_link_enabled boolean NOT NULL DEFAULT false,
+  is_active boolean NOT NULL DEFAULT true, expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(), workspace_id uuid
+);
+CREATE TABLE public.qr_scans (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tracked_qr_id uuid NOT NULL, scanned_at timestamptz NOT NULL,
+  country text, device text, browser text, os text, user_agent text
+);
+CREATE TABLE public.saved_qrs (
+  id uuid PRIMARY KEY, user_id uuid NOT NULL, name text NOT NULL,
+  qr_type text NOT NULL, qr_value text NOT NULL,
+  config jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.profile_visits (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  profile_user_id uuid, handle text NOT NULL, space text NOT NULL,
+  path text, locale text, country text, device text, visitor_hash text,
+  created_at timestamptz NOT NULL DEFAULT now(), workspace_id uuid
+);
+CREATE TABLE public.profile_link_clicks (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  profile_user_id uuid, handle text NOT NULL, block_id text NOT NULL,
+  label text, space text NOT NULL, visitor_hash text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.tracked_qrs, public.qr_scans,
+  public.saved_qrs, public.profile_visits, public.profile_link_clicks TO rout_app;
+INSERT INTO public.tracked_qrs (id, user_id, slug, dashboard_token, kind, label, target_type, target_url)
+VALUES ('00000000-0000-4000-8000-0000000000bb',
+        '00000000-0000-4000-8000-0000000000aa',
+        'ci-chart', 'ci-dashboard-token', 'link', 'CI chart QR',
+        'url', 'https://rout.be/');
+INSERT INTO public.saved_qrs (id, user_id, name, qr_type, qr_value)
+VALUES ('00000000-0000-4000-8000-0000000000cc',
+        '00000000-0000-4000-8000-0000000000aa',
+        'CI saved QR', 'url', 'https://rout.be/');
+INSERT INTO public.qr_scans (tracked_qr_id, scanned_at)
+SELECT '00000000-0000-4000-8000-0000000000bb',
+       now() - make_interval(days => d, hours => h)
+  FROM (VALUES (0,1),(0,2),(0,3),(0,4),(0,5),(0,6),
+               (1,1),(1,2),(1,3),
+               (3,1),(3,2),(3,3),(3,4),(3,5),(3,6),(3,7),(3,8),
+               (6,1),(6,2),
+               (10,1),(10,2),(10,3),(10,4)) AS s(d,h);
+INSERT INTO public.profile_visits (profile_user_id, handle, space, path, locale, country, device, visitor_hash, created_at)
+SELECT '00000000-0000-4000-8000-0000000000aa', 'ci-owner', 'root', '/',
+       'nl', 'BE', 'mobile', 'ci-visitor-' || n,
+       now() - make_interval(days => d, hours => h)
+  FROM (VALUES (0,1,1),(0,2,2),(0,3,3),(0,4,4),
+               (2,1,5),(2,2,6),
+               (5,1,7),(5,2,8),(5,3,9),(5,4,10),(5,5,11),(5,6,12)) AS s(d,h,n);
+INSERT INTO public.profile_link_clicks (profile_user_id, handle, block_id, label, space, visitor_hash, created_at)
+VALUES ('00000000-0000-4000-8000-0000000000aa', 'ci-owner', 'ci-block',
+        'CI link', 'root', 'ci-visitor-1', now() - interval '1 day');
+
+-- Session bridge for the logged-in fixture: bridgeIdentity resolves
+-- the member through rout_resolve_account (db/0277 semantics) and
+-- reads public.users; without these the post-auth landing answers
+-- session_missing despite a valid session cookie, which the old
+-- cookie-only assertion could not see.
+CREATE TABLE public.profiles (
+  id uuid PRIMARY KEY, username text, display_name text, blocks jsonb NOT NULL DEFAULT '[]'::jsonb
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO rout_app;
+INSERT INTO public.profiles (id, username, display_name)
+VALUES ('00000000-0000-4000-8000-0000000000aa', 'ci-owner', 'CI Owner');
+CREATE OR REPLACE FUNCTION public.rout_current_user_id() RETURNS uuid
+  LANGUAGE sql STABLE
+  AS $$ SELECT nullif(current_setting('rout.user_id', true), '')::uuid $$;
+CREATE OR REPLACE FUNCTION public.rout_resolve_account(p_identifier text)
+RETURNS TABLE(user_id uuid, email text, username text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT u.id, CASE WHEN u.email_normalized = pg_catalog.lower(p_identifier) THEN u.email END, p.username
+    FROM public.users u LEFT JOIN public.profiles p ON p.id = u.id
+   WHERE public.rout_current_user_id() IS NOT NULL AND u.account_status = 'active'
+     AND (pg_catalog.lower(p.username) = pg_catalog.lower(pg_catalog.ltrim(p_identifier, '@'))
+          OR u.email_normalized = pg_catalog.lower(p_identifier))
+   LIMIT 1
+$$;
+GRANT EXECUTE ON FUNCTION public.rout_current_user_id(),
+  public.rout_resolve_account(text) TO rout_app;
