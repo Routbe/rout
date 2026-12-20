@@ -22,7 +22,14 @@
  *      together prove the enclave started and replied. Any runtime
  *      exception (incl. TrustedHTML sink throws, which the old
  *      /trustedscript/ filter missed) fails the gate.
- *   5. Former identity-policy surfaces under TT enforcement, reached
+ *   5. Logged-in dashboard charts (real-mail mode, public host): the
+ *      session from the code redeem client-navigates to
+ *      /dashboard/assets, where the scan Sparkline and the visitor
+ *      DayChart must render seeded real content (DynStyle bars via
+ *      CSSOM on a client mount), then on to the Studio analytics tab
+ *      whose recharts AreaChart must draw its area path and tooltip.
+ *      This was the last TT surface with no logged-in fixture.
+ *   6. Former identity-policy surfaces under TT enforcement, reached
  *      by client-side navigation where the app links there: gateway
  *      (JSON-LD head script + DynStyle), QR frame library + framed
  *      preview (SVG as React elements), /developers button-kit
@@ -317,6 +324,118 @@ try {
       const bodyText = await evl("document.body.innerText.slice(0,200)");
       check("code+link verify created session/2FA, no HTTP 500", sessionOk, `${loc} ${bodyText}`);
     }
+  }
+
+  // 2b. Logged-in dashboard charts, reached by client navigation.
+  // Only real-mail mode has a session, and only the public host serves
+  // the dashboard (the admin host lands on /admin). The CI seed gives
+  // the owner tracked-QR scans and profile visits, so every chart
+  // below must show real content — an empty-state render fails here
+  // instead of passing as a clean page load. The zero CSP/TT-error
+  // and zero-exception verdicts at the end cover this whole leg.
+  if (realMailEmail && !expectXRobots) {
+    await waitFor(
+      "location.pathname.startsWith('/dashboard')",
+      30_000,
+      "post-auth landing is the logged-in dashboard",
+    );
+    await sleep(3000); // hydration + CommandCenter data
+    const assetsLink = await evl(
+      "const a=document.querySelector('a[href=\"/dashboard/assets\"]'); if(a){a.click(); true} else false",
+    );
+    check("dashboard links to /dashboard/assets (client nav)", assetsLink === true);
+    await waitFor(
+      "location.pathname === '/dashboard/assets'",
+      30_000,
+      "client navigation reaches /dashboard/assets",
+    );
+    // Sparkline: 14 DynStyle bars, seeded scans make some tall. The
+    // bars mount client-side, so their heights arrive via CSSOM —
+    // exactly the style sink class TT/CSP enforcement must not break.
+    await waitFor(
+      `[...document.querySelectorAll('div[role="img"]')].some(el => el.children.length === 14)`,
+      30_000,
+      "dashboard scan sparkline renders 14 bars",
+    );
+    const spark = await evl(
+      `(() => { const el=[...document.querySelectorAll('div[role="img"]')].find(e=>e.children.length===14);
+        if(!el) return null;
+        const heights=[...el.children].map(c=>c.getBoundingClientRect().height);
+        return { bars: heights.length, tall: heights.filter(h=>h>8).length,
+                 max: Math.round(Math.max(...heights)) }; })()`,
+    );
+    check(
+      "sparkline bars carry seeded scan heights (CSSOM, not empty state)",
+      Boolean(spark && spark.bars === 14 && spark.tall >= 3 && spark.max > 20),
+      JSON.stringify(spark),
+    );
+    // Visitor DayChart: one titled bar per seeded visit day.
+    await waitFor(
+      `[...document.querySelectorAll('div[role="img"] div[title]')].length >= 3`,
+      30_000,
+      "visitor day chart renders seeded visit bars",
+    );
+    const dayChart = await evl(
+      `(() => { const bars=[...document.querySelectorAll('div[role="img"] div[title]')]
+          .map(d=>d.title).filter(t=>/^\\d{4}-\\d{2}-\\d{2}: [1-9]\\d*$/.test(t));
+        return { bars: bars.length, sample: bars.slice(0,3) }; })()`,
+    );
+    check(
+      "visitor day chart bars carry seeded dates and counts",
+      Boolean(dayChart && dayChart.bars >= 3),
+      JSON.stringify(dayChart),
+    );
+
+    // Studio analytics: recharts AreaChart over the same seeded scans.
+    const studioLink = await evl(
+      "const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); true} else false",
+    );
+    check("dashboard links to /studio (client nav)", studioLink === true);
+    await waitFor(
+      "location.pathname === '/studio'",
+      30_000,
+      "client navigation reaches /studio",
+    );
+    await sleep(3000); // hydration + profile load
+    const analyticsTab = await evl(
+      `const b=[...document.querySelectorAll('button[role="tab"]')]
+         .find(x=>/^(statistieken|analytics|statistiques|statistiken)$/i.test(x.getAttribute('aria-label')||x.textContent.trim()));
+       if(b){b.click(); true} else false`,
+    );
+    check("studio analytics tab present and clicked", analyticsTab === true);
+    await waitFor(
+      "Boolean(document.querySelector('.recharts-surface .recharts-area-area'))",
+      30_000,
+      "recharts area chart draws in studio analytics",
+    );
+    const area = await evl(
+      `(() => { const p=document.querySelector('.recharts-surface .recharts-area-area');
+        const dots=document.querySelectorAll('.recharts-surface .recharts-area-dot, .recharts-surface circle').length;
+        return { pathLength: p ? (p.getAttribute('d')||'').length : 0, dots,
+                 text: document.body.innerText.slice(0,200) }; })()`,
+    );
+    check(
+      "recharts area path carries seeded scan series",
+      Boolean(area && area.pathLength > 50),
+      JSON.stringify(area),
+    );
+    // Tooltip on hover: recharts mounts it client-side; a TT/style
+    // sink there would surface as an exception in the final verdict.
+    await evl(
+      `(() => { const el=document.querySelector('.recharts-wrapper');
+        if(!el) return false;
+        const r=el.getBoundingClientRect();
+        for (const type of ['mouseover','mousemove']) {
+          el.dispatchEvent(new MouseEvent(type,{bubbles:true,
+            clientX:r.left+r.width/2, clientY:r.top+r.height/2}));
+        }
+        return true; })()`,
+    );
+    await sleep(1500);
+    const tooltip = await evl(
+      "const t=document.querySelector('.recharts-tooltip-wrapper'); Boolean(t && t.textContent.trim().length > 0)",
+    );
+    check("recharts tooltip renders seeded values on hover", tooltip === true);
   }
 
   // 3. OAuth authorize page.
