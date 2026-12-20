@@ -412,6 +412,7 @@ import { Route as ApiPublicBookingIcsIdRouteImport } from './routes/api_.public.
 import { Route as ApiPublicContactAttachmentRouteImport } from './routes/api_.public.contact.attachment'
 import { Route as ApiPublicCronAttestationSweepRouteImport } from './routes/api_.public.cron.attestation-sweep'
 import { Route as ApiPublicCronAuditCheckpointRouteImport } from './routes/api_.public.cron.audit-checkpoint'
+import { Route as ApiPublicCronAuditOutboxRelayRouteImport } from './routes/api_.public.cron.audit-outbox-relay'
 import { Route as ApiPublicCronAvailabilityRouteImport } from './routes/api_.public.cron.availability'
 import { Route as ApiPublicCronCheckDnsRouteImport } from './routes/api_.public.cron.check-dns'
 import { Route as ApiPublicCronCleanupAssetsRouteImport } from './routes/api_.public.cron.cleanup-assets'
@@ -2622,6 +2623,12 @@ const ApiPublicCronCheckDnsRoute = ApiPublicCronCheckDnsRouteImport.update({
   path: '/api/public/cron/check-dns',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronAuditOutboxRelayRoute =
+  ApiPublicCronAuditOutboxRelayRouteImport.update({
+    id: '/api_/public/cron/audit-outbox-relay',
+    path: '/api/public/cron/audit-outbox-relay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronCleanupAssetsRoute =
   ApiPublicCronCleanupAssetsRouteImport.update({
     id: '/api_/public/cron/cleanup-assets',
@@ -3553,6 +3560,7 @@ export interface FileRoutesByFullPath {
   '/api/public/contact/attachment': typeof ApiPublicContactAttachmentRoute
   '/api/public/cron/attestation-sweep': typeof ApiPublicCronAttestationSweepRoute
   '/api/public/cron/audit-checkpoint': typeof ApiPublicCronAuditCheckpointRoute
+  '/api/public/cron/audit-outbox-relay': typeof ApiPublicCronAuditOutboxRelayRoute
   '/api/public/cron/availability': typeof ApiPublicCronAvailabilityRoute
   '/api/public/cron/check-dns': typeof ApiPublicCronCheckDnsRoute
   '/api/public/cron/cleanup-assets': typeof ApiPublicCronCleanupAssetsRoute
@@ -4036,6 +4044,7 @@ export interface FileRoutesByTo {
   '/api/public/contact/attachment': typeof ApiPublicContactAttachmentRoute
   '/api/public/cron/attestation-sweep': typeof ApiPublicCronAttestationSweepRoute
   '/api/public/cron/audit-checkpoint': typeof ApiPublicCronAuditCheckpointRoute
+  '/api/public/cron/audit-outbox-relay': typeof ApiPublicCronAuditOutboxRelayRoute
   '/api/public/cron/availability': typeof ApiPublicCronAvailabilityRoute
   '/api/public/cron/check-dns': typeof ApiPublicCronCheckDnsRoute
   '/api/public/cron/cleanup-assets': typeof ApiPublicCronCleanupAssetsRoute
@@ -4538,6 +4547,7 @@ export interface FileRoutesById {
   '/api_/public/contact/attachment': typeof ApiPublicContactAttachmentRoute
   '/api_/public/cron/attestation-sweep': typeof ApiPublicCronAttestationSweepRoute
   '/api_/public/cron/audit-checkpoint': typeof ApiPublicCronAuditCheckpointRoute
+  '/api_/public/cron/audit-outbox-relay': typeof ApiPublicCronAuditOutboxRelayRoute
   '/api_/public/cron/availability': typeof ApiPublicCronAvailabilityRoute
   '/api_/public/cron/check-dns': typeof ApiPublicCronCheckDnsRoute
   '/api_/public/cron/cleanup-assets': typeof ApiPublicCronCleanupAssetsRoute
@@ -5040,6 +5050,7 @@ export interface FileRouteTypes {
     | '/api/public/contact/attachment'
     | '/api/public/cron/attestation-sweep'
     | '/api/public/cron/audit-checkpoint'
+    | '/api/public/cron/audit-outbox-relay'
     | '/api/public/cron/availability'
     | '/api/public/cron/check-dns'
     | '/api/public/cron/cleanup-assets'
@@ -5523,6 +5534,7 @@ export interface FileRouteTypes {
     | '/api/public/contact/attachment'
     | '/api/public/cron/attestation-sweep'
     | '/api/public/cron/audit-checkpoint'
+    | '/api/public/cron/audit-outbox-relay'
     | '/api/public/cron/availability'
     | '/api/public/cron/check-dns'
     | '/api/public/cron/cleanup-assets'
@@ -6024,6 +6036,7 @@ export interface FileRouteTypes {
     | '/api_/public/contact/attachment'
     | '/api_/public/cron/attestation-sweep'
     | '/api_/public/cron/audit-checkpoint'
+    | '/api_/public/cron/audit-outbox-relay'
     | '/api_/public/cron/availability'
     | '/api_/public/cron/check-dns'
     | '/api_/public/cron/cleanup-assets'
@@ -6339,6 +6352,7 @@ export interface RootRouteChildren {
   ApiPublicContactAttachmentRoute: typeof ApiPublicContactAttachmentRoute
   ApiPublicCronAttestationSweepRoute: typeof ApiPublicCronAttestationSweepRoute
   ApiPublicCronAuditCheckpointRoute: typeof ApiPublicCronAuditCheckpointRoute
+  ApiPublicCronAuditOutboxRelayRoute: typeof ApiPublicCronAuditOutboxRelayRoute
   ApiPublicCronAvailabilityRoute: typeof ApiPublicCronAvailabilityRoute
   ApiPublicCronCheckDnsRoute: typeof ApiPublicCronCheckDnsRoute
   ApiPublicCronCleanupAssetsRoute: typeof ApiPublicCronCleanupAssetsRoute
@@ -9239,6 +9253,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronAuditCheckpointRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api_/public/cron/audit-outbox-relay': {
+      id: '/api_/public/cron/audit-outbox-relay'
+      path: '/api/public/cron/audit-outbox-relay'
+      fullPath: '/api/public/cron/audit-outbox-relay'
+      preLoaderRoute: typeof ApiPublicCronAuditOutboxRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api_/public/cron/availability': {
       id: '/api_/public/cron/availability'
       path: '/api/public/cron/availability'
@@ -10804,6 +10825,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicContactAttachmentRoute: ApiPublicContactAttachmentRoute,
   ApiPublicCronAttestationSweepRoute: ApiPublicCronAttestationSweepRoute,
   ApiPublicCronAuditCheckpointRoute: ApiPublicCronAuditCheckpointRoute,
+  ApiPublicCronAuditOutboxRelayRoute: ApiPublicCronAuditOutboxRelayRoute,
   ApiPublicCronAvailabilityRoute: ApiPublicCronAvailabilityRoute,
   ApiPublicCronCheckDnsRoute: ApiPublicCronCheckDnsRoute,
   ApiPublicCronCleanupAssetsRoute: ApiPublicCronCleanupAssetsRoute,
