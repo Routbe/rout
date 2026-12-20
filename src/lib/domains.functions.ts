@@ -5,8 +5,8 @@ import { requireAuth } from "@/lib/auth/middleware";
 type DomainRow = { [key: string]: string | number | boolean | null };
 
 /** Where a customer's domain must point for links to resolve. */
-export { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
-import { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
+export { DOMAIN_CNAME_TARGET } from "./domain-targets";
+import { DOMAIN_CNAME_TARGET } from "./domain-targets";
 
 const domainSchema = z
   .string()
@@ -45,7 +45,6 @@ export const verifyCustomDomain = createServerFn({ method: "POST" })
       row.domain as string,
       row.verification_token as string,
       DOMAIN_CNAME_TARGET,
-      DOMAIN_A_TARGET,
     );
 
     const verified = check.txtFound && check.cnameFound;
@@ -149,7 +148,6 @@ export const claimDomainAsHandle = createServerFn({ method: "POST" })
       row.domain as string,
       row.verification_token as string,
       DOMAIN_CNAME_TARGET,
-      DOMAIN_A_TARGET,
     );
     if (!check.txtFound) {
       throw new Error("DNS-verificatie mislukt — het TXT-record is nog niet zichtbaar.");
