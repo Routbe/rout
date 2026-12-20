@@ -7,12 +7,12 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
-import { amIAdmin } from "@/lib/admin.functions";
+import { amIAdmin } from "@/lib/role-probe.functions";
 import {
   adminListRootClaims,
   adminPromoteRootClaim,
   adminResendClaimMail,
-} from "@/lib/subdomain-claims.functions";
+} from "@/lib/subdomain-claims-admin.functions";
 import { i18n as trI18n } from "@/lib/i18n";
 
 type Claim = Awaited<ReturnType<typeof adminListRootClaims>>[number];

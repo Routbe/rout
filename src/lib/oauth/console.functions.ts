@@ -260,38 +260,6 @@ export const requestOAuthVerification = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/* ------------------------------------------------------ admin review ---- */
-
-export const listAppVerificationRequests = createServerFn({ method: "GET" })
-  .middleware([requireDeveloperAccess])
-  .handler(async ({ context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
-    await assertAdminRole(context.userId);
-    const { listPendingVerifications } = await import("./provider.server");
-    return listPendingVerifications();
-  });
-
-export const reviewAppVerificationRequest = createServerFn({ method: "POST" })
-  .middleware([requireDeveloperAccess])
-  .inputValidator((data: unknown) =>
-    z.object({ requestId: z.string().uuid(), approve: z.boolean() }).strict().parse(data),
-  )
-  .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
-    await assertAdminRole(context.userId);
-    const { reviewVerification } = await import("./provider.server");
-    const reviewed = await reviewVerification(context.userId, data.requestId, data.approve);
-    const { later, recipient, sendSiteMail, siteOrigin } = await import("@/lib/site-mail.server");
-    later(async () => {
-      const owner = reviewed?.ownerUserId;
-      if (typeof owner !== "string") return;
-      const r = await recipient(owner);
-      const { appReviewMail } = await import("@/emails/site-mails");
-      await sendSiteMail(r.email, appReviewMail({ lang: r.lang, name: r.name, app: reviewed?.name || "je app", approved: data.approve, consoleUrl: `${siteOrigin()}/developers` }), ["console", "app-review"]);
-    });
-    return { ok: true };
-  });
-
 /* ------------------------------------------------------ consent screen --- */
 
 const authorizeSchema = z.object({
@@ -485,7 +453,6 @@ async function checkRequest(data: AuthorizeInput, carrier: import("./fapi-profil
   logOAuthEvent(data.clientId, "authorize", "success", null, detail);
   return { client, scopes, stepUp, resource } as const;
 }
-
 
 /**
  * RFC 9126: when the browser carries only client_id + request_uri, the

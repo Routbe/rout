@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ShieldCheck, ShieldX } from "lucide-react";
 import { pendingCardStepUpFn, verifyCardTapFn, type CardTapResult } from "@/lib/wallet/card-tap.functions";
-import { activateCardFn, type CardActivationResult } from "@/lib/wallet/card-admin.functions";
+import { activateCardFn, type CardActivationResult } from "@/lib/wallet/card-activation.functions";
 import { takeActivationIntent } from "@/lib/wallet/card-activation-intent";
 import { signalSecurityFactorsChanged } from "@/lib/security/shield-events";
 import { cardSecretFromUrl } from "@/lib/crypto-enclave/card-fragment";

@@ -90,6 +90,24 @@ jobs:
             echo "admin route leaked into the public build" >&2; exit 1
           fi
           grep -q "routes/api_.public.cron.cleanup-assets" src/routeTree.gen.ts
+      # Bundle leak gate: the route tree alone cannot prove admin code is
+      # absent (shared shells/hooks/.functions files register admin server
+      # functions on the public deployment). Scan the real dist/ output
+      # for admin routes, components, UI strings and server-fn names.
+      - name: Public bundle has zero admin markers
+        run: bun scripts/check-bundle-leak.ts --mode public --dist dist
+      # Negative proof on the real bundle: planting one admin marker into
+      # dist/ must make the gate fail. Without this the gate could be a
+      # GAP-echo that scans nothing and always passes.
+      - name: Bundle leak gate rejects a planted admin marker
+        run: |
+          set -euo pipefail
+          printf 'bulkGrantVipToUsers' > dist/planted-admin-marker.js
+          if bun scripts/check-bundle-leak.ts --mode public --dist dist; then
+            echo "bundle leak gate accepted a planted admin marker" >&2; exit 1
+          fi
+          rm dist/planted-admin-marker.js
+          bun scripts/check-bundle-leak.ts --mode public --dist dist
       - name: Admin build has zero cron routes and no public pages
         run: |
           set -euo pipefail
@@ -99,6 +117,15 @@ jobs:
           fi
           grep -q "routes/_authenticated/admin.index" src/routeTree.gen.ts
           grep -q "routes/api_.v1.pow.challenge" src/routeTree.gen.ts
+      - name: Admin bundle has zero cron markers
+        run: |
+          set -euo pipefail
+          bun scripts/check-bundle-leak.ts --mode admin --dist dist
+          printf 'api_.public.cron.cleanup-assets' > dist/planted-cron-marker.js
+          if bun scripts/check-bundle-leak.ts --mode admin --dist dist; then
+            echo "bundle leak gate accepted a planted cron marker" >&2; exit 1
+          fi
+          rm dist/planted-cron-marker.js
 
   supply-chain:
     name: Supply chain

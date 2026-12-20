@@ -4,7 +4,7 @@ import { Copy, Link2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { adminCreateClaimLink, adminListClaimLinks, adminRevokeClaimLink } from "@/lib/badge-claims.functions";
+import { adminCreateClaimLink, adminListClaimLinks, adminRevokeClaimLink } from "@/lib/badge-claims-admin.functions";
 import { isAdminMode } from "@/lib/app-mode";
 import { notifyError, notifySuccess } from "@/lib/notify";
 

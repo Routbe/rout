@@ -73,23 +73,6 @@ export const withdrawTrustEvidence = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => (await import("./attestation.server")).withdrawEvidence(data.id));
 
-/** Admin queue; the database returns null unless the caller is a full admin with 2FA. */
-export const adminListTrustReviews = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .handler(async () => (await import("./attestation.server")).adminReviews());
-
-export const adminOpenTrustEvidence = createServerFn({ method: "POST" })
-  .middleware([requireAuth, requireSudo("trust_evidence_review")])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => (await import("./attestation.server")).adminOpenEvidence(data.id, context.sudoJti));
-
-export const adminDecideTrustEvidence = createServerFn({ method: "POST" })
-  .middleware([requireAuth, requireSudo("trust_evidence_review")])
-  .inputValidator((d) =>
-    z.object({ id: z.string().uuid(), approve: z.boolean(), code: z.enum(["insufficient", "mismatch", "unreadable"]).nullable() }).parse(d),
-  )
-  .handler(async ({ data, context }) => (await import("./attestation.server")).adminDecide(data.id, data.approve, data.code, context.sudoJti));
-
 /** Layer 3 "declared", step 1: a 300 s single-use ticket bound to this member and workspace. */
 export const startMandateDeclaration = createServerFn({ method: "POST" })
   .middleware([requireAuth])

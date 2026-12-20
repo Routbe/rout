@@ -2,19 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 
-/** Portal entry: full `admin` role, or at least one delegated admin permission. */
-export const amIAdmin = createServerFn({ method: "GET" })
-  .middleware([requireAuth])
-  .handler(async ({ context }) => {
-    const { sql } = await import("./neon");
-    const rows = (await sql`
-      select public.rout_has_role(${context.userId}::uuid, 'admin') as full,
-             public.rout_is_admin_member(${context.userId}::uuid) as member
-    `) as Record<string, unknown>[];
-    // Co-admins with delegated permissions may enter the portal; each action still checks its own permission.
-    return { isAdmin: rows[0]?.["member"] === true, fullAdmin: rows[0]?.["full"] === true };
-  });
-
 /** Payments awaiting a manual SEPA/card match. */
 export const listPendingVerifications = createServerFn({ method: "GET" })
   .middleware([requireAuth])
