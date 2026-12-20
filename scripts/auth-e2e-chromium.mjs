@@ -392,8 +392,13 @@ try {
     );
 
     // Studio analytics: recharts AreaChart over the same seeded scans.
+    await waitFor(
+      "Boolean(document.querySelector('a[href^=\"/studio\"]'))",
+      30_000,
+      "dashboard renders studio link",
+    );
     const studioLink = await evl(
-      "const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); true} else false",
+      "const a=document.querySelector('a[href^=\"/studio\"]'); if(a){a.click(); true} else false",
     );
     check("dashboard links to /studio (client nav)", studioLink === true);
     await waitFor(
@@ -619,7 +624,11 @@ try {
     if (e.method === "Runtime.exceptionThrown") {
       const text =
         e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || "";
-      exceptions.push(text);
+      const frames = (e.params.exceptionDetails?.stackTrace?.callFrames || [])
+        .slice(0, 4)
+        .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}:${f.lineNumber}`)
+        .join(" <- ");
+      exceptions.push(frames ? `${text.split("\n")[0]} [${frames}]` : text);
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
       if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
     }
