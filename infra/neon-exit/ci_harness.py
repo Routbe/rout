@@ -18,7 +18,7 @@ What is proven, in order, fail-closed (any failure exits non-zero):
      mTLS verify-full with an OpenBao-PKI client certificate. The
      resulting catalogues must match db/schema.snapshot.json
      exactly: every table in every schema, per-table RLS/force-RLS
-     state, and exactly 598 SECURITY DEFINER functions
+     state, and exactly 601 SECURITY DEFINER functions
      (515 public + 83 vault_enclave) on BOTH sides, with identical
      catalogue fingerprints (no DDL drift).
   3. 15-minute dynamic database credentials from the OpenBao
@@ -455,8 +455,8 @@ def replay(container: str, port: int) -> None:
     proc = run(["bun", "infra/neon-exit/replay_migrations.ts"], env=env,
                timeout=900, check_rc=False)
     print(redact(proc.stdout.strip()), flush=True)
-    check(f"migration replay {container} to 0334",
-          proc.returncode == 0 and "last=0334_" in proc.stdout,
+    check(f"migration replay {container} to 0335",
+          proc.returncode == 0 and "last=0335_" in proc.stdout,
           redact(proc.stderr.strip()[:300]))
 
 
@@ -520,8 +520,8 @@ def assert_real_schema(src_cat: dict, dst_cat: dict) -> list[TableSpec]:
               f"missing={sorted(set(expected) - set(got))[:5]} "
               f"extra={sorted(set(got) - set(expected))[:5]}")
         total = sum(cat["definers"].values())
-        check(f"{label} exactly 598 definers (515 public + 83 vault_enclave)",
-              total == 598 and cat["definers"].get("public") == 515
+        check(f"{label} exactly 601 definers (518 public + 83 vault_enclave)",
+              total == 601 and cat["definers"].get("public") == 518
               and cat["definers"].get("vault_enclave") == 83,
               json.dumps(cat["definers"]))
     fp = lambda c: hashlib.sha256(  # noqa: E731
