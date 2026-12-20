@@ -1050,11 +1050,19 @@ def sync_cron_schedule():
     # creates it on first apply; fresh nodes get it from install.sh.
     # Fixture roots (CI test-pull) never touch the host passwd file.
     if str(ROOT) == "/" and os.geteuid() == 0:
+        import grp
         import pwd
+        # Both entries: User=10004 without passwd is 217/USER and
+        # Group=10004 without a group entry is 216/GROUP (CI-proven);
+        # useradd alone allocates a system-range gid, not 10004.
+        try:
+            grp.getgrgid(10004)
+        except KeyError:
+            run(["groupadd", "--system", "--gid", "10004", "rout-cron"])
         try:
             pwd.getpwuid(10004)
         except KeyError:
-            run(["useradd", "--system", "--uid", "10004",
+            run(["useradd", "--system", "--uid", "10004", "--gid", "10004",
                  "--no-create-home", "--shell", "/usr/sbin/nologin",
                  "rout-cron"])
             log("cron: created rout-cron user uid=10004")

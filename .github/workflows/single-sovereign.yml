@@ -87,7 +87,7 @@ jobs:
           # must not break the job it protects.
           grep -q '"useradd"' infra/single-sovereign/scripts/rout-pull.py && grep -q '"10004"' infra/single-sovereign/scripts/rout-pull.py
           grep -q 'useradd.*10004.*rout-cron' infra/single-sovereign/scripts/install.sh
-          sudo useradd --system --uid 10004 --no-create-home --shell /usr/sbin/nologin rout-cron
+          sudo groupadd --system --gid 10004 rout-cron && sudo useradd --system --uid 10004 --gid 10004 --no-create-home --shell /usr/sbin/nologin rout-cron
           sudo systemd-run --wait --pipe -p User=10004 -p Group=10004 \
             -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
             -p NoNewPrivileges=yes -p IPAddressDeny=any -p IPAddressAllow=localhost \
