@@ -56,7 +56,7 @@ class GatewayConnection implements DatabaseConnection {
           mapped.reuseSessionId,
         ]).catch(() => undefined);
         const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-        void recordSecurityEvent({
+        await recordSecurityEvent({
           eventType: "session.token_reuse",
           payload: { sessionId: mapped.reuseSessionId },
         });

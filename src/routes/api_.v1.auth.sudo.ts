@@ -75,7 +75,7 @@ const handlers = {
         if (!minted)
           return Response.json({ error: "passkey_required" }, { status: 401, headers: noStore });
         const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-        void recordSecurityEvent({
+        await recordSecurityEvent({
           eventType: "sudo.granted",
           userId: c.userId,
           payload: { expiresAt: minted.claims.expiresAtSec },
@@ -92,7 +92,7 @@ const handlers = {
         const { sudoClearCookie } = await import("@/lib/auth/sudo-rules");
         if (c) {
           const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-          void recordSecurityEvent({ eventType: "sudo.ended", userId: c.userId, payload: {} });
+          await recordSecurityEvent({ eventType: "sudo.ended", userId: c.userId, payload: {} });
         }
         return Response.json(state(null), {
           headers: { ...noStore, "set-cookie": sudoClearCookie() },

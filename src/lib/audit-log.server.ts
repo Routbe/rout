@@ -35,16 +35,63 @@ async function salted(value: string | null | undefined): Promise<string | null> 
   return (await hmacSha256Hex(salt, value)).slice(0, 32);
 }
 
-/** Records an event; never throws (auditing must not block the action it records). */
+/**
+ * Security-critical event classes: enqueue failure must fail the action
+ * closed (the caller awaits and surfaces the error) instead of leaving
+ * an unaudited step-up/sudo/recovery/card/oauth/password change.
+ * Everything else is telemetry-class: best-effort, warned, never thrown.
+ */
+const CRITICAL_PREFIXES = [
+  "step_up.", "sudo.", "recovery", "card.", "oauth.", "password.",
+  "device_binding.", "session.",
+] as const;
+export function isCriticalAuditEvent(eventType: string): boolean {
+  return CRITICAL_PREFIXES.some((p) => eventType.startsWith(p));
+}
+
+/**
+ * One enqueue statement for callers that batch their mutation
+ * (runBatch / sql.transaction): put this in the same transaction and
+ * the audit row commits or rolls back with the action itself — that
+ * is the transactional-outbox guarantee. Callers that cannot batch
+ * use recordSecurityEvent and await it; the residual gap there is a
+ * crash between action commit and enqueue, stated in the PR.
+ */
+export async function auditEnqueueStatement(e: SecurityEvent): Promise<{ query: string; params: unknown[] }> {
+  return {
+    query: "select public.rout_audit_enqueue($1, $2, $3, $4, $5::jsonb) as id",
+    params: [e.eventType, e.userId ?? null, e.actorId ?? e.userId ?? null,
+      await salted(e.userAgent), JSON.stringify(e.payload ?? {})],
+  };
+}
+
+/**
+ * Enqueues an event into the transactional outbox (db/0335); the relay
+ * cron moves it into the hash chain. Critical classes throw on enqueue
+ * failure (fail closed); telemetry classes warn and continue.
+ */
 export async function recordSecurityEvent(e: SecurityEvent): Promise<void> {
   try {
-    // The database computes the hash chain; the table itself is closed to the app (db/0234).
-    await sql`
-      select public.rout_audit_write(${e.eventType}, ${e.userId ?? null}, ${e.actorId ?? e.userId ?? null},
-        ${null}, ${await salted(e.userAgent)}, ${JSON.stringify(e.payload ?? {})}::jsonb)`;
+    const stmt = await auditEnqueueStatement(e);
+    await sql.query(stmt.query, stmt.params);
   } catch (err) {
-    console.warn("[audit] write failed", { eventType: e.eventType, error: (err as Error).message });
+    if (isCriticalAuditEvent(e.eventType)) throw err;
+    console.warn("[audit] enqueue failed", { eventType: e.eventType, error: (err as Error).message });
   }
+}
+
+/** Drains the outbox into the hash chain; returns relay counters. */
+export async function relayAuditOutbox(limit = 200): Promise<{ delivered: number; failed: number; dead: number }> {
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+    sql`select public.rout_audit_outbox_relay(${limit}) as r`)) as { r: { delivered: number; failed: number; dead: number } }[];
+  return rows[0]?.r ?? { delivered: 0, failed: 0, dead: 0 };
+}
+
+/** Undelivered outbox rows (incl. dead letters); checkpoint gate input. */
+export async function auditOutboxPending(): Promise<number> {
+  const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
+    sql`select public.rout_audit_outbox_pending() as n`)) as { n: string }[];
+  return Number(rows[0]?.n ?? 0);
 }
 
 /**
@@ -69,6 +116,14 @@ export async function createDailyCheckpoint(day: string) {
   if (!privateKey && !secret) {
     throw new Error("ROUT_AUDIT_SIGNING_PRIVATE_KEY or ROUT_AUDIT_SIGNING_SECRET missing");
   }
+  // Never sign over a stuck outbox: drain first, then refuse while any
+  // undelivered (incl. dead-lettered) row remains, so the gap is loud.
+  for (let i = 0; i < 20; i++) {
+    const r = await relayAuditOutbox(500);
+    if (r.delivered === 0) break;
+  }
+  const pending = await auditOutboxPending();
+  if (pending > 0) throw new Error(`audit outbox not empty: ${pending} undelivered row(s); refusing to checkpoint`);
   const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
     select id, current_hash, n from public.rout_audit_head(${day}::date)`)) as { id: string; current_hash: string; n: string }[]; // db/0323
   const head = rows[0];
