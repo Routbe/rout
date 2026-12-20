@@ -648,6 +648,13 @@ try {
     }
     if (e.method === "Network.requestWillBeSent") {
       requestUrls.set(e.params.requestId, e.params.request.url);
+      if (e.params.request.url.includes("/_serverFn/")) {
+        const frames = (e.params.initiator?.stack?.callFrames || [])
+          .slice(0, 6)
+          .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}`)
+          .join(" <- ");
+        notes.push(`serverFn ${currentPage} ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} [${frames}]`);
+      }
       if (e.params.request.url.includes("/workers/rout-pow.js")) {
         workerRequests.push(e.params.request.url);
       }
