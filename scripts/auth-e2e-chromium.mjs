@@ -400,7 +400,7 @@ try {
     let studioLink = false;
     for (let i = 0; i < 10 && !studioLink; i++) {
       studioLink = await evl(
-        "const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); true} else false",
+        "(() => { const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); return true} return false })()",
       );
       if (!studioLink) await sleep(1000);
     }
