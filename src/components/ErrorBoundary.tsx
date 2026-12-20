@@ -119,9 +119,22 @@ export class ErrorBoundary extends Component<Props, State> {
     const { error, info, detailsOpen } = this.state;
     if (!error) return this.props.children;
     if (!this.props.inline && STALE_RE.test(error.message) && (willAutoReload(error) || this.reloading)) return <StaleChunkReload error={error} />;
+    // One deduplicated detail block: React repeats frames between the
+    // error stack and the component stack, and nested boundaries used to
+    // show the same lines several times over.
+    const seen = new Set<string>();
     const stack = [error.stack ?? `${error.name}: ${error.message}`, info?.componentStack]
       .filter(Boolean)
-      .join("\n\n");
+      .join("\n\n")
+      .split("\n")
+      .filter((line) => {
+        const key = line.trim();
+        if (!key) return true;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .join("\n");
     return (
       <div
         role="alert"
