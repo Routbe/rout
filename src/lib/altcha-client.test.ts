@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/altcha.functions", () => ({ getAltchaChallenge: async () => ({ v: 2, algorithm: "ROUT-MH-SHA256", challenge: "a".repeat(64), salt: "salt?expires=9999999999", signature: "b".repeat(64), tier: 0, expires: 9999999999, hard: false }) }));
 vi.mock("@/lib/trusted-types", () => ({ trustedWorkerUrl: (u: URL) => u.href }));
-vi.mock("@/lib/crypto-enclave/client", () => ({ enclave: { hash: { sha256Hex: vi.fn() } } }));
 import { prefetchProof } from "./altcha-client";
 class WorkerStub {
   static current: WorkerStub | null = null;
