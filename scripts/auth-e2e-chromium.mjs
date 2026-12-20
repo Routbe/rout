@@ -633,6 +633,7 @@ try {
     if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") {
       const text = (e.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ");
       if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
+      notes.push(`console-error ${currentPage} :: ${text.slice(0, 200)}`);
     }
     if (e.method === "Runtime.exceptionThrown") {
       const text =
