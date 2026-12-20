@@ -352,3 +352,13 @@ GRANT EXECUTE ON FUNCTION public.rout_accept_workspace_invites(text) TO rout_app
 -- its hook has try/finally without catch, so a missing column is an
 -- uncaught rejection on every route.
 ALTER TABLE public.profiles ADD COLUMN preferred_language text;
+
+-- Assets panels read notifications.severity and badge_events
+-- through the db gateway.
+ALTER TABLE public.notifications ADD COLUMN severity text;
+CREATE TABLE public.badge_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid,
+  badge_slug text, action text, source text, serial_number text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.badge_events TO rout_app;
