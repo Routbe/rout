@@ -10,7 +10,6 @@
     "build:selfhost": "ROUT_SELFHOST_BUILD=true NITRO_PRESET=node-server vite build && bun scripts/normalize-dist.mjs",
     "verify:selfhost": "bun scripts/verify-selfhost.ts",
     "cron:nightly": "bun scripts/cleanup-nightly.ts",
-    "build:vercel": "bun scripts/check-release-env.ts && NITRO_PRESET=vercel vite build",
     "preview": "vite preview",
     "start": "node dist/server/index.mjs",
     "lint": "eslint .",

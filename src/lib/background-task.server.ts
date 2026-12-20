@@ -15,12 +15,6 @@ function waitUntilOf(): WaitUntil | null {
     const context = request.runtime?.cloudflare?.context;
     if (context) return context.waitUntil.bind(context);
   } catch { /* no active request */ }
-  try {
-    const context = (globalThis as Record<symbol, unknown>)[Symbol.for("@vercel/request-context")] as
-      { get?: () => { waitUntil?: (task: Promise<unknown>) => void } } | undefined;
-    const current = context?.get?.();
-    if (current?.waitUntil) return current.waitUntil.bind(current);
-  } catch { /* no managed execution context */ }
   return null;
 }
 

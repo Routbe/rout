@@ -40,21 +40,43 @@ describe("DNSSEC-required domain verification", () => {
 
   it("verifies only a DNSSEC-validated ownership record", async () => {
     doh({ "_rout.signed.be|TXT": { AD: true, data: ["rout-verify=tok"] }, "signed.be|CNAME": { AD: true, data: ["edge.rout.be."] } });
-    const ok = await checkDomainDns("signed.be", "tok", "edge.rout.be", "1.2.3.4");
+    const ok = await checkDomainDns("signed.be", "tok", "edge.rout.be");
     expect(ok).toMatchObject({ txtFound: true, dnssecMissing: false, cnameFound: true });
   });
 
   it("strict mode throws on resolver failure instead of reporting missing records (M5)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("upstream down", { status: 502 })));
-    await expect(checkDomainDns("signed.be", "tok", "edge.rout.be", "1.2.3.4", { strict: true })).rejects.toThrow();
+    await expect(checkDomainDns("signed.be", "tok", "edge.rout.be", { strict: true })).rejects.toThrow();
     // Non-strict (manual check) keeps the soft behaviour.
-    const soft = await checkDomainDns("signed.be", "tok", "edge.rout.be", "1.2.3.4");
+    const soft = await checkDomainDns("signed.be", "tok", "edge.rout.be");
     expect(soft.txtFound).toBe(false);
+  });
+
+  it("rejects lookalike CNAME targets and foreign A records", async () => {
+    for (const target of ["evil.edge.rout.be.", "edge.rout.be.evil.example.", "cname.vercel-dns.com.", "links.rout.app."]) {
+      doh({ "_rout.signed.be|TXT": { AD: true, data: ["rout-verify=tok"] }, "signed.be|CNAME": { AD: true, data: [target] } });
+      const r = await checkDomainDns("signed.be", "tok", "edge.rout.be");
+      expect(r.cnameFound, target).toBe(false);
+    }
+    // Apex flattening: A must be exactly the edge's own DNSSEC-validated set.
+    doh({ "_rout.signed.be|TXT": { AD: true, data: ["rout-verify=tok"] },
+      "signed.be|A": { AD: true, data: ["203.0.113.8"] },
+      "edge.rout.be|A": { AD: true, data: ["203.0.113.7"] } });
+    expect((await checkDomainDns("signed.be", "tok", "edge.rout.be")).cnameFound).toBe(false);
+    doh({ "_rout.signed.be|TXT": { AD: true, data: ["rout-verify=tok"] },
+      "signed.be|A": { AD: true, data: ["203.0.113.7"] },
+      "edge.rout.be|A": { AD: true, data: ["203.0.113.7"] } });
+    expect((await checkDomainDns("signed.be", "tok", "edge.rout.be")).cnameFound).toBe(true);
+    // Unsigned edge answer proves nothing.
+    doh({ "_rout.signed.be|TXT": { AD: true, data: ["rout-verify=tok"] },
+      "signed.be|A": { AD: true, data: ["203.0.113.7"] },
+      "edge.rout.be|A": { AD: false, data: ["203.0.113.7"] } });
+    expect((await checkDomainDns("signed.be", "tok", "edge.rout.be")).cnameFound).toBe(false);
   });
 
   it("refuses the same record from an unsigned zone and says why", async () => {
     doh({ "_rout.plain.be|TXT": { AD: false, data: ["rout-verify=tok"] }, "plain.be|CNAME": { AD: false, data: ["edge.rout.be."] } });
-    const r = await checkDomainDns("plain.be", "tok", "edge.rout.be", "1.2.3.4");
+    const r = await checkDomainDns("plain.be", "tok", "edge.rout.be");
     expect(r).toMatchObject({ txtFound: false, dnssecMissing: true });
   });
 });

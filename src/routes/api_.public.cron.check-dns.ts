@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Geautomatiseerde DNS-propagatiecontrole: promoot elk profiel met status
- * `pending_dns` waarvan `[handle].rout.be` naar cname.vercel-dns.com wijst.
+ * `pending_dns` waarvan `[handle].rout.be` naar edge.rout.be wijst.
  * Beveiligd met cronGuard (CRON_SECRET, constant-time).
  */
 async function handle(request: Request) {

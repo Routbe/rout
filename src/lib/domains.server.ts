@@ -7,7 +7,7 @@
  */
 import { sql } from "@/lib/neon";
 import { dohQuery } from "./doh-eu.server";
-import { DOMAIN_CNAME_TARGET, DOMAIN_A_TARGET } from "./domain-targets";
+import { DOMAIN_CNAME_TARGET } from "./domain-targets";
 
 type Row = Record<string, unknown>;
 
@@ -18,7 +18,7 @@ export type DnsAnswer = { records: string[]; dnssec: boolean; status: number };
  * when the whole chain from the root validated. Every domain verification requires it (owner
  * decision 2026-11-17), so a spoofed or unsigned answer can never prove ownership.
  */
-export async function queryWithDnssec(name: string, type: "TXT" | "CNAME" | "A"): Promise<DnsAnswer> {
+export async function queryWithDnssec(name: string, type: "TXT" | "CNAME" | "A" | "AAAA"): Promise<DnsAnswer> {
   const body = await dohQuery(name, type);
   return {
     records: body.records.map((a) => a.data.trim()),
@@ -27,7 +27,7 @@ export async function queryWithDnssec(name: string, type: "TXT" | "CNAME" | "A")
   };
 }
 
-export async function query(name: string, type: "TXT" | "CNAME" | "A"): Promise<string[]> {
+export async function query(name: string, type: "TXT" | "CNAME" | "A" | "AAAA"): Promise<string[]> {
   return (await queryWithDnssec(name, type)).records;
 }
 
@@ -49,7 +49,6 @@ export async function checkDomainDns(
   domain: string,
   token: string,
   cnameTarget: string,
-  aTarget: string,
   opts: { strict?: boolean } = {},
 ): Promise<DnsCheck> {
   // Strict mode (cron re-verification, M5): a resolver failure throws, so
@@ -67,13 +66,25 @@ export async function checkDomainDns(
     if (opts.strict) throw err;
     return fallback;
   };
-  const [txtAnswer, cnameAnswer, aAnswer] = await Promise.all([
+  // Apex domains cannot hold a CNAME; providers flatten ALIAS/ANAME to
+  // A/AAAA. No edge address is hardcoded: the edge target's own current
+  // A/AAAA set (DNSSEC-validated) is the allowlist, so edge addresses can
+  // rotate behind edge.rout.be without customer action. An unsigned or
+  // empty edge answer proves nothing (fail closed).
+  const [txtAnswer, cnameAnswer, aAnswer, aaaaAnswer, edgeA, edgeAaaa] = await Promise.all([
     guard(queryWithDnssec(`_rout.${domain}`, "TXT")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
     guard(queryWithDnssec(domain, "CNAME")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
     guard(queryWithDnssec(domain, "A")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
+    guard(queryWithDnssec(domain, "AAAA")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
+    guard(queryWithDnssec(cnameTarget, "A")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
+    guard(queryWithDnssec(cnameTarget, "AAAA")).catch(soft({ records: [] as string[], dnssec: false, status: 0 })),
   ]);
   const cname = cnameAnswer.records;
-  const a = aAnswer.records;
+  const a = [...aAnswer.records, ...aaaaAnswer.records];
+  const edgeAddrs = new Set([
+    ...(edgeA.dnssec ? edgeA.records : []),
+    ...(edgeAaaa.dnssec ? edgeAaaa.records : []),
+  ].map((v) => v.toLowerCase()));
 
   const txt = txtAnswer.records;
   const txtMatch = txt.some((v) => v === token || v === `rout-verify=${token}`);
@@ -84,7 +95,8 @@ export async function checkDomainDns(
     txtFound: txtMatch && txtAnswer.dnssec,
     dnssecMissing: txtMatch && !txtAnswer.dnssec,
     cnameFound:
-      cname.some((v) => normalize(v) === normalize(cnameTarget)) || a.some((v) => v === aTarget),
+      cname.some((v) => normalize(v) === normalize(cnameTarget)) ||
+      (a.length > 0 && a.every((v) => edgeAddrs.has(v.toLowerCase()))),
     txtRecords: txt,
     targetRecords,
   };
@@ -247,7 +259,6 @@ export async function reverifyCustomDomains(limit = 50) {
         String(r["domain"]),
         String(r["verification_token"]),
         DOMAIN_CNAME_TARGET,
-        DOMAIN_A_TARGET,
         { strict: true },
       );
     } catch {
