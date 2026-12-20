@@ -152,6 +152,7 @@ try {
       { urlPattern: "*/assets/crypto.worker-*.js", requestStage: "Response" },
       { urlPattern: "*/login*", requestStage: "Response" },
       { urlPattern: "*/auth/sign-in*", requestStage: "Response" },
+      { urlPattern: "*/_serverFn/*", requestStage: "Response" },
     ],
   });
   let magicLinkProof = null;
@@ -187,6 +188,18 @@ try {
               headers,
               headerCounts,
             };
+          } else if (e.params.request.url.includes("/_serverFn/")) {
+            try {
+              const body = await send("Fetch.getResponseBody", { requestId: e.params.requestId });
+              const text = body.result?.base64Encoded
+                ? Buffer.from(body.result.body || "", "base64").toString("utf8")
+                : body.result?.body || "";
+              if (/verbindingsprobleem|\"error\"/.test(text)) {
+                notes.push(
+                  `serverFn-error ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} status=${e.params.responseStatusCode} ${text.slice(0, 160)}`,
+                );
+              }
+            } catch {}
           } else if (e.params.responseStatusCode === 200) {
             documentHeaderCounts = headerCounts;
           }
