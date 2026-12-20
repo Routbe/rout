@@ -226,3 +226,32 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles,
   public.identity_verifications TO rout_app;
 INSERT INTO public.user_roles (user_id, role)
 VALUES ('00000000-0000-4000-8000-0000000000aa', 'member');
+
+-- Onboarding gate: without KYC the member may not hold a root
+-- handle, so the name-onboarding dialog sends anyone without an
+-- alias handle to /claim. Seed the finished alias onboarding.
+CREATE TABLE public.alias_profiles (
+  user_id uuid PRIMARY KEY, handle text NOT NULL, display_name text,
+  tagline text, bio text, avatar_url text, favicon_url text,
+  theme text NOT NULL DEFAULT 'default', card_style text NOT NULL DEFAULT 'default',
+  blocks jsonb NOT NULL DEFAULT '[]'::jsonb,
+  display_prefs jsonb NOT NULL DEFAULT '{}'::jsonb,
+  enabled boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  profile_descriptions jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE TABLE public.profile_drafts (
+  user_id uuid NOT NULL, space text NOT NULL,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  revision bigint NOT NULL DEFAULT 1, published_revision bigint NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(), published_at timestamptz,
+  PRIMARY KEY (user_id, space)
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.alias_profiles,
+  public.profile_drafts TO rout_app;
+INSERT INTO public.alias_profiles (user_id, handle, display_name)
+VALUES ('00000000-0000-4000-8000-0000000000aa', 'ci-owner', 'CI Owner');
+INSERT INTO public.profile_drafts (user_id, space, published_at)
+VALUES ('00000000-0000-4000-8000-0000000000aa', 'alias', now());
