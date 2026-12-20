@@ -1,4 +1,5 @@
 import { sql, withDbContext } from "@/lib/neon";
+import { bootstrapClaimGate } from "./bootstrap-gate";
 
 /**
  * Bootstrap van de beheerdersrol.
@@ -111,6 +112,15 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 /** One-use promotion for the oldest account, invoked only from an authenticated action. */
 export async function claimBootstrapAdmin(userId: string, token: string): Promise<boolean> {
+  // Config+mode gate first, before any database call: an unpinned
+  // ("all"/unset/conflicting) deployment or an unconfigured/short
+  // bootstrap token can never claim the first admin.
+  const gate = bootstrapClaimGate({
+    APP_MODE: process.env["APP_MODE"],
+    VITE_APP_MODE: import.meta.env["VITE_APP_MODE"] as string | undefined,
+    ADMIN_BOOTSTRAP_TOKEN: process.env["ADMIN_BOOTSTRAP_TOKEN"],
+  });
+  if (!gate.ok) return false;
   const configured = process.env["ADMIN_BOOTSTRAP_TOKEN"]?.trim();
   if (!configured || !constantTimeEqual(configured, token.trim())) return false;
   if (await hasAnyAdmin()) return false;

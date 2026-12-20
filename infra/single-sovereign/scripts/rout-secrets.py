@@ -33,6 +33,10 @@ APP_REQUIRED = {
     "CRON_SECRET",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
+    # Dedicated signing/audit material is mandatory on the public app:
+    # the code no longer derives either from BETTER_AUTH_SECRET.
+    "ROUT_PROVIDER_SIGNING_KEK",
+    "ROUT_AUDIT_SIGNING_SECRET",
 } | MAIL_REQUIRED
 ADMIN_REQUIRED = {
     "PUBLIC_ORIGIN",
@@ -44,10 +48,149 @@ ADMIN_FORBIDDEN = {
     "ROUT_VAULT_KEK",
     "PSP_ENCRYPTION_KEY",
     "ROUT_EVIDENCE_KEK",
+    "ROUT_EVIDENCE_KEK_PREVIOUS",
     "ROUT_SUBJECT_MASTER_KEY",
     "CRON_SECRET",
     "OPENBAO_TOKEN",
     "VAULT_TOKEN",
+    "MIGRATION_URL",
+    "AUTH_SECRET",
+    "ROUT_PROVIDER_SIGNING_KEK",
+    "ROUT_AUDIT_SIGNING_SECRET",
+    "ROUT_AUDIT_SIGNING_PRIVATE_KEY",
+    "ROUT_PROVIDER_PAIRWISE_SECRET",
+    "OAUTH_CLIENT_SECRET_PEPPER",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "STRIPE_SUPPORT_WEBHOOK_SECRET",
+    "STRIPE_PUBLISHABLE_KEY",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "INFOMANIAK_S3_ACCESS_KEY_ID",
+    "INFOMANIAK_S3_SECRET_ACCESS_KEY",
+}
+
+# Allowlist (APP_MODE-elimination preflight, option B): a bundle key that
+# is not listed here refuses boot, by name only. This replaces the old
+# denylist-only contract where unknown keys, MIGRATION_URL, signing KEKs
+# and Stripe keys all passed on rout-admin. APP_ALLOWED is derived from
+# docs/env-inventory.json (2026-12-12; runtime classes only) minus
+# compose/build-owned names (APP_MODE, HOST, ROUT_TRUSTED_PEERS, ...),
+# mail-transport/SMTP names and one-off tooling keys. Adding a runtime
+# key means adding it here and to the inventory in the same review.
+# ADMIN_ALLOWED is deliberately narrow: sign-in, mail, readiness and a
+# scoped Scaleway key. No migration, signing, vault, cron, Stripe or
+# generic S3_* alias material may reach rout-admin.
+APP_ALLOWED = {
+    "ADMIN_BOOTSTRAP_TOKEN", "ADMIN_EMAIL", "ALTCHA_HMAC_KEY",
+    "APPLE_APP_BUNDLE_IDENTIFIER", "APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET",
+    "APPLE_WALLET_CERT_PEM", "APPLE_WALLET_KEY_PASSPHRASE", "APPLE_WALLET_KEY_PEM",
+    "APPLE_WALLET_NFC_PUBLIC_KEY", "APPLE_WALLET_PASS_TYPE_ID", "APPLE_WALLET_TEAM_ID",
+    "APPLE_WALLET_WWDR_PEM", "APP_SESSION_SECRET", "BANKING_WEBHOOK_HMAC_SECRET",
+    "BANKING_WEBHOOK_SECRET", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL",
+    "BLUESKY_ALLOWED_AUTH_SERVERS", "BOOKING_HMAC_KEY", "BOOKING_SIGNING_SECRET",
+    "BOOKING_TOKEN_SECRET", "BREVO_ADMIN_EMAIL", "BREVO_API_KEY",
+    "BREVO_REPLY_TO_EMAIL", "BREVO_SENDER_EMAIL", "BREVO_SENDER_NAME",
+    "BREVO_SMS_SENDER", "BUNQ_API_KEY", "BUNQ_ENV",
+    "BUNQ_OAUTH_CLIENT_ID", "BUNQ_OAUTH_CLIENT_SECRET", "BUNQ_PRIVATE_KEY",
+    "BUNQ_PUBLIC_KEY", "BUNQ_SERVER_PUBLIC_KEY", "CARD_LIVENESS_SECRET",
+    "CONTACT_ADMIN_EMAIL", "CONTACT_HASH_SALT", "CRON_SECRET",
+    "DATABASE_AUTH_URL", "DATABASE_POOL_MAX", "DATABASE_SYSTEM_URL",
+    "DATABASE_TLS_CA_PEM", "DATABASE_TLS_CERT_PEM", "DATABASE_TLS_KEY_PEM",
+    "DATABASE_TLS_SERVERNAME", "DATABASE_URL", "DIDIT_API_KEY",
+    "DIDIT_WEBHOOK_SECRET", "DIDIT_WORKFLOW_ID", "EMAIL_FROM",
+    "EMAIL_INBOUND_TOKEN", "ERROR_REPORT_EMAIL", "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET", "GITHUB_PUBLIC_TOKEN", "GITHUB_TOKEN",
+    "GITLAB_CLIENT_ID", "GITLAB_CLIENT_SECRET", "GITLAB_ISSUER",
+    "GITLAB_REDIRECT_URI", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_PRIVATE_KEY", "GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL",
+    "GOOGLE_WALLET_SMART_TAP_ISSUER_ID", "GO_LINK_SECRET", "IDENTITY_HASH_PEPPER",
+    "IMPROVMX_API_KEY", "INDEXNOW_KEY", "INFOMANIAK_AI_PRODUCT_ID",
+    "INFOMANIAK_CLIENT_ID", "INFOMANIAK_CLIENT_SECRET", "INFOMANIAK_S3_ACCESS_KEY_ID",
+    "INFOMANIAK_S3_CLIENT_BUCKET", "INFOMANIAK_S3_DEFAULT_BUCKET", "INFOMANIAK_S3_ENDPOINT",
+    "INFOMANIAK_S3_INTERNAL_BUCKET", "INFOMANIAK_S3_REGION", "INFOMANIAK_S3_SECRET_ACCESS_KEY",
+    "KCHAT_USERNAME", "KCHAT_WEBHOOK_URL", "LASTFM_API_KEY",
+    "MAIL_6A_ALIAS_ENDPOINT", "MAIL_6A_ALIAS_TOKEN", "MAIL_ALIAS_PROVIDER",
+    "MAIL_PROVIDER", "MASTODON_STATE_SECRET", "NEON_AUTH_COOKIE_SECRET",
+    "NEXT_PUBLIC_APP_URL", "OAUTH_CLIENT_SECRET_PEPPER", "OIDC_CLIENT_ID",
+    "OIDC_CLIENT_SECRET", "OIDC_DISCOVERY_URL", "OPENBAO_ADDR",
+    "OPENBAO_CA_FILE", "OPENBAO_ROLE_ID_FILE", "OPENBAO_SECRET_ID_FILE",
+    "OPENBAO_TRANSIT_KEY", "OPENBAO_TRANSIT_MOUNT", "OWNER_EMAILS",
+    "PAYMENT_BENEFICIARY", "PEPPER_SECRET", "PHONE_ENCRYPTION_KEY",
+    "PIX_CITY", "PIX_KEY", "POW_SECRET",
+    "PROMO_CODES", "PROTON_CLIENT_ID", "PROTON_CLIENT_SECRET",
+    "PROTON_DISCOVERY_URL", "PSP_ENCRYPTION_KEY", "PUBLIC_ORIGIN",
+    "PUBLIC_REF_SECRET", "PUBLIC_SITE_URL", "READYZ_TOKEN",
+    "REVIEW_LINK_SECRET", "ROUT_AGENT_PROVIDER_EGRESS_CIDRS", "ROUT_API_KEY",
+    "ROUT_AUDIT_ANCHOR_TOKEN", "ROUT_AUDIT_ANCHOR_URL", "ROUT_AUDIT_SIGNING_PRIVATE_KEY",
+    "ROUT_AUDIT_SIGNING_SECRET", "ROUT_BILLING_EMAIL", "ROUT_CLIENT_ID",
+    "ROUT_CLIENT_SECRET", "ROUT_COMPANY_ADDRESS", "ROUT_COMPANY_NAME",
+    "ROUT_DB_ROLE_SPLIT", "ROUT_DEVICE_BINDING", "ROUT_EVIDENCE_KEK",
+    "ROUT_EVIDENCE_KEK_PREVIOUS", "ROUT_FORWARD_EMAIL_DOMAIN", "ROUT_HSTS_PRELOAD",
+    "ROUT_KEK_PROVIDER", "ROUT_PROVIDER_PAIRWISE_SECRET", "ROUT_PROVIDER_SIGNING_KEK",
+    "ROUT_RECOVERY_FACTOR_SECRET", "ROUT_REDIRECT_URI", "ROUT_SESSION_HARDENING",
+    "ROUT_SUBJECT_MASTER_KEY", "ROUT_SYBIL_PEPPER", "ROUT_TLOG_APPEND_URL",
+    "ROUT_TREASURY_BIC", "ROUT_TREASURY_IBAN", "ROUT_TREASURY_NAME",
+    "ROUT_VAT_NUMBER", "ROUT_VAULT_KEK", "S3_ACCESS_KEY_ID",
+    "S3_BUCKET_NAME", "S3_REGION", "S3_SECRET_ACCESS_KEY",
+    "SCALEWAY_ACCESS_KEY", "SCALEWAY_CLIENT_BUCKET", "SCALEWAY_DEFAULT_BUCKET",
+    "SCALEWAY_ENDPOINT", "SCALEWAY_INTERNAL_BUCKET", "SCALEWAY_REGION",
+    "SCALEWAY_SECRET_KEY", "SESSION_SECRET", "SMS_ALLOW_INTERNATIONAL",
+    "SMS_API_KEY", "SMS_GATEWAY_DEVICE_ID", "SMS_GATEWAY_PASSWORD",
+    "SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_INBOUND_TOKEN",
+    "SMS_PROVIDER", "SMS_SENDER_ID", "SNAPCHAT_CLIENT_ID",
+    "SNAPCHAT_CLIENT_SECRET", "SOVEREIGN_AI_API_KEY", "SOVEREIGN_AI_BASE_URL",
+    "SOVEREIGN_AI_FALLBACK_MODEL", "SOVEREIGN_AI_MODEL", "SPOTIFY_CLIENT_ID",
+    "SPOTIFY_CLIENT_SECRET", "STEAM_WEB_API_KEY", "STORAGE_PROVIDER",
+    "STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_SUPPORT_WEBHOOK_SECRET",
+    "STRIPE_WEBHOOK_SECRET", "SUBSCRIBER_ENCRYPTION_KEY", "TELEGRAM_BOT_TOKEN",
+    "UPI_VPA", "WALLET_ASSET_ORIGIN", "WALLET_ID_SECRET",
+    "W_IDENTITY_CLIENT_ID", "W_IDENTITY_CLIENT_SECRET", "W_IDENTITY_ISSUER",
+}
+ADMIN_ALLOWED = {
+    "ADMIN_BOOTSTRAP_TOKEN", "ADMIN_EMAIL", "ALTCHA_HMAC_KEY",
+    "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "BREVO_ADMIN_EMAIL",
+    "BREVO_API_KEY", "BREVO_REPLY_TO_EMAIL", "BREVO_SENDER_EMAIL",
+    "BREVO_SENDER_NAME", "CONTACT_ADMIN_EMAIL", "DATABASE_AUTH_URL",
+    "DATABASE_POOL_MAX", "DATABASE_SYSTEM_URL", "DATABASE_TLS_CA_PEM",
+    "DATABASE_TLS_CERT_PEM", "DATABASE_TLS_KEY_PEM", "DATABASE_TLS_SERVERNAME",
+    "DATABASE_URL", "EMAIL_FROM", "ERROR_REPORT_EMAIL",
+    "MAIL_PROVIDER", "NEXT_PUBLIC_APP_URL", "OWNER_EMAILS",
+    "POW_SECRET", "PUBLIC_ORIGIN", "PUBLIC_SITE_URL",
+    "READYZ_TOKEN", "ROUT_DB_ROLE_SPLIT", "ROUT_DEVICE_BINDING",
+    "ROUT_SESSION_HARDENING", "SCALEWAY_ACCESS_KEY", "SCALEWAY_CLIENT_BUCKET",
+    "SCALEWAY_DEFAULT_BUCKET", "SCALEWAY_ENDPOINT", "SCALEWAY_INTERNAL_BUCKET",
+    "SCALEWAY_REGION", "SCALEWAY_SECRET_KEY", "STORAGE_PROVIDER",
+}
+
+# Keys whose values must differ between the two bundles. Identical
+# Brevo/READYZ/Scaleway material means an admin compromise replays as
+# the public app (magic-link mail, readiness shield, object storage).
+# DATABASE_URL and BETTER_AUTH_SECRET are still shared by design today;
+# splitting them is the DB-role/auth track, not this gate.
+CROSS_FILE_DISTINCT = {
+    "BREVO_API_KEY",
+    "READYZ_TOKEN",
+    "SCALEWAY_ACCESS_KEY",
+    "SCALEWAY_SECRET_KEY",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "INFOMANIAK_S3_ACCESS_KEY_ID",
+    "INFOMANIAK_S3_SECRET_ACCESS_KEY",
+}
+APP_FORBIDDEN = MAIL_FORBIDDEN | {
+    "MIGRATION_URL",
+    "AUTH_SECRET",
+    "OPENBAO_TOKEN",
+    "VAULT_TOKEN",
+    "NEON_API_KEY",
+}
+MIN_LENGTH = {
+    "BETTER_AUTH_SECRET": 32,
+    "CRON_SECRET": 32,
+    "READYZ_TOKEN": 32,
+    "ROUT_PROVIDER_SIGNING_KEK": 32,
+    "ROUT_AUDIT_SIGNING_SECRET": 32,
 }
 KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
@@ -167,13 +310,28 @@ def render_runtime(values: dict[str, str]) -> bytes:
     return ("\n".join(lines) + "\n").encode()
 
 
-def validate(values: dict[str, str], required: set[str], forbidden: set[str], label: str) -> None:
+def validate(
+    values: dict[str, str],
+    required: set[str],
+    forbidden: set[str],
+    allowed: set[str],
+    label: str,
+) -> None:
     missing = sorted(required - values.keys())
     if missing:
         raise SecretsError(f"{label}: missing required keys {','.join(missing)}")
     present_forbidden = sorted(forbidden & values.keys())
     if present_forbidden:
         raise SecretsError(f"{label}: forbidden keys present {','.join(present_forbidden)}")
+    unknown = sorted(values.keys() - allowed)
+    if unknown:
+        raise SecretsError(
+            f"{label}: keys not on the allowlist {','.join(unknown)} "
+            "(remove them or add them to rout-secrets.py + env inventory in review)"
+        )
+    for key, minimum in sorted(MIN_LENGTH.items()):
+        if key in values and len(values[key].strip()) < minimum:
+            raise SecretsError(f"{label}: {key} is shorter than {minimum} characters")
     for key in sorted(required):
         value = values[key]
         if not value or PLACEHOLDER_RE.fullmatch(value):
@@ -183,6 +341,31 @@ def validate(values: dict[str, str], required: set[str], forbidden: set[str], la
         raise SecretsError(f"{label}: MAIL_PROVIDER must be brevo (HTTPS 443; SMTP egress is dropped)")
     if not re.fullmatch(r"xkeysib-[A-Za-z0-9_-]{16,}", values.get("BREVO_API_KEY", "").strip()):
         raise SecretsError(f"{label}: BREVO_API_KEY missing or not a v3 xkeysib- key")
+
+
+def validate_pair(app_values: dict[str, str], admin_values: dict[str, str]) -> None:
+    """Both bundles plus the cross-file contract, before either installs."""
+    validate(app_values, APP_REQUIRED, APP_FORBIDDEN, APP_ALLOWED, "rout")
+    validate(
+        admin_values,
+        ADMIN_REQUIRED,
+        ADMIN_FORBIDDEN | MAIL_FORBIDDEN,
+        ADMIN_ALLOWED,
+        "rout-admin",
+    )
+    identical = sorted(
+        key
+        for key in CROSS_FILE_DISTINCT
+        if app_values.get(key)
+        and admin_values.get(key)
+        and app_values[key] == admin_values[key]
+    )
+    if identical:
+        raise SecretsError(
+            "rout/rout-admin: identical values across bundles for "
+            + ",".join(identical)
+            + " (provision distinct scoped keys per bundle)"
+        )
 
 
 def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
@@ -285,8 +468,7 @@ def main() -> int:
         admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
         app_values = parse_dotenv(app_plain, "rout")
         admin_values = parse_dotenv(admin_plain, "rout-admin")
-        validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
-        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
+        validate_pair(app_values, admin_values)
 
         # Both plaintexts are valid before either runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
