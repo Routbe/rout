@@ -331,7 +331,7 @@ class HarnessHonestyTest(unittest.TestCase):
         replay = (EXIT_DIR / "replay_migrations.ts").read_text()
         self.assertIn("migration-plan", replay)
         self.assertIn("migrationDefinerGuardSql", replay)
-        self.assertIn("0334_", replay)
+        self.assertIn("0335_", replay)
 
 
 class DocsConsistencyTest(unittest.TestCase):
