@@ -98,6 +98,9 @@ jobs:
         run: |
           eval "$(opam env)"
           ocaml -version
+          # Only system dependency opam declares for proverif.2.05.
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends pkg-config
           opam install -y "proverif.$PROVERIF_VERSION"
           eval "$(opam env)"
           proverif -help 2>&1 | head -3 || true
