@@ -666,7 +666,7 @@ try {
           .slice(0, 6)
           .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}`)
           .join(" <- ");
-        notes.push(`serverFn ${currentPage} ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} [${frames}]`);
+        notes.push(`serverFn ${currentPage} ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} [${frames}] post=${(e.params.request.postData || "").slice(0, 120)}`);
       }
       if (e.params.request.url.includes("/workers/rout-pow.js")) {
         workerRequests.push(e.params.request.url);
