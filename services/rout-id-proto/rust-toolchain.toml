@@ -1,0 +1,5 @@
+# Same pinned toolchain as the other Rust crates in this repo.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

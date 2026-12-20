@@ -1,0 +1,78 @@
+// rout-id login-broker contract v1 — DRAFT, spec-only (ADR-15).
+// Rules: unknown fields fail-closed at the broker; every RPC has a
+// deadline + size cap enforced server-side; mutations require an
+// idempotency key; errors are enums, never free text to the UI;
+// no PII in logs (subject_id is opaque). Breaking change = new
+// package version + dual-support window, never in-place edits.
+syntax = "proto3";
+package rout.id.v1;
+
+service RoutId {
+  rpc BeginPasskeyLogin(BeginPasskeyLoginRequest) returns (CeremonyChallenge);
+  rpc FinishPasskeyLogin(FinishPasskeyLoginRequest) returns (SessionGrant);
+  rpc BeginEmailCode(BeginEmailCodeRequest) returns (CeremonyChallenge);
+  rpc FinishEmailCode(FinishEmailCodeRequest) returns (SessionGrant);
+  rpc VerifyTotp(VerifyTotpRequest) returns (SessionGrant);
+  rpc IssueCapability(IssueCapabilityRequest) returns (Capability);
+  rpc StepUp(StepUpRequest) returns (Capability);
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+}
+
+enum AuthError {
+  AUTH_ERROR_UNSPECIFIED = 0;
+  AUTH_ERROR_RATE_LIMITED = 1;   // lockout state lives in broker only
+  AUTH_ERROR_INVALID_PROOF = 2;
+  AUTH_ERROR_EXPIRED = 3;
+  AUTH_ERROR_REPLAY = 4;
+  AUTH_ERROR_STEP_UP_REQUIRED = 5;
+  AUTH_ERROR_DISABLED = 6;
+}
+
+message CeremonyChallenge {
+  bytes challenge = 1;           // broker-generated, single-use
+  int64 expires_at_unix = 2;     // <= 300s from issue
+  string ceremony_id = 3;        // opaque, binds finish to begin
+}
+
+message BeginPasskeyLoginRequest { string rp_id = 1; } // must be rout.be
+message FinishPasskeyLoginRequest {
+  string ceremony_id = 1;
+  bytes assertion = 2;           // WebAuthn assertion, size-capped
+  string idempotency_key = 3;
+}
+message BeginEmailCodeRequest { string email = 1; }    // broker rate-limits
+message FinishEmailCodeRequest {
+  string ceremony_id = 1;
+  string code = 2;
+  string idempotency_key = 3;
+}
+message VerifyTotpRequest {
+  string subject_id = 1;
+  string code = 2;               // hard lockout after N failures, in broker
+  string idempotency_key = 3;
+}
+
+message SessionGrant {
+  string subject_id = 1;         // opaque, pairwise where required
+  bytes session_token = 2;       // minted only by broker
+  int64 expires_at_unix = 3;
+  AuthError error = 4;
+}
+
+message IssueCapabilityRequest {
+  bytes session_token = 1;
+  string audience = 2;           // e.g. rout-web, rout-admin
+  repeated string scopes = 3;
+}
+message StepUpRequest {
+  bytes session_token = 1;
+  string action_label = 2;       // canonical text rendered by broker
+  bytes assertion = 3;           // fresh passkey proof
+}
+message Capability {
+  bytes token = 1;               // TTL <= 300s, audience-bound
+  int64 expires_at_unix = 2;
+  AuthError error = 3;
+}
+message RevokeSessionRequest { bytes session_token = 1; string idempotency_key = 2; }
+message RevokeSessionResponse { bool revoked = 1; }
