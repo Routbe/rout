@@ -3,10 +3,10 @@
  * Adversarial SECURITY DEFINER audit gate (2026-12-14), on top of
  * definer-inventory.test.ts (classification) and
  * definer-public-revoke-0312.test.ts (live PUBLIC/rout_app grants on a
- * full replay, total pinned at 600 there).
+ * full replay, total pinned at 603 there).
  *
  * Verified here against the committed snapshot + inventory:
- * - exact count 600 = 517 public + 83 vault_enclave, classes A-N sum to
+ * - exact count 603 = 520 public + 83 vault_enclave, classes A-N sum to
  *   it with the documented per-class counts;
  * - every definer pins search_path to pg_catalog, pg_temp;
  * - no definer body runs dynamic SQL (EXECUTE) or creates temp objects,
@@ -110,10 +110,10 @@ const REVIEWED_UNGUARDED_WRITERS = [
   "vault_enclave.retrieve_sdm_for_recovery",
 ].sort();
 
-describe("SECURITY DEFINER adversarial audit (600)", () => {
-  it("counts exactly 600 definers: 517 public + 83 vault_enclave, classes A-N complete", () => {
-    expect(definers).toHaveLength(600);
-    expect(definers.filter((f) => f.schema === "public")).toHaveLength(517);
+describe("SECURITY DEFINER adversarial audit (603)", () => {
+  it("counts exactly 603 definers: 520 public + 83 vault_enclave, classes A-N complete", () => {
+    expect(definers).toHaveLength(603);
+    expect(definers.filter((f) => f.schema === "public")).toHaveLength(520);
     expect(definers.filter((f) => f.schema === "vault_enclave")).toHaveLength(83);
     const perClass = new Map<string, number>();
     for (const f of definers) {
@@ -133,8 +133,8 @@ describe("SECURITY DEFINER adversarial audit (600)", () => {
       I: 36,
       J: 4,
       K: 44,
-      L: 16,
-      M: 14,
+      L: 18,
+      M: 15,
       N: 12,
     });
   });
