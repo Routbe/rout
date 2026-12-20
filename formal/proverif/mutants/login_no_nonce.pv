@@ -1,0 +1,138 @@
+(* MUTANT: client does not check the id_token nonce.
+   Must falsify: ClientAccept ==> UserConsent (same nonce). *)
+(* Login with ROUT -- standard (non-FAPI) OIDC authorization-code flow,
+   ProVerif / Dolev-Yao model. The FAPI 2.0 profile already has a
+   Tamarin model (formal/fapi2); this covers the standard client class
+   that profile deliberately does not: a PUBLIC client (no client
+   secret) where PKCE S256 is load-bearing. A confidential client's
+   secret only adds a check, so these properties carry over; the
+   secret itself is not modelled.
+
+   Channel abstraction (named, not hidden): authorize initiation
+   travels browser -> AS over TLS, modelled as the private channel
+   [authz]; state, nonce and the PKCE challenge are therefore not
+   readable by the network attacker, who can still start its own
+   flows, consent with its own account, and inject messages on the
+   public channel [c] (callback redirect, token request/response).
+   The callback is delivered to the registered redirect URI only:
+   modelled as the private channel [cbClient]; a code sent to any
+   other redirect lands on [c], where the attacker reads it.
+
+   Code single-use is structural: one AS process instance issues a
+   code and then waits for exactly one token request for it.
+
+   Mutants in mutants/login_*.pv each remove one protection and must
+   falsify the query named in run-proverif.sh. *)
+
+free c: channel.
+free authz: channel [private].
+free cbClient: channel [private].
+
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+fun checksign(bitstring, pkey): bitstring
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun hash(bitstring): bitstring.
+
+const clientId: bitstring.
+const redirectUri: bitstring.
+const iss: bitstring.
+const honestUser: bitstring.
+const attackerUser: bitstring.
+const authorizeTag: bitstring.
+const callbackTag: bitstring.
+const tokenTag: bitstring.
+const tokenRespTag: bitstring.
+
+free ask: skey [private].
+
+event ClientStart(bitstring).                   (* verifier *)
+event UserConsent(bitstring, bitstring, bitstring). (* user, nonce, challenge *)
+event CodeIssued(bitstring, bitstring, bitstring, bitstring).
+  (* code, user, nonce, redirect *)
+event TokenIssued(bitstring, bitstring, bitstring).
+  (* code, user, presented verifier *)
+event ClientAccept(bitstring, bitstring).       (* user, nonce *)
+
+(* Authentication: an accepted session traces to a consent for the
+   same user and nonce. *)
+query u: bitstring, n: bitstring, ch: bitstring;
+  event(ClientAccept(u, n)) ==> event(UserConsent(u, n, ch)).
+
+(* PKCE: a token for the honest user is issued only to the holder of
+   the verifier an honest client session started with. *)
+query code: bitstring, v: bitstring;
+  event(TokenIssued(code, honestUser, v)) ==> event(ClientStart(v)).
+
+(* Code single-use: one token issuance per issued code. *)
+query code: bitstring, u: bitstring, n: bitstring, r: bitstring,
+      v: bitstring;
+  inj-event(TokenIssued(code, u, v)) ==>
+    inj-event(CodeIssued(code, u, n, r)).
+
+(* Redirect binding: codes are issued only for the registered URI. *)
+query code: bitstring, u: bitstring, n: bitstring, r: bitstring;
+  event(CodeIssued(code, u, n, r)) ==> r = redirectUri.
+
+(* Secrecy of the AS signing key, and reachability witness (must be
+   false: the honest flow completes). *)
+query attacker(ask).
+query u: bitstring, n: bitstring;
+  event(ClientAccept(u, n)) ==> false.
+
+let ClientSession =
+  new state: bitstring;
+  new nonce: bitstring;
+  new verifier: bitstring;
+  event ClientStart(verifier);
+  out(authz, (authorizeTag, clientId, redirectUri, hash(verifier),
+              state, nonce));
+  in(cbClient, (=callbackTag, code: bitstring, state2: bitstring,
+                iss2: bitstring));
+  if state2 = state && iss2 = iss then
+  out(c, (tokenTag, code, verifier, redirectUri));
+  in(c, (=tokenRespTag, idToken: bitstring));
+  let (=iss, u: bitstring, =clientId, nonce2: bitstring) =
+      checksign(idToken, pk(ask)) in
+  event ClientAccept(u, nonce).
+
+let AuthorizationServer(user: bitstring) =
+  in(authz, (=authorizeTag, =clientId, redirect: bitstring,
+             challenge: bitstring, state: bitstring,
+             nonce: bitstring));
+  if redirect = redirectUri then
+  event UserConsent(user, nonce, challenge);
+  new code: bitstring;
+  event CodeIssued(code, user, nonce, redirect);
+  out(cbClient, (callbackTag, code, state, iss));
+  in(c, (=tokenTag, =code, verifier: bitstring,
+         redirect2: bitstring));
+  if hash(verifier) = challenge && redirect2 = redirectUri then
+  event TokenIssued(code, user, verifier);
+  out(c, (tokenRespTag, sign((iss, user, clientId, nonce), ask))).
+
+(* Attacker-initiated authorize requests arrive on the public channel:
+   the attacker consents with its own account, or phishes the honest
+   user's consent for a request the attacker shaped (redirect). *)
+let AttackerAuthorize(user: bitstring) =
+  in(c, (=authorizeTag, =clientId, redirect: bitstring,
+         challenge: bitstring, state: bitstring, nonce: bitstring));
+  if redirect = redirectUri then
+  event UserConsent(user, nonce, challenge);
+  new code: bitstring;
+  event CodeIssued(code, user, nonce, redirect);
+  out(cbClient, (callbackTag, code, state, iss));
+  in(c, (=tokenTag, =code, verifier: bitstring,
+         redirect2: bitstring));
+  if hash(verifier) = challenge && redirect2 = redirectUri then
+  event TokenIssued(code, user, verifier);
+  out(c, (tokenRespTag, sign((iss, user, clientId, nonce), ask))).
+
+process
+  out(c, pk(ask));
+  ( (!ClientSession)
+  | (!AuthorizationServer(honestUser))
+  | (!AttackerAuthorize(attackerUser))
+  | (!AttackerAuthorize(honestUser)) )

@@ -1,0 +1,120 @@
+(* MUTANT: key signs origin+nonce+UV only; actor/target/action/
+   version are not in the signed payload (substitution after signing).
+   Must falsify: MutationExecuted ==> KeySigned(origin, payload). *)
+(* YubiKey-signed admin mutation -- ProVerif / Dolev-Yao model of the
+   north-star design (eis 4): a session cookie alone never authorises
+   a critical admin mutation. The platform issues a single-use
+   challenge binding actor + target + action + target-state version +
+   nonce; the registered hardware key signs that payload together
+   with the origin/RP and a user-verification flag; the platform
+   verifies signature, origin, nonce, payload and version, executes,
+   and writes the audit row in the same step (atomicity itself is
+   modelled in formal/audit-outbox, not here).
+
+   Honest limits, named up front: the key has no trusted display, so
+   this proves the signed payload is the executed payload -- not that
+   the human saw that payload (a compromised UI can show one action
+   and ask the key to sign another; mitigation is canonical action
+   text rendered by the platform plus a second channel for root
+   actions, outside this model). WebAuthn assertion vs PIV signature
+   over a readable payload is an explicit open choice; this model
+   abstracts both as sign(payload, key). Key loss/recovery and the
+   >= 2 registered keys rule are operational, not modelled. FROST
+   M-of-N is deliberately absent (one operator: theater today).
+
+   Mutants in mutants/yubikey_*.pv each remove one protection and
+   must falsify the query named in run-proverif.sh. *)
+
+free c: channel.
+free uvChannel: channel [private].
+
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+fun checksign(bitstring, pkey): bitstring
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+
+const origin: bitstring.          (* rout admin origin / RP ID *)
+const attackerOrigin: bitstring.
+const adminActor: bitstring.
+const targetUser: bitstring.
+const actionBlock: bitstring.
+const versionNow: bitstring.      (* target-state version at issue *)
+const uvTrue: bitstring.
+const challengeTag: bitstring.
+const assertTag: bitstring.
+
+free yubikey: skey [private].
+
+event ChallengeIssued(bitstring, bitstring, bitstring, bitstring,
+                      bitstring).
+  (* nonce, actor, target, action, version *)
+event UserVerified(bitstring).    (* nonce *)
+event KeySigned(bitstring, bitstring, bitstring, bitstring,
+                bitstring, bitstring).
+  (* origin, nonce, actor, target, action, version *)
+event MutationExecuted(bitstring, bitstring, bitstring, bitstring,
+                       bitstring).
+  (* nonce, actor, target, action, version *)
+
+(* Payload binding + origin: every executed mutation was signed by
+   the key, on the admin origin, for exactly that payload. *)
+query n: bitstring, a: bitstring, t: bitstring, act: bitstring,
+      v: bitstring;
+  event(MutationExecuted(n, a, t, act, v)) ==>
+    event(KeySigned(origin, n, a, t, act, v)).
+
+(* User verification: no mutation without a UV event for its nonce. *)
+query n: bitstring, a: bitstring, t: bitstring, act: bitstring,
+      v: bitstring;
+  event(MutationExecuted(n, a, t, act, v)) ==>
+    event(UserVerified(n)).
+
+(* Nonce single-use: one mutation per issued challenge. *)
+query n: bitstring, a: bitstring, t: bitstring, act: bitstring,
+      v: bitstring;
+  inj-event(MutationExecuted(n, a, t, act, v)) ==>
+    inj-event(ChallengeIssued(n, a, t, act, v)).
+
+query attacker(yubikey).
+(* Reachability witness (must be false). *)
+query n: bitstring, a: bitstring, t: bitstring, act: bitstring,
+      v: bitstring;
+  event(MutationExecuted(n, a, t, act, v)) ==> false.
+
+(* Platform: issue one challenge, accept exactly one assertion for
+   it, then the instance ends (nonce consumed structurally). *)
+let Platform =
+  new nonce: bitstring;
+  event ChallengeIssued(nonce, adminActor, targetUser, actionBlock,
+                        versionNow);
+  out(c, (challengeTag, origin, nonce, adminActor, targetUser,
+          actionBlock, versionNow));
+  in(c, (=assertTag, sig: bitstring));
+  let (=origin, =nonce, =uvTrue) = checksign(sig, pk(yubikey)) in
+  event MutationExecuted(nonce, adminActor, targetUser, actionBlock,
+                         versionNow).
+
+(* Hardware key: signs only after user verification, and only for
+   the origin the browser presents; the signed payload carries that
+   origin so the platform can check it. *)
+let Key =
+  in(c, (=challengeTag, originReq: bitstring, nonce: bitstring,
+         actor: bitstring, target: bitstring, action: bitstring,
+         version: bitstring));
+  in(uvChannel, =uvTrue);
+  event UserVerified(nonce);
+  event KeySigned(originReq, nonce, actor, target, action, version);
+  out(c, (assertTag,
+          sign((originReq, nonce, uvTrue), yubikey))).
+
+(* The human: UV tokens are issued on the private channel. The
+   attacker can ask the key to sign (public challenge channel) but
+   cannot mint a UV token; whether the human verifies a request
+   they did not intend is the trusted-display limit above. *)
+let Human = out(uvChannel, uvTrue).
+
+process
+  out(c, pk(yubikey));
+  ( (!Platform) | (!Key) | (!Human) )
