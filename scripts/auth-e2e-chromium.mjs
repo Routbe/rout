@@ -404,7 +404,9 @@ try {
       );
       if (!studioLink) await sleep(1000);
     }
-    check("dashboard links to /studio (client nav)", studioLink === true);
+    check("dashboard links to /studio (client nav)", studioLink === true,
+      studioLink ? "" : JSON.stringify(await evl(
+        "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).filter(h=>h&&h.includes('studio'))")));
     await waitFor(
       "location.pathname === '/studio'",
       30_000,
