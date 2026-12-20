@@ -82,12 +82,19 @@ export async function setCardFrozen(serial: string, userId: string, frozen: bool
 export async function blockCard(serial: string, userId: string, reason: "lost" | "stolen" | "replaced" | "other", extra: string[] = []): Promise<void> {
   const serials = [serial, ...extra];
   try {
-    await sql.query(
-      `insert into public.card_freezes (serial, user_id, blocked, reason) select s, $2::uuid, true, $3 from unnest($1::text[]) as s
-       on conflict (serial) do update set blocked = true, reason = excluded.reason where card_freezes.user_id = excluded.user_id`,
-      [serials, userId, reason],
-    );
-    await sql.query("update public.physical_keys set status = 'revoked' where card_serial = $1 and user_id = $2::uuid and status <> 'revoked'", [serial, userId]);
+    // Mutation + audit enqueue in ONE transaction (db/0335 outbox):
+    // either both commit or neither does.
+    const { auditEnqueueStatement } = await import("@/lib/audit-log.server");
+    const audit = await auditEnqueueStatement({ eventType: "card.blocked", userId, payload: { reason } });
+    await sql.transaction([
+      sql.query(
+        `insert into public.card_freezes (serial, user_id, blocked, reason) select s, $2::uuid, true, $3 from unnest($1::text[]) as s
+         on conflict (serial) do update set blocked = true, reason = excluded.reason where card_freezes.user_id = excluded.user_id`,
+        [serials, userId, reason],
+      ),
+      sql.query("update public.physical_keys set status = 'revoked' where card_serial = $1 and user_id = $2::uuid and status <> 'revoked'", [serial, userId]),
+      sql.query(audit.query, audit.params),
+    ]);
   } catch (err) {
     if (missingSchema(err)) throw notReady();
     throw err;
@@ -104,6 +111,8 @@ export async function blockCard(serial: string, userId: string, reason: "lost" |
 export async function replaceCardAtomically(serial: string, userId: string, fromGeneration: number, extra: string[] = []): Promise<number | null> {
   const serials = [serial, ...extra];
   try {
+    const { auditEnqueueStatement } = await import("@/lib/audit-log.server");
+    const audit = await auditEnqueueStatement({ eventType: "card.replaced", userId, payload: {} });
     const results = await sql.transaction([
       sql`insert into public.card_freezes (serial, user_id, blocked, reason) select s, ${userId}::uuid, true, 'replaced' from unnest(${serials}::text[]) as s
           on conflict (serial) do update set blocked = true, reason = excluded.reason where card_freezes.user_id = excluded.user_id`,
@@ -112,6 +121,10 @@ export async function replaceCardAtomically(serial: string, userId: string, from
           on conflict (user_id) do update set generation = rout_card_generations.generation + 1, replaced_at = now()
           where rout_card_generations.generation = ${fromGeneration}
           returning generation`,
+      // Same transaction as the replacement (db/0335 outbox). If the
+      // generation guard loses the race the enqueue still commits —
+      // a replaced-attempt audit row, never a missing one.
+      sql.query(audit.query, audit.params),
     ]);
     const g = Number((results[2] as { generation?: unknown }[] | undefined)?.[0]?.generation);
     return Number.isInteger(g) && g > fromGeneration ? g : null;

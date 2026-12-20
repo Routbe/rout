@@ -148,7 +148,7 @@ export async function ensureSudo(
     throw new SudoRequiredError();
   }
   const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-  void recordSecurityEvent({
+  await recordSecurityEvent({
     eventType: `sudo.used.${label}`,
     userId,
     payload: { expiresAt: claims.expiresAtSec },

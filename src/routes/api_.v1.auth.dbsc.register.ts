@@ -61,7 +61,7 @@ async function handle(request: Request): Promise<Response> {
     nowSec,
   });
   const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-  void recordSecurityEvent({ eventType: "device_binding.enrolled", userId: ctx.userId, payload: { method: "dbsc" } });
+  await recordSecurityEvent({ eventType: "device_binding.enrolled", userId: ctx.userId, payload: { method: "dbsc" } });
   return answer(
     dbscSessionConfig({
       sessionIdentifier: minted.token,

@@ -629,7 +629,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `vault_enclave.register_server_key(p_kid bytea, p_public_key bytea, p_wrapped_seed bytea, p_kek_id bytea)`
 
 
-### L nieuw, systeem/admin-guard in de body (15)
+### L nieuw, systeem/admin-guard in de body (17)
 
 - `public.rout_agent_budget_consume(p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer)`
 - `public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)`
@@ -641,6 +641,8 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_device_poll(p_device_hash text, p_client text)`
 - `public.rout_oauth_jar_jti_claim(p_client text, p_jti_hash text, p_expires_at timestamp with time zone)`
 
+- `public.rout_audit_outbox_pending()`
+- `public.rout_audit_outbox_relay(p_limit integer)`
 - `public.rout_zk_anchor_latest()`
 - `public.rout_zk_anchor_record(p_day date, p_last_id bigint, p_last_hash text, p_disclosure_root text, p_entry_hash text, p_tlog_index bigint)`
 - `public.rout_zk_blind_lookup(p_field text, p_index bytea, p_version integer)`
@@ -648,7 +650,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_zk_shred_begin(p_user uuid)`
 - `public.rout_zk_shred_complete(p_user uuid)`
 
-### M nieuw, caller-gebonden aan de sessie (14)
+### M nieuw, caller-gebonden aan de sessie (15)
 
 - `public.rout_agent_access_disabled(p_user uuid)`
 - `public.rout_agent_kill_switch_get()`
@@ -660,6 +662,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_session_binding_read(p_session_id uuid)`
 - `public.rout_session_binding_write(p_session_id uuid, p_anchor_ip_hash text, p_anchor_ua_family text, p_drift_state text, p_reanchor boolean, p_mark_notified boolean)`
 
+- `public.rout_audit_enqueue(p_event_type text, p_user text, p_actor text, p_ua_hash text, p_payload jsonb)`
 - `public.rout_zk_blind_put(p_user uuid, p_field text, p_index bytea, p_version integer)`
 - `public.rout_zk_key_get(p_user uuid)`
 - `public.rout_zk_key_register(p_user uuid, p_key_name text, p_wrapped_dek text, p_key_version integer)`

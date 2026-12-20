@@ -27,6 +27,7 @@ export const CRON_JOBS: CronJob[] = [
   { name: "deliver-webhooks", onCalendar: "*:0/5", timeoutSec: 240, purpose: "Deliver queued signed webhooks with retries" },
   { name: "scan-transfers", onCalendar: "*:0/10", timeoutSec: 300, purpose: "Scan VP transfers" },
   { name: "availability", onCalendar: "hourly", timeoutSec: 600, purpose: "Recompute booking availability" },
+  { name: "audit-outbox-relay", onCalendar: "*:0/5", timeoutSec: 120, purpose: "Drain transactional audit outbox into hash chain" },
   { name: "check-dns", onCalendar: "hourly", timeoutSec: 600, purpose: "Verify custom domains" },
   { name: "sync-socials", onCalendar: "hourly", timeoutSec: 600, purpose: "Refresh integration reach" },
   { name: "sync-followers", onCalendar: "*-*-* 01,07,13,19:15:00", timeoutSec: 900, purpose: "Refresh follower counts" },

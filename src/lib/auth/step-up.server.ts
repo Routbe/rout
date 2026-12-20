@@ -132,7 +132,7 @@ export async function ensureStepUpProof(userId: string, action: StepUpAction, re
     throw new StepUpRequiredError();
   }
   const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-  void recordSecurityEvent({ eventType: `step_up.used.${action}`, userId, payload: { method: proof.method } });
+  await recordSecurityEvent({ eventType: `step_up.used.${action}`, userId, payload: { method: proof.method } });
   return proof;
 }
 
@@ -174,7 +174,7 @@ export async function grantStepUp(userId: string, method: StepUpMethod, emitCook
     });
   }
   const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-  void recordSecurityEvent({ eventType: "step_up.granted", userId, payload: { method } });
+  await recordSecurityEvent({ eventType: "step_up.granted", userId, payload: { method } });
 }
 
 /** Spends the current proof, so the next sensitive view asks again. */
