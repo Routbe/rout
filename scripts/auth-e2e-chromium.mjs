@@ -393,19 +393,19 @@ try {
 
     // Studio analytics: recharts AreaChart over the same seeded scans.
     await waitFor(
-      "Boolean(document.querySelector('a[href^=\"/studio\"]'))",
+      "Boolean(document.querySelector('a[href=\"/studio\"]'))",
       30_000,
       "dashboard renders studio link",
     );
     let studioLink = false;
     for (let i = 0; i < 10 && !studioLink; i++) {
       studioLink = await evl(
-        "const a=document.querySelector('a[href^=\"/studio\"]') || [...document.querySelectorAll('a,button')].find(e => /open profile studio/i.test(e.textContent)); if(a){a.click(); true} else false",
+        "const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); true} else false",
       );
       if (!studioLink) await sleep(1000);
     }
     check("dashboard links to /studio (client nav)", studioLink === true,
-      studioLink ? "" : JSON.stringify(await evl(
+      JSON.stringify(await evl(
         "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).filter(h=>h&&h.includes('studio'))")));
     await waitFor(
       "location.pathname === '/studio'",
