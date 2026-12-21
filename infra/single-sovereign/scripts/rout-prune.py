@@ -25,12 +25,14 @@ import argparse
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 BUILDER_KEEP_STORAGE = "15GB"
-IMAGE_PREFIXES = ("rout-single:rout-", "rout-single:rout-admin-")
+IMAGE_PREFIXES = ("rout-single:rout-", "rout-single:rout-admin-",
+                  "rout-single:unbound-")
 
 
 def keep_tags(state_dir):
@@ -43,6 +45,16 @@ def keep_tags(state_dir):
         for image in (state.get("images") or {}).values():
             if isinstance(image, dict) and image.get("tag"):
                 tags.add(image["tag"])
+    # N-1 snapshot env (auto-rollback target) tags are keep-set too.
+    try:
+        for line in (Path(state_dir) /
+                     "prev-single-sovereign.env").read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key in ("ROUT_IMAGE", "ROUT_ADMIN_IMAGE",
+                       "ROUT_UNBOUND_IMAGE") and value:
+                tags.add(value)
+    except OSError:
+        pass
     return tags
 
 
@@ -115,8 +127,18 @@ def main():
     except BlockingIOError:
         print("rout-prune: deploy lock held, skipping", flush=True)
         return 0
-    prune(a.docker, keep_tags(state_dir), repo_dir=repo_dir,
-          dry_run=a.dry_run)
+    def free_gib():
+        try:
+            return shutil.disk_usage(root).free / 1024**3
+        except OSError:
+            return -1.0
+    before = free_gib()
+    removed = prune(a.docker, keep_tags(state_dir), repo_dir=repo_dir,
+                    dry_run=a.dry_run)
+    after = free_gib()
+    print(f"rout-prune: disk_free_gib before={before:.1f} "
+          f"after={after:.1f} freed_gib={after - before:.1f} "
+          f"removed={len(removed)}", flush=True)
     return 0
 
 

@@ -33,12 +33,10 @@ services:
     # would strip x-real-ip and collapse every client into the shared
     # "unknown" bucket. Only loopback/private entries are accepted.
     environment: {APP_MODE: public, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_KEK_PROVIDER: env, ROUT_STANDBY: "${ROUT_STANDBY:-false}", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.240.1", ROUT_LOCAL_RESOLVER: "172.31.240.1"}
-    dns: ["172.31.240.1"]
-    depends_on: {unbound: {condition: service_started}}
     # Loopback publish only: host-network Caddy is the sole external
     # ingress; nftables input-drop keeps non-local callers off 3000.
     ports: ["127.0.0.1:3000:3000"]
-    networks: {rout-egress: {ipv4_address: 172.31.240.10}}
+    networks: [rout-egress]
     mem_limit: 1536m
     memswap_limit: 1536m
     cpus: 1.50
@@ -57,10 +55,8 @@ services:
     # Same DNAT/gateway peer rule as rout, with the pinned
     # admin-egress gateway 172.31.241.1.
     environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1", ROUT_LOCAL_RESOLVER: "172.31.241.1"}
-    dns: ["172.31.241.1"]
-    depends_on: {unbound: {condition: service_started}}
     ports: ["127.0.0.1:3001:3000"]
-    networks: {admin-egress: {ipv4_address: 172.31.241.10}}
+    networks: [admin-egress]
     mem_limit: 1024m
     memswap_limit: 1024m
     cpus: 1.00
@@ -71,12 +67,17 @@ services:
       timeout: 15s
       start_period: 10s
       retries: 12
-  # One host-network Unbound: icc=false (daemon.json) blocks
-  # container-to-container traffic on a bridge, so a per-app bridge
-  # resolver is unreachable from the app (CI diag proved timeout).
-  # Host net binds :53; nftables input accepts 53 only from docker
-  # bridges and drops external 53, SG has no 53 ingress: no new
-  # external port. Apps query their pinned bridge gateway (.1).
+  # Local DNSSEC-validating recursive Unbound, ONLY for
+  # pinnedOutboundFetch via ROUT_LOCAL_RESOLVER (gen11). Deliberately
+  # NOT container system DNS (no dns: on apps, Neon resolves via the
+  # standard embedded-DNS/host path) and NO depends_on from apps: an
+  # Unbound hiccup must never block DB/login at boot or reboot.
+  # Host-network because icc=false blocks bridge container-to-
+  # container traffic; rout.conf binds ONLY loopback + the two pinned
+  # bridge gateways (172.31.240.1/241.1), no ports: publish, nft
+  # input accepts 53 only from docker bridges: port 53 never listens
+  # externally (ss proof in Boot e2e). Agent health_gate verifies
+  # unbound separately at deploy time.
   unbound:
     platform: linux/amd64
     image: ${ROUT_UNBOUND_IMAGE:?unbound image required}
@@ -129,9 +130,11 @@ services:
     memswap_limit: 384m
     cpus: 0.75
     pids_limit: 128
-    depends_on:
-      rout: {condition: service_healthy}
-      rout-admin: {condition: service_healthy}
+    # Deliberately NO depends_on service_healthy (gen8 outage): one
+    # sick app must never keep the whole edge in `created`. Caddy
+    # starts immediately and 502s only the sick upstream; the pull
+    # agent health-gates rout + rout-admin + caddy itself and rolls
+    # back to N-1 on failure.
   postgres:
     profiles: [optional-pg]
     platform: linux/amd64

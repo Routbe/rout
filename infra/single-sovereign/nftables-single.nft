@@ -50,8 +50,10 @@ table inet rout_single {
   chain forward {
     type filter hook forward priority 0; policy drop;
     ct state established,related accept
-    # Container egress from Docker bridges (build bridge docker0 and the
-    # compose br-* egress networks): DNS + HTTP(S) + Neon PG. Docker's own
+    # Container egress: app bridges get HTTP(S) + Neon PG only, NO
+    # direct external DNS (gen11: system DNS via embedded resolver/
+    # host path, pinned fetch via local Unbound on the gateway,
+    # DoH fallback 443). Build bridge keeps DNS for bun install. Docker's own
     # isolation/NAT chains still apply; internal:true networks get no
     # masquerade from Docker, so this accept alone opens nothing there.
     iifname "docker0" tcp dport {53,80,443} accept

@@ -10,6 +10,8 @@ ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/rout-prune.py
 Environment=HOME=/var/lib/rout-pull/home
 Environment=DOCKER_CONFIG=/var/lib/rout-pull/docker
 TimeoutStartSec=900
+StandardOutput=journal+console
+StandardError=journal+console
 MemoryMax=512M
 MemorySwapMax=0
 NoNewPrivileges=yes

@@ -102,7 +102,23 @@ SECRET_HOSTS_SUFFIX = (".infomaniak.cloud", ".infomaniak.com")
 MAX_PRESIGN_SECONDS = 3600
 CONSOLE = os.environ.get("ROUT_PULL_CONSOLE", "/dev/console")
 CURRENT_GENERATION = -1
+CURRENT_PHASE = "start"
 STATUS_RESULT = "failed"  # disk_abort/instance_mismatch set this before raising
+# Auto-rollback + circuit breaker (gen8 outage: activate failed every
+# 2 min forever, caddy stuck `created`, no fallback to the healthy
+# stack). Before any bundle swap the agent snapshots the last healthy
+# bundle + rendered env (image tags inside) as N-1; a failed
+# install/activate/health-gate restores N-1 atomically and restarts
+# it. After MAX_IDENTICAL_FAILURES identical failures for one
+# generation/commit the breaker opens: no more retries until a new
+# generation lands. The agent itself is never rolled back, or the
+# breaker would roll itself away.
+PREV_BUNDLE_DIR = ROOT / "opt/rout/single-sovereign.prev"
+PREV_ENV_FILE = STATE_DIR / "prev-single-sovereign.env"
+FAILURES_FILE = STATE_DIR / "failures.json"
+MAX_IDENTICAL_FAILURES = 3
+HEALTH_TIMEOUT = float(os.environ.get("ROUT_PULL_HEALTH_TIMEOUT", "240"))
+HEALTH_POLL = float(os.environ.get("ROUT_PULL_HEALTH_POLL", "5"))
 
 
 class ExpiredSecretUrlError(ValueError):
@@ -436,6 +452,16 @@ def keep_image_tags():
         for image in (state.get("images") or {}).values():
             if isinstance(image, dict) and image.get("tag"):
                 tags.add(image["tag"])
+    # N-1 snapshot env carries the exact rollback image tags even if
+    # applied-prev.json was rotated by a later same-commit noop.
+    try:
+        for line in PREV_ENV_FILE.read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key in ("ROUT_IMAGE", "ROUT_ADMIN_IMAGE",
+                       "ROUT_UNBOUND_IMAGE") and value:
+                tags.add(value)
+    except OSError:
+        pass
     return tags
 
 
@@ -462,7 +488,8 @@ def prune_docker(keep):
     if out is not None and out.returncode == 0:
         for tag in sorted(set(out.stdout.split())):
             if not tag.startswith(("rout-single:rout-",
-                                   "rout-single:rout-admin-")) or tag in keep:
+                                   "rout-single:rout-admin-",
+                                   "rout-single:unbound-")) or tag in keep:
                 continue
             r = quiet([DOCKER, "rmi", tag])
             log(f"prune: rmi {tag} rc={None if r is None else r.returncode}")
@@ -595,7 +622,23 @@ def build_images(commit):
     # sandbox before the real builds; its stderr tail now reaches the
     # console if it is not.
     run([DOCKER, "buildx", "version"], timeout=60, env=env)
-    for mode, name in (("public", "rout"), ("admin", "rout-admin"), (None, "unbound")):
+    # Build only stages the pinned Dockerfile actually defines. The
+    # agent executing a generation is the PREVIOUS bundle's agent
+    # (self-update happens in install_bundle, after the build), so a
+    # rollback pinning a pre-Unbound commit must not demand an
+    # unbound stage that commit never had -- and an upgrade pinning
+    # a commit with one must build it even under an older agent that
+    # only knew rout/rout-admin is impossible; that direction is
+    # covered by rendering ROUT_UNBOUND_IMAGE only when built and
+    # by the two-step generation rule in the bundle README.
+    dockerfile = (REPO_DIR / "Dockerfile").read_text()
+    stages = {line.rsplit(" AS ", 1)[-1].strip().lower()
+              for line in dockerfile.splitlines()
+              if line.startswith("FROM ") and " AS " in line}
+    targets = [("public", "rout"), ("admin", "rout-admin")]
+    if "unbound" in stages:
+        targets.append((None, "unbound"))
+    for mode, name in targets:
         tag = f"rout-single:{name}-{short}"
         build = [DOCKER, "build", "--target", "runtime" if mode else "unbound"]
         if mode:
@@ -705,8 +748,9 @@ def install_bundle(desired, tags, instance=None):
     env = (
         f"ROUT_IMAGE={tags['rout'][0]}\n"
         f"ROUT_ADMIN_IMAGE={tags['rout-admin'][0]}\n"
-        f"ROUT_UNBOUND_IMAGE={tags['unbound'][0]}\n"
-        f"ACME_EMAIL={desired['acme_email']}\n"
+        + (f"ROUT_UNBOUND_IMAGE={tags['unbound'][0]}\n"
+           if "unbound" in tags else "")
+        + f"ACME_EMAIL={desired['acme_email']}\n"
     )
     if instance is not None:
         # Cutover switches consumed by compose.yml interpolation.
@@ -738,6 +782,207 @@ def install_bundle(desired, tags, instance=None):
     if not SKIP_NFT:
         run(["nft", "-c", "-f", str(NFT_CONF)])
         run(["nft", "-f", str(NFT_CONF)])
+
+
+def snapshot_healthy():
+    """Snapshot last healthy bundle + rendered env as N-1 before a
+    bundle swap. Only when a generation is actually applied; a first
+    apply has nothing to roll back to. Copy via staging + rename so
+    a crash mid-copy never leaves a half snapshot."""
+    state = read_state()
+    if state.get("generation", -1) < 0 or not BUNDLE_DIR.is_dir() \
+            or not ENV_FILE.is_file():
+        log("snapshot: no applied generation yet, nothing to preserve")
+        return False
+    staging = PREV_BUNDLE_DIR.with_name("single-sovereign.prev.new")
+    if staging.exists():
+        shutil.rmtree(staging)
+    shutil.copytree(BUNDLE_DIR, staging)
+    if PREV_BUNDLE_DIR.exists():
+        shutil.rmtree(PREV_BUNDLE_DIR)
+    os.replace(staging, PREV_BUNDLE_DIR)
+    write_bytes_atomic(PREV_ENV_FILE, ENV_FILE.read_bytes(), 0o600)
+    log(f"snapshot: N-1 preserved generation={state.get('generation')} "
+        f"commit={str(state.get('commit'))[:12]}")
+    marker("snapshot_ok")
+    return True
+
+
+def diag_all_services():
+    """Redacted diag for EVERY rout-single container (incl. future
+    sidecars like unbound -- gen8 diag missed exactly that one) plus
+    the units. Never raises."""
+    cmds = [[SYSTEMCTL, "status", "rout-single.service", "--no-pager", "-l"],
+            ["journalctl", "-u", "rout-single.service", "-n", "40",
+             "--no-pager"]]
+    try:
+        out = subprocess.run(
+            [DOCKER, "ps", "-a", "--filter", "name=rout-single-",
+             "--format", "{{.Names}}"],
+            capture_output=True, text=True, timeout=60, env=docker_env())
+        names = sorted(set(out.stdout.split()))
+    except Exception as e:
+        names = []
+        log(f"diag-all: container list failed: {e}")
+    if not names:
+        names = ["rout-single-rout-1", "rout-single-rout-admin-1",
+                 "rout-single-caddy-1"]
+    for name in names:
+        log(f"diag-all: container {name}")
+        cmds.append([DOCKER, "inspect", "--format",
+                     "{{.Name}} state={{.State.Status}} "
+                     "exit={{.State.ExitCode}} oom={{.State.OOMKilled}} "
+                     "restarts={{.RestartCount}} "
+                     "health={{if .State.Health}}{{.State.Health.Status}}{{end}}",
+                     name])
+        cmds.append([DOCKER, "logs", "--tail", "40", name])
+    for cmd in cmds:
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=60, env=docker_env())
+            for line in (out.stdout + out.stderr).splitlines()[-60:]:
+                log("diag-all: " + line[:240])
+        except Exception as e:
+            log(f"diag-all failed: {e}")
+
+
+class HealthGateError(RuntimeError):
+    """rout/rout-admin/caddy not healthy within the deadline."""
+
+
+def _container_state(name):
+    out = subprocess.run(
+        [DOCKER, "inspect", "--format",
+         "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}",
+         name], capture_output=True, text=True, timeout=30,
+        env=docker_env())
+    if out.returncode != 0:
+        return "missing"
+    return out.stdout.strip()
+
+
+def health_gate():
+    """Agent-owned gate (compose no longer gates caddy on the apps):
+    rout + rout-admin health=healthy, caddy running, within deadline."""
+    if SKIP_SYSTEMD:
+        log("health_gate skipped (SKIP_SYSTEMD, CI boundary stub)")
+        return
+    # Unbound verified separately when the bundle defines it (gen11):
+    # apps never depends_on it, so a deploy-time gate is the only
+    # place its health is enforced; at reboot apps start regardless.
+    compose = BUNDLE_DIR / "compose.yml"
+    want_unbound = compose.is_file() and "\n  unbound:" in compose.read_text()
+    deadline = time.time() + HEALTH_TIMEOUT
+    while True:
+        names = ("rout", "rout-admin", "caddy") + (("unbound",) if want_unbound else ())
+        states = {name: _container_state(f"rout-single-{name}-1")
+                  for name in names}
+        ok = states["rout"].endswith("healthy") \
+            and states["rout-admin"].endswith("healthy") \
+            and states["caddy"].startswith("running") \
+            and (not want_unbound or states["unbound"].endswith("healthy"))
+        log(f"health_gate states={states}")
+        if ok:
+            marker("health_gate_ok")
+            return
+        if time.time() >= deadline:
+            raise HealthGateError(
+                f"health gate timeout {HEALTH_TIMEOUT:.0f}s states={states}")
+        time.sleep(HEALTH_POLL)
+
+
+def rollback_to_prev():
+    """Atomically restore N-1 bundle + env + units + nft, restart,
+    health-gate. The pull agent binary is NOT downgraded (breaker
+    must survive). Returns True only when N-1 serves again."""
+    if not PREV_BUNDLE_DIR.is_dir() or not PREV_ENV_FILE.is_file():
+        log("rollback: no N-1 snapshot available")
+        marker("rollback_unavailable")
+        return False
+    marker("rollback_start")
+    staging = BUNDLE_DIR.with_name("single-sovereign.rollback")
+    if staging.exists():
+        shutil.rmtree(staging)
+    shutil.copytree(PREV_BUNDLE_DIR, staging)
+    failed = BUNDLE_DIR.with_name("single-sovereign.failed")
+    if failed.exists():
+        shutil.rmtree(failed)
+    if BUNDLE_DIR.exists():
+        os.replace(BUNDLE_DIR, failed)
+    os.replace(staging, BUNDLE_DIR)
+    write_bytes_atomic(ENV_FILE, PREV_ENV_FILE.read_bytes(), 0o600)
+    if not SKIP_SYSTEMD:
+        for unit in sorted((BUNDLE_DIR / "systemd").glob("*")):
+            if unit.suffix in (".service", ".timer", ".socket"):
+                shutil.copyfile(unit, SYSTEMD_DIR / unit.name)
+        run([SYSTEMCTL, "daemon-reload"])
+    nft_src = BUNDLE_DIR / "nftables-single.nft"
+    if nft_src.is_file():
+        write_bytes_atomic(NFT_CONF, nft_src.read_bytes(), 0o644)
+        if not SKIP_NFT:
+            run(["nft", "-c", "-f", str(NFT_CONF)])
+            run(["nft", "-f", str(NFT_CONF)])
+    if not SKIP_SYSTEMD:
+        run([SYSTEMCTL, "restart", "rout-single.service"])
+    health_gate()
+    marker("rollback_ok")
+    log("rollback: N-1 restored and healthy")
+    return True
+
+
+def _failure_signature(error):
+    msg = re.sub(r"[0-9a-f]{12,}", "<hex>", redact(str(error)))[:200]
+    return hashlib.sha256(
+        f"{CURRENT_PHASE}:{type(error).__name__}:{msg}".encode()
+    ).hexdigest()[:16]
+
+
+def circuit_open(desired, digest):
+    try:
+        f = json.loads(FAILURES_FILE.read_text())
+    except (OSError, ValueError):
+        return False
+    return bool(f.get("open")) and f.get("digest") == digest
+
+
+def record_failure(desired, digest, error):
+    """Count identical failures per generation/commit; open the
+    breaker at MAX_IDENTICAL_FAILURES with one console marker."""
+    sig = _failure_signature(error)
+    try:
+        f = json.loads(FAILURES_FILE.read_text())
+    except (OSError, ValueError):
+        f = {}
+    if f.get("digest") != digest or f.get("signature") != sig:
+        f = {"generation": desired["generation"],
+             "commit": desired["commit"], "digest": digest,
+             "signature": sig, "count": 0, "open": False}
+    f["count"] += 1
+    f["phase"] = CURRENT_PHASE
+    f["error_class"] = type(error).__name__
+    f["last_at"] = int(time.time())
+    if f["count"] >= MAX_IDENTICAL_FAILURES and not f["open"]:
+        f["open"] = True
+        f["opened_at"] = int(time.time())
+        write_json_atomic(FAILURES_FILE, f)
+        marker("circuit_open", error=error)
+        log(f"circuit_open generation={desired['generation']} "
+            f"commit={desired['commit'][:12]} identical_failures="
+            f"{f['count']} phase={CURRENT_PHASE}; retry loop stopped, "
+            "last healthy generation keeps serving; bump generation "
+            "to retry")
+        return f
+    write_json_atomic(FAILURES_FILE, f)
+    log(f"failure recorded count={f['count']}/{MAX_IDENTICAL_FAILURES} "
+        f"phase={CURRENT_PHASE} signature={sig}")
+    return f
+
+
+def clear_failures():
+    try:
+        FAILURES_FILE.unlink()
+    except OSError:
+        pass
 
 
 def activate():
@@ -946,9 +1191,10 @@ def diag_v6():
     tokens or URL queries (log() redacts)."""
     import urllib.error
 
-    def show(label, cmd, keep=None, limit=40):
+    def show(label, cmd, keep=None, limit=40, timeout=30):
         try:
-            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=timeout)
             lines = [l for l in (out.stdout + out.stderr).splitlines() if l.strip()]
             if keep:
                 lines = [l for l in lines if keep(l)]
@@ -1008,6 +1254,22 @@ def diag_v6():
                          or ":3001 " in l or "State" in l))
     # Legacy shim must be gone/inactive; a live rout-v6 listener here
     # means the activate order regressed and Caddy shares its bind.
+    # Gen11/12 images diag (force re-apply so diag agent runs): unbound listeners/state + per-app resolver
+    # proof (admin proxy placeholder while rout works). Redacted:
+    # resolver address is infra, no env values/secrets.
+    show("ss53", ["ss", "-lntup"], keep=lambda l: ":53 " in l)
+    show("unbound-state", [DOCKER, "inspect", "--format",
+         "{{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} restarts={{.RestartCount}}",
+         "rout-single-unbound-1"])
+    show("unbound-logs", [DOCKER, "logs", "--tail", "15",
+         "rout-single-unbound-1"], limit=15)
+    show("prune-timer", [SYSTEMCTL, "list-timers", "rout-prune.timer",
+                         "--no-pager"], limit=6)
+    show("prune-journal",
+         ["journalctl", "-u", "rout-prune.service", "--no-pager",
+          "-n", "40"],
+         keep=lambda l: ("freed" in l or "prune" in l.lower()),
+         limit=15)
     show("legacy-v6-is-active",
          [SYSTEMCTL, "is-active", *LEGACY_V6_UNITS])
     show("nft-input", ["nft", "list", "chain", "inet", "rout_single", "input"])
@@ -1157,7 +1419,7 @@ def verify_local():
 
 
 def main():
-    global CURRENT_GENERATION
+    global CURRENT_GENERATION, CURRENT_PHASE
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     marker("start")
     lock_fd = acquire_deploy_lock()
@@ -1221,61 +1483,98 @@ def main():
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0
+    if circuit_open(desired, digest):
+        # Breaker open for this exact desired-state: stop the retry
+        # loop, keep N-1 serving, no console spam per poll.
+        write_json_atomic(STATE_DIR / "status.json",
+                          {**status, "result": "circuit_open"})
+        log(f"generation {desired['generation']} circuit_open; "
+            "not retrying identical failures")
+        return 0
     if not rendered_env_matches(desired, instance):
         log("rendered env switches missing/mismatched for desired "
             "role/caddy_mode; re-applying under current agent")
-    # Disk preflight before secrets: do not burn the presign window
-    # on an apply that aborts for space. If pruning is needed here
-    # while secrets are in the generation, the daily prune timer
-    # failed -- the marker says so explicitly.
     try:
-        disk_preflight("pre_secrets")
-    except DiskPreflightError as e:
-        globals()["STATUS_RESULT"] = "disk_abort"
-        marker("disk_abort", error=e)
+        # Disk preflight before secrets: do not burn the presign window
+        # on an apply that aborts for space. If pruning is needed here
+        # while secrets are in the generation, the daily prune timer
+        # failed -- the marker says so explicitly.
+        try:
+            disk_preflight("pre_secrets")
+        except DiskPreflightError as e:
+            globals()["STATUS_RESULT"] = "disk_abort"
+            marker("disk_abort", error=e)
+            write_json_atomic(STATE_DIR / "status.json",
+                              {**status, "result": "disk_abort",
+                               "error_class": type(e).__name__})
+            raise
+        # Secrets first: the presign window must not burn on clone/fetch/
+        # build. Ciphertext is sha256-pinned and age-encrypted, so installing
+        # it before the ancestor check exposes nothing.
+        CURRENT_PHASE = "secrets"
+        marker("secrets_start")
+        install_secrets(desired)
+        marker("secrets_ok")
+        CURRENT_PHASE = "repo"
+        marker("repo_start")
+        ensure_repo(desired["commit"])
+        marker("repo_ok")
+        CURRENT_PHASE = "build"
+        marker("build_start")
+        tags = build_images(desired["commit"])
+        marker("build_ok")
+        # The build itself can fill the disk; aborting here leaves the
+        # old stack running untouched.
+        try:
+            disk_preflight("pre_activate")
+        except DiskPreflightError as e:
+            globals()["STATUS_RESULT"] = "disk_abort"
+            marker("disk_abort", error=e)
+            write_json_atomic(STATE_DIR / "status.json",
+                              {**status, "result": "disk_abort",
+                               "error_class": type(e).__name__})
+            raise
+        CURRENT_PHASE = "bundle"
+        snapshot_healthy()
+        marker("bundle_start")
+        install_bundle(desired, tags, instance)
+        marker("bundle_ok")
+        CURRENT_PHASE = "activate"
+        marker("activate_start")
+        activate()
+        marker("activate_ok")
+        if os.environ.get("ROUT_PULL_SKIP_VERIFY") != "1":
+            verify_local()
+        applied = {"generation": desired["generation"], "desired_sha256": digest,
+                   "commit": desired["commit"],
+                   "images": {k: {"tag": v[0], "id": v[1]} for k, v in tags.items()},
+                   "applied_at": int(time.time())}
+        if instance is not None:
+            applied.update({"instance": instance, "role": desired["role"],
+                            "caddy_mode": desired["caddy_mode"]})
+        write_applied(applied)
+    except Exception as e:
+        # Diag every service, restore N-1 when the swap/activate
+        # phase was reached, count toward the circuit breaker, then
+        # fail this run. Earlier phases never touched the stack.
+        diag_all_services()
+        rolled = False
+        if CURRENT_PHASE in ("bundle", "activate", "health_gate",
+                             "verify"):
+            try:
+                rolled = rollback_to_prev()
+            except Exception as rb_error:
+                marker("rollback_failed", error=rb_error)
+                log(f"rollback failed: {rb_error}")
+                diag_all_services()
+        record_failure(desired, digest, e)
         write_json_atomic(STATE_DIR / "status.json",
-                          {**status, "result": "disk_abort",
-                           "error_class": type(e).__name__})
+                          {**status, "result": "failed_rolled_back"
+                           if rolled else STATUS_RESULT,
+                           "error_class": type(e).__name__,
+                           "phase": CURRENT_PHASE})
         raise
-    # Secrets first: the presign window must not burn on clone/fetch/
-    # build. Ciphertext is sha256-pinned and age-encrypted, so installing
-    # it before the ancestor check exposes nothing.
-    marker("secrets_start")
-    install_secrets(desired)
-    marker("secrets_ok")
-    marker("repo_start")
-    ensure_repo(desired["commit"])
-    marker("repo_ok")
-    marker("build_start")
-    tags = build_images(desired["commit"])
-    marker("build_ok")
-    # The build itself can fill the disk; aborting here leaves the
-    # old stack running untouched.
-    try:
-        disk_preflight("pre_activate")
-    except DiskPreflightError as e:
-        globals()["STATUS_RESULT"] = "disk_abort"
-        marker("disk_abort", error=e)
-        write_json_atomic(STATE_DIR / "status.json",
-                          {**status, "result": "disk_abort",
-                           "error_class": type(e).__name__})
-        raise
-    marker("bundle_start")
-    install_bundle(desired, tags, instance)
-    marker("bundle_ok")
-    marker("activate_start")
-    activate()
-    marker("activate_ok")
-    if os.environ.get("ROUT_PULL_SKIP_VERIFY") != "1":
-        verify_local()
-    applied = {"generation": desired["generation"], "desired_sha256": digest,
-               "commit": desired["commit"],
-               "images": {k: {"tag": v[0], "id": v[1]} for k, v in tags.items()},
-               "applied_at": int(time.time())}
-    if instance is not None:
-        applied.update({"instance": instance, "role": desired["role"],
-                        "caddy_mode": desired["caddy_mode"]})
-    write_applied(applied)
+    clear_failures()
     write_json_atomic(STATE_DIR / "status.json", {**status, "result": "applied"})
     marker("applied")
     log(f"applied generation {desired['generation']} commit {desired['commit'][:12]}")

@@ -25,6 +25,12 @@ PSP_ENCRYPTION_KEY=pppppppppppppppppppppppppppppppppppppppp
 ROUT_SUBJECT_MASTER_KEY=ssssssssssssssssssssssssssssssssssssssssssss
 READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.be
+S3_CLIENT_BUCKET=ci-canon-bucket
+SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_ENDPOINT_OVERRIDE=http://172.31.240.10:443/v3/smtp/email
+ROUT_CI_FAKE_BREVO=1
 EOF
 cat > ci/rout-admin.env <<EOF
 PUBLIC_ORIGIN=https://rout.dlp.li
@@ -33,6 +39,12 @@ DATABASE_TLS_CA_PEM=$CA
 BETTER_AUTH_SECRET=ci-auth-secret-0123456789abcdef0123456789
 READYZ_TOKEN=ci-readyz-token-0123456789abcdef0123456789
 BETTER_AUTH_URL=https://rout.dlp.li
+S3_CLIENT_BUCKET=ci-canon-bucket
+SCALEWAY_CLIENT_BUCKET=ci-legacy-bucket
+MAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-ci0123456789abcdef
+BREVO_ENDPOINT_OVERRIDE=http://172.31.241.10:443/v3/smtp/email
+ROUT_CI_FAKE_BREVO=1
 EOF
 # Single-quote probe: rout-secrets.py renders literal single-quoted
 # dotenv; $/# /space must arrive verbatim (gen6/gen11 mangling).
@@ -72,10 +84,10 @@ grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
 # userland-proxy must stay false there (DNAT gateway peer rule).
 grep -q '"userland-proxy":false' docker/daemon.json
 echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
-cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound fake-brevo-public fake-brevo-admin || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
-  $DC up -d --wait --wait-timeout 240 ci-db unbound rout rout-admin caddy
+  $DC up -d --wait --wait-timeout 240 ci-db unbound fake-brevo-public fake-brevo-admin rout rout-admin caddy
   # No optional PG/OpenBao profile may be running in G0 boot.
   test -z "$($DC ps --services --filter status=running | grep -E '^(postgres|openbao)$' || true)"
   # Prod-shape Caddy: http sites redirect to https; health over https
@@ -206,32 +218,79 @@ grep -q 'udp sport 547 udp dport 546 accept' nftables-single.nft
   grep -q '^rout\.dlp\.li {' Caddyfile
   awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'redir https://rout.be{uri} permanent'
   if awk '/^www\.rout\.be \{/,/^\}/' Caddyfile | grep -q 'reverse_proxy\|rout_proxy'; then echo "www proxies to app" >&2; exit 1; fi
-  # Through-Caddy proxy-image both hosts: allowlisted public image
-  # (Wikimedia) must return 200 image/* via local Unbound pinned fetch;
-  # SSRF/private targets refused fast, never a >60s hang.
-  docker exec rout-single-rout-1 printenv ROUT_LOCAL_RESOLVER || true
-  docker exec rout-single-rout-1 node -e 'const d=require("dgram").createSocket("udp4");const q=Buffer.from([0,7,1,0,0,1,0,0,0,0,0,1,7,97,118,97,116,97,114,115,22,103,105,116,104,117,98,117,115,101,114,99,111,110,116,101,110,116,3,99,111,109,0,0,1,0,1,0,0,41,4,208,0,0,128,0,0,0]);const t=setTimeout(()=>{console.log("unbound_diag_timeout");process.exit(0)},4000);d.on("message",(m,r)=>{clearTimeout(t);console.log("unbound_diag",r.address,m.length,m[3]&15);process.exit(0)});d.send(q,53,"172.31.240.1")' || true
-  docker exec rout-single-unbound-1 sh -c 'cat /etc/unbound/rout.conf | head -5; ls -la /var/lib/unbound' || true
+
+  # Gen11 images: through-Caddy proxy-image 200 image/* both hosts
+  # (allowlisted host, no dns: override anywhere -- apps resolve
+  # system names via embedded DNS, pinned fetch via Unbound gateway).
+  if grep -Eq '^[[:space:]]+dns:' compose.yml compose.ci.yml; then echo "dns override present" >&2; exit 1; fi
+  if grep -A3 '^  rout:' compose.yml | grep -q depends_on; then echo "rout depends_on" >&2; exit 1; fi
+  test "$(docker exec rout-single-rout-1 printenv ROUT_LOCAL_RESOLVER)" = 172.31.240.1
+  test "$(docker exec rout-single-rout-admin-1 printenv ROUT_LOCAL_RESOLVER)" = 172.31.241.1
+  # Port 53 must never listen on a wildcard/external address.
+  if grep -E '^(tcp|udp)[[:space:]]+[^[:space:]]+[[:space:]]+[0-9]+[[:space:]]+[0-9]+[[:space:]]+(\\[::\\]|\\*|0\\.0\\.0\\.0):53[[:space:]]' /tmp/ss.txt >/dev/null; then echo "53 wildcard listener" >&2; exit 1; fi
+  grep -E '172\.31\.24[01]\.1:53[[:space:]]' /tmp/ss.txt >/dev/null || { echo "unbound gateway 53 listeners missing" >&2; exit 1; }
+  # Admin storage must stay unconfigured here: this is the direct
+  # pinnedOutboundFetch path that hung in prod (gen16), not cache.
+  if docker exec rout-single-rout-admin-1 sh -c 'test -n "$SCALEWAY_ACCESS_KEY" -o -n "$S3_ACCESS_KEY_ID"'; then echo "admin storage configured in CI" >&2; exit 1; fi
   img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
   for host in rout.be rout.dlp.li; do
-    out=$(curl -sk --max-time 20 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
+    out=$(curl -sk --max-time 5 --resolve $host:443:127.0.0.1 -o /tmp/proxy-img -w '%{http_code} %{content_type} %{time_total}' "https://$host/api/public/proxy-image?url=$img" || echo curl_failed)
     echo "proxy_image $host $out"
     case "$out" in '200 image/'*) ;; *) echo "proxy-image failed $host: $out" >&2; exit 1;; esac
   done
-  for bad in 'https%3A%2F%2F127.0.0.1%2Fx.png' 'https%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data' 'https%3A%2F%2F172.31.240.1%2Fx.png'; do
+  # Scaleway avatar form + E1: canonical S3_CLIENT_BUCKET host is
+  # allowlisted (not 400 Not allowed; upstream bucket is a CI fake so
+  # placeholder/502 is fine), legacy SCALEWAY bucket host is refused.
+  canon='https%3A%2F%2Fci-canon-bucket.s3.fr-par.scw.cloud%2Fusers%2F00000000-0000-4000-8000-000000000000%2Favatar%2Fx.png'
+  legacy='https%3A%2F%2Fci-legacy-bucket.s3.fr-par.scw.cloud%2Fusers%2F00000000-0000-4000-8000-000000000000%2Favatar%2Fx.png'
+  code=$(curl -sk --max-time 25 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://rout.be/api/public/proxy-image?url=$canon")
+  echo "proxy_avatar_canon $code"; test "$code" != 400 || { echo "canonical bucket host refused (E1)" >&2; exit 1; }
+  code=$(curl -sk --max-time 15 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://rout.be/api/public/proxy-image?url=$legacy")
+  echo "proxy_avatar_legacy $code"; test "$code" = 400 || { echo "legacy bucket host not refused: $code" >&2; exit 1; }
+  # SSRF: loopback/metadata/RFC1918/resolver targets refused fast.
+  for bad in 'https%3A%2F%2F127.0.0.1%2Fx.png' 'https%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data' 'https%3A%2F%2F172.31.240.1%2Fx.png' 'https%3A%2F%2F10.0.0.1%2Fx.png'; do
     out=$(curl -sk --max-time 15 --resolve rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code} %{time_total}' "https://rout.be/api/public/proxy-image?url=$bad")
     echo "proxy_ssrf_refused $out"
     case "$out" in '200 '*) echo "SSRF target proxied" >&2; exit 1;; esac
   done
-  echo "proxy_image_ok public_admin_200 ssrf_refused"
+  echo "proxy_image_ok both_hosts avatar_e1 ssrf_refused no_dns_override"
   echo "dualstack_ok ss_80_443_tcp_udp_v4_v6 www_redirect_path_query nft_inet_parity"
   echo "boot_ok health0334 passkey_http_$code zero_ip isolation single_quote_escape"
 }
+mkdir -p ci/fake-capture; chmod 777 ci/fake-capture
+$DC up -d fake-brevo-public fake-brevo-admin
 boot
 # Reboot simulation: same volumes/env, full down/up must auto-healthy.
 $DC down --remove-orphans
 boot
 echo "reboot_ok"
+# Negative (gen8): one sick app must not take the edge down. Stop
+# rout-admin; caddy (no depends_on service_healthy) keeps serving
+# rout + www, then admin recovers healthy.
+docker stop rout-single-rout-admin-1 >/dev/null
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health >/dev/null
+loc=$(curl -sk --resolve www.rout.be:443:127.0.0.1 -o /dev/null -w '%{http_code} %{redirect_url}' 'https://www.rout.be/test?a=1')
+case "$loc" in '301 https://rout.be/test?a=1'|'308 https://rout.be/test?a=1') ;; *) echo "www down with admin: $loc" >&2; exit 1;; esac
+docker start rout-single-rout-admin-1 >/dev/null
+$DC up -d --wait --wait-timeout 180 rout-admin
+curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
+echo "caddy_decoupled_admin_down_ok"
+# Negative (gen11): Unbound stopped must not break DB/login/health
+# (apps have no depends_on/dns coupling to it) and proxy-image must
+# fall back cleanly to RFC8484 DoH:443, bounded, never >60s hang.
+docker stop rout-single-unbound-1 >/dev/null
+curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health >/dev/null
+curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
+code=$(curl -sk --max-time 20 --resolve rout.be:443:127.0.0.1 -o /tmp/passkey2.json -w '%{http_code}' -H 'Origin: https://rout.be' https://rout.be/api/auth/passkey/generate-authenticate-options)
+test "$code" = 200 || { echo "passkey with unbound down: $code" >&2; exit 1; }
+img='https%3A%2F%2Favatars.githubusercontent.com%2Fu%2F583231%3Fv%3D4'
+out=$(curl -sk --max-time 5 --resolve rout.dlp.li:443:127.0.0.1 -o /tmp/proxy-img2 -w '%{http_code} %{content_type} %{time_total}' "https://rout.dlp.li/api/public/proxy-image?url=$img" || echo curl_failed)
+echo "proxy_image_unbound_down_doh_fallback $out"
+case "$out" in '200 image/'*) ;; *) echo "DoH fallback failed: $out" >&2; exit 1;; esac
+docker start rout-single-unbound-1 >/dev/null
+$DC up -d --wait --wait-timeout 120 unbound
+echo "unbound_down_db_login_ok doh443_fallback_ok"
+
 # Standby cron-off gate (v9 beside live v8, one shared DB): with
 # ROUT_STANDBY=true the cron endpoint is a hard 404 even with the
 # correct secret, while health keeps answering. Wrong-secret 401 in
@@ -264,8 +323,22 @@ echo "standby_cron_off_ok internal_no_acme_ok"
 # Referrer-Policy exactly once on the worker, X-Robots-Tag once on
 # admin. Magic-link submit is intercepted in-browser: no mail sent.
 command -v node >/dev/null && command -v google-chrome >/dev/null
+$DC exec -T rout bun -e 'const r=await fetch("http://172.31.240.10:443/v3/smtp/email",{method:"POST",headers:{"content-type":"application/json","api-key":"xkeysib-ci0123456789abcdef"},body:JSON.stringify({probe:true})}); console.log("fake_brevo_probe_rout",r.status)'
+$DC exec -T rout-admin bun -e 'const r=await fetch("http://172.31.241.10:443/v3/smtp/email",{method:"POST",headers:{"content-type":"application/json","api-key":"xkeysib-ci0123456789abcdef"},body:JSON.stringify({probe:true})}); console.log("fake_brevo_probe_admin",r.status)'
+AUTH_E2E_REAL_MAIL_EMAIL=hallo@rout.be AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
 CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.be --mobile
+AUTH_E2E_REAL_MAIL_EMAIL=hallo@rout.be AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
 CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.dlp.li --mobile --expect-x-robots
-echo "through_caddy_auth_e2e_ok public_admin_mobile_cold"
+# Expired/invalid token: nette redirect, nooit 500 (beide hosts).
+for host in rout.be rout.dlp.li; do
+  code=$(curl -sk --resolve $host:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://$host/api/auth/magic-link/verify?token=bogus-expired-token&callbackURL=/auth/continue")
+  echo "invalid_token $host $code"; test "$code" != 500 || { echo "invalid token 500 on $host" >&2; exit 1; }
+done
+# Zero-IP contract in the real DB: sessions exist, ipAddress always NULL.
+sessions=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from neon_auth.session')
+nonnull=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from neon_auth.session where "ipAddress" is not null')
+echo "mail_auth_sessions=$sessions ip_nonnull=$nonnull"
+test "$sessions" -ge 2; test "$nonnull" = 0
+echo "through_caddy_auth_e2e_ok public_admin_mobile_cold mail_code_link_session_ok"
