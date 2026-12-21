@@ -1019,7 +1019,7 @@
    "manifests": [
     "package.json"
    ],
-   "version_spec": "^20.0.3"
+   "version_spec": "^31.3.0"
   },
   "jspdf": {
    "basis": "unverified-maintainer-jurisdiction",
@@ -1146,7 +1146,7 @@
     "package.json"
    ],
    "source": "https://github.com/inikulin",
-   "version_spec": "^8.0.1"
+   "version_spec": "^8.1.1"
   },
   "pdfjs-dist": {
    "basis": "org-hq-us",
