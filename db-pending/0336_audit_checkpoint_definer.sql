@@ -1,8 +1,12 @@
--- 0335: audit checkpoint storage through a SECURITY DEFINER function.
+-- 0336: audit checkpoint storage through a SECURITY DEFINER function.
 -- PREPARED, NOT APPLIED. Move into db/ and apply (separate owner GO,
 -- after F0) BEFORE merging/deploying the code that calls it; until
--- then CODE_SCHEMA_LEVEL stays 0334 and this file is only replayed by
--- src/test/audit-checkpoint-definer-0335.test.ts.
+-- then CODE_SCHEMA_LEVEL stays 0334 on this branch and this file is
+-- only replayed by src/test/audit-checkpoint-definer-0336.test.ts.
+-- Renumbered 0335 -> 0336 (2026-12-21): 0335 is #243's auth lockout;
+-- merge order 0335 (#243) -> 0336 (this) -> 0337 (#249 outbox). On
+-- promotion to db/ after #243 lands: CODE_SCHEMA_LEVEL 0336 and the
+-- definer inventory goes 599 -> 600 (this +1, class L).
 --
 -- Why: createDailyCheckpoint (src/lib/audit-log.server.ts) inserted
 -- directly into public.security_audit_checkpoints as rout_app, but

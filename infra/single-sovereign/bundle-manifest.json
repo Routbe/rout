@@ -3,7 +3,7 @@
   "files": {
     "Caddyfile": "sha256:438f4effde7125ed9635070c7c6dac5f0f0555050b7d03d8dfb54f5d312213e6",
     "Caddyfile.internal": "sha256:2005bc0433c4a1666425d4d0ed07bf56a3ec279a088e49a80bfc4916400ccf13",
-    "README.md": "sha256:67f3399ea42ff43685bc0110a937d3d4ca55b948619b0ad199aced867ed013d1",
+    "README.md": "sha256:438dd1e79c66d5a1cec013c708874b61e907e8b432f793b75fc5abd7e85fa4fb",
     "ci/fake-brevo.mjs": "sha256:7ccd49e2d8715a2272e838c965e9dc78755de1e5a4ee3fb327e0ea0389f8ad55",
     "ci/init.sql": "sha256:e374490fefbd937868656ad25b7237a8375afd6ab9b2d5155d005297d52e0e66",
     "ci/test-cron.py": "sha256:9932a85fa2b6eb3aefbbd6f4221bc34c2264b019803667588d7d87178aedc948",
