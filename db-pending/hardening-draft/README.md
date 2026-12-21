@@ -1,12 +1,14 @@
 # Track F — DB hardening draft (F0-safe, not a migration)
 
-Conflict-free by construction: everything lives in `db/hardening-draft/`
-plus one new workflow file. No `src/` moves, no numbered migration, no
-`db-pending/` contract yet (per AGENTS.md staged lockdowns, a contract
-waits there only once production runs the matching EXPAND — this draft
-is one step earlier: design + replay proof). Nothing here is picked up
-by the migration replay (`.sql.draft`), the snapshot check, or CI test
-discovery. Production use = numbered migrations, each with its own
+Conflict-free by construction: everything lives in `db-pending/hardening-draft/`
+plus one new workflow file. No `src/` moves and no numbered migration:
+this is not a `db-pending/` contract migration yet (per AGENTS.md staged
+lockdowns, a contract waits there as a numbered file only once production
+runs the matching EXPAND — this draft is one step earlier: design + replay
+proof). It must not live under `db/`, where only numbered migrations plus
+the snapshot and seed belong (migration-order invariant). Nothing here is
+picked up by the migration replay (`.sql.draft`), the snapshot check, or
+CI test discovery. Production use = numbered migrations, each with its own
 akkoord, after F0.
 
 ## Measured baseline (db/0334, Track D, re-pinned by the matrix)
@@ -19,7 +21,7 @@ admin GUC as `rout_app` succeeds today.
 
 ## What the draft proves on a full offline PGlite replay
 
-`bun db/hardening-draft/privilege-matrix.ts` (negative tests first):
+`bun db-pending/hardening-draft/privilege-matrix.ts` (negative tests first):
 
 1. Baseline holes reproduced: forged admin GUC and empty-GUC-as-system
    both succeed as `rout_app`; honest member GUC gets 42501.
@@ -72,5 +74,6 @@ admin GUC as `rout_app` succeeds today.
 2. Numbered EXPAND migration from `01`+`02` (roles, PUBLIC revokes,
    policy re-role, FORCE on policy-bearing tables) + matrix in CI.
 3. Empty-GUC rewrite in classified batches from `04` pattern.
-4. Better Auth contract (`03`) via `db-pending/` once split is live.
+4. Better Auth contract (`03`) as a numbered `db-pending/` contract
+   migration once the split is live, then into `db/` per staged lockdowns.
 5. Zero-policy table policies, then FORCE to 285/285.

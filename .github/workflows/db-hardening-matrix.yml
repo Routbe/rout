@@ -1,12 +1,12 @@
 # Track F privilege matrix: offline PGlite replay of db/ + the draft
-# hardening in db/hardening-draft/. No external database, no secrets.
+# hardening in db-pending/hardening-draft/. No external database, no secrets.
 # Path-scoped so it never adds load to unrelated PRs.
 name: DB hardening matrix (draft)
 
 on:
   pull_request:
     paths:
-      - "db/hardening-draft/**"
+      - "db-pending/hardening-draft/**"
       - ".github/workflows/db-hardening-matrix.yml"
   workflow_dispatch:
 
@@ -30,4 +30,4 @@ jobs:
         with:
           bun-version: 1.3.3
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun db/hardening-draft/privilege-matrix.ts
+      - run: bun db-pending/hardening-draft/privilege-matrix.ts

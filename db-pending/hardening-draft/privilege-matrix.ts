@@ -18,7 +18,7 @@
  *      day per-process logins close it, this script goes red and must
  *      be updated in that PR — never silently deleted.
  *
- * Run: bun db/hardening-draft/privilege-matrix.ts
+ * Run: bun db-pending/hardening-draft/privilege-matrix.ts
  * Exit 0 = all assertions hold. Prints a JSON summary line.
  */
 import { readFileSync } from "node:fs";
