@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db/0335 transactional audit outbox on an offline replay of db/:
+ * db/0337 transactional audit outbox on an offline replay of db/:
  * enqueue is caller-checked, relay delivers exactly once into the hash
  * chain (double relay = no duplicate), a poison row dead-letters
  * without blocking its neighbours, rout_app has no table rights, and
@@ -15,8 +15,8 @@ let db: PGlite;
 beforeAll(async () => { db = await replayDb(() => true); }, 600_000);
 afterAll(async () => { await db?.close(); });
 
-const SELF = "03350000-0000-4000-8000-000000000001";
-const OTHER = "03350000-0000-4000-8000-000000000002";
+const SELF = "03370000-0000-4000-8000-000000000001";
+const OTHER = "03370000-0000-4000-8000-000000000002";
 const q = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows;
 
 async function asApp<T>(caller: string | null, fn: () => Promise<T>): Promise<T> {
@@ -27,7 +27,7 @@ async function asApp<T>(caller: string | null, fn: () => Promise<T>): Promise<T>
   } finally { await db.exec("rollback;"); }
 }
 
-describe("db/0335 audit outbox", () => {
+describe("db/0337 audit outbox", () => {
   it("enqueue -> relay delivers once; double relay adds no duplicate chain row", async () => {
     const [{ id }] = await q<{ id: string }>(
       `select public.rout_audit_enqueue('step_up.granted', $1, $1, null, '{"method":"passkey"}'::jsonb) as id`, [SELF]);

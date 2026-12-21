@@ -412,7 +412,7 @@ export const blockMyCard = createServerFn({ method: "POST" })
     await (await import("@/lib/vault/sdm-tap.server")).retireMemberCards(context.userId);
     const { closeCardUnlock } = await import("./card-unlock.server");
     await closeCardUnlock(context.userId);
-    // card.blocked is enqueued inside blockCard's transaction (db/0335).
+    // card.blocked is enqueued inside blockCard's transaction (db/0337).
     return { ok: true as const };
   });
 
@@ -450,7 +450,7 @@ export const replaceMyCard = createServerFn({ method: "POST" })
     const { closeCardUnlock } = await import("./card-unlock.server");
     await closeCardUnlock(context.userId);
     const fresh = await myRootCard(context.userId);
-    // card.replaced is enqueued inside replaceCardAtomically's transaction (db/0335).
+    // card.replaced is enqueued inside replaceCardAtomically's transaction (db/0337).
     return { ok: true as const, cardNumber: fresh?.card.sovereignId ?? null };
   });
 

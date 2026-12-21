@@ -19,7 +19,7 @@ What is proven, in order, fail-closed (any failure exits non-zero):
      resulting catalogues must match db/schema.snapshot.json
      exactly: every table in every schema, per-table RLS/force-RLS
      state, and exactly 603 SECURITY DEFINER functions
-     (515 public + 83 vault_enclave) on BOTH sides, with identical
+     (520 public + 83 vault_enclave) on BOTH sides, with identical
      catalogue fingerprints (no DDL drift).
   3. 15-minute dynamic database credentials from the OpenBao
      Database engine (default_ttl = max_ttl = 900s, lease

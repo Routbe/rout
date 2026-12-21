@@ -95,7 +95,7 @@ boot() {
   curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health > /tmp/health.json
   cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
-  grep -q '"schema":"0336"' /tmp/health.json
+  grep -q '"schema":"0337"' /tmp/health.json
   curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
   curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
   # Admin isolation: public build must not serve admin, admin host only portal.

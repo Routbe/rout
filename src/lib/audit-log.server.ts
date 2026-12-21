@@ -66,7 +66,7 @@ export async function auditEnqueueStatement(e: SecurityEvent): Promise<{ query: 
 }
 
 /**
- * Enqueues an event into the transactional outbox (db/0335); the relay
+ * Enqueues an event into the transactional outbox (db/0337); the relay
  * cron moves it into the hash chain. Critical classes throw on enqueue
  * failure (fail closed); telemetry classes warn and continue.
  */

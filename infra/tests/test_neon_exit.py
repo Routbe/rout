@@ -1,6 +1,6 @@
 """Exit C guards: Merkle verifier, drain/abort state machine,
 auth templates (15-minute OpenBao PKI + dynamic DB credentials, no
-static login/password), harness honesty (real 0334 replay, real
+static login/password), harness honesty (real 0337 replay, real
 OpenBao, nothing synthetic or simulated), and doc consistency.
 The container proof is .github/workflows/neon-exit.yml; these
 tests pin the pure logic and templates so a regression fails
@@ -297,7 +297,7 @@ class AuthTemplateTest(unittest.TestCase):
 
 
 class HarnessHonestyTest(unittest.TestCase):
-    """The CI proof must stay real: 0334 replay on both sides,
+    """The CI proof must stay real: 0337 replay on both sides,
     a real OpenBao container, dynamic creds, production ZK code.
     A synthetic schema or a simulated rotation must fail here."""
 
@@ -319,7 +319,7 @@ class HarnessHonestyTest(unittest.TestCase):
                        "database/creds/", "pki_int/issue/",
                        "transit/keys/rout-blind-index",
                        "replay_migrations.ts", "zk_e2e.ts",
-                       "schema.snapshot.json", "598"):
+                       "schema.snapshot.json", "601"):
             self.assertIn(needle, self.harness, needle)
         self.assertIn("ci_harness.py", self.workflow)
 
@@ -339,7 +339,7 @@ class DocsConsistencyTest(unittest.TestCase):
         doc = (ROOT / "docs/security/NEON-EXIT-ENGINE.md").read_text()
         for needle in ("0 drift", "5 seconden", "15 minuten",
                        "SCRAM-SHA-256-PLUS", "verify-full",
-                       "0334", "598", "R1", "akkoord",
+                       "0337", "601", "R1", "akkoord",
                        "dynamische", "OpenBao"):
             self.assertIn(needle, doc, needle)
 

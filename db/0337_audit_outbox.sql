@@ -1,4 +1,9 @@
--- 0335: transactional audit outbox (audit §8.2).
+-- 0337: transactional audit outbox (audit §8.2).
+-- Renumbered 0335 -> 0337 (2026-12-21): 0335 is #243's auth lockout,
+-- 0336 is #248's checkpoint definer (db-pending). Merge/apply order
+-- 0335 -> 0336 -> 0337; on this branch CODE_SCHEMA_LEVEL is 0337 and
+-- the definer count is 601 (598 + 3 here); cumulative after #243 and
+-- #248 land it is 603 (520 public + 83 vault_enclave).
 --
 -- Before: recordSecurityEvent wrote straight to the hash chain,
 -- fire-and-forget, never throwing. A crash or DB error between the
@@ -22,7 +27,7 @@
 -- Prepared, NOT applied: applying needs the owner's explicit akkoord
 -- with the exact SQL shown first. Rollout: migration first, then code
 -- (old code keeps writing the chain directly and stays valid; new code
--- against a pre-0335 database fails critical events closed).
+-- against a pre-0337 database fails critical events closed).
 
 create table public.audit_outbox (
   id uuid primary key default pg_catalog.gen_random_uuid(),

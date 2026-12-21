@@ -20,11 +20,11 @@ Caller-check betekent: de body verwijst naar `rout_current_user_id`, een admin/m
 | I schrijvend, auth/sessie, zonder caller-check | 36 | caller-check of token-binding per functie, kleine PR |
 | J schrijvend, workspace/admin, zonder caller-check | 4 | caller-check (member/admin) per functie, kleine PR |
 | K schrijvend, overig, zonder caller-check | 44 | caller-check per functie; cron/systeem-deel in 0313 |
-| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327/0333/0336) | 16 | klaar; guard + PUBLIC-revoke bij aanmaak |
-| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331/0332/0333) | 14 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
-| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0332/0335) | 12 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
+| L nieuw sinds 44c2a906, systeem/admin-guard in de body (0319/0320/0327/0333/0337) | 17 | klaar; guard + PUBLIC-revoke bij aanmaak |
+| M nieuw sinds 44c2a906, caller-gebonden aan de sessie (0319/0320/0322/0331/0332/0333/0337) | 15 | klaar; caller uit `rout_current_user_id`, PUBLIC-revoke bij aanmaak |
+| N nieuw sinds 44c2a906, token/hash-gebonden (0314/0319/0320/0322/0332) | 11 | klaar; hash/token verifieert de aanroeper, PUBLIC-revoke bij aanmaak |
 
-Totaal: 600 (560 oorspronkelijk + 42 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M, 0332 FAPI in M/N en 0333 ZK-database in L/M; -2 rate-limit-definers verwijderd in 0334 zero-IP, klasse G/K; +1 auth-lockout in 0335, klasse N; +1 audit-checkpoint-store in 0336, klasse L). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
+Totaal: 603 (560 oorspronkelijk + 43 nieuw in L/M/N, incl. 0327 JAR jti-claim in L, 0331 sessie-binding in M, 0332 FAPI in M/N, 0333 ZK-database in L/M en 0337 audit-outbox in L/M; -2 rate-limit-definers verwijderd in 0334 zero-IP, klasse G/K). Resterend zonder caller-check en zonder token-binding in de oorspronkelijke telling: 219 (G t/m K), waarvan schrijvend 97; die zijn in 0313/0315-0318 en 0321/0323-0326 afgehandeld (zie `definer-caller-checks.md`).
 
 Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314: 5, 0319/0320: 14, 0322: 4) staan nu in klasse L/M/N hieronder, en de in 0321 gewijzigde signatuur van `rout_contact_submission_finish` (extra eenmalig finish-token) is bijgewerkt. Alle 23 zijn bij aanmaak gebouwd met `SET search_path TO 'pg_catalog', 'pg_temp'`, `revoke ... from public` en `grant execute ... to rout_app` (0322 ook `rout_system` indien aanwezig) in hun eigen migratie; L/M dragen een guard op `rout_current_user_id` met errcode 42501, N verifieert een token/hash-argument in de body (refresh-token-hash + client, idempotency scope/key/request-hash, sandbox key/PoW-hash, code-hash + PKCE-verifier, PAT key-id + secret-hash met expiry/revoke/kill-switch). `src/test/definer-inventory.test.ts` faalt zodra snapshot en deze inventaris uiteenlopen: een nieuwe, verwijderde of hernoemde SECURITY DEFINER zonder classificatie hier kan niet meer ongemerkt mergen.
 
@@ -629,10 +629,9 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `vault_enclave.register_server_key(p_kid bytea, p_public_key bytea, p_wrapped_seed bytea, p_kek_id bytea)`
 
 
-### L nieuw, systeem/admin-guard in de body (18)
+### L nieuw, systeem/admin-guard in de body (17)
 
 - `public.rout_agent_budget_consume(p_user uuid, p_client text, p_kind text, p_limit integer, p_window_seconds integer)`
-- `public.rout_audit_checkpoint_store(p_day date, p_last_id bigint, p_last_hash text, p_row_count bigint, p_signature text, p_signature_alg text, p_public_key text)`
 - `public.rout_oauth_assertion_jti_claim(p_client text, p_jti_hash text, p_ttl_seconds integer)`
 - `public.rout_oauth_cimd_cache_get(p_url text)`
 - `public.rout_oauth_cimd_cache_put(p_url text, p_doc jsonb, p_negative boolean, p_ttl_seconds integer)`
@@ -670,7 +669,7 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_zk_sealed_get(p_user uuid, p_field text)`
 - `public.rout_zk_sealed_put(p_user uuid, p_field text, p_ciphertext text)`
 
-### N nieuw, token/hash-gebonden (12)
+### N nieuw, token/hash-gebonden (11)
 
 - `public.rotate_oauth_refresh_v2(old_hash text, target_client text, new_hash text)`
 - `public.rotate_oauth_refresh_v3(old_hash text, target_client text, new_hash text)`
@@ -683,4 +682,3 @@ Geregenereerd 2026-12-13: de 23 definers die na `44c2a906` zijn toegevoegd (0314
 - `public.rout_oauth_code_consume_v2(p_code_hash text, p_client text, p_redirect text, p_verifier text)`
 - `public.rout_oauth_code_consume_v3(p_code_hash text, p_client text, p_redirect text, p_verifier text)`
 - `public.rout_pat_authenticate(p_key_id text, p_secret_hash text)`
-- `public.rout_auth_lockout(p_action text, p_factor text, p_subject text, p_challenge_hash text, p_invalidate_hashes text[])`

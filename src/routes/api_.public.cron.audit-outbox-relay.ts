@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-/** Audit-outbox relay (db/0335): drains enqueued security events into the hash chain. cronGuard-protected. */
+/** Audit-outbox relay (db/0337): drains enqueued security events into the hash chain. cronGuard-protected. */
 async function handle(request: Request) {
   const { cronGuard } = await import("@/lib/cron-auth");
   const denied = await cronGuard(request);
