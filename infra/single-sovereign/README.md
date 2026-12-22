@@ -63,7 +63,7 @@ without separate akkoord.**
   `OnFailure`; `rout-cron-heartbeat.timer` (1 min) alarms when a job
   has not succeeded for >2x its cadence, catching disabled/dead
   timers OnFailure cannot see. Audit-checkpoint storage needs
-  db-pending/0336 (SECURITY DEFINER, prepared not applied) applied
+  db/0336 (SECURITY DEFINER, not yet applied) applied
   before this code deploys.
 - RAM sampler: 10s JSONL with MemAvailable, PSI, cgroup
   `memory.peak/events`, PSS by process; alert check every minute for

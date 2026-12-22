@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * db-pending/0336 (prepared, NOT applied): the daily audit checkpoint
+ * db/0336 (promoted from db-pending/, NOT applied yet): the daily audit checkpoint
  * must be stored through a SECURITY DEFINER function. Today
  * createDailyCheckpoint inserts directly into
  * public.security_audit_checkpoints as rout_app, but db/0149 revoked
@@ -73,14 +73,14 @@ beforeAll(async () => {
   `);
   await db.exec(
     readFileSync(
-      new URL("../../db-pending/0336_audit_checkpoint_definer.sql", import.meta.url),
+      new URL("../../db/0336_audit_checkpoint_definer.sql", import.meta.url),
       "utf8",
     ),
   );
 }, 30_000);
 afterAll(async () => db?.close());
 
-describe("rout_audit_checkpoint_store (0336, prepared not applied)", () => {
+describe("rout_audit_checkpoint_store (0336, not applied yet)", () => {
   it("direct insert as rout_app stays denied; the definer stores the real head", async () => {
     await expect(
       asApp(

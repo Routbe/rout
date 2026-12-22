@@ -91,12 +91,11 @@ export async function createDailyCheckpoint(day: string) {
     signature = await hmacSha256Hex(secret as string, message);
     signatureAlg = "hmac-sha256";
   }
-  // Store through the SECURITY DEFINER (db-pending/0336, prepared not
-  // applied): rout_app holds no right on security_audit_checkpoints
+  // Store through the SECURITY DEFINER (db/0336, not yet applied): rout_app holds no right on security_audit_checkpoints
   // (db/0149), so the old direct insert was denied on a locked-down
   // database. The definer recomputes the head and refuses a forged or
   // conflicting checkpoint; system context (null user) like the head
-  // read above. Merge/deploy gate: apply 0336 first (separate GO, after 0335/#243).
+  // read above. Merge/deploy gate: apply 0336 first (separate GO).
   const stored = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
     select public.rout_audit_checkpoint_store(${day}::date, ${cp.lastId}, ${cp.lastHash},
       ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey}) as status`)) as { status: string }[];

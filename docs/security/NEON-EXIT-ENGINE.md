@@ -1,7 +1,7 @@
 # Neon-exit-engine — logische replicatie, Merkle-verificatie, drain (Exit C)
 
 Status: **engine + CI-bewijs gebouwd, niets live uitgevoerd.** Main
-`de841026`, Neon-schema `0335`, 599 SECURITY DEFINER-functies. Geen
+`de841026`, Neon-schema `0336`, 600 SECURITY DEFINER-functies. Geen
 live Neon-SQL, geen infra-mutatie, geen secret in deze PR. De
 overkoepelende volgorde blijft
 [`../EXIT-CUTOVER-RUNBOOK.md`](../EXIT-CUTOVER-RUNBOOK.md); dit
@@ -157,7 +157,7 @@ de policy (`rout-db-lease`: alleen dynamische credentials lezen,
 cert-uitgifte voor die login, lease-renew/revoke, al het andere
 deny — inclusief transit en server-certificaten).
 
-## CI-bewijs (echte 0335-schema's + echte OpenBao-container)
+## CI-bewijs (echte 0336-schema's + echte OpenBao-container)
 
 `.github/workflows/neon-exit.yml` draait de echte state machine
 tegen twee gepinde PG18.1-containers plus een gepinde
@@ -165,10 +165,10 @@ OpenBao-container (non-dev: raft-storage, init + unseal, Transit/
 PKI/Database-engines, AppRole, repo-policies verbatim geladen):
 
 - beide containers replayen **alle** `db/`-migraties in runner-
-  volgorde tot `0335` (definer-guard inbegrepen) over mTLS
+  volgorde tot `0336` (definer-guard inbegrepen) over mTLS
   verify-full; de catalogi moeten exact gelijk zijn aan
   `db/schema.snapshot.json` — alle 285 tabellen in alle schema's,
-  per-tabel RLS/force-RLS/policy-aantallen, exact **599**
+  per-tabel RLS/force-RLS/policy-aantallen, exact **600**
   SECURITY DEFINER-functies (515 public + 83 vault_enclave) aan
   beide kanten, identieke catalogus-fingerprints (geen DDL-drift);
 - auth-matrix met echte dynamische leases: geldig
@@ -218,7 +218,7 @@ Dat zijn staging-gates in het runbook (`merkle-zero-drift`,
 vóór T0. Eerlijk gat: `db/0333` heeft geen rewrap-definer, dus de
 rewrap-rij-update loopt in CI via een owner-connectie; een
 productie-sweep heeft een migrator-write of een toekomstige
-definer nodig (dat wijzigt de 599-telling en is een eigen
+definer nodig (dat wijzigt de 600-telling en is een eigen
 beslissing, geen stille aanname).
 
 ## Wat deze engine bewust niet doet

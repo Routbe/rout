@@ -46,7 +46,7 @@ describe("db/0312 PUBLIC execute revoke", () => {
     // +11 ZK-database (0333, caller-checked, PUBLIC revoked at creation;
     // see definer-inventory L/M), -2 rate-limit definers (0334 zero-IP),
     // +1 auth lockout (0335, hash-bound class N, PUBLIC revoked at creation).
-    expect(r.total).toBe(599);
+    expect(r.total).toBe(600);
     expect(r.n).toBe(0);
   });
 
