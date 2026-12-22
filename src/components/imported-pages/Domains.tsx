@@ -40,7 +40,6 @@ import {
   setDomainShortLinks,
   verifyCustomDomain,
   DOMAIN_CNAME_TARGET,
-  DOMAIN_A_TARGET,
 } from "@/lib/domains.functions";
 import { i18n as trI18n } from "@/lib/i18n";
 
@@ -547,7 +546,7 @@ export default function Domains() {
                               note="TTL Auto or 3600 · proxy/CDN off"
                             />
                           ) : (
-                            <RecordCard type="A" host={cnameHost || "@"} value={DOMAIN_A_TARGET} />
+                            <RecordCard type="ALIAS / ANAME" host={cnameHost || "@"} value={DOMAIN_CNAME_TARGET} note="Apex flattening to the ROUT edge · proxy/CDN off" />
                           )}
                         </Step>
                         <Step n={4} title="Verify & Propagation">

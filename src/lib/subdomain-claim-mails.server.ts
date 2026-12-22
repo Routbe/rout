@@ -28,7 +28,7 @@ export async function sendClaimMails(input: {
     send(
       adminEmail,
       `Nieuwe subdomeinclaim: ${input.subdomain}`,
-      `<p>Nieuwe claim voor <strong>${sub}</strong>.</p><p>Lid: ${name} (${escapeMailParam(input.userEmail ?? "")})<br>CNAME: <code>${cname}</code> → cname.vercel-dns.com</p>`,
+      `<p>Nieuwe claim voor <strong>${sub}</strong>.</p><p>Lid: ${name} (${escapeMailParam(input.userEmail ?? "")})<br>CNAME: <code>${cname}</code> → edge.rout.be</p>`,
     ),
     input.userEmail
       ? send(

@@ -1,14 +1,19 @@
 # Environment variables
 
-## Deploy to Vercel (GitHub)
+## Deploy (own infrastructure only)
 
-1. Import the GitHub repo in Vercel. Framework preset: **Other**. Use the committed `vercel.json`: build command **`bun run build:vercel`**, output directory unset. The build first runs `scripts/check-release-env.ts`, then `NITRO_PRESET=vercel vite build` selects the Nitro Vercel preset (Build Output API, `.vercel/output`). Security headers (HSTS, CSP with frame-ancestors, nosniff, Referrer-Policy, COOP/COEP on /secure) come only from `src/lib/security-headers.ts` at runtime; `vercel.json` deliberately adds none, because a second CSP or frame header would be intersected by browsers and break route-specific policies. Lovable keeps its managed preview target. Routing needs no `vercel.json` rewrites: Nitro writes `.vercel/output/config.json` with static files first (`handle: filesystem`) and every other path, including `/api/*` and app pages such as `/dashboard`, to the single `__server` function (Node 22). Vercel ignores `vercel.json` routing when a Build Output API tree is present, so rewrites there would be dead config. The cron is declared only in `vercel.json`; Vercel merges it into the deployment itself, so the build must not copy it into `config.json` (Vercel rejects the duplicate). Set `DATABASE_URL` (plus `CRON_SECRET`) in the Vercel project, or the release check stops the build; a missing or invalid `PUBLIC_ORIGIN` falls back to `https://rout.be` in that check. A local `NITRO_PRESET=vercel` build was verified (`/`, `/dashboard`, `/api/public/health` with schema 0286); a real Vercel deployment has not been verified here.
-2. Paste every variable from *Required on Vercel* below, plus the optional groups you use, in Vercel → Settings → Environment Variables (Production and Preview).
-3. Review pending `db/NNNN_*.sql` migrations separately. Never run owner-level migrations automatically in a Vercel build. Apply one reviewed file with `MIGRATION_URL=... bun scripts/migration-rollout.ts <file> --after=<previous> --apply` (checksum-verified, one transaction) or the Neon SQL editor; then run `bun scripts/schema-snapshot.ts --check` with `MIGRATION_URL` (schema drift against `db/schema.snapshot.json`).
-4. Point each OAuth provider's callback to `<PUBLIC_ORIGIN>/api/auth/callback/<provider>` (using the normalized HTTPS origin).
-5. A daily scheduler must call `/api/public/cron/cleanup-assets`; the committed `vercel.json` schedules it at 03:00 UTC (other hosts: any external scheduler). Configure **`CRON_SECRET`** in Vercel: Vercel sends it as a bearer token. Other schedulers send the same `CRON_SECRET`. Other queues, including outbound webhooks and audit checkpoints, need their own reviewed schedules; the daily cleanup does not deliver webhooks.
-
-`NODE_ENV` is set by Vercel; never set it yourself.
+There is no vendor build target: `scripts/nitro-target.ts` refuses any
+Nitro preset other than `node-server`, and there is no vendor config
+file in the repo (gate: `src/test/code-zero-vendor-gate.test.ts`).
+Build with `bun run build:selfhost` (release-env check via
+`scripts/check-release-env.ts` where applicable, then a self-contained
+`dist/`), run behind the own Caddy edge (see `docs/SELFHOST.md` and
+`infra/single-sovereign/`). Custom domains and root-subdomain claims
+point at `edge.rout.be` (CNAME, or ALIAS/ANAME flattening at the apex);
+no vendor DNS target is published. Cron jobs run from
+`scripts/cron-schedule.ts` + `deploy/systemd/rout-cron-*.timer`, never
+from a vendor scheduler. Migrations are reviewed and applied
+separately, never automatically in a build.
 
 ## Required for release validation
 

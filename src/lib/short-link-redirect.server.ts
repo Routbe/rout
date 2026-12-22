@@ -127,7 +127,7 @@ function logScan(id: string, request: Request): void {
   void sql
     .query(
       `select public.log_qr_scan(_tracked_qr_id => $1, _device => $2, _country => $3, _browser => $4, _os => $5)`,
-      [id, deviceFromAgent(ua), request.headers.get("x-vercel-ip-country"), agent.browser, agent.os],
+      [id, deviceFromAgent(ua), null, agent.browser, agent.os],
     )
     .then(
       () => undefined,

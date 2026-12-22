@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { filterIndexNowUrls, indexNowKeyForEnv, indexNowUrl } from "./indexnow";
 
 const KEY = "17df389a1c714eb6ba529d0ae7262a9f";
-const PROD = { INDEXNOW_KEY: KEY, PUBLIC_ORIGIN: "https://rout.be", VERCEL_ENV: "production" };
+const PROD = { INDEXNOW_KEY: KEY, PUBLIC_ORIGIN: "https://rout.be", NODE_ENV: "production" };
 
 describe("IndexNow key file", () => {
   it("https://rout.be/<key>.txt returns exactly the key as UTF-8 plain text", async () => {
@@ -41,7 +41,7 @@ describe("IndexNow URL privacy", () => {
 describe("IndexNow runs only in production", () => {
   it("is off without the key, on preview, on localhost or another origin", () => {
     expect(indexNowKeyForEnv({ PUBLIC_ORIGIN: "https://rout.be" })).toBeNull();
-    expect(indexNowKeyForEnv({ ...PROD, VERCEL_ENV: "preview" })).toBeNull();
+    expect(indexNowKeyForEnv({ ...PROD, NODE_ENV: "development" })).toBeNull();
     expect(indexNowKeyForEnv({ ...PROD, PUBLIC_ORIGIN: "http://localhost:8080" })).toBeNull();
     expect(indexNowKeyForEnv({ ...PROD, PUBLIC_ORIGIN: "https://rout.dlp.li" })).toBeNull();
     expect(indexNowKeyForEnv({ ...PROD, INDEXNOW_KEY: "another-key" })).toBeNull();
