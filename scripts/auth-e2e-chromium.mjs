@@ -22,6 +22,12 @@
  *      together prove the enclave started and replied. Any runtime
  *      exception (incl. TrustedHTML sink throws, which the old
  *      /trustedscript/ filter missed) fails the gate.
+ *   5. Former identity-policy surfaces under TT enforcement, reached
+ *      by client-side navigation where the app links there: gateway
+ *      (JSON-LD head script + DynStyle), QR frame library + framed
+ *      preview (SVG as React elements), /developers button-kit
+ *      preview, and a docs page whose Shiki code block renders from
+ *      tokens. The served CSP must name exactly [rout-worker].
  * Usage: node scripts/auth-e2e-chromium.mjs [--url https://rout.dlp.li]
  * Chrome binary: $CHROME_BIN, else google-chrome / chromium on PATH.
  * Extra Chromium flags: $CHROME_FLAGS (space-separated).
@@ -319,6 +325,142 @@ try {
   });
   await sleep(6000);
   check("oauth authorize page loads", Boolean(await evl("document.body.innerText.length > 0")));
+
+  // 4. Former identity-policy surfaces, TT enforced, client navigation.
+  // The CSP on the wire names exactly one policy: rout-worker. An
+  // identity createHTML policy reappearing here means a sink was
+  // blessed instead of removed.
+  const csp = await evl(
+    "fetch('/').then(r => r.headers.get('content-security-policy') || '')",
+  );
+  check(
+    "served CSP trusted-types is exactly [rout-worker]",
+    /trusted-types rout-worker(;|$)/.test(csp || "") &&
+      (csp || "").includes("require-trusted-types-for 'script'"),
+    (csp || "").split("; ").find((d) => d.startsWith("trusted-types")) || "(missing)",
+  );
+
+  // The admin host (--expect-x-robots) serves no public surfaces:
+  // gateway/studio/developers/docs redirect to sign-in there, so the
+  // former-sink checks below run only on the public host. The CSP
+  // check above and the zero-error verdict still cover both hosts.
+  if (expectXRobots) {
+    check("public former-sink surfaces skipped on admin host", true);
+  } else {
+  // Gateway: full load, then the frame library in the QR studio.
+  await send("Page.navigate", { url: `${base}/` });
+  await waitFor(
+    "document.body.innerText.length > 0 && document.querySelectorAll('svg').length > 0",
+    30_000,
+    "gateway renders with SVG artwork",
+  );
+  await sleep(3000); // hydration
+  check(
+    "gateway JSON-LD is a head script, not a React-tree sink",
+    (await evl(
+      "Boolean(document.head.querySelector('script[type=\"application/ld+json\"]'))",
+    )) === true,
+  );
+  // QR studio (public): open the frame accordion and pick a frame.
+  // The grid thumbnails and the framed preview are generator SVG
+  // rendered as React elements; under the old identity policy this
+  // was innerHTML. The studio also exercises qr-code-styling and
+  // Radix Select, whose library HTML sinks broke under TT.
+  await send("Page.navigate", { url: `${base}/studio?mode=qr` });
+  await waitFor(
+    "Boolean(document.querySelector('[data-qr-container]'))",
+    30_000,
+    "QR studio renders",
+  );
+  await sleep(3000); // hydration
+  const frameTabClicked = await evl(
+    "[...document.querySelectorAll('button')].find(b => /^(kader|frame|rahmen|cadre)$/i.test(b.textContent.trim()))?.click(), true",
+  );
+  await sleep(1500);
+  const frameThumbs = await evl(
+    "document.querySelectorAll('button svg[viewBox=\"0 0 400 500\"]').length",
+  );
+  check(
+    "frame library thumbnails render as React SVG",
+    frameTabClicked === true && frameThumbs > 0,
+    `thumbnails=${frameThumbs}`,
+  );
+  if (frameThumbs > 0) {
+    await evl(
+      "document.querySelector('button svg[viewBox=\"0 0 400 500\"]')?.closest('button')?.click(), true",
+    );
+    await sleep(1500);
+    const framed = await evl(
+      "document.querySelectorAll('[data-qr-container] svg[viewBox=\"0 0 400 500\"]').length",
+    );
+    check("framed QR preview renders as React SVG", framed > 0, `framed=${framed}`);
+  }
+
+  // Opening a Radix Select mounts its viewport <style>: the patched
+  // package renders that CSS as a text child with our CSP nonce.
+  // Unpatched, this was a dangerouslySetInnerHTML TrustedHTML crash.
+  const combobox = await evl(
+    "const c=document.querySelector('[role=combobox]'); if(c){c.click(); true} else false",
+  );
+  await sleep(2000);
+  check(
+    "Radix Select opens under TT/CSP (patched viewport style)",
+    combobox === true &&
+      (await evl("document.querySelectorAll('[role=listbox]').length")) > 0,
+  );
+  await evl("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})), true");
+  await sleep(500);
+
+  // Client-side navigation to /developers (button-kit preview) when
+  // the gateway links there; full navigation otherwise. Either way the
+  // preview buttons must exist and carry the logo as SVG elements.
+  const devLink = await evl(
+    "const a=document.querySelector('a[href=\"/developers\"]'); if(a){a.click(); true} else false",
+  );
+  if (!devLink) await send("Page.navigate", { url: `${base}/developers` });
+  await waitFor(
+    "location.pathname === '/developers' && document.querySelectorAll('button.rout-button').length >= 2",
+    30_000,
+    "developers button-kit previews render",
+  );
+  check(
+    "button-kit preview logo is React SVG, label present",
+    (await evl(
+      "[...document.querySelectorAll('button.rout-button')].every(b => b.querySelector('svg path') && b.textContent.trim().length > 0)",
+    )) === true,
+  );
+
+  // Docs code block: Shiki tokens as React text. The highlighted pre
+  // must appear (codeToTokens is async) with token spans whose text
+  // is the source code, and no style attributes anywhere in it.
+  await send("Page.navigate", { url: `${base}/dev/credentials-api` });
+  await waitFor(
+    "Boolean(document.querySelector('.docs-code pre.shiki'))",
+    30_000,
+    "docs Shiki code block renders from tokens",
+  );
+  check(
+    "Shiki tokens carry text and CSSOM theme variables",
+    (await evl(
+      "const pre=document.querySelector('.docs-code pre.shiki'); const token=pre?.querySelector('span[class*=rshiki-]'); Boolean(pre && token && pre.textContent.trim().length > 0 && getComputedStyle(token).getPropertyValue('--shiki-light').trim())",
+    )) === true,
+  );
+
+  // Client navigation back home: the original TrustedHTML crash was
+  // 404 -> home -> / inside the SPA, invisible on full loads.
+  const homeLink = await evl(
+    "const a=document.querySelector('a[href=\"/\"]'); if(a){a.click(); true} else false",
+  );
+  if (homeLink) {
+    await waitFor(
+      "location.pathname === '/' && document.body.innerText.length > 0",
+      30_000,
+      "client navigation back to gateway renders",
+    );
+    await sleep(2000);
+  }
+
+  }
 
   clearInterval(pumpFetch);
 

@@ -23,7 +23,7 @@ describe("strict CSP", () => {
       expect(csp, path).toContain("base-uri 'self'");
       expect(csp, path).toContain("require-trusted-types-for 'script'");
       expect(csp, path).toContain(
-        "trusted-types rout-svg rout-style rout-code rout-preview rout-worker",
+        "trusted-types rout-worker",
       );
       expect(csp, path).not.toContain("trusted-types default");
       expect(csp, path).not.toContain("allow-duplicates");
@@ -55,11 +55,8 @@ describe("strict CSP", () => {
       expect(csp, path).not.toContain("unsafe-hashes");
     }
   });
-  it("wasm-unsafe-eval only on documentation surfaces", () => {
-    expect(buildContentSecurityPolicy("/console/docs/intro", NONCE)).toContain(
-      "'wasm-unsafe-eval'",
-    );
-    for (const path of ["/", "/auth", "/studio", "/secure", "/jan"]) {
+  it("no wasm-unsafe-eval on any document (Shiki runs its JS engine)", () => {
+    for (const path of ["/", "/auth", "/studio", "/secure", "/jan", "/console/docs/intro", "/dev/credentials-api"]) {
       expect(buildContentSecurityPolicy(path, NONCE), path).not.toContain("wasm-unsafe-eval");
     }
   });
