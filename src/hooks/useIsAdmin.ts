@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { amIAdmin } from "@/lib/admin.functions";
+import { amIAdmin } from "@/lib/role-probe.functions";
 import { useAuth } from "@/hooks/useAuth";
 
 /**

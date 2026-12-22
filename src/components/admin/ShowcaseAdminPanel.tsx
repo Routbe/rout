@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { listShowcaseHandles, saveShowcaseHandles } from "@/lib/showcase.functions";
+import { listShowcaseHandles } from "@/lib/showcase.functions";
+import { saveShowcaseHandles } from "@/lib/showcase-admin.functions";
 import { PhoneShowcase } from "@/components/home/PhoneShowcase";
 import { i18n as trI18n } from "@/lib/i18n";
 

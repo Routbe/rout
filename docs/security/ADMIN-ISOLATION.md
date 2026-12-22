@@ -54,6 +54,51 @@ challenge + first-party worker, the CSP report endpoint, health and
 `/api/healthz`. No social/OAuth identity-provider flows, no
 registration, no cron, no `/api/readyz`.
 
+## Bundle leak gate and import boundary
+
+Route exclusion alone did not keep admin code out of the public bundle:
+the shared root route's lazy admin shell shipped as a public client
+chunk, and mixed `.functions.ts` files (a public handler sharing a file
+with admin handlers, imported by a public page) registered admin server
+functions on rout.be. Measured on the real public `dist/` before the
+fix: 112 admin markers across client assets and the server bundle.
+
+Two gates now hold the boundary, as the incremental step toward the
+ADR-14 `apps/public|id|admin` split (the marker registry and the
+admin-only module list are the future package boundary):
+
+- `scripts/check-bundle-leak.ts` scans the built `dist/` of both pinned
+  builds in CI ("App-mode builds") for admin route segments, component
+  names, portal UI strings and admin server-function names (public
+  build) and cron markers (admin build). It fails closed on any hit and
+  on a missing/empty bundle. CI plants a marker into the real `dist/`
+  and asserts the gate rejects it, so the gate cannot pass vacuously.
+- `src/test/admin-import-boundary.test.ts` fails at the import that
+  crosses the boundary: no public module imports an admin-only module
+  (named exceptions: `admin-assert.server.ts`, `admin-access.server.ts`,
+  `auth/owner-admin.server.ts`, `db/admin.server.ts` — assertions and
+  clients, no admin operations), and no admin module imports a public
+  page/route module.
+
+Separation rules that follow from this:
+
+- A `.functions.ts` file imported by a public page contains only
+  public/member handlers. Admin handlers live in `*-admin.functions.ts`
+  (or `admin-*.functions.ts`); the one public-safe role probe is
+  `role-probe.functions.ts` (`amIAdmin`).
+- In a public build, `vite.config.ts` resolves the admin shell to an
+  empty stub; constant-folding the root route's ternary is not relied on.
+- The dev e-mail preview route is excluded from pinned public builds
+  (it imports the admin test-mail sender); local "all" mode keeps it.
+- Admin operations (`admin.server.ts`) are never imported by public
+  handlers; shared assertions live in `admin-assert.server.ts`.
+
+Remaining shared surface, by design: the auth/session stack, the
+service-role DB client, owner/bootstrap role resolution, and the
+~600 modules both builds legitimately share (UI kit, i18n, profile
+rendering). The admin build still contains shared member components;
+only cron/public-page exclusion is gated there.
+
 ## Vercel project rules
 
 - The admin project must have **crons disabled** (Settings → Cron Jobs

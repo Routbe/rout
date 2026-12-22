@@ -1,6 +1,6 @@
 import { redirect } from "@tanstack/react-router";
 import { getSessionUser } from "./auth.functions";
-import { amIAdmin } from "./admin.functions";
+import { amIAdmin } from "./role-probe.functions";
 
 export async function controlAccess({ location }: { location: { href: string } }) {
   const user = await getSessionUser();

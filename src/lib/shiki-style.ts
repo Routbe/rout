@@ -1,20 +1,19 @@
 import { sanitizeCssValue, type CssDeclaration } from "./dynamic-style";
 
 /**
- * Shiki emits a style attribute per token span
- * (`style="--shiki-light:#d73a49;--shiki-dark:#f97583"`). Under CSP
- * `style-src-attr 'none'` those attributes are blocked when the HTML is
- * inserted, which would strip all syntax colours on the docs pages and
- * log a violation per span.
+ * Shiki tokens as data, never as HTML.
  *
- * This rewrites Shiki's HTML before it reaches the DOM: every style
- * attribute becomes a generated class, and the declarations for each
- * class are returned alongside so the caller can apply them through
- * CSSOM (not blocked by style-src-attr) in a layout effect. Only
- * declarations Shiki actually emits survive — `--shiki-*` custom
- * properties and plain text styling — and every value still passes the
- * same sanitizer as dynamic styles, so a theme value can never break
- * out of its declaration.
+ * CodeBlock used to call `codeToHtml` and inject the result through an
+ * identity Trusted Types policy (`rout-code`). The highlighted markup
+ * is now built from `codeToTokens` instead: token text renders as React
+ * text (escaped by construction, no innerHTML sink), and each token's
+ * style declarations become a generated class whose declarations the
+ * caller applies through CSSOM — the same delivery as before, because
+ * CSP `style-src-attr 'none'` refuses Shiki's per-token style
+ * attributes. Only declarations Shiki actually emits survive
+ * (`--shiki-*` custom properties and plain text styling) and every
+ * value still passes the dynamic-style sanitizer, so a theme value can
+ * never break out of its declaration.
  */
 
 const ALLOWED_PROPERTIES = new Set([
@@ -28,17 +27,25 @@ const ALLOWED_PROPERTIES = new Set([
   "text-decoration-color",
 ]);
 
-function parseDeclarations(styleAttribute: string): CssDeclaration[] {
+function declarationsFrom(style: Record<string, string> | undefined): CssDeclaration[] {
   const declarations: CssDeclaration[] = [];
-  for (const part of styleAttribute.split(";")) {
-    const colon = part.indexOf(":");
-    if (colon < 0) continue;
-    const name = part.slice(0, colon).trim();
+  for (const [name, raw] of Object.entries(style ?? {})) {
     if (!name.startsWith("--shiki-") && !ALLOWED_PROPERTIES.has(name)) continue;
-    const value = sanitizeCssValue(part.slice(colon + 1));
+    const value = sanitizeCssValue(raw);
     if (value) declarations.push({ name, value });
   }
   return declarations;
+}
+
+/** Parse a `name:value;…` declaration block (Shiki's rootStyle). */
+function parseDeclarationBlock(block: string | false | undefined): CssDeclaration[] {
+  const style: Record<string, string> = {};
+  for (const part of (block || "").split(";")) {
+    const colon = part.indexOf(":");
+    if (colon < 0) continue;
+    style[part.slice(0, colon).trim()] = part.slice(colon + 1).trim();
+  }
+  return declarationsFrom(style);
 }
 
 /** Stable class name for a declaration block (same block, same class). */
@@ -51,27 +58,50 @@ function classFor(declarations: CssDeclaration[]): string {
   return `rshiki-${hash.toString(36)}`;
 }
 
-export interface ShikiRewrite {
-  html: string;
+export interface ShikiToken {
+  content: string;
+  /** Generated class carrying this token's declarations, if any. */
+  className?: string;
+}
+
+export interface ShikiTokenModel {
+  /** Class for the <pre> root declarations (theme fg/bg variables). */
+  rootClassName?: string;
+  lines: ShikiToken[][];
   /** Generated class -> declarations to apply through CSSOM. */
   styles: Map<string, CssDeclaration[]>;
 }
 
-export function rewriteShikiHtml(html: string): ShikiRewrite {
+/** The slice of Shiki's TokensResult this module consumes. */
+export interface ShikiTokensInput {
+  tokens: { content: string; htmlStyle?: Record<string, string> }[][];
+  rootStyle?: string | false;
+}
+
+export function shikiTokenModel(input: ShikiTokensInput): ShikiTokenModel {
   const styles = new Map<string, CssDeclaration[]>();
-  const rewritten = html.replace(
-    /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)\sstyle="([^"]*)"([^>]*?)>/g,
-    (_match, tag: string, before: string, styleAttribute: string, after: string) => {
-      const declarations = parseDeclarations(styleAttribute);
-      if (!declarations.length) return `<${tag}${before}${after}>`;
-      const className = classFor(declarations);
-      styles.set(className, declarations);
-      const attrs = `${before}${after}`;
-      if (/\sclass="[^"]*"/.test(attrs)) {
-        return `<${tag}${attrs.replace(/\sclass="([^"]*)"/, ` class="$1 ${className}"`)}>`;
+  const register = (declarations: CssDeclaration[]): string | undefined => {
+    if (!declarations.length) return undefined;
+    const className = classFor(declarations);
+    styles.set(className, declarations);
+    return className;
+  };
+
+  const rootClassName = register(parseDeclarationBlock(input.rootStyle));
+  const lines = input.tokens.map((line) => {
+    const tokens: ShikiToken[] = [];
+    for (const token of line) {
+      const className = register(declarationsFrom(token.htmlStyle));
+      const previous = tokens[tokens.length - 1];
+      // Merge neighbours sharing a class, like codeToHtml did, so the
+      // DOM stays one span per colour run.
+      if (previous && previous.className === className) {
+        previous.content += token.content;
+      } else {
+        tokens.push({ content: token.content, className });
       }
-      return `<${tag}${attrs} class="${className}">`;
-    },
-  );
-  return { html: rewritten, styles };
+    }
+    return tokens;
+  });
+  return { rootClassName, lines, styles };
 }

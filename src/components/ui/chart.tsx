@@ -1,5 +1,4 @@
 import * as React from "react";
-import { trustedStyle } from "@/lib/trusted-types";
 import * as RechartsPrimitive from "recharts";
 
 
@@ -124,10 +123,10 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   }
 
   return (
-    <style
-      nonce={nonce}
-      dangerouslySetInnerHTML={{ __html: trustedStyle(css) }}
-    />
+    // CSS as a text child (textContent), never an HTML sink: no
+    // Trusted Types policy needed. Values passed sanitizeCssValue,
+    // which rejects `<`, so the style element cannot be closed early.
+    <style nonce={nonce}>{css}</style>
   );
 };
 

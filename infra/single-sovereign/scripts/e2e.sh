@@ -331,6 +331,11 @@ CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.
 AUTH_E2E_REAL_MAIL_EMAIL=hallo@rout.be AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
 CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
   node ../../scripts/auth-e2e-chromium.mjs --url https://rout.dlp.li --mobile --expect-x-robots
+# Unverified-e-mail member (passkey-signup shape): magic-link verify must
+# promote + create a session, never 500 on the reserve-id uuid shape.
+AUTH_E2E_REAL_MAIL_EMAIL=unverified@rout.be AUTH_E2E_SKIP_CHARTS=1 AUTH_E2E_FAKE_BREVO_CAPTURE=ci/fake-capture/fake-brevo.jsonl \
+CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.be 127.0.0.1, MAP rout.dlp.li 127.0.0.1" \
+  node ../../scripts/auth-e2e-chromium.mjs --url https://rout.be --mobile
 # Expired/invalid token: nette redirect, nooit 500 (beide hosts).
 for host in rout.be rout.dlp.li; do
   code=$(curl -sk --resolve $host:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://$host/api/auth/magic-link/verify?token=bogus-expired-token&callbackURL=/auth/continue")
