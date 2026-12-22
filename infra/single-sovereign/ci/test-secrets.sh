@@ -129,6 +129,13 @@ echo "secrets_boot_ok"
 rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
 run_ok
 echo "secrets_reboot_ok"
+# Gen30 first-apply regression: the previous generation agent does not
+# create /run/rout-cron, so rout-secrets.py must create a missing runtime
+# directory itself (0700) instead of failing the activate + rollback.
+rm -rf "$WORK/run-cron"
+run_ok
+test "$(stat -c %a "$WORK/run-cron")" = 700
+echo "secrets_missing_cron_dir_ok"
 
 # Wrong age identity.
 "$AGE_KEYGEN_BIN" -o "$WORK/wrong.key" 2>/dev/null
