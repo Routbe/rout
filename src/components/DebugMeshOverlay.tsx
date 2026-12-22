@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { DEBUG_ZONE_COLORS, zoneOf } from "@/lib/qr-structure";
-import { trustedSvg } from "@/lib/trusted-types";
 
 /**
  * Developer "Debug Render Mesh" overlay.
@@ -13,16 +12,14 @@ import { trustedSvg } from "@/lib/trusted-types";
 export function DebugMeshOverlay({ bits }: { bits: string[] }) {
   const rects = useMemo(() => {
     const count = bits.length;
-    const out: string[] = [];
+    const out: { x: number; y: number; fill: string }[] = [];
     for (let y = 0; y < count; y += 1) {
       for (let x = 0; x < count; x += 1) {
         if (bits[y]?.[x] !== "1") continue;
-        out.push(
-          `<rect x="${x}" y="${y}" width="1" height="1" fill="${DEBUG_ZONE_COLORS[zoneOf(x, y, count)]}"/>`,
-        );
+        out.push({ x, y, fill: DEBUG_ZONE_COLORS[zoneOf(x, y, count)] });
       }
     }
-    return out.join("");
+    return out;
   }, [bits]);
 
   if (!bits.length) return null;
@@ -34,11 +31,18 @@ export function DebugMeshOverlay({ bits }: { bits: string[] }) {
       aria-hidden
       className="pointer-events-none absolute inset-0 z-10"
     >
-      <svg
-        viewBox={`0 0 ${count} ${count}`}
-        className="h-full w-full opacity-70"
-        dangerouslySetInnerHTML={{ __html: trustedSvg(rects) }}
-      />
+      <svg viewBox={`0 0 ${count} ${count}`} className="h-full w-full opacity-70">
+        {rects.map((rect) => (
+          <rect
+            key={`${rect.x}-${rect.y}`}
+            x={rect.x}
+            y={rect.y}
+            width={1}
+            height={1}
+            fill={rect.fill}
+          />
+        ))}
+      </svg>
     </div>
   );
 }

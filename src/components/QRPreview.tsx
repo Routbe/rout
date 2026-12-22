@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
-import { trustedSvg } from "@/lib/trusted-types";
+import { SvgMarkup } from "@/components/SvgMarkup";
 import { Button } from "@/components/ui/button";
 import { Copy, Check, RefreshCw, Loader2, ChevronDown, X } from "lucide-react";
 import { captionHref, captionSvg, prettyCaption, truncateCaption } from "@/lib/qr-caption";
@@ -447,9 +447,18 @@ export function QRPreview({
       )
     : null;
 
-  // Initialize QR code once — the container is always emptied first so
-  // StrictMode double-invokes / HMR can never stack two canvases on top
-  // of each other (the "double QR" bug).
+  // Render the QR code, recreating the instance on every option
+  // change instead of calling instance.update(): qr-code-styling's
+  // update() clears its container with `innerHTML = ""`, which is a
+  // TrustedHTML sink and throws under require-trusted-types-for
+  // 'script' (measured in Chromium on /studio?mode=qr). A fresh
+  // instance has no container yet, so its constructor never touches
+  // that sink; the host is emptied with replaceChildren() instead.
+  // The container is always emptied first so StrictMode double-invokes
+  // / HMR can never stack two canvases on top of each other (the
+  // "double QR" bug), and a watchdog re-appends if a remote logo
+  // failure left the host blank (the "preview disappears after Brand
+  // it" bug).
   useEffect(() => {
     const host = qrRef.current;
     if (!host) return;
@@ -461,7 +470,7 @@ export function QRPreview({
       type: "svg",
       width: qrSize,
       height: qrSize,
-      data: displayValue,
+      data: styledValue,
       dotsOptions: { color: fgColor, type: resolvedDot },
       cornersSquareOptions: { color: fgColor, type: resolvedOuter },
       cornersDotOptions: { color: fgColor, type: resolvedInner },
@@ -484,6 +493,13 @@ export function QRPreview({
     let tries = 0;
     const poll = window.setInterval(() => {
       tries += 1;
+      if (host.childNodes.length === 0) {
+        try {
+          instance.append(host);
+        } catch {
+          /* the instance is being torn down */
+        }
+      }
       if (host.querySelector("svg, canvas")) {
         markReady();
         window.clearInterval(poll);
@@ -499,75 +515,9 @@ export function QRPreview({
       if (qrCodeRef.current === instance) qrCodeRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(frameSvg), renderNonce]);
-
-  // Update QR code when props change.
-  //
-  // A remote logo (brand favicon) can fail to load, which used to leave the
-  // host element empty — the "preview disappears after Brand it" bug. The
-  // update is wrapped so a rejected image never kills the canvas, and a
-  // watchdog re-appends the instance if the host ended up blank.
-  useEffect(() => {
-    const instance = qrCodeRef.current;
-    const host = qrRef.current;
-    if (!instance || !host) return;
-
-    const options = {
-      width: qrSize,
-      height: qrSize,
-      data: styledValue,
-      dotsOptions: { color: fgColor, type: resolvedDot },
-      cornersSquareOptions: { color: fgColor, type: resolvedOuter },
-      cornersDotOptions: { color: fgColor, type: resolvedInner },
-      backgroundOptions: { color: "transparent" },
-      imageOptions: {
-        crossOrigin: "anonymous" as const,
-        margin: logoMargin,
-        imageSize: logoSize,
-        hideBackgroundDots,
-      },
-      image: logo || undefined,
-    };
-
-    const ensureVisible = () => {
-      if (host.childNodes.length === 0) {
-        try {
-          instance.append(host);
-        } catch {
-          /* the instance is being torn down */
-        }
-      }
-      if (host.childNodes.length > 0) markReady();
-    };
-
-    try {
-      const result = instance.update(options) as unknown;
-      if (result && typeof (result as Promise<void>).then === "function") {
-        (result as Promise<void>).then(ensureVisible).catch(() => {
-          // Logo failed to load — keep the code, drop the image.
-          try {
-            instance.update({ ...options, image: undefined });
-          } catch {
-            /* ignore */
-          }
-          ensureVisible();
-        });
-      }
-    } catch {
-      try {
-        instance.update({ ...options, image: undefined });
-      } catch {
-        /* ignore */
-      }
-    }
-
-    const raf = requestAnimationFrame(ensureVisible);
-    const timer = setTimeout(ensureVisible, 350);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-    };
   }, [
+    Boolean(frameSvg),
+    renderNonce,
     styledValue,
     fgColor,
     bgColor,
@@ -1191,10 +1141,9 @@ export function QRPreview({
             className="relative w-full"
 
           >
-            <div
-              className="absolute inset-0 pointer-events-none"
-              dangerouslySetInnerHTML={{ __html: trustedSvg(frameSvg) }}
-            />
+            <div className="absolute inset-0 pointer-events-none">
+              <SvgMarkup markup={frameSvg} />
+            </div>
             <DynStyle style={{
                 left: `${(FRAME_QR_SLOT.x / FRAME_VIEWBOX.w) * 100}%`,
                 top: `${(FRAME_QR_SLOT.y / FRAME_VIEWBOX.h) * 100}%`,
@@ -1230,8 +1179,9 @@ export function QRPreview({
                   className="absolute inset-0 [&_svg]:!w-full [&_svg]:!h-full"
                   role="img"
                   aria-label={`QR code voor profiel ${profileName || richValues?.name || richValues?.handle || filename}`}
-                  dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
-                />
+                >
+                  <SvgMarkup markup={artisticPreview} />
+                </div>
               )}
             </div></DynStyle>
           </div></DynStyle>
@@ -1268,8 +1218,9 @@ export function QRPreview({
                 className="absolute inset-0 [&_svg]:!w-full [&_svg]:!h-full"
                 role="img"
                 aria-label={`QR code voor profiel ${profileName || richValues?.name || richValues?.handle || filename}`}
-                dangerouslySetInnerHTML={{ __html: trustedSvg(artisticPreview) }}
-              />
+              >
+                <SvgMarkup markup={artisticPreview} />
+              </div>
             )}
           </div></DynStyle>
         )}

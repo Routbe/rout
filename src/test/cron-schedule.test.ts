@@ -73,16 +73,15 @@ describe("zero-Vercel runtime classification", () => {
   it("dev origins never allowed on self-host or production", () => {
     expect(devOriginsAllowed({ SELFHOST_ENABLED: "true", NODE_ENV: "development" })).toBe(false);
     expect(devOriginsAllowed({ NODE_ENV: "production" })).toBe(false);
-    expect(devOriginsAllowed({ VERCEL_ENV: "production", NODE_ENV: "development" })).toBe(false);
     expect(devOriginsAllowed({})).toBe(false);
     expect(devOriginsAllowed({ NODE_ENV: "development" })).toBe(true);
     expect(selfhostEnabled({ SELFHOST_ENABLED: "true" })).toBe(true);
   });
 
-  it("self-host client IP ignores x-vercel-forwarded-for", () => {
+  it("client IP ignores vendor forwarding headers in every mode", () => {
     const headers = { get: (n: string) => (n === "x-vercel-forwarded-for" ? "203.0.113.9" : null) };
     expect(trustedClientIp(headers, { SELFHOST_ENABLED: "true" })).toBeNull();
-    expect(trustedClientIp(headers, {})).toBe("203.0.113.9");
+    expect(trustedClientIp(headers, {})).toBeNull();
     const both = { get: (n: string) => (n === "x-real-ip" ? "198.51.100.7" : "203.0.113.9") };
     expect(trustedClientIp(both, { SELFHOST_ENABLED: "true" })).toBe("198.51.100.7");
   });

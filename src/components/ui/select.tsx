@@ -5,6 +5,7 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useCspNonce } from "@/components/DynStyle";
 
 const Select = SelectPrimitive.Root;
 
@@ -60,10 +61,20 @@ const SelectScrollDownButton = React.forwardRef<
 ));
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
 
+// The Radix Select package is patched (patches/@radix-ui%2Freact-select@2.4.4.patch):
+// its viewport <style> renders CSS as a text child instead of
+// dangerouslySetInnerHTML (a TrustedHTML sink that crashed every
+// Select open under require-trusted-types-for), and SelectValue /
+// the hidden bubble input use the Tailwind classes pointer-events-none
+// and sr-only instead of style attributes (style-src-attr 'none').
+// Those two utilities must stay in the app CSS bundle. The viewport
+// style element still needs the per-request CSP nonce below.
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
+>(({ className, children, position = "popper", ...props }, ref) => {
+  const nonce = useCspNonce();
+  return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
@@ -78,6 +89,7 @@ const SelectContent = React.forwardRef<
     >
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
+        nonce={nonce}
         className={cn(
           "p-1",
           position === "popper" &&
@@ -89,7 +101,8 @@ const SelectContent = React.forwardRef<
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-));
+  );
+});
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel = React.forwardRef<

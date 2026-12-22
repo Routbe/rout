@@ -326,7 +326,7 @@ export async function claimRootSubdomainFor(userId: string): Promise<{
       process.env["ADMIN_EMAIL"] ?? process.env["BREVO_ADMIN_EMAIL"] ?? "admin@rout.be";
     const userEmail = (row["email"] as string | null) ?? "onbekend";
     const userName = (row["full_name"] as string | null) ?? handle;
-    const dnsInstruction = `Type: CNAME | Source: ${handle} | Target: cname.vercel-dns.com`;
+    const dnsInstruction = `Type: CNAME | Source: ${handle} | Target: edge.rout.be`;
 
     void sendMail({
       to: adminEmail,

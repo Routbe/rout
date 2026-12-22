@@ -24,7 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { nitroTarget } from "./scripts/nitro-target";
-import { buildMode, routeIgnorePattern } from "./src/lib/app-mode-routes";
+import { buildMode, isAdminShellSpecifier, routeIgnorePattern } from "./src/lib/app-mode-routes";
 
 // The catalog is imported by both the browser and the SSR environment; a stale
 // SSR copy kept serving old page titles until the dev server restarted.
@@ -77,6 +77,30 @@ const docsCatalogPlugin: Plugin = {
 
 export default defineConfig(({ command, mode }) => {
   const isDevBuild = command === "build" && mode === "development";
+  const pinnedMode = buildMode(process.env);
+
+  // Build-time workspace boundary (incremental step toward the ADR-14
+  // apps/public|id|admin split): in a public build the admin shell
+  // resolves to an empty stub, so no admin component, route or server
+  // function reachable only through it can enter the public bundle.
+  // The stub source deliberately contains no admin marker strings;
+  // scripts/check-bundle-leak.ts verifies the built output.
+  const adminShellExclusion: Plugin = {
+    name: "rout-admin-shell-exclusion",
+    enforce: "pre",
+    resolveId(id: string) {
+      if (pinnedMode === "public" && isAdminShellSpecifier(id)) return "\0rout-shell-stub";
+    },
+    load(id: string) {
+      if (id !== "\0rout-shell-stub") return;
+      return [
+        'import { createElement, Fragment } from "react";',
+        "export default function ShellStub({ children }) {",
+        "  return createElement(Fragment, null, children);",
+        "}",
+      ].join("\n");
+    },
+  };
 
   // VITE_* variables are inlined at build time, exactly as before.
   const envDefine: Record<string, string> = {};
@@ -114,13 +138,14 @@ export default defineConfig(({ command, mode }) => {
       watch: { awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 100 } },
     },
     plugins: [
+      adminShellExclusion,
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({
         // Build-time isolation: a public build contains zero admin routes,
         // an admin build only the portal + sign-in (no cron routes). The
         // pattern is unit-tested against the real route filenames.
-        router: { routeFileIgnorePattern: routeIgnorePattern(buildMode(process.env)) },
+        router: { routeFileIgnorePattern: routeIgnorePattern(pinnedMode) },
         importProtection: {
           behavior: "error",
           client: { files: ["**/server/**"], specifiers: ["server-only"] },

@@ -35,7 +35,7 @@ export async function listSwitches() {
 export async function setSwitch(opts: { adminId: string; provider: string; mode: SwitchMode; note: string | null }) {
   // The database records the signed-in admin as author and re-checks the permission (db/0240).
   await sql`select public.rout_integration_switch_set(${opts.provider}, ${opts.mode}, ${opts.note})`;
-  const { writeAudit } = await import("./admin.server");
+  const { writeAudit } = await import("./admin-assert.server");
   await writeAudit({ adminId: opts.adminId, action: "integration_switch", targetLabel: `${opts.provider}=${opts.mode}`, notes: opts.note });
 }
 
@@ -45,6 +45,6 @@ export async function flushCache(opts: { adminId: string; provider: string }) {
   if (opts.provider === "spotify") {
     await sql`delete from public.user_music_status`.catch(() => undefined);
   }
-  const { writeAudit } = await import("./admin.server");
+  const { writeAudit } = await import("./admin-assert.server");
   await writeAudit({ adminId: opts.adminId, action: "integration_cache_flush", targetLabel: opts.provider });
 }

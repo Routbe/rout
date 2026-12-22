@@ -19,6 +19,7 @@ import {
 } from "kysely";
 import { runQuery } from "@/lib/neon";
 import { planSessionQuery, sessionHardeningEnabled } from "@/lib/auth/session-token-adapter";
+import { planVerificationQuery } from "@/lib/auth/verification-id-adapter";
 
 const MUTATIONS = new Set(["INSERT", "UPDATE", "DELETE", "MERGE"]);
 
@@ -29,9 +30,17 @@ class GatewayConnection implements DatabaseConnection {
     const plan = await planSessionQuery(compiled.sql, compiled.parameters, {
       rotation: sessionHardeningEnabled(),
     });
+    // Verification reserve ids arrive as base64url digests (Better Auth
+    // deterministic-id helper + function generateId); the uuid primary
+    // key needs the deterministic UUID shape instead
+    // (verification-id-adapter.ts, magic-link verify 500 for members
+    // whose e-mail was not verified yet).
+    const verificationPlan = plan
+      ? null
+      : await planVerificationQuery(compiled.sql, compiled.parameters);
     const r = await runQuery(
-      plan?.sql ?? compiled.sql,
-      plan?.parameters ?? [...compiled.parameters],
+      plan?.sql ?? verificationPlan?.sql ?? compiled.sql,
+      plan?.parameters ?? verificationPlan?.parameters ?? [...compiled.parameters],
     );
     let rows = r.rows as Record<string, unknown>[];
     if (plan) {

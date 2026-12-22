@@ -1,3 +1,3 @@
 
-## Function region
-- Vercel functions are pinned to the Neon database's region (VERCEL_FUNCTION_REGION in nitro-target.ts). Why: each app query is a multi-round-trip transaction, so a function on another continent pushed Studio loads past the browser timeout.
+## Build target
+- Own server only: scripts/nitro-target.ts refuses every Nitro preset except node-server. Why: the owner runs on own infrastructure; a vendor build target reintroduces a vendor path.

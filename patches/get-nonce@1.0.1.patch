@@ -1,0 +1,32 @@
+diff --git a/dist/es2015/index.js b/dist/es2015/index.js
+index 7b6f3c25ceb46a25aa38f052ec4177efcdce6707..83494aa851cbd1715c9d0d90a8b4c7a81094e0e7 100644
+--- a/dist/es2015/index.js
++++ b/dist/es2015/index.js
+@@ -9,5 +9,11 @@ export var getNonce = function () {
+     if (typeof __webpack_nonce__ !== 'undefined') {
+         return __webpack_nonce__;
+     }
++    if (typeof document !== 'undefined') {
++        var el = document.querySelector('script[nonce], style[nonce]');
++        if (el && el.nonce) {
++            return el.nonce;
++        }
++    }
+     return undefined;
+ };
+diff --git a/dist/es5/index.js b/dist/es5/index.js
+index bc2ad2e563cdabe2252f74bc8c1e71c0ceef7459..282554cf616b4f01019a616b70a5ab981a7c9fca 100644
+--- a/dist/es5/index.js
++++ b/dist/es5/index.js
+@@ -11,5 +11,11 @@ exports.getNonce = function () {
+     if (typeof __webpack_nonce__ !== 'undefined') {
+         return __webpack_nonce__;
+     }
++    if (typeof document !== 'undefined') {
++        var el = document.querySelector('script[nonce], style[nonce]');
++        if (el && el.nonce) {
++            return el.nonce;
++        }
++    }
+     return undefined;
+ };

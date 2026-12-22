@@ -24,11 +24,11 @@ describe("trusted-proxy client IP (Prio-1)", () => {
     ).toBe("198.51.100.7");
   });
 
-  it("accepts the Vercel edge headers, singly or agreeing", () => {
+  it("accepts only the own-edge x-real-ip; vendor headers are ignored", () => {
     expect(clientIp(req({ "x-real-ip": "198.51.100.7" }))).toBe("198.51.100.7");
-    expect(clientIp(req({ "x-vercel-forwarded-for": "198.51.100.7" }))).toBe("198.51.100.7");
+    expect(clientIp(req({ "x-vercel-forwarded-for": "198.51.100.7" }))).toBe("unknown");
     expect(
-      clientIp(req({ "x-real-ip": "198.51.100.7", "x-vercel-forwarded-for": "198.51.100.7" })),
+      clientIp(req({ "x-real-ip": "198.51.100.7", "x-vercel-forwarded-for": "203.0.113.9" })),
     ).toBe("198.51.100.7");
   });
 
@@ -41,11 +41,7 @@ describe("trusted-proxy client IP (Prio-1)", () => {
     expect(clientIp(req({ "x-vercel-forwarded-for": "203.0.113.1, 198.51.100.7" }))).toBe(
       "unknown",
     );
-    // Disagreement = spoof attempt or broken edge: no guessing.
-    expect(
-      clientIp(req({ "x-real-ip": "198.51.100.7", "x-vercel-forwarded-for": "203.0.113.9" })),
-    ).toBe("unknown");
-    // A malformed trusted header poisons the request even beside a valid one.
+    // A malformed trusted header poisons the request; no vendor fallback.
     expect(
       clientIp(req({ "x-real-ip": "garbage", "x-vercel-forwarded-for": "198.51.100.7" })),
     ).toBe("unknown");
@@ -59,7 +55,7 @@ describe("trusted-proxy client IP (Prio-1)", () => {
     expect(canonicalIp("010.0.0.1")).toBeNull();
     expect(canonicalIp("203.0.113.07")).toBeNull();
     expect(
-      clientIp(req({ "x-real-ip": "::ffff:203.0.113.7", "x-vercel-forwarded-for": "203.0.113.7" })),
+      clientIp(req({ "x-real-ip": "::ffff:203.0.113.7" })),
     ).toBe("203.0.113.7");
   });
 
