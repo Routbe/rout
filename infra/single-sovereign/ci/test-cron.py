@@ -97,6 +97,11 @@ def main():
     assert run(RUNNER, "nope").returncode == 3
     assert run(RUNNER, "deliver-webhooks",
                extra_env={"CRON_SECRET": "short"}).returncode == 1
+    r = run(RUNNER, "deliver-webhooks", extra_env={"CRON_SECRET": "short"})
+    assert "reason=secret_short" in r.stdout, r.stdout
+    r = run(RUNNER, "deliver-webhooks",
+            extra_env={"CLEANUP_ORIGIN": "https://rout.be"})
+    assert "reason=origin_invalid" in r.stdout, r.stdout
     assert run(RUNNER, "deliver-webhooks",
                extra_env={"CLEANUP_ORIGIN": "https://rout.be"}).returncode == 1
     assert run(RUNNER, "deliver-webhooks",
