@@ -162,10 +162,11 @@ export function trustedClientIp(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   const candidates: string[] = [];
-  // On self-host the only trusted edge is Caddy (x-real-ip). The Vercel
-  // header is stripped there, but ignoring it outright keeps a direct-to-app
-  // request from minting rate-limit buckets if Caddy is ever bypassed.
-  const names = env["SELFHOST_ENABLED"] === "true" ? ["x-real-ip"] : ["x-real-ip", "x-vercel-forwarded-for"];
+  // The only trusted edge is our own Caddy (x-real-ip). Vendor forwarding
+  // headers are stripped at the edge and ignored here outright, so a
+  // direct-to-app request cannot mint rate-limit buckets.
+  void env;
+  const names = ["x-real-ip"];
   for (const name of names) {
     const raw = headers.get(name)?.trim() ?? "";
     if (!raw) continue;

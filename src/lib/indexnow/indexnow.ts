@@ -5,7 +5,7 @@
  */
 export const INDEXNOW_HOST = "rout.be";
 export const INDEXNOW_ORIGIN = `https://${INDEXNOW_HOST}`;
-/** Same value as INDEXNOW_KEY in Vercel Production; the key file name must equal it. */
+/** Same value as INDEXNOW_KEY in production; the key file name must equal it. */
 export const INDEXNOW_PUBLIC_KEY = "17df389a1c714eb6ba529d0ae7262a9f";
 export const INDEXNOW_KEY_PATH = `/${INDEXNOW_PUBLIC_KEY}.txt`;
 export const INDEXNOW_KEY_LOCATION = `${INDEXNOW_ORIGIN}${INDEXNOW_KEY_PATH}`;
@@ -79,14 +79,13 @@ type Env = Record<string, string | undefined>;
 
 /**
  * Production only: INDEXNOW_KEY is set and equals the served key, PUBLIC_ORIGIN is
- * https://rout.be, and Vercel does not report a preview/development deployment.
+ * https://rout.be, in a production runtime (NODE_ENV=production).
  * Returns the key when pings are allowed, otherwise null.
  */
 export function indexNowKeyForEnv(env: Env): string | null {
   const key = env["INDEXNOW_KEY"]?.trim();
   if (!key || key !== INDEXNOW_PUBLIC_KEY) return null;
-  const vercelEnv = env["VERCEL_ENV"]?.trim();
-  if (vercelEnv && vercelEnv !== "production") return null;
+  if (env["NODE_ENV"]?.trim() !== "production") return null;
   let origin: URL;
   try {
     origin = new URL(env["PUBLIC_ORIGIN"]?.trim() ?? "");

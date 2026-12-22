@@ -413,6 +413,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "AUTH_E2E_SKIP_CHARTS",
+   "class": "ci-only",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/auth-e2e-chromium.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "AUTH_GITHUB_ID",
    "class": "alias-deprecated",
    "owner": "rout-app",

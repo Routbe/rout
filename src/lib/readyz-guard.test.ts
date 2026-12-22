@@ -7,9 +7,9 @@ const req = (headers: Record<string, string> = {}) =>
   new Request("https://rout.be/api/readyz", { headers });
 
 describe("readyz hard shield", () => {
-  it("never answers a public caller on Vercel (no token, no self-host)", async () => {
+  it("never answers a public caller off self-host (no token)", async () => {
     expect((await readyzGuard(req({ "x-real-ip": "203.0.113.7" }), {}))?.status).toBe(401);
-    expect((await readyzGuard(req(), { VERCEL_ENV: "production" }))?.status).toBe(401);
+    expect((await readyzGuard(req(), { NODE_ENV: "production" }))?.status).toBe(401);
     // Even a private-looking edge address gains nothing off self-host.
     expect((await readyzGuard(req({ "x-real-ip": "127.0.0.1" }), {}))?.status).toBe(401);
   });

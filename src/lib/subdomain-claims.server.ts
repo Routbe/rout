@@ -115,19 +115,19 @@ export async function promoteClaim(userId: string): Promise<void> {
   });
 }
 
-const EXPECTED_CNAME = "cname.vercel-dns.com";
+const EXPECTED_CNAME = "edge.rout.be";
 
 /** CNAME-resolutie via EU DNS-over-HTTPS (geen Node `dns` in de Worker-runtime). */
-export async function resolvesToVercel(host: string): Promise<boolean> {
+export async function resolvesToRoutEdge(host: string): Promise<boolean> {
   try {
     const { dohQuery } = await import("./doh-eu.server");
     const answer = await dohQuery(host, "CNAME");
     if (answer.status !== 0) return false;
     return answer.records.some((a) => {
       const target = a.data.replace(/\.$/, "").toLowerCase();
-      // Exact host or dot-boundary subdomain only: a bare endsWith would
-      // also accept e.g. evilcname.vercel-dns.com (CodeQL).
-      return target === EXPECTED_CNAME || target.endsWith(`.${EXPECTED_CNAME}`);
+      // Exact host only: a suffix match would also accept lookalikes
+      // such as evil.edge.rout.be or edge.rout.be.evil.example.
+      return target === EXPECTED_CNAME;
     });
   } catch {
     return false;
@@ -151,7 +151,7 @@ export async function runDnsPropagationCheck(): Promise<{
     const handle = (row.handle ?? "").toLowerCase();
     if (!handle) continue;
     const host = `${handle}.rout.be`;
-    if (await resolvesToVercel(host)) {
+    if (await resolvesToRoutEdge(host)) {
       await promoteClaim(row.id);
       promoted.push(host);
     }

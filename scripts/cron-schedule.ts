@@ -1,8 +1,8 @@
 /**
  * The reviewed schedule for every /api/public/cron/* job (zero-Vercel P1b).
  *
- * Until now only cleanup-assets was scheduled anywhere (vercel.json, one
- * Hobby slot); the other fourteen routes depended on undocumented external
+ * Until now only cleanup-assets was scheduled anywhere (one vendor
+ * cron slot); the other fourteen routes depended on undocumented external
  * triggers. This table is the single source: scripts/cron-runner.ts runs a
  * job by name, deploy/systemd/rout-cron-<job>.timer carries the same
  * OnCalendar, and src/test/cron-schedule.test.ts fails when a route file,

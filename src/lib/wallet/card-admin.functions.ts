@@ -111,26 +111,3 @@ export const importCardManifestFn = createServerFn({ method: "POST" })
       return { ok: false as const, imported: 0 };
     }
   });
-
-export type CardActivationResult = { status: "activated" } | { status: "denied" } | { status: "limited" };
-
-/** First tap of a new card while signed in: links the unclaimed card to the member. */
-export const activateCardFn = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ p: z.string().max(64), m: z.string().max(64), code: z.string().max(32).nullable().optional() }).strict().parse(d),
-  )
-  .handler(async ({ data, context }): Promise<CardActivationResult> => {
-    const { setResponseHeader } = await import("@tanstack/react-start/server");
-    setResponseHeader("cache-control", "no-store");
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
-    const limit = await hitRateLimit("card-activate", context.userId, { limit: 10, windowSec: 600 }, { failClosed: true }).catch(() => ({ ok: false }));
-    if (!limit.ok) return { status: "limited" };
-    try {
-      const { activateMemberCard } = await import("@/lib/vault/sdm-tap.server");
-      await activateMemberCard(context.userId, { p: data.p, m: data.m }, data.code ?? null);
-      return { status: "activated" };
-    } catch {
-      return { status: "denied" };
-    }
-  });

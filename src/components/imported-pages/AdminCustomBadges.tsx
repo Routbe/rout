@@ -21,7 +21,7 @@ import {
   adminUpdateCustomBadge,
   adminUploadBadgeImage,
   adminUserCustomBadges,
-} from "@/lib/custom-badges.functions";
+} from "@/lib/custom-badges-admin.functions";
 import { i18n as trI18n } from "@/lib/i18n";
 
 type Badge = Awaited<ReturnType<typeof adminListCustomBadges>>[number];

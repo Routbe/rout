@@ -15,6 +15,9 @@ FROM oven/bun:1.3.3@sha256:b8b7c63f5236c6aae5c28687b902c3dbb7dd8396f29af1aac93aa
 ARG SOURCE_DATE_EPOCH=0
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
+# Bun patchedDependencies (library TT/CSP sink fixes) must be present
+# before install, or the frozen install cannot apply them.
+COPY patches ./patches
 # Bounded + one retry: a blackholed build-bridge egress (gen4: nftables
 # forward-drop) hung this step for the agent's full 1500s timeout, twice,
 # with no progress. 300s per attempt fails fast with a stderr tail; the
