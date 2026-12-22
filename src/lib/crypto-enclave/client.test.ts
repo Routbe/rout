@@ -61,6 +61,29 @@ describe("enclave message ownership", () => {
     expect([...plaintext]).toEqual([0, 0, 0]);
   });
 
+  // The altcha identity hash left the enclave (public-salt throttle bucket,
+  // no key material); vault and ledger operations must not follow it. With
+  // the enclave blocked they reject enclave_unavailable — no UI-thread
+  // fallback result is ever produced for key-material operations.
+  it("keeps vault and ledger fail-closed when the enclave is blocked", async () => {
+    vi.stubGlobal("Worker", undefined);
+    await expect(
+      enclave.vault.decrypt("handle", "vault-id", "blob", "2999-01-01T00:00:00.000Z"),
+    ).rejects.toMatchObject({ code: "enclave_unavailable" });
+    await expect(enclave.vault.prepare("secret")).rejects.toMatchObject({
+      code: "enclave_unavailable",
+    });
+    await expect(enclave.ledger.generate()).rejects.toMatchObject({
+      code: "enclave_unavailable",
+    });
+    await expect(
+      enclave.ledger.decrypt("key-id", [{ id: "item", payload: "ciphertext" }]),
+    ).rejects.toMatchObject({ code: "enclave_unavailable" });
+    await expect(enclave.masterKey.generate()).rejects.toMatchObject({
+      code: "enclave_unavailable",
+    });
+  });
+
   it("cleans up waiters and sensitive input on a synchronous send failure", async () => {
     vi.useFakeTimers();
     FakeWorker.fail = true;

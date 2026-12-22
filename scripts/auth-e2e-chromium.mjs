@@ -13,13 +13,17 @@
  *      the gate asserts the request carried a v2 proof header.
  *   2. Passkey button with a CDP virtual authenticator present.
  *   3. OAuth authorize page load.
- *   4. Crypto-enclave worker: fetched under its emitted hashed name
- *      (TrustedScriptURL allowlist shape), answered 200 with the
- *      origin-isolated worker headers (COEP/CSP/CORP), no loading
- *      failure — and a real enclave roundtrip: the magic-link proof
- *      above only exists if takeProof's enclave hash op answered
- *      (altcha-client identity hash), so proof + crypto-worker fetch
- *      together prove the enclave started and replied. Any runtime
+ *   4. Enclave decoupling: the magic-link proof above is produced
+ *      WITHOUT the crypto enclave — the altcha identity hash is a
+ *      public-salt throttle bucket computed with crypto.subtle, so
+ *      no /assets/crypto.worker-<hash>.js fetch and no enclave error
+ *      signal may appear during the auth flows. (This gate previously
+ *      proved the opposite coupling: proof + crypto-worker fetch as
+ *      an enclave roundtrip. That real-browser enclave-start/header
+ *      coverage is NOT replaced here; it needs an authenticated
+ *      vault/ledger flow or a dedicated enclave probe — tracked as a
+ *      gap in the decoupling PR. If the worker is fetched anyway,
+ *      its isolation headers are still checked below.) Any runtime
  *      exception (incl. TrustedHTML sink throws, which the old
  *      /trustedscript/ filter missed) fails the gate.
  *   5. Logged-in dashboard charts (real-mail mode, public host): the
@@ -752,11 +756,16 @@ try {
   // if the browser ever reports the worker script there.
   const cryptoWorker = cryptoWorkerFetchResponse || cryptoWorkerResponses[0];
   check(
-    "crypto-enclave worker fetched under allowlisted emitted name",
-    Boolean(cryptoWorker),
+    "magic-link proof produced without fetching the crypto-enclave worker",
+    !cryptoWorker && cryptoWorkerRequests.length === 0,
     cryptoWorker
-      ? new URL(cryptoWorker.url).pathname
-      : "no /assets/crypto.worker-<hash>.js response seen",
+      ? `unexpected fetch: ${new URL(cryptoWorker.url).pathname}`
+      : "no /assets/crypto.worker-<hash>.js request/response seen",
+  );
+  check(
+    "no enclave error signal during auth flows",
+    enclaveSignals.length === 0,
+    enclaveSignals.join(" | ").slice(0, 300),
   );
   if (cryptoWorker) {
     const h = cryptoWorker.headers;
@@ -799,9 +808,10 @@ try {
         `count=${cryptoWorker.headerCounts[name] ?? 0}`,
       );
     }
-  } else {
-    check("crypto-enclave worker raw header counts captured", false, "no Fetch response capture");
   }
+  // No else: with the enclave decoupled from sign-in there is normally
+  // no crypto-worker response to count headers on. The header checks
+  // above run only if it was fetched despite the decoupling check.
   if (expectXRobots) {
     check(
       "admin document x-robots-tag exactly once on the wire",
@@ -809,13 +819,13 @@ try {
       `count=${documentHeaderCounts?.["x-robots-tag"] ?? 0}`,
     );
   }
-  // Enclave roundtrip: the intercepted magic-link proof could only be
-  // produced after takeProof(email) resolved the enclave identity hash
-  // (hash.sha256Hex in the crypto worker) and the PoW worker solved.
-  // Attribute failure with any enclave error name the page surfaced.
+  // Decoupled identity hash: the intercepted magic-link proof was
+  // produced after takeProof(email) resolved the identity hash on
+  // crypto.subtle and the PoW worker solved — with the enclave never
+  // fetched (checked above).
   check(
-    "enclave roundtrip answered (identity hash -> proof header)",
-    (Boolean(magicLinkProof) || Boolean(realMailEmail)) && Boolean(cryptoWorker),
+    "identity hash -> proof header without enclave roundtrip",
+    (Boolean(magicLinkProof) || Boolean(realMailEmail)) && !cryptoWorker,
     enclaveSignals.length ? enclaveSignals.join(" | ").slice(0, 300) : "no enclave error signal",
   );
 

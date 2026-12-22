@@ -10,7 +10,6 @@
  * the cache is per action class and a new proof is prepared after taking.
  */
 import { getAltchaChallenge } from "@/lib/altcha.functions";
-import { enclave } from "@/lib/crypto-enclave/client";
 import { trustedWorkerUrl } from "@/lib/trusted-types";
 
 export type PowAction = "auth" | "form";
@@ -31,8 +30,23 @@ const POW_WORKER_PATH = "/workers/rout-pow.js";
 const cached = new Map<PowAction, { proof: string; expiresAt: number }>();
 const pending = new Map<PowAction, Promise<string>>();
 
-async function sha256Hex(value: string) {
-  return enclave.hash.sha256Hex(value);
+/**
+ * Identity hash for the sign-in throttle: SHA256 over a public salt and
+ * the user-typed e-mail, recomputed identically by the server. It holds
+ * no key material and is sent to the server as a throttle bucket, so it
+ * deliberately runs on crypto.subtle here instead of in the crypto
+ * enclave — a blocked enclave worker must not take magic-link/e-mail-code
+ * sign-in down with it. Vault/ledger/key operations stay enclave-only
+ * with no fallback. Without crypto.subtle (no secure context) this fails
+ * closed: the identity hash is never silently skipped, because that
+ * would drop the hard-tier throttle signal.
+ */
+async function sha256Hex(value: string): Promise<string> {
+  if (typeof crypto === "undefined" || !crypto.subtle) {
+    throw new Error("altcha_identity_hash_unavailable");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function solveInWorker(ch: Challenge): Promise<string> {
