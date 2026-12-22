@@ -1,6 +1,6 @@
 /**
  * 0333 ZK-database end-to-end against the real OpenBao container and
- * a real replayed 0335 database (CI only, throwaway material).
+ * a real replayed 0336 database (CI only, throwaway material).
  *
  * Uses the production code paths, not doubles:
  *   - OpenBaoUserKeyTransit (src/lib/zkdb/transit.server.ts) over
@@ -17,7 +17,7 @@
  *   provision  publisher side, before replication: provision the
  *              per-user Transit key, seal + blind-index one field,
  *              open + lookup prove the round-trip. The wrapped DEK
- *              then replicates with the rest of the 0335 schema.
+ *              then replicates with the rest of the 0336 schema.
  *   activate   subscriber side, after drain + Merkle 0-drift: open
  *              and lookup the replicated rows, rewrap the wrapped
  *              DEK to the rotated Transit key version under the
@@ -29,7 +29,7 @@
  * The rewrap row update itself runs over a separate owner
  * connection: db/0333 deliberately has no rewrap definer, so the
  * production sweep is an operator/migrator write until a future
- * migration adds one (that changes the 599-definer count and is
+ * migration adds one (that changes the 600-definer count and is
  * its own decision). CI proves the crypto and the row transition;
  * it does not invent a definer that does not exist.
  *

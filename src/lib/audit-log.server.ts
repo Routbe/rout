@@ -91,23 +91,18 @@ export async function createDailyCheckpoint(day: string) {
     signature = await hmacSha256Hex(secret as string, message);
     signatureAlg = "hmac-sha256";
   }
-  try {
-    await sql`
-      insert into public.security_audit_checkpoints (day, last_id, last_hash, row_count, signature, signature_alg, public_key)
-      values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey})
-      on conflict (day) do nothing`;
-  } catch (err) {
-    // Pre-0308 database: store the checkpoint in the legacy shape rather
-    // than losing the day; the anchor below still carries the full proof.
-    if (!/signature_alg|public_key/.test(err instanceof Error ? err.message : "")) throw err;
-    await sql`
-      insert into public.security_audit_checkpoints (day, last_id, last_hash, row_count, signature)
-      values (${day}, ${cp.lastId}, ${cp.lastHash}, ${cp.rowCount}, ${signature})
-      on conflict (day) do nothing`;
-  }
+  // Store through the SECURITY DEFINER (db/0336, not yet applied): rout_app holds no right on security_audit_checkpoints
+  // (db/0149), so the old direct insert was denied on a locked-down
+  // database. The definer recomputes the head and refuses a forged or
+  // conflicting checkpoint; system context (null user) like the head
+  // read above. Merge/deploy gate: apply 0336 first (separate GO).
+  const stored = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
+    select public.rout_audit_checkpoint_store(${day}::date, ${cp.lastId}, ${cp.lastHash},
+      ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey}) as status`)) as { status: string }[];
+  const storeStatus = stored[0]?.status;
   const anchored = await anchorCheckpoint({ ...cp, signature, signatureAlg, publicKey });
-  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature, signatureAlg, publicKey, anchored }));
-  return { ...cp, signature, signatureAlg, publicKey, anchored };
+  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature, signatureAlg, publicKey, anchored, storeStatus }));
+  return { ...cp, signature, signatureAlg, publicKey, anchored, storeStatus };
 }
 
 /** POSTs the signed checkpoint to the external anchor; throws on failure. */

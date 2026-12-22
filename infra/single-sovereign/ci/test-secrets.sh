@@ -18,8 +18,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-mkdir -p "$WORK/secrets" "$WORK/run-app" "$WORK/run-admin"
-chmod 700 "$WORK/secrets" "$WORK/run-app" "$WORK/run-admin"
+mkdir -p "$WORK/secrets" "$WORK/run-app" "$WORK/run-admin" "$WORK/run-cron"
+chmod 700 "$WORK/secrets" "$WORK/run-app" "$WORK/run-admin" "$WORK/run-cron"
 "$AGE_KEYGEN_BIN" -o "$WORK/secrets/age.key" 2>"$WORK/age.pub"
 chmod 600 "$WORK/secrets/age.key"
 RECIPIENT=$(grep -o 'age1[0-9a-z]*' "$WORK/age.pub" | head -1)
@@ -57,6 +57,7 @@ cp "$WORK/secrets/rout-admin.env.sops" "$WORK/rout-admin.env.sops.good"
 export ROUT_SECRETS_DIR="$WORK/secrets"
 export ROUT_SECRETS_APP_RUNTIME="$WORK/run-app/runtime.env"
 export ROUT_SECRETS_ADMIN_RUNTIME="$WORK/run-admin/runtime.env"
+export ROUT_SECRETS_CRON_RUNTIME="$WORK/run-cron/runtime.env"
 export ROUT_SECRETS_APP_UID="$(id -u)"
 export ROUT_SECRETS_ADMIN_UID="$(id -u)"
 export ROUT_SECRETS_SOPS_BIN="$SOPS_BIN"
@@ -75,6 +76,15 @@ run_ok() {
   esac
   test "$(stat -c %a "$ROUT_SECRETS_APP_RUNTIME")" = 600
   test "$(stat -c %a "$ROUT_SECRETS_ADMIN_RUNTIME")" = 600
+  test "$(stat -c %a "$ROUT_SECRETS_CRON_RUNTIME")" = 600
+  # Cron env is least-privilege: exactly CRON_SECRET + CLEANUP_ORIGIN
+  # (loopback-pinned), never the full app env.
+  test "$(grep -c '^[A-Z_]*=' "$ROUT_SECRETS_CRON_RUNTIME")" = 2
+  grep -q "^CRON_SECRET='" "$ROUT_SECRETS_CRON_RUNTIME"
+  grep -q "^CLEANUP_ORIGIN='http://127.0.0.1:3000'$" "$ROUT_SECRETS_CRON_RUNTIME"
+  if grep -Eq 'DATABASE_URL|ROUT_VAULT_KEK|BETTER_AUTH_SECRET' "$ROUT_SECRETS_CRON_RUNTIME"; then
+    echo "app material leaked into cron runtime env" >&2; exit 1
+  fi
   grep -q "^DATABASE_URL='" "$ROUT_SECRETS_APP_RUNTIME"
   grep -q '^ROUT_VAULT_KEK=' "$ROUT_SECRETS_APP_RUNTIME"
   # Values must be single-quoted literal dotenv (gen6 interpolation
@@ -90,12 +100,14 @@ expect_fail_closed() {
   # Plant stale plaintext: a failed decrypt must remove it, never reuse it.
   printf 'STALE=1\n' >"$ROUT_SECRETS_APP_RUNTIME"
   printf 'STALE=1\n' >"$ROUT_SECRETS_ADMIN_RUNTIME"
-  chmod 600 "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME"
+  printf 'STALE=1\n' >"$ROUT_SECRETS_CRON_RUNTIME"
+  chmod 600 "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
   if python3 scripts/rout-secrets.py >"$WORK/fail.out" 2>"$WORK/fail.err"; then
     echo "negative unexpectedly succeeded: $label" >&2; exit 1
   fi
   test ! -e "$ROUT_SECRETS_APP_RUNTIME"
   test ! -e "$ROUT_SECRETS_ADMIN_RUNTIME"
+  test ! -e "$ROUT_SECRETS_CRON_RUNTIME"
   if grep -Eq 'ci-cron-secret-value|ci-auth-secret-value|ci-vault-kek-value' \
       "$WORK/fail.out" "$WORK/fail.err"; then
     echo "secret leaked in failure output: $label" >&2; exit 1
@@ -114,7 +126,7 @@ restore_good() {
 run_ok
 echo "secrets_boot_ok"
 # Reboot simulation: tmpfs runtime is empty again, ciphertext+identity stay.
-rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME"
+rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
 run_ok
 echo "secrets_reboot_ok"
 
@@ -184,19 +196,22 @@ chmod 600 "$WORK/secrets/rout.env.sops"
 
 # Plaintext must never land on a non-tmpfs runtime directory.
 NON_TMPFS_WORK=$(mktemp -d "$PWD/.rout-secrets-negative.XXXXXX")
-mkdir -p "$NON_TMPFS_WORK/run-app" "$NON_TMPFS_WORK/run-admin"
-chmod 700 "$NON_TMPFS_WORK/run-app" "$NON_TMPFS_WORK/run-admin"
+mkdir -p "$NON_TMPFS_WORK/run-app" "$NON_TMPFS_WORK/run-admin" "$NON_TMPFS_WORK/run-cron"
+chmod 700 "$NON_TMPFS_WORK/run-app" "$NON_TMPFS_WORK/run-admin" "$NON_TMPFS_WORK/run-cron"
 if [ "$(df -T "$NON_TMPFS_WORK" | awk 'NR==2 {print $2}')" != "tmpfs" ]; then
   saved_app=$ROUT_SECRETS_APP_RUNTIME
   saved_admin=$ROUT_SECRETS_ADMIN_RUNTIME
+  saved_cron=$ROUT_SECRETS_CRON_RUNTIME
   ROUT_SECRETS_APP_RUNTIME="$NON_TMPFS_WORK/run-app/runtime.env"
   ROUT_SECRETS_ADMIN_RUNTIME="$NON_TMPFS_WORK/run-admin/runtime.env"
-  export ROUT_SECRETS_APP_RUNTIME ROUT_SECRETS_ADMIN_RUNTIME
+  ROUT_SECRETS_CRON_RUNTIME="$NON_TMPFS_WORK/run-cron/runtime.env"
+  export ROUT_SECRETS_APP_RUNTIME ROUT_SECRETS_ADMIN_RUNTIME ROUT_SECRETS_CRON_RUNTIME
   unset ROUT_SECRETS_ALLOW_NON_TMPFS || true
   expect_fail_closed non-tmpfs-runtime
   ROUT_SECRETS_APP_RUNTIME=$saved_app
   ROUT_SECRETS_ADMIN_RUNTIME=$saved_admin
-  export ROUT_SECRETS_APP_RUNTIME ROUT_SECRETS_ADMIN_RUNTIME
+  ROUT_SECRETS_CRON_RUNTIME=$saved_cron
+  export ROUT_SECRETS_APP_RUNTIME ROUT_SECRETS_ADMIN_RUNTIME ROUT_SECRETS_CRON_RUNTIME
 else
   echo "negative_skip non-tmpfs-runtime (workspace is tmpfs here)"
 fi

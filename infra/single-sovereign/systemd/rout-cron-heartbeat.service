@@ -1,0 +1,25 @@
+[Unit]
+Description=ROUT cron heartbeat check (alarm when a job misses 2 cadences)
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+User=10004
+Group=10004
+ExecCondition=/usr/bin/test ! -e /etc/rout/cron-standby
+ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/rout-cron-heartbeat.py
+StateDirectory=rout-cron
+StateDirectoryMode=0750
+MemoryMax=64M
+MemorySwapMax=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
