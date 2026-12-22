@@ -95,7 +95,7 @@ boot() {
   curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health > /tmp/health.json
   cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
-  grep -q '"schema":"0334"' /tmp/health.json
+  grep -q '"schema":"0335"' /tmp/health.json
   curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
   curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
   # Admin isolation: public build must not serve admin, admin host only portal.
@@ -347,3 +347,149 @@ nonnull=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from 
 echo "mail_auth_sessions=$sessions ip_nonnull=$nonnull"
 test "$sessions" -ge 2; test "$nonnull" = 0
 echo "through_caddy_auth_e2e_ok public_admin_mobile_cold mail_code_link_session_ok"
+
+# Through-Caddy TOTP lockout (db/0335, PR #243 gap): the unit/PGlite
+# proof stubs Better Auth at its boundary and never crosses the edge,
+# so header handling (Caddy overwrites x-real-ip, strips spoofed
+# forwarding headers), the sketch key and the gateway reserve were
+# unproven together. Here a CI-only account enrols a real TOTP
+# secret through this stack's Caddy (enable + correct-code verify,
+# session seeded in the CI database only), then 12 wrong guesses
+# cross the edge alternating IPv4/IPv6 with rotating spoofed
+# X-Forwarded-For/X-Real-IP/CF-Connecting-IP markers. Exactly the
+# first 5 may reach the verifier: after that the challenge rows are
+# deleted in Postgres, the per-account cooldown is armed, a fresh
+# challenge during cooldown is refused 429 pre-verifier, and no
+# spoofed marker address appears in app or Caddy logs (zero-IP).
+# Sketch budget: authVerify is 20/60s per peer+path; enrolment (1) +
+# guesses (12, split over two peers) + fresh-challenge probe (1)
+# stay under it, so every refusal below is the DB lockout, not the
+# sketch. set +x: cookies and the TOTP secret stay out of CI logs.
+set +x
+lockout_user='03350000-0000-4000-8000-0000000000c1'
+lockout_secret=$(sed -n 's/^BETTER_AUTH_SECRET=//p' ci/rout.env)
+lockout_raw_token='cilockoutsessiontoken0123456789a'
+lockout_stored_token=$(python3 -c 'import base64,hashlib,sys; print("sha256:"+base64.urlsafe_b64encode(hashlib.sha256(sys.argv[1].encode()).digest()).decode().rstrip("="))' "$lockout_raw_token")
+sign_cookie() {
+  python3 -c 'import base64,hashlib,hmac,sys,urllib.parse; v=sys.argv[1]; sig=base64.b64encode(hmac.new(sys.argv[2].encode(),v.encode(),hashlib.sha256).digest()).decode(); print(urllib.parse.quote(v+"."+sig,safe=""))' "$1" "$lockout_secret"
+}
+stored_verification_id() {
+  python3 -c 'import base64,hashlib,sys; print(base64.urlsafe_b64encode(hashlib.sha256(sys.argv[1].encode()).digest()).decode().rstrip("="))' "$1"
+}
+psql_ci() { $DC exec -T ci-db psql -U postgres -d rout -v ON_ERROR_STOP=1 "$@"; }
+# The CI database is the minimal 0334 shape (ci/init.sql), so the app
+# above ran this stack in the named degraded mode. Apply the real
+# db/0335 file here -- rollout order is migration first, then code --
+# instead of copying its SQL into init.sql where it would drift.
+if [ "$(psql_ci -tAc "select to_regclass('public.auth_attempt_lockout') is not null")" != t ]; then
+  psql_ci -q < ../../db/0335_auth_attempt_lockout.sql
+  echo "db0335_applied_to_ci_db"
+fi
+test "$(psql_ci -tAc "select to_regprocedure('public.rout_auth_lockout(text,text,text,text,text[])') is not null")" = t
+psql_ci -q <<SQL
+delete from neon_auth."twoFactor" where "userId" = '$lockout_user';
+delete from neon_auth.verification where value = '$lockout_user';
+delete from neon_auth."user" where id = '$lockout_user';
+delete from public.auth_attempt_lockout where subject = '$lockout_user';
+insert into neon_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled")
+values ('$lockout_user', 'ci-lockout', 'ci-lockout@example.test', true, now(), now(), false);
+insert into neon_auth.session (id, "expiresAt", token, "createdAt", "updatedAt", "ipAddress", "userAgent", "userId")
+values ('03350000-0000-4000-8000-0000000000c2', now() + interval '1 day', '$lockout_stored_token', now(), now(), null, 'ci-lockout-probe', '$lockout_user');
+SQL
+lockout_session_cookie="__Host-better-auth.session_token=$(sign_cookie "$lockout_raw_token")"
+code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /tmp/totp-enable.json -w '%{http_code}' \
+  -H 'Content-Type: application/json' -H 'Origin: https://rout.be' \
+  -H "Cookie: $lockout_session_cookie" -d '{}' \
+  https://rout.be/api/auth/two-factor/enable)
+echo "totp_enable_through_caddy $code"
+test "$code" = 200 || { echo "TOTP enable through Caddy failed: HTTP $code" >&2; exit 1; }
+# Current TOTP code + a guaranteed-wrong code from the enrolled
+# secret (window -1/0/+1 excluded), computed locally, never printed.
+lockout_codes=$(node -e '
+const fs = require("fs"), crypto = require("crypto");
+const body = JSON.parse(fs.readFileSync("/tmp/totp-enable.json", "utf8"));
+const uri = body.totpURI || body.data?.totpURI;
+if (!uri) { console.error("enable response has no totpURI"); process.exit(1); }
+const secret = new URL(uri).searchParams.get("secret");
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+let bits = 0, value = 0; const bytes = [];
+for (const ch of secret.replace(/=+$/, "").toUpperCase()) {
+  value = (value << 5) | alphabet.indexOf(ch); bits += 5;
+  if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; }
+}
+const key = Buffer.from(bytes);
+const codeAt = (counter) => {
+  const buf = Buffer.alloc(8); buf.writeBigUInt64BE(BigInt(counter));
+  const mac = crypto.createHmac("sha1", key).update(buf).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String(((mac.readUInt32BE(offset) & 0x7fffffff) % 1000000)).padStart(6, "0");
+};
+const counter = Math.floor(Date.now() / 30000);
+const valid = new Set([codeAt(counter - 1), codeAt(counter), codeAt(counter + 1)]);
+let wrong = "000000"; while (valid.has(wrong)) wrong = String(Number(wrong) + 1).padStart(6, "0");
+console.log(codeAt(counter), wrong);
+')
+lockout_good_code=$(echo "$lockout_codes" | cut -d' ' -f1)
+lockout_wrong_code=$(echo "$lockout_codes" | cut -d' ' -f2)
+code=$(curl -sk --resolve rout.be:443:127.0.0.1 -o /tmp/totp-verify.json -w '%{http_code}' \
+  -H 'Content-Type: application/json' -H 'Origin: https://rout.be' \
+  -H "Cookie: $lockout_session_cookie" -d "{\"code\":\"$lockout_good_code\"}" \
+  https://rout.be/api/auth/two-factor/verify-totp)
+echo "totp_enrol_verify_through_caddy $code"
+test "$code" = 200 || { echo "TOTP enrolment verify through Caddy failed: HTTP $code" >&2; exit 1; }
+test "$(psql_ci -tAc "select \"twoFactorEnabled\" from neon_auth.\"user\" where id = '$lockout_user'")" = t
+seed_challenge() {
+  psql_ci -q <<SQL
+delete from neon_auth.verification where value = '$lockout_user';
+insert into neon_auth.verification (id, identifier, value, "expiresAt", "createdAt", "updatedAt") values
+  (gen_random_uuid(), '$(stored_verification_id "$1")', '$lockout_user', now() + interval '10 minutes', now(), now()),
+  (gen_random_uuid(), '$(stored_verification_id "2fa-attempts-$1")', '0', now() + interval '10 minutes', now(), now());
+SQL
+}
+lockout_challenge='2fa-cilockoutchallenge1'
+seed_challenge "$lockout_challenge"
+lockout_challenge_cookie="__Host-better-auth.two_factor=$(sign_cookie "$lockout_challenge")"
+i=1
+while [ $i -le 12 ]; do
+  if [ $((i % 2)) -eq 1 ]; then stack=4; addr=127.0.0.1; else stack=6; addr=::1; fi
+  marker="203.0.113.$((200 + i))"
+  code=$(curl -sk -$stack --resolve rout.be:443:$addr -o /dev/null -w '%{http_code}' \
+    -H 'Content-Type: application/json' -H 'Origin: https://rout.be' \
+    -H "Cookie: $lockout_challenge_cookie" \
+    -H "X-Forwarded-For: $marker" -H "X-Real-IP: $marker" -H "CF-Connecting-IP: $marker" \
+    -d "{\"code\":\"$lockout_wrong_code\"}" \
+    https://rout.be/api/auth/two-factor/verify-totp)
+  echo "totp_wrong_guess_$i ipv$stack http_$code"
+  # 401 for every guess: the first 5 reach the verifier, guesses
+  # 6-12 meet the burned challenge (uniform invalid-code shape).
+  # A 429 here would mean the sketch, not the lockout, did the work;
+  # a 200/500 would mean the budget never burned.
+  test "$code" = 401 || { echo "wrong guess $i: HTTP $code, want 401" >&2; exit 1; }
+  i=$((i + 1))
+done
+challenge_rows=$(psql_ci -tAc "select count(*) from neon_auth.verification where value = '$lockout_user'")
+test "$challenge_rows" = 0 || { echo "challenge rows after lockout: $challenge_rows, want 0" >&2; exit 1; }
+lockout_row=$(psql_ci -tAc "select failures::text || '|' || lockouts::text || '|' || (locked_until > now())::text from public.auth_attempt_lockout where subject = '$lockout_user' and factor = 'totp'")
+echo "totp_lockout_row failures|lockouts|locked=$lockout_row"
+test "$lockout_row" = '5|1|true' || { echo "lockout row $lockout_row, want 5|1|true" >&2; exit 1; }
+# Fresh challenge during cooldown: refused pre-verifier, even from
+# the other address family with a fresh spoofed source.
+lockout_challenge2='2fa-cilockoutchallenge2'
+seed_challenge "$lockout_challenge2"
+code=$(curl -sk -6 --resolve rout.be:443:::1 -o /dev/null -w '%{http_code}' \
+  -H 'Content-Type: application/json' -H 'Origin: https://rout.be' \
+  -H "Cookie: __Host-better-auth.two_factor=$(sign_cookie "$lockout_challenge2")" \
+  -H 'X-Forwarded-For: 203.0.113.250' -H 'X-Real-IP: 203.0.113.250' \
+  -d "{\"code\":\"$lockout_wrong_code\"}" \
+  https://rout.be/api/auth/two-factor/verify-totp)
+echo "totp_fresh_challenge_during_cooldown http_$code"
+test "$code" = 429 || { echo "fresh challenge during cooldown: HTTP $code, want 429" >&2; exit 1; }
+# Zero-IP through the edge: no spoofed marker in app/Caddy logs, no
+# address on the seeded session, lockout subject is the account id.
+sleep 2
+if $DC logs --no-color rout caddy | grep -Eq '203\.0\.113\.(20[0-9]|21[0-2]|250)'; then
+  echo "zero-IP leak: spoofed marker address in logs" >&2; exit 1
+fi
+test "$(psql_ci -tAc "select count(*) from neon_auth.session where \"userId\" = '$lockout_user' and \"ipAddress\" is not null")" = 0
+set -x
+echo "through_caddy_totp_lockout_ok enrol_real 12_guesses_401 challenge_burned cooldown_429 zero_ip"

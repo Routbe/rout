@@ -133,6 +133,27 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     if (!signInPathDecision(relativePath).allow) {
       return json({ code: "method_disabled", message: METHOD_DISABLED_MESSAGE }, 410);
     }
+    // Zero-IP sketch layer over the whole auth surface (db/0334/0335):
+    // RAM-only Count-Min Sketch, daily-rotating keyed HMAC, the client
+    // address exists only transiently as sketch input — never stored,
+    // never logged. Code-guessing paths get the strict rule; every
+    // other POST a generous per-path ceiling; magic-link redemption
+    // is capped too. Fail-closed: a broken counter refuses, it does
+    // not wave guesses through. First-factor paths keep their own
+    // stricter rule + ALTCHA below and are not double-counted here.
+    const { LOCKOUT_PATHS } = await import("@/lib/auth/lockout.server");
+    const lockoutFactor = request.method === "POST" ? LOCKOUT_PATHS[relativePath] : undefined;
+    if (!FIRST_FACTOR_PATHS.has(relativePath) && (request.method === "POST" || relativePath === "/magic-link/verify")) {
+      const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+      const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+      const rule = lockoutFactor || relativePath === "/two-factor/send-otp"
+        ? RATE_RULES.authVerify
+        : relativePath === "/magic-link/verify"
+          ? RATE_RULES.authMagicVerify
+          : RATE_RULES.authPost;
+      const limit = await hitRateLimit("auth", `${clientIp(request)}:${relativePath}`, rule, { failClosed: true });
+      if (!limit.ok) return tooManyRequests(limit.retryAfter);
+    }
     // Password, e-mail link and reset requests: fail-closed rate limit + bot check first.
     if (request.method === "POST" && FIRST_FACTOR_PATHS.has(relativePath)) {
       const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
@@ -193,10 +214,35 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
 
     const auth = createRoutAuth(request);
     const hasCookie = /better-auth|session/i.test(request.headers.get("cookie") ?? "");
-    const needsSession = REGISTER_PATHS.has(relativePath) || relativePath === "/two-factor/disable";
+    const needsSession = REGISTER_PATHS.has(relativePath) || relativePath === "/two-factor/disable" || Boolean(lockoutFactor);
     const live = hasCookie && needsSession ? await auth.api.getSession({ headers: request.headers }).catch(() => null) : null;
     const liveUser = (live as { user?: { id?: unknown } } | null)?.user;
     const sessionUserId = typeof liveUser?.id === "string" ? liveUser.id : null;
+    // Hard lockout (db/0335): reserve one of 5 attempts in Postgres
+    // BEFORE the code reaches Better Auth, so parallel guesses cannot
+    // race a check-then-record counter. Subject is the pending
+    // challenge's account, or the session user for session-bound
+    // verification. No challenge and no session: refused below.
+    // Refusals use the same generic 429 shape as the sketch layer.
+    let lockoutCtx: import("@/lib/auth/lockout.server").LockoutContext | null = null;
+    if (lockoutFactor) {
+      const lockout = await import("@/lib/auth/lockout.server");
+      const secret = resolveAuthSecret()?.secret ?? "";
+      lockoutCtx = await lockout.resolveChallengeContext(request, lockoutFactor, secret).catch(() => null);
+      if (!lockoutCtx && sessionUserId) lockoutCtx = lockout.sessionContext(lockoutFactor, sessionUserId);
+      if (!lockoutCtx) {
+        // No live challenge and no session: the code cannot be judged
+        // for anyone. Refuse here with the uniform invalid-code shape
+        // instead of passing a burned/forged challenge to Better Auth
+        // (which would refuse it too, but later and distinguishably).
+        return json({ code: "INVALID_CODE", message: "Ongeldige code." }, 401);
+      }
+      const reserve = await lockout.reserveAttempt(lockoutCtx);
+      if (!reserve.allowed) {
+        const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+        return tooManyRequests(Math.max(1, reserve.retryAfter));
+      }
+    }
     // 2FA is mandatory for admins: they can switch it off only after losing the role.
     if (relativePath === "/two-factor/disable" && sessionUserId) {
       const { authUserIsAdmin } = await import("@/lib/auth/second-factor.server");
@@ -258,6 +304,17 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
       if (handoff) return handoff;
     } else {
       res = await auth.handler(request);
+    }
+    if (lockoutCtx) {
+      // Judge the reservation by the verifier's answer, awaited so the
+      // 5th failure has invalidated the challenge and armed the
+      // cooldown before this response leaves. 401 = wrong code;
+      // anything else non-200 never judged the code, so the
+      // reservation is handed back instead of burning budget.
+      const lockout = await import("@/lib/auth/lockout.server");
+      if (res.ok) await lockout.recordSuccess(lockoutCtx);
+      else if (res.status === 401) await lockout.recordFailure(lockoutCtx);
+      else await lockout.releaseAttempt(lockoutCtx);
     }
     if (relativePath === "/passkey/verify-registration" && res.ok) {
       const { readOnboardingCookie, clearOnboardingCookie } = await import("@/lib/auth/social-onboarding");

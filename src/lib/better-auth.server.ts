@@ -307,6 +307,12 @@ export function createRoutAuth(request?: Request) {
       allowPasswordless: true,
       // Explicit trusted-device lifetime (audit S3): 30 days, then 2FA again.
       trustDeviceMaxAge: TRUST_DEVICE_MAX_AGE_SEC,
+      // Pinned, never the plugin default (10 / fixed 900 s): the hard
+      // budget is the gateway reserve + exponential cooldown in
+      // db/0335 (60 s doubling, cap 3600 s); this is defence in depth
+      // if a verify ever reaches Better Auth without the gateway.
+      // 60 s here so it never overrides the exponential schedule.
+      accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 60 },
       otpOptions: {
         digits: 6,
         period: 5,
