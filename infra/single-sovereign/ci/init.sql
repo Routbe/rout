@@ -72,6 +72,16 @@ INSERT INTO public.users (id, auth_user_id, email, email_confirmed_at, user_meta
 VALUES ('00000000-0000-4000-8000-0000000000aa',
         '00000000-0000-4000-8000-0000000000aa', 'hallo@rout.be', now(),
         '{"neon_auth_id":"00000000-0000-4000-8000-0000000000aa","full_name":"CI Owner"}'::jsonb);
+-- Passkey-signup member whose e-mail is NOT verified yet (2026-12-22):
+-- magic-link verify for this row takes Better Auth's
+-- revokeUnprovenAccountAccess reserve path, which 500'd live when the
+-- deterministic reserve id reached the uuid primary key as base64url.
+INSERT INTO neon_auth."user" (id, name, email, "emailVerified", "twoFactorEnabled")
+VALUES ('00000000-0000-4000-8000-0000000000bb', 'CI Unverified', 'unverified@rout.be', false, false);
+INSERT INTO public.users (id, auth_user_id, email, user_metadata)
+VALUES ('00000000-0000-4000-8000-0000000000bb',
+        '00000000-0000-4000-8000-0000000000bb', 'unverified@rout.be',
+        '{"neon_auth_id":"00000000-0000-4000-8000-0000000000bb","full_name":"CI Unverified"}'::jsonb);
 CREATE TABLE public.altcha_used (signature text PRIMARY KEY, expires_at timestamptz NOT NULL);
 CREATE TABLE public.signin_throttle (identity_hash text PRIMARY KEY, failures int NOT NULL DEFAULT 0, window_started_at timestamptz NOT NULL DEFAULT now());
 CREATE OR REPLACE FUNCTION public.rout_altcha_verify_and_burn(p_signature text, p_expires_at timestamptz)

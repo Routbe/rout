@@ -49,6 +49,8 @@ const urlFlag = args.indexOf("--url");
 const base = (urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:3000").replace(/\/$/, "");
 const mobile = args.includes("--mobile");
 const expectXRobots = args.includes("--expect-x-robots");
+// Unverified-member leg: session proof only, no seeded chart data.
+const skipCharts = process.env.AUTH_E2E_SKIP_CHARTS === "1";
 // Real-mail mode (boot e2e): do not intercept the magic-link submit;
 // the app sends through the CI fake Brevo endpoint, this gate reads
 // the captured payload, redeems the 6-digit code in the UI (which
@@ -346,7 +348,7 @@ try {
   // below must show real content — an empty-state render fails here
   // instead of passing as a clean page load. The zero CSP/TT-error
   // and zero-exception verdicts at the end cover this whole leg.
-  if (realMailEmail && !expectXRobots) {
+  if (realMailEmail && !expectXRobots && !skipCharts) {
     await waitFor(
       "location.pathname.startsWith('/dashboard')",
       30_000,
