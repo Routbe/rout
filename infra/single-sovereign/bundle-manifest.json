@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "files": {
-    "Caddyfile": "sha256:438f4effde7125ed9635070c7c6dac5f0f0555050b7d03d8dfb54f5d312213e6",
-    "Caddyfile.internal": "sha256:2005bc0433c4a1666425d4d0ed07bf56a3ec279a088e49a80bfc4916400ccf13",
+    "Caddyfile": "sha256:ab3da7e2c7cba91155e6ee1a0f1a2ec297f3c3aaef2a6ca6f9de861177a41a50",
+    "Caddyfile.internal": "sha256:bb0dbea7646e204357d831db315de07e317242e5ed8e5e076187e76c08e88b78",
     "README.md": "sha256:7ae37e7a0eccd63322262e35fd33d91182f6022768331596a444019bc70f3757",
     "ci/fake-brevo.mjs": "sha256:7ccd49e2d8715a2272e838c965e9dc78755de1e5a4ee3fb327e0ea0389f8ad55",
     "ci/init.sql": "sha256:e374490fefbd937868656ad25b7237a8375afd6ab9b2d5155d005297d52e0e66",
