@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { euro } from "@/lib/profile";
 import { DEFAULT_PRICING } from "@/lib/pricing-settings";
-import { getPricingSettings, savePricingSettings } from "@/lib/pricing.functions";
-import { getBunqApiHealth } from "@/lib/bunq.functions";
+import { getPricingSettings } from "@/lib/pricing.functions";
+import { savePricingSettings } from "@/lib/pricing-admin.functions";
+import { getBunqApiHealth } from "@/lib/bunq-admin.functions";
 
 interface FormState {
   baseCents: number;

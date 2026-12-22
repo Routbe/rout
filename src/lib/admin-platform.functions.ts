@@ -36,12 +36,6 @@ export const adminSetPlatformFeature = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-/** Public: which platform features are on (no personal data), for hiding disabled UI. */
-export const getPlatformFeatures = createServerFn({ method: "GET" }).handler(async () => {
-  const { readPlatformFeatures } = await import("./platform-features.server");
-  return readPlatformFeatures();
-});
-
 export const adminListWorkspaces = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ search: z.string().max(120).default(""), limit: z.number().int().min(1).max(500).default(100) }).parse(d ?? {}))

@@ -11,8 +11,12 @@ export function buildMode(env: Record<string, string | undefined>): BuildMode {
   return v === "public" || v === "admin" ? v : "all";
 }
 
-/** Admin pages + raw admin API. */
-const ADMIN = String.raw`^(admin(?:\..+)?|api_?\.admin(?:\..+)?)$`;
+/**
+ * Admin pages + raw admin API, plus the dev e-mail preview route: it
+ * imports the admin test-mail sender, so a pinned public build must not
+ * carry it (local dev / "all" mode keeps it).
+ */
+const ADMIN = String.raw`^(admin(?:\..+)?|api_?\.admin(?:\..+)?|dev\.emails\.tsx)$`;
 
 /** In admin mode keep only: shell, session gate, admin pages, sign-in and the few public endpoints it needs.
  * Cron routes are deliberately NOT kept: scheduled work runs on the public
@@ -25,4 +29,16 @@ export function routeIgnorePattern(mode: BuildMode): string | undefined {
   if (mode === "public") return ADMIN;
   if (mode === "admin") return ADMIN_KEEP;
   return undefined;
+}
+
+/**
+ * The admin shell is the one admin module the shared root route names
+ * (lazily, behind a build-mode ternary). Constant-folding that ternary
+ * is a bundler optimisation, not a guarantee: vite.config.ts resolves
+ * this specifier to an empty shell stub in public builds, so the admin
+ * shell and everything it imports physically cannot enter the public
+ * bundle. The bundle leak gate proves the result on the real output.
+ */
+export function isAdminShellSpecifier(id: string): boolean {
+  return /(?:^|\/)components\/shells\/AdminAppShell(?:\.tsx)?$/.test(id);
 }

@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { routeIgnorePattern } from "@/lib/app-mode-routes";
+import { isAdminShellSpecifier, routeIgnorePattern } from "@/lib/app-mode-routes";
 
 const ignored = (mode: "public" | "admin", name: string) => new RegExp(routeIgnorePattern(mode) ?? "(?!)").test(name);
 
 describe("build-time route split", () => {
   it("public build drops admin routes only", () => {
-    for (const n of ["admin.tsx", "admin.members.tsx", "admin.index.tsx", "api_.admin.users.ts"]) expect(ignored("public", n)).toBe(true);
+    for (const n of ["admin.tsx", "admin.members.tsx", "admin.index.tsx", "api_.admin.users.ts", "dev.emails.tsx"]) expect(ignored("public", n)).toBe(true);
     for (const n of ["__root.tsx", "index.tsx", "$username.tsx", "_authenticated", "dashboard.tsx", "auth.tsx"]) expect(ignored("public", n)).toBe(false);
   });
   it("admin build keeps only the portal and sign-in", () => {
@@ -41,5 +41,14 @@ describe("build-time route split against the real route tree", () => {
     expect(kept.filter((n) => n.includes(".cron."))).toEqual([]);
     for (const n of ["index.tsx", "$username.tsx", "tour.tsx", "login.tsx"]) expect(kept).not.toContain(n);
     for (const n of ["admin.index.tsx", "auth.$authView.tsx", "api_.auth.$.ts"]) expect(kept).toContain(n);
+  });
+});
+
+describe("admin shell build-time exclusion", () => {
+  it("matches only the admin shell specifier", () => {
+    expect(isAdminShellSpecifier("@/components/shells/AdminAppShell")).toBe(true);
+    expect(isAdminShellSpecifier("./components/shells/AdminAppShell.tsx")).toBe(true);
+    expect(isAdminShellSpecifier("@/components/shells/PublicAppShell")).toBe(false);
+    expect(isAdminShellSpecifier("@/components/admin/AdminFrame")).toBe(false);
   });
 });

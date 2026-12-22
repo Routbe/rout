@@ -47,8 +47,9 @@ import PublicAppShell from "@/components/shells/PublicAppShell";
 import { appMode, detectShellMode, isAdminMode, isAdminPath, isModeFixed, modeDecision } from "@/lib/app-mode";
 
 // The public shell is imported statically: a lazy root boundary blanked every server-rendered page while
-// it hydrated. Only the admin shell loads lazily; the public build statically drops it (dead branch).
-const AdminAppShell =
+// it hydrated. Only the admin shell loads lazily; public builds resolve it to an empty stub
+// (vite.config.ts adminShellExclusion) — the ternary alone did not drop the chunk.
+const PortalShell =
   import.meta.env["VITE_APP_MODE"] === "public" ? null : lazy(() => import("@/components/shells/AdminAppShell"));
 
 function ShellSwitch({ children }: { children: ReactNode }) {
@@ -57,7 +58,7 @@ function ShellSwitch({ children }: { children: ReactNode }) {
   useEffect(() => {
     setPreviewAdminAuth(!isModeFixed() && path.startsWith("/auth") && detectShellMode() === "admin");
   }, [path]);
-  const Shell = AdminAppShell && (isAdminMode() || isAdminPath(path) || previewAdminAuth) ? AdminAppShell : PublicAppShell;
+  const Shell = PortalShell && (isAdminMode() || isAdminPath(path) || previewAdminAuth) ? PortalShell : PublicAppShell;
   return (
     <Suspense fallback={null}>
       <Shell>{children}</Shell>

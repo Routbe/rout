@@ -1,4 +1,4 @@
-import { amIAdmin } from "@/lib/admin.functions";
+import { amIAdmin } from "@/lib/role-probe.functions";
 import { getMyHandle } from "@/lib/claim.functions";
 import { withAuthTimeout } from "@/lib/auth-timeout";
 import { appMode } from "./app-mode";
