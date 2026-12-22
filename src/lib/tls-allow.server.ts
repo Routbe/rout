@@ -18,6 +18,11 @@ export async function tlsAllowResponse(
 
 export async function handleTlsAllow(request: Request): Promise<Response> {
   return tlsAllowResponse(request, process.env["SELFHOST_ENABLED"] === "true", async (domain) => {
+    const { edgeTlsAllowed } = await import("./subdomain.server");
+    if (domain === "u.rout.be" || domain === "r.rout.be" ||
+        domain.endsWith(".u.rout.be") || domain.endsWith(".r.rout.be")) {
+      return edgeTlsAllowed(domain);
+    }
     const { sql } = await import("./neon");
     // The existing definer resolves only the exact, currently attached verified domain.
     // Deleted workspaces and detached domains cannot resolve; no wildcard or parent match.

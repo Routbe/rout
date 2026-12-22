@@ -93,6 +93,17 @@ rout.dlp.li {
 	import rout_proxy 127.0.0.1:3001
 }
 
+# Vercel-exit fase 2: u/r atproto+301 edge (app enforces exact member,
+# unknown 404, deeper host 421). No DNS points here until fase 3 GO.
+http://u.rout.be, http://r.rout.be, http://*.u.rout.be, http://*.r.rout.be {
+	redir https://{host}{uri} permanent
+}
+u.rout.be, r.rout.be, *.u.rout.be, *.r.rout.be {
+	tls internal
+	header -Server
+	import rout_proxy 127.0.0.1:3000
+}
+
 :80 {
 	respond 421
 }

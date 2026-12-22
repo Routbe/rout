@@ -388,7 +388,7 @@ def main():
         assert "- ./Caddyfile:/etc/caddy/Caddyfile:ro" not in compose, compose
         assert 'ROUT_STANDBY: "${ROUT_STANDBY:-false}"' in compose, compose
         internal = (BUNDLE / "Caddyfile.internal").read_text()
-        assert internal.count("tls internal") == 3, internal
+        assert internal.count("tls internal") == 4, internal  # www, rout, admin, u/r edge
         assert "email" not in internal and "acme" not in internal.lower().replace(
             "no acme account, no public issuance", ""), internal
         secrets_py = (BUNDLE / "scripts/rout-secrets.py").read_text()

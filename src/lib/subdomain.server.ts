@@ -11,6 +11,7 @@
  * the address bar.
  */
 import { sql } from "@/lib/neon";
+import { edgeRedirectTarget, parseEdgeHost } from "./subdomain-edge";
 
 const ROOT_DOMAINS = ["rout.be"];
 const SYSTEM_SUBDOMAINS = new Set([
@@ -44,13 +45,10 @@ export function subdomainFromHost(host: string | null): SubdomainMatch | null {
   const prefix = clean.slice(0, -(root.length + 1));
   if (!prefix) return null;
 
-  if (prefix.endsWith(".u")) {
-    const label = prefix.slice(0, -2);
-    return label ? { label, tier: "free" } : null;
-  }
-  if (prefix.endsWith(".r")) {
-    const label = prefix.slice(0, -2);
-    return label ? { label, tier: "pro" } : null;
+  if (prefix.endsWith(".u") || prefix.endsWith(".r")) {
+    const edge = parseEdgeHost(clean);
+    if (edge?.kind !== "member") return null;
+    return { label: edge.label, tier: edge.namespace === "u" ? "free" : "pro" };
   }
   if (prefix.includes(".")) return null; // deeper namespaces are not ours
   if (SYSTEM_SUBDOMAINS.has(prefix)) return null;
@@ -108,6 +106,10 @@ export async function handleAtprotoDidRequest(request: Request): Promise<Respons
   let profile: SubProfile | null = null;
   try {
     profile = await lookupSubdomainProfile(match.label);
+    if (profile && match.tier !== "root_lifetime" &&
+        !profileMatchesEdge(profile, match.tier === "free" ? "u" : "r", match.label)) {
+      profile = null;
+    }
     if (profile) {
       const { assertBlueskyAccess } = await import("./entitlement.server");
       await assertBlueskyAccess(profile.id);
@@ -127,6 +129,63 @@ export async function handleAtprotoDidRequest(request: Request): Promise<Respons
     return new Response("DID not configured", { status: 404, headers });
   }
   return new Response(did, { status: 200, headers });
+}
+
+
+/** Exact namespace identity: u = alias (or username), r = username. */
+export function profileMatchesEdge(
+  profile: SubProfile | null,
+  namespace: "u" | "r",
+  label: string,
+): boolean {
+  if (!profile || profile.subdomain_enabled !== true) return false;
+  const want = label.toLowerCase();
+  if (namespace === "r") return profile.username?.toLowerCase() === want;
+  return (profile.subdomain_alias ?? profile.username)?.toLowerCase() === want;
+}
+
+/** TLS ask gate for u/r: apex always, member only when enabled+exact. */
+export async function edgeTlsAllowed(domain: string): Promise<boolean> {
+  const edge = parseEdgeHost(domain);
+  if (!edge || edge.kind === "invalid") return false;
+  if (edge.kind === "apex") return true;
+  try {
+    return profileMatchesEdge(await lookupSubdomainProfile(edge.label), edge.namespace, edge.label);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Vercel-exit fase 2 edge: u/r hosts answer only atproto-did (200/404)
+ * and 301 everything else to the canonical rout.be profile. Unknown or
+ * disabled members are 404 (no redirect oracle); deeper/lookalike hosts
+ * are 421. Returns null for non-u/r hosts.
+ */
+export async function handleSubdomainEdgeRequest(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  const edge = parseEdgeHost(url.host);
+  if (!edge) return null;
+  const headers = { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" };
+  if (edge.kind === "invalid")
+    return new Response("misdirected_request", { status: 421, headers });
+  if (url.pathname.replace(/\/+$/, "") === "/.well-known/atproto-did") {
+    if (edge.kind === "apex") return new Response("DID not configured", { status: 404, headers });
+    const req = new Request(request.url, { headers: { host: url.host } });
+    return (await handleAtprotoDidRequest(req)) ??
+      new Response("DID not configured", { status: 404, headers });
+  }
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return new Response("method_not_allowed", { status: 405, headers: { ...headers, allow: "GET, HEAD" } });
+  if (edge.kind === "member") {
+    let profile: SubProfile | null = null;
+    try { profile = await lookupSubdomainProfile(edge.label); } catch { profile = null; }
+    if (!profileMatchesEdge(profile, edge.namespace, edge.label))
+      return new Response("not_found", { status: 404, headers });
+  }
+  const target = edgeRedirectTarget(edge, url);
+  if (!target) return new Response("misdirected_request", { status: 421, headers });
+  return new Response(null, { status: 301, headers: { location: target, "cache-control": "public, max-age=3600" } });
 }
 
 /**

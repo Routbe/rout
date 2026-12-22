@@ -111,6 +111,16 @@ export default {
           { nonce, mode },
         );
       }
+      // Vercel-exit fase 2: u/r member hosts are an atproto+301 edge
+      // only, never the full app (no cookies/auth surface on wildcard).
+      if (mode !== "admin") {
+        const { parseEdgeHost } = await import("./lib/subdomain-edge");
+        if (parseEdgeHost(url.host)) {
+          const { handleSubdomainEdgeRequest } = await import("./lib/subdomain.server");
+          const edgeResponse = await handleSubdomainEdgeRequest(request);
+          if (edgeResponse) return withEdgeHeaders(request, edgeResponse, { nonce, mode });
+        }
+      }
       // Fetch Metadata gate: cross-site/same-site mutating browser requests
       // never reach a handler (allowlist: signed webhooks, bearer lanes,
       // OAuth protocol endpoints — src/lib/fetch-metadata.ts).
