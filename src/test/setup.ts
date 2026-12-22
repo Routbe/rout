@@ -5,6 +5,10 @@ Object.defineProperty(window, "scrollTo", {
   writable: true,
   value: () => {},
 });
+// jsdom >= 27 reports ontouchstart, which would make every test a touch
+// device (detectTouch) and hide the non-touch paths under test. The test
+// environment is a desktop browser; touch tests stub their own probe.
+delete (window as { ontouchstart?: unknown }).ontouchstart;
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
