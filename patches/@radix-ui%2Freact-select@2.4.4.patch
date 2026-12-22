@@ -1,0 +1,68 @@
+diff --git a/dist/index.js b/dist/index.js
+index 5a8fb68c8c1fc049eabb615938bcf20c2ae9f2e8..3d5d4336f6b4c93067e9faa8ef74776e26cf306e 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -340,7 +340,7 @@ var SelectValue = /* @__PURE__ */ React.forwardRef(
+         ...valueProps,
+         asChild: showPlaceholder ? false : valueProps.asChild,
+         ref: composedRefs,
+-        style: { pointerEvents: "none" },
++        className: ["pointer-events-none", className].filter(Boolean).join(" "),
+         children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(React.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
+       }
+     );
+@@ -838,9 +838,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
+       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+         "style",
+         {
+-          dangerouslySetInnerHTML: {
+-            __html: `[data-radix-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-select-viewport]::-webkit-scrollbar{display:none}`
+-          },
++          children: `[data-radix-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-select-viewport]::-webkit-scrollbar{display:none}`,
+           nonce
+         }
+       ),
+@@ -1261,7 +1259,8 @@ var SelectBubbleInput = /* @__PURE__ */ React.forwardRef(
+           }
+         },
+         ...props,
+-        style: { ...import_react_visually_hidden.VISUALLY_HIDDEN_STYLES, ...props.style },
++        className: ["sr-only", props.className].filter(Boolean).join(" "),
++        style: props.style,
+         ref: composedRefs,
+         defaultValue: selectValue,
+         children: [
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 99ae66646d3e9b2686cc959b40c44d8c37d0212d..0b3d52ad18360aa46db39c49cd2dc76117cb5bca 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -270,7 +270,7 @@ var SelectValue = /* @__PURE__ */ React.forwardRef(
+         ...valueProps,
+         asChild: showPlaceholder ? false : valueProps.asChild,
+         ref: composedRefs,
+-        style: { pointerEvents: "none" },
++        className: ["pointer-events-none", className].filter(Boolean).join(" "),
+         children: /* @__PURE__ */ jsx(React.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
+       }
+     );
+@@ -768,9 +768,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
+       /* @__PURE__ */ jsx(
+         "style",
+         {
+-          dangerouslySetInnerHTML: {
+-            __html: `[data-radix-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-select-viewport]::-webkit-scrollbar{display:none}`
+-          },
++          children: `[data-radix-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-select-viewport]::-webkit-scrollbar{display:none}`,
+           nonce
+         }
+       ),
+@@ -1191,7 +1189,8 @@ var SelectBubbleInput = /* @__PURE__ */ React.forwardRef(
+           }
+         },
+         ...props,
+-        style: { ...VISUALLY_HIDDEN_STYLES, ...props.style },
++        className: ["sr-only", props.className].filter(Boolean).join(" "),
++        style: props.style,
+         ref: composedRefs,
+         defaultValue: selectValue,
+         children: [

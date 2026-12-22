@@ -10,7 +10,7 @@ import {
 } from "./compliance-gate";
 
 const GOOD_CSP =
-  "default-src 'self'; script-src 'nonce-abc123' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types rout-svg rout-style rout-code rout-preview; report-to csp";
+  "default-src 'self'; script-src 'nonce-abc123' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types rout-worker; report-to csp";
 
 function headers(overrides: Record<string, string> = {}): Record<string, string> {
   return {
@@ -183,8 +183,30 @@ describe("compliance gate", () => {
     const check = evaluateCompliance(obs, "current").find((c) => c.id === "headers:/")!;
     expect(check.status).toBe("fail");
     expect(check.detail).toContain("'unsafe-inline'");
-    expect(check.detail).toContain("default policy");
+    expect(check.detail).toContain("trusted-types policy list is not exactly [rout-worker]: default");
     expect(check.detail).toContain("frame-ancestors widened");
+  });
+
+  it("rejects an identity createHTML policy next to rout-worker", () => {
+    const obs = pinnacleObservation();
+    obs.responses = obs.responses.map((r) =>
+      r.path === "/"
+        ? {
+            ...r,
+            headers: headers({
+              "content-security-policy": GOOD_CSP.replace(
+                "trusted-types rout-worker",
+                "trusted-types rout-svg rout-worker",
+              ),
+            }),
+          }
+        : r,
+    );
+    const check = evaluateCompliance(obs, "current").find((c) => c.id === "headers:/")!;
+    expect(check.status).toBe("fail");
+    expect(check.detail).toContain(
+      "trusted-types policy list is not exactly [rout-worker]: rout-svg rout-worker",
+    );
   });
 
   it("COEP report-only on /auth fails even the current profile", () => {

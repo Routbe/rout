@@ -1,37 +1,37 @@
 /**
- * Trusted Types policies (CSP: require-trusted-types-for 'script').
+ * Trusted Types (CSP: require-trusted-types-for 'script').
  *
- * Named policies are only for content this codebase generates itself
- * (QR/frame SVG, chart CSS, Shiki-highlighted code, button previews) where
- * every interpolated value is escaped or numeric at the source. There is
- * deliberately NO default policy and no createScript anywhere: a catch-all
- * would hollow Trusted Types out into security theatre. Dynamic script
- * sinks are removed at the source instead (Zod runs jitless, see
- * src/lib/zod-jitless.ts); any unknown sink fails closed and reports to
- * the zero-leak reporting endpoint.
+ * Exactly one policy exists: `rout-worker`, an exact-match
+ * createScriptURL allowlist for the Worker constructor, which is a
+ * TrustedScriptURL sink — under `require-trusted-types-for 'script'`
+ * a plain string/URL throws, which silently killed every worker
+ * (crypto enclave, proof-of-work, QR, physics, pdf.js) on the first
+ * user interaction after #67; page loads looked clean because workers
+ * start lazily. Anything outside this app's own worker paths on the
+ * same origin throws inside the policy and the worker never starts.
  *
- * The one createScriptURL policy (`rout-worker`) exists because the Worker
- * constructor is a TrustedScriptURL sink: under
- * `require-trusted-types-for 'script'` a plain string/URL throws, which
- * silently killed every worker (crypto enclave, proof-of-work, QR,
- * physics, pdf.js) on the first user interaction after #67 — page loads
- * looked clean because workers start lazily. The policy is an exact-match
- * allowlist of this app's own worker paths on the same origin; anything
- * else throws inside the policy and the worker never starts.
+ * There is deliberately NO createHTML/createScript policy at all. The
+ * four former identity policies (rout-svg/rout-style/rout-code/
+ * rout-preview) blessed dangerouslySetInnerHTML sinks; those sinks
+ * are gone at the source instead — SVG previews render as React
+ * elements through an allowlist parser (src/components/SvgMarkup.tsx),
+ * dynamic CSS is a <style> text child / CSSOM, Shiki output renders
+ * from tokens, and the button preview is React markup. A guard test
+ * (src/test/trusted-types-identity-sinks.test.ts) fails if an HTML
+ * sink or identity policy returns. Dynamic script sinks are likewise
+ * removed at the source (Zod runs jitless, src/lib/zod-jitless.ts);
+ * any unknown sink fails closed and reports to the zero-leak
+ * reporting endpoint.
  */
 
 interface TrustedTypePolicy {
-  createHTML(input: string): unknown;
-  createScript(input: string): unknown;
   createScriptURL(input: string): unknown;
 }
 
 interface TrustedTypesFactory {
   createPolicy(
     name: string,
-    rules: Partial<
-      Record<"createHTML" | "createScript" | "createScriptURL", (input: string) => string>
-    >,
+    rules: { createScriptURL: (input: string) => string },
   ): TrustedTypePolicy;
 }
 
@@ -80,9 +80,7 @@ function registry(): PolicyRegistry {
 function isPolicy(value: unknown): value is TrustedTypePolicy {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  return ["createHTML", "createScript", "createScriptURL"].some(
-    (method) => typeof candidate[method] === "function",
-  );
+  return typeof candidate.createScriptURL === "function";
 }
 
 /**
@@ -119,28 +117,6 @@ function policy(
   }
   reg.set(name, created);
   return created;
-}
-
-const identity = (input: string) => input;
-
-/** Code-generated SVG markup (QR matrices, frames, debug overlays). */
-export function trustedSvg(html: string): string {
-  return (policy("rout-svg", { createHTML: identity })?.createHTML(html) as string) ?? html;
-}
-
-/** Code-generated CSS text (chart theme variables). */
-export function trustedStyle(css: string): string {
-  return (policy("rout-style", { createHTML: identity })?.createHTML(css) as string) ?? css;
-}
-
-/** Shiki-highlighted code HTML (highlighter escapes the source code). */
-export function trustedCode(html: string): string {
-  return (policy("rout-code", { createHTML: identity })?.createHTML(html) as string) ?? html;
-}
-
-/** Code-generated button/embed preview HTML with escaped labels. */
-export function trustedPreview(html: string): string {
-  return (policy("rout-preview", { createHTML: identity })?.createHTML(html) as string) ?? html;
 }
 
 /**
