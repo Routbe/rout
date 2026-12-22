@@ -1,0 +1,156 @@
+diff --git a/dist/cjs/Asset.cjs b/dist/cjs/Asset.cjs
+index 4e5f0e97c9da27d1c3b25913ccfaef98c9d2cb13..e1e093612ad60831d8c69c74916d11f25302d7c3 100644
+--- a/dist/cjs/Asset.cjs
++++ b/dist/cjs/Asset.cjs
+@@ -40,7 +40,7 @@ function Asset(asset) {
+ 			});
+ 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("style", {
+ 				...attrs,
+-				dangerouslySetInnerHTML: innerHTML,
++				children,
+ 				nonce
+ 			});
+ 		case "script": return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Script, {
+@@ -62,7 +62,7 @@ function InlineCssStyle({ attrs, children, nonce }) {
+ 	return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("style", {
+ 		...attrs,
+ 		[INLINE_CSS_HYDRATION_ATTR]: "",
+-		dangerouslySetInnerHTML: innerHTML,
++		children: html,
+ 		nonce,
+ 		suppressHydrationWarning: true
+ 	});
+@@ -72,6 +72,16 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 	const hydrated = require_ClientOnly.useHydrated();
+ 	const innerHTML = react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
+ 	const dataScript = typeof attrs?.type === "string" && attrs.type !== "" && attrs.type !== "text/javascript" && attrs.type !== "module";
++	// Data scripts (JSON-LD) exist for crawlers in the server HTML.
++	// After hydration they must never be created or modified by React:
++	// React DOM creates <script> through div.innerHTML and updates its
++	// text through the textContent setter, both Trusted Types sinks
++	// that require-trusted-types-for blocks (client navigation into a
++	// route with head scripts). So a data script that mounts already
++	// hydrated (client navigation) renders nothing, and one claimed
++	// during hydration keeps its initial children frozen.
++	const [mountedHydrated] = react.useState(hydrated);
++	const [initialChildren] = react.useState(children);
+ 	if (process.env.NODE_ENV !== "production" && attrs?.src && typeof children === "string" && children.trim().length) console.warn("[TanStack Router] <Script> received both `src` and `children`. The `children` content will be ignored. Remove `children` or remove `src`.");
+ 	react.useEffect(() => {
+ 		if (dataScript) return;
+@@ -103,7 +113,8 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 	}, [
+ 		attrs,
+ 		children,
+-		dataScript
++		dataScript,
++		hydrated
+ 	]);
+ 	if (_tanstack_router_core_isServer.isServer ?? router.isServer) {
+ 		if (attrs?.src) {
+@@ -119,15 +130,16 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 		}
+ 		if (typeof children === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("script", {
+ 			...attrs,
+-			dangerouslySetInnerHTML: innerHTML,
++			children,
+ 			suppressHydrationWarning: true
+ 		});
+ 		return null;
+ 	}
+-	if (dataScript && typeof children === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("script", {
++	if (dataScript && mountedHydrated) return null;
++	if (dataScript && typeof initialChildren === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("script", {
+ 		...attrs,
+ 		suppressHydrationWarning: true,
+-		dangerouslySetInnerHTML: innerHTML
++		children: initialChildren
+ 	});
+ 	if (!hydrated) {
+ 		if (attrs?.src) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("script", {
+@@ -136,7 +148,7 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 		});
+ 		if (typeof children === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("script", {
+ 			...attrs,
+-			dangerouslySetInnerHTML: innerHTML,
++			children,
+ 			suppressHydrationWarning: true
+ 		});
+ 	}
+diff --git a/dist/esm/Asset.js b/dist/esm/Asset.js
+index bb376da79ee2812c03d437bf62f048f4173e64b7..fe8ea3621c2a2209e9639505e16d05d0804fe38e 100644
+--- a/dist/esm/Asset.js
++++ b/dist/esm/Asset.js
+@@ -38,7 +38,7 @@ function Asset(asset) {
+ 			});
+ 			return /* @__PURE__ */ jsx("style", {
+ 				...attrs,
+-				dangerouslySetInnerHTML: innerHTML,
++				children,
+ 				nonce
+ 			});
+ 		case "script": return /* @__PURE__ */ jsx(Script, {
+@@ -60,7 +60,7 @@ function InlineCssStyle({ attrs, children, nonce }) {
+ 	return /* @__PURE__ */ jsx("style", {
+ 		...attrs,
+ 		[INLINE_CSS_HYDRATION_ATTR]: "",
+-		dangerouslySetInnerHTML: innerHTML,
++		children: html,
+ 		nonce,
+ 		suppressHydrationWarning: true
+ 	});
+@@ -70,6 +70,16 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 	const hydrated = useHydrated();
+ 	const innerHTML = React$1.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
+ 	const dataScript = typeof attrs?.type === "string" && attrs.type !== "" && attrs.type !== "text/javascript" && attrs.type !== "module";
++	// Data scripts (JSON-LD) exist for crawlers in the server HTML.
++	// After hydration they must never be created or modified by React:
++	// React DOM creates <script> through div.innerHTML and updates its
++	// text through the textContent setter, both Trusted Types sinks
++	// that require-trusted-types-for blocks (client navigation into a
++	// route with head scripts). So a data script that mounts already
++	// hydrated (client navigation) renders nothing, and one claimed
++	// during hydration keeps its initial children frozen.
++	const [mountedHydrated] = React$1.useState(hydrated);
++	const [initialChildren] = React$1.useState(children);
+ 	if (process.env.NODE_ENV !== "production" && attrs?.src && typeof children === "string" && children.trim().length) console.warn("[TanStack Router] <Script> received both `src` and `children`. The `children` content will be ignored. Remove `children` or remove `src`.");
+ 	React$1.useEffect(() => {
+ 		if (dataScript) return;
+@@ -101,7 +111,8 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 	}, [
+ 		attrs,
+ 		children,
+-		dataScript
++		dataScript,
++		hydrated
+ 	]);
+ 	if (isServer ?? router.isServer) {
+ 		if (attrs?.src) {
+@@ -117,15 +128,16 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 		}
+ 		if (typeof children === "string") return /* @__PURE__ */ jsx("script", {
+ 			...attrs,
+-			dangerouslySetInnerHTML: innerHTML,
++			children,
+ 			suppressHydrationWarning: true
+ 		});
+ 		return null;
+ 	}
+-	if (dataScript && typeof children === "string") return /* @__PURE__ */ jsx("script", {
++	if (dataScript && mountedHydrated) return null;
++	if (dataScript && typeof initialChildren === "string") return /* @__PURE__ */ jsx("script", {
+ 		...attrs,
+ 		suppressHydrationWarning: true,
+-		dangerouslySetInnerHTML: innerHTML
++		children: initialChildren
+ 	});
+ 	if (!hydrated) {
+ 		if (attrs?.src) return /* @__PURE__ */ jsx("script", {
+@@ -134,7 +146,7 @@ function Script({ attrs, children, preventScriptHoist }) {
+ 		});
+ 		if (typeof children === "string") return /* @__PURE__ */ jsx("script", {
+ 			...attrs,
+-			dangerouslySetInnerHTML: innerHTML,
++			children,
+ 			suppressHydrationWarning: true
+ 		});
+ 	}
