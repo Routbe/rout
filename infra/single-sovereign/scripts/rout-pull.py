@@ -1597,6 +1597,31 @@ def diag_cron():
         log(f"diag-cron failed: {type(e).__name__}: {e}")
 
 
+
+def diag_cron_once():
+    """diag_cron at most once per generation, apply or noop.
+
+    The apply that installs a new agent still runs the previous
+    process (self-update lands in install_bundle), so a diag added
+    in generation N first executes in generation N+1. Running it
+    from the noop paths too means a same-commit generation bump is
+    a proof channel without a rebuild, and the marker keeps the
+    2-minute poll from repeating the safe run. Never raises.
+    """
+    marker_path = STATE_DIR / "diag-cron.json"
+    try:
+        seen = json.loads(marker_path.read_text()).get("generation")
+    except Exception:
+        seen = None
+    if seen == CURRENT_GENERATION:
+        return
+    diag_cron()
+    try:
+        write_json_atomic(marker_path, {"generation": CURRENT_GENERATION})
+    except Exception as e:
+        log(f"diag-cron marker failed: {type(e).__name__}: {e}")
+
+
 def verify_local():
     """Pre-DNS proof from inside the VM: Caddy answers, unknown host 421,
     app health via compose healthchecks (rout-single --wait already gated
@@ -1657,7 +1682,7 @@ def verify_local():
                 "want https://rout.be/test?a=1 (path+query preserved)")
         log(f"caddy host {host}: HTTP {code}")
     diag_v6()
-    diag_cron()
+    diag_cron_once()
 
 
 def main():
@@ -1718,10 +1743,12 @@ def main():
                            "desired_sha256": digest,
                            "applied_at": int(time.time())})
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
+        diag_cron_once()
         log(f"generation {desired['generation']} secrets-url removal recorded; no-op")
         return 0
     if digest == state["desired_sha256"] \
             and rendered_env_matches(desired, instance):
+        diag_cron_once()
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0

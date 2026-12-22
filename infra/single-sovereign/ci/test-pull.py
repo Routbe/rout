@@ -401,6 +401,11 @@ def main():
         # safe deliver-webhooks run; secrets creates missing runtime dirs.
         assert "diag-cron" in pull_py and "def diag_cron" in pull_py, pull_py
         assert "rout-cron@deliver-webhooks.service" in pull_py, pull_py
+        # Diag proof must also run once per generation on a noop:
+        # the apply that installs a new agent still runs the old
+        # process, so verify-only diag lags one generation (gen31).
+        assert "def diag_cron_once" in pull_py, pull_py
+        assert pull_py.count("diag_cron_once()") >= 3, pull_py
         assert "ensure_runtime_dir" in secrets_py, secrets_py
         caddyfile = (BUNDLE / "Caddyfile").read_text()
         assert "tls { curves" not in caddyfile, caddyfile
