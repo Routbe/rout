@@ -41,7 +41,7 @@ def main():
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
                      "rout-prune.service", "rout-prune.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
-        # Cron schedule: all 15 generated timers + service + heartbeat.
+        # Cron schedule: all 16 generated timers + service + heartbeat.
         for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
             shutil.copyfile(unit, bundle / "systemd" / unit.name)
         shutil.copyfile(BUNDLE / "cron-schedule.json", bundle / "cron-schedule.json")
@@ -259,12 +259,12 @@ def main():
         assert "systemctl restart docker" in log, log
         assert "systemctl restart systemd-journald" in log, log
         assert "systemctl enable rout-prune.timer" in log, log
-        # Legacy node is active: all 15 cron timers + heartbeat enabled
+        # Legacy node is active: all 16 cron timers + heartbeat enabled
         # and started, baseline written, no standby marker.
         cron_timers = sorted(p.name for p in
                              (root / "etc/systemd/system").glob("rout-cron-*.timer")
                              if p.name != "rout-cron-heartbeat.timer")
-        assert len(cron_timers) == 15, cron_timers
+        assert len(cron_timers) == 16, cron_timers
         assert "rout-cron-deliver-webhooks.timer" in log, log
         assert "rout-cron-audit-checkpoint.timer" in log, log
         assert "rout-cron-heartbeat.timer" in log, log

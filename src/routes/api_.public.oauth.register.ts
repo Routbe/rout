@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api_/public/oauth/register")({
         if (!registered) return fail("Registration was refused.", 500);
 
         const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-        void recordSecurityEvent({
+        await recordSecurityEvent({
           eventType: "oauth.dcr_register",
           payload: {
             clientId: decision.client.clientId,

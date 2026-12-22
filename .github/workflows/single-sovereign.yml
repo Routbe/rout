@@ -69,7 +69,7 @@ jobs:
           # server, and every generated timer + the cron/heartbeat
           # services must pass systemd's own unit verification.
           python3 infra/single-sovereign/ci/test-cron.py
-          test "$(ls infra/single-sovereign/systemd/rout-cron-*.timer | grep -vc heartbeat)" = 15
+          test "$(ls infra/single-sovereign/systemd/rout-cron-*.timer | grep -vc heartbeat)" = 16
           systemd-analyze verify infra/single-sovereign/systemd/rout-cron@.service infra/single-sovereign/systemd/rout-cron-heartbeat.service infra/single-sovereign/systemd/rout-cron-heartbeat.timer infra/single-sovereign/systemd/rout-cron-*.timer infra/single-sovereign/systemd/rout-alert@.service
           grep -q 'EnvironmentFile=/run/rout-cron/runtime.env' infra/single-sovereign/systemd/rout-cron@.service
           ! grep -q '/run/rout-app/runtime.env' infra/single-sovereign/systemd/rout-cron@.service

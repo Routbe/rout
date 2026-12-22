@@ -20,6 +20,12 @@
       "cadenceSec": 3600
     },
     {
+      "name": "audit-outbox-relay",
+      "onCalendar": "*:0/5",
+      "timeoutSec": 120,
+      "cadenceSec": 300
+    },
+    {
       "name": "check-dns",
       "onCalendar": "hourly",
       "timeoutSec": 600,

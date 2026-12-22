@@ -410,6 +410,20 @@ export interface PublicAuditLogsRow {
   "occurred_at": string | Date;
 }
 
+export interface PublicAuditOutboxRow {
+  "id": string;
+  "event_type": string;
+  "user_id": string | null;
+  "actor_id": string | null;
+  "user_agent_hash": string | null;
+  "payload_json": JsonValue;
+  "created_at": string | Date;
+  "delivered_at": string | Date | null;
+  "attempts": number;
+  "dead_at": string | Date | null;
+  "last_error": string | null;
+}
+
 export interface PublicAuthAttemptLockoutRow {
   "subject": string;
   "factor": string;
@@ -3149,6 +3163,7 @@ export interface DbTables {
   "public.app_issued_credentials": PublicAppIssuedCredentialsRow;
   "public.approved_handles": PublicApprovedHandlesRow;
   "public.audit_logs": PublicAuditLogsRow;
+  "public.audit_outbox": PublicAuditOutboxRow;
   "public.auth_attempt_lockout": PublicAuthAttemptLockoutRow;
   "public.auth_recovery_requests": PublicAuthRecoveryRequestsRow;
   "public.auth_tokens": PublicAuthTokensRow;

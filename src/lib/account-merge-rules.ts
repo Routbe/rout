@@ -96,6 +96,9 @@ export const MERGE_TABLES: Readonly<Record<string, MergeTableRule>> = {
 
   // Append-only audit trails without FK: history stays as written.
   security_audit_logs: r("retain"),
+  // Undelivered audit events keep their original actor/user: rewriting
+  // them at merge would falsify the trail the relay is about to chain.
+  audit_outbox: r("retain"),
   identity_link_events: r("retain"),
   // Chronos agent audit (0168): hash-chained, no FK to users — history stays as written.
   agent_audit_logs: r("retain"),

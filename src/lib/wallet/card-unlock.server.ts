@@ -55,7 +55,7 @@ export async function openCardUnlock(userId: string, serial: string, verifiedAtS
   const { writeResponseCookie } = await import("@/lib/request-context");
   writeResponseCookie(CARD_UNLOCK_COOKIE, signed.value, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: CARD_UNLOCK_TTL_S });
   const { recordSecurityEvent } = await import("@/lib/audit-log.server");
-  void recordSecurityEvent({ eventType: "card.unlocked", userId, payload: {} });
+  await recordSecurityEvent({ eventType: "card.unlocked", userId, payload: {} });
   return signed.expiresAt;
 }
 

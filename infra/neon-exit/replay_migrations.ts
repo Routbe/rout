@@ -1,9 +1,9 @@
 /**
- * Replay every db/ migration (baseline + 0111..0336, runner order,
+ * Replay every db/ migration (baseline + 0111..0337, runner order,
  * definer guard inside each migration transaction) onto one empty
  * throwaway PG18 container. Used by ci_harness.py for BOTH sides of
  * the Neon-exit proof, so publisher and subscriber carry the real
- * rout 0336 schema — all tables, RLS state and exactly 600 SECURITY
+ * rout 0337 schema — all tables, RLS state and exactly 603 SECURITY
  * DEFINER functions — instead of a synthetic stand-in schema.
  *
  * Connection material arrives by environment only (CI throwaway):
@@ -70,7 +70,7 @@ try {
     applied++;
     last = step.file;
   }
-  if (!last.startsWith("0336_")) fail(`last_migration_${last || "none"}`);
+  if (!last.startsWith("0337_")) fail(`last_migration_${last || "none"}`);
   console.log(`replay_ok applied=${applied} last=${last}`);
 } catch (error) {
   // Fixed code only: driver messages can carry connection detail.
