@@ -22,8 +22,10 @@ Contract:
   body; only then is the heartbeat file touched (atomically), which
   rout-cron-heartbeat.py alarms on at >2x cadence;
 - exit codes: 0 ok, 1 failed/unconfigured, 2 already running,
-  3 unknown job. Output is one fixed code line; the secret travels in
-  the Authorization header only, never the URL or logs.
+  3 unknown job. Output is one fixed code line with a fixed reason
+  code (secret_short/origin_invalid/health_timeout/http_<status>/
+  ok_false/locked/unknown_job); the secret travels in the
+  Authorization header only, never the URL or logs.
 """
 import fcntl
 import json
@@ -83,15 +85,22 @@ def wait_healthy(opener, base):
         time.sleep(2)
 
 
+REASON = "unknown"
+
+
 def run(name, env):
+    global REASON
     job = load_job(name)
     if job is None:
+        REASON = "unknown_job"
         return 3
     secret = env.get("CRON_SECRET", "")
     if len(secret) < 32:
+        REASON = "secret_short"
         return 1
     base = parse_origin(env.get("CLEANUP_ORIGIN", ""))
     if base is None:
+        REASON = "origin_invalid"
         return 1
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock_fd = os.open(STATE_DIR / f"{name}.lock", os.O_CREAT | os.O_RDWR, 0o640)
@@ -99,9 +108,11 @@ def run(name, env):
         try:
             fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            REASON = "locked"
             return 2
         opener = urllib.request.build_opener(NoRedirect())
         if not wait_healthy(opener, base):
+            REASON = "health_timeout"
             return 1
         req = urllib.request.Request(
             f"{base}/api/public/cron/{name}",
@@ -115,8 +126,10 @@ def run(name, env):
         except urllib.error.HTTPError as e:
             status, body = e.code, b""
         except Exception:
+            REASON = "http_error"
             return 1
         if status != 200:
+            REASON = f"http_{status}"
             return 1
         try:
             parsed = json.loads(body) if body else None
@@ -124,6 +137,7 @@ def run(name, env):
             parsed = None
         if isinstance(parsed, dict) and (parsed.get("ok") is False
                                          or parsed.get("success") is False):
+            REASON = "ok_false"
             return 1
         # Heartbeat only on proven success, atomically: the checker
         # reads mtime, a torn write must never look fresh.
@@ -138,5 +152,6 @@ def run(name, env):
 if __name__ == "__main__":
     job_name = sys.argv[1] if len(sys.argv) > 1 else ""
     code = run(job_name, os.environ)
-    print(f"cron_ok {job_name}" if code == 0 else f"cron_failed {job_name} exit={code}")
+    print(f"cron_ok {job_name}" if code == 0
+          else f"cron_failed {job_name} exit={code} reason={REASON}")
     sys.exit(code)

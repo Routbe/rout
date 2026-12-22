@@ -38,6 +38,12 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 IPAddressDeny=any
-IPAddressAllow=localhost
+# The 127.0.0.1:3000 app publish is DNAT (userland-proxy=false) to the
+# rout container on the pinned rout-egress bridge (compose.yml
+# 172.31.240.0/24): the cgroup BPF filter sees that bridge
+# destination/source, not localhost, and dropped every cron call
+# (gen30-32: health-wait timeout, no heartbeat). Allow exactly the
+# bridge subnet beside localhost; nft output still pins port 3000.
+IPAddressAllow=localhost 172.31.240.0/24
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
