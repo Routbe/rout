@@ -22,7 +22,14 @@
  *      together prove the enclave started and replied. Any runtime
  *      exception (incl. TrustedHTML sink throws, which the old
  *      /trustedscript/ filter missed) fails the gate.
- *   5. Former identity-policy surfaces under TT enforcement, reached
+ *   5. Logged-in dashboard charts (real-mail mode, public host): the
+ *      session from the code redeem client-navigates to
+ *      /dashboard/assets, where the scan Sparkline and the visitor
+ *      DayChart must render seeded real content (DynStyle bars via
+ *      CSSOM on a client mount), then on to the Studio analytics tab
+ *      whose recharts AreaChart must draw its area path and tooltip.
+ *      This was the last TT surface with no logged-in fixture.
+ *   6. Former identity-policy surfaces under TT enforcement, reached
  *      by client-side navigation where the app links there: gateway
  *      (JSON-LD head script + DynStyle), QR frame library + framed
  *      preview (SVG as React elements), /developers button-kit
@@ -145,6 +152,7 @@ try {
       { urlPattern: "*/assets/crypto.worker-*.js", requestStage: "Response" },
       { urlPattern: "*/login*", requestStage: "Response" },
       { urlPattern: "*/auth/sign-in*", requestStage: "Response" },
+      { urlPattern: "*/_serverFn/*", requestStage: "Response" },
     ],
   });
   let magicLinkProof = null;
@@ -180,6 +188,18 @@ try {
               headers,
               headerCounts,
             };
+          } else if (e.params.request.url.includes("/_serverFn/")) {
+            try {
+              const body = await send("Fetch.getResponseBody", { requestId: e.params.requestId });
+              const text = body.result?.base64Encoded
+                ? Buffer.from(body.result.body || "", "base64").toString("utf8")
+                : body.result?.body || "";
+              if (/verbindingsprobleem|\"error\"/.test(text)) {
+                notes.push(
+                  `serverFn-error ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} status=${e.params.responseStatusCode} ${text.slice(0, 160)}`,
+                );
+              }
+            } catch {}
           } else if (e.params.responseStatusCode === 200) {
             documentHeaderCounts = headerCounts;
           }
@@ -317,6 +337,166 @@ try {
       const bodyText = await evl("document.body.innerText.slice(0,200)");
       check("code+link verify created session/2FA, no HTTP 500", sessionOk, `${loc} ${bodyText}`);
     }
+  }
+
+  // 2b. Logged-in dashboard charts, reached by client navigation.
+  // Only real-mail mode has a session, and only the public host serves
+  // the dashboard (the admin host lands on /admin). The CI seed gives
+  // the owner tracked-QR scans and profile visits, so every chart
+  // below must show real content — an empty-state render fails here
+  // instead of passing as a clean page load. The zero CSP/TT-error
+  // and zero-exception verdicts at the end cover this whole leg.
+  if (realMailEmail && !expectXRobots) {
+    await waitFor(
+      "location.pathname.startsWith('/dashboard')",
+      30_000,
+      "post-auth landing is the logged-in dashboard",
+    );
+    await waitFor(
+      "Boolean(document.querySelector('a[href=\"/dashboard/assets\"]'))",
+      60_000,
+      "dashboard renders assets link after session check",
+    );
+    const assetsLink = await evl(
+      "const a=document.querySelector('a[href=\"/dashboard/assets\"]'); if(a){a.click(); true} else false",
+    );
+    check("dashboard links to /dashboard/assets (client nav)", assetsLink === true,
+      assetsLink ? "" : `${await evl("location.href")} ${(await evl("document.body.innerText.slice(0,300)")) || ""}`);
+    await waitFor(
+      "location.pathname === '/dashboard/assets'",
+      30_000,
+      "client navigation reaches /dashboard/assets",
+    );
+    // Sparkline: 14 DynStyle bars, seeded scans make some tall. The
+    // bars mount client-side, so their heights arrive via CSSOM —
+    // exactly the style sink class TT/CSP enforcement must not break.
+    await waitFor(
+      `[...document.querySelectorAll('div[role="img"]')].some(el => el.children.length === 14)`,
+      30_000,
+      "dashboard scan sparkline renders 14 bars",
+    );
+    const spark = await evl(
+      `(() => { const el=[...document.querySelectorAll('div[role="img"]')].find(e=>e.children.length===14);
+        if(!el) return null;
+        const heights=[...el.children].map(c=>c.getBoundingClientRect().height);
+        return { bars: heights.length, tall: heights.filter(h=>h>8).length,
+                 max: Math.round(Math.max(...heights)) }; })()`,
+    );
+    check(
+      "sparkline bars carry seeded scan heights (CSSOM, not empty state)",
+      Boolean(spark && spark.bars === 14 && spark.tall >= 3 && spark.max > 20),
+      JSON.stringify(spark),
+    );
+    // Visitor DayChart: one titled bar per seeded visit day.
+    await waitFor(
+      `[...document.querySelectorAll('div[role="img"] div[title]')].length >= 3`,
+      30_000,
+      "visitor day chart renders seeded visit bars",
+    );
+    const dayChart = await evl(
+      `(() => { const bars=[...document.querySelectorAll('div[role="img"] div[title]')]
+          .map(d=>d.title).filter(t=>/^\\d{4}-\\d{2}-\\d{2}: [1-9]\\d*$/.test(t));
+        return { bars: bars.length, sample: bars.slice(0,3) }; })()`,
+    );
+    check(
+      "visitor day chart bars carry seeded dates and counts",
+      Boolean(dayChart && dayChart.bars >= 3),
+      JSON.stringify(dayChart),
+    );
+
+    // Studio analytics: recharts AreaChart over the same seeded scans.
+    await waitFor(
+      "Boolean(document.querySelector('a[href=\"/studio\"]'))",
+      30_000,
+      "dashboard renders studio link",
+    );
+    let studioLink = false;
+    for (let i = 0; i < 10 && !studioLink; i++) {
+      studioLink = await evl(
+        "(() => { const a=document.querySelector('a[href=\"/studio\"]'); if(a){a.click(); return true} return false })()",
+      );
+      if (!studioLink) await sleep(1000);
+    }
+    check("dashboard links to /studio (client nav)", studioLink === true,
+      `click=${JSON.stringify(studioLink)} hrefs=` + JSON.stringify(await evl(
+        "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).filter(h=>h&&h.includes('studio'))")));
+    await waitFor(
+      "location.pathname === '/studio'",
+      30_000,
+      "client navigation reaches /studio",
+    );
+    await waitFor(
+      "[...document.querySelectorAll('button[role=\"tab\"]')].some(b => /^(statistieken|analytics|statistiques|statistiken)$/i.test(b.getAttribute('aria-label') || b.textContent.trim()))",
+      60_000,
+      "studio renders analytics tab after profile load",
+    );
+    // Logged-in profile Select (live /studio crash 2026-12-20):
+    // opening it mounts Radix SelectViewport's <style>; unpatched
+    // that is a dangerouslySetInnerHTML TrustedHTML throw.
+    await waitFor(
+      "Boolean(document.querySelector('[role=combobox]'))",
+      30_000,
+      "studio renders profile combobox",
+    );
+    const profileSelect = await evl(
+      `const cs=[...document.querySelectorAll('[role=combobox]')];
+       const c=cs.find(x=>/geverifieerd|verified|vérifié|verifiziert/i.test(x.textContent)) || cs[0];
+       if(c){c.click(); true} else false`,
+    );
+    await waitFor(
+      "Boolean(document.querySelector('[role=listbox]'))",
+      10_000,
+      "studio profile Select opens listbox",
+    );
+    const viewportStyle = await evl(
+      "[...document.querySelectorAll('style')].some(s => s.textContent.includes('[data-radix-select-viewport]'))",
+    );
+    check(
+      "studio profile Select opens under TT/CSP (patched viewport style)",
+      profileSelect === true && viewportStyle === true,
+      `click=${JSON.stringify(profileSelect)} style=${JSON.stringify(viewportStyle)}`,
+    );
+    await evl("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})), true");
+    await sleep(500);
+    const analyticsTab = await evl(
+      `const b=[...document.querySelectorAll('button[role="tab"]')]
+         .find(x=>/^(statistieken|analytics|statistiques|statistiken)$/i.test(x.getAttribute('aria-label')||x.textContent.trim()));
+       if(b){b.click(); true} else false`,
+    );
+    check("studio analytics tab present and clicked", analyticsTab === true);
+    await waitFor(
+      "Boolean(document.querySelector('.recharts-surface .recharts-area-area'))",
+      30_000,
+      "recharts area chart draws in studio analytics",
+    );
+    const area = await evl(
+      `(() => { const p=document.querySelector('.recharts-surface .recharts-area-area');
+        const dots=document.querySelectorAll('.recharts-surface .recharts-area-dot, .recharts-surface circle').length;
+        return { pathLength: p ? (p.getAttribute('d')||'').length : 0, dots,
+                 text: document.body.innerText.slice(0,200) }; })()`,
+    );
+    check(
+      "recharts area path carries seeded scan series",
+      Boolean(area && area.pathLength > 50),
+      JSON.stringify(area),
+    );
+    // Tooltip on hover: recharts mounts it client-side; a TT/style
+    // sink there would surface as an exception in the final verdict.
+    await evl(
+      `(() => { const el=document.querySelector('.recharts-wrapper');
+        if(!el) return false;
+        const r=el.getBoundingClientRect();
+        for (const type of ['mouseover','mousemove']) {
+          el.dispatchEvent(new MouseEvent(type,{bubbles:true,
+            clientX:r.left+r.width/2, clientY:r.top+r.height/2}));
+        }
+        return true; })()`,
+    );
+    await sleep(1500);
+    const tooltip = await evl(
+      "const t=document.querySelector('.recharts-tooltip-wrapper'); Boolean(t && t.textContent.trim().length > 0)",
+    );
+    check("recharts tooltip renders seeded values on hover", tooltip === true);
   }
 
   // 3. OAuth authorize page.
@@ -478,7 +658,14 @@ try {
   const requestUrls = new Map();
   const SECURITY_TEXT = /trusted ?(types|html|script)|content security policy|refused to/i;
   const ENCLAVE_TEXT = /enclave_(unavailable|crashed)|trusted_types_policy_unavailable:[a-z-]+/i;
+  let currentPage = "";
   for (const e of events) {
+    if (e.method === "Page.frameNavigated" && !e.params.frame.parentId) {
+      currentPage = e.params.frame.url;
+    }
+    if (e.method === "Page.navigatedWithinDocument") {
+      currentPage = e.params.url;
+    }
     if (e.method === "Log.entryAdded" && e.params.entry.level === "error") {
       const text = e.params.entry.text || "";
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
@@ -487,16 +674,28 @@ try {
     if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") {
       const text = (e.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ");
       if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
+      notes.push(`console-error ${currentPage} :: ${text.slice(0, 200)}`);
     }
     if (e.method === "Runtime.exceptionThrown") {
       const text =
         e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || "";
-      exceptions.push(text);
+      const frames = (e.params.exceptionDetails?.stackTrace?.callFrames || [])
+        .slice(0, 12)
+        .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}:${f.lineNumber}`)
+        .join(" <- ");
+      exceptions.push(`${currentPage} :: ${frames ? `${text.split("\n")[0]} [${frames}]` : text}`);
       if (SECURITY_TEXT.test(text)) securityErrors.push(text);
       if (ENCLAVE_TEXT.test(text)) enclaveSignals.push(text);
     }
     if (e.method === "Network.requestWillBeSent") {
       requestUrls.set(e.params.requestId, e.params.request.url);
+      if (e.params.request.url.includes("/_serverFn/")) {
+        const frames = (e.params.initiator?.stack?.callFrames || [])
+          .slice(0, 6)
+          .map((f) => `${f.functionName || "?"}@${(f.url || "").split("/").pop()}`)
+          .join(" <- ");
+        notes.push(`serverFn ${currentPage} ${e.params.request.url.split("/_serverFn/")[1]?.slice(0, 12)} [${frames}] post=${(e.params.request.postData || "").slice(0, 400)}`);
+      }
       if (e.params.request.url.includes("/workers/rout-pow.js")) {
         workerRequests.push(e.params.request.url);
       }
@@ -535,7 +734,7 @@ try {
   check(
     "zero uncaught runtime exceptions (TrustedHTML sinks included)",
     exceptions.length === 0,
-    exceptions.join(" | ").slice(0, 500),
+    exceptions.join(" | ").slice(0, 2000),
   );
   check(
     "dedicated proof-of-work worker fetched same-origin",

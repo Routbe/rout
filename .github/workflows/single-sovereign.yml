@@ -1,7 +1,7 @@
 name: Single sovereign G0
 on:
   pull_request:
-    paths: ["infra/single-sovereign/**", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml"]
+    paths: ["infra/single-sovereign/**", "scripts/auth-e2e-chromium.mjs", "Dockerfile", "src/lib/selfhost-policy.ts", "src/lib/selfhost.test.ts", "src/lib/client-ip.ts", "src/lib/client-ip.test.ts", "src/lib/cron-auth.ts", "src/server.ts", ".github/workflows/single-sovereign.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 env:
