@@ -2,6 +2,11 @@
 	admin off
 	email {$ACME_EMAIL}
 	auto_https disable_redirects
+	# On-demand TLS for u/r member hosts only; ask gate in the app
+	# allows apex u/r + enabled exact member hosts, no cert oracle.
+	on_demand_tls {
+		ask http://127.0.0.1:3000/api/internal/tls-allow
+	}
 	# Host-network Caddy binds 80/443 itself, dual-stack ([::] with
 	# bindv6only=0): no docker-proxy publish, no systemd-socket-proxyd
 	# IPv6 shim. Backends are loopback-only publishes (127.0.0.1:3000
@@ -105,6 +110,20 @@ rout.dlp.li {
 		X-Robots-Tag "noindex, nofollow, noarchive"
 	}
 	import rout_proxy 127.0.0.1:3001
+}
+
+# Vercel-exit fase 2: u/r atproto+301 edge (app enforces exact member,
+# unknown 404, deeper host 421). No DNS points here until fase 3 GO.
+http://u.rout.be, http://r.rout.be, http://*.u.rout.be, http://*.r.rout.be {
+	redir https://{host}{uri} permanent
+}
+u.rout.be, r.rout.be, *.u.rout.be, *.r.rout.be {
+	tls {
+		on_demand
+		curves x25519mlkem768 x25519 secp256r1
+	}
+	header -Server
+	import rout_proxy 127.0.0.1:3000
 }
 
 :80 {

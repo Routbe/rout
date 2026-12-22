@@ -376,3 +376,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.badge_events TO rout_app;
 -- IdentityCard reads the studio profile on the assets overview;
 -- profileQuery selects root_subdomain_status.
 ALTER TABLE public.profiles ADD COLUMN root_subdomain_status text;
+
+-- Vercel-exit fase 2 u/r edge fixture: enabled member with DID.
+ALTER TABLE public.profiles
+  ADD COLUMN subdomain_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN subdomain_tier text,
+  ADD COLUMN redirect_target text,
+  ADD COLUMN bluesky_handle text;
+UPDATE public.profiles
+   SET subdomain_enabled = true, subdomain_alias = 'ci-owner',
+       subdomain_tier = 'pro', bluesky_did = 'did:plc:ciownerexample',
+       verified = true, is_paid = true
+ WHERE id = '00000000-0000-4000-8000-0000000000aa';

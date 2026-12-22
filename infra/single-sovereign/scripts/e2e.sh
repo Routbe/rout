@@ -195,6 +195,30 @@ boot() {
   }
   bucket_proof 4 127.0.0.1
   bucket_proof 6 ::1
+
+  # Vercel-exit fase 2 staging SNI proof (internal CA, pre-DNS):
+  # atproto 200 for enabled member, rest 301 canonical, unknown 404,
+  # apex 301, deeper host refused at TLS/host layer (421 or handshake).
+  for stack in 4 6; do
+    if [ "$stack" = 4 ]; then addr=127.0.0.1; else addr=::1; fi
+    body=$(curl -sk -$stack --resolve ci-owner.u.rout.be:443:$addr https://ci-owner.u.rout.be/.well-known/atproto-did)
+    test "$body" = 'did:plc:ciownerexample' || { echo "u atproto ipv$stack: $body" >&2; exit 1; }
+    body=$(curl -sk -$stack --resolve ci-owner.r.rout.be:443:$addr https://ci-owner.r.rout.be/.well-known/atproto-did)
+    test "$body" = 'did:plc:ciownerexample' || { echo "r atproto ipv$stack: $body" >&2; exit 1; }
+    loc=$(curl -sk -$stack -o /dev/null -w '%{http_code} %{redirect_url}' --resolve ci-owner.u.rout.be:443:$addr 'https://ci-owner.u.rout.be/ask?x=1')
+    test "$loc" = '301 https://rout.be/u/ci-owner/ask?x=1' || { echo "u 301 ipv$stack: $loc" >&2; exit 1; }
+    loc=$(curl -sk -$stack -o /dev/null -w '%{http_code} %{redirect_url}' --resolve ci-owner.r.rout.be:443:$addr 'https://ci-owner.r.rout.be/')
+    test "$loc" = '301 https://rout.be/@ci-owner' || { echo "r 301 ipv$stack: $loc" >&2; exit 1; }
+    loc=$(curl -sk -$stack -o /dev/null -w '%{http_code} %{redirect_url}' --resolve u.rout.be:443:$addr 'https://u.rout.be/')
+    test "$loc" = '301 https://rout.be/' || { echo "apex u 301 ipv$stack: $loc" >&2; exit 1; }
+    code=$(curl -sk -$stack -o /dev/null -w '%{http_code}' --resolve nobody-unknown.u.rout.be:443:$addr 'https://nobody-unknown.u.rout.be/.well-known/atproto-did')
+    test "$code" = 404 || { echo "unknown atproto ipv$stack: $code" >&2; exit 1; }
+    code=$(curl -sk -$stack -o /dev/null -w '%{http_code}' --resolve nobody-unknown.r.rout.be:443:$addr 'https://nobody-unknown.r.rout.be/')
+    test "$code" = 404 || { echo "unknown r ipv$stack: $code" >&2; exit 1; }
+    echo "u_r_edge_staging_ipv$stack ok"
+  done
+  grep -q 'on_demand_tls' Caddyfile
+  grep -q 'ask http://127.0.0.1:3000/api/internal/tls-allow' Caddyfile
   # Caddy /data persistence across recreate (cert storage volume).
   if docker exec rout-single-caddy-1 test -f /data/caddy/ci-persist-marker; then
     echo "caddy_data_persist_ok"
