@@ -14,19 +14,47 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
   `'strict-dynamic'`. Geen `unsafe-inline`/`unsafe-eval` in script-src.
   Stripe.js wordt door de vertrouwde bundle geïnjecteerd en erft via
   strict-dynamic; de host-allowlist is weg. `'wasm-unsafe-eval'` staat
-  alleen op `/console/docs` en `/docs`, waar Shiki (`shiki/bundle/web`,
-  `src/components/mdx/CodeBlock.tsx`) WebAssembly op de main thread
-  compileert. De crypto-worker heeft zijn eigen beleid op zijn
-  script-response; `/secure/*` heeft geen wasm.
+  nergens op een document: Shiki draait zijn JavaScript-regex-engine
+  (`src/components/mdx/CodeBlock.tsx`), dus er is geen main-thread
+  WebAssembly om toe te staan. (De oude Oniguruma-engine compileerde
+  wasm en highlightte daardoor stilzwijgend nooit op documentatie-
+  routes buiten de oude allowlist zoals `/dev/*`.) De crypto-/PoW-
+  workers hebben hun eigen beleid op hun script-response.
 - **Trusted Types afgedwongen**: `require-trusted-types-for 'script'` met
-  alleen strikt benoemde policies `rout-svg rout-style rout-code
-  rout-preview rout-worker` — bewust géén `default` policy en nergens
-  `createScript`, want een catch-all holt Trusted Types uit tot
-  schijnveiligheid. Eigen sinks (QR/frame-SVG, chart-CSS, Shiki-HTML,
-  knop-preview) gebruiken de benoemde policies; BOOT-script en JSON-LD
-  zijn script-tekst met nonce. De dynamische script-sink van Zod is bij
-  de bron verwijderd door Zod globaal op `jitless` te zetten vóór elke
-  parse (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`).
+  precies één policy, `rout-worker` (exact-match createScriptURL-
+  allowlist, hieronder) — bewust géén `default`, géén `createHTML` en
+  nergens `createScript`, want een identity/catch-all-policy holt
+  Trusted Types uit tot schijnveiligheid. De vier vroegere identity-
+  policies (`rout-svg/-style/-code/-preview`) zijn verwijderd mét hun
+  sinks: QR/frame-SVG rendert als React-elementen via een allowlist-
+  parser (`src/components/SvgMarkup.tsx`), dynamische CSS is een
+  `<style>`-tekstkind/CSSOM, Shiki rendert uit tokens en de knop-
+  preview is React-markup; `src/test/trusted-types-identity-sinks.test.ts`
+  bewaakt de nulstand en de compliance-gate eist exact `[rout-worker]`.
+  BOOT-script en JSON-LD zijn script-tekst met nonce (head-scripts).
+  Library-sinks zijn via bun-patches verwijderd
+  (`patches/@radix-ui%2Freact-select@2.4.4.patch`,
+  `patches/@tanstack%2Freact-router@1.170.41.patch`,
+  `patches/get-nonce@1.0.1.patch`): Radix Select zette zijn
+  viewport-CSS via `dangerouslySetInnerHTML` (crash bij elke
+  Select-open) en TanStack Router deed hetzelfde voor head
+  script/style-assets; beide renderen nu tekstkinderen. Data-scripts
+  (JSON-LD) maakt TanStack na hydratie imperatief aan met
+  `createElement`+tekstnode, want React DOM creëert een
+  `<script>`-element zelf via `div.innerHTML` (geblokkeerd bij
+  client-navigatie naar een route met head-scripts, bv. docs →
+  gateway). `get-nonce` leest de nonce nu van een bestaand
+  script/style-element, zodat react-remove-scroll's geïnjecteerde
+  stylesheet (dialog/select) de CSP-nonce draagt in plaats van
+  geblokkeerd te worden. De Radix-patch vervangt ook zijn style-attributen
+  door de Tailwind-klassen `pointer-events-none`/`sr-only`, en
+  `src/components/ui/select.tsx` geeft de CSP-nonce door aan de
+  viewport-style. qr-code-styling's `update()` leegt zijn container
+  met `innerHTML=""`; QRPreview hermaakt de instance daarom in
+  plaats van `update()` aan te roepen.
+  De dynamische script-sink van Zod is bij de bron verwijderd door Zod
+  globaal op `jitless` te zetten vóór elke parse
+  (`src/lib/zod-jitless.ts`, eerste import in `src/router.tsx`).
 - **Worker-sink (root cause 2026-12-13)**: de `Worker`-constructor is een
   TrustedScriptURL-sink. Zonder createScriptURL-policy gooide elke
   `new Worker(new URL(...))` een TypeError zodra een worker lui startte —
@@ -176,10 +204,11 @@ geen X-Frame-Options, www-308 met alleen HSTS, `/.well-known/security.txt`
    publieke pagina's: user-embeds (agenda/kaart/media) en user-media
    zijn per ontwerp willekeurige https-origins. Auth/secure zijn wél
    dicht (`connect-src 'self'`, secure `frame-src 'none'`).
-6. **Geen Trusted Types default policy.** Een onbekende derde-partij
-   innerHTML/script-sink faalt dicht (geblokkeerd + rapport op het eigen
-   endpoint) in plaats van gesaneerd door te laten. Dat is bewust: elke
-   nieuwe sink vraagt een bronfix of een strikt benoemde, enge policy.
+6. **Geen Trusted Types default/identity policy.** Een onbekende
+   derde-partij innerHTML/script-sink faalt dicht (geblokkeerd +
+   rapport op het eigen endpoint) in plaats van gesaneerd door te
+   laten. Dat is bewust: elke nieuwe sink vraagt een bronfix; een
+   nieuwe policy is geen optie zolang de sink aan de bron weg kan.
 7. **Statische assets** (`/assets/*`, fonts/img) omzeilen de app-handler
    op Vercel; de Nitro Build Output config
    (`scripts/nitro-target.ts`) zet daar nosniff/CORP/HSTS/referrer. In

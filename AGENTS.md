@@ -105,3 +105,13 @@ and its operator.
 ## One-file migration rollout
 - A GO for a single migration is applied with scripts/migration-rollout.ts --apply: the exact db/ file text travels as one parameter, runs only if its SHA-256 equals the file checksum and its predecessor is recorded, and is recorded with the definer guard in the same transaction (dry run: src/test/migration-rollout.test.ts). Why: a retyped or hand-split file must never diverge from db/.
 <!-- AGENT-MEMORY:END -->
+
+## Strict operating rules (draft, owner review)
+- Zero CI theatre: CI-green means real running proof; stubs/mocks/unwired code are named, never merged silently.
+- One PR per topic; merges, production SQL, DNS and infra changes only after explicit owner akkoord per action.
+- Branch protection and signed commits on main never go off. No repo create/archive/delete/rename without akkoord.
+- Secrets never in repo/chat/logs; only names. TempURLs only in desired-state PR.
+- Duplicate response headers are a bug class: edge header ops that mirror app headers use defer/replace, with raw wire-count regression tests through Caddy.
+- Every outbound call has a hard deadline; no unbounded fetch/storage/DB wait in a request path.
+- DNS: local validating resolver primary, RFC 8484 DoH HTTP/2:443 fallback only; no plain external DNS bypass, no non-443 DoH ports.
+- RAM per continuous production node <= 8 GiB. Disk preflight before builds; prune keeps active + N-1.

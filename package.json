@@ -101,7 +101,7 @@
     "nanoid": "^5.1.11",
     "node-forge": "^1.4.4",
     "openpgp": "6.3.3",
-    "parse5": "^8.0.1",
+    "parse5": "^8.1.1",
     "pdfjs-dist": "4.10.38",
     "qr-code-styling": "^1.9.2",
     "qrcode-generator": "^2.0.4",
@@ -152,7 +152,7 @@
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
     "globals": "^15.15.0",
-    "jsdom": "^20.0.3",
+    "jsdom": "^31.3.0",
     "nitro": "3.0.260603-beta",
     "postgres": "^4.3.0",
     "prettier": "^3.10.2",
@@ -166,5 +166,10 @@
   "packageManager": "bun@1.3.3",
   "engines": {
     "bun": "1.3.3"
+  },
+  "patchedDependencies": {
+    "@radix-ui/react-select@2.4.4": "patches/@radix-ui%2Freact-select@2.4.4.patch",
+    "@tanstack/react-router@1.170.41": "patches/@tanstack%2Freact-router@1.170.41.patch",
+    "get-nonce@1.0.1": "patches/get-nonce@1.0.1.patch"
   }
 }

@@ -4,10 +4,11 @@
  *
  * Design (docs/security/BROWSER-HARDENING.md):
  * - Strict CSP Level 3: per-request nonce + 'strict-dynamic', no
- *   'unsafe-inline'/'unsafe-eval' in script-src. 'wasm-unsafe-eval' only on
- *   the documentation surfaces where Shiki compiles WebAssembly on the main
- *   thread (proven: src/components/mdx/CodeBlock.tsx -> shiki/bundle/web);
- *   the crypto worker carries its own policy on its script response.
+ *   'unsafe-inline'/'unsafe-eval'/'wasm-unsafe-eval' in script-src on
+ *   any document. Shiki highlights with its JavaScript regex engine
+ *   (src/components/mdx/CodeBlock.tsx), so no main-thread WebAssembly
+ *   exists to allow; the crypto/PoW workers carry their own policy on
+ *   their script responses.
  * - Trusted Types enforced: require-trusted-types-for 'script' with only
  *   strict named policies for code-generated sinks and NO default policy
  *   (src/lib/trusted-types.ts). Dynamic script sinks are removed at the
@@ -80,11 +81,6 @@ export function isCoepEnforcedPath(pathname: string): boolean {
   return under(pathname, "/auth") || under(pathname, "/login") || isSecureDocumentPath(pathname);
 }
 
-/** Documentation surfaces where Shiki needs main-thread WebAssembly. */
-export function needsWasmUnsafeEval(pathname: string): boolean {
-  return under(pathname, "/console/docs") || under(pathname, "/docs");
-}
-
 /** Public asset routes third-party pages embed: CORP stays cross-origin there. */
 export function isPublicEmbedAssetPath(pathname: string): boolean {
   return (
@@ -97,13 +93,11 @@ export function isPublicEmbedAssetPath(pathname: string): boolean {
 }
 
 export const TRUSTED_TYPES_POLICIES = [
-  "rout-svg",
-  "rout-style",
-  "rout-code",
-  "rout-preview",
-  // Exact-match createScriptURL allowlist for the app's own workers
-  // (src/lib/trusted-types.ts); the Worker constructor is a
-  // TrustedScriptURL sink, so without this every worker throws.
+  // The only policy: exact-match createScriptURL allowlist for the
+  // app's own workers (src/lib/trusted-types.ts); the Worker
+  // constructor is a TrustedScriptURL sink, so without this every
+  // worker throws. No createHTML policy exists — HTML sinks are
+  // removed at the source, not blessed.
   "rout-worker",
 ] as const;
 
@@ -119,7 +113,6 @@ export function buildContentSecurityPolicy(pathname: string, nonce?: string): st
     "script-src",
     ...(nonce ? [`'nonce-${nonce}'`] : []),
     "'strict-dynamic'",
-    ...(needsWasmUnsafeEval(pathname) && !secure ? ["'wasm-unsafe-eval'"] : []),
   ].join(" ");
   const directives = [
     "default-src 'self'",
