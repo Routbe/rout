@@ -319,7 +319,7 @@ class HarnessHonestyTest(unittest.TestCase):
                        "database/creds/", "pki_int/issue/",
                        "transit/keys/rout-blind-index",
                        "replay_migrations.ts", "zk_e2e.ts",
-                       "schema.snapshot.json", "601"):
+                       "schema.snapshot.json", "603"):
             self.assertIn(needle, self.harness, needle)
         self.assertIn("ci_harness.py", self.workflow)
 
@@ -339,7 +339,7 @@ class DocsConsistencyTest(unittest.TestCase):
         doc = (ROOT / "docs/security/NEON-EXIT-ENGINE.md").read_text()
         for needle in ("0 drift", "5 seconden", "15 minuten",
                        "SCRAM-SHA-256-PLUS", "verify-full",
-                       "0337", "601", "R1", "akkoord",
+                       "0337", "603", "R1", "akkoord",
                        "dynamische", "OpenBao"):
             self.assertIn(needle, doc, needle)
 

@@ -1,9 +1,9 @@
 -- 0337: transactional audit outbox (audit §8.2).
--- Renumbered 0335 -> 0337 (2026-12-21): 0335 is #243's auth lockout,
--- 0336 is #248's checkpoint definer (db-pending). Merge/apply order
--- 0335 -> 0336 -> 0337; on this branch CODE_SCHEMA_LEVEL is 0337 and
--- the definer count is 601 (598 + 3 here); cumulative after #243 and
--- #248 land it is 603 (520 public + 83 vault_enclave).
+-- Renumbered 0335 -> 0337 (2026-12-21): 0335 is #243's auth lockout
+-- (live, gen29), 0336 is #248's checkpoint definer. Merge/apply order
+-- 0335 -> 0336 -> 0337; rebased stacked on #248 (2026-12-22), so on
+-- this branch CODE_SCHEMA_LEVEL is 0337 and the cumulative definer
+-- count is 603 (520 public + 83 vault_enclave; 600 after #248 + 3).
 --
 -- Before: recordSecurityEvent wrote straight to the hash chain,
 -- fire-and-forget, never throwing. A crash or DB error between the

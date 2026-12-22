@@ -4217,6 +4217,150 @@
     },
     {
       "schema": "public",
+      "name": "audit_outbox",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "actor_id",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "user_agent_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "payload_json",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'{}'::jsonb",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "dead_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_outbox_actor_id_check",
+          "kind": "c",
+          "def": "CHECK ((length(actor_id) <= 80))"
+        },
+        {
+          "name": "audit_outbox_attempts_check",
+          "kind": "c",
+          "def": "CHECK ((attempts >= 0))"
+        },
+        {
+          "name": "audit_outbox_event_type_check",
+          "kind": "c",
+          "def": "CHECK ((event_type ~ '^[A-Za-z0-9_.:-]{1,80}$'::text))"
+        },
+        {
+          "name": "audit_outbox_last_error_check",
+          "kind": "c",
+          "def": "CHECK ((length(last_error) <= 500))"
+        },
+        {
+          "name": "audit_outbox_payload_json_check",
+          "kind": "c",
+          "def": "CHECK ((octet_length((payload_json)::text) <= 16384))"
+        },
+        {
+          "name": "audit_outbox_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "audit_outbox_user_agent_hash_check",
+          "kind": "c",
+          "def": "CHECK ((user_agent_hash ~ '^[0-9a-f]{1,64}$'::text))"
+        },
+        {
+          "name": "audit_outbox_user_id_check",
+          "kind": "c",
+          "def": "CHECK ((length(user_id) <= 80))"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX audit_outbox_pending_idx ON public.audit_outbox USING btree (created_at) WHERE ((delivered_at IS NULL) AND (dead_at IS NULL))"
+      ],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "auth_attempt_lockout",
       "columns": [
         {
@@ -38065,6 +38209,12 @@
     },
     {
       "schema": "public",
+      "name": "rout_audit_enqueue",
+      "args": "p_event_type text, p_user text, p_actor text, p_ua_hash text, p_payload jsonb",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_audit_enqueue(p_event_type text, p_user text, p_actor text, p_ua_hash text, p_payload jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_caller uuid := public.rout_current_user_id();\n  v_id uuid;\nbegin\n  if v_caller is not null and not public.rout_caller_is_admin()\n     and ((p_actor is not null and p_actor <> v_caller::text)\n       or (p_user is not null and p_user <> v_caller::text)) then\n    raise exception 'rout_audit_enqueue: caller may only audit itself' using errcode = '42501';\n  end if;\n  if p_event_type is null or p_event_type !~ '^[A-Za-z0-9_.:-]{1,80}$'\n     or coalesce(pg_catalog.length(p_user), 0) > 80 or coalesce(pg_catalog.length(p_actor), 0) > 80\n     or (p_ua_hash is not null and p_ua_hash !~ '^[0-9a-f]{1,64}$')\n     or pg_catalog.octet_length(coalesce(p_payload, '{}'::jsonb)::text) > 16384\n     or coalesce(p_payload, '{}'::jsonb) ? '_outbox_id' then\n    raise exception 'invalid audit entry' using errcode = '22023';\n  end if;\n  insert into public.audit_outbox (event_type, user_id, actor_id, user_agent_hash, payload_json)\n  values (p_event_type, p_user, p_actor, p_ua_hash, coalesce(p_payload, '{}'::jsonb))\n  returning id into v_id;\n  return v_id;\nend $function$"
+    },
+    {
+      "schema": "public",
       "name": "rout_audit_head",
       "args": "p_day date",
       "def": "CREATE OR REPLACE FUNCTION public.rout_audit_head(p_day date)\n RETURNS TABLE(id bigint, current_hash text, n bigint)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_audit_head: system or admin only' using errcode = '42501';\n  end if;\n  return query\nselect l.id, l.current_hash,\n         (select pg_catalog.count(*) from public.security_audit_logs c where c.created_at < (p_day + 1))\n    from public.security_audit_logs l where l.created_at < (p_day + 1)\n   order by l.id desc limit 1;\nend\n$function$"
@@ -38074,6 +38224,18 @@
       "name": "rout_audit_insert",
       "args": "p_admin uuid, p_email text, p_action text, p_target uuid, p_label text, p_notes text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_audit_insert(p_admin uuid, p_email text, p_action text, p_target uuid, p_label text, p_notes text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\n  insert into public.admin_audit_log (admin_id, admin_email, action, target_user_id, target_label, notes)\n  values (p_admin, p_email, left(p_action, 80), p_target, left(p_label, 300), left(p_notes, 2000))\n$function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_audit_outbox_pending",
+      "args": "",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_audit_outbox_pending()\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare v_n bigint;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_audit_outbox_pending: system or admin only' using errcode = '42501';\n  end if;\n  select pg_catalog.count(*) into v_n from public.audit_outbox where delivered_at is null;\n  return v_n;\nend $function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_audit_outbox_relay",
+      "args": "p_limit integer",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_audit_outbox_relay(p_limit integer DEFAULT 200)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  v_ids uuid[];\n  v_id uuid;\n  v_row public.audit_outbox%rowtype;\n  v_delivered int := 0;\n  v_dead int := 0;\n  v_failed int := 0;\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_audit_outbox_relay: system or admin only' using errcode = '42501';\n  end if;\n  select pg_catalog.array_agg(id order by created_at) into v_ids\n    from (select id, created_at from public.audit_outbox\n           where delivered_at is null and dead_at is null\n           order by created_at\n           limit least(greatest(coalesce(p_limit, 200), 1), 500)\n           for update skip locked) claimed;\n  if v_ids is null then\n    return pg_catalog.jsonb_build_object('delivered', 0, 'failed', 0, 'dead', 0);\n  end if;\n  foreach v_id in array v_ids loop\n    select * into v_row from public.audit_outbox where id = v_id;\n    begin\n      if not exists (select 1 from public.security_audit_logs\n                      where payload_json ->> '_outbox_id' = v_id::text) then\n        insert into public.security_audit_logs\n          (event_type, user_id, actor_id, ip_hash, user_agent_hash, payload_json, prev_hash, current_hash)\n        values (v_row.event_type, v_row.user_id, v_row.actor_id, null, v_row.user_agent_hash,\n                v_row.payload_json || pg_catalog.jsonb_build_object('_outbox_id', v_id::text), '', '');\n      end if;\n      update public.audit_outbox set delivered_at = pg_catalog.now() where id = v_id;\n      v_delivered := v_delivered + 1;\n    exception when others then\n      update public.audit_outbox\n         set attempts = attempts + 1,\n             last_error = pg_catalog.left(sqlerrm, 500),\n             dead_at = case when attempts + 1 >= 8 then pg_catalog.now() else dead_at end\n       where id = v_id;\n      v_failed := v_failed + 1;\n      if v_row.attempts + 1 >= 8 then v_dead := v_dead + 1; end if;\n    end;\n  end loop;\n  return pg_catalog.jsonb_build_object('delivered', v_delivered, 'failed', v_failed, 'dead', v_dead);\nend $function$"
     },
     {
       "schema": "public",

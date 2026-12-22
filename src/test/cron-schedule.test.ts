@@ -36,13 +36,13 @@ describe("cron schedule completeness", () => {
     expect(existsSync(join(ROOT, "deploy/systemd/rout-cron@.service"))).toBe(true);
   });
 
-  it("single-sovereign bundle carries all 15 generated timers, byte-exact", () => {
+  it("single-sovereign bundle carries all 16 generated timers, byte-exact", () => {
     // The v9 bundle is the live shape: timers that only exist under
     // deploy/systemd never run there (cron-scheduler unproven on v9).
     // Every generated file must match the generator output exactly, so
     // a hand-edited timer or a schedule row without regeneration fails.
     const generated = generatedCronFiles();
-    expect(CRON_JOBS).toHaveLength(15);
+    expect(CRON_JOBS).toHaveLength(16);
     for (const [rel, content] of generated) {
       const path = join(ROOT, rel);
       expect(existsSync(path), rel).toBe(true);
