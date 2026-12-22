@@ -7,7 +7,7 @@
     "ci/fake-brevo.mjs": "sha256:7ccd49e2d8715a2272e838c965e9dc78755de1e5a4ee3fb327e0ea0389f8ad55",
     "ci/init.sql": "sha256:e374490fefbd937868656ad25b7237a8375afd6ab9b2d5155d005297d52e0e66",
     "ci/test-cron.py": "sha256:9932a85fa2b6eb3aefbbd6f4221bc34c2264b019803667588d7d87178aedc948",
-    "ci/test-pull.py": "sha256:65b8f5c1ae78f0d2fd7d0a0fe649ebd7367ec78a784a7287417a18cc8d463257",
+    "ci/test-pull.py": "sha256:551b8f4b5e6a11e1fcf2ef6609e0d63efa83f657d0228a87f5bd2d86a41f7364",
     "ci/test-secrets.sh": "sha256:b297df002837d989139118b2ee05c40a9809de148d8e99c3a7e1c460f2669e33",
     "ci/unbound.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
