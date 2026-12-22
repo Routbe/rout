@@ -101,6 +101,27 @@ def is_tmpfs(path: Path) -> bool:
     return best_type == "tmpfs"
 
 
+def ensure_runtime_dir(path: Path, label: str) -> None:
+    """Create a missing runtime directory (0700); never fix an existing one.
+
+    Gen30 first apply: the running agent was still the previous
+    generation, which did not know /run/rout-cron, so this script
+    failed on the missing directory, deleted the working runtime
+    files and broke the rollback restart. The decryptor must be
+    self-sufficient across agent generations. A pre-existing path
+    is left untouched here and judged by check_runtime_dir
+    (symlink/mode/owner/tmpfs all fail closed there).
+    """
+    parent = path.parent
+    try:
+        os.mkdir(parent, 0o700)
+    except FileExistsError:
+        return
+    except OSError as exc:
+        raise SecretsError(f"{label} runtime directory cannot be created: {parent}") from exc
+    os.chmod(parent, 0o700)  # umask must not widen or narrow it
+
+
 def check_runtime_dir(path: Path, uid: int, label: str) -> None:
     parent = path.parent
     try:
@@ -286,6 +307,9 @@ def main() -> int:
         check_regular_file(identity, "age identity", 0o600)
         check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
         check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o600)
+        ensure_runtime_dir(app_runtime, "rout")
+        ensure_runtime_dir(admin_runtime, "rout-admin")
+        ensure_runtime_dir(cron_runtime, "rout-cron")
         check_runtime_dir(app_runtime, app_uid, "rout")
         check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
         check_runtime_dir(cron_runtime, cron_uid, "rout-cron")

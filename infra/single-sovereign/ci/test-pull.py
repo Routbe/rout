@@ -397,6 +397,11 @@ def main():
         assert "db-probe" in pull_py and "env-shape" in pull_py, pull_py
         assert "verify_full" in pull_py and "verify-selfhost" in pull_py, pull_py
         assert "verify-diag" in pull_py, pull_py
+        # Cron proof channel: redacted diag-cron console lines with one
+        # safe deliver-webhooks run; secrets creates missing runtime dirs.
+        assert "diag-cron" in pull_py and "def diag_cron" in pull_py, pull_py
+        assert "rout-cron@deliver-webhooks.service" in pull_py, pull_py
+        assert "ensure_runtime_dir" in secrets_py, secrets_py
         caddyfile = (BUNDLE / "Caddyfile").read_text()
         assert "tls { curves" not in caddyfile, caddyfile
         assert "NoRedirect" in pull_py, pull_py
