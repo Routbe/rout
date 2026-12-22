@@ -48,7 +48,7 @@ without separate akkoord.**
   enforcement returns only with real external witnesses.
 - Swap off (`swapoff`, masked swap target, `MemorySwapMax=0`,
   compose `memswap_limit` equals `mem_limit`).
-- Cron: all 15 `/api/public/cron/*` jobs run from generated systemd
+- Cron: all 16 `/api/public/cron/*` jobs run from generated systemd
   timers in this bundle (`scripts/cron-schedule.ts` is the source;
   `scripts/generate-cron-systemd.ts` renders timers, `rout-cron@.service`
   and `cron-schedule.json`, byte-checked in CI). The host-side runner

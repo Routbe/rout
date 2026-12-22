@@ -1030,7 +1030,7 @@ def _prune_stale_cron_units():
 
 
 def sync_cron_schedule():
-    """Enable the 15 cron timers + heartbeat on the active node,
+    """Enable the 16 cron timers + heartbeat on the active node,
     disable them on standby. Role comes from the rendered env file
     (ROUT_STANDBY), the same switch compose uses to 404 cron in the
     app: exactly one node runs scheduled work. The marker file is the
