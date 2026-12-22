@@ -148,6 +148,42 @@ try {
   } else {
     check("mtls_client_cert_configured", false, "DATABASE_TLS_CERT_PEM/KEY ontbreken");
   }
+  // 6. db/0335 lockout race on real PostgreSQL: 20 parallel reserves
+  // for one account+factor allow exactly 5 (reserve-before-verify is
+  // atomic, not check-then-record), parallel failures then arm one
+  // cooldown, and the table carries no address-shaped column.
+  const pool = postgres(ownerUrl, { ssl, max: 20, prepare: false, onnotice: () => {} });
+  try {
+    const subject = "a".repeat(64);
+    const reserves = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        pool<{ r: { allowed: boolean } }[]>`
+          select public.rout_auth_lockout('reserve', 'mail', ${subject}, null, null) as r`,
+      ),
+    );
+    check(
+      "lockout_parallel_reserve_exactly_5",
+      reserves.filter((rows) => rows[0]?.r.allowed).length === 5,
+      `allowed=${reserves.filter((rows) => rows[0]?.r.allowed).length}`,
+    );
+    const failures = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        pool<{ r: { locked: boolean; retry_after: number; lockouts: number } }[]>`
+          select public.rout_auth_lockout('failure', 'mail', ${subject}, null, null) as r`,
+      ),
+    );
+    check(
+      "lockout_parallel_failure_one_cooldown",
+      failures.some((rows) => rows[0]?.r.locked && rows[0].r.retry_after > 0 && rows[0].r.lockouts === 1),
+    );
+    const [{ n }] = await pool<{ n: number }[]>`
+      select count(*)::int as n from information_schema.columns
+       where table_schema = 'public' and table_name = 'auth_attempt_lockout'
+         and column_name ~* 'ip'`;
+    check("lockout_table_zero_ip_columns", n === 0);
+  } finally {
+    await pool.end({ timeout: 5 }).catch(() => undefined);
+  }
 } finally {
   await owner.end({ timeout: 5 }).catch(() => undefined);
 }

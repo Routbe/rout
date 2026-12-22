@@ -4,6 +4,12 @@ export type RateRule = { limit: number; windowSec: number };
 export const RATE_RULES = {
   oauthToken: { limit: 30, windowSec: 60 },
   authAttempt: { limit: 10, windowSec: 60 },
+  /** Code-guessing endpoints (2FA verify, send-otp): sketch layer in front of the DB lockout (db/0335). */
+  authVerify: { limit: 20, windowSec: 60 },
+  /** Every other POST /api/auth/*: generous per-path ceiling, RAM-only sketch. */
+  authPost: { limit: 300, windowSec: 60 },
+  /** Magic-link token redemption: high-entropy, still capped per source. */
+  authMagicVerify: { limit: 30, windowSec: 60 },
   smsSendUser: { limit: 5, windowSec: 3600 },
   smsSendPhone: { limit: 3, windowSec: 3600 },
   smsSendIp: { limit: 10, windowSec: 3600 },

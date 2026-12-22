@@ -60,6 +60,24 @@ and every per-subject Map:
   work; RAM-only already satisfies "volatile", and multi-process
   sharing would need its own concurrency proof.
 
+## Hard code-guessing lockout (db/0335)
+
+The sketch is the ephemeral layer; the load-bearing budget for
+guessable codes (TOTP, SMS OTP, backup codes, e-mail login code) is
+per account in Postgres (`public.auth_attempt_lockout`, db/0335),
+because a sketch resets on restart and multiplies per node. The
+gateway reserves one of 5 attempts atomically before the code reaches
+the verifier, the 5th failure invalidates the challenge and starts an
+exponential cooldown (60 s doubling, cap 3600 s) that challenge
+re-issue and source rotation cannot reset. Subjects are account ids
+or mailbox SHA-256 hashes; the challenge is referenced only by its
+stored identifier hash. No address column exists, and the migration
+refuses address-shaped subjects. Better Auth's own account lockout is
+pinned to 5 / 60 s as defence in depth under the exponential
+schedule. Rollout is the reverse of 0334: apply db/0335 first, then
+deploy; code that finds the function missing degrades to the Better
+Auth caps with a warning, every other database error fails closed.
+
 ## Deliberately kept (not client addresses)
 
 - `oauth_clients.allowed_ips` — an allowlist the client owner typed

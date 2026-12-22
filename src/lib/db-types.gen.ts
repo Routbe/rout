@@ -410,6 +410,19 @@ export interface PublicAuditLogsRow {
   "occurred_at": string | Date;
 }
 
+export interface PublicAuthAttemptLockoutRow {
+  "subject": string;
+  "factor": string;
+  "challenge_hash": string | null;
+  "reserved": number;
+  "failures": number;
+  "lockouts": number;
+  "locked_until": string | Date | null;
+  "last_locked_at": string | Date | null;
+  "window_started_at": string | Date;
+  "updated_at": string | Date;
+}
+
 export interface PublicAuthRecoveryRequestsRow {
   "id": string;
   "auth_user_id": string;
@@ -3136,6 +3149,7 @@ export interface DbTables {
   "public.app_issued_credentials": PublicAppIssuedCredentialsRow;
   "public.approved_handles": PublicApprovedHandlesRow;
   "public.audit_logs": PublicAuditLogsRow;
+  "public.auth_attempt_lockout": PublicAuthAttemptLockoutRow;
   "public.auth_recovery_requests": PublicAuthRecoveryRequestsRow;
   "public.auth_tokens": PublicAuthTokensRow;
   "public.availability_cache": PublicAvailabilityCacheRow;

@@ -4217,6 +4217,140 @@
     },
     {
       "schema": "public",
+      "name": "auth_attempt_lockout",
+      "columns": [
+        {
+          "name": "subject",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "factor",
+          "type": "text",
+          "notNull": true,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "challenge_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "reserved",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "failures",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "lockouts",
+          "type": "integer",
+          "notNull": true,
+          "default": "0",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "last_locked_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null,
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "window_started_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()",
+          "identity": null,
+          "generated": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "auth_attempt_lockout_challenge_hash_check",
+          "kind": "c",
+          "def": "CHECK (((challenge_hash IS NULL) OR (challenge_hash ~ '^[A-Za-z0-9_-]{16,128}$'::text)))"
+        },
+        {
+          "name": "auth_attempt_lockout_check",
+          "kind": "c",
+          "def": "CHECK (((factor <> 'mail'::text) OR (subject ~ '^[0-9a-f]{64}$'::text)))"
+        },
+        {
+          "name": "auth_attempt_lockout_factor_check",
+          "kind": "c",
+          "def": "CHECK ((factor = ANY (ARRAY['totp'::text, 'backup'::text, 'otp'::text, 'mail'::text])))"
+        },
+        {
+          "name": "auth_attempt_lockout_failures_check",
+          "kind": "c",
+          "def": "CHECK (((failures >= 0) AND (failures <= 5)))"
+        },
+        {
+          "name": "auth_attempt_lockout_lockouts_check",
+          "kind": "c",
+          "def": "CHECK ((lockouts >= 0))"
+        },
+        {
+          "name": "auth_attempt_lockout_pkey",
+          "kind": "p",
+          "def": "PRIMARY KEY (subject, factor)"
+        },
+        {
+          "name": "auth_attempt_lockout_reserved_check",
+          "kind": "c",
+          "def": "CHECK (((reserved >= 0) AND (reserved <= 5)))"
+        },
+        {
+          "name": "auth_attempt_lockout_subject_check",
+          "kind": "c",
+          "def": "CHECK ((((char_length(subject) >= 1) AND (char_length(subject) <= 128)) AND (subject ~ '^[A-Za-z0-9._:@-]+$'::text) AND (subject !~ '^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$'::text) AND (subject !~ ':.*:'::text)))"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "rls": true,
+      "forceRls": false,
+      "policies": [],
+      "grants": {}
+    },
+    {
+      "schema": "public",
       "name": "auth_recovery_requests",
       "columns": [
         {
@@ -37964,6 +38098,12 @@
       "name": "rout_audit_write_system",
       "args": "p_action text, p_target uuid, p_label text, p_notes text",
       "def": "CREATE OR REPLACE FUNCTION public.rout_audit_write_system(p_action text, p_target uuid, p_label text, p_notes text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\nbegin\n  if public.rout_current_user_id() is not null and not public.rout_caller_is_admin() then\n    raise exception 'rout_audit_write_system: system or admin only' using errcode = '42501';\n  end if;\n\n  if p_action is null or p_action not in ('AUTO_PAYMENT_VERIFIED', 'PAYMENT_REVIEW_REQUIRED') then\n    return false;\n  end if;\n  perform public.rout_audit_insert(coalesce(p_target, '00000000-0000-0000-0000-000000000000'::uuid),\n    'system@rout.be', p_action, p_target, p_label, p_notes);\n  return true;\nend\n$function$"
+    },
+    {
+      "schema": "public",
+      "name": "rout_auth_lockout",
+      "args": "p_action text, p_factor text, p_subject text, p_challenge_hash text, p_invalidate_hashes text[]",
+      "def": "CREATE OR REPLACE FUNCTION public.rout_auth_lockout(p_action text, p_factor text, p_subject text, p_challenge_hash text, p_invalidate_hashes text[])\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'pg_temp'\nAS $function$\ndeclare\n  r public.auth_attempt_lockout;\n  v_now timestamptz := pg_catalog.now();\n  v_cooldown integer;\nbegin\n  if p_action not in ('reserve', 'failure', 'success', 'release')\n     or p_factor not in ('totp', 'backup', 'otp', 'mail')\n     or p_subject is null\n     or pg_catalog.char_length(p_subject) not between 1 and 128\n     or p_subject !~ '^[A-Za-z0-9._:@-]+$'\n     or p_subject ~ '^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$'\n     or p_subject ~ ':.*:'\n     or (p_factor = 'mail' and p_subject !~ '^[0-9a-f]{64}$')\n     or (p_challenge_hash is not null and p_challenge_hash !~ '^[A-Za-z0-9_-]{16,128}$')\n     or (p_invalidate_hashes is not null and pg_catalog.array_length(p_invalidate_hashes, 1) > 8) then\n    raise exception 'rout_auth_lockout: invalid argument' using errcode = '22023';\n  end if;\n\n  if p_action = 'success' then\n    delete from public.auth_attempt_lockout\n     where subject = p_subject and factor = p_factor;\n    return pg_catalog.jsonb_build_object(\n      'allowed', true, 'locked', false, 'retry_after', 0,\n      'reserved', 0, 'failures', 0, 'lockouts', 0);\n  end if;\n\n  -- Challenge-bound reserve: the presented identifier hash must be a\n  -- live verification row for exactly this subject. Holding the\n  -- challenge is the credential; a forged or consumed hash reserves\n  -- nothing and reveals nothing beyond \"not allowed\".\n  if p_action = 'reserve' and p_challenge_hash is not null then\n    if not exists (\n      select 1 from neon_auth.verification v\n       where v.identifier = p_challenge_hash\n         and v.value = p_subject\n         and v.\"expiresAt\" > v_now\n    ) then\n      return pg_catalog.jsonb_build_object(\n        'allowed', false, 'locked', false, 'retry_after', 0,\n        'reserved', 0, 'failures', 0, 'lockouts', 0,\n        'reason', 'challenge_invalid');\n    end if;\n  end if;\n\n  insert into public.auth_attempt_lockout (subject, factor, challenge_hash)\n  values (p_subject, p_factor, p_challenge_hash)\n  on conflict (subject, factor) do nothing;\n\n  -- Row lock serialises every reserve/failure/release for this\n  -- account+factor: the budget arithmetic below is atomic against\n  -- parallel guesses, not check-then-act.\n  select * into r from public.auth_attempt_lockout\n   where subject = p_subject and factor = p_factor\n   for update;\n\n  if p_action = 'reserve' then\n    if r.locked_until is not null and r.locked_until > v_now then\n      return pg_catalog.jsonb_build_object(\n        'allowed', false, 'locked', true,\n        'retry_after', pg_catalog.ceil(extract(epoch from (r.locked_until - v_now)))::integer,\n        'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts);\n    end if;\n    if r.locked_until is not null\n       or r.window_started_at < v_now - interval '600 seconds' then\n      -- Cooldown served, or stale reservations expired with the\n      -- challenge lifetime: fresh budget, lockout level kept unless\n      -- it decayed (24 h without a lockout).\n      r.reserved := 0;\n      r.failures := 0;\n      r.locked_until := null;\n      r.window_started_at := v_now;\n      if r.last_locked_at is null or r.last_locked_at < v_now - interval '24 hours' then\n        r.lockouts := 0;\n      end if;\n    end if;\n    if r.reserved >= 5 then\n      update public.auth_attempt_lockout\n         set reserved = r.reserved, failures = r.failures,\n             lockouts = r.lockouts, locked_until = r.locked_until,\n             window_started_at = r.window_started_at, updated_at = v_now\n       where subject = p_subject and factor = p_factor;\n      return pg_catalog.jsonb_build_object(\n        'allowed', false, 'locked', false,\n        'retry_after', greatest(1, pg_catalog.ceil(\n          extract(epoch from (r.window_started_at + interval '600 seconds' - v_now))))::integer,\n        'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts,\n        'reason', 'budget_exhausted');\n    end if;\n    r.reserved := r.reserved + 1;\n    update public.auth_attempt_lockout\n       set reserved = r.reserved, failures = r.failures,\n           lockouts = r.lockouts, locked_until = r.locked_until,\n           challenge_hash = coalesce(p_challenge_hash, challenge_hash),\n           window_started_at = r.window_started_at, updated_at = v_now\n     where subject = p_subject and factor = p_factor;\n    return pg_catalog.jsonb_build_object(\n      'allowed', true, 'locked', false, 'retry_after', 0,\n      'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts);\n  end if;\n\n  if p_action = 'release' then\n    -- Verifier never judged the code (validation/transport error):\n    -- hand the reservation back, never below recorded failures.\n    r.reserved := greatest(r.failures, r.reserved - 1);\n    update public.auth_attempt_lockout\n       set reserved = r.reserved, updated_at = v_now\n     where subject = p_subject and factor = p_factor;\n    return pg_catalog.jsonb_build_object(\n      'allowed', true, 'locked', r.locked_until is not null and r.locked_until > v_now,\n      'retry_after', 0,\n      'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts);\n  end if;\n\n  -- failure\n  if r.locked_until is not null and r.locked_until > v_now then\n    -- Already locked: parallel failures must not extend the cooldown\n    -- or double-count the lockout level.\n    return pg_catalog.jsonb_build_object(\n      'allowed', false, 'locked', true,\n      'retry_after', pg_catalog.ceil(extract(epoch from (r.locked_until - v_now)))::integer,\n      'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts);\n  end if;\n  r.failures := least(5, r.failures + 1);\n  if r.failures >= 5 then\n    r.lockouts := r.lockouts + 1;\n    v_cooldown := least(3600, 60 * (2 ^ least(r.lockouts - 1, 6))::integer);\n    r.locked_until := v_now + pg_catalog.make_interval(secs => v_cooldown);\n    r.last_locked_at := v_now;\n    -- Challenge invalid immediately at the 5th failure, not on a\n    -- 6th attempt: delete the challenge, attempts and OTP rows.\n    if p_invalidate_hashes is not null then\n      delete from neon_auth.verification v\n       where v.identifier = any (p_invalidate_hashes)\n         and v.identifier ~ '^[A-Za-z0-9_-]{16,128}$';\n    end if;\n  end if;\n  update public.auth_attempt_lockout\n     set failures = r.failures, lockouts = r.lockouts,\n         locked_until = r.locked_until, last_locked_at = r.last_locked_at,\n         updated_at = v_now\n   where subject = p_subject and factor = p_factor;\n  return pg_catalog.jsonb_build_object(\n    'allowed', r.locked_until is null,\n    'locked', r.locked_until is not null,\n    'retry_after', case when r.locked_until is null then 0\n      else pg_catalog.ceil(extract(epoch from (r.locked_until - v_now)))::integer end,\n    'reserved', r.reserved, 'failures', r.failures, 'lockouts', r.lockouts);\nend $function$"
     },
     {
       "schema": "public",
