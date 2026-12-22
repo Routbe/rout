@@ -406,6 +406,15 @@ def main():
         # process, so verify-only diag lags one generation (gen31).
         assert "def diag_cron_once" in pull_py, pull_py
         assert pull_py.count("diag_cron_once()") >= 3, pull_py
+        # Gen32 diag proof: timers enabled/active, every job failed
+        # after ~124s (health-wait), no heartbeat ever. The loopback
+        # publish is DNAT to the rout-egress bridge container, so the
+        # cgroup BPF IP filter sees the bridge destination/source,
+        # not localhost: the pinned bridge subnet must be allowed.
+        cron_unit = (BUNDLE / "systemd/rout-cron@.service").read_text()
+        assert "IPAddressAllow=localhost 172.31.240.0/24" in cron_unit, cron_unit
+        runner_py = (BUNDLE / "scripts/rout-cron.py").read_text()
+        assert 'REASON = "health_timeout"' in runner_py, runner_py
         assert "ensure_runtime_dir" in secrets_py, secrets_py
         caddyfile = (BUNDLE / "Caddyfile").read_text()
         assert "tls { curves" not in caddyfile, caddyfile
