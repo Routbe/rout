@@ -1472,156 +1472,6 @@ def diag_v6():
                     f"error={type(e).__name__}: {e}")
 
 
-
-def diag_cron():
-    """Redacted cron proof to console/journal on every apply.
-
-    Timers, heartbeat files and job results live only on the VM, so
-    without this the Nova console (the only vantage point) cannot
-    prove the 15 timers are enabled/scheduled, heartbeats are fresh,
-    or one safe run succeeds end to end. Logs timer names, systemd
-    states/results, heartbeat ages and cron-env key NAMES only --
-    never secret values, never addresses. The safe run is
-    deliver-webhooks (idempotent, due-queue only; its definer query
-    proves the DB grant path), followed by the heartbeat checker.
-    Never raises: diagnostics must not fail a good apply, and a
-    failing job must be visible here, not hidden by a rollback.
-    """
-    if SKIP_SYSTEMD:
-        log("diag-cron skipped (SKIP_SYSTEMD, CI boundary stub)")
-        return
-
-    def show(label, cmd, limit=25, timeout=60, keep=None):
-        try:
-            out = subprocess.run(cmd, capture_output=True, text=True,
-                                 timeout=timeout)
-            lines = [l for l in (out.stdout + out.stderr).splitlines()
-                     if l.strip() and (keep is None or keep(l))]
-            log(f"diag-cron {label} rc={out.returncode} lines={len(lines)}")
-            for line in lines[:limit]:
-                log(f"diag-cron {label}: {line[:240]}")
-            return out.returncode
-        except Exception as e:
-            log(f"diag-cron {label} failed: {type(e).__name__}: {e}")
-            return None
-
-    def unit_result(unit):
-        try:
-            out = subprocess.run(
-                [SYSTEMCTL, "show", unit, "--no-pager",
-                 "-p", "ActiveState,SubState,Result,ExecMainStatus,"
-                       "ExecMainExitTimestamp"],
-                capture_output=True, text=True, timeout=30)
-            fields = dict(l.split("=", 1) for l in out.stdout.splitlines()
-                          if "=" in l)
-            log(f"diag-cron unit {unit} active={fields.get('ActiveState')}"
-                f" sub={fields.get('SubState')} result={fields.get('Result')}"
-                f" exit={fields.get('ExecMainStatus')}"
-                f" exited={fields.get('ExecMainExitTimestamp')}")
-        except Exception as e:
-            log(f"diag-cron unit {unit} failed: {type(e).__name__}: {e}")
-
-    try:
-        timers = _cron_timers()
-        log(f"diag-cron timers={len(timers)} standby_marker="
-            f"{CRON_STANDBY_MARKER.exists()}")
-        if not timers:
-            return
-        show("list-timers",
-             [SYSTEMCTL, "list-timers", "--all", "--no-pager", *timers])
-        show("is-enabled", [SYSTEMCTL, "is-enabled", *timers])
-        show("is-active", [SYSTEMCTL, "is-active", *timers])
-        # Cron env shape only: presence, mode, owner, key names.
-        cron_env = ROOT / "run/rout-cron/runtime.env"
-        try:
-            st = cron_env.stat()
-            keys = sorted(
-                l.split("=", 1)[0] for l in
-                cron_env.read_text().splitlines()
-                if "=" in l and re.fullmatch(r"[A-Z_][A-Z0-9_]*",
-                                             l.split("=", 1)[0]))
-            log(f"diag-cron cron-env exists mode={oct(st.st_mode & 0o777)}"
-                f" uid={st.st_uid} keys={','.join(keys)}")
-        except OSError as e:
-            log(f"diag-cron cron-env missing: {type(e).__name__}")
-        # Heartbeat ages against the enabled-at baseline (same rule
-        # as rout-cron-heartbeat.py: stale at >2x cadence).
-        now = time.time()
-        def age(path):
-            try:
-                return int(now - path.stat().st_mtime)
-            except OSError:
-                return None
-        baseline_age = age(CRON_STATE_DIR / "enabled-at")
-        log(f"diag-cron enabled-at age_sec={baseline_age}")
-        jobs = []
-        try:
-            jobs = json.loads(
-                (BUNDLE_DIR / "cron-schedule.json").read_text())["jobs"]
-        except Exception as e:
-            log(f"diag-cron schedule unreadable: {type(e).__name__}: {e}")
-        for job in jobs:
-            hb_age = age(CRON_STATE_DIR / f"{job['name']}.heartbeat")
-            effective = min([a for a in (hb_age, baseline_age)
-                             if a is not None], default=None)
-            stale = effective is None or effective > 2 * job["cadenceSec"]
-            log(f"diag-cron heartbeat {job['name']} age_sec={hb_age}"
-                f" cadence_sec={job['cadenceSec']} stale={stale}")
-            unit_result(f"rout-cron@{job['name']}.service")
-        unit_result("rout-cron-heartbeat.service")
-        if CRON_STANDBY_MARKER.exists():
-            log("diag-cron safe-run skipped (standby)")
-            return
-        # One safe run through the real unit: runner + cron secret +
-        # loopback endpoint + DB definer, proven by Result/exit and a
-        # fresh heartbeat, with the runner's fixed code line journalled.
-        show("safe-run",
-             [SYSTEMCTL, "start", "rout-cron@deliver-webhooks.service"],
-             timeout=600)
-        unit_result("rout-cron@deliver-webhooks.service")
-        show("safe-run-journal",
-             ["journalctl", "-u", "rout-cron@deliver-webhooks.service",
-              "--no-pager", "-n", "10"],
-             keep=lambda l: "cron_" in l)
-        log("diag-cron heartbeat deliver-webhooks after-safe-run "
-            f"age_sec={age(CRON_STATE_DIR / 'deliver-webhooks.heartbeat')}")
-        show("heartbeat-check",
-             [SYSTEMCTL, "start", "rout-cron-heartbeat.service"],
-             timeout=120)
-        unit_result("rout-cron-heartbeat.service")
-        show("heartbeat-journal",
-             ["journalctl", "-u", "rout-cron-heartbeat.service",
-              "--no-pager", "-n", "10"],
-             keep=lambda l: "cron_heartbeat" in l)
-    except Exception as e:
-        log(f"diag-cron failed: {type(e).__name__}: {e}")
-
-
-
-def diag_cron_once():
-    """diag_cron at most once per generation, apply or noop.
-
-    The apply that installs a new agent still runs the previous
-    process (self-update lands in install_bundle), so a diag added
-    in generation N first executes in generation N+1. Running it
-    from the noop paths too means a same-commit generation bump is
-    a proof channel without a rebuild, and the marker keeps the
-    2-minute poll from repeating the safe run. Never raises.
-    """
-    marker_path = STATE_DIR / "diag-cron.json"
-    try:
-        seen = json.loads(marker_path.read_text()).get("generation")
-    except Exception:
-        seen = None
-    if seen == CURRENT_GENERATION:
-        return
-    diag_cron()
-    try:
-        write_json_atomic(marker_path, {"generation": CURRENT_GENERATION})
-    except Exception as e:
-        log(f"diag-cron marker failed: {type(e).__name__}: {e}")
-
-
 def verify_local():
     """Pre-DNS proof from inside the VM: Caddy answers, unknown host 421,
     app health via compose healthchecks (rout-single --wait already gated
@@ -1682,7 +1532,6 @@ def verify_local():
                 "want https://rout.be/test?a=1 (path+query preserved)")
         log(f"caddy host {host}: HTTP {code}")
     diag_v6()
-    diag_cron_once()
 
 
 def main():
@@ -1743,12 +1592,10 @@ def main():
                            "desired_sha256": digest,
                            "applied_at": int(time.time())})
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
-        diag_cron_once()
         log(f"generation {desired['generation']} secrets-url removal recorded; no-op")
         return 0
     if digest == state["desired_sha256"] \
             and rendered_env_matches(desired, instance):
-        diag_cron_once()
         log(f"generation {desired['generation']} already applied; no-op")
         write_json_atomic(STATE_DIR / "status.json", {**status, "result": "noop"})
         return 0
