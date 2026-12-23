@@ -91,7 +91,7 @@ export async function sendViaSmtp(cfg: SmtpConfig, envelope: { from: string; to:
       dns.lookup(hostname, { ...opts, family: 4 }, cb);
     }) as never;
     if (cfg.port === 465) {
-      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host, family: 4, lookup } as Parameters<typeof tls.connect>[0]) as unknown as Sock;
+      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host, family: 4, lookup } as unknown as import("node:tls").ConnectionOptions) as unknown as Sock;
     } else {
       socket = net.connect({ host: cfg.host, port: cfg.port, family: 4, lookup }) as unknown as Sock;
     }
