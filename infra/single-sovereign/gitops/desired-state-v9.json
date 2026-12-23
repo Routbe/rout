@@ -1,1 +1,1 @@
-{"acme_email": "hallo@rout.be", "caddy_mode": "acme", "commit": "72324168e24e1bbaafe93079efd8b700f6d74d32", "enabled": true, "generation": 35, "instance": "v9", "role": "active", "schema": 1, "secrets": null}
+{"acme_email": "hallo@rout.be", "caddy_mode": "acme", "commit": "e1a67d156ce5eda425eb87ad7ce7816d24762a0a", "enabled": true, "generation": 36, "instance": "v9", "role": "active", "schema": 1, "secrets": null}
