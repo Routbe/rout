@@ -79,10 +79,14 @@ export async function sendViaSmtp(cfg: SmtpConfig, envelope: { from: string; to:
       return expect(ok, step);
     };
 
+    // family: 4 is load-bearing: nft egress pins only the IPv4 A records of
+    // mail.infomaniak.com (83.166.143.44/45:465, admin bridge). Without it an
+    // AAAA-first resolution would attempt IPv6, which nft drops, and stall
+    // until the hard timeout instead of connecting over IPv4.
     if (cfg.port === 465) {
-      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host }) as unknown as Sock;
+      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host, family: 4 }) as unknown as Sock;
     } else {
-      socket = net.connect({ host: cfg.host, port: cfg.port }) as unknown as Sock;
+      socket = net.connect({ host: cfg.host, port: cfg.port, family: 4 }) as unknown as Sock;
     }
     attach(socket);
     await expect([220], "greeting");
