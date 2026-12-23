@@ -96,6 +96,33 @@ means a full disk snapshot plus ciphertext can decrypt; this unit is
 reboot automation and tmpfs hygiene, not a hardware root of trust.
 TPM/systemd-credential sealing is a later hardening gate.
 
+## Secrets custody export (blind, dual-recipient)
+
+`rout-custody-export.timer` (weekly, `Persistent`, plus 20 min after
+boot) runs `scripts/rout-custody-export.py` as root. It reads the
+three tmpfs runtime envs in memory only, merges them under
+`ROUT_`/`ADMIN_`/`CRON_` key prefixes (exact key names preserved
+after the prefix), and pipes plaintext via stdin — never argv, file
+or log — to `/usr/bin/age` for exactly two recipients pinned as
+constants in the script (not configurable): the node's own age
+recipient and the operator's offline SSH ed25519 key (fingerprint
+checked at runtime; ciphertext must carry exactly the X25519 +
+ssh-ed25519 stanzas or nothing is written). Ciphertext lands
+atomically at `/var/lib/rout/custody/rout-all-secrets-custody.env.age`
+(0600, dir 0700 via `StateDirectory`). Only key counts per section,
+ciphertext sha256/size and base64 chunks of the ciphertext between
+`ROUT_CUSTODY_BEGIN`/`ROUT_CUSTODY_END` markers reach journal+console,
+so custody can be retrieved blind from the console log without SSH;
+off-node recovery is `age -d -i <operator ssh private key>`. Any
+failure (missing/symlink/wide-mode runtime env, recipient drift, age
+failure) is fail-closed: no markers, previous export untouched.
+Installed with the bundle like every unit; `rout-pull` `activate()`
+and `install.sh` enable the timer. CI proves it with the real pinned
+age binary and a throwaway SSH key: decrypt with each identity
+alone, stdin-not-argv shim, production-recipient stanza proof, and
+missing-env/symlink/wide-mode/recipient-count negatives
+(`ci/test-custody.py`).
+
 ## GO proposal
 GO means: separately approve exact tofu plan/apply for one 8 GB staging
 node on credits, deliver the SOPS ciphertext + age identity out of

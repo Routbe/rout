@@ -39,7 +39,9 @@ def main():
         shutil.copyfile(BUNDLE / "scripts/rout-prune.py",
                         bundle / "scripts/rout-prune.py")
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
-                     "rout-prune.service", "rout-prune.timer"):
+                     "rout-prune.service", "rout-prune.timer",
+                     "rout-custody-export.service",
+                     "rout-custody-export.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         # Cron schedule: all 16 generated timers + service + heartbeat.
         for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
@@ -229,6 +231,8 @@ def main():
         assert "SystemMaxUse=1G" in journald, journald
         assert (root / "etc/systemd/system/rout-prune.timer").exists()
         assert (root / "etc/systemd/system/rout-prune.service").exists()
+        assert (root / "etc/systemd/system/rout-custody-export.timer").exists()
+        assert (root / "etc/systemd/system/rout-custody-export.service").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
         assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
@@ -259,6 +263,8 @@ def main():
         assert "systemctl restart docker" in log, log
         assert "systemctl restart systemd-journald" in log, log
         assert "systemctl enable rout-prune.timer" in log, log
+        assert "systemctl enable rout-custody-export.timer" in log, log
+        assert "systemctl start rout-custody-export.timer" in log, log
         # Legacy node is active: all 16 cron timers + heartbeat enabled
         # and started, baseline written, no standby marker.
         cron_timers = sorted(p.name for p in
