@@ -71,7 +71,13 @@ def main():
             " assert 'sha256:'+hashlib.sha256((root/rel).read_bytes()).hexdigest()==d, rel\n"
             "print('bundle_verified',len(m['files']))\n")
         (bundle / "scripts/rout-secrets.py").write_text(
-            "import os,pathlib\n"
+            "import os,pathlib,sys\n"
+            # --check-overlay boundary stub: real decrypt/allowlist "
+            # proof lives in ci/test-secrets.sh; here only the pull "
+            # agent's install/refuse wiring is under test.
+            "if sys.argv[1:2] == ['--check-overlay']:\n"
+            " data = pathlib.Path(sys.argv[2]).read_bytes()\n"
+            " sys.exit(1 if b'BADCHECK' in data else 0)\n"
             "for k in ('ROUT_SECRETS_APP_RUNTIME','ROUT_SECRETS_ADMIN_RUNTIME'):\n"
             " p=pathlib.Path(os.environ[k]); p.parent.mkdir(parents=True,exist_ok=True)\n"
             " p.write_text('PUBLIC_ORIGIN=https://rout.be\\n'); p.chmod(0o600)\n"
@@ -365,6 +371,107 @@ def main():
         (www / "desired-state.json").write_text(json.dumps(d))
         pull(1)
 
+        # --- rout-only overlay generations (fase-5 batch 1).
+        # The agent executing these already self-updated in the
+        # previous generation; a pre-overlay agent refuses the
+        # rout_overlay shape in validate_desired (fail closed).
+        overlay_good = (b"age-encryption.org/v1\n-> X25519 ci-node\n"
+                        b"-> ssh-ed25519 ci-operator\n--- ci-mac\n"
+                        b"ci-overlay-ciphertext")
+        overlay_single = (b"age-encryption.org/v1\n-> X25519 ci-node\n"
+                          b"--- ci-mac\nci-overlay-ciphertext")
+        overlay_badcheck = overlay_good + b"BADCHECK"
+        (www / "rout-overlay.env.age").write_bytes(overlay_good)
+        overlay_path = root / "etc/rout/secrets/rout-overlay.env.age"
+        candidate_path = root / "etc/rout/secrets/.rout-overlay.candidate.age"
+        bundles_before = {
+            name: hashlib.sha256(
+                (root / "etc/rout/secrets" / name).read_bytes()).hexdigest()
+            for name in ("rout.env.sops", "rout-admin.env.sops")}
+
+        def desired_overlay(gen, commit, data=None, sha=None):
+            if data is not None:
+                (www / "rout-overlay.env.age").write_bytes(data)
+            d = {"schema": 1, "generation": gen, "enabled": True,
+                 "commit": commit, "acme_email": "hallo@rout.be",
+                 "secrets": {"rout_overlay": {
+                     "url": f"{base}/rout-overlay.env.age",
+                     "sha256": sha or hashlib.sha256(
+                         (www / "rout-overlay.env.age").read_bytes()
+                     ).hexdigest()}}}
+            (www / "desired-state.json").write_text(json.dumps(d))
+            return d
+
+        # Install: dual-recipient header + sha + pre-check, then the
+        # overlay lands 0600 and both bundles stay byte-identical.
+        desired_overlay(4, new_sha, overlay_good)
+        r = pull(0)
+        assert "installed rout-overlay.env.age" in r.stdout, r.stdout
+        assert overlay_path.read_bytes() == overlay_good
+        assert oct(overlay_path.stat().st_mode)[-3:] == "600"
+        assert not candidate_path.exists()
+        assert bundles_before == {
+            name: hashlib.sha256(
+                (root / "etc/rout/secrets" / name).read_bytes()).hexdigest()
+            for name in ("rout.env.sops", "rout-admin.env.sops")}
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 4, applied
+
+        # URL-removal generation (secrets null, same commit): noop,
+        # installed overlay persists as the source.
+        d = desired(5, new_sha); d["secrets"] = None
+        (www / "desired-state.json").write_text(json.dumps(d))
+        calls.write_text("")
+        pull(0)
+        assert "docker build" not in calls.read_text()
+        assert overlay_path.read_bytes() == overlay_good
+
+        # Single-recipient overlay refused before install; the good
+        # overlay and applied generation stay untouched.
+        desired_overlay(6, new_sha, overlay_single)
+        pull(1)
+        assert overlay_path.read_bytes() == overlay_good
+        assert not candidate_path.exists()
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 5, applied
+
+        # Tampered sha refused, same invariant.
+        desired_overlay(7, new_sha, overlay_good, sha="0" * 64)
+        pull(1)
+        assert overlay_path.read_bytes() == overlay_good
+
+        # Pre-install check refusal (allowlist/decrypt in the real
+        # decryptor): candidate never replaces the installed overlay.
+        desired_overlay(8, new_sha, overlay_badcheck)
+        pull(1)
+        assert overlay_path.read_bytes() == overlay_good
+        assert not candidate_path.exists()
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 5, applied
+
+        # Rollback generation: rout_overlay null removes only the
+        # overlay; bundles untouched, generation applies for real.
+        d = desired(9, new_sha); d["secrets"] = {"rout_overlay": None}
+        (www / "desired-state.json").write_text(json.dumps(d))
+        r = pull(0)
+        assert "removed rout-overlay.env.age" in r.stdout, r.stdout
+        assert not overlay_path.exists()
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 9, applied
+
+        # Fresh full bundles evict a stale overlay: new bundles are
+        # the source of truth, never silently overridden.
+        overlay_path.write_bytes(overlay_good)
+        overlay_path.chmod(0o600)
+        desired(10, new_sha)
+        r = pull(0)
+        assert "removed stale rout-overlay.env.age" in r.stdout, r.stdout
+        assert not overlay_path.exists()
+        applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 10, applied
+        print("overlay_generations_ok install/noop/single-recipient/"
+              "sha/check-refusal/removal/full-bundle-evicts")
+
         # secret URL policy: public release asset / unsigned / long expiry refused
         import importlib.util
         spec = importlib.util.spec_from_file_location("rout_pull", PULL)
@@ -560,6 +667,33 @@ def main():
                 mod.validate_desired(bad, "v9"); raise AssertionError(bad)
             except ValueError:
                 pass
+
+        # Unit: overlay desired-state shapes are exact; mixed or
+        # partial secret shapes fail closed in validate_desired.
+        os.environ["ROUT_PULL_ALLOW_LOCAL_ASSETS"] = "1"
+        try:
+            spec = {"url": f"{base}/rout-overlay.env.age",
+                    "sha256": "a" * 64}
+            mod.validate_desired(dict(
+                base_desired, secrets={"rout_overlay": spec}))
+            mod.validate_desired(dict(
+                base_desired, secrets={"rout_overlay": None}))
+            for bad_secrets in (
+                    {"rout_overlay": spec, "rout": spec},
+                    {"overlay": spec},
+                    {"rout_admin": spec},
+                    {"rout_overlay": {"url": spec["url"]}},
+                    {"rout_overlay": {"url": spec["url"],
+                                      "sha256": "xyz"}},
+                    {"rout_overlay": "yes"}):
+                try:
+                    mod.validate_desired(dict(
+                        base_desired, secrets=bad_secrets))
+                    raise AssertionError(bad_secrets)
+                except ValueError:
+                    pass
+        finally:
+            del os.environ["ROUT_PULL_ALLOW_LOCAL_ASSETS"]
 
         # Subprocess: pinned v9 VM reads only desired-state-v9.json,
         # renders role/caddy_mode into the env file.
@@ -876,7 +1010,7 @@ def main():
         sh(["git", "-C", str(src), "commit", "-m", "bad gen"], env=env_git)
         bad_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
         sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
-        d = desired(4, bad_sha); d["secrets"] = None
+        d = desired(11, bad_sha); d["secrets"] = None
         (www / "desired-state.json").write_text(json.dumps(d))
         env_bad = {**env, "ROUT_PULL_HEALTH_TIMEOUT": "5",
                    "ROUT_PULL_HEALTH_POLL": "0.1"}
@@ -892,7 +1026,7 @@ def main():
                 (root / "etc/rout/single-sovereign.env").read_text()
             applied = json.loads(
                 (root / "var/lib/rout-pull/applied.json").read_text())
-            assert applied["generation"] == 3, applied
+            assert applied["generation"] == 10, applied
         console = (tmp / "console.log").read_text()
         assert "phase=rollback_ok" in console, console[-2000:]
         assert "phase=circuit_open" in console, console[-2000:]
@@ -962,7 +1096,7 @@ def main():
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
               "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, check-alerts-bounded-tail-50mb, cron-active-standby-promotion, "
               "auto-rollback-n-1, circuit-breaker-3, diag-sidecars, "
-              "custody-export-once-per-generation-log-only-failure")
+              "custody-export-once-per-generation-log-only-failure, ""overlay-generations")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

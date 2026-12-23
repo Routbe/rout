@@ -382,8 +382,17 @@ def validate_desired(d, instance=None):
         raise ValueError("acme_email invalid")
     if d["enabled"] and d["secrets"] is not None:
         s = d["secrets"]
-        if not isinstance(s, dict) or set(s) != {"rout", "rout_admin"}:
-            raise ValueError("secrets must be null (keep installed ciphertext) or rout+rout_admin")
+        # Three shapes only: full bundles (rout+rout_admin), rout-only
+        # overlay install (rout_overlay url+sha256), or overlay removal
+        # (rout_overlay null, the rollback). Anything else fails closed
+        # in the agent that would have to install it.
+        if not isinstance(s, dict) or set(s) not in (
+                {"rout", "rout_admin"}, {"rout_overlay"}):
+            raise ValueError(
+                "secrets must be null (keep installed ciphertext), "
+                "rout+rout_admin, or rout_overlay")
+        if set(s) == {"rout_overlay"} and s["rout_overlay"] is None:
+            return d
         for name, spec in s.items():
             if not isinstance(spec, dict) or set(spec) != {"url", "sha256"}:
                 raise ValueError(f"secrets.{name} must have url+sha256")
@@ -575,20 +584,110 @@ def ensure_repo(commit):
         raise RuntimeError(f"checkout mismatch: {head} != {commit}")
 
 
+OVERLAY_FILENAME = "rout-overlay.env.age"
+# Dual-recipient age header stanzas, in order: node X25519 + operator
+# ssh-ed25519. An overlay decryptable only by this VM (or only by the
+# operator) is refused before install; custody must survive either.
+OVERLAY_STANZAS = ("X25519", "ssh-ed25519")
+
+
+def _check_installed_ciphertext(check_overlay=True):
+    for filename in ("rout.env.sops", "rout-admin.env.sops"):
+        p = SECRETS_DIR / filename
+        if not p.is_file() or p.is_symlink() \
+                or (p.stat().st_mode & 0o777) != 0o600:
+            raise RuntimeError(f"{filename}: installed ciphertext missing or not 0600")
+    overlay = SECRETS_DIR / OVERLAY_FILENAME
+    if check_overlay and os.path.lexists(overlay) and (
+            not overlay.is_file() or overlay.is_symlink()
+            or (overlay.stat().st_mode & 0o777) != 0o600):
+        raise RuntimeError(f"{OVERLAY_FILENAME}: installed overlay not a 0600 regular file")
+
+
+def _install_overlay(spec):
+    """Download, verify and pre-check the rout-only overlay, then install.
+
+    Order is the safety property: sha256 + dual-recipient header +
+    rout-secrets.py --check-overlay (real decrypt of installed bundles
+    + candidate, allowlist merge, full validation, writes nothing)
+    all pass before the candidate replaces the installed overlay.
+    A refused overlay leaves the previous state byte-identical.
+    """
+    data = fetch(spec["url"], timeout=60, phase="secrets_download",
+                 ipv4_fallback=True)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != spec["sha256"]:
+        raise RuntimeError(f"{OVERLAY_FILENAME}: sha256 mismatch, refusing install")
+    if not data.startswith(b"age-encryption.org/v1\n"):
+        raise RuntimeError(f"{OVERLAY_FILENAME}: not an age v1 file")
+    header = data.split(b"\n---", 1)[0]
+    stanzas = tuple(
+        line.split()[1].decode("ascii", "replace")
+        for line in header.splitlines()
+        if line.startswith(b"-> ") and len(line.split()) > 1)
+    if stanzas != OVERLAY_STANZAS:
+        raise RuntimeError(
+            f"{OVERLAY_FILENAME}: recipient stanzas {stanzas} "
+            f"!= dual-recipient {OVERLAY_STANZAS}, refusing install")
+    candidate = SECRETS_DIR / ".rout-overlay.candidate.age"
+    write_bytes_atomic(candidate, data, 0o600)
+    try:
+        # The installed bundle's decryptor judges the candidate: it is
+        # the same code activate() and every boot will run. A bundle
+        # without --check-overlay support fails here, closed.
+        env = {**os.environ,
+               "ROUT_SECRETS_DIR": str(SECRETS_DIR),
+               "ROUT_SECRETS_SOPS_BIN": os.environ.get(
+                   "ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops"),
+               "ROUT_SECRETS_AGE_BIN": os.environ.get(
+                   "ROUT_SECRETS_AGE_BIN", "/usr/bin/age")}
+        result = subprocess.run(
+            [sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py"),
+             "--check-overlay", str(candidate)],
+            capture_output=True, text=True, timeout=120, env=env)
+        for line in (result.stdout + result.stderr).splitlines()[-5:]:
+            log("overlay-check: " + line[:240])
+        if result.returncode != 0:
+            raise RuntimeError(
+                "overlay pre-install check failed; installed state untouched")
+        os.replace(candidate, SECRETS_DIR / OVERLAY_FILENAME)
+        dir_fd = os.open(SECRETS_DIR, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        candidate.unlink(missing_ok=True)
+    log(f"installed {OVERLAY_FILENAME} sha256={digest[:12]} rout-only dual-recipient")
+
+
 def install_secrets(desired):
     if desired["secrets"] is None:
         # Follow-up generation after the presigned URLs were removed:
-        # ciphertext already persisted on disk (0600) is the source.
-        for filename in ("rout.env.sops", "rout-admin.env.sops"):
-            p = SECRETS_DIR / filename
-            if not p.is_file() or (p.stat().st_mode & 0o777) != 0o600:
-                raise RuntimeError(f"{filename}: installed ciphertext missing or not 0600")
+        # ciphertext already persisted on disk (0600) is the source,
+        # overlay included when one is installed.
+        _check_installed_ciphertext()
         log("secrets null in desired-state; keeping installed ciphertext 0600")
         return
     SECRETS_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(SECRETS_DIR, 0o700)
     if not (SECRETS_DIR / "age.key").exists():
         raise RuntimeError("age identity missing on VM; refusing to deploy secrets")
+    if set(desired["secrets"]) == {"rout_overlay"}:
+        spec = desired["secrets"]["rout_overlay"]
+        if spec is None:
+            # Overlay rollback: bundles stay, overlay goes. Old keys
+            # are still active at the providers, so rout falls back to
+            # the bundle values on the next activate/boot.
+            # Bundles only: removal must work even if the overlay
+            # file itself is malformed (that is the rollback case).
+            _check_installed_ciphertext(check_overlay=False)
+            (SECRETS_DIR / OVERLAY_FILENAME).unlink(missing_ok=True)
+            log(f"removed {OVERLAY_FILENAME}; rout back to bundle values")
+            return
+        _check_installed_ciphertext()
+        _install_overlay(spec)
+        return
     for key, filename in (("rout", "rout.env.sops"), ("rout_admin", "rout-admin.env.sops")):
         spec = desired["secrets"][key]
         data = fetch(spec["url"], timeout=60, phase="secrets_download",
@@ -602,7 +701,11 @@ def install_secrets(desired):
             raise RuntimeError(f"{filename}: does not look like binary SOPS ciphertext")
         write_bytes_atomic(SECRETS_DIR / filename, data, 0o600)
         log(f"installed {filename} sha256={digest[:12]}")
-
+    # Fresh full bundles are the source of truth: a stale overlay must
+    # never silently override keys the new bundles just rotated.
+    if os.path.lexists(SECRETS_DIR / OVERLAY_FILENAME):
+        (SECRETS_DIR / OVERLAY_FILENAME).unlink()
+        log(f"removed stale {OVERLAY_FILENAME} after full-bundle install")
 
 def docker_env():
     """Environment for docker CLI calls from the pull agent.

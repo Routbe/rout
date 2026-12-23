@@ -67,6 +67,29 @@ open only 80/tcp, 443/tcp and 443/udp.
    it as a no-op (installed ciphertext stays the source), so the
    presigned URLs leave main HEAD; they are expired and the objects
    deleted, so history copies are useless.
+5b. Rout-only overlay (fase-5 batch 1): instead of full bundles, a
+   generation may carry `secrets: {"rout_overlay": {url, sha256}}` --
+   a dual-recipient age file (node X25519 + operator ssh-ed25519,
+   exactly those two stanzas) whose plaintext may set only
+   `BREVO_API_KEY`, `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY` and
+   unsets every `SMTP_PASS_*` in the rout env; any other key fails
+   closed and `rout-admin` is never touched. The agent downloads it
+   like bundle ciphertext, verifies sha256 + stanzas, then runs the
+   installed bundle's `rout-secrets.py --check-overlay` (real decrypt
+   of installed bundles + candidate, allowlist merge, full
+   validation, writes nothing) before atomically installing it as
+   `/etc/rout/secrets/rout-overlay.env.age` (0600); a refused overlay
+   leaves installed state byte-identical. `rout-secrets.py` applies
+   it on every activate/boot. Rollback is a generation with
+   `secrets: {"rout_overlay": null}` (removes only the overlay; old
+   provider keys stay active until live proof, so rout falls back to
+   bundle values); the URL-removal generation after install is the
+   usual `secrets: null` no-op, and a fresh full-bundle generation
+   evicts any stale overlay. Two-step rule: the code generation
+   (self-update, `secrets: null`) must land before the overlay
+   generation, because the agent executing a generation is the
+   previous bundle's agent and a pre-overlay agent refuses the
+   `rout_overlay` shape.
 6. Every pull phase emits a `ROUT_PULL vm_epoch= generation= phase=
    http_status=/exit_code=/error=` marker to BOTH journal and
    `/dev/console` (Nova console log), with URL query strings and

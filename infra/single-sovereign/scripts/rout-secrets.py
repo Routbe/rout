@@ -8,6 +8,11 @@ Production contract:
   /run/rout-cron/runtime.env (root-owned 0600, read by PID 1 for the
   cron units) carrying exactly CRON_SECRET + CLEANUP_ORIGIN — the cron
   runner never sees the full app env;
+- an optional rout-only overlay ciphertext
+  (/etc/rout/secrets/rout-overlay.env.age, age dual-recipient) may set
+  exactly BREVO_API_KEY + SCALEWAY_ACCESS_KEY + SCALEWAY_SECRET_KEY and
+  unsets every SMTP_PASS_* key in the rout env; any other overlay key
+  fails closed and the admin env is never touched by the overlay;
 - both files are decrypted and validated before either is installed;
 - any failure removes both runtime files (fail closed, no stale secrets);
 - secret values are never printed.
@@ -53,6 +58,11 @@ ADMIN_FORBIDDEN = {
     "VAULT_TOKEN",
 }
 KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
+# Overlay allowlist (fase-5 batch 1): the only keys an overlay may set.
+# SMTP_PASS_* keys may appear in the overlay only empty (explicit unset);
+# applying an overlay always removes every SMTP_PASS_* from rout.
+OVERLAY_SET_KEYS = {"BREVO_API_KEY", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"}
+OVERLAY_UNSET_PREFIX = "SMTP_PASS_"
 PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
 
 
@@ -247,6 +257,88 @@ def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> byte
     return proc.stdout
 
 
+def decrypt_age(age_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
+    """Decrypt a plain age file (overlay) with the node identity.
+
+    The overlay is dual-recipient age (node + operator SSH), not SOPS:
+    SOPS binary mode would need the full bundle plaintext off-VM, which
+    is exactly what the overlay exists to avoid.
+    """
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": "/root" if os.geteuid() == 0 else os.environ.get("HOME", "/tmp"),
+    }
+    try:
+        proc = subprocess.run(
+            [age_bin, "--decrypt", "--identity", str(identity), str(ciphertext)],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SecretsError(f"{label}: age decrypt could not run") from exc
+    if proc.returncode != 0:
+        # Never echo stderr (same rule as sops decrypt above).
+        raise SecretsError(f"{label}: age decrypt failed (exit {proc.returncode})")
+    if not proc.stdout:
+        raise SecretsError(f"{label}: age decrypt returned empty plaintext")
+    return proc.stdout
+
+
+def parse_overlay(data: bytes) -> dict[str, str]:
+    """Overlay plaintext -> the exact set-values it may apply.
+
+    Fail closed on anything outside the allowlist: all three set-keys
+    required non-empty, SMTP_PASS_* allowed only empty (explicit
+    unset), every other key name refused. Key names in errors are
+    names only, never values.
+    """
+    values = parse_dotenv(data, "rout-overlay")
+    unknown = sorted(
+        key for key in values
+        if key not in OVERLAY_SET_KEYS
+        and not key.startswith(OVERLAY_UNSET_PREFIX)
+    )
+    if unknown:
+        raise SecretsError(
+            f"rout-overlay: keys outside allowlist {','.join(unknown)}")
+    missing = sorted(OVERLAY_SET_KEYS - values.keys())
+    if missing:
+        raise SecretsError(
+            f"rout-overlay: missing required keys {','.join(missing)}")
+    for key in sorted(OVERLAY_SET_KEYS):
+        value = values[key]
+        if not value or PLACEHOLDER_RE.fullmatch(value):
+            raise SecretsError(
+                f"rout-overlay: {key} is empty or a placeholder")
+        if any(char.isspace() for char in value):
+            raise SecretsError(f"rout-overlay: {key} contains whitespace")
+    for key in sorted(values):
+        if key.startswith(OVERLAY_UNSET_PREFIX) and values[key]:
+            raise SecretsError(
+                f"rout-overlay: {key} must be empty (unset-only)")
+    return {key: values[key] for key in sorted(OVERLAY_SET_KEYS)}
+
+
+def apply_overlay(
+    app_values: dict[str, str], overlay_values: dict[str, str]
+) -> tuple[dict[str, str], list[str]]:
+    """Rout values with overlay set-keys applied and SMTP_PASS_* removed.
+
+    Returns (merged, removed_names). Admin values never pass through
+    here; the overlay is rout-only by construction.
+    """
+    merged = dict(app_values)
+    merged.update(overlay_values)
+    removed = sorted(
+        key for key in merged if key.startswith(OVERLAY_UNSET_PREFIX))
+    for key in removed:
+        del merged[key]
+    return merged, removed
+
+
 def write_atomic(path: Path, data: bytes, uid: int) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=".runtime.env.", dir=str(path.parent))
     tmp = Path(tmp_name)
@@ -280,7 +372,53 @@ def remove_runtime(paths: list[Path]) -> None:
             pass
 
 
-def main() -> int:
+def load_values(
+    identity: Path,
+    app_ciphertext: Path,
+    admin_ciphertext: Path,
+    overlay_ciphertext: Path | None,
+    sops_bin: str,
+    age_bin: str,
+) -> tuple[dict[str, str], dict[str, str], list[str]]:
+    """Decrypt + validate rout/admin, applying the rout overlay if given.
+
+    Returns (app_values, admin_values, removed_smtp_names). The overlay
+    touches rout only; admin values are returned exactly as decrypted.
+    """
+    check_regular_file(identity, "age identity", 0o600)
+    check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
+    check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o600)
+    app_plain = decrypt(sops_bin, identity, app_ciphertext, "rout")
+    admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
+    app_values = parse_dotenv(app_plain, "rout")
+    admin_values = parse_dotenv(admin_plain, "rout-admin")
+    removed: list[str] = []
+    if overlay_ciphertext is not None:
+        check_regular_file(overlay_ciphertext, "rout overlay ciphertext", 0o600)
+        overlay_plain = decrypt_age(
+            age_bin, identity, overlay_ciphertext, "rout-overlay")
+        app_values, removed = apply_overlay(
+            app_values, parse_overlay(overlay_plain))
+    validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
+    validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
+    return app_values, admin_values, removed
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Pre-install proof for rout-pull: decrypt the installed bundles
+    # plus a candidate overlay and validate the merged rout env,
+    # writing nothing and never removing live runtime files. A bad
+    # overlay is refused before it can be installed, so it can never
+    # reach a boot where fail-closed would remove the runtime envs.
+    check_overlay: Path | None = None
+    if argv:
+        if len(argv) == 2 and argv[0] == "--check-overlay":
+            check_overlay = Path(argv[1])
+        else:
+            print("rout-secrets: FAIL usage: rout-secrets.py "
+                  "[--check-overlay <age-file>]", file=sys.stderr)
+            return 2
     secrets_dir = env_path("ROUT_SECRETS_DIR", "/etc/rout/secrets")
     identity = env_path("ROUT_SECRETS_AGE_KEY", str(secrets_dir / "age.key"))
     app_ciphertext = env_path(
@@ -288,6 +426,10 @@ def main() -> int:
     )
     admin_ciphertext = env_path(
         "ROUT_SECRETS_ADMIN_CIPHERTEXT", str(secrets_dir / "rout-admin.env.sops")
+    )
+    installed_overlay = env_path(
+        "ROUT_SECRETS_OVERLAY_CIPHERTEXT",
+        str(secrets_dir / "rout-overlay.env.age"),
     )
     app_runtime = env_path("ROUT_SECRETS_APP_RUNTIME", "/run/rout-app/runtime.env")
     admin_runtime = env_path(
@@ -301,12 +443,28 @@ def main() -> int:
     cron_uid = int(os.environ.get(
         "ROUT_SECRETS_CRON_UID", "0" if os.geteuid() == 0 else str(os.geteuid())))
     sops_bin = os.environ.get("ROUT_SECRETS_SOPS_BIN", "/usr/bin/sops")
+    age_bin = os.environ.get("ROUT_SECRETS_AGE_BIN", "/usr/bin/age")
     runtime_paths = [app_runtime, admin_runtime, cron_runtime]
 
+    if check_overlay is not None:
+        try:
+            _, _, removed = load_values(
+                identity, app_ciphertext, admin_ciphertext,
+                check_overlay, sops_bin, age_bin)
+        except (SecretsError, OSError, ValueError) as exc:
+            print(f"rout-secrets: FAIL check-overlay {exc}", file=sys.stderr)
+            return 1
+        print("ROUT_STEP=overlay_check_ok rout-only "
+              f"set={','.join(sorted(OVERLAY_SET_KEYS))} "
+              f"unset={','.join(removed) if removed else 'none'} "
+              "admin=untouched")
+        return 0
+
+    # lexists, not exists: a dangling symlink overlay must fail closed
+    # in load_values, never be silently ignored as "no overlay".
+    overlay_ciphertext = (
+        installed_overlay if os.path.lexists(installed_overlay) else None)
     try:
-        check_regular_file(identity, "age identity", 0o600)
-        check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
-        check_regular_file(admin_ciphertext, "rout-admin ciphertext", 0o600)
         ensure_runtime_dir(app_runtime, "rout")
         ensure_runtime_dir(admin_runtime, "rout-admin")
         ensure_runtime_dir(cron_runtime, "rout-cron")
@@ -314,12 +472,9 @@ def main() -> int:
         check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
         check_runtime_dir(cron_runtime, cron_uid, "rout-cron")
 
-        app_plain = decrypt(sops_bin, identity, app_ciphertext, "rout")
-        admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
-        app_values = parse_dotenv(app_plain, "rout")
-        admin_values = parse_dotenv(admin_plain, "rout-admin")
-        validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
-        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
+        app_values, admin_values, removed = load_values(
+            identity, app_ciphertext, admin_ciphertext,
+            overlay_ciphertext, sops_bin, age_bin)
 
         # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
@@ -346,8 +501,12 @@ def main() -> int:
         boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     except OSError:
         boot_id = "unknown"
+    overlay_state = (
+        "rout-only set=" + ",".join(sorted(OVERLAY_SET_KEYS))
+        + " unset=" + (",".join(removed) if removed else "none")
+        if overlay_ciphertext is not None else "none")
     # Console-visible reboot proof marker; contains no secret material.
-    print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin+cron decrypted to tmpfs mode=0600")
+    print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin+cron decrypted to tmpfs mode=0600 overlay={overlay_state}")
     return 0
 
 
