@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly ROUT secrets custody export (plus shortly after boot)
+
+[Timer]
+OnBootSec=20min
+OnCalendar=weekly
+Persistent=true
+Unit=rout-custody-export.service
+
+[Install]
+WantedBy=timers.target

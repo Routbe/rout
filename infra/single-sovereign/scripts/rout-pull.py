@@ -1126,6 +1126,13 @@ def activate():
         if (SYSTEMD_DIR / "rout-prune.timer").exists():
             run([SYSTEMCTL, "enable", "rout-prune.timer"])
             run([SYSTEMCTL, "start", "rout-prune.timer"])
+        # Blind dual-recipient custody export (weekly + on boot);
+        # same rollback guard as prune. Starting the timer does not
+        # run the export now: OnBootSec is relative to boot, and
+        # Persistent catches a missed weekly slot.
+        if (SYSTEMD_DIR / "rout-custody-export.timer").exists():
+            run([SYSTEMCTL, "enable", "rout-custody-export.timer"])
+            run([SYSTEMCTL, "start", "rout-custody-export.timer"])
         try:
             run([SYSTEMCTL, "restart", "rout-single.service"])
         except Exception:

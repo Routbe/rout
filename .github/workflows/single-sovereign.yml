@@ -61,6 +61,61 @@ jobs:
           echo "runtime_directory_fix_ok"
           grep -q 'Requires=docker.service rout-secrets.service' \
             infra/single-sovereign/systemd/rout-single.service
+      - name: Custody export dual-recipient + negatives (real age/ssh)
+        run: |
+          set -euo pipefail
+          AGE_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age" \
+          AGE_KEYGEN_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age-keygen" \
+            python3 infra/single-sovereign/ci/test-custody.py
+          systemd-analyze verify infra/single-sovereign/systemd/rout-custody-export.service infra/single-sovereign/systemd/rout-custody-export.timer infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'OnCalendar=weekly' infra/single-sovereign/systemd/rout-custody-export.timer
+          grep -q 'OnBootSec=20min' infra/single-sovereign/systemd/rout-custody-export.timer
+          grep -q 'StandardOutput=journal+console' infra/single-sovereign/systemd/rout-custody-export.service
+          grep -q 'StateDirectory=rout/custody' infra/single-sovereign/systemd/rout-custody-export.service
+          grep -q 'rout-custody-export.timer' infra/single-sovereign/scripts/install.sh
+          grep -q '"enable", "rout-custody-export.timer"' infra/single-sovereign/scripts/rout-pull.py
+          # Runtime proof under the exact unit sandbox shape: root with
+          # only CAP_DAC_READ_SEARCH must still read 0600 runtime envs
+          # owned by the app uid, and StateDirectory must make the
+          # ProtectSystem=strict namespace setup succeed on a fresh
+          # node (gen19 lesson). Dummy values only, never printed.
+          # ProtectHome hides /home/runner (workspace + RUNNER_TEMP)
+          # and PrivateTmp hides /tmp: stage script, age and fixtures
+          # under /opt like the VM bundle path (cron sandbox lesson).
+          sudo mkdir -p /opt/rout-custody-ci
+          sudo cp infra/single-sovereign/scripts/rout-custody-export.py /opt/rout-custody-ci/
+          sudo cp "$RUNNER_TEMP/rout-secrets-tools/age/age" /opt/rout-custody-ci/age
+          sudo chmod 755 /opt/rout-custody-ci/age
+          for section in app admin cron; do
+            printf "DUMMY_KEY='ci-dummy-%s-value'\n" "$section" | sudo tee "/opt/rout-custody-ci/$section.env" >/dev/null
+            sudo chmod 600 "/opt/rout-custody-ci/$section.env"
+          done
+          sudo chown 10001:10001 /opt/rout-custody-ci/app.env /opt/rout-custody-ci/admin.env
+          sudo rm -rf /var/lib/rout/custody
+          sudo systemd-run --wait --pipe \
+            -p User=root -p Group=root -p UMask=0077 \
+            -p StateDirectory=rout/custody -p StateDirectoryMode=0700 \
+            -p NoNewPrivileges=yes -p PrivateTmp=yes -p PrivateDevices=yes \
+            -p ProtectSystem=strict -p ReadWritePaths=/var/lib/rout/custody \
+            -p ProtectHome=yes -p ProtectKernelTunables=yes \
+            -p ProtectKernelModules=yes -p ProtectControlGroups=yes \
+            -p ProtectClock=yes -p ProtectHostname=yes \
+            -p RestrictAddressFamilies=AF_UNIX -p IPAddressDeny=any \
+            -p LockPersonality=yes -p MemoryDenyWriteExecute=yes \
+            -p CapabilityBoundingSet=CAP_DAC_READ_SEARCH \
+            -E ROUT_CUSTODY_APP_RUNTIME=/opt/rout-custody-ci/app.env \
+            -E ROUT_CUSTODY_ADMIN_RUNTIME=/opt/rout-custody-ci/admin.env \
+            -E ROUT_CUSTODY_CRON_RUNTIME=/opt/rout-custody-ci/cron.env \
+            -E ROUT_CUSTODY_AGE_BIN=/opt/rout-custody-ci/age \
+            /usr/bin/python3 /opt/rout-custody-ci/rout-custody-export.py \
+            | tee "$RUNNER_TEMP/custody-sandbox.log"
+          grep -q 'ROUT_CUSTODY_BEGIN v1' "$RUNNER_TEMP/custody-sandbox.log"
+          grep -q 'counts rout=1 admin=1 cron=1 total=3' "$RUNNER_TEMP/custody-sandbox.log"
+          grep -q 'ROUT_CUSTODY_END sha256=' "$RUNNER_TEMP/custody-sandbox.log"
+          ! grep -q 'ci-dummy' "$RUNNER_TEMP/custody-sandbox.log"
+          test "$(sudo stat -c %a /var/lib/rout/custody)" = 700
+          test "$(sudo stat -c %a /var/lib/rout/custody/rout-all-secrets-custody.env.age)" = 600
+          echo custody_sandbox_ok
       - name: Static bundle gates
         run: |
           set -euo pipefail

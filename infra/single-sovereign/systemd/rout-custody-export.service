@@ -1,0 +1,46 @@
+[Unit]
+Description=Blind dual-recipient age custody export of ROUT runtime secrets
+After=rout-secrets.service
+Wants=rout-secrets.service
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+# Ciphertext + counts/sha256/base64 markers must be retrievable blind
+# from journal+console (no SSH); plaintext never reaches either.
+StandardOutput=journal+console
+StandardError=journal+console
+ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/rout-custody-export.py
+TimeoutStartSec=120
+# StateDirectory creates /var/lib/rout/custody (0700, root) before the
+# mount namespace is set up, so ProtectSystem=strict + ReadWritePaths
+# cannot fail namespace setup on a fresh node (gen19 lesson).
+StateDirectory=rout/custody
+StateDirectoryMode=0700
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rout/custody
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+# Only DAC read override: app/admin runtime.env are 0600 owned by
+# 10001/10002, so root without it cannot read them (empty bounding
+# set would fail every export); nothing here writes outside the
+# root-owned custody dir.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
