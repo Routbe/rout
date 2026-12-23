@@ -3010,7 +3010,7 @@
    "name": "PUBLIC_REF_SECRET",
    "class": "optional-secret",
    "owner": "rout-app",
-   "rotation": "generate-new-at-cutover",
+   "rotation": "dual-verify-then-retire",
    "inCode": true,
    "codeFiles": [
     "src/lib/auth/public-ref.server.ts"
@@ -3021,6 +3021,18 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "PUBLIC_REF_SECRET_V2",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/public-ref.server.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelAdmin": false
   },
   {
