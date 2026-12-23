@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly ROUT Object Storage proof (plus shortly after boot)
+
+[Timer]
+OnBootSec=25min
+OnCalendar=weekly
+Persistent=true
+Unit=rout-storage-check.service
+
+[Install]
+WantedBy=timers.target

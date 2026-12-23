@@ -48,7 +48,8 @@ def main():
                      "rout-prune.service", "rout-prune.timer",
                      "rout-custody-export.service",
                      "rout-custody-export.timer",
-                     "rout-storage-check.service"):
+                     "rout-storage-check.service",
+                     "rout-storage-check.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         # Cron schedule: all 16 generated timers + service + heartbeat.
         for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
@@ -256,6 +257,7 @@ def main():
         assert (root / "etc/systemd/system/rout-custody-export.timer").exists()
         assert (root / "etc/systemd/system/rout-custody-export.service").exists()
         assert (root / "etc/systemd/system/rout-storage-check.service").exists()
+        assert (root / "etc/systemd/system/rout-storage-check.timer").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
         assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
@@ -288,6 +290,8 @@ def main():
         assert "systemctl enable rout-prune.timer" in log, log
         assert "systemctl enable rout-custody-export.timer" in log, log
         assert "systemctl start rout-custody-export.timer" in log, log
+        assert "systemctl enable rout-storage-check.timer" in log, log
+        assert "systemctl start rout-storage-check.timer" in log, log
         # Timer alone never fires on deploy (gen37: OnBootSec already
         # past, weekly not missed): activate() starts the service
         # itself exactly once for the generation, after the restart.
