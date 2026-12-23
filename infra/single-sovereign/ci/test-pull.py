@@ -423,6 +423,10 @@ def main():
         nft = (BUNDLE / "nftables-single.nft").read_text()
         assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
         assert 'iifname "br-*" udp dport {443} accept' in nft, nft
+        # Admin SMTP egress: exactly one 465 rule, admin bridge source
+        # + pinned mail.infomaniak.com destinations only.
+        assert nft.count("dport 465") == 1, nft
+        assert "ip saddr 172.31.241.0/24 ip daddr {83.166.143.44, 83.166.143.45} tcp dport 465 counter accept" in nft, nft
         assert 'br-*" tcp dport {53' not in nft and 'br-*" udp dport {53' not in nft, nft
         assert '5053' not in nft, nft
         # Rollback compat: a pinned Dockerfile without an unbound

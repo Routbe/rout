@@ -61,6 +61,12 @@ table inet rout_single {
     # database_verification_failed: egress was 53/80/443 only, and
     # Boot e2e ci-db is intra-bridge so CI never caught it).
     iifname "br-*" tcp dport {80,443,5432} accept
+    # Admin SMTP only (ADR-4): rout-admin bridge -> pinned
+    # mail.infomaniak.com A records (DNSSEC-validated 2026-12-23),
+    # TCP 465 implicit TLS. No other source, destination or port;
+    # if Infomaniak rotates these addresses mail fails closed and
+    # this pin must be re-resolved before the next generation.
+    ip saddr 172.31.241.0/24 ip daddr {83.166.143.44, 83.166.143.45} tcp dport 465 counter accept
     iifname "docker0" udp dport {53,443} accept
     iifname "br-*" udp dport {443} accept
     # Intra-bridge container traffic when br_netfilter routes bridged

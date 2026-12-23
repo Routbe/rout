@@ -22,27 +22,36 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Mail contract (2026-12-19): sign-in mail leaves via Brevo HTTPS 443
-# on both hosts. SMTP 465/587 is dropped by nftables egress, so a
-# bundle without MAIL_PROVIDER=brevo + a v3 BREVO_API_KEY silently
-# loses every login mail; refuse to boot instead. MAIL_TRANSPORT must
-# stay unset (any value disables the legacy Brevo route), and the CI
-# fake-Brevo override must never reach production.
-MAIL_REQUIRED = {"MAIL_PROVIDER", "BREVO_API_KEY"}
-MAIL_FORBIDDEN = {"MAIL_TRANSPORT", "BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO"}
+# Mail contract (2026-12-23, ADR-4): rout sends via Brevo HTTPS 443;
+# rout-admin sends via its own Infomaniak SMTP device passwords and
+# carries NO Brevo key. nftables opens TCP 465 only from the admin
+# bridge (172.31.241.0/24) to the pinned mail.infomaniak.com addresses.
+# A bundle that does not match its contract silently loses login mail;
+# refuse to boot instead. CI fake-Brevo overrides never reach prod.
+APP_MAIL_REQUIRED = {"MAIL_PROVIDER", "BREVO_API_KEY"}
+APP_MAIL_FORBIDDEN = {"MAIL_TRANSPORT", "BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO"}
+ADMIN_MAIL_REQUIRED = {
+    "MAIL_TRANSPORT", "SMTP_HOST", "SMTP_PORT",
+    "SMTP_USER_AUTH", "SMTP_PASS_AUTH",
+    "SMTP_USER_SYSTEM", "SMTP_PASS_SYSTEM",
+}
+ADMIN_MAIL_FORBIDDEN = {
+    "MAIL_PROVIDER", "BREVO_API_KEY",
+    "BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO",
+}
 APP_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
     "CRON_SECRET",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
-} | MAIL_REQUIRED
+} | APP_MAIL_REQUIRED
 ADMIN_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
-} | MAIL_REQUIRED
+} | ADMIN_MAIL_REQUIRED
 ADMIN_FORBIDDEN = {
     "ROUT_VAULT_KEK",
     "PSP_ENCRYPTION_KEY",
@@ -191,7 +200,7 @@ def render_runtime(values: dict[str, str]) -> bytes:
     return ("\n".join(lines) + "\n").encode()
 
 
-def validate(values: dict[str, str], required: set[str], forbidden: set[str], label: str) -> None:
+def validate(values: dict[str, str], required: set[str], forbidden: set[str], label: str, mail: str) -> None:
     missing = sorted(required - values.keys())
     if missing:
         raise SecretsError(f"{label}: missing required keys {','.join(missing)}")
@@ -203,10 +212,26 @@ def validate(values: dict[str, str], required: set[str], forbidden: set[str], la
         if not value or PLACEHOLDER_RE.fullmatch(value):
             raise SecretsError(f"{label}: required key {key} is empty or a placeholder")
     # Mail contract values (names only in errors, never values).
-    if values.get("MAIL_PROVIDER", "").strip().lower() != "brevo":
-        raise SecretsError(f"{label}: MAIL_PROVIDER must be brevo (HTTPS 443; SMTP egress is dropped)")
-    if not re.fullmatch(r"xkeysib-[A-Za-z0-9_-]{16,}", values.get("BREVO_API_KEY", "").strip()):
-        raise SecretsError(f"{label}: BREVO_API_KEY missing or not a v3 xkeysib- key")
+    if mail == "brevo":
+        if values.get("MAIL_PROVIDER", "").strip().lower() != "brevo":
+            raise SecretsError(f"{label}: MAIL_PROVIDER must be brevo (HTTPS 443)")
+        if not re.fullmatch(r"xkeysib-[A-Za-z0-9_-]{16,}", values.get("BREVO_API_KEY", "").strip()):
+            raise SecretsError(f"{label}: BREVO_API_KEY missing or not a v3 xkeysib- key")
+    elif mail == "smtp":
+        # Exact pin: nft egress 465 reaches only mail.infomaniak.com,
+        # so any other host/port/user would silently lose login mail.
+        exact = {
+            "MAIL_TRANSPORT": "infomaniak-smtp",
+            "SMTP_HOST": "mail.infomaniak.com",
+            "SMTP_PORT": "465",
+            "SMTP_USER_AUTH": "auth@rout.be",
+            "SMTP_USER_SYSTEM": "system@rout.be",
+        }
+        for key, want in exact.items():
+            if values.get(key, "").strip() != want:
+                raise SecretsError(f"{label}: {key} must be {want}")
+    else:
+        raise SecretsError(f"{label}: unknown mail contract {mail}")
 
 
 def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
@@ -318,8 +343,8 @@ def main() -> int:
         admin_plain = decrypt(sops_bin, identity, admin_ciphertext, "rout-admin")
         app_values = parse_dotenv(app_plain, "rout")
         admin_values = parse_dotenv(admin_plain, "rout-admin")
-        validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
-        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
+        validate(app_values, APP_REQUIRED, APP_MAIL_FORBIDDEN, "rout", "brevo")
+        validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | ADMIN_MAIL_FORBIDDEN, "rout-admin", "smtp")
 
         # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.

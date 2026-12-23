@@ -36,8 +36,13 @@ MAIL_PROVIDER=brevo
 BREVO_API_KEY=xkeysib-ci0123456789abcdef
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
-MAIL_PROVIDER=brevo
-BREVO_API_KEY=xkeysib-ci0123456789abcdef
+MAIL_TRANSPORT=infomaniak-smtp
+SMTP_HOST=mail.infomaniak.com
+SMTP_PORT=465
+SMTP_USER_AUTH=auth@rout.be
+SMTP_PASS_AUTH=ci-admin-auth-device-password
+SMTP_USER_SYSTEM=system@rout.be
+SMTP_PASS_SYSTEM=ci-admin-system-device-password
 PUBLIC_ORIGIN=https://rout.dlp.li
 DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
 BETTER_AUTH_SECRET=ci-auth-secret-value
@@ -90,7 +95,7 @@ run_ok() {
   # Values must be single-quoted literal dotenv (gen6 interpolation
   # blanking; gen11 $$ may not collapse in VM compose 2.26).
   grep -q "^CRON_SECRET='" "$ROUT_SECRETS_APP_RUNTIME"
-  if grep -Eq '^(ROUT_VAULT_KEK|CRON_SECRET)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  if grep -Eq '^(ROUT_VAULT_KEK|CRON_SECRET|BREVO_API_KEY|MAIL_PROVIDER)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
     echo "forbidden material in admin runtime env" >&2; exit 1
   fi
 }
@@ -182,12 +187,18 @@ expect_fail_closed mail-provider-not-brevo
 cp "$WORK/rout.plain.env" "$WORK/rout-mail.env"; echo 'MAIL_TRANSPORT=infomaniak-smtp' >>"$WORK/rout-mail.env"
 encrypt "$WORK/rout-mail.env" "$WORK/secrets/rout.env.sops"
 expect_fail_closed mail-transport-set
-grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" | sed 's/^BREVO_API_KEY=.*/BREVO_API_KEY=xsmtpsib-wrongkind0123456789/' >"$WORK/admin-mail.env"
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" >"$WORK/admin-mail.env"; echo 'BREVO_API_KEY=xkeysib-ci0123456789abcdef' >>"$WORK/admin-mail.env"
 encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
-expect_fail_closed brevo-key-wrong-kind
-grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" >"$WORK/admin-mail.env"; echo 'BREVO_ENDPOINT_OVERRIDE=http://127.0.0.1:9/x' >>"$WORK/admin-mail.env"
+expect_fail_closed brevo-key-in-admin
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" | sed 's/^SMTP_HOST=.*/SMTP_HOST=evil.example.com/' >"$WORK/admin-mail.env"
 encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
-expect_fail_closed brevo-override-in-prod
+expect_fail_closed admin-smtp-host-not-pinned
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" | sed 's/^SMTP_PORT=.*/SMTP_PORT=587/' >"$WORK/admin-mail.env"
+encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed admin-smtp-port-not-465
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" | grep -v '^SMTP_PASS_AUTH=' >"$WORK/admin-mail.env"
+encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed admin-smtp-pass-missing
 restore_good
 
 # Identity permissions and symlink ciphertext are refused before decrypt.
