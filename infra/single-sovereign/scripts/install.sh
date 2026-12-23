@@ -34,7 +34,7 @@ nft -c -f /etc/nftables.conf && nft -f /etc/nftables.conf
 cp "$BUNDLE_DIR"/systemd/*.service "$BUNDLE_DIR"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 install -d -m 0700 /var/lib/rout/custody
-systemctl enable --now rout-secrets.service rout-single.service rout-ram-sampler.service rout-alert-check.timer rout-custody-export.timer
+systemctl enable --now rout-secrets.service rout-single.service rout-ram-sampler.service rout-alert-check.timer rout-custody-export.timer rout-storage-check.timer
 # Cron units run as uid 10004; systemd refuses a bare numeric uid
 # without a passwd entry (217/USER), so create the system user first.
 getent group rout-cron >/dev/null 2>&1 || groupadd --system --gid 10004 rout-cron

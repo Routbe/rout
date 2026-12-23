@@ -1360,6 +1360,12 @@ def activate():
         if (SYSTEMD_DIR / "rout-custody-export.timer").exists():
             run([SYSTEMCTL, "enable", "rout-custody-export.timer"])
             run([SYSTEMCTL, "start", "rout-custody-export.timer"])
+        # Blind storage proof backstop (weekly + on boot), same
+        # rollback guard; the per-generation trigger below is the
+        # deploy-time proof, the timer covers reboot/quiet weeks.
+        if (SYSTEMD_DIR / "rout-storage-check.timer").exists():
+            run([SYSTEMCTL, "enable", "rout-storage-check.timer"])
+            run([SYSTEMCTL, "start", "rout-storage-check.timer"])
         try:
             run([SYSTEMCTL, "restart", "rout-single.service"])
         except Exception:

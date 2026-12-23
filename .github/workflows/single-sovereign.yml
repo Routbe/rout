@@ -124,6 +124,10 @@ jobs:
           grep -q 'StandardOutput=journal+console' infra/single-sovereign/systemd/rout-storage-check.service
           grep -q 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH' infra/single-sovereign/systemd/rout-storage-check.service
           grep -q '"start", "rout-storage-check.service"' infra/single-sovereign/scripts/rout-pull.py
+          systemd-analyze verify infra/single-sovereign/systemd/rout-storage-check.timer
+          grep -q 'OnCalendar=weekly' infra/single-sovereign/systemd/rout-storage-check.timer
+          grep -q 'rout-storage-check.timer' infra/single-sovereign/scripts/install.sh
+          grep -q '"enable", "rout-storage-check.timer"' infra/single-sovereign/scripts/rout-pull.py
       - name: Static bundle gates
         run: |
           set -euo pipefail
