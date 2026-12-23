@@ -8,8 +8,9 @@
     "ci/init.sql": "sha256:33b10e19bf98cdaad1beb5cca024d356dbf46d18d27d4934fe327f94c045c1b0",
     "ci/test-cron.py": "sha256:1572a5ef1cd23318004e166b0ca133308be7a61aaa69bc080fca60a15dc1c129",
     "ci/test-custody.py": "sha256:02f2f38c27d214631eebf7cd9591b3f0ccc1c2654d23a0c53e6901a058dd7cbd",
-    "ci/test-pull.py": "sha256:1e6aab6ff1dd0c235ae291be15208a4a2e6e216711b3e15e82736a93c2be60b7",
+    "ci/test-pull.py": "sha256:ff919c1401657c005418e297ef08eb2f0c5292901b68648eed450305f9ba8228",
     "ci/test-secrets.sh": "sha256:fd928a502318daf16b1decc5dbb3306a2d260ecb7b5b8b66c7354abcd8a45c2a",
+    "ci/test-storage-check.py": "sha256:15114d15f5c3adcdbafed386b767db2e753e444272dace8b978966a5fd5c75cc",
     "ci/unbound.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc",
     "cloud-init.yaml": "sha256:8f1d64a040d0fcfdca8a9fc8802b732c19c322651b5b0b40e84129ddf4c708e3",
     "compose.ci.yml": "sha256:dc19a3b98e705e544132adc81acf27ed4305fec058f315221b93d048959a7ca6",
@@ -36,8 +37,9 @@
     "scripts/rout-cron.py": "sha256:3f5a0665621ae4fa1aed0395070e7e7cd958a669270656af693a215352183734",
     "scripts/rout-custody-export.py": "sha256:6a58fd798acc3431dcef062175eb95d5136992536631daa3e9629318cd512002",
     "scripts/rout-prune.py": "sha256:e1e0cf66af2e2e829a3756278b0c35d8339a21e304a849ec6c9fe9bbd3119524",
-    "scripts/rout-pull.py": "sha256:c92e55793e1af3fd9be09522ccb30dc3848ac7d0dd23883047c8ff8d83578eee",
+    "scripts/rout-pull.py": "sha256:16722ada09c7de0738d50138e8d698510db8bd12876cc71abdfd92983d81145e",
     "scripts/rout-secrets.py": "sha256:21a31cab4c360d99fb4b41e9d632776470a6eac5341386c77ade014d55185455",
+    "scripts/rout-storage-check.py": "sha256:eb4a2418623d061c1ae45592ec54c721f171027180ab3f04d6392f524a80a52a",
     "scripts/verify-bundle.py": "sha256:a12fbf342da2d44b2221e2f63a704140f699b1bc5be55818e59162aae39b7d42",
     "systemd/journald.conf.d/rout.conf": "sha256:b9b170cbf99d97708665dfc39210290b940a3a8103c345b9ec329e7f107ec7ce",
     "systemd/rout-alert-check.service": "sha256:eaf3cb6d012054cd22a7f725a4a8f6c5d1845f170739757abd7ec2e3a7b7ed35",
@@ -71,6 +73,7 @@
     "systemd/rout-ram-sampler.service": "sha256:46998055e27f2f8819897bca100d08d4abc3ee1b9eafb7076684f716a6e498eb",
     "systemd/rout-secrets.service": "sha256:c8acd56e958a43db2ee4e73ad66ec869df130635acf695368cebead4b0f1cc3b",
     "systemd/rout-single.service": "sha256:4e8dbe1ca6e4cf6fa1fff29b51799afd85ef0b6fa4274db47e8a381305018737",
+    "systemd/rout-storage-check.service": "sha256:74ba3987e96622366295550699b76f14ec22dbac964e0809063b7913aa17ba5e",
     "unbound/rout.conf": "sha256:fa21c3f358f309bfe2af919fe91b9f34235a403e3970f0a86d8dfa3b8d6d6112"
   }
 }

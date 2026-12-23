@@ -42,10 +42,13 @@ def main():
         # carries its script (stale-unit guard), like the prod bundle.
         shutil.copyfile(BUNDLE / "scripts/rout-custody-export.py",
                         bundle / "scripts/rout-custody-export.py")
+        shutil.copyfile(BUNDLE / "scripts/rout-storage-check.py",
+                        bundle / "scripts/rout-storage-check.py")
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
                      "rout-prune.service", "rout-prune.timer",
                      "rout-custody-export.service",
-                     "rout-custody-export.timer"):
+                     "rout-custody-export.timer",
+                     "rout-storage-check.service"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         # Cron schedule: all 16 generated timers + service + heartbeat.
         for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
@@ -158,7 +161,10 @@ def main():
             # it and continue, never fail the generation.
             "if [ \"$CUSTODY_STUB_FAIL\" = 1 ] && "
             "[ \"$1 $2\" = \"start rout-custody-export.service\" ]; then\n"
-            " echo 'custody stub boom' >&2; exit 1; fi\n")
+            " echo 'custody stub boom' >&2; exit 1; fi\n"
+            "if [ \"$STORAGE_STUB_FAIL\" = 1 ] && "
+            "[ \"$1 $2\" = \"start rout-storage-check.service\" ]; then\n"
+            " echo 'storage stub boom' >&2; exit 1; fi\n")
         (stubbin / "dockerd").write_text(
             f"#!/bin/sh\necho \"dockerd $*\" >> {calls}\n")
         for f in stubbin.iterdir():
@@ -249,6 +255,7 @@ def main():
         assert (root / "etc/systemd/system/rout-prune.service").exists()
         assert (root / "etc/systemd/system/rout-custody-export.timer").exists()
         assert (root / "etc/systemd/system/rout-custody-export.service").exists()
+        assert (root / "etc/systemd/system/rout-storage-check.service").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
         assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
@@ -290,6 +297,14 @@ def main():
         custody_state = json.loads(
             (root / "var/lib/rout-pull/custody-export.json").read_text())
         assert custody_state["generation"] == 1, custody_state
+        # Storage proof likewise: started once by activate(), after
+        # the restart, marker recorded for the generation.
+        assert log.count("systemctl start rout-storage-check.service") == 1, log
+        assert log.index("systemctl restart rout-single.service") < \
+            log.index("systemctl start rout-storage-check.service"), log
+        storage_state = json.loads(
+            (root / "var/lib/rout-pull/storage-check.json").read_text())
+        assert storage_state["generation"] == 1, storage_state
         # Legacy node is active: all 16 cron timers + heartbeat enabled
         # and started, baseline written, no standby marker.
         cron_timers = sorted(p.name for p in
@@ -313,6 +328,7 @@ def main():
         pull(0)
         assert "docker build" not in calls.read_text()
         assert "rout-custody-export.service" not in calls.read_text()
+        assert "rout-storage-check.service" not in calls.read_text()
 
         # origin/main must move on fetch (explicit refspec): advance the
         # bare main, then a generation pinning the new commit applies.
@@ -325,12 +341,20 @@ def main():
         calls.write_text("")
         # Custody start fails this generation: log-only, the apply
         # still lands and records generation 2.
-        r = pull(0, {"CUSTODY_STUB_FAIL": "1"})
+        r = pull(0, {"CUSTODY_STUB_FAIL": "1", "STORAGE_STUB_FAIL": "1"})
         assert "custody-export: start failed rc=1 generation=2" in \
             r.stdout, r.stdout
         assert "log only, activate continues" in r.stdout, r.stdout
         assert calls.read_text().count(
             "systemctl start rout-custody-export.service") == 1
+        # Storage-check start failure is log-only too, marker unmoved.
+        assert "storage-check: start failed rc=1 generation=2" in \
+            r.stdout, r.stdout
+        assert calls.read_text().count(
+            "systemctl start rout-storage-check.service") == 1
+        storage_state = json.loads(
+            (root / "var/lib/rout-pull/storage-check.json").read_text())
+        assert storage_state["generation"] == 1, storage_state
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 2 and applied["commit"] == new_sha
         # Failed start does not advance the once-per-generation
@@ -357,6 +381,7 @@ def main():
         # Secrets-url-removal noop never activates, so it never
         # triggers a custody export either.
         assert "rout-custody-export.service" not in calls.read_text()
+        assert "rout-storage-check.service" not in calls.read_text()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 3, applied
         prev = json.loads((root / "var/lib/rout-pull/applied-prev.json").read_text())
@@ -1096,7 +1121,7 @@ def main():
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
               "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, check-alerts-bounded-tail-50mb, cron-active-standby-promotion, "
               "auto-rollback-n-1, circuit-breaker-3, diag-sidecars, "
-              "custody-export-once-per-generation-log-only-failure, ""overlay-generations")
+              "custody-export+storage-check-once-per-generation-log-only-failure, ""overlay-generations")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

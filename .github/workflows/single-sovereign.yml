@@ -116,6 +116,14 @@ jobs:
           test "$(sudo stat -c %a /var/lib/rout/custody)" = 700
           test "$(sudo stat -c %a /var/lib/rout/custody/rout-all-secrets-custody.env.age)" = 600
           echo custody_sandbox_ok
+      - name: Storage check resolver + SigV4 + names-only (fake S3)
+        run: |
+          set -euo pipefail
+          python3 infra/single-sovereign/ci/test-storage-check.py
+          systemd-analyze verify infra/single-sovereign/systemd/rout-storage-check.service infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'StandardOutput=journal+console' infra/single-sovereign/systemd/rout-storage-check.service
+          grep -q 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH' infra/single-sovereign/systemd/rout-storage-check.service
+          grep -q '"start", "rout-storage-check.service"' infra/single-sovereign/scripts/rout-pull.py
       - name: Static bundle gates
         run: |
           set -euo pipefail
