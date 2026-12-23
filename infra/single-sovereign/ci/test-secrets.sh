@@ -7,8 +7,12 @@ set -eu
 cd "$(dirname "$0")/.."
 SOPS_BIN=${SOPS_BIN:-sops}
 AGE_KEYGEN_BIN=${AGE_KEYGEN_BIN:-age-keygen}
+# age binary sits beside age-keygen in the pinned CI tarball.
+AGE_BIN=${AGE_BIN:-$(dirname "$AGE_KEYGEN_BIN")/age}
+[ -x "$AGE_BIN" ] || AGE_BIN=age
 command -v "$SOPS_BIN" >/dev/null
 command -v "$AGE_KEYGEN_BIN" >/dev/null
+command -v "$AGE_BIN" >/dev/null
 
 WORK=$(mktemp -d)
 NON_TMPFS_WORK=""
@@ -34,6 +38,10 @@ READYZ_TOKEN=ci-readyz-token-value
 ROUT_VAULT_KEK=ci-vault-kek-value
 MAIL_PROVIDER=brevo
 BREVO_API_KEY=xkeysib-ci0123456789abcdef
+SCALEWAY_ACCESS_KEY=ci-old-scaleway-access
+SCALEWAY_SECRET_KEY=ci-old-scaleway-secret
+SMTP_PASS_AUTH=ci-old-smtp-auth
+SMTP_PASS_SYSTEM=ci-old-smtp-system
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
 MAIL_PROVIDER=brevo
@@ -42,6 +50,7 @@ PUBLIC_ORIGIN=https://rout.dlp.li
 DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
 BETTER_AUTH_SECRET=ci-auth-secret-value
 READYZ_TOKEN=ci-readyz-token-value
+SMTP_PASS_AUTH=ci-admin-smtp-auth
 EOF
 
 encrypt() {
@@ -61,6 +70,7 @@ export ROUT_SECRETS_CRON_RUNTIME="$WORK/run-cron/runtime.env"
 export ROUT_SECRETS_APP_UID="$(id -u)"
 export ROUT_SECRETS_ADMIN_UID="$(id -u)"
 export ROUT_SECRETS_SOPS_BIN="$SOPS_BIN"
+export ROUT_SECRETS_AGE_BIN="$AGE_BIN"
 # GitHub-hosted runners do not guarantee mktemp is tmpfs. Production keeps
 # the tmpfs check; the dedicated negative below proves it separately.
 if [ "$(df -T "$WORK" | awk 'NR==2 {print $2}')" != "tmpfs" ]; then
@@ -71,7 +81,7 @@ run_ok() {
   out=$(python3 scripts/rout-secrets.py)
   echo "$out"
   case "$out" in
-    *ci-cron-secret-value*|*ci-auth-secret-value*|*ci-vault-kek-value*)
+    *ci-cron-secret-value*|*ci-auth-secret-value*|*ci-vault-kek-value*|*ci-new-scaleway-secret*|*ci-old-smtp-auth*)
       echo "secret leaked to stdout" >&2; exit 1 ;;
   esac
   test "$(stat -c %a "$ROUT_SECRETS_APP_RUNTIME")" = 600
@@ -222,6 +232,108 @@ if [ "$(df -T "$NON_TMPFS_WORK" | awk 'NR==2 {print $2}')" != "tmpfs" ]; then
 else
   echo "negative_skip non-tmpfs-runtime (workspace is tmpfs here)"
 fi
+
+
+# The non-tmpfs negative above unset the CI allowance; restore it.
+if [ "$(df -T "$WORK" | awk 'NR==2 {print $2}')" != "tmpfs" ]; then
+  export ROUT_SECRETS_ALLOW_NON_TMPFS=1
+fi
+
+# --- Rout-only overlay (fase-5 batch 1): real age ciphertext, allowlist
+# merge, SMTP_PASS_* unset in rout only, admin byte-untouched in effect.
+encrypt_overlay() {
+  "$AGE_BIN" --encrypt --recipient "$RECIPIENT" --output "$2" "$1"
+  chmod 600 "$2"
+}
+cat >"$WORK/overlay.plain.env" <<'EOF'
+# bridging keys, rout only
+BREVO_API_KEY=xkeysib-ci9876543210fedcba
+SCALEWAY_ACCESS_KEY=ci-new-scaleway-access
+SCALEWAY_SECRET_KEY=ci-new-scaleway-secret
+SMTP_PASS_AUTH=
+EOF
+encrypt_overlay "$WORK/overlay.plain.env" "$WORK/overlay.env.age"
+
+# Pre-install check: validates merged rout env, writes nothing, and a
+# failure must never remove live runtime files.
+rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
+out=$(python3 scripts/rout-secrets.py --check-overlay "$WORK/overlay.env.age")
+echo "$out"
+case "$out" in
+  *"overlay_check_ok"*"unset=SMTP_PASS_AUTH,SMTP_PASS_SYSTEM"*"admin=untouched"*) ;;
+  *) echo "overlay check marker wrong: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *ci-new-scaleway-secret*|*xkeysib-ci9876543210fedcba*)
+    echo "overlay value leaked to stdout" >&2; exit 1 ;;
+esac
+test ! -e "$ROUT_SECRETS_APP_RUNTIME"
+echo "overlay_check_ok"
+
+expect_check_fail() {
+  label=$1
+  printf 'STALE=1\n' >"$ROUT_SECRETS_APP_RUNTIME"
+  chmod 600 "$ROUT_SECRETS_APP_RUNTIME"
+  if python3 scripts/rout-secrets.py --check-overlay "$2" >"$WORK/fail.out" 2>"$WORK/fail.err"; then
+    echo "overlay check unexpectedly succeeded: $label" >&2; exit 1
+  fi
+  # Check mode is read-only: stale runtime stays exactly as planted.
+  grep -q '^STALE=1$' "$ROUT_SECRETS_APP_RUNTIME"
+  if grep -Eq 'ci-new-scaleway-secret|ci-old-smtp-auth' "$WORK/fail.out" "$WORK/fail.err"; then
+    echo "secret leaked in overlay check failure: $label" >&2; exit 1
+  fi
+  echo "overlay_check_negative_ok $label"
+}
+cp "$WORK/overlay.plain.env" "$WORK/overlay-bad.env"; echo 'DATABASE_URL=postgres://evil.invalid/x' >>"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/overlay-bad.age"
+expect_check_fail overlay-unknown-key "$WORK/overlay-bad.age"
+grep -v '^SCALEWAY_SECRET_KEY=' "$WORK/overlay.plain.env" >"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/overlay-bad.age"
+expect_check_fail overlay-missing-key "$WORK/overlay-bad.age"
+sed 's/^SMTP_PASS_AUTH=.*/SMTP_PASS_AUTH=ci-new-smtp/' "$WORK/overlay.plain.env" >"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/overlay-bad.age"
+expect_check_fail overlay-smtp-nonempty "$WORK/overlay-bad.age"
+sed 's/^BREVO_API_KEY=.*/BREVO_API_KEY=xsmtpsib-wrongkind0123456789/' "$WORK/overlay.plain.env" >"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/overlay-bad.age"
+expect_check_fail overlay-brevo-wrong-kind "$WORK/overlay-bad.age"
+sed 's/^SCALEWAY_ACCESS_KEY=.*/SCALEWAY_ACCESS_KEY=/' "$WORK/overlay.plain.env" >"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/overlay-bad.age"
+expect_check_fail overlay-empty-value "$WORK/overlay-bad.age"
+
+# Installed overlay applies at boot: rout gets new keys, SMTP_PASS_*
+# gone from rout, admin keeps old Brevo + its own SMTP_PASS_AUTH.
+cp "$WORK/overlay.env.age" "$WORK/secrets/rout-overlay.env.age"
+chmod 600 "$WORK/secrets/rout-overlay.env.age"
+out=$(run_ok)
+echo "$out"
+case "$out" in
+  *"overlay=rout-only"*"unset=SMTP_PASS_AUTH,SMTP_PASS_SYSTEM"*) ;;
+  *) echo "overlay boot marker wrong: $out" >&2; exit 1 ;;
+esac
+grep -q "^BREVO_API_KEY='xkeysib-ci9876543210fedcba'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^SCALEWAY_ACCESS_KEY='ci-new-scaleway-access'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^SCALEWAY_SECRET_KEY='ci-new-scaleway-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
+if grep -Eq '^SMTP_PASS_' "$ROUT_SECRETS_APP_RUNTIME"; then
+  echo "SMTP_PASS survived overlay in rout runtime" >&2; exit 1
+fi
+grep -q "^BREVO_API_KEY='xkeysib-ci0123456789abcdef'$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^SMTP_PASS_AUTH='ci-admin-smtp-auth'$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+if grep -Eq '^SCALEWAY_' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "overlay leaked into admin runtime" >&2; exit 1
+fi
+echo "overlay_boot_ok"
+
+# Installed bad overlay fails closed at boot (runtime removed).
+cp "$WORK/overlay.plain.env" "$WORK/overlay-bad.env"; echo 'READYZ_TOKEN=evil' >>"$WORK/overlay-bad.env"
+encrypt_overlay "$WORK/overlay-bad.env" "$WORK/secrets/rout-overlay.env.age"
+expect_fail_closed overlay-installed-unknown-key
+chmod 644 "$WORK/secrets/rout-overlay.env.age"
+expect_fail_closed overlay-mode-too-wide
+rm "$WORK/secrets/rout-overlay.env.age"
+ln -s "$WORK/overlay.env.age" "$WORK/secrets/rout-overlay.env.age"
+expect_fail_closed overlay-symlink
+rm "$WORK/secrets/rout-overlay.env.age"
+restore_good
 
 # Recovery after every negative: good ciphertext decrypts again.
 if [ "$(df -T "$WORK" | awk 'NR==2 {print $2}')" != "tmpfs" ]; then
