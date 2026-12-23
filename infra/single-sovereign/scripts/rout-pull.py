@@ -75,6 +75,9 @@ CRON_STATE_DIR = ROOT / "var/lib/rout-cron"
 # Last generation whose custody export was successfully started by
 # activate() (see trigger_custody_export); no secret material.
 CUSTODY_EXPORT_STATE = STATE_DIR / "custody-export.json"
+# Last generation whose storage check was successfully started by
+# activate() (see trigger_storage_check); no secret material.
+STORAGE_CHECK_STATE = STATE_DIR / "storage-check.json"
 # Shared with rout-prune.py: a prune must never race a deploy.
 DEPLOY_LOCK = ROOT / "run/rout-deploy.lock"
 # Disk preflight: prune below 15GiB free, abort the apply below 8GiB
@@ -1261,6 +1264,58 @@ def trigger_custody_export():
             f"({type(e).__name__}: {e}); log only, activate continues")
 
 
+def trigger_storage_check():
+    """Start the blind storage proof once per generation.
+
+    Same shape and contract as trigger_custody_export: after a
+    successful restart the oneshot proves write/read/delete of a
+    throwaway object with the pair the live resolver picks (and the
+    explicit SCALEWAY_* pair when it differs), logging env names,
+    status and error codes only. Guarded and log-only throughout: a
+    pre-storage-check rollback bundle, a systemctl failure/timeout,
+    or marker IO must never fail activate or a later rollback. The
+    generation marker is written only after a successful start."""
+    try:
+        if SKIP_SYSTEMD:
+            return
+        if not (SYSTEMD_DIR / "rout-storage-check.service").exists() \
+                or not (BUNDLE_DIR / "scripts/rout-storage-check.py").exists():
+            log("storage-check: unit/script absent (pre-storage-check "
+                "bundle); skipping")
+            return
+        if CURRENT_GENERATION >= 0:
+            try:
+                done = json.loads(
+                    STORAGE_CHECK_STATE.read_text()).get("generation")
+            except (OSError, ValueError, AttributeError):
+                done = None
+            if done == CURRENT_GENERATION:
+                log(f"storage-check: generation {CURRENT_GENERATION} "
+                    "already checked; skipping")
+                return
+        log("storage-check: starting rout-storage-check.service "
+            f"generation={CURRENT_GENERATION}")
+        result = subprocess.run(
+            [SYSTEMCTL, "start", "rout-storage-check.service"],
+            capture_output=True, text=True, timeout=240)
+        if result.returncode != 0:
+            for line in _stderr_tail(result.stderr):
+                log(f"storage-check stderr: {line}")
+            log(f"storage-check: start failed rc={result.returncode} "
+                f"generation={CURRENT_GENERATION}; log only, "
+                "activate continues")
+            return
+        if CURRENT_GENERATION >= 0:
+            write_json_atomic(STORAGE_CHECK_STATE, {
+                "generation": CURRENT_GENERATION,
+                "triggered_at": int(time.time())})
+        log(f"storage-check: check completed "
+            f"generation={CURRENT_GENERATION}")
+    except Exception as e:
+        log(f"storage-check: trigger failed "
+            f"({type(e).__name__}: {e}); log only, activate continues")
+
+
 def activate():
     # Prove secret decryption into tmpfs before starting the app, exactly
     # like install.sh; rout-secrets.py refuses admin KEK/cron material.
@@ -1473,6 +1528,7 @@ def activate():
         # custody export once for this generation. Log-only on
         # failure; never fails activate or a later rollback.
         trigger_custody_export()
+        trigger_storage_check()
     # App restarted: now sync the cron schedule to this node's role
     # (catch-up timers fire against a started app; the runner also
     # health-waits). A restart failure above leaves cron untouched.

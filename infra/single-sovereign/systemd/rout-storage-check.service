@@ -1,0 +1,37 @@
+[Unit]
+Description=Blind per-generation Object Storage proof (names/status only)
+After=rout-secrets.service
+Wants=rout-secrets.service
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+# Names/status/error-code markers must be retrievable blind from
+# journal+console (no SSH); secret values never reach either.
+StandardOutput=journal+console
+StandardError=journal+console
+ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/rout-storage-check.py
+TimeoutStartSec=180
+MemoryMax=128M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+# Only DAC read override: the rout runtime.env is 0600 owned by the
+# app uid, so root without it cannot read it (custody-export lesson).
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
