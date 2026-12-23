@@ -72,6 +72,9 @@ JOURNALD_DROPIN = ROOT / "etc/systemd/journald.conf.d/rout.conf"
 # heartbeats written by rout-cron.py as uid 10004).
 CRON_STANDBY_MARKER = ROOT / "etc/rout/cron-standby"
 CRON_STATE_DIR = ROOT / "var/lib/rout-cron"
+# Last generation whose custody export was successfully started by
+# activate() (see trigger_custody_export); no secret material.
+CUSTODY_EXPORT_STATE = STATE_DIR / "custody-export.json"
 # Shared with rout-prune.py: a prune must never race a deploy.
 DEPLOY_LOCK = ROOT / "run/rout-deploy.lock"
 # Disk preflight: prune below 15GiB free, abort the apply below 8GiB
@@ -1091,6 +1094,70 @@ def sync_cron_schedule():
     log(f"cron: active, {len(timers)} timers enabled")
 
 
+def trigger_custody_export():
+    """Start the blind custody export once per generation.
+
+    The timer alone never fires on deploy: OnBootSec is relative to
+    boot and Persistent only catches a missed weekly slot, so gen37
+    installed the timer long after boot and no export ran. Activate
+    is the per-generation moment the tmpfs runtime envs are fresh,
+    so after a successful rout-single restart the service is started
+    directly; the weekly/boot timer stays as backstop.
+
+    Guarded and log-only throughout: a pre-custody rollback bundle
+    (unit or script absent -- a stale unit file can outlive the
+    bundle that shipped it), a systemctl failure/timeout, or marker
+    IO must never fail activate or the rollback that may follow it.
+    The generation marker is written only after a successful start,
+    so a failed start may retry on a later activate attempt of the
+    same generation while a successful export never repeats for it
+    (verify-failure -> rollback -> retry included)."""
+    try:
+        if SKIP_SYSTEMD:
+            return
+        if not (SYSTEMD_DIR / "rout-custody-export.service").exists() \
+                or not (BUNDLE_DIR / "scripts/rout-custody-export.py").exists():
+            log("custody-export: unit/script absent (pre-custody "
+                "bundle); skipping")
+            return
+        if CURRENT_GENERATION >= 0:
+            try:
+                done = json.loads(
+                    CUSTODY_EXPORT_STATE.read_text()).get("generation")
+            except (OSError, ValueError, AttributeError):
+                done = None
+            if done == CURRENT_GENERATION:
+                log(f"custody-export: generation {CURRENT_GENERATION} "
+                    "already exported; skipping")
+                return
+        log("custody-export: starting rout-custody-export.service "
+            f"generation={CURRENT_GENERATION}")
+        # Blocking start of the oneshot (unit TimeoutStartSec=120,
+        # 180 here): the export's console markers land before the
+        # generation is recorded applied. subprocess.run, not run():
+        # a failure here must not emit a subprocess phase marker
+        # that reads as an apply failure.
+        result = subprocess.run(
+            [SYSTEMCTL, "start", "rout-custody-export.service"],
+            capture_output=True, text=True, timeout=180)
+        if result.returncode != 0:
+            for line in _stderr_tail(result.stderr):
+                log(f"custody-export stderr: {line}")
+            log(f"custody-export: start failed rc={result.returncode} "
+                f"generation={CURRENT_GENERATION}; log only, "
+                "activate continues")
+            return
+        if CURRENT_GENERATION >= 0:
+            write_json_atomic(CUSTODY_EXPORT_STATE, {
+                "generation": CURRENT_GENERATION,
+                "triggered_at": int(time.time())})
+        log(f"custody-export: export completed "
+            f"generation={CURRENT_GENERATION}")
+    except Exception as e:
+        log(f"custody-export: trigger failed "
+            f"({type(e).__name__}: {e}); log only, activate continues")
+
+
 def activate():
     # Prove secret decryption into tmpfs before starting the app, exactly
     # like install.sh; rout-secrets.py refuses admin KEK/cron material.
@@ -1127,9 +1194,11 @@ def activate():
             run([SYSTEMCTL, "enable", "rout-prune.timer"])
             run([SYSTEMCTL, "start", "rout-prune.timer"])
         # Blind dual-recipient custody export (weekly + on boot);
-        # same rollback guard as prune. Starting the timer does not
-        # run the export now: OnBootSec is relative to boot, and
-        # Persistent catches a missed weekly slot.
+        # same rollback guard as prune. Starting the timer alone
+        # does not run the export now (OnBootSec is relative to
+        # boot, Persistent only catches a missed weekly slot --
+        # gen37 proved it), so the service itself is triggered
+        # once per generation after the restart below.
         if (SYSTEMD_DIR / "rout-custody-export.timer").exists():
             run([SYSTEMCTL, "enable", "rout-custody-export.timer"])
             run([SYSTEMCTL, "start", "rout-custody-export.timer"])
@@ -1297,6 +1366,10 @@ def activate():
             except Exception as diag_error:
                 log(f"activate-diag db-probe failed: {diag_error}")
             raise
+        # Restart succeeded and runtime envs are fresh: run the
+        # custody export once for this generation. Log-only on
+        # failure; never fails activate or a later rollback.
+        trigger_custody_export()
     # App restarted: now sync the cron schedule to this node's role
     # (catch-up timers fire against a started app; the runner also
     # health-waits). A restart failure above leaves cron untouched.

@@ -117,7 +117,12 @@ off-node recovery is `age -d -i <operator ssh private key>`. Any
 failure (missing/symlink/wide-mode runtime env, recipient drift, age
 failure) is fail-closed: no markers, previous export untouched.
 Installed with the bundle like every unit; `rout-pull` `activate()`
-and `install.sh` enable the timer. CI proves it with the real pinned
+and `install.sh` enable the timer, and `activate()` also starts the
+service once per generation after a successful restart (the timer
+alone never fires on deploy: `OnBootSec` is boot-relative and
+`Persistent` only catches a missed weekly slot). That trigger is
+guarded and log-only — a failed export never fails the generation.
+CI proves it with the real pinned
 age binary and a throwaway SSH key: decrypt with each identity
 alone, stdin-not-argv shim, production-recipient stanza proof, and
 missing-env/symlink/wide-mode/recipient-count negatives
