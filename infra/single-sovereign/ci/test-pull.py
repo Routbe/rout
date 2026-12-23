@@ -771,6 +771,93 @@ def main():
             assert r.returncode == want_rc, (extra, r.stdout, r.stderr)
             assert want_text in r.stdout, (extra, r.stdout)
 
+        # check-alerts bounded tail-read: the sampler JSONL grows to
+        # 50MB before rotation; reading it whole OOM-killed the check
+        # inside its 64M cgroup. Only the last row may be read, with
+        # sampler_missing preserved for missing/empty/invalid last row.
+        def run_alerts(path):
+            return subprocess.run(
+                [sys.executable, str(BUNDLE / "scripts/check-alerts.py"),
+                 "--sampler", str(path), "--min-disk-free-gib", "0.1",
+                 "--min-available-mib", "700"],
+                text=True, capture_output=True)
+        good_row = json.dumps(
+            {"meminfo_kib": {"MemAvailable": 4_000_000}, "cgroups": {}})
+        low_row = json.dumps(
+            {"meminfo_kib": {"MemAvailable": 1024}, "cgroups": {}})
+        edge = tmp / "alert-edge.jsonl"
+        for label, content, want_rc, want_text in (
+                ("missing", None, 1, "sampler_missing"),
+                ("empty", "", 1, "sampler_missing"),
+                ("only-newline", "\n", 1, "sampler_missing"),
+                ("invalid-last", good_row + "\nnot-json\n",
+                 1, "sampler_missing"),
+                ("trailing-blank", good_row + "\n\n",
+                 1, "sampler_missing"),
+                ("non-object-last", "[1,2]\n", 1, "sampler_missing"),
+                ("no-trailing-newline", low_row + "\n" + good_row,
+                 0, "alerts_ok"),
+                ("crlf", low_row + "\r\n" + good_row + "\r\n",
+                 0, "alerts_ok"),
+                ("last-row-decides", good_row + "\n" + low_row + "\n",
+                 1, "mem_available_1mib"),
+                ("garbage-before-last", "garbage\n" * 100 + good_row + "\n",
+                 0, "alerts_ok")):
+            if content is None:
+                edge.unlink(missing_ok=True)
+            else:
+                edge.write_text(content)
+            r = run_alerts(edge)
+            assert r.returncode == want_rc, (label, r.stdout, r.stderr)
+            assert want_text in r.stdout, (label, r.stdout)
+        # Last row larger than the 64KiB first window: expand x4 finds it.
+        big_row = json.dumps(
+            {"meminfo_kib": {"MemAvailable": 4_000_000}, "cgroups": {},
+             "pad": "x" * 200_000})
+        edge.write_text(low_row + "\n" + big_row + "\n")
+        r = run_alerts(edge)
+        assert r.returncode == 0 and "alerts_ok" in r.stdout, r.stdout
+        # Last row over the 1MiB cap: fail closed, never read unbounded.
+        huge_row = json.dumps(
+            {"meminfo_kib": {"MemAvailable": 4_000_000}, "cgroups": {},
+             "pad": "x" * 1_100_000})
+        edge.write_text(low_row + "\n" + huge_row + "\n")
+        r = run_alerts(edge)
+        assert r.returncode == 1 and "sampler_missing" in r.stdout, r.stdout
+        # 50MB fixture (rotation size): peak RSS of the check itself
+        # must stay far under the unit's 64M MemoryMax. A fresh launcher
+        # reports RUSAGE_CHILDREN so only check-alerts is measured.
+        big_sampler = tmp / "ram-50mb.jsonl"
+        filler = (low_row + "\n").encode()
+        with open(big_sampler, "wb") as fh:
+            written = 0
+            while written < 50_000_000:
+                fh.write(filler)
+                written += len(filler)
+            fh.write((good_row + "\n").encode())
+        assert big_sampler.stat().st_size >= 50_000_000
+        launcher = tmp / "alert-rss-launcher.py"
+        launcher.write_text(
+            "import resource, subprocess, sys\n"
+            "r = subprocess.run([sys.executable, sys.argv[1], '--sampler',"
+            " sys.argv[2], '--min-disk-free-gib', '0.1',"
+            " '--min-available-mib', '700'], text=True,"
+            " capture_output=True)\n"
+            "print(r.stdout.strip())\n"
+            "print('peak_rss_kib',"
+            " resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n"
+            "sys.exit(r.returncode)\n")
+        r = subprocess.run(
+            [sys.executable, str(launcher),
+             str(BUNDLE / "scripts/check-alerts.py"), str(big_sampler)],
+            text=True, capture_output=True)
+        assert r.returncode == 0 and "alerts_ok" in r.stdout, \
+            (r.stdout, r.stderr)
+        peak_kib = int(r.stdout.split("peak_rss_kib")[1].split()[0])
+        assert peak_kib < 32 * 1024, peak_kib
+        print(f"check_alerts_tail_ok peak_rss_kib={peak_kib} "
+              f"fixture_bytes={big_sampler.stat().st_size}")
+
         # --- negative: unhealthy generation auto-rolls-back to N-1,
         # circuit breaker stops after 3 identical failures (gen8).
         def regen_manifest():
@@ -873,7 +960,7 @@ def main():
               "redaction, stderr-tail, docker-env, subprocess-timeout, ipv4-fallback, nft-conf-persist, "
               "legacy-env-exact, daemon-journald-install, applied-prev, "
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
-              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, cron-active-standby-promotion, "
+              "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, check-alerts-bounded-tail-50mb, cron-active-standby-promotion, "
               "auto-rollback-n-1, circuit-breaker-3, diag-sidecars, "
               "custody-export-once-per-generation-log-only-failure")
     finally:
