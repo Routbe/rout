@@ -79,12 +79,18 @@ jobs:
           # owned by the app uid, and StateDirectory must make the
           # ProtectSystem=strict namespace setup succeed on a fresh
           # node (gen19 lesson). Dummy values only, never printed.
-          mkdir -p "$RUNNER_TEMP/custody-fixture"
+          # ProtectHome hides /home/runner (workspace + RUNNER_TEMP)
+          # and PrivateTmp hides /tmp: stage script, age and fixtures
+          # under /opt like the VM bundle path (cron sandbox lesson).
+          sudo mkdir -p /opt/rout-custody-ci
+          sudo cp infra/single-sovereign/scripts/rout-custody-export.py /opt/rout-custody-ci/
+          sudo cp "$RUNNER_TEMP/rout-secrets-tools/age/age" /opt/rout-custody-ci/age
+          sudo chmod 755 /opt/rout-custody-ci/age
           for section in app admin cron; do
-            printf "DUMMY_KEY='ci-dummy-%s-value'\n" "$section" > "$RUNNER_TEMP/custody-fixture/$section.env"
-            chmod 600 "$RUNNER_TEMP/custody-fixture/$section.env"
+            printf "DUMMY_KEY='ci-dummy-%s-value'\n" "$section" | sudo tee "/opt/rout-custody-ci/$section.env" >/dev/null
+            sudo chmod 600 "/opt/rout-custody-ci/$section.env"
           done
-          sudo chown 10001:10001 "$RUNNER_TEMP/custody-fixture/app.env" "$RUNNER_TEMP/custody-fixture/admin.env"
+          sudo chown 10001:10001 /opt/rout-custody-ci/app.env /opt/rout-custody-ci/admin.env
           sudo rm -rf /var/lib/rout/custody
           sudo systemd-run --wait --pipe \
             -p User=root -p Group=root -p UMask=0077 \
@@ -97,11 +103,11 @@ jobs:
             -p RestrictAddressFamilies=AF_UNIX -p IPAddressDeny=any \
             -p LockPersonality=yes -p MemoryDenyWriteExecute=yes \
             -p CapabilityBoundingSet=CAP_DAC_READ_SEARCH \
-            -E ROUT_CUSTODY_APP_RUNTIME="$RUNNER_TEMP/custody-fixture/app.env" \
-            -E ROUT_CUSTODY_ADMIN_RUNTIME="$RUNNER_TEMP/custody-fixture/admin.env" \
-            -E ROUT_CUSTODY_CRON_RUNTIME="$RUNNER_TEMP/custody-fixture/cron.env" \
-            -E ROUT_CUSTODY_AGE_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age" \
-            /usr/bin/python3 "$GITHUB_WORKSPACE/infra/single-sovereign/scripts/rout-custody-export.py" \
+            -E ROUT_CUSTODY_APP_RUNTIME=/opt/rout-custody-ci/app.env \
+            -E ROUT_CUSTODY_ADMIN_RUNTIME=/opt/rout-custody-ci/admin.env \
+            -E ROUT_CUSTODY_CRON_RUNTIME=/opt/rout-custody-ci/cron.env \
+            -E ROUT_CUSTODY_AGE_BIN=/opt/rout-custody-ci/age \
+            /usr/bin/python3 /opt/rout-custody-ci/rout-custody-export.py \
             | tee "$RUNNER_TEMP/custody-sandbox.log"
           grep -q 'ROUT_CUSTODY_BEGIN v1' "$RUNNER_TEMP/custody-sandbox.log"
           grep -q 'counts rout=1 admin=1 cron=1 total=3' "$RUNNER_TEMP/custody-sandbox.log"
