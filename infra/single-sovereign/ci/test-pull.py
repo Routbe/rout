@@ -38,6 +38,10 @@ def main():
         shutil.copyfile(PULL, bundle / "scripts/rout-pull.py")
         shutil.copyfile(BUNDLE / "scripts/rout-prune.py",
                         bundle / "scripts/rout-prune.py")
+        # activate() triggers the custody export only when the bundle
+        # carries its script (stale-unit guard), like the prod bundle.
+        shutil.copyfile(BUNDLE / "scripts/rout-custody-export.py",
+                        bundle / "scripts/rout-custody-export.py")
         for unit in ("rout-pull.service", "rout-pull.timer", "rout-alert@.service",
                      "rout-prune.service", "rout-prune.timer",
                      "rout-custody-export.service",
@@ -143,7 +147,12 @@ def main():
             "if [ \"$1\" = inspect ]; then echo 'running healthy'; fi\n"
             "if [ \"$1\" = ps ]; then printf '%s\\n' rout-single-rout-1 rout-single-rout-admin-1 rout-single-caddy-1 rout-single-unbound-1; fi\n")
         (stubbin / "systemctl").write_text(
-            f"#!/bin/sh\necho \"systemctl $*\" >> {calls}\n")
+            f"#!/bin/sh\necho \"systemctl $*\" >> {calls}\n"
+            # Custody-export failure injection: activate() must log
+            # it and continue, never fail the generation.
+            "if [ \"$CUSTODY_STUB_FAIL\" = 1 ] && "
+            "[ \"$1 $2\" = \"start rout-custody-export.service\" ]; then\n"
+            " echo 'custody stub boom' >&2; exit 1; fi\n")
         (stubbin / "dockerd").write_text(
             f"#!/bin/sh\necho \"dockerd $*\" >> {calls}\n")
         for f in stubbin.iterdir():
@@ -175,8 +184,9 @@ def main():
                "ROUT_PULL_SKIP_VERIFY": "1",
                "ROUT_PULL_CONSOLE": str(tmp / "console.log")}
 
-        def pull(expect=0):
-            r = subprocess.run([sys.executable, str(PULL)], env=env,
+        def pull(expect=0, extra_env=None):
+            r = subprocess.run([sys.executable, str(PULL)],
+                               env={**env, **(extra_env or {})},
                                text=True, capture_output=True)
             assert r.returncode == expect, f"rc={r.returncode} want {expect}\n{r.stdout}\n{r.stderr}"
             return r
@@ -265,6 +275,15 @@ def main():
         assert "systemctl enable rout-prune.timer" in log, log
         assert "systemctl enable rout-custody-export.timer" in log, log
         assert "systemctl start rout-custody-export.timer" in log, log
+        # Timer alone never fires on deploy (gen37: OnBootSec already
+        # past, weekly not missed): activate() starts the service
+        # itself exactly once for the generation, after the restart.
+        assert log.count("systemctl start rout-custody-export.service") == 1, log
+        assert log.index("systemctl restart rout-single.service") < \
+            log.index("systemctl start rout-custody-export.service"), log
+        custody_state = json.loads(
+            (root / "var/lib/rout-pull/custody-export.json").read_text())
+        assert custody_state["generation"] == 1, custody_state
         # Legacy node is active: all 16 cron timers + heartbeat enabled
         # and started, baseline written, no standby marker.
         cron_timers = sorted(p.name for p in
@@ -282,10 +301,12 @@ def main():
         nft_conf = root / "etc/nftables.conf"
         assert nft_conf.read_text() == "table inet rout_single {}\n", nft_conf
 
-        # second run same desired: no-op, no rebuild
+        # second run same desired: no-op, no rebuild, and no second
+        # custody export for the same generation
         calls.write_text("")
         pull(0)
         assert "docker build" not in calls.read_text()
+        assert "rout-custody-export.service" not in calls.read_text()
 
         # origin/main must move on fetch (explicit refspec): advance the
         # bare main, then a generation pinning the new commit applies.
@@ -296,9 +317,21 @@ def main():
         sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
         desired(2, new_sha)
         calls.write_text("")
-        pull(0)
+        # Custody start fails this generation: log-only, the apply
+        # still lands and records generation 2.
+        r = pull(0, {"CUSTODY_STUB_FAIL": "1"})
+        assert "custody-export: start failed rc=1 generation=2" in \
+            r.stdout, r.stdout
+        assert "log only, activate continues" in r.stdout, r.stdout
+        assert calls.read_text().count(
+            "systemctl start rout-custody-export.service") == 1
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 2 and applied["commit"] == new_sha
+        # Failed start does not advance the once-per-generation
+        # marker (a later activate attempt may retry the export).
+        custody_state = json.loads(
+            (root / "var/lib/rout-pull/custody-export.json").read_text())
+        assert custody_state["generation"] == 1, custody_state
         # applied-prev holds generation 1 (N-1 rollback images for the
         # prune keep-set); unchanged daemon.json/journald must not
         # restart docker/journald again.
@@ -313,7 +346,11 @@ def main():
         d = desired(3, new_sha)
         d["secrets"] = None
         (www / "desired-state.json").write_text(json.dumps(d))
+        calls.write_text("")
         pull(0)
+        # Secrets-url-removal noop never activates, so it never
+        # triggers a custody export either.
+        assert "rout-custody-export.service" not in calls.read_text()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 3, applied
         prev = json.loads((root / "var/lib/rout-pull/applied-prev.json").read_text())
@@ -837,7 +874,8 @@ def main():
               "legacy-env-exact, daemon-journald-install, applied-prev, "
               "instance-pin/mismatch/role-caddy-env, disk-preflight/abort, "
               "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, cron-active-standby-promotion, "
-              "auto-rollback-n-1, circuit-breaker-3, diag-sidecars")
+              "auto-rollback-n-1, circuit-breaker-3, diag-sidecars, "
+              "custody-export-once-per-generation-log-only-failure")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
