@@ -48,11 +48,16 @@ const mocks = vi.hoisted(() => {
   return {
     tlsConnect: vi.fn(connect),
     netConnect: vi.fn(connect),
+    dnsLookup: vi.fn(
+      (_host: string, _opts: unknown, cb: (e: null, address: string, family: number) => void) =>
+        cb(null, "83.166.143.44", 4),
+    ),
   };
 });
 
 vi.mock("node:tls", () => ({ connect: mocks.tlsConnect }));
 vi.mock("node:net", () => ({ connect: mocks.netConnect }));
+vi.mock("node:dns", () => ({ lookup: mocks.dnsLookup }));
 
 import { sendViaSmtp } from "./smtp.server";
 
@@ -69,7 +74,22 @@ describe("SMTP connect forces IPv4 (nft 465 pin is IPv4-only)", () => {
   beforeEach(() => {
     mocks.tlsConnect.mockClear();
     mocks.netConnect.mockClear();
+    mocks.dnsLookup.mockClear();
   });
+
+  // The lookup handed to connect must itself pin family: 4, so resolution
+  // can never return an AAAA record for the connect to stall on.
+  const expectLookupPinsIpv4 = (opts: { lookup?: unknown }) => {
+    expect(typeof opts.lookup).toBe("function");
+    const cb = vi.fn();
+    (opts.lookup as (h: string, o: unknown, c: unknown) => void)("mail.infomaniak.com", {}, cb);
+    expect(mocks.dnsLookup).toHaveBeenCalledWith(
+      "mail.infomaniak.com",
+      expect.objectContaining({ family: 4 }),
+      expect.any(Function),
+    );
+    expect(cb).toHaveBeenCalledWith(null, "83.166.143.44", 4);
+  };
 
   it("465 implicit TLS passes family: 4 and cannot stall on AAAA-first", async () => {
     const started = Date.now();
@@ -84,6 +104,7 @@ describe("SMTP connect forces IPv4 (nft 465 pin is IPv4-only)", () => {
       servername: "mail.infomaniak.com",
       family: 4,
     });
+    expectLookupPinsIpv4(mocks.tlsConnect.mock.calls[0][0] as { lookup?: unknown });
     expect(mocks.netConnect).not.toHaveBeenCalled();
   });
 
@@ -99,6 +120,7 @@ describe("SMTP connect forces IPv4 (nft 465 pin is IPv4-only)", () => {
       port: 587,
       family: 4,
     });
+    expectLookupPinsIpv4(mocks.netConnect.mock.calls[0][0] as { lookup?: unknown });
     expect(mocks.tlsConnect).not.toHaveBeenCalled();
   });
 });

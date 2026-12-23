@@ -33,7 +33,7 @@ export async function sendViaSmtp(cfg: SmtpConfig, envelope: { from: string; to:
   let cancelled = false;
 
   const run = async () => {
-    const [tls, net] = await Promise.all([import("node:tls"), import("node:net")]);
+    const [tls, net, dns] = await Promise.all([import("node:tls"), import("node:net"), import("node:dns")]);
     if (cancelled) return;
     let buffer = "";
     let waiter: ((r: { code: number; text: string }) => void) | null = null;
@@ -79,14 +79,21 @@ export async function sendViaSmtp(cfg: SmtpConfig, envelope: { from: string; to:
       return expect(ok, step);
     };
 
-    // family: 4 is load-bearing: nft egress pins only the IPv4 A records of
-    // mail.infomaniak.com (83.166.143.44/45:465, admin bridge). Without it an
-    // AAAA-first resolution would attempt IPv6, which nft drops, and stall
-    // until the hard timeout instead of connecting over IPv4.
+    // IPv4 forcing is load-bearing: nft egress pins only the IPv4 A records
+    // of mail.infomaniak.com (83.166.143.44/45:465, admin bridge). Without it
+    // an AAAA-first resolution would attempt IPv6, which nft drops, and stall
+    // until the hard timeout instead of connecting over IPv4. family: 4 plus
+    // a lookup that pins family: 4 (tls ConnectionOptions types omit family,
+    // so the lookup is the typed guarantee on the 465 path).
+    const lookup = ((hostname: string, options: unknown, callback: unknown) => {
+      const cb = (typeof options === "function" ? options : callback) as never;
+      const opts = typeof options === "object" && options ? options : {};
+      dns.lookup(hostname, { ...opts, family: 4 }, cb);
+    }) as never;
     if (cfg.port === 465) {
-      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host, family: 4 }) as unknown as Sock;
+      socket = tls.connect({ host: cfg.host, port: 465, servername: cfg.host, family: 4, lookup } as Parameters<typeof tls.connect>[0]) as unknown as Sock;
     } else {
-      socket = net.connect({ host: cfg.host, port: cfg.port, family: 4 }) as unknown as Sock;
+      socket = net.connect({ host: cfg.host, port: cfg.port, family: 4, lookup }) as unknown as Sock;
     }
     attach(socket);
     await expect([220], "greeting");
