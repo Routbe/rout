@@ -1,11 +1,1 @@
-{
-  "acme_email": "hallo@rout.be",
-  "caddy_mode": "acme",
-  "commit": "f63c010bbb7a98b287ebde0683e520ed9401cc9f",
-  "enabled": true,
-  "generation": 47,
-  "instance": "v9",
-  "role": "active",
-  "schema": 1,
-  "secrets": null
-}
+{"acme_email": "hallo@rout.be", "caddy_mode": "acme", "commit": "f63c010bbb7a98b287ebde0683e520ed9401cc9f", "enabled": true, "generation": 48, "instance": "v9", "role": "active", "schema": 1, "secrets": {"rout_overlay_patch": {"sha256": "6d9adc38ada94d5ce3c3145564cc670db7a519e1cddd1edbbcd1564c317913ee", "url": "https://s3.pub2.infomaniak.cloud/object/v1/AUTH_4c0c23a04d7d4d8d868e03b0539fe57b/rout-secrets-gen48/rout-overlay-patch.env.age?temp_url_sig=112ac9d7c796e75867a160e32d10929a600a2e15&temp_url_expires=1798091048"}}}
