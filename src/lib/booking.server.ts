@@ -4,7 +4,7 @@
  * binnen via booking-engine/inquiry.server.ts; deze module mailt een gast
  * alleen nog voor oude, vóór de versleuteling bewaarde aanvragen. Server-only.
  */
-import { bookingSigningSecret, checkBookingToken, signBookingToken } from "@/lib/booking-token";
+import { bookingSigningSecret, bookingTokenSecrets, checkBookingToken, signBookingToken } from "@/lib/booking-token";
 import { sql } from "@/lib/neon";
 import {
   sendBookingConfirmedToGuest,
@@ -26,9 +26,9 @@ export function bookingToken(id: string, action: "accept" | "decline"): string {
 }
 
 export function verifyBookingToken(id: string, action: "accept" | "decline", token: string): boolean {
-  let secret: string;
-  try { secret = bookingSigningSecret(); } catch { return false; }
-  return checkBookingToken(secret, id, action, token);
+  // v3 tokens verify only against dedicated secrets; legacy tokens also
+  // against BETTER_AUTH_SECRET, but only until their own expiry.
+  return checkBookingToken(bookingTokenSecrets(), id, action, token);
 }
 
 interface HostRow {

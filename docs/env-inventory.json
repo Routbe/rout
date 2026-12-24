@@ -603,7 +603,7 @@
    "rotation": "generate-new-at-cutover",
    "inCode": true,
    "codeFiles": [
-    "src/lib/booking-engine/recompute.server.ts"
+    "src/lib/booking-engine/adapters/zero-knowledge.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [
@@ -622,7 +622,7 @@
    "codeFiles": [
     "src/lib/booking-token.ts"
    ],
-   "inEnvironmentMd": false,
+   "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -1057,7 +1057,6 @@
    "rotation": "split-custody-transfer-never-blind-rotate",
    "inCode": true,
    "codeFiles": [
-    "src/lib/booking-engine/recompute.server.ts",
     "src/lib/contact.server.ts",
     "src/lib/visits-abuse.test.ts"
    ],
