@@ -175,7 +175,7 @@ def main():
         assert FakeS3.objects == {}, FakeS3.objects
         # Path-style on the wire: /{bucket}/diag/... for both pairs.
         puts = [path for method, path, _ in FakeS3.seen if method == "PUT"]
-        assert len(puts) == 6, puts
+        assert len(puts) == 12, puts
         assert all(p.startswith(("/rout-client-storage-prod/diag/",
                                  "/rout-internal-prod/diag/",
                                  "/rout-storage-prod/diag/"))
