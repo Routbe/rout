@@ -151,11 +151,17 @@ def _sign(key, msg):
     return hmac.new(key, msg.encode(), hashlib.sha256).digest()
 
 
-def s3_request(cfg, method, bucket, key="", query="", body=b""):
+def s3_request(cfg, method, bucket, key="", query="", body=b"",
+               style="path", sign_mode="full"):
     """One path-style SigV4 request. Returns (status, error_code, body).
     Status 0 = transport failure, error_code = exception class name."""
     endpoint = (ENDPOINT_OVERRIDE or cfg["endpoint"]).rstrip("/")
-    path = f"/{bucket}" + (f"/{key}" if key else "")
+    if style == "virtual" and not ENDPOINT_OVERRIDE:
+        parsed = urllib.parse.urlparse(endpoint)
+        endpoint = f"{parsed.scheme}://{bucket}.{parsed.netloc}"
+        path = f"/{key}" if key else "/"
+    else:
+        path = f"/{bucket}" + (f"/{key}" if key else "")
     url = endpoint + path + (f"?{query}" if query else "")
     now = datetime.now(timezone.utc)
     amz_date = now.strftime("%Y%m%dT%H%M%SZ")
@@ -170,6 +176,9 @@ def s3_request(cfg, method, bucket, key="", query="", body=b""):
                "content-type": "text/plain", "host": host,
                "x-amz-content-sha256": payload_hash,
                "x-amz-date": amz_date}
+    if sign_mode == "minimal":
+        headers = {"host": host, "x-amz-content-sha256": payload_hash,
+                   "x-amz-date": amz_date}
     signed = ";".join(sorted(headers))
     canonical_headers = "".join(
         f"{name}:{headers[name]}\n" for name in sorted(headers))
@@ -205,30 +214,34 @@ def s3_request(cfg, method, bucket, key="", query="", body=b""):
         return 0, type(error).__name__, b""
 
 
-def prove_pair(label, cfg, stamp):
+def prove_pair(label, cfg, stamp, style="path", sign_mode="full"):
     """Throwaway PUT/GET/DELETE per bucket. Returns failure count."""
     failures = 0
     marker = f"rout-storage-check {stamp}".encode()
     for bucket in BUCKETS:
         key = f"diag/storage-check-{stamp}-{secrets.token_hex(4)}.txt"
-        status, code, _ = s3_request(cfg, "GET", bucket, key)
+        status, code, _ = s3_request(cfg, "GET", bucket, key, style=style,
+                           sign_mode=sign_mode)
         log(f"pair={label} op=get-missing bucket={bucket} "
             f"status={status} code={code}")
         if status != 404:
             failures += 1
-        status, code, _ = s3_request(cfg, "PUT", bucket, key, body=marker)
+        status, code, _ = s3_request(cfg, "PUT", bucket, key, body=marker,
+                           style=style, sign_mode=sign_mode)
         log(f"pair={label} op=put bucket={bucket} status={status} "
             f"code={code}")
         if status not in (200, 201):
             failures += 1
             continue
-        status, code, body = s3_request(cfg, "GET", bucket, key)
+        status, code, body = s3_request(cfg, "GET", bucket, key, style=style,
+                           sign_mode=sign_mode)
         match = "yes" if body == marker else "no"
         log(f"pair={label} op=get bucket={bucket} status={status} "
             f"code={code} body_match={match}")
         if status != 200 or body != marker:
             failures += 1
-        status, code, _ = s3_request(cfg, "DELETE", bucket, key)
+        status, code, _ = s3_request(cfg, "DELETE", bucket, key, style=style,
+                           sign_mode=sign_mode)
         log(f"pair={label} op=delete bucket={bucket} status={status} "
             f"code={code}")
         if status not in (200, 204):
@@ -264,8 +277,41 @@ def main():
         f"endpoint_host={host} scaleway_pair_present="
         f"{'yes' if explicit else 'no'} resolved_is_scaleway_pair="
         f"{'yes' if same else 'no'}")
+    for name in ("S3_REGION", "SCALEWAY_REGION"):
+        log(f"region_name={name} value={first(env, [name]) or 'none'}")
+    for name in ("S3_ENDPOINT", "SCALEWAY_ENDPOINT"):
+        value = first(env, [name])
+        host = urllib.parse.urlparse(value).netloc if value else "none"
+        log(f"endpoint_name={name} host={host}")
+    log(f"resolved_id_len={len(resolved['id'])} "
+        f"resolved_secret_len={len(resolved['secret'])}")
+    legacy_id = first(env, ["S3_ACCESS_KEY"])
+    legacy_secret = first(env, ["S3_SECRET_KEY"])
+    legacy = None
+    if legacy_id and legacy_secret:
+        region = first(env, ["S3_REGION"]) or "fr-par"
+        endpoint = (first(env, ["S3_ENDPOINT"])
+                    or f"https://s3.{region}.scw.cloud").rstrip("/")
+        legacy = {"id": legacy_id, "secret": legacy_secret,
+                  "region": region, "endpoint": endpoint,
+                  "source": "legacy-names"}
+        log(f"legacy_names_pair_present=yes id_len={len(legacy_id)} "
+            f"secret_len={len(legacy_secret)} "
+            f"same_as_resolved="
+            f"{'yes' if legacy_id == resolved['id'] and legacy_secret == resolved['secret'] else 'no'}")
+    else:
+        log("legacy_names_pair_present=no")
     stamp = str(int(time.time()))
     failures = prove_pair("resolved", resolved, stamp)
+    # Signing-shape variants (gen44/45 object ops SignatureDoesNotMatch
+    # while policy/acl authenticated): virtual-host and minimal
+    # signed headers, plus the legacy-names pair the resolver ignores.
+    failures += prove_pair("resolved-virtual", resolved, stamp,
+                           style="virtual")
+    failures += prove_pair("resolved-minimal", resolved, stamp,
+                           sign_mode="minimal")
+    if legacy:
+        failures += prove_pair("legacy-names", legacy, stamp)
     if explicit and not same:
         failures += prove_pair("scaleway", explicit, stamp)
     if explicit:
