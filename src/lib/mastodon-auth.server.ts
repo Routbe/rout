@@ -19,6 +19,7 @@ import {
   normalizeInstance,
 } from "./mastodon-instance";
 import type { MastodonErrorCode } from "./mastodon-auth.errors";
+import { secretCandidates } from "@/lib/dual-secret";
 
 const APP_NAME = "ROUT";
 const APP_WEBSITE = "https://rout.be";
@@ -158,21 +159,27 @@ async function timedFetch(url: string, init?: RequestInit): Promise<Response> {
 
 /* ------------------------------------------------------------------ state */
 
-function stateSecret(): string {
-  const secret = process.env["MASTODON_STATE_SECRET"] || process.env["DATABASE_URL"];
-  if (!secret) {
+function stateSecrets(): string[] {
+  // Dual-secret [CURRENT, PREVIOUS]: sealing uses CURRENT only,
+  // opening tries both, so rotating MASTODON_STATE_SECRET does not
+  // kill sign-ins already in flight. DATABASE_URL stays the legacy
+  // single-secret fallback when no state secret is provisioned.
+  const candidates = secretCandidates("MASTODON_STATE_SECRET");
+  if (candidates.length > 0) return candidates;
+  const fallback = process.env["DATABASE_URL"];
+  if (!fallback) {
     throw new MastodonAuthError(
       "not_configured",
       "Mastodon sign-in is not configured: set MASTODON_STATE_SECRET in the deployment environment.",
     );
   }
-  return secret;
+  return [fallback];
 }
 
-async function stateKey(): Promise<CryptoKey> {
+async function stateKey(secret: string): Promise<CryptoKey> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(stateSecret()) as BufferSource,
+    new TextEncoder().encode(secret) as BufferSource,
   );
   return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
@@ -208,7 +215,7 @@ async function sealState(payload: StatePayload): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
   const data = new TextEncoder().encode(JSON.stringify(payload));
   const sealed = new Uint8Array(
-    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await stateKey(), data as BufferSource),
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await stateKey(stateSecrets()[0]!), data as BufferSource),
   );
   const out = new Uint8Array(iv.length + sealed.length);
   out.set(iv);
@@ -220,11 +227,20 @@ async function openState(state: string): Promise<StatePayload> {
   let payload: StatePayload;
   try {
     const raw = fromBase64Url(state);
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: raw.subarray(0, 12) as BufferSource },
-      await stateKey(),
-      raw.subarray(12) as BufferSource,
-    );
+    let plain: ArrayBuffer | null = null;
+    for (const secret of stateSecrets()) {
+      try {
+        plain = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: raw.subarray(0, 12) as BufferSource },
+          await stateKey(secret),
+          raw.subarray(12) as BufferSource,
+        );
+        break;
+      } catch {
+        // Wrong candidate (or tampered state): try the next secret.
+      }
+    }
+    if (!plain) throw new Error("state_decrypt_failed");
     payload = JSON.parse(new TextDecoder().decode(plain)) as StatePayload;
   } catch {
     throw new MastodonAuthError("state_invalid", "This sign-in request is not valid. Start again.");

@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyStripeSignature } from "@/lib/webhook-replay";
+import { secretCandidates } from "@/lib/dual-secret";
 
 export const Route = createFileRoute("/api_/public/stripe-webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["STRIPE_WEBHOOK_SECRET"];
-        if (!secret) return new Response("Webhook not configured", { status: 503 });
+        // Dual-secret: [CURRENT, PREVIOUS] so a roll with delayed
+        // expiry verifies under either secret during the overlap.
+        const secrets = secretCandidates("STRIPE_WEBHOOK_SECRET");
+        if (secrets.length === 0) return new Response("Webhook not configured", { status: 503 });
 
         const signature = request.headers.get("stripe-signature") ?? "";
         const body = await request.text();
-        if (!verifyStripeSignature(body, signature, secret)) {
+        if (!verifyStripeSignature(body, signature, secrets)) {
           return new Response("Invalid signature", { status: 401 });
         }
 
