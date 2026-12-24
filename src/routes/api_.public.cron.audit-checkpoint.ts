@@ -5,7 +5,11 @@ async function handle(request: Request) {
   const { cronGuard } = await import("@/lib/cron-auth");
   const denied = await cronGuard(request);
   if (denied) return denied;
-  if (!process.env["ROUT_AUDIT_SIGNING_PRIVATE_KEY"] && !process.env["ROUT_AUDIT_SIGNING_SECRET"]) {
+  // Ed25519 configured = only signer. With ROUT_AUDIT_REQUIRE_ED25519=1
+  // the legacy HMAC secret alone no longer counts as configured: the
+  // checkpoint must fail loudly instead of downgrading to HMAC.
+  const requireEd25519 = process.env["ROUT_AUDIT_REQUIRE_ED25519"] === "1";
+  if (!process.env["ROUT_AUDIT_SIGNING_PRIVATE_KEY"] && (requireEd25519 || !process.env["ROUT_AUDIT_SIGNING_SECRET"])) {
     return new Response("audit signing key missing", { status: 503 });
   }
 

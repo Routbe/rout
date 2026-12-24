@@ -3167,6 +3167,46 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_AUDIT_HMAC_VERIFY_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-checkpoint-verify.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_PINNED_PUBLIC_KEYS",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/audit-checkpoint-verify.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_REQUIRE_ED25519",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts",
+    "src/routes/api_.public.cron.audit-checkpoint.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_AUDIT_SIGNING_PRIVATE_KEY",
    "class": "optional-secret",
    "owner": "rout-app",
@@ -3183,7 +3223,7 @@
    "name": "ROUT_AUDIT_SIGNING_SECRET",
    "class": "optional-secret",
    "owner": "rout-core",
-   "rotation": "generate-new-at-cutover",
+   "rotation": "split-custody-transfer-never-blind-rotate",
    "inCode": true,
    "codeFiles": [
     "src/lib/audit-log.server.ts",
@@ -3195,6 +3235,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_AUDIT_UA_SALT",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/audit-log.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

@@ -18,7 +18,7 @@
     "cron-schedule.json": "sha256:c42526ff8f3bb9d21c2543098f851bb06d6487bb120b5267a1a4b2d9521bdab5",
     "docker/daemon.json": "sha256:b2264b9a3b734725176d81df46e5c283710fc734891cac0fbd08fe4cf0796906",
     "env/rout-admin.env.example": "sha256:6c8ebde1d0bc38350eef10c232d7751e12d3e1744e06887a2a4161ed534eca66",
-    "env/rout.env.example": "sha256:c59d532ddea007ea88e84df09c43d530ec25f2137e6c088e075f350ceab7acb2",
+    "env/rout.env.example": "sha256:e86fde19b4e9bd9d7b8dbfb7dc88c2baea4497f1ea3bf673cc22bda5be9ad587",
     "gitops/README.md": "sha256:1addfda99960d8560b617947c5248b9c99fc1746cce4c2c1f05739c7ca6163e9",
     "gitops/cloud-init-v3.yaml": "sha256:0a81facb9c02cc8a2284f5673d968147bfba34f87cbb3e04b9c126dacea88f5a",
     "gitops/cloud-init-v4.yaml": "sha256:daeb65950d39f116e15706949e20285ada80d4bcd619611a09ffa237625ca6cc",
