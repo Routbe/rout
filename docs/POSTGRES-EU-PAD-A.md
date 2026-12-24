@@ -136,7 +136,7 @@ bootstrap-`postgres` (alleen via peer-auth op de node zelf, nooit netwerk).
 | `rout_owner` | NOLOGIN (login `rout_migrator` is lid, alleen tijdens migraties actief) | Eigenaar van alle objecten, DDL via migraties | Runtime-queries, netwerk-login buiten migratievenster |
 | `rout_app` | NOLOGIN capability; logins `rout_runtime_app/auth/system` elk lid van exact één capability | DML + EXECUTE zoals de migraties granta, onder RLS | DDL, objecten bezitten, BYPASSRLS, zijwaarts naar een andere capability |
 | `rout_admin` | Login alleen met eigen certificaat, normaal `NOLOGIN` (ceremonie om te activeren) | Audit lezen + append-only schrijven (zie onder), break-glass inzage | Audit UPDATE/DELETE/TRUNCATE, app-data muteren, DDL |
-| `rout_backup` | Login alleen vanaf de DB-node zelf | pgBackRest-backup/PITR-leesrechten (`pg_read_all_data`, `pg_monitor`, REPLICATION voor WAL) | App-data wijzigen, DDL, rollen beheren |
+| `rout_backup` | Login alleen vanaf de DB-node zelf | pgBackRest non-superuser-rechten: `pg_read_all_settings`, `pg_checkpoint`, EXECUTE op `pg_backup_start/stop`, `pg_switch_wal`, `pg_create_restore_point` | Tabellen lezen (bewust géén `pg_read_all_data`: pgBackRest kopieert datafiles als OS-user en leest nooit rijen via SQL), app-data wijzigen, DDL, rollen beheren |
 
 - **Audit append-only, in lagen:** `security_audit_logs` en `audit_outbox`
   krijgen `FORCE ROW LEVEL SECURITY`; `UPDATE`/`DELETE`/`TRUNCATE` wordt
@@ -183,10 +183,28 @@ bootstrap-`postgres` (alleen via peer-auth op de node zelf, nooit netwerk).
 
 ## Pariteitsscript (schema 0337)
 
+**Gebouwd 2026-12-24** als parity package in `infra/postgres-eu/`
+(README daar is de index; CI `postgres-eu-parity.yml` bewijst het op
+synthetische data met echte PostgreSQL 18, inclusief negatieve
+mutatieproef en rolprobes als echte logins). Nog nooit tegen de echte
+Neon-database of een echte restore gedraaid — dat is fase 2-rehearsal,
+geen claim hier. Onderdelen: `scripts/parity.ts` (snapshot + strict
+compare), `postgres/roles.sql` (vier clusterrollen hierboven,
+idempotent en zelf-asserterend), `pgbackrest/pgbackrest.conf.example`
++ `pgbackrest/WORM-PROOF.md` (bucket/IAM-ceremonie en canary-negatieve
+proeven). Afwijkingen van `infra/postgres-ha/` zijn bewust: geen
+replicator/rewind, geen `synchronous_commit=remote_apply` (single
+node), geen default-DML-grants aan `rout_app`.
+
 Uitbreiding van `scripts/pg18/cutover.sh verify` tot
 `infra/postgres-eu/scripts/parity.ts`: read-only op bron (Neon) en doel,
 URLs alleen via env, output is een JSON-rapport met uitsluitend aantallen en
-hashes (geen PII, geen rij-inhoud), exit ≠ 0 bij elk verschil. Controles:
+hashes (geen PII, geen rij-inhoud), exit ≠ 0 bij elk verschil. Per-tabel
+SHA-256 is volgorde-onafhankelijk (gesorteerde per-rij-digests van
+`to_jsonb(row)::text`) met gepinde rendering-GUCs (timezone UTC,
+datestyle, intervalstyle, bytea_output, extra_float_digits) — zonder
+die pinning rendert dezelfde `timestamptz` per sessie anders en is de
+hash waardeloos. Controles:
 
 1. `CODE_SCHEMA_LEVEL` = `0337` aan beide kanten; `schema_migrations`
    exact gelijk inclusief checksums tegen de bestanden in `db/`

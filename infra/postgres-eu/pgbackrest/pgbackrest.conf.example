@@ -1,0 +1,82 @@
+# pgBackRest — Pad A single DB node, WAL archiving + encrypted backups
+# to Scaleway Object Storage (fr-par) with Object Lock COMPLIANCE.
+# Design-only until the fase-3 GO (docs/POSTGRES-EU-PAD-A.md); the
+# bucket/IAM/key ceremony and its negative proofs are in WORM-PROOF.md
+# next to this file. Requires pgBackRest >= 2.55 (PostgreSQL 18).
+#
+# Secrets never live in this file. They arrive via environment from
+# RAM-tmpfs (SOPS/age custody), exactly like the existing v9 secrets:
+#   PGBACKREST_REPO1_CIPHER_PASS   repo encryption passphrase
+#   PGBACKREST_REPO1_S3_KEY        backup IAM key (read/write, NO delete)
+#   PGBACKREST_REPO1_S3_KEY_SECRET
+# Losing the cipher passphrase makes the WORM copy unreadable for an
+# attacker and for us; custody-proof is therefore a hard gate before
+# the first backup, not an afterthought.
+#
+# postgresql.conf side (rendered by cloud-init, not by hand):
+#   archive_mode = on
+#   archive_command = 'pgbackrest --stanza=rout archive-push %p'
+#   archive_timeout = 60s        -> RPO <= ~1-5 min with async spool
+#   wal_level = replica          (needed for backup consistency)
+[global]
+# Client-side encryption before anything leaves the DB node. The
+# bucket additionally has server-side encryption; that protects
+# against media theft at the provider, this protects against the
+# provider account itself.
+repo1-cipher-type=aes-256-cbc
+repo1-type=s3
+repo1-path=/rout
+# Dedicated bucket in a dedicated Scaleway project, separate from the
+# app buckets and their keys (IAM grants are project-scoped, so a
+# shared project would let the app key reach the backups).
+repo1-s3-bucket=${BACKUP_BUCKET}
+repo1-s3-endpoint=s3.fr-par.scw.cloud
+repo1-s3-region=fr-par
+# URI style is a bucket fact to prove with the WORM canary, not an
+# assumption: if stanza-create fails on addressing, flip to path style
+# and record why in the fase-3 report.
+repo1-s3-uri-style=host
+repo1-s3-verify-tls=y
+# Retention vs Object Lock, aligned on purpose:
+#   bucket default retention = 30 days COMPLIANCE (WORM-PROOF.md)
+#   pgBackRest full retention = 35 days, differential 14 days
+# Expire therefore only ever targets objects older than the lock, so
+# a locked-object delete refusal is never expected noise. The backup
+# key has no delete permission at all; expire runs as a separate
+# ceremony with the expire key from custody (WORM-PROOF.md), and a
+# bucket lifecycle rule is the backstop if that ceremony is skipped.
+repo1-retention-full-type=time
+repo1-retention-full=35
+repo1-retention-diff=14
+repo1-retention-archive-type=full
+repo1-retention-archive=2
+# Async archiving with a local spool on the data volume: a slow or
+# unreachable S3 endpoint never blocks the primary; the spool depth
+# is the RPO alarm metric.
+archive-async=y
+spool-path=/var/spool/pgbackrest
+compress-type=zst
+compress-level=3
+# The node is capped at 8 GiB RAM; backup parallelism must not starve
+# PostgreSQL. Revisit only with measured headroom.
+process-max=2
+log-level-console=info
+log-level-file=detail
+start-fast=y
+delta=y
+# Verify page checksums on backup and restore; a corrupt page fails
+# loudly instead of silently serving bad data.
+checksum-page=y
+
+[rout]
+pg1-path=/var/lib/postgresql/data
+pg1-socket-path=/var/run/postgresql
+# Non-superuser backup role (postgres/roles.sql): backup functions +
+# settings visibility, no table reads. OS side, pgBackRest runs as a
+# user with read-only access to PGDATA via group permissions.
+pg1-user=rout_backup
+pg1-database=rout
+# Schedule (systemd timers on the DB node, overlap lock, exit-code
+# alarm): full weekly, differential daily, WAL continuous via
+# archive_command. A backup without a successful restore drill
+# counts as non-existent; the weekly PITR drill is in WORM-PROOF.md.
