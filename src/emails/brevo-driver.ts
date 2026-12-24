@@ -3,11 +3,13 @@
  * Senders pass the DMARC guard (dmarc-guard.ts): @rout.be is rewritten to
  * @send.rout.be where Brevo DKIM exists; anything else unproven throws.
  * Pure payload builder enforces the shared rules: unique Message-ID +
- * X-Entity-Ref-ID, no list/marketing headers, raw links (tracking params
+ * X-Entity-Ref-ID, no caller list/marketing headers (the typed RFC 8058
+ * one-click pair from the notification policy is the only List-* ever
+ * set, validated in mime.ts), raw links (tracking params
  * like Brevo's `tracking`/link wrapping are never requested; open/click
  * tracking must also stay OFF in Brevo > Transactional > Settings).
  */
-import { FORBIDDEN_HEADER } from "./mime";
+import { FORBIDDEN_HEADER, listUnsubscribeHeaders } from "./mime";
 import { guardExternalSender } from "./dmarc-guard";
 
 export const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
@@ -57,6 +59,8 @@ export interface BrevoPayloadInput {
   entityRefId: string;
   tags?: string[];
   extraHeaders?: Record<string, string>;
+  /** Typed RFC 8058 one-click unsubscribe; see mime.ts. Caller List-* stays stripped. */
+  listUnsubscribe?: { url: string };
   attachments?: { name: string; contentBase64: string }[];
 }
 
@@ -69,6 +73,11 @@ export function buildBrevoPayload(input: BrevoPayloadInput): Record<string, unkn
   }
   // Brevo's own per-message switches (consumed by Brevo, never delivered):
   // no open pixel, no click rewriting — same as the original working setup.
+  if (input.listUnsubscribe) {
+    for (const [name, value] of listUnsubscribeHeaders(input.listUnsubscribe.url)) {
+      headers[name] = value;
+    }
+  }
   Object.assign(headers, BREVO_TRACKING_OFF);
   headers["Message-ID"] = input.messageId;
   headers["X-Entity-Ref-ID"] = input.entityRefId;

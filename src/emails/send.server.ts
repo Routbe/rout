@@ -5,7 +5,13 @@
  * receipts) goes through `sendMail`. The message is built by the pure
  * `buildMimeMessage` (src/emails/mime.ts), so the privacy rules are testable:
  *   - no tracking: no pixel, no link rewriting, links stay pure https://rout.be/…
- *   - no List-Unsubscribe / List-* / Precedence / X-Campaign / X-Mailin-* headers, ever
+ *   - no List-* / Precedence / X-Campaign / X-Mailin-* headers on auth or
+ *     transactional mail, ever. The one exception is the notification
+ *     plane: a category canUnsubscribeNotification() allows (today
+ *     node_expiry) carries the policy-minted RFC 8058 one-click
+ *     List-Unsubscribe pair, so the recipient can stop notification mail
+ *     from the mail client. Callers cannot inject List-* headers; the
+ *     pair travels as a typed field validated in mime.ts.
  *   - unique cryptographic Message-ID <id@rout.be> + X-Entity-Ref-ID per mail
  *   - auth mail from auth@rout.be, system mail from system@rout.be, Reply-To hallo@rout.be
  * Transport selection lives in transport.ts: the uniform sovereign layer
@@ -168,12 +174,22 @@ export function notifyAdminOfFallback(params: AdminAlertParams): void {
 export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; error?: string }> {
   const deadline = Date.now() + SMTP_TIMEOUT_MS;
   const remaining = () => Math.max(0, deadline - Date.now());
+  let listUnsubscribe: { url: string } | undefined;
   if (opts.notificationUserId) {
     try {
       const { notificationMailPolicy } = await import("@/lib/email/unsubscribe.server");
+      const { canUnsubscribeNotification } = await import("@/lib/email/unsubscribe-token");
       const policy = await notificationMailPolicy(opts.notificationUserId, opts.category, opts.tags);
-      // Preference is honoured in-app; list headers are never attached.
       if (!policy.allowed) return { sent: false, error: "Notification email disabled by recipient." };
+      // Attach the one-click pair only on the notification plane. The
+      // category gate is checked again here so a policy change can never
+      // put List-Unsubscribe on auth/security/transactional mail; the
+      // URL itself is validated again in mime.ts before it is written.
+      if (canUnsubscribeNotification(opts.category, opts.tags)) {
+        const header = (policy.headers as Record<string, string>)["List-Unsubscribe"];
+        const match = header ? /^<([^<>]+)>$/.exec(header) : null;
+        if (match) listUnsubscribe = { url: match[1]! };
+      }
     } catch {
       return { sent: false, error: "Notification preference check unavailable." };
     }
@@ -255,6 +271,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       const payload = buildBrevoPayload({
         from: splitSender(sender), to: opts.to, replyTo: opts.replyTo ?? REPLY_TO, subject, html, text,
         messageId: newMessageId(), entityRefId: correlationId, tags: transactionalTags(opts.category, opts.tags),
+        ...(listUnsubscribe ? { listUnsubscribe } : {}),
         ...(opts.attachments ? { attachments: opts.attachments } : {}),
       });
       const r = await sendViaBrevo(brevoKey, payload, remaining());
@@ -277,6 +294,7 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
       text: encryptedEntity ? "" : text,
       messageId: newMessageId(),
       entityRefId: correlationId,
+      ...(listUnsubscribe ? { listUnsubscribe } : {}),
       ...(encryptedEntity
         ? { encryptedEntity }
         : opts.attachments ? { attachments: opts.attachments.map((f) => ({ ...f, contentType: mimeFor(f.name) })) } : {}),

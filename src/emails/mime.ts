@@ -2,7 +2,13 @@
  * Pure MIME builder for ROUT transactional mail (no I/O, fully testable).
  *
  * Guarantees enforced here, for every transport:
- *   - no list/marketing headers (List-*, Precedence, X-Campaign, X-Mailin-*, Feedback-ID)
+ *   - no list/marketing headers (List-*, Precedence, X-Campaign, X-Mailin-*,
+ *     Feedback-ID) from caller-supplied extraHeaders — those are stripped.
+ *     The single exception is the typed `listUnsubscribe` field: an RFC 8058
+ *     one-click pair minted by the notification policy (never by a caller),
+ *     validated to the exact https://rout.be unsubscribe endpoint. Auth and
+ *     security mail never carry it; send.server.ts only sets the field for
+ *     categories canUnsubscribeNotification() allows.
  *   - a fresh cryptographic Message-ID <id@rout.be> and X-Entity-Ref-ID per mail
  *   - bodies are encoded as-is: no tracking pixel, no link rewriting
  *   - CR/LF can never be injected into a header
@@ -22,12 +28,52 @@ export interface MimeInput {
   entityRefId: string;
   date?: Date;
   extraHeaders?: Record<string, string>;
+  /**
+   * Typed RFC 8058 one-click unsubscribe (notification plane only).
+   * Deliberately not part of extraHeaders: a caller can never inject
+   * List-* headers; only the policy-minted URL reaches this field.
+   */
+  listUnsubscribe?: { url: string };
   attachments?: { name: string; contentBase64: string; contentType: string }[];
   /** Pre-built PGP/MIME entity (pgp.ts); replaces the plaintext body. */
   encryptedEntity?: { contentType: string; body: string };
 }
 
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
+
+/**
+ * Validates a one-click unsubscribe URL fail-closed and returns it
+ * unchanged. Exact host and path: the signed token in the query must
+ * never be deliverable to another origin, and header injection through
+ * whitespace/angle brackets is refused, not sanitised.
+ */
+export function validateListUnsubscribeUrl(raw: string): string {
+  if (/[\s<>]/.test(raw)) throw new Error("Invalid List-Unsubscribe URL.");
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error("Invalid List-Unsubscribe URL."); }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "rout.be" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.pathname !== "/api/public/email/unsubscribe" ||
+    url.hash !== "" ||
+    !url.searchParams.get("token")
+  ) {
+    throw new Error("List-Unsubscribe URL is not the rout.be one-click endpoint.");
+  }
+  return url.href;
+}
+
+/** The exact RFC 8058 header pair for a validated one-click URL. */
+export function listUnsubscribeHeaders(rawUrl: string): [string, string][] {
+  const url = validateListUnsubscribeUrl(rawUrl);
+  return [
+    ["List-Unsubscribe", `<${url}>`],
+    ["List-Unsubscribe-Post", "List-Unsubscribe=One-Click"],
+  ];
+}
 
 /** RFC 2047 encoded-word when the value is not plain ASCII. */
 export function encodeHeaderWord(value: string): string {
@@ -80,6 +126,7 @@ export function buildHeaders(input: MimeInput): [string, string][] {
     if (!/^[A-Za-z0-9-]+$/.test(name) || FORBIDDEN_HEADER.test(name) || RESERVED_HEADER.test(name)) continue;
     headers.push([name, clean(value)]);
   }
+  if (input.listUnsubscribe) headers.push(...listUnsubscribeHeaders(input.listUnsubscribe.url));
   return headers;
 }
 
