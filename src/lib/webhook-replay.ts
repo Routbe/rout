@@ -8,16 +8,30 @@ export function withinReplayWindow(timestampSec: number, nowMs: number = Date.no
   return Math.abs(nowMs / 1000 - timestampSec) <= WEBHOOK_TOLERANCE_SEC;
 }
 
-/** Stripe-Signature check: valid v1 HMAC of `t.body` AND t within the replay window. */
-export function verifyStripeSignature(body: string, header: string, secret: string, nowMs: number = Date.now()): boolean {
+/**
+ * Stripe-Signature check: valid v1 HMAC of `t.body` AND t within the
+ * replay window. Accepts the dual-secret candidate list
+ * [CURRENT, PREVIOUS] (dual-secret.ts) so a webhook-secret roll with
+ * delayed expiry verifies under either secret during the overlap;
+ * every candidate is tried, so timing does not reveal which matched.
+ */
+export function verifyStripeSignature(
+  body: string,
+  header: string,
+  secret: string | string[],
+  nowMs: number = Date.now(),
+): boolean {
   const parts = header.split(",").map((p) => p.trim().split("="));
   const t = parts.find(([k]) => k === "t")?.[1];
   const sigs = parts.filter(([k]) => k === "v1").map(([, ...v]) => v.join("="));
   if (!t || sigs.length === 0) return false;
-  const digest = Buffer.from(createHmac("sha256", secret).update(`${t}.${body}`).digest("hex"), "hex");
-  const valid = sigs.some((s) => {
-    const left = Buffer.from(s, "hex");
-    return left.length === digest.length && timingSafeEqual(left, digest);
-  });
+  let valid = false;
+  for (const candidate of Array.isArray(secret) ? secret : [secret]) {
+    const digest = Buffer.from(createHmac("sha256", candidate).update(`${t}.${body}`).digest("hex"), "hex");
+    for (const s of sigs) {
+      const left = Buffer.from(s, "hex");
+      if (left.length === digest.length && timingSafeEqual(left, digest)) valid = true;
+    }
+  }
   return valid && withinReplayWindow(Number(t), nowMs);
 }
