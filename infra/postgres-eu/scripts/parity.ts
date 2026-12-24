@@ -174,13 +174,12 @@ async function snapshot(sql: Sql): Promise<Snapshot> {
              r.rolbypassrls as bypass, r.rolcreatedb as createdb,
              r.rolcreaterole as createrole, r.rolreplication as replication,
              r.rolinherit as inherit,
-             coalesce(array_agg(g.rolname order by g.rolname)
-                        filter (where g.rolname is not null), '{}') as member_of
+             coalesce((select array_agg(g.rolname order by g.rolname)
+                       from pg_auth_members m
+                       join pg_roles g on g.oid = m.roleid
+                       where m.member = r.oid), '{}') as member_of
       from pg_roles r
-      left join pg_auth_members m on m.member = r.oid
-      left join pg_roles g on g.oid = m.roleid
       where r.rolname like 'rout\\_%'
-      group by r.oid
       order by 1`;
     const roles: Snapshot["roles"] = {};
     for (const r of roleRows) {
