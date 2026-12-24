@@ -102,11 +102,11 @@ export async function syncCalendarIds(ids: string[]) {
 }
 
 async function syncCalendars(ids: string[]): Promise<number> {
-  const key = process.env["BOOKING_HMAC_KEY"] ?? process.env["CONTACT_HASH_SALT"];
-  if (!key) throw new Error("BOOKING_HMAC_KEY missing");
+  // Fail closed before touching any calendar: no CONTACT_HASH_SALT fallback.
+  const { bookingBusyHmacKey, BusyBlockConflictError, toBusyBlocks } = await import("./adapters/zero-knowledge");
+  const key = bookingBusyHmacKey();
   const { open } = await import("@/lib/crypto/secretbox.server");
   const { fetchIcsFeed, fetchCaldav, CalendarFetchError } = await import("./adapters/fetchers.server");
-  const { toBusyBlocks } = await import("./adapters/zero-knowledge");
   const { icsFeedCredentials, caldavCredentials } = await import("./types");
   const cals = (await sql`select id, user_id, adapter, credentials_ciphertext, credentials_iv, sync_cursor
     from public.connected_calendars where adapter in ('ics','caldav') and sync_status <> 'disconnected' and id = any(${ids}::uuid[])`) as
@@ -143,7 +143,7 @@ async function syncCalendars(ids: string[]): Promise<number> {
       ]);
       synced++;
     } catch (e) {
-      const code = e instanceof CalendarFetchError ? e.code : "internal";
+      const code = e instanceof CalendarFetchError ? e.code : e instanceof BusyBlockConflictError ? "busy_conflict" : "internal";
       await sql`update public.connected_calendars set last_synced_at = now(), sync_status = 'error', last_error_code = ${code} where id = ${c.id}::uuid`;
     }
   }

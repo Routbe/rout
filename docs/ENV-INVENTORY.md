@@ -20,6 +20,17 @@ fallback), legacy verification ends at the explicit sunset
 `2027-12-23T00:00:00Z`, and the previous secret is removed then
 (`remove-at-legacy-sunset`).
 
+Booking secrets are purpose-bound: `BOOKING_SIGNING_SECRET` (or the older
+dedicated alias `BOOKING_TOKEN_SECRET` when the canonical name is unset)
+signs booking accept/decline links as v3 tokens, with no fallback to
+`BETTER_AUTH_SECRET`; legacy pre-v3 links verify against the dedicated
+secrets or `BETTER_AUTH_SECRET` only until their own expiry.
+`BOOKING_HMAC_KEY` (at least 32 characters) hashes external calendar
+event ids into busy blocks (hash v2); calendar sync fails closed without
+it and never falls back to `CONTACT_HASH_SALT`. Both stay
+`optional-secret` here because they are required only when those booking
+features run, not for every deploy (for example not in admin mode).
+
 ## Counts (verified 2026-12-12, read-only)
 
 - Vercel project `rout`: 163 entries, 147 unique names, duplicates per target below.

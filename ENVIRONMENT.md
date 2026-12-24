@@ -17,6 +17,7 @@ separately, never automatically in a build.
 
 ## Required for release validation
 
+- `BOOKING_SIGNING_SECRET` — Server-only random secret, at least 32 characters. Signs booking accept/decline links (v3 tokens); required for those links, with no fallback to `BETTER_AUTH_SECRET`.
 - `DATABASE_URL` — Server-only Neon PostgreSQL URL, the only runtime database path (standard PostgreSQL protocol, TLS enforced: `sslmode=require` is always applied). Configure it in Vercel Production (and Preview when used), then redeploy; a build-only variable cannot supply a running server.
 - `PUBLIC_ORIGIN` — Canonical authentication origin. Valid HTTPS URLs are normalized to their origin, including URLs with trailing slashes or paths. Invalid formatting warns rather than blocking compilation.
 
@@ -56,12 +57,12 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `OAUTH_STATE_SECRET` — Server-only random secret.
 - `MASTODON_STATE_SECRET` — Server-only random secret.
 - `NEON_AUTH_COOKIE_SECRET` — Server-only random secret.
-- `BOOKING_TOKEN_SECRET` — Server-only random secret.
+- `BOOKING_TOKEN_SECRET` — Older dedicated alias for the booking signing secret, at least 32 characters. Used for signing only when `BOOKING_SIGNING_SECRET` is unset; during rotation it may hold the previous dedicated secret so outstanding v3 links keep verifying. Legacy (pre-v3) links verify against the dedicated secrets or `BETTER_AUTH_SECRET`, only until their own expiry (14 days).
 - `GO_LINK_SECRET` — Server-only random secret, 32+ characters. The only key that signs `/go` links and referral invite proofs (version-tagged `v2.` signatures); there is no fallback to session/auth/database secrets, and signing fails closed without it.
 - `GO_LINK_SECRET_PREVIOUS` — Optional, verify-only. At rotation, move the old `GO_LINK_SECRET` value here and put a fresh value in `GO_LINK_SECRET`: untagged legacy links keep verifying under the previous secret until the explicit sunset `2027-12-23T00:00:00Z` (`GO_LINK_LEGACY_SUNSET` in `src/lib/go-link.server.ts`), after which they land on the confirmation page. Remove this variable at the sunset; it never signs.
 - `ALTCHA_HMAC_KEY` — Server-only random secret.
 - `CONTACT_HASH_SALT` — Server-only random secret.
-- `BOOKING_HMAC_KEY` — Server-only random secret; hashes external calendar event ids (booking engine).
+- `BOOKING_HMAC_KEY` — Server-only random secret, at least 32 characters; hashes external calendar event ids into busy blocks (booking engine, hash v2). Required for calendar sync, which fails closed without it; there is no fallback to `CONTACT_HASH_SALT`.
 - `ADMIN_BOOTSTRAP_TOKEN` — Server-only random secret.
 - `CRON_SECRET` — Required for Vercel's scheduled cleanup; Vercel sends a bearer header. Avoid query-string secrets.
 - `READYZ_TOKEN` — Internal readiness shield for `/api/readyz` (zero-Vercel runtime): at least 32 characters, sent as `Authorization: Bearer` by the container healthcheck/load balancer only. Required on self-host (compose refuses to start without it). On Vercel leave it unset or set it for an internal monitor; without it `/api/readyz` answers nobody there. Never a query-string secret.

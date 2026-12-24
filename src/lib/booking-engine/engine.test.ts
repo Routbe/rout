@@ -1,9 +1,10 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { computeDays, bookableStarts, andBits, expandRules } from "./bitmap";
 import { roundRobinOrder, collectiveDay } from "./routing";
 import { buildIcs } from "./ics";
 import { parseIcsBusy } from "./adapters/ics-parse";
-import { toBusyBlocks } from "./adapters/zero-knowledge";
+import { bookingBusyHmacKey, BusyBlockConflictError, toBusyBlocks } from "./adapters/zero-knowledge";
 import { isSlotTakenError } from "./book.server";
 import { zonedToUtc } from "./time";
 import type { EventTypeRules } from "./types";
@@ -93,7 +94,7 @@ describe("zero-knowledge adapters", () => {
   });
   it("emits only hashed id, start, end and blocking — no PII", async () => {
     const raw = parseIcsBusy(FEED, new Date("2026-11-01T00:00:00Z"), new Date("2026-12-01T00:00:00Z"));
-    const blocks = await toBusyBlocks(raw, "k", "cal-1");
+    const blocks = await toBusyBlocks(raw, "k".repeat(32), "cal-1");
     for (const b of blocks) {
       expect(Object.keys(b).sort()).toEqual(["endUtc", "isBlocking", "providerId", "startUtc"]);
       expect(b.providerId).toMatch(/^[0-9a-f]{64}$/);
@@ -101,6 +102,51 @@ describe("zero-knowledge adapters", () => {
     const dump = JSON.stringify(blocks);
     for (const pii of ["Therapie", "prive", "someone@example.com", "Thuis", "secret-uid-1"]) expect(dump).not.toContain(pii);
     expect(blocks.find((b) => b.startUtc.toISOString() === "2026-11-03T12:00:00.000Z")!.isBlocking).toBe(false);
+  });
+});
+
+
+describe("busy-block hash v2", () => {
+  const KEY = "k".repeat(32);
+  const ev = (externalId: string, start: string, end: string, transparent = false) => ({
+    externalId, startUtc: new Date(start), endUtc: new Date(end), transparent,
+  });
+  it("requires BOOKING_HMAC_KEY of at least 32 chars, with no CONTACT_HASH_SALT fallback", async () => {
+    expect(() => bookingBusyHmacKey({})).toThrow();
+    expect(() => bookingBusyHmacKey({ CONTACT_HASH_SALT: "c".repeat(64) })).toThrow();
+    expect(() => bookingBusyHmacKey({ BOOKING_HMAC_KEY: "short", CONTACT_HASH_SALT: "c".repeat(64) })).toThrow();
+    expect(bookingBusyHmacKey({ BOOKING_HMAC_KEY: KEY })).toBe(KEY);
+    await expect(toBusyBlocks([ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z")], "short", "cal-1")).rejects.toThrow();
+  });
+  it("is deterministic, scope-separated and not the legacy hash", async () => {
+    const raw = [ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z")];
+    const [a] = await toBusyBlocks(raw, KEY, "cal-1");
+    const [again] = await toBusyBlocks(raw, KEY, "cal-1");
+    const [otherScope] = await toBusyBlocks(raw, KEY, "cal-2");
+    expect(a!.providerId).toBe(again!.providerId);
+    expect(a!.providerId).not.toBe(otherScope!.providerId);
+    const legacy = createHmac("sha256", KEY).update("cal-1:e1:2026-11-02T10:00:00.000Z").digest("hex");
+    expect(a!.providerId).not.toBe(legacy);
+  });
+  it("dedupes exact duplicates in one batch", async () => {
+    const raw = [
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z"),
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z"),
+      ev("e2", "2026-11-02T12:00:00Z", "2026-11-02T13:00:00Z"),
+    ];
+    expect(await toBusyBlocks(raw, KEY, "cal-1")).toHaveLength(2);
+  });
+  it("fails closed when one occurrence appears with conflicting end or blocking flag", async () => {
+    await expect(toBusyBlocks([
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z"),
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T12:00:00Z"),
+    ], KEY, "cal-1")).rejects.toBeInstanceOf(BusyBlockConflictError);
+    await expect(toBusyBlocks([
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z", false),
+      ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z", true),
+    ], KEY, "cal-1")).rejects.toBeInstanceOf(BusyBlockConflictError);
+    await expect(toBusyBlocks([ev("", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z")], KEY, "cal-1"))
+      .rejects.toBeInstanceOf(BusyBlockConflictError);
   });
 });
 
