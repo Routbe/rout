@@ -65,7 +65,7 @@ import { FRAME_ANCESTORS, securityHeaders } from "./security-headers";
 import { isApprovedHost } from "./app-url";
 import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";
 import { confirmForwardingToken, hashForwardingToken } from "./forwarding.server";
-import { createAlias } from "./alias.server";
+import { aliasHealth, createAlias, deleteAlias, pauseAlias } from "./alias.server";
 import { saveAliasDomains } from "./email-aliases.server";
 
 const TOKEN = "a".repeat(40);
@@ -73,6 +73,7 @@ const TOKEN = "a".repeat(40);
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env["IMPROVMX_API_KEY"];
+  delete process.env["MAIL_ALIAS_PROVIDER"];
   db.aliases.length = 0;
   db.tokenConsumed = false;
 });
@@ -227,6 +228,7 @@ describe("H2 confirmation route", () => {
 describe("H3 alias provisioning never blindly overwrites on 409", () => {
   it("fails closed without ownership proof and sends no PUT", async () => {
     process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "improvmx";
     const methods: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -243,6 +245,7 @@ describe("H3 alias provisioning never blindly overwrites on 409", () => {
 
   it("G1: saving twice cannot earn ownership of an existing alias", async () => {
     process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "improvmx";
     const methods: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -264,6 +267,7 @@ describe("H3 alias provisioning never blindly overwrites on 409", () => {
 
   it("G1: a pending row is not ownership proof in createAlias either", async () => {
     process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "improvmx";
     db.aliases.push({
       user_id: "user-1",
       handle: "jan",
@@ -288,6 +292,7 @@ describe("H3 alias provisioning never blindly overwrites on 409", () => {
 
   it("refuses reserved system names before any provider call", async () => {
     process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "improvmx";
     const fetchMock = vi.fn(async () => new Response("ok"));
     vi.stubGlobal("fetch", fetchMock);
     expect(await createAlias("hallo", "attacker@example.com")).toEqual({
@@ -303,5 +308,39 @@ describe("L5 fallback requires a confirmed account address", () => {
     const src = readFileSync("src/lib/alias.server.ts", "utf8");
     expect(src).toContain("email_confirmed_at");
     expect(src).toContain("unconfirmed_forward");
+  });
+});
+
+describe("ImprovMX is never the code default", () => {
+  it("key present but provider unset: no provider call anywhere, alias pending", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createAlias("jan", "jan@example.com")).toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
+    expect(await deleteAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    expect(await pauseAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    const health = await aliasHealth();
+    expect(health.configured).toBe(false);
+    expect(health.error).toBe("alias provider disabled");
+    const saved = await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
+    expect(saved.ok && saved.state.aliases.every((a) => a.status === "pending")).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("invalid provider value fails closed instead of falling through to ImprovMX", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "cloudflare";
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createAlias("jan", "jan@example.com")).toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
+    expect(await deleteAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    expect((await aliasHealth()).error).toBe("alias provider invalid");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

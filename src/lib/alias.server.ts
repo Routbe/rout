@@ -2,19 +2,27 @@
  * Server-only alias helpers: registers `username@rout.be` aliases that
  * forward to the member's real inbox.
  *
- * Provider selection (Phase 6A ImprovMX exit, staged):
- *   - MAIL_ALIAS_PROVIDER unset/"improvmx": today's ImprovMX API path.
+ * Provider selection (Phase 6A ImprovMX exit; code default removed):
+ *   - MAIL_ALIAS_PROVIDER="improvmx": the legacy ImprovMX API path,
+ *     reachable only by this explicit opt-in. A present
+ *     IMPROVMX_API_KEY on its own selects nothing.
  *   - MAIL_ALIAS_PROVIDER="stalwart": the own 6A engine. Operations go to
  *     the internal Stalwart sidecar (MAIL_6A_ALIAS_ENDPOINT, bearer token
  *     MAIL_6A_ALIAS_TOKEN) which applies them to the Stalwart directory
  *     under the alias-engine state machine (src/lib/mail/alias-engine.ts).
  *     The endpoint must be HTTPS or loopback/private HTTP; the ack must
  *     echo the alias, anything else fails closed. No ImprovMX fallback.
- *   - Any other value: not_configured, never a silent provider guess.
- * Without configuration every call degrades to `not_configured`.
+ *   - Unset/empty ("disabled") or any other value ("invalid"):
+ *     not_configured, no provider call, never a silent provider guess.
+ *     Selection itself lives in src/lib/mail/alias-provider.ts and is
+ *     shared with email-aliases.server.ts so the paths cannot drift.
+ * Without explicit configuration every call degrades to `not_configured`.
  */
 import { sql } from "@/lib/neon";
 import { isReservedSlug } from "./reserved-slugs";
+import { resolveAliasProvider, type AliasProvider } from "./mail/alias-provider";
+
+export type { AliasProvider };
 
 const IMPROVMX_DOMAIN = "rout.be";
 const API_BASE = `https://api.improvmx.com/v3/domains/${IMPROVMX_DOMAIN}/aliases`;
@@ -51,12 +59,8 @@ export function improvmxKey(): string | null {
   return process.env["IMPROVMX_API_KEY"] ?? null;
 }
 
-export type AliasProvider = "improvmx" | "stalwart" | "invalid";
 export function aliasProvider(): AliasProvider {
-  const v = process.env["MAIL_ALIAS_PROVIDER"]?.trim().toLowerCase();
-  if (v === undefined || v === "" || v === "improvmx") return "improvmx";
-  if (v === "stalwart") return "stalwart";
-  return "invalid";
+  return resolveAliasProvider();
 }
 
 /** True when the selected alias provider is usable. */
@@ -143,16 +147,15 @@ export async function createAlias(
   forward: string,
   ownerUserId?: string,
 ): Promise<AliasResult> {
-  const key = improvmxKey();
-  if (!key && aliasProvider() === "improvmx") return { ok: false, reason: "not_configured" };
-
   const alias = username.trim().toLowerCase().replace(/^@/, "");
   if (!alias) return { ok: false, reason: "no_username" };
   if (isReservedSlug(alias)) return { ok: false, reason: "reserved_alias" };
   if (!forward.includes("@")) return { ok: false, reason: "no_forward" };
-  if (aliasProvider() === "stalwart") return stalwartAliasOp("create", alias, forward);
-  if (aliasProvider() === "invalid") return { ok: false, reason: "not_configured" };
+  const provider = aliasProvider();
+  if (provider === "stalwart") return stalwartAliasOp("create", alias, forward);
+  if (provider !== "improvmx") return { ok: false, reason: "not_configured" };
 
+  const key = improvmxKey();
   if (!key) return { ok: false, reason: "not_configured" };
   let res = await fetch(API_BASE, {
     method: "POST",
@@ -201,10 +204,12 @@ export async function createAlias(
 
 /** Deletes an alias entirely — used when a user is permanently banned. */
 export async function deleteAlias(username: string): Promise<AliasResult> {
-  const key = improvmxKey();
   const alias = username.trim().toLowerCase().replace(/^@/, "");
   if (!alias) return { ok: false, reason: "no_username" };
-  if (aliasProvider() === "stalwart") return stalwartAliasOp("delete", alias, "");
+  const provider = aliasProvider();
+  if (provider === "stalwart") return stalwartAliasOp("delete", alias, "");
+  if (provider !== "improvmx") return { ok: false, reason: "not_configured" };
+  const key = improvmxKey();
   if (!key) return { ok: false, reason: "not_configured" };
 
   const res = await fetch(`${API_BASE}/${encodeURIComponent(alias)}`, {
@@ -226,12 +231,15 @@ export async function deleteAlias(username: string): Promise<AliasResult> {
 export const ALIAS_BLACKHOLE = `paused@${IMPROVMX_DOMAIN}`;
 
 export async function pauseAlias(username: string): Promise<AliasResult> {
-  const key = improvmxKey();
-  if (!key) return { ok: false, reason: "not_configured" };
   const alias = username.trim().toLowerCase().replace(/^@/, "");
   if (!alias) return { ok: false, reason: "no_username" };
   // Never black-hole a system mailbox through the member alias path.
   if (isReservedSlug(alias)) return { ok: false, reason: "reserved_alias" };
+  const provider = aliasProvider();
+  if (provider === "stalwart") return stalwartAliasOp("pause", alias, ALIAS_BLACKHOLE);
+  if (provider !== "improvmx") return { ok: false, reason: "not_configured" };
+  const key = improvmxKey();
+  if (!key) return { ok: false, reason: "not_configured" };
 
   const res = await fetch(`${API_BASE}/${encodeURIComponent(alias)}`, {
     method: "PUT",
@@ -339,10 +347,22 @@ export type AliasHealth = {
   error?: string;
 };
 
-/** Reports whether ImprovMX is reachable and how many aliases it holds. */
+/**
+ * Reports whether the selected alias provider is reachable. ImprovMX is
+ * probed only when explicitly selected; disabled/invalid never call it.
+ */
 export async function aliasHealth(): Promise<AliasHealth> {
-  if (aliasProvider() === "stalwart") {
+  const provider = aliasProvider();
+  if (provider === "stalwart") {
     return { configured: aliasConfigured(), domain: IMPROVMX_DOMAIN, remoteCount: null };
+  }
+  if (provider !== "improvmx") {
+    return {
+      configured: false,
+      domain: IMPROVMX_DOMAIN,
+      remoteCount: null,
+      error: provider === "disabled" ? "alias provider disabled" : "alias provider invalid",
+    };
   }
   const key = improvmxKey();
   if (!key) return { configured: false, domain: IMPROVMX_DOMAIN, remoteCount: null };

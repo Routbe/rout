@@ -3,13 +3,16 @@
  * `handle@dlp.li`).
  *
  * The rows in `public.email_aliases` are the source of truth; the mail
- * routing provider (ImprovMX today, Cloudflare Email Routing / Infomaniak MX
- * tomorrow) is synced best-effort. Without an API key the alias is stored as
- * `pending` instead of failing the request.
+ * routing provider is synced best-effort. ImprovMX sync happens ONLY when
+ * MAIL_ALIAS_PROVIDER="improvmx" is set explicitly (shared selection in
+ * src/lib/mail/alias-provider.ts): a present IMPROVMX_API_KEY on its own
+ * selects nothing, and under stalwart/disabled/invalid the alias is stored
+ * as `pending` instead of silently calling ImprovMX or failing the request.
  */
 import { sql } from "@/lib/neon";
 import { APP_DOMAINS, aliasAddress, cleanHandle, type AppDomain } from "./app-domains";
 import { isReservedSlug } from "./reserved-slugs";
+import { improvmxExplicitlyEnabled } from "./mail/alias-provider";
 
 type Row = Record<string, unknown>;
 
@@ -42,6 +45,7 @@ async function syncAlias(
   ownerUserId: string,
 ): Promise<{ status: "active" | "pending" | "failed"; error: string | null }> {
   if (isReservedSlug(handle)) return { status: "failed", error: "reserved_alias" };
+  if (!improvmxExplicitlyEnabled()) return { status: "pending", error: null };
   const key = improvmxKey();
   if (!key) return { status: "pending", error: null };
 
@@ -101,6 +105,9 @@ async function syncAlias(
 }
 
 async function removeAlias(domain: AppDomain, handle: string): Promise<void> {
+  // Provider-side removal follows the same explicit selection: without
+  // MAIL_ALIAS_PROVIDER="improvmx" nothing is called, even with a key set.
+  if (!improvmxExplicitlyEnabled()) return;
   const key = improvmxKey();
   if (!key) return;
   await fetch(
