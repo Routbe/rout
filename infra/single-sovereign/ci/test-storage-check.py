@@ -35,8 +35,11 @@ DUMMY = {
     "S3_INTERNAL_BUCKET": "rout-internal-prod",
     "S3_BUCKET_NAME": "rout-storage-prod",
 }
+PATCH = {"SCALEWAY_ACCESS_KEY": "dummy-scw-patch-id-0003",
+         "SCALEWAY_SECRET_KEY": "dummy-scw-patch-secret-0003"}
 SECRETS = {DUMMY["S3_ACCESS_KEY_ID"]: DUMMY["S3_SECRET_ACCESS_KEY"],
-           DUMMY["SCALEWAY_ACCESS_KEY"]: DUMMY["SCALEWAY_SECRET_KEY"]}
+           DUMMY["SCALEWAY_ACCESS_KEY"]: DUMMY["SCALEWAY_SECRET_KEY"],
+           PATCH["SCALEWAY_ACCESS_KEY"]: PATCH["SCALEWAY_SECRET_KEY"]}
 
 
 def sign(key, msg):
@@ -71,12 +74,20 @@ class FakeS3(http.server.BaseHTTPRequestHandler):
         to_sign = "\n".join([
             "AWS4-HMAC-SHA256", self.headers["x-amz-date"], scope,
             hashlib.sha256(canonical.encode()).hexdigest()])
+        secret = SECRETS.get(access_id)
         key = sign(sign(sign(sign(
-            ("AWS4" + SECRETS[access_id]).encode(), date_stamp),
+            ("AWS4" + (secret or "")).encode(), date_stamp),
             region), service), "aws4_request")
         expected = hmac.new(key, to_sign.encode(),
                             hashlib.sha256).hexdigest()
-        assert hmac.compare_digest(expected, signature), "bad SigV4"
+        if secret is None or not hmac.compare_digest(expected, signature):
+            payload = (b"<Error><Code>SignatureDoesNotMatch</Code>"
+                       b"</Error>")
+            self.send_response(403)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         assert service == "s3" and region == "fr-par"
         FakeS3.seen.append((method, self.path, access_id))
         if query in ("policy", "acl"):
@@ -185,6 +196,89 @@ def main():
         out = run_check({**DUMMY, "STORAGE_PROVIDER": "bogus"}, endpoint)
         assert "verdict=FAIL reason=not_configured" in out, out
         assert len(FakeS3.seen) == before
+
+        # Strict pre-install pair-test: real age ciphertext carrying
+        # exactly the patch pair, decrypted by the production script
+        # and proven PUT/GET/DELETE in all three buckets; a wrong
+        # secret (403 SignatureDoesNotMatch) and a patch carrying a
+        # Brevo key both exit nonzero. Age binaries come from the
+        # pinned CI tarball (AGE_BIN/AGE_KEYGEN_BIN), like custody.
+        age_bin = os.environ.get("AGE_BIN", "age")
+        age_keygen = os.environ.get("AGE_KEYGEN_BIN", "age-keygen")
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            subprocess.run([age_keygen, "-o", str(td / "age.key")],
+                           check=True, capture_output=True, text=True)
+            (td / "age.key").chmod(0o600)
+            recipient = subprocess.run(
+                [age_keygen, "-y", str(td / "age.key")], check=True,
+                capture_output=True, text=True).stdout.strip()
+            runtime = td / "runtime.env"
+            runtime.write_text(
+                "SCALEWAY_REGION='fr-par'\n"
+                "SCALEWAY_ENDPOINT='https://s3.fr-par.scw.cloud'\n")
+            runtime.chmod(0o600)
+
+            def encrypt_patch(values, name):
+                plain = td / f"{name}.env"
+                plain.write_text("".join(
+                    f"{k}={v}\n" for k, v in values.items()))
+                out_age = td / f"{name}.age"
+                subprocess.run(
+                    [age_bin, "--encrypt", "--recipient", recipient,
+                     "--output", str(out_age), str(plain)],
+                    check=True, capture_output=True, text=True)
+                out_age.chmod(0o600)
+                return out_age
+
+            def pair_test(age_file):
+                return subprocess.run(
+                    [sys.executable, str(SCRIPT),
+                     "--pair-test-overlay-patch", str(age_file)],
+                    capture_output=True, text=True, timeout=60,
+                    env={**os.environ,
+                         "ROUT_STORAGE_CHECK_RUNTIME": str(runtime),
+                         "ROUT_STORAGE_CHECK_ENDPOINT": endpoint,
+                         "ROUT_STORAGE_CHECK_AGE_BIN": age_bin,
+                         "ROUT_STORAGE_CHECK_AGE_KEY":
+                             str(td / "age.key")})
+
+            good = encrypt_patch(
+                {**PATCH, "SMTP_PASS_AUTH": "", "SMTP_PASS_SYSTEM": ""},
+                "patch-good")
+            result = pair_test(good)
+            assert result.returncode == 0, result.stdout + result.stderr
+            for bucket in check.BUCKETS:
+                for op in ("get-missing", "put", "get", "delete"):
+                    want = "status=404" if op == "get-missing" \
+                        else "status=2"
+                    assert (f"pair=patch op={op} bucket={bucket} "
+                            f"{want}") in result.stdout, result.stdout
+            assert "pair=patch verdict=PASS failures=0" in result.stdout
+            assert FakeS3.objects == {}, FakeS3.objects
+            for value in PATCH.values():
+                assert value not in result.stdout
+                assert value not in result.stderr
+
+            wrong = encrypt_patch(
+                {**PATCH,
+                 "SCALEWAY_SECRET_KEY": "dummy-scw-wrong-secret-9999"},
+                "patch-wrong")
+            result = pair_test(wrong)
+            assert result.returncode == 1, result.stdout
+            assert "pair=patch verdict=FAIL" in result.stdout
+            assert "SignatureDoesNotMatch" in result.stdout
+            assert "dummy-scw-wrong-secret-9999" not in result.stdout
+
+            brevo = encrypt_patch(
+                {**PATCH, "BREVO_API_KEY": "dummy-brevo-value"},
+                "patch-brevo")
+            before = len(FakeS3.seen)
+            result = pair_test(brevo)
+            assert result.returncode == 1, result.stdout
+            assert "reason=patch_allowlist" in result.stdout
+            assert len(FakeS3.seen) == before
+        print("storage-check pair-test patch ok")
     finally:
         server.shutdown()
     print("storage-check resolver+sigv4+names-only+negative ok")
