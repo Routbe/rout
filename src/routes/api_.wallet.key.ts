@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * GET /api/wallet/key — the signed-in member's own Apple "Sovereign Key" (.pkpass).
  * Owner-only, no QR, no profile data; an NFC (VAS) token only. Needs Apple's NFC
- * pass entitlement (APPLE_WALLET_NFC_PUBLIC_KEY) and WALLET_ID_SECRET, else 503.
+ * pass entitlement (APPLE_WALLET_NFC_PUBLIC_KEY) and a wallet key secret
+ * (WALLET_ID_SECRET_V2 for new passes, WALLET_ID_SECRET before it exists), else 503.
  * Same gate as the Google key: 2FA on, card active and unlocked by a fresh
  * verification, and always the key of the current card generation.
  */
@@ -35,8 +36,8 @@ export const Route = createFileRoute("/api_/wallet/key")({
         const cfg = appleWalletConfig(env);
         const nfc = appleNfcConfig(env);
         if (!cfg || !nfc) return Response.json({ error: "key_not_configured" }, { status: 503, headers });
-        const { walletKeyPayload } = await import("@/lib/wallet/wallet-key.server");
-        const key = await walletKeyPayload(user.id, env["WALLET_ID_SECRET"], Date.now(), mine.generation);
+        const { walletKeyPayload, walletKeySecrets } = await import("@/lib/wallet/wallet-key.server");
+        const key = await walletKeyPayload(user.id, walletKeySecrets(env), Date.now(), mine.generation);
         if (!key) return Response.json({ error: "key_not_configured" }, { status: 503, headers });
         try {
           const { walletOrigin } = await import("@/lib/wallet/wallet-payload.server");

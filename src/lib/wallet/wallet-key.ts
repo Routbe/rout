@@ -36,8 +36,8 @@ export const PASS_TYPE_RULES: Record<WalletPassType, { qr: boolean; nfc: boolean
 /** Rotation period and length of the Google key's TOTP code. */
 export const KEY_TOTP_PERIOD_MS = 60_000;
 export const KEY_TOTP_DIGITS = 8;
-/** QR text of the rotating key code: `rout:wk:<key id>:<8 digits>`; never a web URL. */
-export const keyQrPattern = (keyId: string) => `rout:wk:${keyId}:{totp_value_0}`;
+/** QR text of the rotating key code: `rout:wk:<key id>:<8 digits>` (v1) or `rout:wk2:…` (v2); never a web URL. */
+export const keyQrPattern = (keyId: string, version: 1 | 2 = 1) => `rout:wk${version === 2 ? "2" : ""}:${keyId}:{totp_value_0}`;
 
 type Env = Record<string, string | undefined>;
 
@@ -55,9 +55,11 @@ export function appleNfcConfig(env: Env): { encryptionPublicKey: string } | null
 
 /** Server-derived key material; see wallet-key.server.ts. Unlinkable to the profile cards. */
 export type WalletKeyPayload = {
-  /** Object/serial suffix, keyed per member, never the account id or card number. */
+  /** Derivation version: 1 = already-issued passes only, 2 = every new/reissued pass once configured. */
+  version: 1 | 2;
+  /** Object/serial suffix (`key_<id>` v1, `key2_<id>` v2), keyed per member, never the account id or card number. */
   serial: string;
-  /** NFC token: `rk1.<key id>.<issued>.<mac>`, re-issued on every save, ≤ 64 bytes for Apple VAS. */
+  /** NFC token: `rk1.<key id>.<issued>.<mac>` (v1) or `rk2.…` (v2), re-issued on every save, ≤ 64 bytes for Apple VAS. */
   token: string;
   /** Last four characters of the key id, for the member to recognise their key. */
   label: string;
@@ -100,7 +102,7 @@ export function googleKeyObject(key: WalletKeyPayload, issuerId: string, opts: {
     ...(opts.manageUrl ? { linksModuleData: { uris: [{ id: "manage", uri: opts.manageUrl, localizedDescription: text("Kaart beheren, bevriezen of vervangen", "Manage, freeze or replace card", "Gérer, geler ou remplacer la carte", "Karte verwalten, sperren oder ersetzen") }] } } : {}),
     ...(key.totp ? { rotatingBarcode: {
       type: "QR_CODE" as const,
-      valuePattern: keyQrPattern(key.totp.keyId),
+      valuePattern: keyQrPattern(key.totp.keyId, key.version),
       totpDetails: { periodMillis: String(KEY_TOTP_PERIOD_MS), algorithm: "TOTP_SHA1" as const, parameters: [{ key: key.totp.secretHex, valueLength: KEY_TOTP_DIGITS }] },
     } } : {}),
     textModulesData: [

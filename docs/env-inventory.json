@@ -4766,12 +4766,11 @@
    "name": "WALLET_ID_SECRET",
    "class": "optional-secret",
    "owner": "rout-app",
-   "rotation": "generate-new-at-cutover",
+   "rotation": "dual-verify-then-retire",
    "inCode": true,
    "codeFiles": [
-    "src/lib/wallet/card-owner.server.ts",
-    "src/lib/wallet/wallet-payload.server.ts",
-    "src/lib/wallet/wallet.functions.ts"
+    "src/lib/wallet/wallet-key.server.ts",
+    "src/lib/wallet/wallet-payload.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [
@@ -4779,6 +4778,19 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "WALLET_ID_SECRET_V2",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/wallet/wallet-key.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
