@@ -102,7 +102,7 @@ jobs:
 
       - name: Role probes as real logins (CI-only passwords)
         run: |
-          docker exec rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 <<'SQL'
+          docker exec -i rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 <<'SQL'
           -- rout_admin starts NOLOGIN; the ceremony flips it, CI mirrors that.
           do $$ begin
             if (select rolcanlogin from pg_roles where rolname = 'rout_admin') then
