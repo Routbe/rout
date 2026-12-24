@@ -474,7 +474,7 @@ Without a database the public marketing pages, QR Studio and documentation still
 | Wallet passes | `APPLE_WALLET_*`, `GOOGLE_WALLET_*` | optional (falls back to a demo payload with `503`) |
 | Phone & SMS | `SMS_*`, `PHONE_ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN` | optional |
 | Integrations | `SPOTIFY_*`, `SNAPCHAT_*`, `STEAM_WEB_API_KEY`, `LASTFM_API_KEY`, `GITHUB_TOKEN` | optional |
-| Audit & privacy | `ROUT_AUDIT_SIGNING_SECRET`, `ROUT_SYBIL_PEPPER`, `PSP_ENCRYPTION_KEY` | ✅ for production |
+| Audit & privacy | `ROUT_AUDIT_SIGNING_PRIVATE_KEY` (+ `ROUT_AUDIT_REQUIRE_ED25519=1` after cutover), `ROUT_AUDIT_UA_SALT`, `ROUT_SYBIL_PEPPER`, `PSP_ENCRYPTION_KEY` | ✅ for production |
 | Deployment mode | `VITE_APP_MODE` / `APP_MODE` = `public` \| `admin` | optional |
 | Omni worker | `OMNI_REALTIME_SECRET`, `OMNI_EVENTS_URL`, `OMNI_DATABASE_URL` (worker only) | optional |
 

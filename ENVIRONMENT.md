@@ -53,6 +53,9 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 ## Secrets (32+ random characters each)
 
 - `APP_SESSION_SECRET` — Server-only random secret.
+- `ROUT_AUDIT_PINNED_PUBLIC_KEYS` / `ROUT_AUDIT_HMAC_VERIFY_SECRET` — Operator-only, for `scripts/audit-checkpoint-verify.ts` run outside the app: comma-separated pinned Ed25519 public keys (base64url) and the legacy HMAC secret in verify-only custody. Never set either on the app server; the verify secret in the app environment could forge legacy-shaped checkpoints.
+- `ROUT_AUDIT_REQUIRE_ED25519` — Optional, not a secret. Set to `1` at the Ed25519 cutover: HMAC checkpoint signing is then refused outright, so the legacy secret can leave the app environment. Any value other than `1`/`0`/unset fails the checkpoint run.
+- `ROUT_AUDIT_UA_SALT` — Server-only random secret salting audit user-agent hashes, separate from every checkpoint signing key. Without it a domain-separated derivation of `BETTER_AUTH_SECRET` is used; without either the UA hash is omitted. Generate fresh at cutover; never copy the legacy signing secret into it (that would keep a checkpoint-forging value in the app environment). Changing it changes UA hashes (correlation discontinuity, accepted at migration).
 - `SESSION_SECRET` — Server-only random secret.
 - `OAUTH_STATE_SECRET` — Server-only random secret.
 - `MASTODON_STATE_SECRET` — Server-only random secret.
@@ -232,8 +235,8 @@ Public site base URL (e.g. https://rout.be) used for stamp claim links created o
 ## YouTube vault
 Reuses `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `PSP_ENCRYPTION_KEY`. Add redirect URI `https://rout.be/api/public/youtube/callback` in Google Cloud and enable YouTube Data API v3.
 
-- `ROUT_AUDIT_SIGNING_SECRET` — HMAC key for daily audit checkpoints (`/api/public/cron/audit-checkpoint`); also salts audit IP/UA hashes.
-- `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — preferred over the HMAC secret: Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints asymmetrically (M2). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
+- `ROUT_AUDIT_SIGNING_SECRET` — Legacy HMAC key for daily audit checkpoints, pre-migration mode only (used only while no Ed25519 key is configured and `ROUT_AUDIT_REQUIRE_ED25519` is unset). After the cutover: remove it from the app environment/bundle and keep the value in verify-only custody outside the app as `ROUT_AUDIT_HMAC_VERIFY_SECRET` (below) — never rotate or discard it, or pre-migration checkpoints become unverifiable. It no longer salts UA hashes.
+- `ROUT_AUDIT_SIGNING_PRIVATE_KEY` — Ed25519 private key (PKCS#8, base64 or PEM) signing daily audit checkpoints (`/api/public/cron/audit-checkpoint`) asymmetrically. When configured it is the only signer: the legacy HMAC secret can never sign a new checkpoint and a broken key fails the run instead of falling back. Each checkpoint carries the public key plus a derived key id (`keyId`, fingerprint of the public key). Generate offline (`openssl genpkey -algorithm ed25519`), keep the public key pinned wherever checkpoints are verified.
 - `ROUT_AUDIT_ANCHOR_URL` / `ROUT_AUDIT_ANCHOR_TOKEN` — optional external append-only anchor: the signed daily checkpoint is POSTed here (https, Bearer token when set) and the checkpoint run fails if anchoring fails. Point this at storage outside the production database (e.g. object storage with Object Lock).
 - `ROUT_TLOG_APPEND_URL` — https append endpoint of the C2SP transparency log for `scripts/audit-anchor-worker.ts` (audit-chain-head anchoring, db/0333); without it the worker exits non-zero and anchors nothing.
 

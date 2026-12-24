@@ -3,7 +3,9 @@
  * except the database and structured stdout.
  */
 import { sql, runBatch, withDbContext } from "@/lib/neon";
-import { checkpointMessage, hmacSha256Hex, sha256Hex, signCheckpointEd25519 } from "@/lib/audit-chain";
+import {
+  checkpointMessage, hashAuditUserAgent, parseRequireEd25519, sha256Hex, signCheckpoint,
+} from "@/lib/audit-chain";
 
 export interface SecurityEvent {
   eventType: string;
@@ -16,23 +18,18 @@ export interface SecurityEvent {
 /**
  * Zero-IP: no client address or address hash is ever written to the audit
  * log (db/0334 makes the definer refuse a non-null ip_hash). The
- * user-agent hash uses a server-only key: the dedicated audit secret,
- * else a domain-separated derivation of the auth secret. Without either,
- * it is not stored at all (a public fallback key would make it reversible).
+ * user-agent hash uses its own salt (ROUT_AUDIT_UA_SALT, else a
+ * domain-separated derivation of the auth secret), never a checkpoint
+ * signing key: the legacy HMAC secret must be removable from the app
+ * environment without touching UA hashing. Without either salt source
+ * the hash is not stored at all (a public fallback key would make it
+ * reversible). See hashAuditUserAgent in audit-chain.ts.
  */
-async function auditSalt(): Promise<string | null> {
-  const dedicated = process.env["ROUT_AUDIT_SIGNING_SECRET"];
-  if (dedicated) return dedicated;
-  const auth = process.env["BETTER_AUTH_SECRET"];
-  if (auth) return hmacSha256Hex(auth, "rout-audit-visitor-salt-v1");
-  return null;
-}
-
 async function salted(value: string | null | undefined): Promise<string | null> {
-  if (!value) return null;
-  const salt = await auditSalt();
-  if (!salt) return null;
-  return (await hmacSha256Hex(salt, value)).slice(0, 32);
+  return hashAuditUserAgent(value, {
+    uaSalt: process.env["ROUT_AUDIT_UA_SALT"],
+    authSecret: process.env["BETTER_AUTH_SECRET"],
+  });
 }
 
 /**
@@ -98,10 +95,15 @@ export async function auditOutboxPending(): Promise<number> {
  * Signs the chain head for `day` (UTC, YYYY-MM-DD), stores it, anchors it
  * externally when configured, and prints it to stdout (M2).
  *
- * Signing: Ed25519 (ROUT_AUDIT_SIGNING_PRIVATE_KEY, PKCS#8 base64/PEM) is
- * preferred — verifiable by anyone with the public key, so an external
- * anchor can detect a rewritten chain. Without it the legacy HMAC
- * (ROUT_AUDIT_SIGNING_SECRET) is used and marked as such.
+ * Signing: Ed25519 (ROUT_AUDIT_SIGNING_PRIVATE_KEY, PKCS#8 base64/PEM)
+ * when configured — verifiable against the pinned public key, so an
+ * external anchor can detect a rewritten chain. While it is configured
+ * the legacy HMAC secret can never sign a new checkpoint (no fallback
+ * on a broken key either); HMAC (ROUT_AUDIT_SIGNING_SECRET) survives
+ * only as the pre-migration mode and is refused once
+ * ROUT_AUDIT_REQUIRE_ED25519=1, after which the old secret is
+ * verify-only custody outside the app environment. Policy and proofs:
+ * signCheckpoint/verifyCheckpoint in audit-chain.ts.
  *
  * Anchoring: when ROUT_AUDIT_ANCHOR_URL is set, the signed checkpoint is
  * POSTed there (Bearer ROUT_AUDIT_ANCHOR_TOKEN when set) and a failed
@@ -113,8 +115,13 @@ export async function auditOutboxPending(): Promise<number> {
 export async function createDailyCheckpoint(day: string) {
   const privateKey = process.env["ROUT_AUDIT_SIGNING_PRIVATE_KEY"];
   const secret = process.env["ROUT_AUDIT_SIGNING_SECRET"];
-  if (!privateKey && !secret) {
-    throw new Error("ROUT_AUDIT_SIGNING_PRIVATE_KEY or ROUT_AUDIT_SIGNING_SECRET missing");
+  const requireEd25519 = parseRequireEd25519(process.env["ROUT_AUDIT_REQUIRE_ED25519"]);
+  if (!privateKey && (requireEd25519 || !secret)) {
+    throw new Error(
+      requireEd25519
+        ? "ROUT_AUDIT_REQUIRE_ED25519=1 but ROUT_AUDIT_SIGNING_PRIVATE_KEY is missing; refusing HMAC checkpoint signing"
+        : "ROUT_AUDIT_SIGNING_PRIVATE_KEY or ROUT_AUDIT_SIGNING_SECRET missing",
+    );
   }
   // Never sign over a stuck outbox: drain first, then refuse while any
   // undelivered (incl. dead-lettered) row remains, so the gap is loud.
@@ -134,36 +141,32 @@ export async function createDailyCheckpoint(day: string) {
     rowCount: head ? Number(head.n) : 0,
   };
   const message = checkpointMessage(cp);
-  let signature: string;
-  let signatureAlg: string;
-  let publicKey: string | null = null;
-  if (privateKey) {
-    const signed = await signCheckpointEd25519(privateKey, message);
-    signature = signed.signature;
-    publicKey = signed.publicKey;
-    signatureAlg = "ed25519";
-  } else {
-    signature = await hmacSha256Hex(secret as string, message);
-    signatureAlg = "hmac-sha256";
-  }
+  const { signature, signatureAlg, publicKey, keyId } = await signCheckpoint(message, {
+    ed25519PrivateKey: privateKey,
+    legacyHmacSecret: secret,
+    requireEd25519,
+  });
   // Store through the SECURITY DEFINER (db/0336, not yet applied): rout_app holds no right on security_audit_checkpoints
   // (db/0149), so the old direct insert was denied on a locked-down
   // database. The definer recomputes the head and refuses a forged or
   // conflicting checkpoint; system context (null user) like the head
   // read above. Merge/deploy gate: apply 0336 first (separate GO).
+  // The row stores signature_alg + public_key (db/0308); keyId is the
+  // derived fingerprint of publicKey, so it needs no column and is
+  // recomputed by verifiers. It rides along in the anchored/logged JSON.
   const stored = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
     select public.rout_audit_checkpoint_store(${day}::date, ${cp.lastId}, ${cp.lastHash},
       ${cp.rowCount}, ${signature}, ${signatureAlg}, ${publicKey}) as status`)) as { status: string }[];
   const storeStatus = stored[0]?.status;
-  const anchored = await anchorCheckpoint({ ...cp, signature, signatureAlg, publicKey });
-  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature, signatureAlg, publicKey, anchored, storeStatus }));
-  return { ...cp, signature, signatureAlg, publicKey, anchored, storeStatus };
+  const anchored = await anchorCheckpoint({ ...cp, signature, signatureAlg, publicKey, keyId });
+  console.log(JSON.stringify({ type: "rout.audit.checkpoint", ...cp, signature, signatureAlg, publicKey, keyId, anchored, storeStatus }));
+  return { ...cp, signature, signatureAlg, publicKey, keyId, anchored, storeStatus };
 }
 
 /** POSTs the signed checkpoint to the external anchor; throws on failure. */
 async function anchorCheckpoint(cp: {
   day: string; lastId: number; lastHash: string; rowCount: number;
-  signature: string; signatureAlg: string; publicKey: string | null;
+  signature: string; signatureAlg: string; publicKey: string | null; keyId: string | null;
 }): Promise<boolean> {
   const url = process.env["ROUT_AUDIT_ANCHOR_URL"];
   if (!url) return false;
