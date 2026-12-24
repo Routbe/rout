@@ -273,7 +273,8 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `SUBSCRIBER_ENCRYPTION_KEY` — Encrypts newsletter subscriber addresses outside the database (`src/lib/subscribers/subscriber-crypto.server.ts`).
 - `QA_HMAC_SECRET` — Master for anonymous-question purpose keys (sender, abuse, rate-limit buckets; `src/lib/qa/privacy-keys.server.ts`).
 - `CARD_LIVENESS_SECRET` — ROUT Card live-code key, at least 32 characters (`src/lib/wallet/card-liveness.server.ts`).
-- `WALLET_ID_SECRET` — Wallet pass id derivation, at least 32 characters; without it no wallet card is issued.
+- `WALLET_ID_SECRET` — Wallet v1 secret, at least 32 characters: verify/lookup of already-issued Sovereign Key passes (`key_` serial, `rk1.` NFC token, `rout:wk:` TOTP QR) and the profile card number/serial derivation. Once `WALLET_ID_SECRET_V2` is set it never mints a new key pass.
+- `WALLET_ID_SECRET_V2` — Wallet v2 secret, at least 32 characters and different from `WALLET_ID_SECRET`: every new or reissued Sovereign Key pass (`key2_` serial, `rk2.` NFC token, `rout:wk2:` TOTP QR). Unset keeps issuance on v1 (deploy-before-provision); set but weak or equal to v1 refuses key issuance (fail closed). Generate fresh at cutover, never copy from Vercel; retire v1 only after issued v1 passes are replaced.
 - `WALLET_ASSET_ORIGIN` — Optional `https://` origin for wallet pass images; defaults to the public site.
 - `POW_SECRET` — Proof-of-work challenge HMAC, at least 32 characters; falls back to `BETTER_AUTH_SECRET`.
 - `ROUT_AGENT_PROVIDER_EGRESS_CIDRS` — Optional comma-separated CIDR list of recognised AI-provider egress ranges (e.g. `203.0.113.0/24,2001:db8::/32`). Anonymous agent sandboxes from those networks get the roomier provider quota/velocity bucket (db/0314, `src/lib/agent/egress-bucket.ts`); unset or invalid entries fail closed to the strict unknown bucket. Not a secret; keep it current with the providers' published ranges.

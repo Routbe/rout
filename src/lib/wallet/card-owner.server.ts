@@ -10,13 +10,16 @@ export async function myRootCard(userId: string) {
   if (!card || card.space !== "root") return null;
   const { cardGeneration, cardStatus } = await import("./card-freeze.server");
   const generation = await cardGeneration(userId);
-  const { walletKeyPayload } = await import("./wallet-key.server");
-  const key = await walletKeyPayload(userId, process.env["WALLET_ID_SECRET"], Date.now(), generation);
-  const [cardState, keyState] = await Promise.all([cardStatus(card.serial), key ? cardStatus(key.serial) : Promise.resolve("active" as const)]);
+  const { walletKeySerials, walletKeySecrets } = await import("./wallet-key.server");
+  // Lookup covers every version the key may have been issued under (v2 first,
+  // then the already-issued v1), so a freeze recorded before the secret
+  // rotation still binds, and freeze/block/replace write every serial.
+  const keySerials = await walletKeySerials(userId, walletKeySecrets(process.env as Record<string, string | undefined>), generation);
+  const states = await Promise.all([cardStatus(card.serial), ...keySerials.map((serial) => cardStatus(serial))]);
   // The strictest of card and key wins: a blocked key means a blocked card.
   const rank = { active: 0, frozen: 1, blocked: 2, unavailable: 3 } as const;
-  const state: CardState = rank[keyState] > rank[cardState] ? keyState : cardState;
-  return { card, generation, keySerial: key?.serial ?? null, state };
+  const state: CardState = states.reduce((worst, s) => (rank[s] > rank[worst] ? s : worst), "active" as CardState);
+  return { card, generation, keySerial: keySerials[0] ?? null, keySerials, state };
 }
 
 /** 2FA (passkey, authenticator app or verified SMS) is required for every private card action. */

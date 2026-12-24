@@ -49,7 +49,8 @@ export const getMyWalletVault = createServerFn({ method: "GET" })
       generateWalletPayload(context.userId, { space: "alias", allowAccountId: true }).catch(() => null),
     ]);
     const status = on ? walletStatus(env) : { apple: false, google: false };
-    const secret = (env["WALLET_ID_SECRET"]?.length ?? 0) >= 32;
+    const { walletKeyIssuanceReady, walletKeySecrets } = await import("./wallet-key.server");
+    const secret = walletKeyIssuanceReady(walletKeySecrets(env));
     // The root payload only resolves for a verified profile; without it no card is issued.
     const verified = root?.space === "root";
     const { memberHasTwoFactor } = await import("./card-owner.server");
@@ -94,8 +95,8 @@ export const createVaultPass = createServerFn({ method: "POST" })
         const { cardUnlockedUntil } = await import("./card-unlock.server");
         if (!(await cardUnlockedUntil(context.userId))) return { ok: false as const, error: "locked" };
         const { smartTapConfig, googleKeySaveClaims } = await import("./wallet-key");
-        const { walletKeyPayload } = await import("./wallet-key.server");
-        const key = await walletKeyPayload(context.userId, env["WALLET_ID_SECRET"], Date.now(), mine.generation);
+        const { walletKeyPayload, walletKeySecrets } = await import("./wallet-key.server");
+        const key = await walletKeyPayload(context.userId, walletKeySecrets(env), Date.now(), mine.generation);
         if (!key) return { ok: false as const, error: "key_not_configured" };
         const origin = walletOrigin();
         const claims = googleKeySaveClaims(key, { issuerId: cfg.issuerId, serviceAccountEmail: cfg.serviceAccountEmail, origins: [origin], logoUrl: googleLogoUrl({ url: origin }), smartTap: smartTapConfig(env), manageUrl: `${origin}/wallet` });
@@ -316,10 +317,10 @@ export const setMyCardFrozen = createServerFn({ method: "POST" })
     await ensureStepUpSession(context.userId, "card_lifecycle");
     await consumeStepUp();
     const { setCardFrozen } = await import("./card-freeze.server");
-    await setCardFrozen(own.serial, context.userId, data.frozen, mine?.keySerial ? [mine.keySerial] : []);
-    if (mine?.keySerial) {
+    await setCardFrozen(own.serial, context.userId, data.frozen, mine?.keySerials ?? []);
+    if (mine?.keySerials.length) {
       const { setGoogleKeyPassState } = await import("./google-wallet-sync.server");
-      await setGoogleKeyPassState([mine.keySerial], data.frozen ? "INACTIVE" : "ACTIVE", process.env as Record<string, string | undefined>);
+      await setGoogleKeyPassState(mine.keySerials, data.frozen ? "INACTIVE" : "ACTIVE", process.env as Record<string, string | undefined>);
     }
     if (data.frozen) {
       const { closeCardUnlock } = await import("./card-unlock.server");
@@ -341,7 +342,8 @@ export const getMyCardSecurity = createServerFn({ method: "GET" })
     const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
     const status = (await isPlatformFeatureEnabled("wallet")) ? walletStatus(process.env as Record<string, string | undefined>) : { apple: false, google: false };
     // The private card needs its own server key on top of the Google issuer; profile cards do not.
-    const wallet = { ...status, key: status.google && (process.env["WALLET_ID_SECRET"]?.length ?? 0) >= 32 };
+    const { walletKeyIssuanceReady, walletKeySecrets } = await import("./wallet-key.server");
+    const wallet = { ...status, key: status.google && walletKeyIssuanceReady(walletKeySecrets(process.env as Record<string, string | undefined>)) };
     return {
       hasCard: !!mine,
       handle: mine?.card.handle ?? null,
@@ -400,14 +402,14 @@ export const blockMyCard = createServerFn({ method: "POST" })
     await consumeStepUp();
     const { blockCard } = await import("./card-freeze.server");
     try {
-      await blockCard(mine.card.serial, context.userId, data.reason, mine.keySerial ? [mine.keySerial] : []);
+      await blockCard(mine.card.serial, context.userId, data.reason, mine.keySerials);
     } catch (err) {
       if ((err as { statusCode?: number }).statusCode === 503) return { ok: false as const, error: "unavailable" as const };
       throw err;
     }
-    if (mine.keySerial) {
+    if (mine.keySerials.length) {
       const { setGoogleKeyPassState } = await import("./google-wallet-sync.server");
-      await setGoogleKeyPassState([mine.keySerial], "INACTIVE", process.env as Record<string, string | undefined>);
+      await setGoogleKeyPassState(mine.keySerials, "INACTIVE", process.env as Record<string, string | undefined>);
     }
     await (await import("@/lib/vault/sdm-tap.server")).retireMemberCards(context.userId);
     const { closeCardUnlock } = await import("./card-unlock.server");
@@ -436,15 +438,15 @@ export const replaceMyCard = createServerFn({ method: "POST" })
     if (!limit.ok) return { ok: false as const, error: "rate_limited" as const };
     try {
       // Block old card + key, revoke physical keys and issue the next number in one transaction.
-      const next = await replaceCardAtomically(mine.card.serial, context.userId, mine.generation, mine.keySerial ? [mine.keySerial] : []);
+      const next = await replaceCardAtomically(mine.card.serial, context.userId, mine.generation, mine.keySerials);
       if (next === null) return { ok: false as const, error: "busy" as const };
     } catch (err) {
       if ((err as { statusCode?: number }).statusCode === 503) return { ok: false as const, error: "unavailable" as const };
       throw err;
     }
-    if (mine.keySerial) {
+    if (mine.keySerials.length) {
       const { setGoogleKeyPassState } = await import("./google-wallet-sync.server");
-      await setGoogleKeyPassState([mine.keySerial], "INACTIVE", process.env as Record<string, string | undefined>);
+      await setGoogleKeyPassState(mine.keySerials, "INACTIVE", process.env as Record<string, string | undefined>);
     }
     await (await import("@/lib/vault/sdm-tap.server")).retireMemberCards(context.userId);
     const { closeCardUnlock } = await import("./card-unlock.server");
