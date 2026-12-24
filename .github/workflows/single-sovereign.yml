@@ -130,6 +130,10 @@ jobs:
           grep -q 'OnCalendar=weekly' infra/single-sovereign/systemd/rout-storage-check.timer
           grep -q 'rout-storage-check.timer' infra/single-sovereign/scripts/install.sh
           grep -q '"enable", "rout-storage-check.timer"' infra/single-sovereign/scripts/rout-pull.py
+      - name: Shadow-slot rotation harness + environ drift (negatives, names-only)
+        run: |
+          set -euo pipefail
+          python3 infra/single-sovereign/ci/test-rotation.py
       - name: Static bundle gates
         run: |
           set -euo pipefail
