@@ -119,7 +119,9 @@ jobs:
       - name: Storage check resolver + SigV4 + names-only (fake S3)
         run: |
           set -euo pipefail
-          python3 infra/single-sovereign/ci/test-storage-check.py
+          AGE_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age" \
+          AGE_KEYGEN_BIN="$RUNNER_TEMP/rout-secrets-tools/age/age-keygen" \
+            python3 infra/single-sovereign/ci/test-storage-check.py
           systemd-analyze verify infra/single-sovereign/systemd/rout-storage-check.service infra/single-sovereign/systemd/rout-alert@.service
           grep -q 'StandardOutput=journal+console' infra/single-sovereign/systemd/rout-storage-check.service
           grep -q 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH' infra/single-sovereign/systemd/rout-storage-check.service

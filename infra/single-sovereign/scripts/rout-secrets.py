@@ -13,6 +13,13 @@ Production contract:
   exactly BREVO_API_KEY + SCALEWAY_ACCESS_KEY + SCALEWAY_SECRET_KEY and
   unsets every SMTP_PASS_* key in the rout env; any other overlay key
   fails closed and the admin env is never touched by the overlay;
+- an optional rout-only overlay patch ciphertext
+  (/etc/rout/secrets/rout-overlay-patch.env.age, age dual-recipient)
+  may set exactly SCALEWAY_ACCESS_KEY + SCALEWAY_SECRET_KEY, stacked
+  on top of the installed overlay (which must exist, so the overlay
+  BREVO_API_KEY and SMTP_PASS_* unset survive a Scaleway-only
+  rotation); a patch without an overlay, or with any other key,
+  fails closed and the admin env is never touched;
 - both files are decrypted and validated before either is installed;
 - any failure removes both runtime files (fail closed, no stale secrets);
 - secret values are never printed.
@@ -62,6 +69,11 @@ KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 # SMTP_PASS_* keys may appear in the overlay only empty (explicit unset);
 # applying an overlay always removes every SMTP_PASS_* from rout.
 OVERLAY_SET_KEYS = {"BREVO_API_KEY", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"}
+# Overlay patch (Scaleway pair rotation): stacked on the overlay, so
+# it may replace only the Scaleway pair. BREVO_API_KEY in a patch is
+# refused, never silently applied: the overlay Brevo key is preserved
+# by construction, not by operator care.
+OVERLAY_PATCH_SET_KEYS = {"SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"}
 OVERLAY_UNSET_PREFIX = "SMTP_PASS_"
 PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
 
@@ -287,39 +299,46 @@ def decrypt_age(age_bin: str, identity: Path, ciphertext: Path, label: str) -> b
     return proc.stdout
 
 
-def parse_overlay(data: bytes) -> dict[str, str]:
-    """Overlay plaintext -> the exact set-values it may apply.
+def parse_overlay(data: bytes, set_keys: set[str] = OVERLAY_SET_KEYS,
+                  label: str = "rout-overlay") -> dict[str, str]:
+    """Overlay/patch plaintext -> the exact set-values it may apply.
 
-    Fail closed on anything outside the allowlist: all three set-keys
+    Fail closed on anything outside the allowlist: every set-key
     required non-empty, SMTP_PASS_* allowed only empty (explicit
     unset), every other key name refused. Key names in errors are
     names only, never values.
     """
-    values = parse_dotenv(data, "rout-overlay")
+    values = parse_dotenv(data, label)
     unknown = sorted(
         key for key in values
-        if key not in OVERLAY_SET_KEYS
+        if key not in set_keys
         and not key.startswith(OVERLAY_UNSET_PREFIX)
     )
     if unknown:
         raise SecretsError(
-            f"rout-overlay: keys outside allowlist {','.join(unknown)}")
-    missing = sorted(OVERLAY_SET_KEYS - values.keys())
+            f"{label}: keys outside allowlist {','.join(unknown)}")
+    missing = sorted(set_keys - values.keys())
     if missing:
         raise SecretsError(
-            f"rout-overlay: missing required keys {','.join(missing)}")
-    for key in sorted(OVERLAY_SET_KEYS):
+            f"{label}: missing required keys {','.join(missing)}")
+    for key in sorted(set_keys):
         value = values[key]
         if not value or PLACEHOLDER_RE.fullmatch(value):
             raise SecretsError(
-                f"rout-overlay: {key} is empty or a placeholder")
+                f"{label}: {key} is empty or a placeholder")
         if any(char.isspace() for char in value):
-            raise SecretsError(f"rout-overlay: {key} contains whitespace")
+            raise SecretsError(f"{label}: {key} contains whitespace")
     for key in sorted(values):
         if key.startswith(OVERLAY_UNSET_PREFIX) and values[key]:
             raise SecretsError(
-                f"rout-overlay: {key} must be empty (unset-only)")
-    return {key: values[key] for key in sorted(OVERLAY_SET_KEYS)}
+                f"{label}: {key} must be empty (unset-only)")
+    return {key: values[key] for key in sorted(set_keys)}
+
+
+def parse_overlay_patch(data: bytes) -> dict[str, str]:
+    """Patch plaintext -> exactly the Scaleway pair it may replace."""
+    return parse_overlay(data, OVERLAY_PATCH_SET_KEYS,
+                         "rout-overlay-patch")
 
 
 def apply_overlay(
@@ -379,11 +398,15 @@ def load_values(
     overlay_ciphertext: Path | None,
     sops_bin: str,
     age_bin: str,
+    overlay_patch_ciphertext: Path | None = None,
 ) -> tuple[dict[str, str], dict[str, str], list[str]]:
-    """Decrypt + validate rout/admin, applying the rout overlay if given.
+    """Decrypt + validate rout/admin, applying overlay then patch.
 
-    Returns (app_values, admin_values, removed_smtp_names). The overlay
-    touches rout only; admin values are returned exactly as decrypted.
+    Returns (app_values, admin_values, removed_smtp_names). Overlay
+    and patch touch rout only; admin values are returned exactly as
+    decrypted. A patch without an overlay fails closed: stacked
+    alone it would revert BREVO_API_KEY to the bundle value and
+    restore SMTP_PASS_*.
     """
     check_regular_file(identity, "age identity", 0o600)
     check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
@@ -393,12 +416,26 @@ def load_values(
     app_values = parse_dotenv(app_plain, "rout")
     admin_values = parse_dotenv(admin_plain, "rout-admin")
     removed: list[str] = []
+    if overlay_patch_ciphertext is not None and overlay_ciphertext is None:
+        raise SecretsError(
+            "rout-overlay-patch: installed overlay missing; a "
+            "Scaleway-only patch must stack on the overlay")
     if overlay_ciphertext is not None:
         check_regular_file(overlay_ciphertext, "rout overlay ciphertext", 0o600)
         overlay_plain = decrypt_age(
             age_bin, identity, overlay_ciphertext, "rout-overlay")
         app_values, removed = apply_overlay(
             app_values, parse_overlay(overlay_plain))
+    if overlay_patch_ciphertext is not None:
+        check_regular_file(
+            overlay_patch_ciphertext, "rout overlay patch ciphertext",
+            0o600)
+        patch_plain = decrypt_age(
+            age_bin, identity, overlay_patch_ciphertext,
+            "rout-overlay-patch")
+        app_values, patch_removed = apply_overlay(
+            app_values, parse_overlay_patch(patch_plain))
+        removed = sorted(set(removed) | set(patch_removed))
     validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
     validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
     return app_values, admin_values, removed
@@ -412,12 +449,16 @@ def main(argv: list[str] | None = None) -> int:
     # overlay is refused before it can be installed, so it can never
     # reach a boot where fail-closed would remove the runtime envs.
     check_overlay: Path | None = None
+    check_overlay_patch: Path | None = None
     if argv:
         if len(argv) == 2 and argv[0] == "--check-overlay":
             check_overlay = Path(argv[1])
+        elif len(argv) == 2 and argv[0] == "--check-overlay-patch":
+            check_overlay_patch = Path(argv[1])
         else:
             print("rout-secrets: FAIL usage: rout-secrets.py "
-                  "[--check-overlay <age-file>]", file=sys.stderr)
+                  "[--check-overlay <age-file> | "
+                  "--check-overlay-patch <age-file>]", file=sys.stderr)
             return 2
     secrets_dir = env_path("ROUT_SECRETS_DIR", "/etc/rout/secrets")
     identity = env_path("ROUT_SECRETS_AGE_KEY", str(secrets_dir / "age.key"))
@@ -430,6 +471,10 @@ def main(argv: list[str] | None = None) -> int:
     installed_overlay = env_path(
         "ROUT_SECRETS_OVERLAY_CIPHERTEXT",
         str(secrets_dir / "rout-overlay.env.age"),
+    )
+    installed_patch = env_path(
+        "ROUT_SECRETS_OVERLAY_PATCH_CIPHERTEXT",
+        str(secrets_dir / "rout-overlay-patch.env.age"),
     )
     app_runtime = env_path("ROUT_SECRETS_APP_RUNTIME", "/run/rout-app/runtime.env")
     admin_runtime = env_path(
@@ -460,10 +505,36 @@ def main(argv: list[str] | None = None) -> int:
               "admin=untouched")
         return 0
 
+    if check_overlay_patch is not None:
+        # Pre-install proof for a Scaleway-pair patch: the installed
+        # overlay must exist and the stacked rout env must validate.
+        # Writes nothing, never removes live runtime files.
+        try:
+            if not os.path.lexists(installed_overlay):
+                raise SecretsError(
+                    "rout-overlay-patch: installed overlay missing; "
+                    "a Scaleway-only patch must stack on the overlay")
+            _, _, removed = load_values(
+                identity, app_ciphertext, admin_ciphertext,
+                installed_overlay, sops_bin, age_bin,
+                overlay_patch_ciphertext=check_overlay_patch)
+        except (SecretsError, OSError, ValueError) as exc:
+            print("rout-secrets: FAIL check-overlay-patch "
+                  f"{exc}", file=sys.stderr)
+            return 1
+        print("ROUT_STEP=overlay_patch_check_ok rout-only "
+              f"set={','.join(sorted(OVERLAY_PATCH_SET_KEYS))} "
+              "brevo=preserved-from-overlay "
+              f"unset={','.join(removed) if removed else 'none'} "
+              "admin=untouched")
+        return 0
+
     # lexists, not exists: a dangling symlink overlay must fail closed
     # in load_values, never be silently ignored as "no overlay".
     overlay_ciphertext = (
         installed_overlay if os.path.lexists(installed_overlay) else None)
+    patch_ciphertext = (
+        installed_patch if os.path.lexists(installed_patch) else None)
     try:
         ensure_runtime_dir(app_runtime, "rout")
         ensure_runtime_dir(admin_runtime, "rout-admin")
@@ -474,7 +545,8 @@ def main(argv: list[str] | None = None) -> int:
 
         app_values, admin_values, removed = load_values(
             identity, app_ciphertext, admin_ciphertext,
-            overlay_ciphertext, sops_bin, age_bin)
+            overlay_ciphertext, sops_bin, age_bin,
+            overlay_patch_ciphertext=patch_ciphertext)
 
         # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
@@ -505,6 +577,10 @@ def main(argv: list[str] | None = None) -> int:
         "rout-only set=" + ",".join(sorted(OVERLAY_SET_KEYS))
         + " unset=" + (",".join(removed) if removed else "none")
         if overlay_ciphertext is not None else "none")
+    if patch_ciphertext is not None:
+        overlay_state += (
+            " patch=rout-only set="
+            + ",".join(sorted(OVERLAY_PATCH_SET_KEYS)))
     # Console-visible reboot proof marker; contains no secret material.
     print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin+cron decrypted to tmpfs mode=0600 overlay={overlay_state}")
     return 0

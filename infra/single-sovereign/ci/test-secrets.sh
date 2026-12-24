@@ -323,6 +323,83 @@ if grep -Eq '^SCALEWAY_' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
 fi
 echo "overlay_boot_ok"
 
+# --- Overlay patch (Scaleway pair stacked on the overlay): Brevo and
+# the SMTP unset come from the installed overlay, only the Scaleway
+# pair is replaced. A patch carrying BREVO_API_KEY is refused.
+cat >"$WORK/patch.plain.env" <<'EOF'
+SCALEWAY_ACCESS_KEY=ci-corrected-scaleway-access
+SCALEWAY_SECRET_KEY=ci-corrected-scaleway-secret
+SMTP_PASS_AUTH=
+SMTP_PASS_SYSTEM=
+EOF
+encrypt_overlay "$WORK/patch.plain.env" "$WORK/patch.env.age"
+out=$(python3 scripts/rout-secrets.py --check-overlay-patch "$WORK/patch.env.age")
+echo "$out"
+case "$out" in
+  *"overlay_patch_check_ok"*"set=SCALEWAY_ACCESS_KEY,SCALEWAY_SECRET_KEY"*"brevo=preserved-from-overlay"*"unset=SMTP_PASS_AUTH,SMTP_PASS_SYSTEM"*"admin=untouched"*) ;;
+  *) echo "patch check marker wrong: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *ci-corrected-scaleway-secret*|*xkeysib-ci9876543210fedcba*)
+    echo "patch value leaked to stdout" >&2; exit 1 ;;
+esac
+echo "overlay_patch_check_ok"
+
+expect_patch_check_fail() {
+  label=$1
+  printf 'STALE=1\n' >"$ROUT_SECRETS_APP_RUNTIME"
+  chmod 600 "$ROUT_SECRETS_APP_RUNTIME"
+  if python3 scripts/rout-secrets.py --check-overlay-patch "$2" >"$WORK/fail.out" 2>"$WORK/fail.err"; then
+    echo "patch check unexpectedly succeeded: $label" >&2; exit 1
+  fi
+  grep -q '^STALE=1$' "$ROUT_SECRETS_APP_RUNTIME"
+  if grep -Eq 'ci-corrected-scaleway-secret|ci-new-scaleway-secret' \
+      "$WORK/fail.out" "$WORK/fail.err"; then
+    echo "secret leaked in patch check failure: $label" >&2; exit 1
+  fi
+  echo "overlay_patch_check_negative_ok $label"
+}
+cp "$WORK/patch.plain.env" "$WORK/patch-bad.env"; echo 'BREVO_API_KEY=xkeysib-ci9876543210fedcba' >>"$WORK/patch-bad.env"
+encrypt_overlay "$WORK/patch-bad.env" "$WORK/patch-bad.age"
+expect_patch_check_fail patch-brevo-key "$WORK/patch-bad.age"
+grep -v '^SCALEWAY_SECRET_KEY=' "$WORK/patch.plain.env" >"$WORK/patch-bad.env"
+encrypt_overlay "$WORK/patch-bad.env" "$WORK/patch-bad.age"
+expect_patch_check_fail patch-missing-key "$WORK/patch-bad.age"
+sed 's/^SMTP_PASS_AUTH=.*/SMTP_PASS_AUTH=ci-new-smtp/' "$WORK/patch.plain.env" >"$WORK/patch-bad.env"
+encrypt_overlay "$WORK/patch-bad.env" "$WORK/patch-bad.age"
+expect_patch_check_fail patch-smtp-nonempty "$WORK/patch-bad.age"
+
+# Installed patch applies at boot stacked on the overlay.
+cp "$WORK/patch.env.age" "$WORK/secrets/rout-overlay-patch.env.age"
+chmod 600 "$WORK/secrets/rout-overlay-patch.env.age"
+out=$(run_ok)
+echo "$out"
+case "$out" in
+  *"overlay=rout-only"*"patch=rout-only set=SCALEWAY_ACCESS_KEY,SCALEWAY_SECRET_KEY"*) ;;
+  *) echo "patch boot marker wrong: $out" >&2; exit 1 ;;
+esac
+grep -q "^BREVO_API_KEY='xkeysib-ci9876543210fedcba'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^SCALEWAY_ACCESS_KEY='ci-corrected-scaleway-access'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^SCALEWAY_SECRET_KEY='ci-corrected-scaleway-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
+if grep -Eq '^SMTP_PASS_' "$ROUT_SECRETS_APP_RUNTIME"; then
+  echo "SMTP_PASS survived patch in rout runtime" >&2; exit 1
+fi
+grep -q "^BREVO_API_KEY='xkeysib-ci0123456789abcdef'$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^SMTP_PASS_AUTH='ci-admin-smtp-auth'$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+echo "overlay_patch_boot_ok"
+
+# A patch without its overlay fails closed (it would revert Brevo to
+# the bundle key and restore SMTP_PASS_*), at check and at boot.
+mv "$WORK/secrets/rout-overlay.env.age" "$WORK/overlay.env.age.installed"
+if python3 scripts/rout-secrets.py --check-overlay-patch "$WORK/patch.env.age" >"$WORK/fail.out" 2>"$WORK/fail.err"; then
+  echo "patch check without overlay unexpectedly succeeded" >&2; exit 1
+fi
+echo "overlay_patch_check_negative_ok patch-without-overlay"
+expect_fail_closed patch-without-overlay
+mv "$WORK/overlay.env.age.installed" "$WORK/secrets/rout-overlay.env.age"
+chmod 600 "$WORK/secrets/rout-overlay.env.age"
+rm "$WORK/secrets/rout-overlay-patch.env.age"
+
 # Installed bad overlay fails closed at boot (runtime removed).
 cp "$WORK/overlay.plain.env" "$WORK/overlay-bad.env"; echo 'READYZ_TOKEN=evil' >>"$WORK/overlay-bad.env"
 encrypt_overlay "$WORK/overlay-bad.env" "$WORK/secrets/rout-overlay.env.age"

@@ -15,12 +15,22 @@ printed: output is env NAMES, the resolved source family, region,
 endpoint host, bucket names, HTTP status and S3 error codes. Pair
 equality is a boolean. Exit is always 0 (log-only, like the custody
 export); the verdict line carries PASS/FAIL for the console.
+
+Strict pre-install mode (--pair-test-overlay-patch <age-file>):
+decrypts a candidate Scaleway-pair overlay patch with the node age
+identity, proves throwaway PUT/GET/DELETE (plus get-missing 404) in
+every production bucket with exactly that pair, and exits nonzero
+on any failure. rout-pull runs it before the patch may replace the
+installed state, so a bad pair never reaches the live env. Endpoint
+and region come from the rout runtime env (names only in output);
+the pair itself never leaves this process.
 """
 import hashlib
 import hmac
 import os
 import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
@@ -249,6 +259,90 @@ def prove_pair(label, cfg, stamp, style="path", sign_mode="full"):
     return failures
 
 
+PATCH_SET_KEYS = {"SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"}
+
+
+def parse_patch(data):
+    """Patch plaintext -> exactly the Scaleway pair, or None.
+
+    Same allowlist as rout-secrets.py parse_overlay_patch: the two
+    pair keys required non-empty, SMTP_PASS_* only empty, every
+    other key refused. Names only, never values, in any output.
+    """
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    values = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        if not sep or not re.fullmatch(r"[A-Z_][A-Z0-9_]*", key):
+            return None
+        if key in values or value != value.strip():
+            return None
+        values[key] = value
+    for key, value in values.items():
+        if key in PATCH_SET_KEYS:
+            if not value or any(c.isspace() for c in value):
+                return None
+        elif key.startswith("SMTP_PASS_"):
+            if value:
+                return None
+        else:
+            return None
+    if set(values) & PATCH_SET_KEYS != PATCH_SET_KEYS:
+        return None
+    return {key: values[key] for key in sorted(PATCH_SET_KEYS)}
+
+
+def pair_test_overlay_patch(path):
+    """Strict blind pair-test of a candidate patch. Returns exit code."""
+    age_bin = os.environ.get("ROUT_STORAGE_CHECK_AGE_BIN", "/usr/bin/age")
+    identity = os.environ.get(
+        "ROUT_STORAGE_CHECK_AGE_KEY", "/etc/rout/secrets/age.key")
+    try:
+        proc = subprocess.run(
+            [age_bin, "--decrypt", "--identity", identity, str(path)],
+            capture_output=True, timeout=30, check=False,
+            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                 "HOME": "/root" if os.geteuid() == 0
+                 else os.environ.get("HOME", "/tmp")})
+    except (OSError, subprocess.TimeoutExpired) as error:
+        log(f"pair=patch verdict=FAIL reason=decrypt_unavailable "
+            f"error={type(error).__name__}")
+        return 1
+    if proc.returncode != 0 or not proc.stdout:
+        # Never echo age stderr: it must not become a secret-bearing log.
+        log("pair=patch verdict=FAIL reason=decrypt_failed")
+        return 1
+    pair = parse_patch(proc.stdout)
+    if pair is None:
+        log("pair=patch verdict=FAIL reason=patch_allowlist")
+        return 1
+    try:
+        env = parse_runtime(RUNTIME_ENV)
+    except Exception:
+        env = {}
+    region = first(env, ["SCALEWAY_REGION", "S3_REGION"]) or "fr-par"
+    endpoint = (first(env, ["SCALEWAY_ENDPOINT", "S3_ENDPOINT"])
+                or f"https://s3.{region}.scw.cloud").rstrip("/")
+    cfg = {"id": pair["SCALEWAY_ACCESS_KEY"],
+           "secret": pair["SCALEWAY_SECRET_KEY"],
+           "region": region, "endpoint": endpoint,
+           "source": "overlay-patch"}
+    host = urllib.parse.urlparse(
+        (ENDPOINT_OVERRIDE or endpoint)).netloc
+    log(f"pair=patch region={region} endpoint_host={host} "
+        f"buckets={','.join(BUCKETS)}")
+    failures = prove_pair("patch", cfg, str(int(time.time())))
+    log(f"pair=patch verdict={'PASS' if failures == 0 else 'FAIL'} "
+        f"failures={failures}")
+    return 0 if failures == 0 else 1
+
+
 def main():
     try:
         env = parse_runtime(RUNTIME_ENV)
@@ -329,4 +423,9 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--pair-test-overlay-patch":
+        sys.exit(pair_test_overlay_patch(sys.argv[2]))
+    if len(sys.argv) != 1:
+        log("verdict=FAIL reason=usage")
+        sys.exit(2)
     sys.exit(main())

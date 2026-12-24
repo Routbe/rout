@@ -90,6 +90,27 @@ open only 80/tcp, 443/tcp and 443/udp.
    generation, because the agent executing a generation is the
    previous bundle's agent and a pre-overlay agent refuses the
    `rout_overlay` shape.
+5c. Rout-only overlay patch (Scaleway pair rotation): a generation
+   may carry `secrets: {"rout_overlay_patch": {url, sha256}}` -- a
+   dual-recipient age file whose plaintext may set only
+   `SCALEWAY_ACCESS_KEY` + `SCALEWAY_SECRET_KEY` (empty `SMTP_PASS_*`
+   allowed), stacked on top of the installed overlay at
+   `/etc/rout/secrets/rout-overlay-patch.env.age` (0600). The overlay
+   must already be installed, so its `BREVO_API_KEY` and SMTP unset
+   survive a Scaleway-only rotation by construction; a patch alone,
+   or carrying `BREVO_API_KEY`, fails closed and `rout-admin` is
+   never touched. Pre-install gates, all before the candidate
+   replaces the installed patch: sha256 + stanzas,
+   `rout-secrets.py --check-overlay-patch` (stacked rout env
+   validates), and the strict blind pair-test
+   `rout-storage-check.py --pair-test-overlay-patch` (throwaway
+   PUT/GET/DELETE in every production bucket with exactly the
+   candidate pair, exit nonzero on any failure). A refused patch
+   leaves installed overlay+patch byte-identical and the old pair
+   live. Rollback is `secrets: {"rout_overlay_patch": null}`
+   (overlay stays); overlay removal removes the patch too, and a
+   fresh full overlay or full bundles evict it. Same two-step rule:
+   the code generation lands before the patch generation.
 6. Every pull phase emits a `ROUT_PULL vm_epoch= generation= phase=
    http_status=/exit_code=/error=` marker to BOTH journal and
    `/dev/console` (Nova console log), with URL query strings and
