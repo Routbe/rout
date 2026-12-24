@@ -160,9 +160,15 @@ def s3_request(cfg, method, bucket, key="", query="", body=b""):
     now = datetime.now(timezone.utc)
     amz_date = now.strftime("%Y%m%dT%H%M%SZ")
     date_stamp = now.strftime("%Y%m%d")
-    payload_hash = hashlib.sha256(body).hexdigest()
+    # Match the live wire shape (aws4fetch in s3.server.ts): payload
+    # is UNSIGNED-PAYLOAD and content-type/content-length are signed.
+    # A signed payload hash got SignatureDoesNotMatch from Scaleway
+    # on PUT while body-less GETs authenticated (gen44 proof).
+    payload_hash = "UNSIGNED-PAYLOAD"
     host = urllib.parse.urlparse(endpoint).netloc
-    headers = {"host": host, "x-amz-content-sha256": payload_hash,
+    headers = {"content-length": str(len(body)),
+               "content-type": "text/plain", "host": host,
+               "x-amz-content-sha256": payload_hash,
                "x-amz-date": amz_date}
     signed = ";".join(sorted(headers))
     canonical_headers = "".join(
@@ -179,7 +185,8 @@ def s3_request(cfg, method, bucket, key="", query="", body=b""):
                     cfg["region"]), "s3"), "aws4_request")
     signature = hmac.new(signing_key, to_sign.encode(),
                          hashlib.sha256).hexdigest()
-    request = urllib.request.Request(url, data=body or None, method=method)
+    request = urllib.request.Request(url, data=body, method=method)
+    request.add_header("Content-Type", "text/plain")
     request.add_header("x-amz-date", amz_date)
     request.add_header("x-amz-content-sha256", payload_hash)
     request.add_header(
@@ -204,6 +211,11 @@ def prove_pair(label, cfg, stamp):
     marker = f"rout-storage-check {stamp}".encode()
     for bucket in BUCKETS:
         key = f"diag/storage-check-{stamp}-{secrets.token_hex(4)}.txt"
+        status, code, _ = s3_request(cfg, "GET", bucket, key)
+        log(f"pair={label} op=get-missing bucket={bucket} "
+            f"status={status} code={code}")
+        if status != 404:
+            failures += 1
         status, code, _ = s3_request(cfg, "PUT", bucket, key, body=marker)
         log(f"pair={label} op=put bucket={bucket} status={status} "
             f"code={code}")

@@ -63,9 +63,10 @@ class FakeS3(http.server.BaseHTTPRequestHandler):
         canonical_headers = "".join(
             f"{name}:{self.headers[name]}\n"
             for name in signed_headers.split(";"))
+        assert self.headers["x-amz-content-sha256"] == "UNSIGNED-PAYLOAD"
         canonical = "\n".join([
             method, path, query, canonical_headers, signed_headers,
-            hashlib.sha256(body).hexdigest()])
+            "UNSIGNED-PAYLOAD"])
         scope = f"{date_stamp}/{region}/{service}/aws4_request"
         to_sign = "\n".join([
             "AWS4-HMAC-SHA256", self.headers["x-amz-date"], scope,
@@ -91,6 +92,13 @@ class FakeS3(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
         elif method == "GET":
+            if path not in FakeS3.objects:
+                payload = b"<Error><Code>NoSuchKey</Code></Error>"
+                self.send_response(404)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             payload = FakeS3.objects[path]
             self.send_response(200)
             self.send_header("Content-Length", str(len(payload)))
@@ -157,9 +165,10 @@ def main():
         assert "S3_ACCESS_KEY_ID" in out and "SCALEWAY_SECRET_KEY" in out
         for pair in ("resolved", "scaleway"):
             for bucket in check.BUCKETS:
-                for op in ("put", "get", "delete"):
+                for op in ("get-missing", "put", "get", "delete"):
+                    want = "status=404" if op == "get-missing" else "status=2"
                     assert (f"pair={pair} op={op} bucket={bucket} "
-                            f"status=2") in out, out
+                            f"{want}") in out, out
         assert "body_match=yes" in out, out
         assert "op=get-policy" in out and "code=NoSuchBucketPolicy" in out
         assert "verdict=PASS failures=0" in out, out
