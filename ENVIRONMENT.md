@@ -57,7 +57,8 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `MASTODON_STATE_SECRET` — Server-only random secret.
 - `NEON_AUTH_COOKIE_SECRET` — Server-only random secret.
 - `BOOKING_TOKEN_SECRET` — Server-only random secret.
-- `GO_LINK_SECRET` — Server-only random secret.
+- `GO_LINK_SECRET` — Server-only random secret, 32+ characters. The only key that signs `/go` links and referral invite proofs (version-tagged `v2.` signatures); there is no fallback to session/auth/database secrets, and signing fails closed without it.
+- `GO_LINK_SECRET_PREVIOUS` — Optional, verify-only. At rotation, move the old `GO_LINK_SECRET` value here and put a fresh value in `GO_LINK_SECRET`: untagged legacy links keep verifying under the previous secret until the explicit sunset `2027-12-23T00:00:00Z` (`GO_LINK_LEGACY_SUNSET` in `src/lib/go-link.server.ts`), after which they land on the confirmation page. Remove this variable at the sunset; it never signs.
 - `ALTCHA_HMAC_KEY` — Server-only random secret.
 - `CONTACT_HASH_SALT` — Server-only random secret.
 - `BOOKING_HMAC_KEY` — Server-only random secret; hashes external calendar event ids (booking engine).
