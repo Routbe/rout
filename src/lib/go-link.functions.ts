@@ -20,6 +20,11 @@ async function hmac(payload: string): Promise<string> {
   return signValueRaw(payload);
 }
 
+async function verifySig(payload: string, sig: string | undefined): Promise<boolean> {
+  const { verifyValueRaw } = await import("./go-link.server");
+  return verifyValueRaw(payload, sig);
+}
+
 function isWebUrl(value?: string): boolean {
   if (!value) return true;
   try {
@@ -46,8 +51,7 @@ export const verifyGoLink = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => goSchema.extend({ s: z.string().max(200).optional() }).parse(data))
   .handler(async ({ data }) => {
     if (!data.s || ![data.i, data.a, data.w].every(isWebUrl)) return { valid: false };
-    const expected = await hmac(canonical(data));
-    return { valid: expected === data.s };
+    return { valid: await verifySig(canonical(data), data.s) };
   });
 
 export const resolveGoDestination = createServerFn({ method: "POST" })
@@ -56,7 +60,7 @@ export const resolveGoDestination = createServerFn({ method: "POST" })
     if (![data.i, data.a, data.w, data.to, data.selected].every(isWebUrl)) return { destination: null, status: 400 };
     if (![data.i, data.a, data.w, data.to].includes(data.selected)) return { destination: null, status: 400 };
     let trusted = false;
-    if (!data.to && data.s) { const expected = await hmac(canonical(data)); trusted = expected === data.s; }
+    if (!data.to && data.s) trusted = await verifySig(canonical(data), data.s);
     const { safeExternalRedirect } = await import("./security/safe-redirect.server");
     return { destination: await safeExternalRedirect(data.selected, trusted), status: 200 };
   });

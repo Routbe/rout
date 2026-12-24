@@ -1952,6 +1952,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "GO_LINK_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/go-link.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "HOST",
    "class": "optional-config",
    "owner": "rout-app",

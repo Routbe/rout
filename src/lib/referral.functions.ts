@@ -17,7 +17,8 @@ export const tagReferralVisit = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { getCookie, setCookie } = await import("@tanstack/react-start/server");
     if (getCookie(INVITE_COOKIE) ?? getCookie("rout_invite_proof")) return { ok: true as const }; // first touch wins
-    setCookie(INVITE_COOKIE, `${data.referrer}.${await inviteSig(data.referrer)}`, {
+    const { formatInviteProof } = await import("./go-link.server");
+    setCookie(INVITE_COOKIE, formatInviteProof(data.referrer, await inviteSig(data.referrer)), {
       httpOnly: true,
       secure: true,
       sameSite: "lax",
@@ -53,10 +54,12 @@ export const claimReferral = createServerFn({ method: "POST" })
     // The inviter must come from the signed invite-link proof, never from the request alone.
     const { getCookie, deleteCookie } = await import("@tanstack/react-start/server");
     const proof = getCookie(INVITE_COOKIE) ?? getCookie("rout_invite_proof") ?? "";
-    const dot = proof.lastIndexOf(".");
-    const proofHandle = dot > 0 ? proof.slice(0, dot) : "";
+    const { parseInviteProof, verifyValueRaw } = await import("./go-link.server");
+    const parsed = parseInviteProof(proof);
     const validProof =
-      proofHandle === data.referrer && proof.slice(dot + 1) === (await inviteSig(proofHandle));
+      parsed !== null &&
+      parsed.handle === data.referrer &&
+      verifyValueRaw(`invite:${parsed.handle}`, parsed.sig);
     if (!validProof) return { ok: false as const, reason: "no_invite_proof" };
     deleteCookie(INVITE_COOKIE, { path: "/", secure: true });
     deleteCookie("rout_invite_proof", { path: "/", secure: true });
