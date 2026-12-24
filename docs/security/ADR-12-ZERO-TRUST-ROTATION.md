@@ -134,3 +134,79 @@ rollback window — never an in-place overwrite, never a blind swap.
 3. Taint ledger entries close in order T-02/T-05 (fold-in),
    T-01/T-04 (relay), T-06 (fase-5/teardown), T-07 (PR #313 +
    key), T-08 (hardware custody), T-09 (names-only inventory).
+
+
+### 9. Operator access plane: WireGuard + SSH-CA + OpenBao (design-only)
+
+Current state stays binding until its own GO/generation: **v9 is
+no-SSH by design** and proof runs through the OpenStack console API
+plus the GitOps pull agent. Nothing in this section opens a port,
+creates a key or authorises a login. It exists so a future
+break-glass plane is designed before an incident invents one.
+
+Decision, if/when built — three independent gates, all required:
+
+1. **WireGuard is the only network path.** No public SSH listener,
+   ever. One UDP WireGuard endpoint (or none, if the peer is reached
+   through an existing private path), hardware-bound peer keys
+   (YubiKey/PIV where the client supports it), per-operator peer,
+   `AllowedIPs` pinned to the single management address of the
+   target host — never the LAN, never `0.0.0.0/0`. Peer removal is
+   the network kill switch and must work without the host's
+   cooperation (security-group / edge rule), because a compromised
+   host cannot be trusted to revoke its own access.
+2. **SSH accepts certificates only, from a dedicated SSH CA.**
+   `PasswordAuthentication no`, `PubkeyAuthentication` with
+   `TrustedUserCAKeys` pinned to the ROUT operator CA, no
+   `authorized_keys` files (empty/absent, drift-checked), no agent
+   forwarding, no X11, no TCP forwarding except a named jump
+   purpose. Certificates are short-lived (5–15 minutes), carry
+   exactly one principal (`rout-operator`, or a narrower
+   `rout-readonly` for diagnosis), a `source-address` restriction
+   matching the WireGuard management subnet, and a key ID naming
+   operator + ticket/generation. A stolen laptop key without a
+   fresh certificate is worthless; a stolen certificate expires
+   before it can be sold.
+3. **OpenBao issues, it does not merely store.** The SSH secrets
+   engine signs certificates under a policy that binds identity
+   (operator auth via hardware-backed method) → role → principals
+   → TTL cap. The CA private key never leaves OpenBao Transit /
+   HSM backing; the offline root CA (operator custody, Shamir
+   shares offline) signs only the OpenBao intermediate, so
+   intermediate compromise is recoverable by re-issuing the
+   intermediate and rotating `TrustedUserCAKeys` in one generation,
+   without touching operator keys. Every issuance is audit-logged
+   to a sink **outside** the host before the certificate is usable;
+   an issuance that cannot be logged must fail closed.
+
+Honest limits, stated before anyone builds it:
+
+- OpenBao on the same single host as its target is **not**
+  separation: live root on v9 can read leases and memory. The
+  plane above only earns its keep with real separation (separate
+  host/VM for OpenBao, Shamir unseal with offline shares, recovery
+  proven on a fresh host without v9 — Ultimo ADR §4.2). On one
+  host, age + console proof remains the simpler honest answer and
+  this section stays paper.
+- WireGuard + SSH-CA replaces the recurring OpenStack-token
+  dependency for console/timer proof, but it must not become a
+  silent mutation path: operator shell access is break-glass,
+  every session is tied to a named generation/incident, and
+  changes still land through GitOps generations. A hand-edit on
+  the host is drift; environ-drift (§5) and the pull agent must
+  surface it, not absorb it.
+- Revocation is layered and each layer is tested, not assumed:
+  certificate expiry (minutes) → WireGuard peer removal →
+  OpenBao policy/role disable → CA intermediate rotation + KRL
+  distribution. Negative proof before live: expired cert refused,
+  wrong principal refused, cert from the old intermediate refused
+  after rotation, SSH unreachable from the public internet and
+  from inside WireGuard without a certificate, issuance refused
+  when the audit sink is down.
+
+Sequencing: after Fase 5/teardown and external alerting, in
+staging first (sealed start, Shamir unseal by the operator,
+lease/cert expiry, audit export, reboot procedure), each step its
+own GO. Until then the OpenStack application-credential route in
+`ATTACK-SURFACE-PRUNING-BATCH2-3.md` is the bounded operator path,
+with its taint entry T-10.

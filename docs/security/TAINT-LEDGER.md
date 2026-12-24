@@ -120,6 +120,40 @@ decrypt by the operator, outside the host) where that gate applies.
   replaces it) or removed + the Infomaniak device password revoked.
   No devices on `hallo@rout.be`, mailbox quota stays 1/1.
 
+### T-10 — OpenStack operator credential for Batch 2/3 window (pre-written)
+- Written **before** creation (ADR-12 §3 rule), 2026-12-24. Scope:
+  one restricted application credential, 48h expiry, roles
+  `member` + `reader` + `SwiftOperator` only, Unrestricted **off**,
+  access rules pinned to the Nova console-output action for the v9
+  server and the Swift `rout-secrets-*` container path plus the
+  account Temp-URL-Key POST (exact route:
+  `ATTACK-SURFACE-PRUNING-BATCH2-3.md` §1). It replaces the expired
+  short-lived Keystone token for console proof and Batch 2/3
+  secret delivery; it is not a standing automation credential and
+  must not be renewed into one.
+- Class depends on the delivery route actually used, recorded at
+  close-out: secret or minted token passing through agent context
+  = `agent_context` (scoped, 48h, rotation-out = expiry + delete);
+  token minted and held outside agent context with only verdicts
+  reported = no exposure taint, entry closes as scope debt only.
+  The known blocker stands until disproven: the vault cannot
+  inject an application-credential secret into the Keystone JSON
+  body, so a secret-only secure card does **not** by itself make
+  this credential usable by the agent.
+- Blast radius while alive: console output of one server (may
+  contain operational detail), write/delete of one Swift container
+  family, and account-wide Temp-URL-Key rotation (invalidates
+  outstanding TempURLs — schedule it, never surprise it). No
+  server lifecycle, network, volume or identity mutation is in
+  scope; access rules, not role names, are the boundary.
+- Exit: Batch 2/3 install + console proof done or 48h expiry
+  reached, whichever first; credential deleted in Horizon (not
+  merely expired), TempURL container/object deleted, negative
+  test that the credential/token is refused, close-out line here
+  with date, delivery route and class. Renewal requires a new
+  entry and a new GO — silent extension converts a window into
+  standing access.
+
 ## Rules
 
 1. New taint is recorded the day it happens, with class and exit
