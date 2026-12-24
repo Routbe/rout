@@ -105,17 +105,22 @@ async function snapshot(sql: Sql): Promise<Snapshot> {
       tables[`${schema}.${table}`] = { rows: Number(row.rows), sha256: row.sha256 };
     }
 
-    const seqRows = await tx<
-      { schema: string; name: string; last_value: string | null; is_called: boolean }[]
-    >`
-      select sequence_schema as schema, sequence_name as name,
-             last_value::text as last_value, is_called
+    const seqRows = await tx<{ schema: string; name: string; last_value: string | null }[]>`
+      select schemaname as schema, sequencename as name,
+             last_value::text as last_value
       from pg_sequences
-      where sequence_schema = any(${[...PARITY_SCHEMAS]})
+      where schemaname = any(${[...PARITY_SCHEMAS]})
       order by 1, 2`;
     const sequences: Snapshot["sequences"] = {};
     for (const s of seqRows) {
-      sequences[`${s.schema}.${s.name}`] = { lastValue: s.last_value, isCalled: s.is_called };
+      // pg_sequences has no is_called; read it from the sequence itself.
+      const [called] = await tx.unsafe<{ is_called: boolean }[]>(
+        `select is_called from ${quoteIdent(s.schema)}.${quoteIdent(s.name)}`,
+      );
+      sequences[`${s.schema}.${s.name}`] = {
+        lastValue: s.last_value,
+        isCalled: called.is_called,
+      };
     }
 
     let schemaMigrations: Snapshot["schemaMigrations"] = null;
