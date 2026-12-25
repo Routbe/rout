@@ -1,0 +1,133 @@
+# Track C formal models: TLA+/TLC slot-drain, TOTP lockout and audit
+# outbox (formal/slot-drain, formal/totp-lockout, formal/audit-outbox)
+# plus ProVerif login_with_rout and yubikey_admin_mutation
+# (formal/proverif). Fails when an invariant/query breaks, when a
+# mutant (one protection removed) no longer produces its
+# counterexample, or when a reachability witness is no longer reached.
+# Design models only: no production code path is exercised here.
+name: Formal Track C
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-track-c-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # TLC 2.19 (tla2tools v1.7.4), immutable release asset, pinned by
+      # SHA-256 -- same pin as tla-recovery-v4.yml / tla-mail-6a.yml.
+      TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify tla2tools.jar
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/tla2tools.jar" "$TLA_TOOLS_URL"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+
+      - name: Run TLC (main models, mutants, witnesses)
+        env:
+          JAVA: ${{ env.JAVA_HOME_21_X64 }}/bin/java
+          TLA_JAR: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUT: ${{ runner.temp }}/tlc-track-c
+          JAVA_TOOL_OPTIONS: -Xmx6g
+        run: |
+          "$JAVA" -version
+          formal/track-c/run-tlc.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### TLA+ Track C (slot-drain, totp-lockout, audit-outbox)'
+            echo '```'
+            cat "$RUNNER_TEMP/tlc-track-c/summary.txt" 2>/dev/null || echo 'no summary'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TLC logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tlc-track-c
+          path: |
+            ${{ runner.temp }}/tlc-track-c/*.log
+            ${{ runner.temp }}/tlc-track-c/summary.txt
+          retention-days: 30
+
+  proverif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # OCaml toolchain container, pinned by digest (the runner image's
+    # apt has no ocaml-nox candidate). Debian 13 + OCaml 5.4.
+    container:
+      image: ocaml/opam:debian-13-ocaml-5.4@sha256:8c62cc7b043f64833949d4049211997093b28a2f1b98377748d3e185ae301c04
+      # Image defaults to the opam user, which cannot write the
+      # runner temp/command files; run as root, opam root stays put.
+      options: --user root
+      env:
+        HOME: /home/opam
+        OPAMROOT: /home/opam/.opam
+    env:
+      # ProVerif 2.05, exact version pin. Installed via opam inside
+      # the digest-pinned OCaml container: opam verifies the source
+      # hash from its repository metadata, and its build skips the
+      # GTK interactive simulator (the manual tarball ./build hard-
+      # fails without lablgtk2). No Linux binary is published.
+      PROVERIF_VERSION: "2.05"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ProVerif 2.05 (opam, exact version)
+        run: |
+          eval "$(opam env)"
+          ocaml -version
+          # System dependencies for proverif.2.05 opam build (conf-gtk2).
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends pkg-config libgtk2.0-dev
+          opam install -y "proverif.$PROVERIF_VERSION"
+          eval "$(opam env)"
+          proverif -help 2>&1 | head -3 || true
+          echo "PROVERIF_BIN=$(command -v proverif)" >> "$GITHUB_ENV"
+
+      - name: Run ProVerif (main theories, mutants)
+        env:
+          PROVERIF: ${{ env.PROVERIF_BIN }}
+          PROVERIF_OUT: ${{ runner.temp }}/proverif-track-c
+        run: formal/proverif/run-proverif.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### ProVerif Track C (login_with_rout, yubikey_admin_mutation)'
+            echo '```'
+            cat "$RUNNER_TEMP/proverif-track-c/summary.txt" 2>/dev/null || echo 'no summary'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ProVerif logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proverif-track-c
+          path: |
+            ${{ runner.temp }}/proverif-track-c/*.log
+            ${{ runner.temp }}/proverif-track-c/summary.txt
+          retention-days: 30
