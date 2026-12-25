@@ -42,6 +42,7 @@ SCALEWAY_ACCESS_KEY=ci-old-scaleway-access
 SCALEWAY_SECRET_KEY=ci-old-scaleway-secret
 SMTP_PASS_AUTH=ci-old-smtp-auth
 SMTP_PASS_SYSTEM=ci-old-smtp-system
+ROUT_AUDIT_SIGNING_SECRET=ci-legacy-hmac-secret
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
 MAIL_PROVIDER=brevo
@@ -399,6 +400,125 @@ expect_fail_closed patch-without-overlay
 mv "$WORK/overlay.env.age.installed" "$WORK/secrets/rout-overlay.env.age"
 chmod 600 "$WORK/secrets/rout-overlay.env.age"
 rm "$WORK/secrets/rout-overlay-patch.env.age"
+
+# --- Audit overlay (#286 Ed25519 checkpoint signer stacked last):
+# exactly private key + REQUIRE=1 + UA salt in rout, legacy HMAC
+# retained as verify key, admin untouched. Overlay is installed at
+# this point (patch was removed above), so stacking is exercised.
+cat >"$WORK/audit.plain.env" <<'EOF'
+ROUT_AUDIT_SIGNING_PRIVATE_KEY=MC4CAQAwBQYDK2VwBCIEIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g
+ROUT_AUDIT_REQUIRE_ED25519=1
+ROUT_AUDIT_UA_SALT=ci-audit-ua-salt-0123456789abcdef
+EOF
+encrypt_overlay "$WORK/audit.plain.env" "$WORK/audit.env.age"
+rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
+out=$(python3 scripts/rout-secrets.py --check-overlay-audit "$WORK/audit.env.age")
+echo "$out"
+case "$out" in
+  *"overlay_audit_check_ok"*"require_ed25519=1"*"hmac_verify=retained"*"admin=untouched"*) ;;
+  *) echo "audit check marker wrong: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *MC4CAQAwBQYDK2Vw*|*ci-audit-ua-salt*|*ci-legacy-hmac-secret*)
+    echo "audit value leaked to stdout" >&2; exit 1 ;;
+esac
+test ! -e "$ROUT_SECRETS_APP_RUNTIME"
+echo "overlay_audit_check_ok"
+
+expect_audit_check_fail() {
+  label=$1
+  printf 'STALE=1\n' >"$ROUT_SECRETS_APP_RUNTIME"
+  chmod 600 "$ROUT_SECRETS_APP_RUNTIME"
+  if python3 scripts/rout-secrets.py --check-overlay-audit "$2" >"$WORK/fail.out" 2>"$WORK/fail.err"; then
+    echo "audit check unexpectedly succeeded: $label" >&2; exit 1
+  fi
+  grep -q '^STALE=1$' "$ROUT_SECRETS_APP_RUNTIME"
+  if grep -Eq 'MC4CAQAwBQYDK2Vw|ci-audit-ua-salt|ci-legacy-hmac-secret' \
+      "$WORK/fail.out" "$WORK/fail.err"; then
+    echo "secret leaked in audit check failure: $label" >&2; exit 1
+  fi
+  echo "overlay_audit_check_negative_ok $label"
+}
+cp "$WORK/audit.plain.env" "$WORK/audit-bad.env"; echo 'DATABASE_URL=ci-audit-bad' >>"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-unknown-key "$WORK/audit-bad.age"
+cp "$WORK/audit.plain.env" "$WORK/audit-bad.env"; echo 'ROUT_AUDIT_SIGNING_SECRET=ci-legacy-hmac-secret' >>"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-hmac-key "$WORK/audit-bad.age"
+sed 's/^ROUT_AUDIT_REQUIRE_ED25519=.*/ROUT_AUDIT_REQUIRE_ED25519=0/' "$WORK/audit.plain.env" >"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-require-zero "$WORK/audit-bad.age"
+grep -v '^ROUT_AUDIT_UA_SALT=' "$WORK/audit.plain.env" >"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-missing-salt "$WORK/audit-bad.age"
+sed 's/^ROUT_AUDIT_UA_SALT=.*/ROUT_AUDIT_UA_SALT=short/' "$WORK/audit.plain.env" >"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-short-salt "$WORK/audit-bad.age"
+sed 's/^ROUT_AUDIT_SIGNING_PRIVATE_KEY=.*/ROUT_AUDIT_SIGNING_PRIVATE_KEY=MC4CAQAwBQYDK2UDBCIEIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g/' "$WORK/audit.plain.env" >"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-wrong-algorithm-key "$WORK/audit-bad.age"
+sed 's/^ROUT_AUDIT_SIGNING_PRIVATE_KEY=.*/ROUT_AUDIT_SIGNING_PRIVATE_KEY=MC4CAQAwBQYDK2Vw/' "$WORK/audit.plain.env" >"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-truncated-key "$WORK/audit-bad.age"
+cp "$WORK/audit.plain.env" "$WORK/audit-bad.env"; echo 'SMTP_PASS_AUTH=' >>"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/audit-bad.age"
+expect_audit_check_fail audit-smtp-unset "$WORK/audit-bad.age"
+
+# Installed audit overlay applies at boot stacked on the overlay:
+# signer keys in rout only, HMAC retained, SMTP unset preserved,
+# admin carries no audit material.
+cp "$WORK/audit.env.age" "$WORK/secrets/rout-overlay-audit.env.age"
+chmod 600 "$WORK/secrets/rout-overlay-audit.env.age"
+out=$(run_ok)
+echo "$out"
+case "$out" in
+  *"audit=rout-only"*"require_ed25519=1"*"hmac_verify=retained"*) ;;
+  *) echo "audit boot marker wrong: $out" >&2; exit 1 ;;
+esac
+grep -q "^ROUT_AUDIT_SIGNING_PRIVATE_KEY='MC4CAQAwBQYDK2VwBCIEIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ROUT_AUDIT_REQUIRE_ED25519='1'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ROUT_AUDIT_UA_SALT='ci-audit-ua-salt-0123456789abcdef'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ROUT_AUDIT_SIGNING_SECRET='ci-legacy-hmac-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^BREVO_API_KEY='xkeysib-ci9876543210fedcba'$" "$ROUT_SECRETS_APP_RUNTIME"
+if grep -Eq '^SMTP_PASS_' "$ROUT_SECRETS_APP_RUNTIME"; then
+  echo "SMTP_PASS survived audit boot in rout runtime" >&2; exit 1
+fi
+if grep -Eq '^ROUT_AUDIT_' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "audit overlay leaked into admin runtime" >&2; exit 1
+fi
+echo "overlay_audit_boot_ok"
+
+# Audit overlay survives overlay removal (disjoint keys; dropping it
+# would silently downgrade signing to HMAC): bundle Brevo/SMTP
+# return, signer keys stay.
+mv "$WORK/secrets/rout-overlay.env.age" "$WORK/overlay.env.age.installed"
+out=$(run_ok)
+echo "$out"
+grep -q "^BREVO_API_KEY='xkeysib-ci0123456789abcdef'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^SMTP_PASS_AUTH='ci-old-smtp-auth'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ROUT_AUDIT_REQUIRE_ED25519='1'$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ROUT_AUDIT_SIGNING_SECRET='ci-legacy-hmac-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
+echo "overlay_audit_survives_overlay_removal_ok"
+mv "$WORK/overlay.env.age.installed" "$WORK/secrets/rout-overlay.env.age"
+chmod 600 "$WORK/secrets/rout-overlay.env.age"
+
+# Installed bad audit overlay fails closed at boot (runtime removed);
+# mode/symlink refused like the other overlays.
+cp "$WORK/audit.plain.env" "$WORK/audit-bad.env"; echo 'READYZ_TOKEN=ci-audit-bad' >>"$WORK/audit-bad.env"
+encrypt_overlay "$WORK/audit-bad.env" "$WORK/secrets/rout-overlay-audit.env.age"
+expect_fail_closed audit-installed-unknown-key
+chmod 644 "$WORK/secrets/rout-overlay-audit.env.age"
+expect_fail_closed audit-mode-too-wide
+rm "$WORK/secrets/rout-overlay-audit.env.age"
+ln -s "$WORK/audit.env.age" "$WORK/secrets/rout-overlay-audit.env.age"
+expect_fail_closed audit-symlink
+rm "$WORK/secrets/rout-overlay-audit.env.age"
+run_ok
+if grep -Eq '^ROUT_AUDIT_SIGNING_PRIVATE_KEY=' "$ROUT_SECRETS_APP_RUNTIME"; then
+  echo "audit signer survived audit overlay removal" >&2; exit 1
+fi
+grep -q "^ROUT_AUDIT_SIGNING_SECRET='ci-legacy-hmac-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
+echo "overlay_audit_removal_ok"
 
 # Installed bad overlay fails closed at boot (runtime removed).
 cp "$WORK/overlay.plain.env" "$WORK/overlay-bad.env"; echo 'READYZ_TOKEN=evil' >>"$WORK/overlay-bad.env"
