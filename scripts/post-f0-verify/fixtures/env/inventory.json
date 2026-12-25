@@ -1,0 +1,39 @@
+{
+ "variables": [
+  {
+   "name": "BETTER_AUTH_SECRET",
+   "class": "required-secret",
+   "rotation": "generate-new-at-cutover"
+  },
+  {
+   "name": "BREVO_API_KEY",
+   "class": "optional-secret",
+   "rotation": "provider-rotate"
+  },
+  {
+   "name": "ROUT_VAULT_KEK",
+   "class": "required-secret",
+   "rotation": "split-custody-transfer-never-blind-rotate"
+  },
+  {
+   "name": "ADMIN_EMAIL",
+   "class": "required-config",
+   "rotation": "recreate-config"
+  },
+  {
+   "name": "VERCEL",
+   "class": "platform-never-carry",
+   "rotation": "remove-at-cutover"
+  },
+  {
+   "name": "LOVABLE_API_KEY",
+   "class": "dead-remove",
+   "rotation": "remove-at-cutover"
+  },
+  {
+   "name": "DATABASE_AUTH_URL",
+   "class": "secret",
+   "rotation": "recreate-config"
+  }
+ ]
+}

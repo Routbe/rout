@@ -1,0 +1,105 @@
+{
+ "http": {
+  "https://rout.be/api/healthz": {
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store"
+   },
+   "body": "{\"status\":\"alive\"}"
+  },
+  "https://rout.dlp.li/api/healthz": {
+   "status": 200,
+   "headers": {},
+   "body": "{\"status\":\"alive\"}"
+  }
+ },
+ "totp_statuses": [
+  401,
+  401,
+  401,
+  401,
+  401,
+  429
+ ],
+ "timers": [
+  {
+   "unit": "rout-cron-attestation-sweep.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-audit-checkpoint.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-availability.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-check-dns.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-cleanup-assets.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-deliver-webhooks.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-purge-accounts.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-purge-agent-workspaces.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-purge-altcha.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-purge-shared-files.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-scan-transfers.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-secureshield-billing.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-sunset-scrubber.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-sync-followers.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  },
+  {
+   "unit": "rout-cron-sync-socials.timer",
+   "next_elapse": "2026-12-21T00:05:00+00:00"
+  }
+ ],
+ "env_names": {
+  "rout": [
+   "BREVO_API_KEY",
+   "SCALEWAY_ACCESS_KEY",
+   "SCALEWAY_SECRET_KEY"
+  ],
+  "admin": [
+   "BREVO_ADMIN_API_KEY",
+   "SCALEWAY_ADMIN_ACCESS_KEY",
+   "SCALEWAY_ADMIN_SECRET_KEY"
+  ]
+ },
+ "fingerprints": {
+  "BREVO_API_KEY": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "BREVO_ADMIN_API_KEY": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "SCALEWAY_ACCESS_KEY": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "SCALEWAY_ADMIN_ACCESS_KEY": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+ },
+ "bundle_dir": "scripts/post-f0-verify/fixtures/bundle-good"
+}

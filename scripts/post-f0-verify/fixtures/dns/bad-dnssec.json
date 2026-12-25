@@ -1,0 +1,135 @@
+{
+ "dns": {
+  "post-f0-wildcard-probe.rout.be|A": {
+   "Status": 3,
+   "AD": true,
+   "Answer": []
+  },
+  "post-f0-wildcard-probe.rout.be|AAAA": {
+   "Status": 3,
+   "AD": true,
+   "Answer": []
+  },
+  "rout.be|A": {
+   "Status": 0,
+   "AD": false,
+   "Answer": [
+    {
+     "name": "rout.be",
+     "type": 1,
+     "TTL": 300,
+     "data": "203.0.113.10"
+    }
+   ]
+  },
+  "rout.be|DS": {
+   "Status": 0,
+   "AD": true,
+   "Answer": [
+    {
+     "name": "rout.be",
+     "type": 43,
+     "TTL": 300,
+     "data": "12345 13 2 ABCD"
+    }
+   ]
+  },
+  "rout.be|DNSKEY": {
+   "Status": 0,
+   "AD": true,
+   "Answer": [
+    {
+     "name": "rout.be",
+     "type": 48,
+     "TTL": 300,
+     "data": "257 3 13 ABCD"
+    }
+   ]
+  },
+  "rout.be|CAA": {
+   "Status": 0,
+   "AD": true,
+   "Answer": [
+    {
+     "name": "rout.be",
+     "type": 257,
+     "TTL": 300,
+     "data": "0 issue \"letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/123; validationmethods=dns-01\""
+    },
+    {
+     "name": "rout.be",
+     "type": 257,
+     "TTL": 300,
+     "data": "0 issuewild \"letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/123; validationmethods=dns-01\""
+    }
+   ]
+  },
+  "_atproto.rout.be|TXT": {
+   "Status": 0,
+   "AD": true,
+   "Answer": [
+    {
+     "name": "_atproto.rout.be",
+     "type": 16,
+     "TTL": 300,
+     "data": "\"did=did:plc:example123\""
+    }
+   ]
+  }
+ },
+ "http": {
+  "https://u.rout.be/": {
+   "status": 301,
+   "headers": {
+    "location": "https://rout.be/u/"
+   },
+   "body": ""
+  },
+  "https://r.rout.be/": {
+   "status": 301,
+   "headers": {
+    "location": "https://rout.be/r/"
+   },
+   "body": ""
+  },
+  "https://rout.be/.well-known/atproto-did": {
+   "status": 200,
+   "headers": {},
+   "body": "did:plc:example123\n"
+  }
+ },
+ "tls": {
+  "rout.be": {
+   "valid": true,
+   "protocol": "TLSv1.3",
+   "not_after": "Mar  1 00:00:00 2027 GMT",
+   "sans": [
+    "rout.be"
+   ]
+  },
+  "www.rout.be": {
+   "valid": true,
+   "protocol": "TLSv1.3",
+   "not_after": "Mar  1 00:00:00 2027 GMT",
+   "sans": [
+    "www.rout.be"
+   ]
+  },
+  "u.rout.be": {
+   "valid": true,
+   "protocol": "TLSv1.3",
+   "not_after": "Mar  1 00:00:00 2027 GMT",
+   "sans": [
+    "u.rout.be"
+   ]
+  },
+  "r.rout.be": {
+   "valid": true,
+   "protocol": "TLSv1.3",
+   "not_after": "Mar  1 00:00:00 2027 GMT",
+   "sans": [
+    "r.rout.be"
+   ]
+  }
+ }
+}
