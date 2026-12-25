@@ -1,0 +1,115 @@
+{
+	admin off
+	# CI-ONLY loopback bind (never production/standby): GitHub runners
+	# carry a 127.0.0.2:443 listener, so Caddy's wildcard :443 bind
+	# collides deterministically (gen55 boot-e2e). Bind exactly the
+	# loopback pair e2e curls (--resolve 127.0.0.1 and ::1); prod
+	# Caddyfile and standby Caddyfile.internal stay wildcard.
+	default_bind 127.0.0.1 ::1
+	# internal CA: no ACME account, no public issuance
+	auto_https disable_redirects
+	# INTERNAL-CA variant of Caddyfile (CI + pre-DNS standby proof).
+	# Host-network Caddy binds 80/443 itself, dual-stack ([::] with
+	# bindv6only=0): no docker-proxy publish, no systemd-socket-proxyd
+	# IPv6 shim. Backends are loopback-only publishes (127.0.0.1:3000
+	# rout, 127.0.0.1:3001 rout-admin). The publish is DNAT, so the
+	# app sees the pinned bridge gateway as peer, not 127.0.0.1; it
+	# trusts x-real-ip only from loopback + that gateway
+	# (ROUT_TRUSTED_PEERS, src/lib/client-ip.ts).
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>remote_port delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+				request>headers>Cf-Connecting-Ip delete
+			}
+		}
+	}
+}
+http://rout.be, http://rout.dlp.li {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	redir https://{host}{uri} permanent
+}
+http://www.rout.be {
+	redir https://rout.be{uri} permanent
+}
+www.rout.be {
+	tls internal
+	header -Server
+	redir https://rout.be{uri} permanent
+}
+(rout_proxy) {
+	@workers path_regexp ^/assets/(crypto|qr|physics)\.worker-[^/]+\.js$
+	header @workers {
+		defer
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	@pdfworker path_regexp ^/assets/pdf\.worker\.min-[^/]+\.mjs$
+	header @pdfworker {
+		defer
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	@internal path /api/internal /api/internal/* /api/readyz
+	respond @internal 403
+	reverse_proxy {args[0]} {
+		# Overwrite, never append: the visitor's own forwarding headers
+		# die here; x-real-ip is the socket peer Caddy actually saw
+		# (real IPv4 or IPv6 client), x-forwarded-for is deleted so no
+		# downstream reader can pick a spoofed hop.
+		header_up X-Real-IP {remote_host}
+		header_up -X-Forwarded-For
+		header_up -CF-Connecting-IP
+		header_up -X-Vercel-Forwarded-For
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}
+rout.be {
+	tls internal
+	header -Server
+	import rout_proxy 127.0.0.1:3000
+}
+rout.dlp.li {
+	tls internal
+	header -Server
+	header {
+		defer
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+	import rout_proxy 127.0.0.1:3001
+}
+
+# Vercel-exit fase 2: u/r atproto+301 edge (app enforces exact member,
+# unknown 404, deeper host 421). No DNS points here until fase 3 GO.
+http://u.rout.be, http://r.rout.be, http://*.u.rout.be, http://*.r.rout.be {
+	redir https://{host}{uri} permanent
+}
+u.rout.be, r.rout.be, *.u.rout.be, *.r.rout.be {
+	tls internal
+	header -Server
+	import rout_proxy 127.0.0.1:3000
+}
+
+:80 {
+	respond 421
+}
