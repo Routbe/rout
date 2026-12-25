@@ -20,12 +20,22 @@ Production contract:
   BREVO_API_KEY and SMTP_PASS_* unset survive a Scaleway-only
   rotation); a patch without an overlay, or with any other key,
   fails closed and the admin env is never touched;
+- an optional rout-only audit overlay ciphertext
+  (/etc/rout/secrets/rout-overlay-audit.env.age, age dual-recipient)
+  may set exactly ROUT_AUDIT_SIGNING_PRIVATE_KEY (Ed25519 PKCS#8),
+  ROUT_AUDIT_REQUIRE_ED25519=1 and ROUT_AUDIT_UA_SALT, stacked last
+  (#286 checkpoint-signer activation). It touches nothing else: the
+  legacy ROUT_AUDIT_SIGNING_SECRET stays in the rout env as the
+  retained HMAC verify key until a separate unset generation, and
+  the admin env is never touched. Any other key or value shape
+  fails closed;
 - both files are decrypted and validated before either is installed;
 - any failure removes both runtime files (fail closed, no stale secrets);
 - secret values are never printed.
 """
 from __future__ import annotations
 
+import base64
 import os
 import re
 import stat
@@ -74,6 +84,24 @@ OVERLAY_SET_KEYS = {"BREVO_API_KEY", "SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY
 # refused, never silently applied: the overlay Brevo key is preserved
 # by construction, not by operator care.
 OVERLAY_PATCH_SET_KEYS = {"SCALEWAY_ACCESS_KEY", "SCALEWAY_SECRET_KEY"}
+# Audit overlay (#286 Ed25519 checkpoint signer): disjoint from the
+# overlay/patch allowlists, so it stacks last and survives overlay or
+# patch rotation/removal -- silently dropping it would downgrade
+# checkpoint signing back to the legacy HMAC secret. Only an explicit
+# rout_overlay_audit:null generation removes it. REQUIRE is pinned to
+# exactly "1": an audit overlay that does not require Ed25519 is a
+# downgrade carrier, never an activation.
+OVERLAY_AUDIT_SET_KEYS = {
+    "ROUT_AUDIT_SIGNING_PRIVATE_KEY",
+    "ROUT_AUDIT_REQUIRE_ED25519",
+    "ROUT_AUDIT_UA_SALT",
+}
+# Ed25519 PKCS#8 DER is a fixed 48 bytes: SEQUENCE + version +
+# AlgorithmIdentifier(OID 1.3.101.112) + OCTET STRING wrapping the
+# 32-byte seed. The app accepts base64/base64url/PEM; the overlay
+# contract is the single-line base64/base64url form only, so the
+# exact DER shape is provable here before install.
+ED25519_PKCS8_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
 OVERLAY_UNSET_PREFIX = "SMTP_PASS_"
 PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
 
@@ -300,7 +328,8 @@ def decrypt_age(age_bin: str, identity: Path, ciphertext: Path, label: str) -> b
 
 
 def parse_overlay(data: bytes, set_keys: set[str] = OVERLAY_SET_KEYS,
-                  label: str = "rout-overlay") -> dict[str, str]:
+                  label: str = "rout-overlay",
+                  allow_unset: bool = True) -> dict[str, str]:
     """Overlay/patch plaintext -> the exact set-values it may apply.
 
     Fail closed on anything outside the allowlist: every set-key
@@ -312,7 +341,7 @@ def parse_overlay(data: bytes, set_keys: set[str] = OVERLAY_SET_KEYS,
     unknown = sorted(
         key for key in values
         if key not in set_keys
-        and not key.startswith(OVERLAY_UNSET_PREFIX)
+        and not (allow_unset and key.startswith(OVERLAY_UNSET_PREFIX))
     )
     if unknown:
         raise SecretsError(
@@ -341,6 +370,45 @@ def parse_overlay_patch(data: bytes) -> dict[str, str]:
                          "rout-overlay-patch")
 
 
+def parse_overlay_audit(data: bytes) -> dict[str, str]:
+    """Audit overlay plaintext -> exactly the #286 signer activation.
+
+    Fail closed on value shape, not just key names: REQUIRE must be
+    exactly "1", the private key must decode to a 48-byte Ed25519
+    PKCS#8 DER (a wrong-algorithm or truncated key would otherwise
+    install cleanly and only fail at the daily checkpoint, after
+    REQUIRE had already refused the HMAC fallback), and the UA salt
+    must be a fresh high-entropy token, never a copy of a signing
+    secret by shape. SMTP_PASS_* unset lines are refused here: the
+    audit overlay sets its three keys and touches nothing else.
+    """
+    values = parse_overlay(data, OVERLAY_AUDIT_SET_KEYS,
+                           "rout-overlay-audit", allow_unset=False)
+    if values["ROUT_AUDIT_REQUIRE_ED25519"] != "1":
+        raise SecretsError(
+            'rout-overlay-audit: ROUT_AUDIT_REQUIRE_ED25519 must be "1"')
+    key_text = values["ROUT_AUDIT_SIGNING_PRIVATE_KEY"]
+    try:
+        der = base64.b64decode(
+            key_text.replace("-", "+").replace("_", "/")
+            + "=" * (-len(key_text) % 4),
+            validate=True)
+    except ValueError as exc:
+        raise SecretsError(
+            "rout-overlay-audit: ROUT_AUDIT_SIGNING_PRIVATE_KEY "
+            "is not base64/base64url") from exc
+    if len(der) != 48 or not der.startswith(ED25519_PKCS8_PREFIX):
+        raise SecretsError(
+            "rout-overlay-audit: ROUT_AUDIT_SIGNING_PRIVATE_KEY "
+            "is not an Ed25519 PKCS#8 key")
+    salt = values["ROUT_AUDIT_UA_SALT"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,}", salt):
+        raise SecretsError(
+            "rout-overlay-audit: ROUT_AUDIT_UA_SALT must be at "
+            "least 32 chars of [A-Za-z0-9_-]")
+    return values
+
+
 def apply_overlay(
     app_values: dict[str, str], overlay_values: dict[str, str]
 ) -> tuple[dict[str, str], list[str]]:
@@ -356,6 +424,21 @@ def apply_overlay(
     for key in removed:
         del merged[key]
     return merged, removed
+
+
+def apply_overlay_audit(
+    app_values: dict[str, str], audit_values: dict[str, str]
+) -> dict[str, str]:
+    """Rout values with the audit signer keys set, nothing else touched.
+
+    Unlike apply_overlay this removes no SMTP_PASS_* and unsets
+    nothing: the legacy ROUT_AUDIT_SIGNING_SECRET is retained in the
+    rout env as the HMAC verify key for pre-#286 checkpoints until a
+    separate unset generation removes it. Admin never passes here.
+    """
+    merged = dict(app_values)
+    merged.update(audit_values)
+    return merged
 
 
 def write_atomic(path: Path, data: bytes, uid: int) -> None:
@@ -399,14 +482,18 @@ def load_values(
     sops_bin: str,
     age_bin: str,
     overlay_patch_ciphertext: Path | None = None,
+    overlay_audit_ciphertext: Path | None = None,
 ) -> tuple[dict[str, str], dict[str, str], list[str]]:
-    """Decrypt + validate rout/admin, applying overlay then patch.
+    """Decrypt + validate rout/admin, applying overlay, patch, audit.
 
-    Returns (app_values, admin_values, removed_smtp_names). Overlay
-    and patch touch rout only; admin values are returned exactly as
-    decrypted. A patch without an overlay fails closed: stacked
-    alone it would revert BREVO_API_KEY to the bundle value and
-    restore SMTP_PASS_*.
+    Returns (app_values, admin_values, removed_smtp_names). Overlay,
+    patch and audit touch rout only; admin values are returned
+    exactly as decrypted. A patch without an overlay fails closed:
+    stacked alone it would revert BREVO_API_KEY to the bundle value
+    and restore SMTP_PASS_*. The audit overlay stacks last and is
+    disjoint from both, so it needs neither and survives their
+    rotation/removal; dropping it silently would downgrade
+    checkpoint signing to the legacy HMAC secret.
     """
     check_regular_file(identity, "age identity", 0o600)
     check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
@@ -436,6 +523,15 @@ def load_values(
         app_values, patch_removed = apply_overlay(
             app_values, parse_overlay_patch(patch_plain))
         removed = sorted(set(removed) | set(patch_removed))
+    if overlay_audit_ciphertext is not None:
+        check_regular_file(
+            overlay_audit_ciphertext, "rout overlay audit ciphertext",
+            0o600)
+        audit_plain = decrypt_age(
+            age_bin, identity, overlay_audit_ciphertext,
+            "rout-overlay-audit")
+        app_values = apply_overlay_audit(
+            app_values, parse_overlay_audit(audit_plain))
     validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
     validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
     return app_values, admin_values, removed
@@ -450,15 +546,19 @@ def main(argv: list[str] | None = None) -> int:
     # reach a boot where fail-closed would remove the runtime envs.
     check_overlay: Path | None = None
     check_overlay_patch: Path | None = None
+    check_overlay_audit: Path | None = None
     if argv:
         if len(argv) == 2 and argv[0] == "--check-overlay":
             check_overlay = Path(argv[1])
         elif len(argv) == 2 and argv[0] == "--check-overlay-patch":
             check_overlay_patch = Path(argv[1])
+        elif len(argv) == 2 and argv[0] == "--check-overlay-audit":
+            check_overlay_audit = Path(argv[1])
         else:
             print("rout-secrets: FAIL usage: rout-secrets.py "
                   "[--check-overlay <age-file> | "
-                  "--check-overlay-patch <age-file>]", file=sys.stderr)
+                  "--check-overlay-patch <age-file> | "
+                  "--check-overlay-audit <age-file>]", file=sys.stderr)
             return 2
     secrets_dir = env_path("ROUT_SECRETS_DIR", "/etc/rout/secrets")
     identity = env_path("ROUT_SECRETS_AGE_KEY", str(secrets_dir / "age.key"))
@@ -475,6 +575,10 @@ def main(argv: list[str] | None = None) -> int:
     installed_patch = env_path(
         "ROUT_SECRETS_OVERLAY_PATCH_CIPHERTEXT",
         str(secrets_dir / "rout-overlay-patch.env.age"),
+    )
+    installed_audit = env_path(
+        "ROUT_SECRETS_OVERLAY_AUDIT_CIPHERTEXT",
+        str(secrets_dir / "rout-overlay-audit.env.age"),
     )
     app_runtime = env_path("ROUT_SECRETS_APP_RUNTIME", "/run/rout-app/runtime.env")
     admin_runtime = env_path(
@@ -495,7 +599,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             _, _, removed = load_values(
                 identity, app_ciphertext, admin_ciphertext,
-                check_overlay, sops_bin, age_bin)
+                check_overlay, sops_bin, age_bin,
+                overlay_audit_ciphertext=(
+                    installed_audit
+                    if os.path.lexists(installed_audit) else None))
         except (SecretsError, OSError, ValueError) as exc:
             print(f"rout-secrets: FAIL check-overlay {exc}", file=sys.stderr)
             return 1
@@ -517,7 +624,10 @@ def main(argv: list[str] | None = None) -> int:
             _, _, removed = load_values(
                 identity, app_ciphertext, admin_ciphertext,
                 installed_overlay, sops_bin, age_bin,
-                overlay_patch_ciphertext=check_overlay_patch)
+                overlay_patch_ciphertext=check_overlay_patch,
+                overlay_audit_ciphertext=(
+                    installed_audit
+                    if os.path.lexists(installed_audit) else None))
         except (SecretsError, OSError, ValueError) as exc:
             print("rout-secrets: FAIL check-overlay-patch "
                   f"{exc}", file=sys.stderr)
@@ -529,12 +639,45 @@ def main(argv: list[str] | None = None) -> int:
               "admin=untouched")
         return 0
 
+    if check_overlay_audit is not None:
+        # Pre-install proof for the audit signer overlay: installed
+        # overlay/patch (when present) plus the candidate audit
+        # overlay must merge into a valid rout env, with the legacy
+        # HMAC secret retained for verify-only custody. Writes
+        # nothing, never removes live runtime files.
+        try:
+            app_values, _, removed = load_values(
+                identity, app_ciphertext, admin_ciphertext,
+                installed_overlay
+                if os.path.lexists(installed_overlay) else None,
+                sops_bin, age_bin,
+                overlay_patch_ciphertext=(
+                    installed_patch
+                    if os.path.lexists(installed_patch) else None),
+                overlay_audit_ciphertext=check_overlay_audit)
+        except (SecretsError, OSError, ValueError) as exc:
+            print("rout-secrets: FAIL check-overlay-audit "
+                  f"{exc}", file=sys.stderr)
+            return 1
+        print("ROUT_STEP=overlay_audit_check_ok rout-only "
+              f"set={','.join(sorted(OVERLAY_AUDIT_SET_KEYS))} "
+              "require_ed25519=1 "
+              "hmac_verify="
+              + ("retained"
+                 if app_values.get("ROUT_AUDIT_SIGNING_SECRET")
+                 else "absent")
+              + f" unset={','.join(removed) if removed else 'none'} "
+              "admin=untouched")
+        return 0
+
     # lexists, not exists: a dangling symlink overlay must fail closed
     # in load_values, never be silently ignored as "no overlay".
     overlay_ciphertext = (
         installed_overlay if os.path.lexists(installed_overlay) else None)
     patch_ciphertext = (
         installed_patch if os.path.lexists(installed_patch) else None)
+    audit_ciphertext = (
+        installed_audit if os.path.lexists(installed_audit) else None)
     try:
         ensure_runtime_dir(app_runtime, "rout")
         ensure_runtime_dir(admin_runtime, "rout-admin")
@@ -546,7 +689,8 @@ def main(argv: list[str] | None = None) -> int:
         app_values, admin_values, removed = load_values(
             identity, app_ciphertext, admin_ciphertext,
             overlay_ciphertext, sops_bin, age_bin,
-            overlay_patch_ciphertext=patch_ciphertext)
+            overlay_patch_ciphertext=patch_ciphertext,
+            overlay_audit_ciphertext=audit_ciphertext)
 
         # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
@@ -581,6 +725,14 @@ def main(argv: list[str] | None = None) -> int:
         overlay_state += (
             " patch=rout-only set="
             + ",".join(sorted(OVERLAY_PATCH_SET_KEYS)))
+    if audit_ciphertext is not None:
+        overlay_state += (
+            " audit=rout-only set="
+            + ",".join(sorted(OVERLAY_AUDIT_SET_KEYS))
+            + " require_ed25519=1 hmac_verify="
+            + ("retained"
+               if app_values.get("ROUT_AUDIT_SIGNING_SECRET")
+               else "absent"))
     # Console-visible reboot proof marker; contains no secret material.
     print(f"ROUT_STEP=secrets_ok boot_id={boot_id} app+admin+cron decrypted to tmpfs mode=0600 overlay={overlay_state}")
     return 0

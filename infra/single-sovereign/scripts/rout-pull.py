@@ -385,19 +385,23 @@ def validate_desired(d, instance=None):
         raise ValueError("acme_email invalid")
     if d["enabled"] and d["secrets"] is not None:
         s = d["secrets"]
-        # Four shapes only: full bundles (rout+rout_admin), rout-only
+        # Five shapes only: full bundles (rout+rout_admin), rout-only
         # overlay install (rout_overlay url+sha256), rout-only overlay
         # patch install (rout_overlay_patch url+sha256, Scaleway pair
-        # stacked on the installed overlay), or overlay/patch removal
-        # (null, the rollback). Anything else fails closed in the
-        # agent that would have to install it.
+        # stacked on the installed overlay), rout-only audit overlay
+        # install (rout_overlay_audit url+sha256, #286 Ed25519 signer
+        # stacked last), or overlay/patch/audit removal (null, the
+        # rollback). Anything else fails closed in the agent that
+        # would have to install it.
         if not isinstance(s, dict) or set(s) not in (
                 {"rout", "rout_admin"}, {"rout_overlay"},
-                {"rout_overlay_patch"}):
+                {"rout_overlay_patch"}, {"rout_overlay_audit"}):
             raise ValueError(
                 "secrets must be null (keep installed ciphertext), "
-                "rout+rout_admin, rout_overlay, or rout_overlay_patch")
-        if set(s) in ({"rout_overlay"}, {"rout_overlay_patch"}) \
+                "rout+rout_admin, rout_overlay, rout_overlay_patch, "
+                "or rout_overlay_audit")
+        if set(s) in ({"rout_overlay"}, {"rout_overlay_patch"},
+                      {"rout_overlay_audit"}) \
                 and next(iter(s.values())) is None:
             return d
         for name, spec in s.items():
@@ -593,6 +597,7 @@ def ensure_repo(commit):
 
 OVERLAY_FILENAME = "rout-overlay.env.age"
 OVERLAY_PATCH_FILENAME = "rout-overlay-patch.env.age"
+OVERLAY_AUDIT_FILENAME = "rout-overlay-audit.env.age"
 # Dual-recipient age header stanzas, in order: node X25519 + operator
 # ssh-ed25519. An overlay decryptable only by this VM (or only by the
 # operator) is refused before install; custody must survive either.
@@ -605,7 +610,8 @@ def _check_installed_ciphertext(check_overlay=True):
         if not p.is_file() or p.is_symlink() \
                 or (p.stat().st_mode & 0o777) != 0o600:
             raise RuntimeError(f"{filename}: installed ciphertext missing or not 0600")
-    for filename in (OVERLAY_FILENAME, OVERLAY_PATCH_FILENAME):
+    for filename in (OVERLAY_FILENAME, OVERLAY_PATCH_FILENAME,
+                     OVERLAY_AUDIT_FILENAME):
         overlay = SECRETS_DIR / filename
         if check_overlay and os.path.lexists(overlay) and (
                 not overlay.is_file() or overlay.is_symlink()
@@ -747,6 +753,36 @@ def _install_overlay_patch(spec):
     log(f"installed {OVERLAY_PATCH_FILENAME} sha256={digest[:12]} "
         "rout-only dual-recipient pair-test-pass")
 
+def _install_overlay_audit(spec):
+    """Install the #286 audit signer overlay, stacked last.
+
+    Gates, all before the candidate replaces the installed audit
+    overlay: sha256 + dual-recipient header, and rout-secrets.py
+    --check-overlay-audit (real decrypt of installed bundles +
+    overlay/patch when present + candidate, exact allowlist and
+    value shapes: Ed25519 PKCS#8, REQUIRE=1, fresh UA salt; legacy
+    HMAC retained). Any gate failure leaves the installed state
+    byte-identical and the previous signer live. The audit overlay
+    is disjoint from overlay/patch keys, so it needs neither and
+    survives their rotation/removal: silently dropping it would
+    downgrade checkpoint signing to the legacy HMAC secret.
+    """
+    candidate, digest = _download_age_candidate(
+        spec, OVERLAY_AUDIT_FILENAME,
+        ".rout-overlay-audit.candidate.age")
+    try:
+        _run_preinstall_gate(
+            "overlay-audit-check",
+            [sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py"),
+             "--check-overlay-audit", str(candidate)],
+            _bundle_secrets_env())
+        _replace_candidate(candidate, OVERLAY_AUDIT_FILENAME)
+    finally:
+        candidate.unlink(missing_ok=True)
+    log(f"installed {OVERLAY_AUDIT_FILENAME} sha256={digest[:12]} "
+        "rout-only dual-recipient require-ed25519")
+
+
 def install_secrets(desired):
     if desired["secrets"] is None:
         # Follow-up generation after the presigned URLs were removed:
@@ -771,6 +807,8 @@ def install_secrets(desired):
             _check_installed_ciphertext(check_overlay=False)
             (SECRETS_DIR / OVERLAY_FILENAME).unlink(missing_ok=True)
             (SECRETS_DIR / OVERLAY_PATCH_FILENAME).unlink(missing_ok=True)
+            # Audit overlay deliberately preserved: disjoint keys,
+            # and dropping it would downgrade checkpoint signing.
             log(f"removed {OVERLAY_FILENAME}; rout back to bundle values")
             return
         _check_installed_ciphertext()
@@ -789,6 +827,35 @@ def install_secrets(desired):
         _check_installed_ciphertext()
         _install_overlay_patch(spec)
         return
+    if set(desired["secrets"]) == {"rout_overlay_audit"}:
+        spec = desired["secrets"]["rout_overlay_audit"]
+        if spec is None:
+            # Audit rollback: only the audit overlay goes; bundles,
+            # overlay and patch stay. Rout falls back to bundle
+            # signer values on the next activate/boot -- with
+            # REQUIRE gone that is the legacy HMAC signer, which is
+            # exactly why this removal is its own explicit
+            # generation, never a side effect of another install.
+            _check_installed_ciphertext(check_overlay=False)
+            (SECRETS_DIR / OVERLAY_AUDIT_FILENAME).unlink(missing_ok=True)
+            log(f"removed {OVERLAY_AUDIT_FILENAME}; "
+                "rout back to bundle signer values")
+            return
+        _check_installed_ciphertext()
+        _install_overlay_audit(spec)
+        return
+    # Full-bundle install while an audit overlay is installed fails
+    # closed: fresh bundles are the source of truth for overlay and
+    # patch (evicted below), but evicting the audit overlay as a
+    # side effect would silently downgrade checkpoint signing, and
+    # keeping it would silently override signer keys the new bundles
+    # may carry. The operator removes it in its own explicit
+    # generation first, then installs bundles.
+    if os.path.lexists(SECRETS_DIR / OVERLAY_AUDIT_FILENAME):
+        raise RuntimeError(
+            f"{OVERLAY_AUDIT_FILENAME}: installed audit overlay "
+            "blocks full-bundle install; remove it in its own "
+            "rout_overlay_audit:null generation first")
     for key, filename in (("rout", "rout.env.sops"), ("rout_admin", "rout-admin.env.sops")):
         spec = desired["secrets"][key]
         data = fetch(spec["url"], timeout=60, phase="secrets_download",
