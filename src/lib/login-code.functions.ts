@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 export const redeemLoginCodeFn = createServerFn({ method: "POST" })
   .inputValidator((input: { email: string; code: string }) => ({
     email: String(input?.email ?? "").slice(0, 254),
-    code: String(input?.code ?? "").slice(0, 12),
+    code: String(input?.code ?? "").slice(0, 16),
   }))
   .handler(async ({ data }) => {
     const { redeemLoginCode } = await import("@/lib/login-code.server");

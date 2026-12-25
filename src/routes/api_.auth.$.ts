@@ -109,7 +109,36 @@ export async function handleAuthRequest({ request }: { request: Request }) {
   // and held to a timing class; redirects pass through (their Location is
   // the class). See src/lib/security/side-channel.ts.
   const started = performance.now();
-  const response = await handleAuthRequestInner({ request });
+  // Browser binding for magic links: the browser that requests a link
+  // gets a fresh ml_binding nonce (HttpOnly, Secure, SameSite=Lax).
+  // It is injected into the forwarded request so sendMagicLink can tag
+  // the mailed URL for exactly this browser, and set on the response
+  // so the browser stores it. Redemption without it (scanner
+  // detonation, forwarded link) is refused below without consuming
+  // the token. See magic-link-binding.server.ts.
+  let bindingCookie: string | null = null;
+  const pathname = new URL(request.url).pathname.replace(/\/+$/, "");
+  if (request.method === "POST" && pathname.endsWith("/api/auth/sign-in/magic-link")) {
+    const { newMlBindingNonce, rotateMlBinding } =
+      await import("@/lib/auth/magic-link-binding.server");
+    // Rotation keeps the previous nonces behind the fresh one, so a
+    // link already in the inbox is not orphaned by this request —
+    // including when this request sends no mail at all.
+    const rotated = await rotateMlBinding(request, newMlBindingNonce());
+    request = rotated.request;
+    bindingCookie = rotated.setCookie;
+  }
+  let response = await handleAuthRequestInner({ request });
+  if (bindingCookie) {
+    const headers = new Headers(response.headers);
+    for (const c of response.headers.getSetCookie?.() ?? []) headers.append("set-cookie", c);
+    headers.append("set-cookie", bindingCookie);
+    response = new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
   const { shapeJsonResponse } = await import("@/lib/security/side-channel");
   return shapeJsonResponse(response, started);
 }
@@ -132,6 +161,39 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     const { signInPathDecision, METHOD_DISABLED_MESSAGE, FIRST_FACTOR_PATHS } = await import("@/lib/auth/sign-in-policy");
     if (!signInPathDecision(relativePath).allow) {
       return json({ code: "method_disabled", message: METHOD_DISABLED_MESSAGE }, 410);
+    }
+    // Scanner-proof magic link: Better Auth redeems (and burns) the token on
+    // GET /magic-link/verify, which is exactly the request mail scanners and
+    // prefetchers make before the member clicks. A GET therefore only ever
+    // renders the confirmation page — no token lookup, nothing consumed —
+    // and redemption requires the same-origin POST of its form, rewritten
+    // here to the GET the plugin registers. See magic-link-confirm.ts.
+    // HEAD gets the same inert answer as GET (headers only): it is
+    // the other scanner/prefetcher verb and must never fall through
+    // to Better Auth's token-burning GET handler.
+    if (relativePath === "/magic-link/verify" && (request.method === "GET" || request.method === "HEAD")) {
+      const { magicLinkConfirmResponse } = await import("@/lib/auth/magic-link-confirm");
+      return magicLinkConfirmResponse(request);
+    }
+    if (request.method === "HEAD") {
+      // No other auth endpoint is HEAD-addressable; fail closed
+      // instead of letting the framework guess a GET equivalent.
+      return new Response(null, { status: 405, headers: { allow: "GET, POST", "cache-control": "no-store" } });
+    }
+    if (relativePath === "/magic-link/verify" && request.method === "POST") {
+      // Same-origin proof + browser binding / code-proof assertion,
+      // decided in one place (magic-link-gateway.server.ts). A
+      // refusal is a readable page for a browser navigation (the
+      // phone-without-cookie case), JSON for API-shaped callers, and
+      // never reaches Better Auth: the token stays unconsumed.
+      const { authorizeMagicLinkRedeem } = await import("@/lib/auth/magic-link-gateway.server");
+      const decision = await authorizeMagicLinkRedeem(
+        request,
+        resolveAuthSecret()?.secret,
+        Math.floor(Date.now() / 1000),
+      );
+      if (!decision.ok) return decision.response;
+      request = decision.redeem.request;
     }
     // Zero-IP sketch layer over the whole auth surface (db/0334/0335):
     // RAM-only Count-Min Sketch, daily-rotating keyed HMAC, the client
@@ -421,6 +483,7 @@ export const Route = createFileRoute("/api_/auth/$")({
     handlers: {
       GET: handleAuthRequest,
       POST: handleAuthRequest,
+      HEAD: handleAuthRequest,
     },
   },
 });

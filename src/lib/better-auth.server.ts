@@ -229,7 +229,19 @@ export function createRoutAuth(request?: Request) {
         const { runDeferred } = await import("@/lib/background-task.server");
         await runDeferred(async () => {
           if (!(await mayReceiveSignInMail(email))) return;
-          const url = await linkTourDraft(request, email, issued);
+          const drafted = await linkTourDraft(request, email, issued);
+          // Browser binding: tag the mailed URL for the browser that
+          // requested it (ml_binding cookie, set by the gateway on
+          // POST /sign-in/magic-link). Without the cookie the link
+          // cannot redeem by click — scanner detonation and forwarded
+          // links die at the gateway without consuming the token —
+          // while the code in the same mail stays the cross-device
+          // path. See magic-link-binding.server.ts.
+          const { bindMagicLinkUrl, mlBindingNonceFromRequest } =
+            await import("@/lib/auth/magic-link-binding.server");
+          const url = request
+            ? bindMagicLinkUrl(secret, drafted, mlBindingNonceFromRequest(request))
+            : drafted;
           const { sendLocalizedEmail, localeFromRequest } = await import("@/lib/email.server");
           const { issueLoginCode } = await import("@/lib/login-code.server");
           const code = await issueLoginCode(email, url);
