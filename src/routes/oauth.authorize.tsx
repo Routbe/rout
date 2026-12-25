@@ -215,6 +215,13 @@ function AuthorizePage() {
     state: payload.state,
     nonce: payload.nonce,
     codeChallenge: payload.codeChallenge,
+    codeChallengeMethod: payload.codeChallengeMethod,
+    scope: payload.scope,
+    resource: payload.resource,
+    responseMode: payload.responseMode,
+    prompt: payload.prompt,
+    maxAge: payload.maxAge,
+    acrValues: payload.acrValues,
   };
   const startPasskey = useServerFn(startPasskeyStepUpFn);
   const finishPasskey = useServerFn(finishPasskeyStepUpFn);

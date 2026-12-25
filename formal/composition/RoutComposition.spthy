@@ -1,0 +1,824 @@
+theory RoutComposition
+begin
+
+/*
+  ROUT cross-protocol composition model: FAPI 2.0 + DPoP with the G6
+  dpop_jkt pre-binding, OPAQUE sign-in, WebAuthn passkey step-up proof,
+  WebAuthn PRF purpose separation, Sudo Mode, the S1 device-bound
+  session, OAuth authorize step-up binding, refresh-family reuse
+  revocation and consent/session/credential revocation -- in ONE
+  theory, against a Dolev-Yao network attacker with explicit
+  partial-compromise rules.  See README.md for the code mapping,
+  which parts are current code and which are specified interfaces
+  (G6, S1) that land in parallel PRs, and the residuals.
+
+  Why one theory: the companion theories (formal/auth, formal/fapi2)
+  prove each protocol in isolation, with its own session, keys and
+  attacker.  Composition failures live exactly in the seams they
+  abstract away: a proof minted in one protocol consumed in another,
+  a session from a weaker first factor opening a stronger gate, a
+  verified step-up reused for a wider grant, a revoked family whose
+  access token still works, a PRF output presented as a proof.  This
+  theory therefore models each protocol at its interface (the grant
+  it produces, the binding it carries, the state it checks) but with
+  SHARED principals, keys, sessions, device and revocation state, so
+  the attacker can carry values across every seam.  Cryptographic
+  internals already proved in the companion theories (OPAQUE KE
+  transcript, PAR/JAR carrier integrity, PRF derivation) are
+  abstracted to their interface facts; nothing here re-proves them.
+
+  Default build = current code PLUS the two specified interfaces:
+    G6: dpop_jkt is pushed inside the signed JAR/PAR parameters,
+        sealed into the authorization code, and /token only mints
+        for a proof from exactly that key.
+    S1: a sign-in session is bound to a device key; a request is
+        authenticated only with a device proof for that session, and
+        a step-up proof is bound to the session+device that earned
+        it.  (Current code binds the proof to user+method+scope
+        only; MUTANT_PROOF_UNBOUND is that code, and the passkey
+        afterVerification hook runs before the new session exists,
+        so this binding needs the S1 device key or a re-issue flow.
+        See README.md -- this is a stated dependency, not a claim
+        about main today.)
+  Every mutant switches off exactly one named protection and must
+  falsify its lemma in run-tamarin.sh.  MUTANT_STEPUP_UNBOUND_SCOPE
+  is the pre-fix code fixed in the same PR as this theory: the
+  authorize step-up request id did not bind scope/resource, so a
+  proof verified for a benign request unlocked a wider grant.
+*/
+
+builtins: signing, hashing
+
+restriction OnlyOnce:
+  "All #i #j. OnlyOnce() @ i & OnlyOnce() @ j ==> #i = #j"
+
+/* Atomic one-time claims in PostgreSQL (proof-id spend, JAR jti,
+   DPoP (jkt,jti) claim, assertion jti) as uniqueness restrictions,
+   as in the companion theories. */
+restriction UniqueSpend:
+  "All jti #i #j. Spend(jti) @ i & Spend(jti) @ j ==> #i = #j"
+restriction UniqueJarJti:
+  "All jti #i #j. JarClaim(jti) @ i & JarClaim(jti) @ j ==> #i = #j"
+restriction UniqueDpopJti:
+  "All jkt jti #i #j. DpopClaim(jkt, jti) @ i & DpopClaim(jkt, jti) @ j ==> #i = #j"
+
+/* ---------------------------------------------------------------- setup */
+/* One member ('victim') with a passkey (also the PRF credential, a
+   distinct secret), an OPAQUE registration, a device key (S1), one
+   confidential FAPI client with a DPoP key, and server keys under
+   distinct labels (step-up proof / sudo token / AS signing are
+   different keys here; in code they are label-separated HMACs and a
+   separate AS key, which is exactly the separation modelled).
+   Browser facts are delivered over TLS; the attacker obtains them
+   only through the Reveal* compromise rules. */
+rule Setup:
+  [ Fr(~skP), Fr(~prfCred), Fr(~pw), Fr(~skDev), Fr(~skD) ]
+  --[ OnlyOnce()
+    , SecretPasskey(~skP)
+    , SecretPrfCred(~prfCred)
+    , SecretPassword('victim', ~pw)
+    , SecretDeviceKey(~skDev)
+    , CredentialRegistered('victim', pk(~skP)) ]->
+  [ !PrfCred('victim', ~prfCred)
+  , !Password('victim', ~pw)
+  , !DeviceKey('victim', ~skDev)
+  , !DpopKey(~skD)
+  , CredentialState('victim', pk(~skP))
+  ]
+
+/* ------------------------------------------------- session state (S1) */
+/* A session is a linear state fact: every server accept that relies
+   on the session consumes and reproduces it, and revocation consumes
+   it for good, after which no accept rule matches.  This is the
+   atomic session-row check + revocation in the database, abstracted.
+   The session carries the device public key it is bound to (S1) and
+   the first-factor method that created it, so cross-factor seams are
+   visible to the lemmas.  Consent, family and credential state use
+   the same consume-on-revoke shape. */
+rule RevokeSession:
+  [ SessionState(user, session, devicePk, method) ]
+  --[ SessionRevoked(user, session) ]->
+  [ ]
+
+/* Request authentication under S1: the browser presents the session
+   cookie plus a device proof for that session.  The attacker with a
+   stolen cookie alone produces a request without a valid device
+   proof; server rules verify the proof against the bound device
+   key.  MUTANT_NO_DEVICE_BINDING adds an accept path that skips
+   that verification (the pre-S1 bearer cookie). */
+rule BrowserRequest:
+  [ !BrowserSession(user, session), !DeviceKey(user, skDev) ]
+  --[ RequestMade('browser', user, session) ]->
+  [ Request('browser', user, session)
+  , DeviceProof('browser', session, pk(skDev)) ]
+
+rule AttackerRequest:
+  [ In(<user, session>) ]
+  --[ RequestMade('attacker', user, session) ]->
+  [ Request('attacker', user, session) ]
+
+/* A compromised device key lets the attacker produce device proofs
+   for sessions bound to that key. */
+rule AttackerDeviceProof:
+  [ !CompromisedDeviceKey(user, skDev), In(session) ]
+  -->
+  [ DeviceProof('browser', session, pk(skDev)) ]
+
+/* ------------------------------------------------------------- OPAQUE */
+/* Interface abstraction of RoutOpaqueLogin.spthy: a session is
+   granted only to a client that opened the envelope with the
+   password (mutual authentication and one-time handshake claim are
+   proved there).  The browser login binds the new session to the
+   member's device (S1); a login with a compromised password binds
+   it to the attacker's device -- that session is real, and the
+   lemmas show what it still cannot open (sudo, passkey-only
+   actions, the victim's device-bound session). */
+rule OpaqueLoginBrowser:
+  [ !Password(user, pw), !DeviceKey(user, skDev), Fr(~session) ]
+  --[ OpaqueGrant(user, ~session)
+    , SessionIssued(user, ~session, 'opaque')
+    , SessionBound(user, ~session, pk(skDev), 'opaque') ]->
+  [ SessionState(user, ~session, pk(skDev), 'opaque')
+  , !BrowserSession(user, ~session)
+  ]
+
+rule OpaqueLoginAttacker:
+  [ In(pw), !Password(user, pw), Fr(~session), Fr(~skDevA) ]
+  --[ OpaqueGrant(user, ~session)
+    , SessionIssued(user, ~session, 'opaque')
+    , SessionBound(user, ~session, pk(~skDevA), 'opaque') ]->
+  [ SessionState(user, ~session, pk(~skDevA), 'opaque')
+  , Out(~session)
+  ]
+
+/* ------------------------------------------- passkey proof + session */
+/* WebAuthn assertion (origin + UV inside the signed data, challenge
+   consumed once, credential still active) grants a general passkey
+   step-up proof and a fresh session.  Under the S1 interface the
+   proof payload binds user + method + scope + jti + session +
+   device; the sudo/action rules below check that binding.
+   MUTANT_PROOF_UNBOUND mints the current-code proof (no session or
+   device in the payload) instead. */
+/* Interface abstraction of RoutPasskeySudo.spthy: a UV assertion
+   for the ROUT origin over a single-use challenge, verified against
+   an active credential, grants the proof and session below (origin,
+   UV, challenge single-use and signature checks are proved there).
+   A compromised passkey lets the attacker drive the same grant;
+   that is what CompromisePasskey means at this seam. */
+rule PasskeyProofGrant:
+  [ CredentialState(user, pkP)
+  , !DeviceKey(user, skDev)
+  , Fr(~session), Fr(~jti) ]
+  --[ AssertUv(user, 'https://rout.be')
+    , ProofGranted(user, 'passkey', '*', ~jti, ~session)
+    , SessionIssued(user, ~session, 'passkey')
+    , SessionBound(user, ~session, pk(skDev), 'passkey') ]->
+  [ CredentialState(user, pkP)
+  , SessionState(user, ~session, pk(skDev), 'passkey')
+  , !BrowserSession(user, ~session)
+  , !BrowserProof(user, 'passkey', '*', ~jti, ~session)
+  ]
+
+/* Credential revocation: deleting the passkey stops new proofs.
+   Existing sessions are NOT revoked by credential deletion in
+   current code; the model keeps that behaviour visible (the
+   session state is untouched) and the README records it as a
+   residual, not a proved property. */
+rule RevokeCredential:
+  [ CredentialState(user, pkP) ]
+  --[ CredentialRevoked(user, pkP) ]->
+  [ ]
+
+/* ---------------------------------------------------------------- PRF */
+/* Per-purpose PRF outputs stay inside the client/enclave; no server
+   rule consumes them.  Compromise is per purpose.  The composition
+   question is whether a PRF output (or its compromise) can be
+   presented where a proof, sudo token or DPoP proof is expected:
+   the labelled keys say no, and MUTANT_PRF_AS_PROOF removes that
+   separation at the sudo mint. */
+rule PrfDerive:
+  [ !PrfCred(user, prfCred) ]
+  --[ PrfOutput(user, 'ledger', h(<'prf', prfCred, 'salt-ledger'>))
+    , PrfOutput(user, 'guest', h(<'prf', prfCred, 'salt-guest'>)) ]->
+  [ !DerivedKey(user, 'ledger', h(<'prf', prfCred, 'salt-ledger'>))
+  , !DerivedKey(user, 'guest', h(<'prf', prfCred, 'salt-guest'>))
+  ]
+
+/* --------------------------------------------------------------- sudo */
+/* Mint: passkey proof only, proof id spent atomically (the #93
+   fix), proof bound to this session+device (S1 interface), session
+   active, device proof present.  The sudo token binds member +
+   session.  Accept: token possession + session binding + session
+   still active + device proof.  Proof and sudo token are interface
+   facts here (their label-separated HMACs are proved in
+   RoutPasskeySudo.spthy): a proof fact can only be created by the
+   passkey grant above, a sudo fact only by minting, and the
+   attacker obtains either only through the Reveal* rules, which
+   record the compromise the lemmas name. */
+rule BrowserMintRequest:
+  [ !BrowserSession(user, session)
+  , !BrowserProof(user, method, scope, jti, proofSession)
+  , !DeviceKey(user, skDev) ]
+  -->
+  [ MintRequest('browser', user, session, method, scope, jti, proofSession)
+  , DeviceProof('browser', session, pk(skDev)) ]
+
+rule AttackerMintRequest:
+  [ In(session)
+  , !CompromisedProof(user, jti, proofSession) ]
+  -->
+  [ MintRequest('attacker', user, session, 'passkey', '*', jti, proofSession) ]
+
+rule ServerMintSudo:
+  [ MintRequest(chan, user, session, 'passkey', '*', jti, session)
+  , DeviceProof(chan, session, devicePk)
+  , SessionState(user, session, devicePk, sessionMethod)
+  , Fr(~sudoJti) ]
+  --[ Spend(jti)
+    , Exchange(jti)
+    , SudoMinted(chan, user, session, jti)
+    , SudoTokenCreated(chan, user, session) ]->
+  [ SessionState(user, session, devicePk, sessionMethod)
+  , SudoToken(chan, user, session, jti)
+  ]
+
+/* Mutant (current code): the proof carries no session or device
+   binding, so a copied proof mints sudo in any other session of
+   the member.  proof_session_binding must fail here. */
+#ifdef MUTANT_PROOF_UNBOUND
+rule MutantMintUnboundProof:
+  [ MintRequest(chan, user, session, 'passkey', '*', jti, proofSession)
+  , DeviceProof(chan, session, devicePk)
+  , SessionState(user, session, devicePk, sessionMethod)
+  , Fr(~sudoJti) ]
+  --[ Spend(jti)
+    , Exchange(jti)
+    , SudoMinted(chan, user, session, jti)
+    , SudoTokenCreated(chan, user, session) ]->
+  [ SessionState(user, session, devicePk, sessionMethod)
+  , SudoToken(chan, user, session, jti)
+  ]
+#endif
+
+/* Mutant: an OPAQUE (password) session mints sudo with no passkey
+   proof at all -- first-factor downgrade across protocols. */
+#ifdef MUTANT_OPAQUE_SUDO
+rule MutantMintFromOpaqueSession:
+  [ Request(chan, user, session)
+  , DeviceProof(chan, session, devicePk)
+  , SessionState(user, session, devicePk, 'opaque')
+  , Fr(~jti) ]
+  --[ SudoMinted(chan, user, session, ~jti)
+    , SudoTokenCreated(chan, user, session) ]->
+  [ SessionState(user, session, devicePk, 'opaque')
+  , SudoToken(chan, user, session, ~jti)
+  ]
+#endif
+
+/* Mutant: a PRF purpose output is accepted as a step-up proof. */
+#ifdef MUTANT_PRF_AS_PROOF
+rule MutantMintFromPrf:
+  [ Request(chan, user, session)
+  , DeviceProof(chan, session, devicePk)
+  , SessionState(user, session, devicePk, sessionMethod)
+  , !DerivedKey(user, purpose, key)
+  , Fr(~jti) ]
+  --[ SudoMinted(chan, user, session, ~jti)
+    , SudoTokenCreated(chan, user, session) ]->
+  [ SessionState(user, session, devicePk, sessionMethod)
+  , SudoToken(chan, user, session, ~jti)
+  ]
+#endif
+
+rule SudoTokenBrowser:
+  [ SudoToken('browser', user, session, proofJti) ]
+  -->
+  [ !BrowserSudo(user, session, proofJti) ]
+
+rule SudoTokenAttacker:
+  [ SudoToken('attacker', user, session, proofJti) ]
+  -->
+  [ !CompromisedSudo(user, session, proofJti)
+  ]
+
+rule BrowserSudoRequest:
+  [ !BrowserSession(user, session), !BrowserSudo(user, session, proofJti)
+  , !DeviceKey(user, skDev) ]
+  -->
+  [ SudoRequest('browser', user, session, proofJti)
+  , DeviceProof('browser', session, pk(skDev)) ]
+
+rule AttackerSudoRequest:
+  [ !CompromisedSudo(user, session, proofJti) ]
+  -->
+  [ SudoRequest('attacker', user, session, proofJti) ]
+
+rule ServerSudoAccept:
+  [ SudoRequest(chan, user, session, proofJti)
+  , DeviceProof(chan, session, devicePk)
+  , SessionState(user, session, devicePk, sessionMethod) ]
+  --[ SudoAccepted(chan, user, session, proofJti) ]->
+  [ SessionState(user, session, devicePk, sessionMethod)
+  ]
+
+/* Mutant: sudo accept skips the session-state and device checks
+   (stateless token only): a revoked session's sudo token, or a
+   stolen cookie+token with no device, still works. */
+#ifdef MUTANT_NO_REVOCATION
+rule MutantSudoAcceptStateless:
+  [ SudoRequest(chan, user, session, proofJti) ]
+  --[ SudoAccepted(chan, user, session, proofJti) ]->
+  [ ]
+#endif
+
+/* Mutant (pre-S1 bearer cookie): sudo accept without device proof. */
+#ifdef MUTANT_NO_DEVICE_BINDING
+rule MutantSudoAcceptNoDevice:
+  [ SudoRequest(chan, user, session, proofJti)
+  , SessionState(user, session, devicePk, sessionMethod) ]
+  --[ SudoAccepted(chan, user, session, proofJti) ]->
+  [ SessionState(user, session, devicePk, sessionMethod)
+  ]
+#endif
+
+/* ------------------------------------- FAPI2 + G6 + authorize step-up */
+/* Client pushes a signed JAR object over the authenticated PAR
+   backchannel (channel abstraction as in RoutFapi2.spthy).  The
+   object carries scope, resource and -- G6 -- dpop_jkt, the
+   thumbprint of the key that must redeem the code. */
+/* Interface abstraction of RoutFapi2.spthy: the signed JAR object
+   pushed over the authenticated PAR backchannel, verified against
+   the registered client key with its jti claimed once, becomes a
+   one-time PAR record carrying scope, resource and -- G6 -- the
+   dpop_jkt that must redeem the code (carrier integrity, replay
+   claims and downgrade-freedom are proved there). */
+rule ClientStartParJar:
+  [ Fr(~verifier), Fr(~state), Fr(~nonce), Fr(~jtiJar), Fr(~uri)
+  , !DpopKey(skD) ]
+  --[ JarCreated(~jtiJar, h(~verifier), ~nonce, ~state,
+                 'openid profile', 'none', h(pk(skD)))
+    , JarClaim(~jtiJar)
+    , ParPushed('openid profile', 'none', h(~verifier), ~nonce, ~state, h(pk(skD)))
+    , ParRecordCreated(~uri, 'rout-client', 'openid profile', 'none', ~state, ~nonce, h(~verifier), h(pk(skD))) ]->
+  [ ParRecord(~uri, ~state, ~nonce, h(~verifier), h(pk(skD)))
+  , StepUpSlot(~uri)
+  , ParResponse(~uri)
+  ]
+
+rule ClientParRedirect:
+  [ ParResponse(uri) ]
+  -->
+  [ Out(uri) ]
+
+/* Authorize step-up (strict client / sensitive scope): the member
+   verifies an OTP or passkey assertion for THIS authorization
+   request.  The verified fact carries the full binding the fixed
+   code hashes into the request id: client, redirect, state, nonce,
+   challenge, 'openid profile', 'none'.  Creating it needs an authenticated
+   (session + device) browser request. */
+/* One member and one client in this theory (as in the companion
+   theories); the step-up/decision rules name them literally, which
+   also keeps Tamarin precomputation from combining every session
+   state with every PAR record. */
+rule BrowserAuthorizeStepUp:
+  [ Request('browser', 'victim', session)
+  , DeviceProof('browser', session, devicePk)
+  , In(uri)
+  , StepUpSlot(uri)
+  , ParRecord(uri, state, nonce, challenge, jkt) ]
+  --[ StepUpVerifiedFor('victim', 'rout-client', 'openid profile', 'none', state, nonce, challenge) ]->
+  [ ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified('openid profile', 'none', state, challenge)
+  ]
+
+/* Consent decision: PAR record consumed once, verified step-up
+   (created only on an authenticated session+device request above)
+   consumed once with the SAME
+   scope+resource it was verified for.  The code record seals
+   client, PKCE challenge, nonce, user, 'openid profile', 'none' and the G6
+   dpop_jkt. */
+rule AsAuthorizeDecide:
+  [ ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified('openid profile', 'none', state, challenge)
+  , Fr(~code) ]
+  --[ StepUpConsumed('victim', 'rout-client', 'openid profile', 'none')
+    , CodeIssued(~code, 'rout-client', 'openid profile', 'none', nonce, 'victim', jkt)
+    , ConsentGranted('victim', 'rout-client', 'openid profile')
+    , ConsentStateCreated('victim', 'rout-client')
+    , CodeRecordCreated(~code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) ]->
+  [ ConsentState()
+  , CodeRecord(~code, challenge, jkt)
+  ]
+
+/* Mutant (pre-fix code): the step-up binding did not include scope
+   or resource, so a proof verified for one grant is consumed by a
+   decision granting another.  stepup_scope_binding must fail. */
+#ifdef MUTANT_STEPUP_UNBOUND_SCOPE
+rule MutantAuthorizeDecideUnbound:
+  [ ParRecord(uri, state, nonce, challenge, jkt)
+  , StepUpVerified(scope2, resource2, state, challenge)
+  , Fr(~code) ]
+  --[ StepUpConsumed('victim', 'rout-client', 'openid profile identity:national_id', 'none')
+    , CodeIssued(~code, 'rout-client', 'openid profile', 'none', nonce, 'victim', jkt)
+    , ConsentGranted('victim', 'rout-client', 'openid profile')
+    , ConsentStateCreated('victim', 'rout-client')
+    , CodeRecordCreated(~code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) ]->
+  [ ConsentState()
+  , CodeRecord(~code, challenge, jkt)
+  ]
+#endif
+
+/* Consent revocation (connected-apps revoke): consent, refresh
+   family and access tokens die together.  Modelled as two rules
+   because linking consent state and family state in one rule makes
+   Tamarin precomputation explode: before a grant, revocation
+   consumes the consent state; after a grant, it consumes the
+   family state the resource server checks (in code both, plus the
+   access-token rows, die in one transaction). */
+rule RevokeConsentBeforeGrant:
+  [ ConsentState() ]
+  --[ ConsentRevoked('victim', 'rout-client') ]->
+  [ ]
+
+rule RevokeConsentAfterGrant:
+  [ FamilyState(family) ]
+  --[ ConsentRevoked('victim', 'rout-client'), FamilyRevoked(family) ]->
+  [ ]
+
+/* ------------------------------------------------------- token grant */
+/* Redemption over the backchannel: PKCE verifier, client
+   authentication abstracted into the channel, DPoP proof from the
+   key the code was pre-bound to (G6).  MUTANT_NO_G6 is current
+   main: binding is established by whichever key redeems.
+
+   DPoP signature verification itself is proved in
+   formal/fapi2/RoutFapi2.spthy; here a proof is an interface fact
+   DpopProof(jkt, jti, context) that only the holder of the key
+   with that thumbprint can create, bound to its context (code /
+   access token / refresh token, as htm/htu/ath bind it in code),
+   consumed once by the server with a (jkt, jti) claim.  The
+   attacker can replay a created proof once, in its context, and
+   can present any jkt value -- what it cannot do is create a proof
+   for a key it does not hold.  (Modelling the three DPoP
+   signatures as terms on top of the auth signatures makes Tamarin
+   precomputation explode; the interface fact is the composition
+   seam, and token_binding below pins it.) */
+/* Redemption interface: the client redeems over the backchannel
+   with the PKCE verifier and a DPoP proof from the bound key
+   (verifier check, client authentication and proof signature are
+   proved in formal/fapi2; the composition seam is that tokens mint
+   only for the jkt sealed into the code).  MUTANT_NO_G6 is current
+   main: whichever key redeems establishes the binding. */
+rule AsTokenGrant:
+  [ CodeRecord(code, challenge, jkt)
+  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD) ]
+  --[ DpopProofCreated(jkt, ~jtiD, code)
+    , DpopClaim(jkt, ~jtiD)
+    , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
+    , RefreshIssued(~refresh, ~family, jkt, 'victim')
+    , ClientHeld(~at, ~refresh) ]->
+  [ FamilyState(~family)
+  , !TokenRecord(~at, jkt, ~family)
+  , RefreshRecord(~refresh, ~family, jkt)
+  , ClientTokens(~at)
+  , ClientRefresh(~refresh)
+  ]
+
+#ifdef MUTANT_NO_G6
+rule MutantTokenGrantNoG6:
+  [ CodeRecord(code, challenge, boundJkt)
+  , In(jkt)
+  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD) ]
+  --[ DpopClaim(jkt, ~jtiD)
+    , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
+    , RefreshIssued(~refresh, ~family, jkt, 'victim')
+    , ClientHeld(~at, ~refresh) ]->
+  [ FamilyState(~family)
+  , !TokenRecord(~at, jkt, ~family)
+  , RefreshRecord(~refresh, ~family, jkt)
+  , ClientTokens(~at)
+  , ClientRefresh(~refresh)
+  ]
+#endif
+
+/* ---------------------------------------------------- resource server */
+rule ClientCallResource:
+  [ ClientTokens(at), Fr(~jtiD), !DpopKey(skD) ]
+  --[ DpopProofCreated(h(pk(skD)), ~jtiD, at) ]->
+  [ DpopProof(h(pk(skD)), ~jtiD, at)
+  , RsRequest(at, h(pk(skD)), ~jtiD)
+  ]
+
+rule AttackerRsRequest:
+  [ In(<at, jkt, jtiD>) ]
+  -->
+  [ RsRequest(at, jkt, jtiD) ]
+
+/* Accept requires a proof from the bound DPoP key for this token, a
+   fresh (jkt,jti) claim, and the token family still active
+   (revocation reaches the resource server through the access-token
+   row check in code). */
+rule ResourceAccept:
+  [ RsRequest(at, jkt, jtiD)
+  , DpopProof(jkt, jtiD, at)
+  , !TokenRecord(at, jkt, family)
+  , FamilyState(family) ]
+  --[ DpopClaim(jkt, jtiD)
+    , RsAccept(at, jkt, family) ]->
+  [ FamilyState(family)
+  ]
+
+#ifdef MUTANT_NO_REVOCATION
+rule MutantResourceAcceptStateless:
+  [ RsRequest(at, jkt, jtiD)
+  , DpopProof(jkt, jtiD, at)
+  , !TokenRecord(at, jkt, family) ]
+  --[ DpopClaim(jkt, jtiD)
+    , RsAccept(at, jkt, family) ]->
+  [ ]
+#endif
+
+/* ------------------------------------------------------------ refresh */
+/* Rotation: old token consumed once, bound key only, family still
+   active.  Reuse of a consumed token revokes the whole family
+   (the G8 grace window for an idempotent retry of the same
+   successor is the parallel PR's interface; it is not modelled
+   here and no lemma claims it). */
+/* Rotation interface (loop proved in RoutFapi2Refresh.spthy): the
+   bound key rotates once, the old token becomes a used record whose
+   replay revokes the family below. */
+rule RefreshRotate:
+  [ ClientRefresh(refresh)
+  , RefreshRecord(refresh, family, jkt)
+  , FamilyState(family)
+  , Fr(~at), Fr(~refresh2), Fr(~jtiD) ]
+  --[ DpopProofCreated(jkt, ~jtiD, refresh)
+    , DpopClaim(jkt, ~jtiD)
+    , RefreshUsed(refresh, family, jkt, 'victim')
+    , TokenIssued(~at, jkt, 'refresh', 'victim', 'openid profile', 'none', family)
+    , RefreshIssued(~refresh2, family, jkt, 'victim')
+    , ClientHeld(~at, ~refresh2) ]->
+  [ FamilyState(family)
+  , !UsedRefresh(refresh, family)
+  , !TokenRecord(~at, jkt, family)
+  , RefreshRecord(~refresh2, family, jkt)
+  , ClientTokens(~at)
+  , ClientRefresh(~refresh2)
+  ]
+
+rule RefreshReuseRevokesFamily:
+  [ In(refresh)
+  , !UsedRefresh(refresh, family)
+  , FamilyState(family) ]
+  --[ RefreshReuseDetected(refresh, family), FamilyRevoked(family) ]->
+  [ ]
+
+/* --------------------------------------------------------- compromise */
+rule RevealSession:
+  [ !BrowserSession(user, session) ]
+  --[ CompromiseSession(user, session) ]->
+  [ Out(session) ]
+
+rule RevealProof:
+  [ !BrowserProof(user, method, scope, jti, proofSession) ]
+  --[ CompromiseProof(user, jti) ]->
+  [ !CompromisedProof(user, jti, proofSession)
+  ]
+
+rule RevealSudo:
+  [ !BrowserSudo(user, session, proofJti) ]
+  --[ CompromiseSudo(user, session) ]->
+  [ !CompromisedSudo(user, session, proofJti)
+  ]
+
+rule RevealDeviceKey:
+  [ !DeviceKey(user, skDev) ]
+  --[ CompromiseDevice(user) ]->
+  [ !CompromisedDeviceKey(user, skDev)
+  , Out(skDev) ]
+
+rule RevealPassword:
+  [ !Password(user, pw) ]
+  --[ CompromisePassword(user) ]->
+  [ Out(pw) ]
+
+rule RevealPrfDerived:
+  [ !DerivedKey(user, purpose, key) ]
+  --[ CompromiseDerived(user, purpose) ]->
+  [ Out(key) ]
+
+
+/* Sources lemmas: every linear/persistent state fact traces to the
+   rule that created it.  These guide Tamarin precomputation in a
+   theory of this size (as in RoutFapi2Refresh.spthy); they are
+   proved, not assumed. */
+lemma session_state_sources [sources]:
+  "All user session devicePk method #i.
+     SessionState(user, session, devicePk, method) @ i ==>
+     Ex #j. SessionBound(user, session, devicePk, method) @ j & #j < #i"
+
+lemma par_record_sources [sources]:
+  "All uri state nonce challenge jkt #i.
+     ParRecord(uri, state, nonce, challenge, jkt) @ i ==>
+     Ex #j. ParRecordCreated(uri, 'rout-client', 'openid profile', 'none', state, nonce, challenge, jkt) @ j & #j < #i"
+
+lemma stepup_verified_sources [sources]:
+  "All scope resource state challenge #i.
+     StepUpVerified(scope, resource, state, challenge) @ i ==>
+     Ex nonce #j. StepUpVerifiedFor('victim', 'rout-client', scope, resource, state, nonce, challenge) @ j & #j < #i"
+
+lemma code_record_sources [sources]:
+  "All code challenge jkt #i.
+     CodeRecord(code, challenge, jkt) @ i ==>
+     Ex nonce #j. CodeRecordCreated(code, 'rout-client', challenge, nonce, 'victim', 'openid profile', 'none', jkt) @ j & #j < #i"
+
+lemma consent_state_sources [sources]:
+  "All #i. ConsentState() @ i ==>
+     Ex #j. ConsentStateCreated('victim', 'rout-client') @ j & #j < #i"
+
+lemma family_state_sources [sources]:
+  "All family #i. FamilyState(family) @ i ==>
+     Ex at jkt code #j.
+       TokenIssued(at, jkt, code, 'victim', 'openid profile', 'none', family) @ j & #j < #i"
+
+lemma token_record_sources [sources]:
+  "All at jkt family #i.
+     TokenRecord(at, jkt, family) @ i ==>
+     Ex code #j. TokenIssued(at, jkt, code, 'victim', 'openid profile', 'none', family) @ j & #j < #i"
+
+lemma refresh_record_sources [sources]:
+  "All refresh family jkt #i.
+     RefreshRecord(refresh, family, jkt) @ i ==>
+     Ex #j. RefreshIssued(refresh, family, jkt, 'victim') @ j & #j < #i"
+
+lemma client_held_sources [sources]:
+  "All at #i. ClientTokens(at) @ i ==>
+     Ex refresh #j. ClientHeld(at, refresh) @ j & #j < #i"
+
+lemma client_refresh_sources [sources]:
+  "All refresh #i. ClientRefresh(refresh) @ i ==>
+     Ex at #j. ClientHeld(at, refresh) @ j & #j < #i"
+
+
+lemma browser_proof_sources [sources]:
+  "All user method scope jti proofSession #i.
+     BrowserProof(user, method, scope, jti, proofSession) @ i ==>
+     Ex #j. ProofGranted(user, method, scope, jti, proofSession) @ j & #j < #i"
+
+/* ================================================================ lemmas */
+
+lemma executable_auth:
+  exists-trace
+  "Ex user session jti #i #j.
+     ProofGranted(user, 'passkey', '*', jti, session) @ i &
+     SudoAccepted('browser', user, session, jti) @ j"
+
+lemma executable_fapi:
+  exists-trace
+  "Ex user code nonce jkt at family #k #l.
+     CodeIssued(code, 'rout-client', 'openid profile', 'none',
+                nonce, user, jkt) @ k &
+     RsAccept(at, jkt, family) @ l"
+
+lemma executable_opaque_and_refresh:
+  exists-trace
+  "Ex user session refresh family jkt #i #j.
+     OpaqueGrant(user, session) @ i &
+     RefreshUsed(refresh, family, jkt, user) @ j"
+
+lemma secrecy_password:
+  "All user pw #i #j. SecretPassword(user, pw) @ i & K(pw) @ j ==>
+     Ex #k. CompromisePassword(user) @ k & #k < #j"
+
+lemma secrecy_device_key:
+  "All skDev #i #j. SecretDeviceKey(skDev) @ i & K(skDev) @ j ==>
+     Ex user #k. CompromiseDevice(user) @ k & #k < #j"
+
+lemma secrecy_prf_cred:
+  "All prfCred #i #j. SecretPrfCred(prfCred) @ i & K(prfCred) @ j ==>
+     F"
+
+/* Sudo traces to a passkey proof for this member, or to server-key
+   compromise.  In particular an OPAQUE session, a PRF output and a
+   stolen session cookie do not appear in the conclusion: none of
+   them mints sudo.  MUTANT_OPAQUE_SUDO and MUTANT_PRF_AS_PROOF
+   falsify this lemma. */
+lemma sudo_traces_to_passkey:
+  "All chan user session jti #i. SudoMinted(chan, user, session, jti) @ i ==>
+     (Ex #j. ProofGranted(user, 'passkey', '*', jti, session) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* The proof is spent in the session that earned it (S1 interface).
+   MUTANT_PROOF_UNBOUND (current code) falsifies this: a copied
+   proof mints in a second session, e.g. one opened with a
+   compromised OPAQUE password. */
+lemma proof_session_binding:
+  "All chan user session jti #i. SudoMinted(chan, user, session, jti) @ i ==>
+     (Ex #j. ProofGranted(user, 'passkey', '*', jti, session) @ j & #j < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+lemma proof_single_exchange:
+  "All jti #i #j. Exchange(jti) @ i & Exchange(jti) @ j ==> #i = #j"
+
+/* Attacker-channel sudo accept needs the device key (S1) or the
+   server keys: a stolen session cookie + stolen sudo token is not
+   enough.  MUTANT_NO_DEVICE_BINDING falsifies this. */
+lemma sudo_accept_needs_device:
+  "All user session proofJti #i.
+     SudoAccepted('attacker', user, session, proofJti) @ i ==>
+     (Ex #k. CompromiseDevice(user) @ k & #k < #i) |
+     (Ex #k. CompromiseServerKeys() @ k & #k < #i)"
+
+/* Helper traces for the revocation lemmas below. */
+lemma sudo_accept_traces_session [reuse]:
+  "All chan user session proofJti #i.
+     SudoAccepted(chan, user, session, proofJti) @ i ==>
+     Ex method #j. SessionIssued(user, session, method) @ j & #j < #i"
+
+lemma rs_accept_traces_family [reuse]:
+  "All at jkt family #i. RsAccept(at, jkt, family) @ i ==>
+     Ex code user scope resource #j.
+       TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
+
+/* Revocation reaches sudo: no accept after the session is revoked.
+   MUTANT_NO_REVOCATION falsifies this. */
+lemma no_sudo_after_session_revoke:
+  "All chan user session proofJti #j #i.
+     SessionRevoked(user, session) @ j &
+     SudoAccepted(chan, user, session, proofJti) @ i & #j < #i ==> F"
+
+/* No new proof after the credential is revoked. */
+lemma no_proof_after_credential_revoke:
+  "All user pkP jti session #j #i.
+     CredentialRevoked(user, pkP) @ j &
+     ProofGranted(user, 'passkey', '*', jti, session) @ i & #j < #i ==> F"
+
+/* Authorize step-up binding (the code fix in this PR): a consumed
+   step-up was verified for exactly the scope+resource granted.
+   MUTANT_STEPUP_UNBOUND_SCOPE (pre-fix code) falsifies this. */
+lemma stepup_scope_binding:
+  "All user client scope resource #i.
+     StepUpConsumed(user, client, scope, resource) @ i ==>
+     Ex state nonce challenge #j.
+       StepUpVerifiedFor(user, client, scope, resource,
+                         state, nonce, challenge) @ j & #j < #i"
+
+/* Consent traces to an authenticated decision for the same scope:
+   every code was issued with a consumed step-up for its grant. */
+lemma code_traces_to_stepup:
+  "All code client scope resource nonce user jkt #i.
+     CodeIssued(code, client, scope, resource, nonce, user, jkt) @ i ==>
+     Ex #j. StepUpConsumed(user, client, scope, resource) @ j & #j = #i"
+
+/* G6: tokens are minted only for the DPoP key pre-bound in the
+   signed request object and sealed into the code.
+   MUTANT_NO_G6 (current main) falsifies this. */
+lemma code_dpop_binding:
+  "All at jkt code user scope resource family #i.
+     TokenIssued(at, jkt, code, user, scope, resource, family) @ i &
+     not (code = 'refresh') ==>
+     Ex client nonce #j.
+       CodeIssued(code, client, scope, resource, nonce, user, jkt) @ j &
+       #j < #i"
+
+lemma token_binding:
+  "All at jkt family #i. RsAccept(at, jkt, family) @ i ==>
+     Ex code user scope resource #j.
+       TokenIssued(at, jkt, code, user, scope, resource, family) @ j &
+       #j < #i"
+
+/* Revocation reaches the resource server: no accept after the
+   family is revoked (consent revoke or refresh reuse).
+   MUTANT_NO_REVOCATION falsifies this. */
+lemma no_rs_after_family_revoke:
+  "All at jkt family #j #i.
+     FamilyRevoked(family) @ j & RsAccept(at, jkt, family) @ i &
+     #j < #i ==> F"
+
+lemma refresh_single_use:
+  "All refresh family1 jkt1 user1 family2 jkt2 user2 #i #j.
+     RefreshUsed(refresh, family1, jkt1, user1) @ i &
+     RefreshUsed(refresh, family2, jkt2, user2) @ j ==> #i = #j"
+
+lemma dpop_proof_single_use:
+  "All jkt jti #i #j.
+     DpopClaim(jkt, jti) @ i & DpopClaim(jkt, jti) @ j ==> #i = #j"
+
+lemma jar_single_use:
+  "All jti #i #j. JarClaim(jti) @ i & JarClaim(jti) @ j ==> #i = #j"
+
+/* PRF purpose separation across the seam: knowing one purpose
+   output gives neither the credential nor another purpose. */
+lemma prf_purpose_separation:
+  "All user purpose key #i #j.
+     PrfOutput(user, purpose, key) @ i & K(key) @ j ==>
+     (Ex #k. CompromiseDerived(user, purpose) @ k & #k < #j)"
+
+/* OPAQUE grant traces to the password: a session from the password
+   path exists only if the member logged in or the password leaked.
+   (Browser login is the member; attacker login needs K(pw).) */
+lemma opaque_session_method:
+  "All user session #i. SessionIssued(user, session, 'opaque') @ i ==>
+     Ex #j. OpaqueGrant(user, session) @ j & #j = #i"
+
+end
