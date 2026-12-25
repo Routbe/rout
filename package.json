@@ -76,7 +76,7 @@
     "@scure/bip39": "^2.4.0",
     "@simplewebauthn/browser": "13",
     "@simplewebauthn/server": "13",
-    "@stripe/react-stripe-js": "^7.0.0",
+    "@stripe/react-stripe-js": "^8.0.1",
     "@stripe/stripe-js": "^10.5.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
