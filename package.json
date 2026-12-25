@@ -99,7 +99,7 @@
     "kysely": "0.29.9",
     "lucide-react": "^0.575.0",
     "motion": "^15.0.2",
-    "nanoid": "^5.1.11",
+    "nanoid": "^6.0.2",
     "node-forge": "^1.4.4",
     "openpgp": "6.3.3",
     "parse5": "^8.1.1",
