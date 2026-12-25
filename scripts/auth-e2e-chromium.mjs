@@ -57,7 +57,7 @@ const expectXRobots = args.includes("--expect-x-robots");
 const skipCharts = process.env.AUTH_E2E_SKIP_CHARTS === "1";
 // Real-mail mode (boot e2e): do not intercept the magic-link submit;
 // the app sends through the CI fake Brevo endpoint, this gate reads
-// the captured payload, redeems the 6-digit code in the UI (which
+// the captured payload, redeems the 8-character code in the UI (which
 // navigates to the magic link) and asserts a session, never a 500.
 const realMailEmail = process.env.AUTH_E2E_REAL_MAIL_EMAIL || "";
 const fakeBrevoCapture = process.env.AUTH_E2E_FAKE_BREVO_CAPTURE || "";
@@ -321,10 +321,46 @@ try {
       check("brevo sender is @send.rout.be (DMARC guard)", /@send\.rout\.be$/.test(mail.payload?.sender?.email || ""), mail.payload?.sender?.email);
       const html = mail.payload.htmlContent || "";
       const link = (html.match(/https:\/\/[^"'\s<>]+magic-link\/verify[^"'\s<>]*/) || [])[0]?.replace(/&amp;/g, "&");
-      const code = (html.match(/>(\d{6})</) || html.match(/Code: (\d{6})/) || [])[1];
-      check("mail carries magic link + 6-digit code", Boolean(link && code));
+      const code = (html.match(/>([0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})</) || html.match(/Code: ([0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})/) || [])[1];
+      check("mail carries magic link + 8-character code", Boolean(link && code));
       console.log("auth_e2e_magic_responses", JSON.stringify(events.filter(e=>e.method==="Network.responseReceived"&&/magic-link/.test(e.params?.response?.url||"")).map(e=>e.params.response.status)));
       console.log("auth_e2e_body_after_submit", JSON.stringify((await evl("document.body.innerText.slice(0,400)")) || ""));
+      // Scanner simulation + cross-device isolation. A mail scanner
+      // GETs and HEADs the mailed URL before the member acts: both
+      // must be inert (200 confirmation/headers, no session), and
+      // the code redeem below must still succeed afterwards.
+      if (link) {
+        const scanner = await evl(`(async () => {
+          const out = {};
+          for (const method of ["GET", "HEAD", "GET"]) {
+            const r = await fetch(${JSON.stringify(link)}, { method, credentials: "include" });
+            out[method] = { status: r.status, type: r.headers.get("content-type"), body: (await r.text()).length };
+          }
+          return out;
+        })()`);
+        check(
+          "scanner GET/HEAD on mailed link inert (200, no session minted)",
+          scanner?.GET?.status === 200 && scanner?.HEAD?.status === 200 && scanner?.HEAD?.body === 0,
+          JSON.stringify(scanner),
+        );
+      }
+      // Cross-device: this browser requested the link, so it holds
+      // the ml_binding cookie — which alone would carry the redeem
+      // POST and mask a broken code-proof path. Delete it, prove it
+      // is gone, and let the typed code's proof assertion be the
+      // only thing that can redeem, exactly as on a phone that
+      // never requested the link.
+      const bindingBefore = await send("Network.getCookies", { urls: [`${base}/api/auth/magic-link/verify`] });
+      check(
+        "ml_binding cookie issued to requesting browser",
+        (bindingBefore.result?.cookies || []).some((c) => c.name === "ml_binding"),
+      );
+      await send("Network.deleteCookies", { name: "ml_binding", url: `${base}/api/auth/magic-link/verify` });
+      const bindingAfter = await send("Network.getCookies", { urls: [`${base}/api/auth/magic-link/verify`] });
+      check(
+        "ml_binding cookie deleted before code redeem (cross-device isolation)",
+        !(bindingAfter.result?.cookies || []).some((c) => c.name === "ml_binding"),
+      );
       await waitFor("Boolean(document.querySelector('#auth-mail-code'))", 15_000, "code redeem form renders");
       await evl("document.querySelector('#auth-mail-code').focus(); true");
       await send("Input.insertText", { text: code || "" });
@@ -341,7 +377,7 @@ try {
       console.log("auth_e2e_redeem_responses", JSON.stringify(events.filter(e=>e.method==="Network.responseReceived").map(e=>[e.params.response.url.split("?")[0],e.params.response.status]).filter(([u])=>/auth|login|_serverFn|redeem/.test(u))));
       const loc = await evl("location.href");
       const bodyText = await evl("document.body.innerText.slice(0,200)");
-      check("code+link verify created session/2FA, no HTTP 500", sessionOk, `${loc} ${bodyText}`);
+      check("code+proof verify created session/2FA without binding cookie, no HTTP 500", sessionOk, `${loc} ${bodyText}`);
     }
   }
 

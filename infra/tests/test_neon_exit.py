@@ -1,6 +1,6 @@
 """Exit C guards: Merkle verifier, drain/abort state machine,
 auth templates (15-minute OpenBao PKI + dynamic DB credentials, no
-static login/password), harness honesty (real 0337 replay, real
+static login/password), harness honesty (real 0338 replay, real
 OpenBao, nothing synthetic or simulated), and doc consistency.
 The container proof is .github/workflows/neon-exit.yml; these
 tests pin the pure logic and templates so a regression fails
@@ -297,7 +297,7 @@ class AuthTemplateTest(unittest.TestCase):
 
 
 class HarnessHonestyTest(unittest.TestCase):
-    """The CI proof must stay real: 0337 replay on both sides,
+    """The CI proof must stay real: 0338 replay on both sides,
     a real OpenBao container, dynamic creds, production ZK code.
     A synthetic schema or a simulated rotation must fail here."""
 
@@ -331,7 +331,7 @@ class HarnessHonestyTest(unittest.TestCase):
         replay = (EXIT_DIR / "replay_migrations.ts").read_text()
         self.assertIn("migration-plan", replay)
         self.assertIn("migrationDefinerGuardSql", replay)
-        self.assertIn("0337_", replay)
+        self.assertIn("0338_", replay)
 
 
 class DocsConsistencyTest(unittest.TestCase):

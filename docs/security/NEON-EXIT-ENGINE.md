@@ -157,7 +157,7 @@ de policy (`rout-db-lease`: alleen dynamische credentials lezen,
 cert-uitgifte voor die login, lease-renew/revoke, al het andere
 deny — inclusief transit en server-certificaten).
 
-## CI-bewijs (echte 0337-schema's + echte OpenBao-container)
+## CI-bewijs (echte 0338-schema's + echte OpenBao-container)
 
 `.github/workflows/neon-exit.yml` draait de echte state machine
 tegen twee gepinde PG18.1-containers plus een gepinde
@@ -165,7 +165,7 @@ OpenBao-container (non-dev: raft-storage, init + unseal, Transit/
 PKI/Database-engines, AppRole, repo-policies verbatim geladen):
 
 - beide containers replayen **alle** `db/`-migraties in runner-
-  volgorde tot `0337` (definer-guard inbegrepen) over mTLS
+  volgorde tot `0338` (definer-guard inbegrepen) over mTLS
   verify-full; de catalogi moeten exact gelijk zijn aan
   `db/schema.snapshot.json` — alle 285 tabellen in alle schema's,
   per-tabel RLS/force-RLS/policy-aantallen, exact **603**

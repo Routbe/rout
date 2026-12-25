@@ -45,6 +45,14 @@ export const FETCH_METADATA_EXEMPT_PREFIXES = [
   "/api/public/oid4vci",
   // Apple/OAuth form_post callbacks land cross-site on the auth handler.
   "/api/auth/callback",
+  // Magic-link redemption POST: authenticated by the one-time token in the
+  // body, never by ambient cookies, and the auth gateway enforces a
+  // positive same-origin proof itself (magic-link-confirm.ts) before
+  // redeeming. Exact path only — the prefix rule below adds no subpaths
+  // that exist. Without this, the browser's form-navigation headers
+  // (opaque Origin on a no-referrer document) trip the generic gate and
+  // the member can never confirm (proven by the boot e2e code+link flow).
+  "/api/auth/magic-link/verify",
   // Public verification + agent lanes: bearer/DPoP, never cookies.
   "/api/badge/verify",
   "/api/mcp",

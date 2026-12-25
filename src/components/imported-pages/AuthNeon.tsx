@@ -27,6 +27,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SIGNUP_CONSENT_VERSION, canSubmitSignUp } from "@/lib/signup-consent";
 import { isMinorDob, signupAgeProblem } from "@/lib/minor-safety";
 import { redeemLoginCodeFn } from "@/lib/login-code.functions";
+import { isCompleteLoginCode, sanitizeLoginCodeInput } from "@/lib/login-code-format";
+import { submitMagicLinkConfirm } from "@/lib/auth/magic-link-confirm";
 import { SecondFactorStep } from "@/components/auth/SecondFactorStep";
 import { PublicProviderSignIn } from "@/components/auth/PublicProviderSignIn";
 import { SocialOnboardingDialog } from "@/components/auth/SocialOnboardingDialog";
@@ -71,7 +73,7 @@ async function enrollPasskey(context: string, name: string) {
 
 /**
  * ROUT sign-in card. First step: passkey (WebAuthn/FIDO2), one-time e-mail link
- * (with a 6-digit code for another device) or e-mail + password. Members with
+ * (with a 8-character code for another device) or e-mail + password. Members with
  * 2FA on finish with a second step (passkey, authenticator app, SMS or recovery
  * code). Sign-up creates the account together with its first passkey.
  */
@@ -254,7 +256,7 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
     return error.message || fallback;
   };
 
-  /** One-time e-mail link (+ 6-digit code for another device). */
+  /** One-time e-mail link (+ 8-character code for another device). */
   const sendLink = async () => {
     if (unavailable) { toast.error(AUTH_UNAVAILABLE_TEXT[locale]); return; }
     if (!emailAccepted()) return;
@@ -284,10 +286,18 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
     try {
       const res = await redeemLoginCodeFn({ data: { email: email.trim().toLowerCase(), code: mailCode } });
       if (!res.ok) {
-        toast.error(res.reason === "rate_limited" ? t("auth.ui.code.tooMany") : t("auth.ui.code.invalid"));
+        toast.error(res.reason === "rate_limited" ? t("auth.ui.code.tooMany") : res.reason === "unavailable" ? t("auth.mail.failed") : t("auth.ui.code.invalid"));
         return;
       }
-      window.location.assign(res.link);
+      // Typing the code already is the human action: POST the redeemed link
+      // straight to verify instead of navigating (a GET only renders the
+      // scanner-proof confirmation page and would add a second click).
+      // The proof is guaranteed on ok; if it ever is not redeemable
+      // here, say so instead of posting into a binding refusal.
+      if (!submitMagicLinkConfirm(res.link, res.proof)) {
+        toast.error(t("auth.mail.failed"));
+        return;
+      }
     } catch (err) {
       toast.error(errorMessage(err, t("auth.ui.code.invalid")));
     } finally {
@@ -699,12 +709,16 @@ export default function AuthNeon({ initialMode = "signin", initialProviders = nu
                     <input
                       id="auth-mail-code"
                       value={mailCode}
-                      onChange={(e) => setMailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      inputMode="numeric"
+                      onChange={(e) => setMailCode(sanitizeLoginCodeInput(e.target.value))}
+                      inputMode="text"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="XXXX-XXXX"
                       autoComplete="one-time-code"
-                      className="h-11 w-full rounded-xl border border-input bg-background text-center font-mono tracking-[0.4em] text-foreground"
+                      className="h-11 w-full rounded-xl border border-input bg-background text-center font-mono uppercase tracking-[0.4em] text-foreground"
                     />
-                    <Button type="submit" disabled={loading || mailCode.length !== 6} className="h-11 w-full rounded-xl">
+                    <Button type="submit" disabled={loading || !isCompleteLoginCode(mailCode)} className="h-11 w-full rounded-xl">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("auth.mf.useCode")}
                     </Button>
                   </form>

@@ -455,8 +455,8 @@ def replay(container: str, port: int) -> None:
     proc = run(["bun", "infra/neon-exit/replay_migrations.ts"], env=env,
                timeout=900, check_rc=False)
     print(redact(proc.stdout.strip()), flush=True)
-    check(f"migration replay {container} to 0337",
-          proc.returncode == 0 and "last=0337_" in proc.stdout,
+    check(f"migration replay {container} to 0338",
+          proc.returncode == 0 and "last=0338_" in proc.stdout,
           redact(proc.stderr.strip()[:300]))
 
 
