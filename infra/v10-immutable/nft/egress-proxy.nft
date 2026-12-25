@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+# ROUT v10 node firewall: egress-proxy. Sole internet-egress node, TCP/443 only, no secrets, no inbound except enumerated proxy clients. Compromise = 443 egress, nothing else; nft is the wall, proxy allowlist is the second wall.
+# Generated contract, checked against ../topology.json by
+# ../ci/validate.py and parsed by `nft -c -f` in CI. Replace only our
+# own table; NEVER `flush ruleset` (that deletes co-resident chains --
+# single-sovereign gen4 lesson). Static addressing: no DHCP, no DNS
+# for peer names, peers are IP literals with mTLS SANs.
+table inet rout_v10_egress_proxy
+delete table inet rout_v10_egress_proxy
+table inet rout_v10_egress_proxy {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    ip saddr 10.20.0.11 tcp dport 3128 accept  # public -> :3128
+    ip saddr 10.20.0.32 tcp dport 3128 accept  # mail-worker -> :3128
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    tcp dport 443 accept  # only node with internet egress; destination allowlist enforced by proxy.py per client CN
+    ip daddr 10.20.0.53 udp dport 53 accept  # internal resolver only
+    ip daddr 10.20.0.53 tcp dport 53 accept
+    counter drop
+  }
+}

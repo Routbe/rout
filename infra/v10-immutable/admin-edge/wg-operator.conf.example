@@ -1,0 +1,13 @@
+# Operator side. Split tunnel to the admin node only: this config
+# must never become a general VPN exit (AllowedIPs is one /32).
+[Interface]
+Address = 10.20.1.11/32
+PrivateKey = <OPERATOR-LOCAL-KEY-NEVER-SHARED>
+DNS = off
+
+[Peer]
+PublicKey = <ADMIN-NODE-WG-PUBLIC-KEY>
+PresharedKey = <OPERATOR-1-PSK-FROM-OFFLINE-CUSTODY>
+Endpoint = admin.rout.be:51820
+AllowedIPs = 10.20.0.13/32
+PersistentKeepalive = 25

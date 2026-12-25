@@ -1,0 +1,25 @@
+# ROUT v10 admin node WireGuard server (example, placeholders only).
+# The only internet ingress on the admin VM. Each operator key is
+# pinned to exactly one /32; there is no routed LAN behind this
+# interface, AllowedIPs on the server side is an anti-spoofing pin,
+# not a route grant. Private key is a TPM-sealed systemd credential
+# materialised at boot, never in the image or this repo.
+[Interface]
+Address = 10.20.1.1/24
+ListenPort = 51820
+PrivateKey = <TPM-SEALED-CREDENTIAL-AT-BOOT>
+# No PostUp NAT/forwarding: wg-admin reaches only the admin edge
+# listener on this host (nft/admin.nft: iifname wg-admin tcp 443).
+
+[Peer]
+# Operator key 1 (primary YubiKey-adjacent laptop key; WG key itself
+# lives on the operator machine, PIV mTLS is the second factor).
+PublicKey = <OPERATOR-1-WG-PUBLIC-KEY>
+PresharedKey = <OPERATOR-1-PSK-FROM-OFFLINE-CUSTODY>
+AllowedIPs = 10.20.1.11/32
+
+[Peer]
+# Operator key 2 (backup machine; second YubiKey registered for PIV).
+PublicKey = <OPERATOR-2-WG-PUBLIC-KEY>
+PresharedKey = <OPERATOR-2-PSK-FROM-OFFLINE-CUSTODY>
+AllowedIPs = 10.20.1.12/32

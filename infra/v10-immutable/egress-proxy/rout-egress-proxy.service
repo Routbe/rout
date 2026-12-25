@@ -1,0 +1,30 @@
+[Unit]
+Description=ROUT v10 egress proxy (CONNECT allowlist, no TLS termination)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/lib/rout/egress-proxy/proxy.py --allowlist /etc/rout/egress-allowlist.json --listen 10.20.0.31 --port 3128 --mtls-cert /run/rout-secrets/proxy.crt --mtls-key /run/rout-secrets/proxy.key --mtls-ca /etc/rout/service-ca.crt
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_INET AF_INET6
+# No IPAddressAllow/Deny here: systemd IP filtering cannot express
+# "TCP/443 to the internet, nothing else"; nft/egress-proxy.nft is
+# that wall and is loaded before this unit starts.
+[Install]
+WantedBy=multi-user.target

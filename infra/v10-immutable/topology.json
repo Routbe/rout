@@ -1,0 +1,131 @@
+{
+  "_comment": "Single source for v10 node addresses and internal flows. ci/validate.py cross-checks nft/*.nft, mkosi/*/mkosi.conf and egress-proxy/allowlist.example.json against this file; drift fails CI. Addresses are the staging plan (10.20.0.0/24, static, no DHCP, no DNS for peer names); provisioning assigns exactly these or updates this file and every ruleset in the same PR.",
+  "network": "10.20.0.0/24",
+  "resolver": "10.20.0.53",
+  "backup_puller": "10.20.0.41",
+  "nodes": {
+    "public": {
+      "ip": "10.20.0.11",
+      "vm": "separate",
+      "internet_ingress": [
+        80,
+        443
+      ],
+      "internet_egress": "none-direct"
+    },
+    "id": {
+      "ip": "10.20.0.12",
+      "vm": "separate",
+      "internet_ingress": "none (OIDC via SNI passthrough on public)",
+      "internet_egress": "none"
+    },
+    "admin": {
+      "ip": "10.20.0.13",
+      "vm": "separate",
+      "internet_ingress": "WireGuard UDP 51820 only",
+      "internet_egress": "none"
+    },
+    "db-identity": {
+      "ip": "10.20.0.21",
+      "vm": "separate",
+      "internet_ingress": "none",
+      "internet_egress": "none",
+      "new_outbound": "none"
+    },
+    "db-public": {
+      "ip": "10.20.0.22",
+      "vm": "separate",
+      "internet_ingress": "none",
+      "internet_egress": "none",
+      "new_outbound": "none"
+    },
+    "db-audit": {
+      "ip": "10.20.0.23",
+      "vm": "separate",
+      "internet_ingress": "none",
+      "internet_egress": "none",
+      "new_outbound": "none"
+    },
+    "egress-proxy": {
+      "ip": "10.20.0.31",
+      "vm": "separate",
+      "internet_ingress": "none",
+      "internet_egress": "tcp/443 only, allowlist-enforced"
+    },
+    "mail-worker": {
+      "ip": "10.20.0.32",
+      "vm": "separate",
+      "internet_ingress": "none",
+      "internet_egress": "none-direct"
+    }
+  },
+  "flows": [
+    {
+      "from": "public",
+      "to": "id",
+      "port": 443,
+      "why": "OIDC SNI passthrough, TLS terminated on id, never on public"
+    },
+    {
+      "from": "public",
+      "to": "id",
+      "port": 8443,
+      "why": "internal auth API, mTLS"
+    },
+    {
+      "from": "public",
+      "to": "db-public",
+      "port": 5432,
+      "why": "public data only, no PII/auth tables"
+    },
+    {
+      "from": "public",
+      "to": "egress-proxy",
+      "port": 3128,
+      "why": "allowlisted CONNECT only"
+    },
+    {
+      "from": "admin",
+      "to": "id",
+      "port": 8443,
+      "why": "admin API, mTLS, YubiKey-signed mutations"
+    },
+    {
+      "from": "admin",
+      "to": "db-audit",
+      "port": 5432,
+      "why": "read-only audit role"
+    },
+    {
+      "from": "id",
+      "to": "db-identity",
+      "port": 5432,
+      "why": "identity domain, only rout-id holds this route"
+    },
+    {
+      "from": "id",
+      "to": "db-audit",
+      "port": 5432,
+      "why": "audit outbox relay, append-only role"
+    },
+    {
+      "from": "id",
+      "to": "mail-worker",
+      "port": 8443,
+      "why": "mail dispatch intent, mTLS; id itself has zero internet egress"
+    },
+    {
+      "from": "mail-worker",
+      "to": "egress-proxy",
+      "port": 3128,
+      "why": "Brevo HTTPS API via allowlist CONNECT"
+    }
+  ],
+  "sequence": [
+    "admin",
+    "id",
+    "public"
+  ],
+  "sev_snp": "Fase 3 trigger only: not available on Infomaniak (capability audit 2026-12-19); separate VMs + vTPM sealing is the honest ceiling until a provider/hardware decision with its own akkoord",
+  "egress_model": "nft destination rules primary, non-TLS-terminating allowlist proxy second wall for dynamic external APIs only"
+}
