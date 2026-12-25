@@ -18,7 +18,7 @@ table inet rout_single {
     iif lo accept
     ct state established,related accept
     ip protocol icmp accept
-    ip6 nexthdr icmpv6 accept
+    ip6 nexthdr icmpv6 icmpv6 type {1,2,3,4,128,129,133,134,135,136,137} accept
     # Host-network Caddy ingress, counted per family+port: the counters
     # are the on-VM proof whether external IPv6 (AAAA) packets arrive at
     # all, separate from IPv4 (nft list chain inet rout_single input).
@@ -38,7 +38,7 @@ table inet rout_single {
     # so external IPv6 died at provider ND (!H) with Caddy healthy.
     # Initial lease at boot predates this ruleset; renewal did not.
     udp sport 67 udp dport 68 accept
-    udp sport 547 udp dport 546 accept
+    ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
     iifname "docker0" udp dport 53 accept
     iifname "docker0" tcp dport 53 accept
     iifname "br-*" udp dport 53 accept
