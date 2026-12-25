@@ -133,7 +133,7 @@
   "admin.kpi.active_users": "Actieve gebruikers",
   "admin.kpi.configured": "Geconfigureerd",
   "admin.kpi.failed_alias": "Mislukte alias-syncs",
-  "admin.kpi.improvmx": "ImprovMX",
+  "admin.kpi.alias_provider": "Aliasprovider",
   "admin.kpi.incomplete_payments": "Onvolledige betalingen",
   "admin.kpi.not_configured": "Niet geconfigureerd",
   "admin.kpi.pending_sepa": "Openstaande SEPA-betalingen",

@@ -125,7 +125,6 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `BREVO_ADMIN_EMAIL` — Transactional email / forwarding.
 - `BREVO_SMS_SENDER` — Transactional email / forwarding.
 - `EMAIL_FROM` — Transactional email / forwarding.
-- `IMPROVMX_API_KEY` — Transactional email / forwarding.
 - `CONTACT_ADMIN_EMAIL` — Transactional email / forwarding.
 - `ADMIN_EMAIL` — Transactional email / forwarding.
 - `OWNER_EMAILS` — Transactional email / forwarding.
@@ -300,7 +299,7 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `ERROR_REPORT_EMAIL` — Recipient of automatic error reports; falls back to `ADMIN_EMAIL`, then the contact address.
 - `MAIL_TRANSPORT` — uniform sovereign transport (Phase 6A exit): exactly `6a-direct` (own Stalwart submission) or `infomaniak-smtp`; any other value fails closed with no Brevo/Postmark fallback. When unset, legacy `MAIL_PROVIDER` applies during the staged cutover. See `docs/security/MAIL-EXIT-6A.md`.
 - `MAIL_6A_SMTP_HOST`, `MAIL_6A_SMTP_PORT` (465/587), `MAIL_6A_USER_AUTH` / `MAIL_6A_PASS_AUTH`, `MAIL_6A_USER_SYSTEM` / `MAIL_6A_PASS_SYSTEM` — Stalwart submission for `6a-direct`; host and passwords have no defaults.
-- `MAIL_ALIAS_PROVIDER` — `improvmx` (default, legacy) or `stalwart` (own 6A alias engine via `MAIL_6A_ALIAS_ENDPOINT` + `MAIL_6A_ALIAS_TOKEN` sidecar contract); any other value fails closed.
+- `MAIL_ALIAS_PROVIDER` — only `stalwart` (own 6A alias engine via `MAIL_6A_ALIAS_ENDPOINT` + `MAIL_6A_ALIAS_TOKEN` sidecar contract) selects a provider; unset/empty disables alias provisioning (aliases stay `pending`) and any other value fails closed. There is no third-party alias provider and no code default.
 
 ## Ghost Mode rewrite (sovereign AI, added 2026-11-15)
 - `SOVEREIGN_AI_API_KEY` with either `INFOMANIAK_AI_PRODUCT_ID` (Infomaniak AI Tools) or `SOVEREIGN_AI_BASE_URL` (any OpenAI-compatible https endpoint); optional `SOVEREIGN_AI_MODEL`, `SOVEREIGN_AI_FALLBACK_MODEL`. Not configured → the rewrite is unavailable; text is never logged.

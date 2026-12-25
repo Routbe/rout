@@ -133,7 +133,7 @@
   "admin.kpi.active_users": "Active users",
   "admin.kpi.configured": "Configured",
   "admin.kpi.failed_alias": "Failed alias syncs",
-  "admin.kpi.improvmx": "ImprovMX",
+  "admin.kpi.alias_provider": "Alias-Anbieter",
   "admin.kpi.incomplete_payments": "Incomplete payments",
   "admin.kpi.not_configured": "Not configured",
   "admin.kpi.pending_sepa": "Pending SEPA payments",

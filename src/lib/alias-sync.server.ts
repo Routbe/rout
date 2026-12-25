@@ -1,7 +1,7 @@
 /**
- * Resilient background sync engine for ImprovMX alias operations.
+ * Resilient background sync engine for alias operations.
  *
- * Admin actions never call ImprovMX inline: they enqueue a job in
+ * Admin actions never call the alias provider inline: they enqueue a job in
  * `alias_sync_jobs` and immediately try to drain it. Rate limits and network
  * failures are retried (up to `max_attempts`, default 3), and the per-user
  * status is mirrored on `profiles.alias_sync_status` so the admin UI can show
@@ -156,7 +156,7 @@ export async function drainAliasSyncQueue(limit = 10) {
   return { processed: jobs.length, done, failed, retrying, lastError };
 }
 
-/** Requeues every failed job so an admin can retry after fixing the API key. */
+/** Requeues every failed job so an admin can retry after fixing the provider config. */
 export async function retryFailedAliasJobs() {
   await sql`select public.rout_alias_jobs_retry_failed()`;
   return drainAliasSyncQueue(25);
@@ -165,7 +165,7 @@ export async function retryFailedAliasJobs() {
 /**
  * Targeted retry for a single account: its failed jobs are requeued (or a fresh
  * provision job is created) and drained immediately so the admin sees the real
- * ImprovMX error straight away.
+ * provider error straight away.
  */
 export async function requeueUserAlias(userId: string) {
   const requeued = (await sql`select public.rout_alias_job_requeue_user(${userId}::uuid) as ok`) as Row[];

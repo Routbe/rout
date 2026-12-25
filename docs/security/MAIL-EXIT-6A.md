@@ -27,7 +27,9 @@ cutover with its own akkoord.
    breaker never touches system mail, SRS-verified bounces only) plus
    an idempotent desired-vs-actual sync plan with conflict-never-
    overwrite. `MAIL_ALIAS_PROVIDER=stalwart` routes alias operations to
-   the internal sidecar contract; default stays ImprovMX.
+   the internal sidecar contract; unset/empty disables provisioning
+   (aliases stay `pending`) — there is no code default and no
+   third-party alias provider left in code (purge PR, gated below).
 4. **Opt-in OpenPGP/WKD** (`src/emails/pgp.ts`): per-mail
    `pgp: { mode: "required" | "preferred", armoredPublicKey? }`.
    WKD discovery (advanced then direct, HTTPS only, size-capped), key
@@ -46,11 +48,20 @@ cutover with its own akkoord.
    names and revoke the Brevo key.
 3. Point `MAIL_TRANSPORT=6a-direct` at staging-proven submission for
    system mail first, then auth mail; watch bounce/complaint rates.
-4. `MAIL_ALIAS_PROVIDER=stalwart` after MX cutover; export ImprovMX
-   aliases, reconcile with the sync plan (conflicts manual), then
-   remove ImprovMX DNS/API key.
-5. Deletion PR: remove `brevo-driver.ts`, DMARC-guard Brevo path,
-   ImprovMX client and their env names. Only after 2–4 are proven live.
+4. `MAIL_ALIAS_PROVIDER=stalwart` after MX cutover; export the legacy
+   forwarder's aliases, reconcile with the sync plan (conflicts
+   manual), then remove its DNS/API key. **dlp.li gate (verified
+   2026-12-24 via public DoH): dlp.li MX still points at the legacy
+   forwarder (mx1/mx2, SPF includes it), while rout.be MX/SPF are
+   Infomaniak-only. The code purge therefore must not merge/deploy —
+   and the key must not be revoked — until dlp.li alias/forwarding
+   is migrated or consciously dropped; existing dlp.li aliases keep
+   receiving only while that MX and those aliases stay in place.**
+5. Deletion PR: remove `brevo-driver.ts` and the DMARC-guard Brevo
+   path. The legacy alias client and its env name are already purged
+   from code by the purge PR (CI gate
+   `scripts/check-no-improvmx.ts`); the env name stays classified
+   `dead-remove` until the live bundle drops it after the dlp.li gate.
 
 ## Honest gaps
 
@@ -60,7 +71,9 @@ cutover with its own akkoord.
 - PGP opt-in has no user-facing toggle yet; callers pass `pgp` options.
   WKD publication for `@rout.be` addresses is a DNS/hosting step, not
   part of this PR.
-- Brevo/ImprovMX code remains until the deletion PR in step 5; this PR
+- Brevo code remains until the deletion PR in step 5; the legacy
+  alias client is purged from code but its merge/deploy and key
+  revocation wait on the dlp.li gate in step 4. This PR
   makes the exit possible and fail-closed, it does not claim the exit
   already happened.
 

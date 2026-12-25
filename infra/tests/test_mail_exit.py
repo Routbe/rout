@@ -43,8 +43,15 @@ class MailExitTest(unittest.TestCase):
     def test_defaults_preserve_today(self):
         flags = self.reg["feature_flags"]
         self.assertEqual(flags["MAIL_TRANSPORT"], "infomaniak-smtp")
-        self.assertEqual(flags["MAIL_ALIAS_PROVIDER"], "improvmx")
+        self.assertEqual(flags["MAIL_ALIAS_PROVIDER"], "disabled")
         self.assertIn(flags["MAIL_EGRESS_MODE"], ("direct", "wireguard-relay"))
+
+    def test_mutant_legacy_alias_provider_refused(self):
+        # The retired third-party alias provider must never come back as
+        # the desired-state default; only disabled -> stalwart is allowed.
+        reg = copy.deepcopy(self.reg)
+        reg["feature_flags"]["MAIL_ALIAS_PROVIDER"] = "improvmx"
+        self.assertTrue(any("MAIL_ALIAS_PROVIDER" in e for e in self.errors(reg=reg)))
 
     def test_mutant_dmarc_none_refused(self):
         reg = copy.deepcopy(self.reg)

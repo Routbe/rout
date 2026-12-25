@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { PER_PAGE_OPTIONS, SYNC_LABEL, STATUS_STYLE, shortDateTime } from "@/lib/admin-format";
 
 /**
- * Alias sync indicator. A profile that has never been touched by ImprovMX can
+ * Alias sync indicator. A profile that has never been touched by alias sync can
  * never read "Synced": without a timestamp the state is "Not synced yet".
  */
 export function SyncBadge({

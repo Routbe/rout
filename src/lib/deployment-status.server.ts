@@ -80,12 +80,15 @@ export async function getDeploymentStatus(): Promise<DeploymentStatus> {
       preview: mask(process.env["MASTODON_STATE_SECRET"]),
     },
     {
-      name: "IMPROVMX_API_KEY",
-      label: "ImprovMX API key",
-      present: Boolean(process.env["IMPROVMX_API_KEY"]),
+      name: "MAIL_ALIAS_PROVIDER",
+      label: "Alias provider (own 6A sidecar)",
+      present:
+        process.env["MAIL_ALIAS_PROVIDER"]?.trim().toLowerCase() === "stalwart" &&
+        Boolean(process.env["MAIL_6A_ALIAS_ENDPOINT"]) &&
+        Boolean(process.env["MAIL_6A_ALIAS_TOKEN"]),
       required: false,
-      hint: "Optional — alias provisioning stays queued until this is set.",
-      preview: mask(process.env["IMPROVMX_API_KEY"]),
+      hint: "Optional — without MAIL_ALIAS_PROVIDER=stalwart plus the 6A sidecar endpoint/token, aliases stay pending; there is no third-party fallback.",
+      preview: process.env["MAIL_ALIAS_PROVIDER"]?.trim().toLowerCase() || null,
     },
   ];
 

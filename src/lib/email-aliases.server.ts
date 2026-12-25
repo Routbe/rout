@@ -2,10 +2,11 @@
  * Server-only logic for multi-domain e-mail aliases (`handle@rout.be`,
  * `handle@dlp.li`).
  *
- * The rows in `public.email_aliases` are the source of truth; the mail
- * routing provider (ImprovMX today, Cloudflare Email Routing / Infomaniak MX
- * tomorrow) is synced best-effort. Without an API key the alias is stored as
- * `pending` instead of failing the request.
+ * The rows in `public.email_aliases` are the source of truth. There is no
+ * third-party routing provider left to sync to: until the own 6A sidecar
+ * grows a multi-domain contract, a saved alias is stored honestly as
+ * `pending` instead of claiming `active` at a provider that no longer
+ * receives the domain's mail. Reserved system names fail closed.
  */
 import { sql } from "@/lib/neon";
 import { APP_DOMAINS, aliasAddress, cleanHandle, type AppDomain } from "./app-domains";
@@ -30,86 +31,15 @@ export type AliasState = {
   aliases: AliasRow[];
 };
 
-function improvmxKey(): string | null {
-  return process.env["IMPROVMX_API_KEY"] ?? null;
-}
-
-/** Creates or updates the alias at the routing provider. Never throws. */
+/**
+ * No provider sync exists for member alias domains yet (see header): the
+ * row is `pending`, never fake-`active`, and no network call is made.
+ */
 async function syncAlias(
-  domain: AppDomain,
   handle: string,
-  forward: string,
-  ownerUserId: string,
 ): Promise<{ status: "active" | "pending" | "failed"; error: string | null }> {
   if (isReservedSlug(handle)) return { status: "failed", error: "reserved_alias" };
-  const key = improvmxKey();
-  if (!key) return { status: "pending", error: null };
-
-  const base = `https://api.improvmx.com/v3/domains/${domain}/aliases`;
-  const headers = {
-    Authorization: `Basic ${btoa(`api:${key}`)}`,
-    "Content-Type": "application/json",
-  };
-
-  try {
-    let res = await fetch(base, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ alias: handle, forward }),
-    });
-    if (res.status === 409) {
-      // Never blindly overwrite an existing provider alias (audit H3):
-      // PUT only with a provable ACTIVE email_aliases row for this same
-      // user/handle/domain, or when it already forwards to this inbox.
-      // A pending/failed row proves nothing: saveAliasDomains inserts one
-      // even when this sync conflicts, so counting it would let a second
-      // save "earn" ownership and overwrite someone else's alias (G1).
-      const existing = await fetch(`${base}/${encodeURIComponent(handle)}`, { headers }).catch(
-        () => null,
-      );
-      const existingForward = existing?.ok
-        ? ((await existing.json().catch(() => null)) as { alias?: { forward?: string } } | null)
-            ?.alias?.forward
-        : undefined;
-      if (existingForward && existingForward.toLowerCase() === forward.toLowerCase()) {
-        return { status: "active", error: null };
-      }
-      const owned = (await sql`
-        select 1 from public.email_aliases
-         where user_id = ${ownerUserId} and handle = ${handle} and domain = ${domain}
-           and status = 'active'
-         limit 1
-      `) as Row[];
-      if (owned.length === 0) {
-        console.error("[alias:conflict-manual-review]", handle, domain);
-        return { status: "failed", error: "alias_conflict_manual_review" };
-      }
-      res = await fetch(`${base}/${encodeURIComponent(handle)}`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ forward }),
-      });
-    }
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      return { status: "failed", error: detail.slice(0, 300) || `HTTP ${res.status}` };
-    }
-    return { status: "active", error: null };
-  } catch (error) {
-    return { status: "failed", error: error instanceof Error ? error.message : "Unreachable" };
-  }
-}
-
-async function removeAlias(domain: AppDomain, handle: string): Promise<void> {
-  const key = improvmxKey();
-  if (!key) return;
-  await fetch(
-    `https://api.improvmx.com/v3/domains/${domain}/aliases/${encodeURIComponent(handle)}`,
-    {
-      method: "DELETE",
-      headers: { Authorization: `Basic ${btoa(`api:${key}`)}` },
-    },
-  ).catch(() => undefined);
+  return { status: "pending", error: null };
 }
 
 async function readProfile(userId: string) {
@@ -198,11 +128,10 @@ export async function saveAliasDomains(userId: string, selected: AppDomain[]): P
         detail: error instanceof Error ? error.message : String(error),
       };
     }
-    await Promise.all(dropped.map((domain) => removeAlias(domain, handle)));
   }
 
   for (const domain of wanted) {
-    const sync = await syncAlias(domain, handle, profile.forwardTo!, userId);
+    const sync = await syncAlias(handle);
     try {
       await sql`
         insert into public.email_aliases (user_id, handle, domain, forward_to, status, sync_error, updated_at)
