@@ -1,9 +1,9 @@
 {
   "acme_email": "hallo@rout.be",
   "caddy_mode": "acme",
-  "commit": "ca0535d7241f0181d267ba59f899f66bb307572d",
+  "commit": "6b6762ceac5072e0a5bc25132ec72073a126f871",
   "enabled": true,
-  "generation": 56,
+  "generation": 57,
   "instance": "v9",
   "role": "active",
   "schema": 1,
