@@ -1,0 +1,37 @@
+// YubiKey admin-mutation envelope v1 — DRAFT, spec-only (ADR-14 v3 §1.4).
+// Cookie/session alone never authorizes a critical admin mutation.
+// The platform renders canonical action text + nonce; the admin signs
+// the envelope hash with a registered hardware key (WebAuthn assertion
+// over challenge=SHA-256(envelope) OR PIV signature — Jona decision,
+// ADR-14 v3 §5). Verification + audit append are atomic in platform.
+syntax = "proto3";
+package rout.admin.v1;
+
+enum AdminAction {
+  ADMIN_ACTION_UNSPECIFIED = 0;
+  ADMIN_ACTION_BLOCK_USER = 1;
+  ADMIN_ACTION_ROTATE_SECRET = 2;
+  ADMIN_ACTION_CHANGE_ROLE = 3;
+  ADMIN_ACTION_RELEASE_DEPLOY = 4;
+}
+
+message AdminEnvelope {
+  string actor_subject_id = 1;
+  AdminAction action = 2;
+  string target_id = 3;
+  uint64 target_state_version = 4; // sign "block X at version N", not just X
+  bytes nonce = 5;                 // platform-issued, single-use in DB
+  int64 issued_at_unix = 6;
+  int64 expires_at_unix = 7;       // <= 120s window
+  string canonical_text = 8;       // platform-rendered, shown before signing
+  string key_id = 9;               // registered YubiKey credential id
+}
+
+message SignedAdminEnvelope {
+  AdminEnvelope envelope = 1;
+  bytes signature = 2;             // over SHA-256(deterministic envelope bytes)
+  // Deterministic serialization is required; unknown fields fail-closed.
+  // Minimum 2 registered keys per admin; recovery ceremony must not be
+  // weaker than this envelope. FROST/M-of-N only after a second real
+  // operator exists (FALSE-CLAIMS-AUDIT.md) — not in v1.
+}

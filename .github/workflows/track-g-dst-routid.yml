@@ -1,0 +1,157 @@
+# Track G: DST simulator (tools/dst-sim) + rout-id prototype
+# skeleton (services/rout-id-proto). Path-filtered so unrelated PRs
+# do not pay for it; not a required check and must not become one
+# without Jona's akkoord. Zero-dependency Rust: CI needs no crate
+# registry access for these two crates.
+name: Track G DST + rout-id proto
+
+on:
+  pull_request:
+    paths:
+      - "tools/dst-sim/**"
+      - "services/rout-id-proto/**"
+      - ".github/workflows/track-g-dst-routid.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/dst-sim/**"
+      - "services/rout-id-proto/**"
+      - ".github/workflows/track-g-dst-routid.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: track-g-dst-routid-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dst-sim:
+    name: dst-sim (10k seeds, mutants, ambient gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/dst-sim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (determinism, 10k sweep, mutants, negatives)
+        run: cargo test --release --locked
+      - name: 10000-seed sweep is byte-identical across invocations
+        run: |
+          set -euo pipefail
+          cargo run --release --locked --quiet -- --runs 10000 > "$RUNNER_TEMP/dst-run-1.txt"
+          cargo run --release --locked --quiet -- --runs 10000 > "$RUNNER_TEMP/dst-run-2.txt"
+          cat "$RUNNER_TEMP/dst-run-1.txt"
+          diff "$RUNNER_TEMP/dst-run-1.txt" "$RUNNER_TEMP/dst-run-2.txt"
+      - name: Every mutant is detected, seed replays, artefact kept
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/dst-fail-seeds.txt"
+          for mutant in admit-during-drain totp-bypass-lockout ack-before-apply; do
+            if cargo run --release --locked --quiet -- --runs 1000 --mutant "$mutant" \
+                > "$RUNNER_TEMP/dst-mutant-$mutant.out" 2> "$RUNNER_TEMP/dst-mutant-$mutant.err"; then
+              echo "mutant $mutant was NOT detected: harness is theatre" >&2
+              exit 1
+            fi
+            cat "$RUNNER_TEMP/dst-mutant-$mutant.err"
+            seed="$(sed -n 's/.*seed=\([0-9][0-9]*\).*/\1/p' "$RUNNER_TEMP/dst-mutant-$mutant.err" | head -n 1)"
+            test -n "$seed"
+            echo "$mutant seed=$seed" >> "$RUNNER_TEMP/dst-fail-seeds.txt"
+            # The reported seed alone must reproduce the failure.
+            if cargo run --release --locked --quiet -- --seed "$seed" --mutant "$mutant" \
+                > /dev/null 2> "$RUNNER_TEMP/dst-replay-$mutant.err"; then
+              echo "mutant $mutant seed $seed did not replay as failure" >&2
+              exit 1
+            fi
+            diff "$RUNNER_TEMP/dst-mutant-$mutant.err" "$RUNNER_TEMP/dst-replay-$mutant.err"
+            # Same seed without the mutant is honest-green.
+            cargo run --release --locked --quiet -- --seed "$seed"
+          done
+          cat "$RUNNER_TEMP/dst-fail-seeds.txt"
+      - name: Upload fail-seed artefact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dst-fail-seeds
+          path: |
+            ${{ runner.temp }}/dst-fail-seeds.txt
+            ${{ runner.temp }}/dst-run-1.txt
+          retention-days: 30
+      - name: Ambient-access gate passes on src, fails on fixture
+        run: |
+          set -euo pipefail
+          ./scripts/check-no-ambient.sh src
+          mkdir -p "$RUNNER_TEMP/ambient-fixture"
+          cp tests/fixtures/ambient.rs "$RUNNER_TEMP/ambient-fixture/"
+          if ./scripts/check-no-ambient.sh "$RUNNER_TEMP/ambient-fixture"; then
+            echo "ambient gate did not catch the fixture" >&2
+            exit 1
+          fi
+      - name: forbid unsafe, zero dependencies
+        run: |
+          set -euo pipefail
+          grep -q '#!\[forbid(unsafe_code)\]' src/lib.rs
+          grep -q '#!\[forbid(unsafe_code)\]' src/main.rs
+          test "$(cargo tree --locked --prefix none | wc -l)" -eq 1
+
+  rout-id-proto:
+    name: rout-id-proto (contract, broker, templates, sandbox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/rout-id-proto
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (wire negatives, broker negatives, templates, sandbox)
+        run: cargo test --release --locked
+      - name: Self-check and template/sandbox rendering
+        run: |
+          set -euo pipefail
+          cargo run --release --locked --quiet -- self-check
+          for kind in webauthn fedcm digital admin; do
+            cargo run --release --locked --quiet -- render "$kind" > "$RUNNER_TEMP/render-$kind.html"
+            grep -q 'data-rout-id' "$RUNNER_TEMP/render-$kind.html"
+          done
+          cargo run --release --locked --quiet -- sandbox > "$RUNNER_TEMP/sandbox.txt"
+          grep -q 'NoNewPrivileges=yes' "$RUNNER_TEMP/sandbox.txt"
+          grep -q 'SystemCallFilter=' "$RUNNER_TEMP/sandbox.txt"
+      - name: Minimal-JS assets syntax-check, no injection sinks
+        run: |
+          set -euo pipefail
+          for js in assets/*.js; do
+            node --check "$js"
+            echo "ok $js"
+          done
+          if grep -RInE 'innerHTML|eval\(|document\.write|http://' assets/; then
+            echo "forbidden pattern in ceremony JS" >&2
+            exit 1
+          fi
+      - name: forbid unsafe, zero dependencies
+        run: |
+          set -euo pipefail
+          grep -q '#!\[forbid(unsafe_code)\]' src/lib.rs
+          grep -q '#!\[forbid(unsafe_code)\]' src/main.rs
+          test "$(cargo tree --locked --prefix none | wc -l)" -eq 1

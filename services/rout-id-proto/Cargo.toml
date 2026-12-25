@@ -1,0 +1,21 @@
+[package]
+name = "rout-id-proto"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "Prototype skeleton for the rout-id login broker (ADR-15): pure Rust, forbid unsafe, zero dependencies, contract types vs contracts/rout-id/v1, mockable CryptoProvider, minimal-JS server templates, declarative Landlock/seccomp profile. Not a production service: no HTTP server, no database, no real WebAuthn verification."
+
+# Zero dependencies on purpose for the skeleton: every line between
+# the contract and the behaviour is auditable in this directory, and
+# CI needs no network. Real crypto, HTTP and storage arrive behind
+# the CryptoProvider / broker seams in later, separately approved
+# steps. Own code is #![forbid(unsafe_code)].
+[dependencies]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = false
+strip = true
+incremental = false

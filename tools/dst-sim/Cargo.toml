@@ -1,0 +1,19 @@
+[package]
+name = "dst-sim"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "Deterministic simulation testing (DST) harness: 64-bit seed, injectable Clock/Rng/Net/Storage, reference state machines for slot-drain, TOTP lockout and audit outbox. Zero dependencies, never in a production binary."
+
+# Zero dependencies on purpose: the simulator must build and run
+# identically everywhere, with no network and no transitive code
+# between the seed and the result. Own code is #![forbid(unsafe_code)].
+[dependencies]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = false
+strip = true
+incremental = false
