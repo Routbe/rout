@@ -1,0 +1,26 @@
+-- Track F DRAFT — see 01 header. Not a migration; replay-only.
+--
+-- Better Auth rout_app -> rout_auth, contract step.
+-- Expand already shipped in db/0309: rout_auth capability role with DML
+-- on exactly the six neon_auth tables the adapter uses, stepped into
+-- per transaction when ROUT_DB_ROLE_SPLIT=1 (src/lib/neon.ts), and
+-- rout_app deliberately kept its grants so the flag could roll back.
+--
+-- Contract (this file) may only run after, in order:
+--   1. per-process logins exist (DATABASE_AUTH_URL is a real LOGIN
+--      that is a member of rout_auth and of nothing else), so a SQL
+--      injection in the public/app process cannot SET ROLE sideways;
+--   2. ROUT_DB_ROLE_SPLIT=1 proven live through Caddy (real email
+--      code/link + passkey, both hosts) for a full soak;
+--   3. separate akkoord naming this contract migration.
+-- Then rout_app loses all neon_auth access: a compromised app process
+-- can no longer read session/credential tables directly, only via the
+-- auth process. Rollback = re-grant (kept below as comment, not code).
+
+revoke all on all tables in schema neon_auth from rout_app;
+revoke all on all sequences in schema neon_auth from rout_app;
+revoke usage, create on schema neon_auth from rout_app;
+
+-- Rollback (manual, only with akkoord):
+--   grant usage on schema neon_auth to rout_app;
+--   grant select, insert, update, delete on all tables in schema neon_auth to rout_app;

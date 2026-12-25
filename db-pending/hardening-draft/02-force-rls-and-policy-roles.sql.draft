@@ -1,0 +1,51 @@
+-- Track F DRAFT — see 01 header. Not a migration; replay-only.
+--
+-- Problem (Track D, db/0334): FORCE RLS on 7/285 tables; 173 policies
+-- TO public on 119 tables (every login role, incl. future ones);
+-- RLS off on 13; RLS on with zero policies on 85.
+--
+-- This draft does the two mechanical, behaviour-preserving-for-rout_app
+-- steps and refuses to guess the rest:
+--   1. Policies TO public -> TO rout_app, rout_auth, rout_system.
+--      rout_app_public is deliberately NOT added: a policy that today
+--      matches "everyone" must be re-classified before the public
+--      process may rely on it. Until then public reads go through
+--      explicitly granted definers/views only.
+--   2. ENABLE + FORCE ROW LEVEL SECURITY on every table that already
+--      has at least one policy. FORCE makes the table owner (and thus
+--      SECURITY DEFINER functions running as owner) subject to the
+--      same policies — the actual point of the exercise.
+-- Tables with zero policies are NOT force-enabled here: enabling RLS
+-- with no policy denies the owner too and would break definer paths
+-- blind. They are listed by the matrix as blockers needing a policy
+-- decision per table (85 at 0334), not a blanket switch.
+
+do $$
+declare r record;
+begin
+  for r in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where roles = '{public}'
+      and schemaname in ('public', 'neon_auth', 'vault_enclave', 'storage')
+  loop
+    execute format('alter policy %I on %I.%I to rout_app, rout_auth, rout_system',
+      r.policyname, r.schemaname, r.tablename);
+  end loop;
+end $$;
+
+do $$
+declare r record;
+begin
+  for r in
+    select distinct n.nspname as sch, c.relname as tbl
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_policy pol on pol.polrelid = c.oid
+    where c.relkind in ('r', 'p')
+      and n.nspname in ('public', 'neon_auth', 'vault_enclave', 'storage')
+  loop
+    execute format('alter table %I.%I enable row level security', r.sch, r.tbl);
+    execute format('alter table %I.%I force row level security', r.sch, r.tbl);
+  end loop;
+end $$;

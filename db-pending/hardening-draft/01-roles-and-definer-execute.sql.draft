@@ -1,0 +1,61 @@
+-- Track F DRAFT — NOT a migration. Lives outside the db/ replay set
+-- (.sql.draft is never picked up by migration-plan). Applied only by
+-- privilege-matrix.ts on an offline PGlite replay. Production use needs
+-- its own numbered migration + separate akkoord after F0.
+--
+-- Problem (Track D, db/0334): 598 SECURITY DEFINER functions; EXECUTE
+-- granted via PUBLIC on an unknown subset, so every present and future
+-- login role can call them. The public process must get its own login
+-- (rout_app_public) that can execute NONE of them until each definer is
+-- explicitly classified public-safe.
+--
+-- Expand step only: creates the capability role and revokes PUBLIC.
+-- rout_app keeps whatever explicit EXECUTE grants it already has, so
+-- today's single-login deployment is unchanged by this file alone.
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'rout_app_public') then
+    create role rout_app_public
+      nologin noinherit nosuperuser nocreatedb nocreaterole
+      nobypassrls noreplication;
+  else
+    alter role rout_app_public
+      nologin noinherit nosuperuser nocreatedb nocreaterole
+      nobypassrls noreplication;
+  end if;
+end $$;
+comment on role rout_app_public is
+  'Public process only (profiles/short links). NOLOGIN capability role in draft; production gets a per-process LOGIN inheriting nothing. Never grant membership in rout_app/rout_auth/rout_system.';
+
+-- No sideways step: the public role must not be able to SET ROLE into
+-- any privileged capability, and nobody may inherit it implicitly.
+revoke rout_app, rout_auth, rout_system from rout_app_public;
+
+-- Revoke PUBLIC EXECUTE on every SECURITY DEFINER function and PUBLIC
+-- DML on every table. Explicit grants to rout_app/rout_auth/rout_system
+-- are untouched (expand, not contract).
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where p.prosecdef
+      and n.nspname in ('public', 'vault_enclave')
+  loop
+    execute format('revoke execute on function %s from public', r.sig);
+  end loop;
+  for r in
+    select n.nspname as sch, c.relname as tbl
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p')
+      and n.nspname in ('public', 'neon_auth', 'vault_enclave', 'storage')
+  loop
+    execute format(
+      'revoke select, insert, update, delete, truncate, references, trigger on table %I.%I from public',
+      r.sch, r.tbl);
+  end loop;
+end $$;
