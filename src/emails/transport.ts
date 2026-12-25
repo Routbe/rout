@@ -1,5 +1,5 @@
 /**
- * Uniform outbound mail transport layer (Phase 6A exit from Brevo/ImprovMX).
+ * Uniform outbound mail transport layer (Phase 6A sovereign exit).
  *
  * Exactly two sovereign transports exist:
  *   - "infomaniak-smtp": Infomaniak submission (mail.infomaniak.com), the

@@ -335,7 +335,7 @@ export async function setBan(opts: {
 /**
  * Handle change tool. Short handles (1–4 characters) are only accepted with an
  * explicit VIP grant, and only for verified accounts. The new alias is synced
- * with ImprovMX and the previous one is released.
+ * with the alias provider and the previous one is released.
  */
 export async function changeHandle(opts: {
   userId: string;
@@ -607,7 +607,7 @@ export type AliasRow = {
   syncError: string | null;
 };
 
-/** ImprovMX monitoring: local alias state joined with the remote health probe. */
+/** Alias monitoring: local alias state joined with the provider health probe. */
 export async function fetchNetworkOverview(page = 1, perPage = 20) {
   const { dbAdmin } = await import("@/lib/db/admin.server");
   const { aliasHealth } = await import("./alias.server");
@@ -1113,7 +1113,7 @@ export type VipGrantRow = {
   displayName: string | null;
   verified: boolean;
   grantedAt: string;
-  /** ImprovMX mirror: synced 🟢 / pending 🟡 / failed 🔴. */
+  /** Alias mirror: synced 🟢 / pending 🟡 / failed 🔴. */
   aliasSyncStatus: "synced" | "pending" | "failed";
   aliasSyncAttempts: number;
   aliasSyncedAt: string | null;
@@ -1405,7 +1405,7 @@ export async function bulkGrantVip(opts: {
   return { ok: true, succeeded, failed: ids.length - succeeded, results };
 }
 
-/** Requeues the ImprovMX alias job for every selected account, one at a time. */
+/** Requeues the alias job for every selected account, one at a time. */
 export async function bulkRetryAliasSync(opts: {
   userIds: string[];
   adminId: string;
@@ -1451,7 +1451,7 @@ export type AdminKpis = {
   incompletePayments: number;
   pendingSepaPayments: number;
   failedAliasSyncs: number;
-  improvmxConfigured: boolean;
+  aliasConfigured: boolean;
 };
 
 /**
@@ -1499,7 +1499,7 @@ export async function getAdminKpis(): Promise<AdminKpis> {
     incompletePayments: incompletePayments.count ?? 0,
     pendingSepaPayments: pendingSepaPayments.count ?? 0,
     failedAliasSyncs: failedAliasSyncs.count ?? 0,
-    improvmxConfigured: aliasConfigured(),
+    aliasConfigured: aliasConfigured(),
   };
 }
 

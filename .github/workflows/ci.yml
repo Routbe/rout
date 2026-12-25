@@ -36,6 +36,21 @@ jobs:
       # runs before install as a fail-fast step of this required check.
       - name: Env inventory check
         run: bun run env:check
+      # Purge regression gate: the retired third-party alias provider
+      # (env name, API host, code default, UI copy) must never return.
+      # No dependencies needed, fail-fast like the env guard above. The
+      # planted-marker run proves the gate actually detects a hit.
+      - name: No retired alias provider references
+        run: |
+          set -euo pipefail
+          bun scripts/check-no-improvmx.ts
+          planted="$(mktemp -d)"
+          mkdir -p "$planted/src"
+          printf 'const key = process.env["IMPROVMX_API_KEY"];\n' > "$planted/src/planted.ts"
+          if bun scripts/check-no-improvmx.ts "$planted"; then
+            echo "no-improvmx gate accepted a planted marker" >&2; exit 1
+          fi
+          rm -rf "$planted"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run typecheck
 

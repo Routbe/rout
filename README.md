@@ -201,7 +201,7 @@ All of this runs on European infrastructure (Neon Postgres in `eu-central-1`, Sc
 | Cryptography | `jose`, `@noble/hashes`, `@scure/bip39`, `node-forge`, WebCrypto inside a dedicated enclave worker |
 | Anti-abuse | ALTCHA proof-of-work captcha, HMAC-signed PoW challenges, rate limits |
 | Storage | **Scaleway Object Storage** (S3-compatible, signed via `aws4fetch`) |
-| Email | **Infomaniak SMTP** (per-mailbox, TLS 465/587), temporary **Brevo** fallback driver (`@send.rout.be` only) + inbound parsing, ImprovMX forwarding, React Email templates |
+| Email | **Infomaniak SMTP** (per-mailbox, TLS 465/587), temporary **Brevo** fallback driver (`@send.rout.be` only) + inbound parsing, own 6A alias engine (fail-closed, pending until the sidecar is configured), React Email templates |
 | Payments | **Stripe** (Checkout, Connect), **bunq** (OAuth, banking webhooks), SEPA/EPC QR |
 | Rendering | `@resvg/resvg-wasm` for OG images and wallet artwork, `jspdf`, `jszip`, `qr-code-styling` |
 | i18n | `i18next` + `react-i18next` |
@@ -469,7 +469,7 @@ Without a database the public marketing pages, QR Studio and documentation still
 | Identity linking | `GOOGLE_*`, `APPLE_*`, `GITHUB_*`, `GITLAB_*`, `INFOMANIAK_*`, `PROTON_*`, `OIDC_*` | optional |
 | Verification (KYC) | `IDENTITY_HASH_PEPPER`, `W_IDENTITY_*`, `DIDIT_*` | optional |
 | Storage | `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY`, `SCALEWAY_ENDPOINT`, `SCALEWAY_REGION`, `SCALEWAY_*_BUCKET` (or generic `S3_*`) | optional |
-| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER_AUTH` / `SMTP_PASS_AUTH`, `SMTP_USER_SYSTEM` / `SMTP_PASS_SYSTEM`, `BREVO_*`, `EMAIL_FROM`, `IMPROVMX_API_KEY`, `EMAIL_INBOUND_TOKEN`, `ROUT_FORWARD_EMAIL_DOMAIN` | ✅ for sign-up mail |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER_AUTH` / `SMTP_PASS_AUTH`, `SMTP_USER_SYSTEM` / `SMTP_PASS_SYSTEM`, `BREVO_*`, `EMAIL_FROM`, `MAIL_ALIAS_PROVIDER`, `MAIL_6A_ALIAS_*`, `EMAIL_INBOUND_TOKEN`, `ROUT_FORWARD_EMAIL_DOMAIN` | ✅ for sign-up mail |
 | Payments | `STRIPE_*`, `BUNQ_*`, `BANKING_WEBHOOK_*`, `PIX_*`, `UPI_VPA`, `PROMO_CODES` | optional |
 | Wallet passes | `APPLE_WALLET_*`, `GOOGLE_WALLET_*` | optional (falls back to a demo payload with `503`) |
 | Phone & SMS | `SMS_*`, `PHONE_ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN` | optional |

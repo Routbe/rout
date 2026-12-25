@@ -69,8 +69,8 @@ export function AdminAnalyticsSummary({ allowed }: { allowed: boolean }) {
               [t("admin.kpi.pending_sepa"), health.pendingSepaPayments, "pendingSepaPayments"],
               [t("admin.kpi.failed_alias"), health.failedAliasSyncs, "failedAliasSyncs"],
               [
-                t("admin.kpi.improvmx"),
-                health.improvmxConfigured
+                t("admin.kpi.alias_provider"),
+                health.aliasConfigured
                   ? t("admin.kpi.configured")
                   : t("admin.kpi.not_configured"),
                 null,

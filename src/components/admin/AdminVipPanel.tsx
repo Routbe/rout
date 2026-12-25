@@ -402,7 +402,7 @@ export function AdminVipPanel() {
         </p>
         {failedCount > 0 && (
           <p className="text-sm text-destructive">
-            {failedCount} grant{failedCount === 1 ? "" : "s"} failed to sync with ImprovMX.
+            {failedCount} grant{failedCount === 1 ? "" : "s"} failed to sync with the alias provider.
           </p>
         )}
       </header>
@@ -569,7 +569,7 @@ export function AdminVipPanel() {
               <tr className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <th className="p-3 font-medium">Handle</th>
                 <th className="p-3 font-medium">Account</th>
-                <th className="p-3 font-medium">ImprovMX sync</th>
+                <th className="p-3 font-medium">Alias sync</th>
                 <th className="p-3 font-medium">Since</th>
                 <th className="p-3 text-right font-medium">Actions</th>
               </tr>

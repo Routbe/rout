@@ -1,6 +1,6 @@
 /**
  * Phase 6A alias engine: the pure state machine behind the Stalwart
- * directory, replacing ImprovMX as the alias authority.
+ * directory, the sole alias authority.
  *
  * Implements the transitions modelled in formal/mail-6a/AliasLifecycle.tla
  * (blueprint section 10.1 invariants):
@@ -18,7 +18,7 @@
  *
  * This module is pure: no I/O, no clock reads (callers pass `now`), so
  * every invariant is unit-testable. The Stalwart sidecar consumes the
- * sync plan; the app never talks to ImprovMX once MAIL_ALIAS_PROVIDER
+ * sync plan; the app talks to no third-party alias provider once MAIL_ALIAS_PROVIDER
  * selects "stalwart".
  */
 
@@ -170,7 +170,7 @@ export type SyncAction =
 /**
  * Idempotent desired-vs-actual diff for the Stalwart directory.
  * An actual alias owned by someone else is a conflict for manual review,
- * never an overwrite (the ImprovMX 409 rule, kept). Applying the plan
+ * never an overwrite (the audit H3 409 rule, kept). Applying the plan
  * and re-planning yields zero actions.
  */
 export function planAliasSync(desired: DesiredAlias[], actual: ActualAlias[]): SyncAction[] {

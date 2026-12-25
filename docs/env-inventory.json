@@ -2051,16 +2051,14 @@
   },
   {
    "name": "IMPROVMX_API_KEY",
-   "class": "optional-secret",
+   "class": "dead-remove",
    "owner": "rout-app",
-   "rotation": "provider-rotate",
+   "rotation": "remove-at-cutover",
    "inCode": true,
    "codeFiles": [
-    "src/lib/alias.server.ts",
-    "src/lib/deployment-status.server.ts",
-    "src/lib/email-aliases.server.ts"
+    "src/lib/forwarding-hotfix.test.ts"
    ],
-   "inEnvironmentMd": true,
+   "inEnvironmentMd": false,
    "vercelRoutTargets": [
     [
      "production",
