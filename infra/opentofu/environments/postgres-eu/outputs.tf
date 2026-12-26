@@ -1,6 +1,6 @@
 output "node_inventory" {
   description = "The one DB node in this environment."
-  value       = [
+  value = [
     {
       name              = openstack_compute_instance_v2.db.name
       flavor            = local.sizing.flavor_name
@@ -36,7 +36,7 @@ output "postgres_endpoint" {
 
 output "data_volume" {
   description = "LUKS2 data volume shape, including the perf1 start and the perf2 gate state."
-  value       = {
+  value = {
     name              = openstack_blockstorage_volume_v3.data.name
     size_gib          = var.data_volume_size_gb
     volume_type       = var.data_volume_type
@@ -58,7 +58,7 @@ output "quota_budget" {
 
 output "sizing_breakdown" {
   description = "Node sizing actually planned; cost arithmetic lives in the blueprint and is re-priced without credits before fase 3."
-  value       = {
+  value = {
     flavor       = local.sizing.flavor_name
     vcpu         = local.sizing.vcpu
     ram_gb       = local.sizing.ram_gb

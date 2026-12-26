@@ -52,7 +52,7 @@ locals {
 
   quota_budget = {
     instances_required    = 1
-    ports_required        = 2
+    ports_required        = 3
     networks_required     = 1
     subnets_required      = 1
     routers_required      = 1
@@ -186,7 +186,7 @@ resource "openstack_blockstorage_volume_v3" "data" {
   size              = var.data_volume_size_gb
   volume_type       = var.data_volume_type
   availability_zone = var.availability_zone
-  metadata          = merge(var.tags, {
+  metadata = merge(var.tags, {
     role        = "postgres-data-luks2"
     environment = var.environment
   })
@@ -223,6 +223,7 @@ resource "openstack_compute_instance_v2" "db" {
     network_topology = "private-only-rout-db-net"
     data_volume_type = var.data_volume_type
     image_name       = var.image_name
+    go_evidence_ref  = var.go_evidence_ref
   })
 }
 
