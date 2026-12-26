@@ -3,9 +3,14 @@
   "caddy_mode": "acme",
   "commit": "6b6762ceac5072e0a5bc25132ec72073a126f871",
   "enabled": true,
-  "generation": 57,
+  "generation": 58,
   "instance": "v9",
   "role": "active",
   "schema": 1,
-  "secrets": null
+  "secrets": {
+    "rout_overlay_audit": {
+      "sha256": "4b50cb49e856bb247c9cbabce7d50986edafcb4a856e0794838aee794168bf8e",
+      "url": "https://s3.pub2.infomaniak.cloud/object/v1/AUTH_4c0c23a04d7d4d8d868e03b0539fe57b/rout-secrets-gen58/rout-overlay-audit.env.age?temp_url_sig=51a68b8bb4b62713702eaba447231deb36729902&temp_url_expires=1798248904"
+    }
+  }
 }
