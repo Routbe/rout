@@ -4,9 +4,6 @@
 
 # ROUT
 
-> [!NOTE]
-> **Repository history.** The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
-
 ### Sovereign Digital Identity OS
 
 Public profiles, an OpenID Connect provider, NFC/QR cards and workspaces,
@@ -15,15 +12,15 @@ is, how it is built, and what is proven versus planned. Claims that can be
 checked from outside carry their check in the
 [verification matrix](#proof-first-security--verification-matrix).
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e.svg)](LICENSE)
-[![CI](https://github.com/Routbe/rout/actions/workflows/ci.yml/badge.svg)](https://github.com/Routbe/rout/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Routbe/rout/actions/workflows/codeql.yml/badge.svg)](https://github.com/Routbe/rout/actions/workflows/codeql.yml)
-![TanStack Start](https://img.shields.io/badge/TanStack%20Start-1.168-111827)
-![React](https://img.shields.io/badge/React-19-149eca)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
-![Auth](https://img.shields.io/badge/auth-passkeys%20only-16a34a)
-![i18n](https://img.shields.io/badge/i18n-NL%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20DE-6b7280)
-![Hosting](https://img.shields.io/badge/hosting-EU%20own%20node-1d4ed8)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-111111.svg?style=flat-square&labelColor=222222&color=111111)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Routbe/rout/ci.yml?branch=main&label=CI&style=flat-square&labelColor=222222&color=111111)](https://github.com/Routbe/rout/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/Routbe/rout/codeql.yml?branch=main&label=CodeQL&style=flat-square&labelColor=222222&color=111111)](https://github.com/Routbe/rout/actions/workflows/codeql.yml)
+![TanStack Start](https://img.shields.io/badge/TanStack%20Start-1.168-111111?style=flat-square&labelColor=222222&color=111111)
+![React](https://img.shields.io/badge/React-19-111111?style=flat-square&labelColor=222222&color=111111)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-111111?style=flat-square&labelColor=222222&color=111111)
+![Auth](https://img.shields.io/badge/auth-passkeys%20only-111111?style=flat-square&labelColor=222222&color=111111)
+![i18n](https://img.shields.io/badge/i18n-NL%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20DE-111111?style=flat-square&labelColor=222222&color=111111)
+![Hosting](https://img.shields.io/badge/hosting-EU%20own%20node-111111?style=flat-square&labelColor=222222&color=111111)
 
 [Product](#-what-rout-is) ·
 [Architecture](#-architecture) ·
@@ -34,13 +31,6 @@ checked from outside carry their check in the
 [Contributing](#-contributing)
 
 </div>
-
-> No product screenshots: the previous frames had no commit, seed or
-> clock provenance and documented a UI that no longer existed. They return
-> only through the deterministic pipeline in
-> [`docs/SCREENSHOT-PIPELINE.md`](docs/SCREENSHOT-PIPELINE.md) (design,
-> max 2-3 frames, published as release assets, never blobs on `main`).
-> Architecture and proof come first below.
 
 ---
 
@@ -66,7 +56,8 @@ checked from outside carry their check in the
 18. [Deployment](#-deployment)
 19. [Operations runbook](#-operations-runbook)
 20. [Contributing](#-contributing)
-21. [License](#-license)
+21. [Repository history](#repository-history)
+22. [License](#-license)
 
 ---
 
@@ -770,6 +761,13 @@ The full guide is in [`CONTRIBUTING.md`](CONTRIBUTING.md); security reports foll
 7. Run `bun run lint`, `bunx tsgo --noEmit` and `bun run test` before opening a pull request.
 
 Commit style: short, imperative subject lines (`oauth: enforce pairwise default for new clients`).
+
+---
+
+## Repository history
+
+> [!NOTE]
+> The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
 
 ---
 
