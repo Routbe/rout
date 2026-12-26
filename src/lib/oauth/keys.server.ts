@@ -15,7 +15,7 @@ import {
   type KeyStorage,
   type SigningKeyMeta,
 } from "./key-rules";
-import { currentKek, kekFingerprint, openPrivateJwk, sealPrivateJwk } from "./key-seal.server";
+import { currentKek, kekFingerprint, openPrivateJwkDual, previousKek, sealPrivateJwk } from "./key-seal.server";
 
 export type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
 
@@ -107,7 +107,8 @@ export async function activeKey(now = new Date()): Promise<ActiveKey> {
   const fingerprint = await kekFingerprint(kek);
   let keys = await loadKeys();
   let active = activeSigningKey(keys);
-  const reason = rotationReason(active, fingerprint, now);
+  const prev = previousKek();
+  const reason = rotationReason(active, fingerprint, now, prev ? await kekFingerprint(prev) : null);
   if (reason === "kek_conflict") {
     console.error(
       "[oidc-keys] KEK mismatch: the active signing key was sealed less than an hour ago with a different ROUT_PROVIDER_SIGNING_KEK. Use one value on every deployment.",
@@ -123,7 +124,7 @@ export async function activeKey(now = new Date()): Promise<ActiveKey> {
   if (!loaded) throw new Error("Geen bruikbare ondertekensleutel.");
   let jwk: Jwk;
   if (loaded.storage === "sealed") {
-    jwk = (await openPrivateJwk(loaded.kid, loaded.row.private_jwk_sealed!, loaded.row.private_jwk_iv!, kek)) as Jwk;
+    jwk = (await openPrivateJwkDual(loaded.kid, loaded.row.private_jwk_sealed!, loaded.row.private_jwk_iv!, kek)) as Jwk;
   } else {
     if (!warnedLegacy) {
       warnedLegacy = true;

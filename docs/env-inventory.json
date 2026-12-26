@@ -3576,6 +3576,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_PROVIDER_SIGNING_KEK_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/oauth/key-seal.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_PROVIDER_SIGNIN_KEY",
    "class": "dead-remove",
    "owner": "rout-core",
@@ -4698,6 +4711,20 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-core",
+   "rotation": "split-custody-transfer-never-blind-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/subscribers/subscriber-crypto.server.ts",
+    "src/lib/crypto/keyring.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

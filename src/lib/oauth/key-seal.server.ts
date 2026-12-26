@@ -9,6 +9,15 @@
  * Swapping a sealed blob onto another kid fails authentication (aad + DEK), and
  * the stored fingerprint tells which KEK sealed a row without revealing it.
  * WebCrypto only, so it runs on workerd and on Vercel alike.
+ *
+ * Rotation (kid v1 -> v2): set ROUT_PROVIDER_SIGNING_KEK=<new> and
+ * ROUT_PROVIDER_SIGNING_KEK_PREVIOUS=<old>. Sealing always uses the
+ * current KEK; opening falls back to the previous KEK only (never a
+ * derived-from-auth-secret value), and `rewrapPrivateJwk` re-seals a
+ * row under the current KEK idempotently. Note keys.server.ts also
+ * rotates the signing key itself on fingerprint change — rewrap is
+ * for keeping a still-active key readable across the KEK window
+ * without forcing that rotation earlier than planned.
  */
 
 const enc = new TextEncoder();
@@ -16,6 +25,7 @@ const dec = new TextDecoder();
 const LABEL = "rout:oidc-signing:v1:";
 
 export const KEK_ENV = "ROUT_PROVIDER_SIGNING_KEK";
+export const KEK_PREVIOUS_ENV = "ROUT_PROVIDER_SIGNING_KEK_PREVIOUS";
 export const MIN_KEK_LENGTH = 32;
 
 const b64u = (bytes: Uint8Array): string => {
@@ -81,4 +91,52 @@ export async function openPrivateJwk(kid: string, sealed: string, iv: string, ke
     unb64u(sealed) as BufferSource,
   );
   return JSON.parse(dec.decode(pt)) as JsonWebKey;
+}
+
+/** Previous KEK (verify/open only), or null when not in a rotation window. */
+export function previousKek(): Kek | null {
+  const own = (process.env[KEK_PREVIOUS_ENV] ?? "").trim();
+  return own.length >= MIN_KEK_LENGTH ? { material: own, source: "env" } : null;
+}
+
+/**
+ * Open with the current KEK, falling back to the previous KEK during
+ * a rotation window. The fallback is exactly one named slot — never
+ * try-all, never the derived auth-secret KEK.
+ */
+export async function openPrivateJwkDual(
+  kid: string,
+  sealed: string,
+  iv: string,
+  kek: Kek,
+): Promise<JsonWebKey> {
+  try {
+    return await openPrivateJwk(kid, sealed, iv, kek);
+  } catch (error) {
+    const prev = previousKek();
+    if (!prev || prev.material === kek.material) throw error;
+    return openPrivateJwk(kid, sealed, iv, prev);
+  }
+}
+
+/**
+ * Idempotent rewrap: a row already sealed under the current KEK
+ * (fingerprint match) is returned unchanged; a previous-KEK row is
+ * opened, re-sealed under current and verified by re-opening before
+ * the caller persists it (CAS on old sealed value stays the caller's
+ * DB step). Throws when neither KEK opens the row — abort the batch.
+ */
+export async function rewrapPrivateJwk(
+  kid: string,
+  row: SealedPrivateKey,
+  kek: Kek,
+): Promise<SealedPrivateKey> {
+  if (row.fingerprint === (await kekFingerprint(kek))) return row;
+  const jwk = await openPrivateJwkDual(kid, row.sealed, row.iv, kek);
+  const resealed = await sealPrivateJwk(kid, jwk, kek);
+  const verify = await openPrivateJwk(kid, resealed.sealed, resealed.iv, kek);
+  if (JSON.stringify(verify) !== JSON.stringify(jwk)) {
+    throw new Error("oidc key rewrap verification failed");
+  }
+  return resealed;
 }

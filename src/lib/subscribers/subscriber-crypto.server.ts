@@ -6,66 +6,90 @@
  * - Ciphertext is bound to the owner and space (AES-GCM additional data): a
  *   row copied to another profile does not decrypt.
  * - De-duplication uses a keyed HMAC, never a plain hash of the address.
+ * - Rotation is kid v1 -> v2 via the keyring (src/lib/crypto/keyring.ts):
+ *   set SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
+ *   <old>; legacy untagged rows and kr2.v1 rows keep opening, new seals are
+ *   kr2.v2, `rewrapSubscriberEmail` migrates a row idempotently. The dedup
+ *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`
+ *   returns [v2, v1] candidates for dual-lookup during the window; the
+ *   DB join function still takes one hash, so dual-lookup wiring there is
+ *   a named gap in docs/security/NEVER-BLIND-16-READINESS.md.
  */
-const enc = new TextEncoder();
-const dec = new TextDecoder();
+import {
+  openWithKeyring,
+  pepperedHashCandidates,
+  readKeyring,
+  rewrapWithKeyring,
+  sealWithKeyring,
+  type Keyring,
+} from "@/lib/crypto/keyring";
 
-const b64 = (bytes: Uint8Array) => {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-};
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const AES_PURPOSE = { label: "rout-subscriber-aes" };
+const HASH_LABEL = "rout-subscriber-hash";
 
 export function subscriberKeyConfigured(env: Record<string, string | undefined> = process.env): boolean {
   return (env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim().length >= 32;
 }
 
-function rawKey(): string {
-  const raw = (process.env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim();
-  if (raw.length < 32) throw new Error("subscriber_key_missing");
-  return raw;
+function ring(): Keyring {
+  const r = readKeyring("SUBSCRIBER_ENCRYPTION_KEY");
+  if (!r) throw new Error("subscriber_key_missing");
+  return r;
 }
 
-async function aesKey(): Promise<CryptoKey> {
-  const digest = await crypto.subtle.digest("SHA-256", enc.encode(`rout-subscriber-aes-v1:${rawKey()}`));
-  return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
-async function hmacKey(): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", enc.encode(`rout-subscriber-hash-v1:${rawKey()}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-}
-
-const aad = (ownerId: string, space: string) => enc.encode(`subscriber:${ownerId}:${space}`);
+const aad = (ownerId: string, space: string) => `subscriber:${ownerId}:${space}`;
 
 export async function sealSubscriberEmail(email: string, ownerId: string, space: string) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(ownerId, space) }, await aesKey(), enc.encode(email));
-  return { ciphertext: b64(new Uint8Array(ct)), iv: b64(iv) };
+  const sealed = await sealWithKeyring(ring(), AES_PURPOSE, aad(ownerId, space), email);
+  return { ciphertext: sealed.ciphertext, iv: sealed.iv };
 }
 
 export async function openSubscriberEmail(ciphertext: string, iv: string, ownerId: string, space: string): Promise<string | null> {
   if (!ciphertext || !iv) return null;
   try {
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv), additionalData: aad(ownerId, space) }, await aesKey(), unb64(ciphertext));
-    return dec.decode(pt);
+    const opened = await openWithKeyring(ring(), AES_PURPOSE, aad(ownerId, space), ciphertext, iv);
+    return opened?.plaintext ?? null;
   } catch {
     return null;
   }
 }
 
+/**
+ * Idempotent row migration for the rotation batch: returns the value
+ * to persist (byte-identical when already current), or null when the
+ * row cannot open — abort the batch, never overwrite unverified.
+ * Caller persists with compare-and-swap on the old ciphertext.
+ */
+export async function rewrapSubscriberEmail(
+  ciphertext: string,
+  iv: string,
+  ownerId: string,
+  space: string,
+): Promise<{ ciphertext: string; iv: string } | null> {
+  const rewrapped = await rewrapWithKeyring(ring(), AES_PURPOSE, aad(ownerId, space), ciphertext, iv);
+  return rewrapped ? { ciphertext: rewrapped.ciphertext, iv: rewrapped.iv } : null;
+}
+
+/** Current-kid dedup hash (the only hash new writes may store). */
 export async function subscriberEmailHash(email: string): Promise<string> {
-  return hex(await crypto.subtle.sign("HMAC", await hmacKey(), enc.encode(email.trim().toLowerCase())));
+  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase());
+  return candidates[0]!.hash;
+}
+
+/** [current, previous?] dedup hashes for dual-lookup in the window. */
+export async function subscriberEmailHashes(email: string): Promise<string[]> {
+  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase());
+  return candidates.map((c) => c.hash);
 }
 
 /** Random url-safe token for links in mails; only its SHA-256 is stored. */
 export async function newSubscriberToken(): Promise<{ token: string; hash: string }> {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   return { token, hash: await subscriberTokenHash(token) };
 }
 
 export async function subscriberTokenHash(token: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", enc.encode(token)));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
