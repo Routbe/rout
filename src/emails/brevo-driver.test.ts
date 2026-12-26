@@ -54,4 +54,23 @@ describe("brevo driver", () => {
   it("keeps raw links in html", () => {
     expect(buildBrevoPayload(base)["htmlContent"]).toContain('href="https://rout.be/x"');
   });
+
+  it("typed listUnsubscribe sets the RFC 8058 pair; caller List-* stays stripped", () => {
+    const url = "https://rout.be/api/public/email/unsubscribe?token=signed-token";
+    const p = buildBrevoPayload({
+      ...base,
+      extraHeaders: { "List-Unsubscribe": "<https://evil.example/x?token=y>", "List-Id": "x" },
+      listUnsubscribe: { url },
+    });
+    const h = p["headers"] as Record<string, string>;
+    expect(h["List-Unsubscribe"]).toBe(`<${url}>`);
+    expect(h["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(h["List-Id"]).toBeUndefined();
+  });
+
+  it("refuses a one-click URL off the rout.be endpoint before any send", () => {
+    expect(() =>
+      buildBrevoPayload({ ...base, listUnsubscribe: { url: "https://evil.example/api/public/email/unsubscribe?token=x" } }),
+    ).toThrow(/List-Unsubscribe/);
+  });
 });

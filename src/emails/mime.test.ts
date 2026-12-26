@@ -50,4 +50,37 @@ describe("Infomaniak MIME message", () => {
     expect(AUTH_SENDER).toBe("ROUT Authentication <auth@rout.be>");
     expect(SYSTEM_SENDER).toBe("ROUT System <system@rout.be>");
   });
+
+  it("typed listUnsubscribe emits the exact RFC 8058 one-click pair", () => {
+    const url = "https://rout.be/api/public/email/unsubscribe?token=signed-token";
+    const h = Object.fromEntries(buildHeaders({ ...base, listUnsubscribe: { url } }));
+    expect(h["List-Unsubscribe"]).toBe(`<${url}>`);
+    expect(h["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+  });
+
+  it("caller extraHeaders can never inject List-Unsubscribe alongside the typed field", () => {
+    const url = "https://rout.be/api/public/email/unsubscribe?token=signed-token";
+    const pairs = buildHeaders({
+      ...base,
+      extraHeaders: { "List-Unsubscribe": "<https://evil.example/unsubscribe?token=x>" },
+      listUnsubscribe: { url },
+    }).filter(([n]) => n.toLowerCase() === "list-unsubscribe");
+    expect(pairs).toEqual([["List-Unsubscribe", `<${url}>`]]);
+  });
+
+  it("refuses one-click URLs off the exact rout.be endpoint, fail-closed", () => {
+    for (const url of [
+      "http://rout.be/api/public/email/unsubscribe?token=x",
+      "https://rout.be.evil.example/api/public/email/unsubscribe?token=x",
+      "https://evil.example/api/public/email/unsubscribe?token=x",
+      "https://rout.be/api/public/email/unsubscribe",
+      "https://rout.be/other?token=x",
+      "https://user:pass@rout.be/api/public/email/unsubscribe?token=x",
+      "https://rout.be/api/public/email/unsubscribe?token=x#frag",
+      "https://rout.be/api/public/email/unsubscribe?token=x>\r\nBcc: evil@x.be",
+      "not a url",
+    ]) {
+      expect(() => buildHeaders({ ...base, listUnsubscribe: { url } }), url).toThrow(/List-Unsubscribe/);
+    }
+  });
 });
