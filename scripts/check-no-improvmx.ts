@@ -2,8 +2,11 @@
 // return — no env name, no API host, no code default, no UI copy.
 //
 // Scans the surfaces that could reintroduce it: application code
-// (src/, worker/), scripts/, the env documentation/inventory, README and
-// the mail desired-state register. Historical exit runbooks under
+// (src/, worker/), scripts/, CI workflows, container/compose config,
+// package.json scripts, the env documentation/inventory, README and
+// the mail desired-state register. Fail-closed: in real-repo mode
+// (no root argument) every scan root must exist and at least one file
+// must be scanned, so renaming a surface cannot silently disarm it. Historical exit runbooks under
 // docs/security/ and infra/mail/*.md are deliberately out of scope: they
 // document the exit itself. The only allowed mentions inside scope are
 // the exact allowlisted lines below — banned-host lists and negative
@@ -12,7 +15,7 @@
 // Usage: bun scripts/check-no-improvmx.ts [root]   (root defaults to ".";
 // the CI negative proof points it at a temp tree with a planted marker.)
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 
 const root = process.argv[2] ?? ".";
 const BANNED = /improvmx/i;
@@ -47,6 +50,26 @@ const ALLOWLIST: { file: string; line: RegExp; why: string }[] = [
     why: "dead-remove classification until the live bundle drops the name",
   },
   {
+    file: ".github/workflows/ci.yml",
+    line: /^(if )?bun scripts\/check-no-improvmx\.ts( "\$planted")?(; then)?$/,
+    why: "this gate's own CI invocation and planted-marker proof",
+  },
+  {
+    file: ".github/workflows/ci.yml",
+    line: /^printf 'const key = process\.env\["IMPROVMX_API_KEY"\];\\n' > "\$planted\/src\/planted\.ts"$/,
+    why: "planted marker the CI negative proof must reject",
+  },
+  {
+    file: ".github/workflows/ci.yml",
+    line: /^echo "no-improvmx gate accepted a planted marker" >&2; exit 1$/,
+    why: "CI negative-proof failure message",
+  },
+  {
+    file: "package.json",
+    line: /^"mail:purge-check": "bun scripts\/check-no-improvmx\.ts",?$/,
+    why: "this gate's own package script",
+  },
+  {
     file: "docs/ENV-INVENTORY.md",
     line: /dead-remove.*`IMPROVMX_API_KEY`|`IMPROVMX_API_KEY` is `dead-remove`|check-no-improvmx/,
     why: "dead-remove classification until the live bundle drops the name",
@@ -57,6 +80,10 @@ const ROOTS = [
   "src",
   "worker",
   "scripts",
+  ".github/workflows",
+  "docker-compose.yml",
+  "Dockerfile",
+  "package.json",
   "ENVIRONMENT.md",
   "README.md",
   "docs/env-inventory.json",
@@ -82,21 +109,50 @@ function scanFile(path: string) {
   });
 }
 
-function walk(path: string) {
+// Text surfaces an env name or provider host could hide in. Extension
+// list plus extensionless config basenames (Dockerfile, Caddyfile,
+// .env*); binaries and lockfiles stay out.
+function isScannable(path: string): boolean {
+  const base = basename(path);
+  if (/^(Dockerfile(\..+)?|Caddyfile|\.env(\..+)?)$/.test(base)) return true;
+  return /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml|toml|sh|bash|py|txt|env)$/.test(
+    path,
+  );
+}
+
+const missingRoots: string[] = [];
+
+function walk(path: string, isRoot = false) {
   let st;
   try {
     st = statSync(path);
   } catch {
-    return; // optional root (e.g. planted-marker temp tree)
+    if (isRoot) missingRoots.push(relative(root, path));
+    return;
   }
   if (st.isDirectory()) {
     for (const entry of readdirSync(path)) walk(join(path, entry));
-  } else if (/\.(ts|tsx|js|mjs|json|md)$/.test(path)) {
+  } else if (isScannable(path)) {
     scanFile(path);
   }
 }
 
-for (const r of ROOTS) walk(join(root, r));
+for (const r of ROOTS) walk(join(root, r), true);
+
+// Fail closed. With an explicit root argument (the planted-marker temp
+// tree) missing roots are expected; in real-repo mode a missing root
+// means a surface was renamed out from under the gate. Scanning zero
+// files is never a pass in either mode.
+const realRepoMode = process.argv[2] === undefined;
+if (scanned === 0 || (realRepoMode && missingRoots.length > 0)) {
+  console.error(
+    `no-improvmx gate failed closed: ${scanned} files scanned` +
+      (missingRoots.length > 0
+        ? `, missing scan roots: ${missingRoots.join(", ")}`
+        : ""),
+  );
+  process.exit(1);
+}
 
 if (hits.length > 0) {
   console.error(

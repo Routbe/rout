@@ -1,0 +1,89 @@
+# Secret scanning with the official gitleaks CLI (MIT), pinned by
+# version + SHA-256 checksum of the release tarball.
+#
+# Why not gitleaks/gitleaks-action? Verified 2026-12-26 via the GitHub
+# API: latest release v3.0.0 = commit
+# e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e. For organization-owned
+# repositories the action requires a GITLEAKS_LICENSE secret (none
+# exists in this repo or org) and validates it against a third-party
+# keygen service, sending repo name and owner off GitHub. That would
+# make this gate red on arrival and add an external dependency to a
+# sovereign codebase. The CLI is the same detection engine, needs no
+# license and phones nowhere. If a license is ever provisioned, the
+# install+run steps can be swapped for the SHA-pinned action above.
+#
+# Scope: pull requests scan only the PR commit range (fast, no
+# historical noise); pushes to main, the weekly schedule and manual
+# dispatch scan the full history (fetch-depth: 0).
+name: Gitleaks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # SHA-256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release
+      # asset digest published by gitleaks/gitleaks v8.30.1.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (checksum-pinned)
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum --check --strict -
+          tar -xzf "$tarball" gitleaks
+          ./gitleaks version
+      # Negative proof first: a synthetic private-key header, assembled
+      # at runtime so no literal secret pattern lives in this repo,
+      # must make the scanner fail. Without this the scan below could
+      # be a GAP-echo that detects nothing and always passes.
+      - name: Scanner rejects a planted synthetic secret
+        run: |
+          set -euo pipefail
+          planted="$(mktemp -d)"
+          printf -- '-----BEGIN %s PRIVATE KEY-----\n%s\n-----END %s PRIVATE KEY-----\n' \
+            "RSA" "MIIEowIBAAKCAQEA7syntheticplantedkeymaterialfortestingonly0000" "RSA" \
+            > "$planted/planted.pem"
+          if ./gitleaks dir --no-banner --redact --exit-code 1 "$planted"; then
+            echo "gitleaks accepted a planted synthetic secret" >&2
+            exit 1
+          fi
+          rm -rf "$planted"
+      - name: Scan pull request commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          ./gitleaks git --no-banner --redact --exit-code 1 \
+            --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+      - name: Scan full history
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          ./gitleaks git --no-banner --redact --exit-code 1 \
+            --log-opts="--all" .
