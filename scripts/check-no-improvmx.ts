@@ -51,7 +51,7 @@ const ALLOWLIST: { file: string; line: RegExp; why: string }[] = [
   },
   {
     file: ".github/workflows/ci.yml",
-    line: /^bun scripts\/check-no-improvmx\.ts( "\$planted")?$/,
+    line: /^(if )?bun scripts\/check-no-improvmx\.ts( "\$planted")?(; then)?$/,
     why: "this gate's own CI invocation and planted-marker proof",
   },
   {
