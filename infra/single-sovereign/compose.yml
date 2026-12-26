@@ -36,7 +36,11 @@ services:
     # Loopback publish only: host-network Caddy is the sole external
     # ingress; nftables input-drop keeps non-local callers off 3000.
     ports: ["127.0.0.1:3000:3000"]
-    networks: [rout-egress]
+    networks:
+      rout-egress:
+      # Internal admin mail relay only (see networks below): admin
+      # POSTs HMAC-signed typed mail to rout:3000/api/internal/mail-relay.
+      mail-relay: {ipv4_address: 172.31.244.2}
     mem_limit: 1536m
     memswap_limit: 1536m
     cpus: 1.50
@@ -56,7 +60,9 @@ services:
     # admin-egress gateway 172.31.241.1.
     environment: {APP_MODE: admin, HOST: 0.0.0.0, PORT: "3000", SELFHOST_ENABLED: "true", ROUT_TRUSTED_PEERS: "127.0.0.1,::1,172.31.241.1", ROUT_LOCAL_RESOLVER: "172.31.241.1"}
     ports: ["127.0.0.1:3001:3000"]
-    networks: [admin-egress]
+    networks:
+      admin-egress:
+      mail-relay: {ipv4_address: 172.31.244.3}
     mem_limit: 1024m
     memswap_limit: 1024m
     cpus: 1.00
@@ -166,9 +172,17 @@ services:
     mem_limit: 512m
     memswap_limit: 512m
 networks:
-  # One egress network per app, shared with nobody: rout and rout-admin
-  # cannot resolve or reach each other; Caddy reaches both over host
-  # loopback publishes, not a Docker network. IPAM is pinned so the
+  # One egress network per app, shared with nobody. The single shared
+  # network is mail-relay (internal, no egress, no masquerade): it
+  # exists so rout-admin can reach rout:3000 for the HMAC-signed mail
+  # relay while holding zero provider credentials. Direction is
+  # pinned in nftables (admin .3 -> rout .2 tcp/3000 only; rout ->
+  # admin new connections drop) and must be proven in Boot e2e before
+  # any credential is removed from the admin bundle — if bridged
+  # traffic bypasses the forward hook on the VM, activation is blocked
+  # until a separate relay service replaces this hop. Caddy reaches
+  # both apps over host loopback publishes, not a Docker network.
+  # IPAM is pinned so the
   # bridge gateway the DNAT publish presents as transport peer is a
   # known constant the app can allowlist (ROUT_TRUSTED_PEERS above);
   # an unpinned gateway would drift with Docker's address pools.
@@ -176,6 +190,9 @@ networks:
     ipam: {config: [{subnet: 172.31.240.0/24, gateway: 172.31.240.1}]}
   admin-egress:
     ipam: {config: [{subnet: 172.31.241.0/24, gateway: 172.31.241.1}]}
+  mail-relay:
+    internal: true
+    ipam: {config: [{subnet: 172.31.244.0/24, gateway: 172.31.244.1}]}
   optional-data: {internal: true}
 volumes: {caddy-data: {}, caddy-config: {}, postgres-data: {}, openbao-data: {}}
 secrets:

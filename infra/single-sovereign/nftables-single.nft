@@ -70,6 +70,14 @@ table inet rout_single {
     # (output hook), never forwarded. Cross-bridge packets matching
     # this are still dropped by Docker DOCKER-ISOLATION.
     iifname "br-*" oifname "br-*" tcp dport {5432} accept
+    # Internal admin mail relay: admin (172.31.244.3) may open tcp/3000
+    # to rout (172.31.244.2) on the internal mail-relay bridge only.
+    # The reverse direction (public app -> admin portal) drops: the
+    # relay must never become a path into the admin build. Established
+    # return traffic is accepted above. Boot e2e must prove both
+    # directions on the VM before admin credentials are removed.
+    ip saddr 172.31.244.3 ip daddr 172.31.244.2 tcp dport 3000 counter accept
+    ip saddr 172.31.244.2 ip daddr 172.31.244.3 counter drop
   }
   chain output {
     type filter hook output priority 0; policy drop;

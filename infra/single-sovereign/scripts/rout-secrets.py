@@ -44,14 +44,24 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Mail contract (2026-12-19): sign-in mail leaves via Brevo HTTPS 443
-# on both hosts. SMTP 465/587 is dropped by nftables egress, so a
-# bundle without MAIL_PROVIDER=brevo + a v3 BREVO_API_KEY silently
-# loses every login mail; refuse to boot instead. MAIL_TRANSPORT must
-# stay unset (any value disables the legacy Brevo route), and the CI
-# fake-Brevo override must never reach production.
+# Mail contract (2026-12-19, relay prep 2026-12-26): sign-in mail
+# leaves via Brevo HTTPS 443. SMTP 465/587 is dropped by nftables
+# egress, so a rout bundle without MAIL_PROVIDER=brevo + a v3
+# BREVO_API_KEY silently loses every login mail; refuse to boot
+# instead. The admin bundle has exactly two legal shapes:
+#   legacy  MAIL_PROVIDER=brevo + BREVO_API_KEY (transition only), or
+#   relay   MAIL_TRANSPORT=internal-relay + ROUT_MAIL_RELAY_URL +
+#           ROUT_MAIL_RELAY_SECRET_NAME, with BREVO_API_KEY, MAIL_PROVIDER
+#           and every SMTP_* name forbidden (ADR-4: admin holds zero
+#           provider credentials; mail goes through the public app
+#           over the internal mail-relay network, HMAC-signed).
+# A half-migrated admin bundle (relay + leftover credentials) refuses
+# to boot. The CI fake-Brevo override must never reach production.
 MAIL_REQUIRED = {"MAIL_PROVIDER", "BREVO_API_KEY"}
 MAIL_FORBIDDEN = {"MAIL_TRANSPORT", "BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO"}
+ADMIN_MAIL_FORBIDDEN = {"BREVO_ENDPOINT_OVERRIDE", "ROUT_CI_FAKE_BREVO"}
+RELAY_URL = "http://rout:3000/api/internal/mail-relay"
+RELAY_SECRET_NAME = "ROUT_MAIL_RELAY_" + "SECRET"
 APP_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
@@ -59,12 +69,14 @@ APP_REQUIRED = {
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
 } | MAIL_REQUIRED
+# Mail names are validated conditionally in validate() (legacy vs
+# relay shape), so they are not unconditional requirements here.
 ADMIN_REQUIRED = {
     "PUBLIC_ORIGIN",
     "DATABASE_URL",
     "BETTER_AUTH_SECRET",
     "READYZ_TOKEN",
-} | MAIL_REQUIRED
+}
 ADMIN_FORBIDDEN = {
     "ROUT_VAULT_KEK",
     "PSP_ENCRYPTION_KEY",
@@ -253,10 +265,31 @@ def validate(values: dict[str, str], required: set[str], forbidden: set[str], la
         if not value or PLACEHOLDER_RE.fullmatch(value):
             raise SecretsError(f"{label}: required key {key} is empty or a placeholder")
     # Mail contract values (names only in errors, never values).
+    if label == "rout-admin" and "MAIL_TRANSPORT" in values:
+        if values["MAIL_TRANSPORT"].strip().lower() != "internal-relay":
+            raise SecretsError(
+                f"{label}: MAIL_TRANSPORT must be internal-relay on admin "
+                "(no SMTP/Brevo route from the admin bundle)")
+        leftovers = sorted(
+            k for k in values
+            if k in {"BREVO_API_KEY", "MAIL_PROVIDER"} or k.startswith("SMTP_"))
+        if leftovers:
+            raise SecretsError(
+                f"{label}: provider credentials forbidden in relay mode: "
+                f"{','.join(leftovers)}")
+        if values.get("ROUT_MAIL_RELAY_URL", "").strip() != RELAY_URL:
+            raise SecretsError(
+                f"{label}: ROUT_MAIL_RELAY_URL must be exactly {RELAY_URL}")
+        if len(values.get(RELAY_SECRET_NAME, "").strip()) < 32:
+            raise SecretsError(
+                f"{label}: {RELAY_SECRET_NAME} missing or shorter than 32 chars")
+        return
     if values.get("MAIL_PROVIDER", "").strip().lower() != "brevo":
         raise SecretsError(f"{label}: MAIL_PROVIDER must be brevo (HTTPS 443; SMTP egress is dropped)")
     if not re.fullmatch(r"xkeysib-[A-Za-z0-9_-]{16,}", values.get("BREVO_API_KEY", "").strip()):
         raise SecretsError(f"{label}: BREVO_API_KEY missing or not a v3 xkeysib- key")
+    if label == "rout" and RELAY_SECRET_NAME in values and len(values[RELAY_SECRET_NAME].strip()) < 32:
+        raise SecretsError(f"{label}: {RELAY_SECRET_NAME} shorter than 32 chars")
 
 
 def decrypt(sops_bin: str, identity: Path, ciphertext: Path, label: str) -> bytes:
@@ -533,7 +566,17 @@ def load_values(
         app_values = apply_overlay_audit(
             app_values, parse_overlay_audit(audit_plain))
     validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
-    validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
+    validate(admin_values, ADMIN_REQUIRED,
+             ADMIN_FORBIDDEN | ADMIN_MAIL_FORBIDDEN, "rout-admin")
+    # Cross-bundle relay proof: admin relay mode is only bootable when
+    # the public app holds the same current relay secret (it verifies;
+    # _PREVIOUS on rout is verify-only and needs no admin counterpart).
+    # Values are compared, never printed.
+    if admin_values.get("MAIL_TRANSPORT", "").strip().lower() == "internal-relay":
+        if app_values.get(RELAY_SECRET_NAME, "") != admin_values.get(RELAY_SECRET_NAME, ""):
+            raise SecretsError(
+                "rout/rout-admin: ROUT_MAIL_RELAY_SECRET mismatch; "
+                "admin relay mail would be refused at runtime")
     return app_values, admin_values, removed
 
 
