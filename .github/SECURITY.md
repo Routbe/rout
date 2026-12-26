@@ -4,8 +4,8 @@ ROUT handles identities, passkeys and sealed personal data. Reports are taken se
 
 ## Reporting a vulnerability
 
-1. Open a **private** report: [Report a vulnerability](https://github.com/Routbe/main/security/advisories/new).
-2. If you cannot use GitHub, write to **contact@rout.be** with the subject `SECURITY`.
+1. Open a **private** report: [Report a vulnerability](https://github.com/Routbe/rout/security/advisories/new).
+2. If you cannot use GitHub, write to **hallo@rout.be** (currently the only `rout.be` mailbox) with the subject `SECURITY`.
 
 Please do **not** open a public issue, pull request or discussion for a vulnerability.
 
@@ -37,4 +37,4 @@ Only the `main` branch, as deployed on `rout.be`, receives security fixes.
 
 ## How ROUT is built
 
-The security model is described in the [README](../README.md#-security-model) and in [`docs/security/SECURITY_ARCHITECTURE.md`](../docs/security/SECURITY_ARCHITECTURE.md).
+The canonical policy is [`SECURITY.md`](../SECURITY.md) in the repository root. The security model is described in [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`THREAT_MODEL.md`](../THREAT_MODEL.md) and the verification matrix in the [README](../README.md#proof-first-security--verification-matrix).

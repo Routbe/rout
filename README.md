@@ -4,25 +4,23 @@
 
 # ROUT
 
-> [!NOTE]
-> **Repository history.** The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
-
 ### Sovereign Digital Identity OS
 
-**Your digital identity. Under your control.**
+Public profiles, an OpenID Connect provider, NFC/QR cards and workspaces,
+running on European infrastructure. This README documents what the system
+is, how it is built, and what is proven versus planned. Claims that can be
+checked from outside carry their check in the
+[verification matrix](#proof-first-security--verification-matrix).
 
-European infrastructure for digital identity, physical access, communication and routing.
-Privacy by design. Passkeys and cryptographic cards connect your digital and physical worlds.
-
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e.svg)](LICENSE)
-[![CI](https://github.com/Routbe/main/actions/workflows/ci.yml/badge.svg)](https://github.com/Routbe/main/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Routbe/main/actions/workflows/codeql.yml/badge.svg)](https://github.com/Routbe/main/actions/workflows/codeql.yml)
-![TanStack Start](https://img.shields.io/badge/TanStack%20Start-1.168-111827)
-![React](https://img.shields.io/badge/React-19-149eca)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
-![Auth](https://img.shields.io/badge/auth-passkeys%20only-16a34a)
-![i18n](https://img.shields.io/badge/i18n-NL%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20DE-6b7280)
-![Hosting](https://img.shields.io/badge/data-EU%20only-1d4ed8)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-111111.svg?style=flat-square&labelColor=222222&color=111111)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Routbe/rout/ci.yml?branch=main&label=CI&style=flat-square&labelColor=222222&color=111111)](https://github.com/Routbe/rout/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/Routbe/rout/codeql.yml?branch=main&label=CodeQL&style=flat-square&labelColor=222222&color=111111)](https://github.com/Routbe/rout/actions/workflows/codeql.yml)
+![TanStack Start](https://img.shields.io/badge/TanStack%20Start-1.168-111111?style=flat-square&labelColor=222222&color=111111)
+![React](https://img.shields.io/badge/React-19-111111?style=flat-square&labelColor=222222&color=111111)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-111111?style=flat-square&labelColor=222222&color=111111)
+![Auth](https://img.shields.io/badge/auth-passkeys%20only-111111?style=flat-square&labelColor=222222&color=111111)
+![i18n](https://img.shields.io/badge/i18n-NL%20%C2%B7%20EN%20%C2%B7%20FR%20%C2%B7%20DE-111111?style=flat-square&labelColor=222222&color=111111)
+![Hosting](https://img.shields.io/badge/hosting-EU%20own%20node-111111?style=flat-square&labelColor=222222&color=111111)
 
 [Product](#-what-rout-is) ·
 [Architecture](#-architecture) ·
@@ -33,21 +31,6 @@ Privacy by design. Passkeys and cryptographic cards connect your digital and phy
 [Contributing](#-contributing)
 
 </div>
-
-<table>
-  <tr>
-    <td width="74%"><img src="docs/screenshots/home-desktop.webp" alt="ROUT home page on a desktop screen" /></td>
-    <td width="26%"><img src="docs/screenshots/home-mobile.webp" alt="ROUT home page on a phone" /></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/profiles-desktop.webp" alt="ROUT Profiles product page on a desktop screen" /></td>
-    <td><img src="docs/screenshots/profiles-mobile.webp" alt="ROUT Profiles product page on a phone" /></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/qr-studio-desktop.webp" alt="ROUT QR Studio product page on a desktop screen" /></td>
-    <td><img src="docs/screenshots/qr-studio-mobile.webp" alt="ROUT QR Studio product page on a phone" /></td>
-  </tr>
-</table>
 
 ---
 
@@ -60,19 +43,21 @@ Privacy by design. Passkeys and cryptographic cards connect your digital and phy
 5. [Architecture](#-architecture)
 6. [Repository layout](#-repository-layout)
 7. [Security model](#-security-model)
-8. [Getting started](#-getting-started)
-9. [Configuration](#-configuration)
-10. [Database](#-database)
-11. [The Omni worker](#-the-omni-worker)
-12. [Public & machine-readable endpoints](#-public--machine-readable-endpoints)
-13. [Scheduled jobs](#-scheduled-jobs)
-14. [Internationalisation](#-internationalisation)
-15. [Content & documentation pages](#-content--documentation-pages)
-16. [Testing & quality](#-testing--quality)
-17. [Deployment](#-deployment)
-18. [Operations runbook](#-operations-runbook)
-19. [Contributing](#-contributing)
-20. [License](#-license)
+8. [Proof-first security & verification matrix](#proof-first-security--verification-matrix)
+9. [Getting started](#-getting-started)
+10. [Configuration](#-configuration)
+11. [Database](#-database)
+12. [The Omni worker](#-the-omni-worker)
+13. [Public & machine-readable endpoints](#-public--machine-readable-endpoints)
+14. [Scheduled jobs](#-scheduled-jobs)
+15. [Internationalisation](#-internationalisation)
+16. [Content & documentation pages](#-content--documentation-pages)
+17. [Testing & quality](#-testing--quality)
+18. [Deployment](#-deployment)
+19. [Operations runbook](#-operations-runbook)
+20. [Contributing](#-contributing)
+21. [Repository history](#repository-history)
+22. [License](#-license)
 
 ---
 
@@ -192,7 +177,7 @@ All of this runs on European infrastructure (Neon Postgres in `eu-central-1`, Sc
 | Layer | Technology |
 |---|---|
 | Framework | **TanStack Start** `1.168` (SSR + server functions) on **TanStack Router** `1.170`, **React 19** |
-| Build | **Vite 8**, Nitro (Cloudflare Workers by default, Vercel preset on demand), MDX via `@mdx-js/rollup` |
+| Build | **Vite 8**, Nitro (`node-server` self-host target), MDX via `@mdx-js/rollup` |
 | Styling | **Tailwind CSS v4** (`src/styles.css`), Radix UI primitives, `class-variance-authority`, `motion`, `animejs` |
 | 3D & motion | `three`, `@react-three/fiber`, `@react-three/drei`, `troika-three-text`, Rive |
 | Data fetching | **TanStack Query** `5`, TanStack Table |
@@ -213,37 +198,48 @@ All of this runs on European infrastructure (Neon Postgres in `eu-central-1`, Sc
 
 ## 🏗 Architecture
 
-```text
-                                   ┌───────────────────────────────────────────┐
-  Browser                          │              ROUT web app                 │
- ┌──────────────────────────┐      │       TanStack Start (SSR + RPC)          │
- │ React 19 UI              │ HTTP │                                           │
- │  ├─ TanStack Router      │◄────►│  src/routes/*            pages & layouts  │
- │  ├─ TanStack Query       │      │  src/routes/api_.*       server routes    │
- │  └─ i18next (nl/en/fr/de)│      │  *.functions.ts          server functions │
- │                          │      │  *.server.ts             server-only logic│
- │ Crypto enclave worker    │      │                                           │
- │  (keys, E2EE, ledger)    │      │  request-context.ts ─► cookies/headers    │
- │ ALTCHA worker (PoW)      │      │  auth/  Better Auth + 2FA policy          │
- └──────────────────────────┘      │  db/    guarded query gateway ─► neon.ts  │
-                                   └──────────────┬──────────────┬─────────────┘
-                                                  │              │
-                         per-request RLS context  │              │ S3 / SMTP / APIs
-                         (SET LOCAL rout.*)       ▼              ▼
-                                   ┌──────────────────────┐  ┌───────────────────────┐
-                                   │ Neon PostgreSQL (EU) │  │ Scaleway · Brevo ·    │
-                                   │  role: rout_app      │  │ Stripe · bunq · OIDC  │
-                                   │  NOBYPASSRLS, RLS on │  │ providers · Wallets   │
-                                   │  every table         │  └───────────────────────┘
-                                   └──────────┬───────────┘
-                                              │ LISTEN / NOTIFY (new_omni_job)
-                                              ▼
-                                   ┌──────────────────────┐
-                                   │ Omni worker (Bun)    │  media ingest, WebP/WebM,
-                                   │  worker/main.ts      │  optional SPA rendering,
-                                   │  role: rout_omni_... │  SSE /events
-                                   └──────────────────────┘
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#ffffff", "primaryTextColor": "#000000", "primaryBorderColor": "#000000", "lineColor": "#000000", "secondaryColor": "#e5e5e5", "tertiaryColor": "#f5f5f5", "fontFamily": "monospace"}}}%%
+flowchart TB
+    subgraph browser["Browser (untrusted)"]
+        ui["React 19 UI<br/>TanStack Router/Query, i18n nl/en/fr/de"]
+        enclave["Crypto enclave worker<br/>keys, E2EE, sealing"]
+        ui --- enclave
+    end
+    subgraph edge["Own edge (EU, dual-stack)"]
+        caddy["Caddy<br/>TLS, security headers, cert gate"]
+    end
+    subgraph app["Web runtime (own node, generation-pinned)"]
+        ssr["TanStack Start SSR<br/>src/routes/*"]
+        fn["Server functions + API routes<br/>guarded, own caller checks"]
+        auth["Better Auth<br/>passkeys, 2FA, step-up"]
+        ssr --- fn
+        fn --- auth
+    end
+    subgraph data["Data plane"]
+        pg[("PostgreSQL (EU)<br/>RLS, rout_app NOBYPASSRLS")]
+        obj[("Object storage fr-par<br/>media, sealed blobs")]
+    end
+    subgraph async["Async"]
+        worker["Omni worker (Bun)<br/>media, render, SSE"]
+        cron["Cron timers<br/>/api/public/cron/*"]
+    end
+    browser -->|HTTPS| caddy --> app
+    fn -->|transaction-local RLS context| pg
+    fn --> obj
+    pg -->|LISTEN/NOTIFY| worker
+    cron -->|bearer CRON_SECRET| fn
+    classDef mono fill:#ffffff,stroke:#000000,color:#000000;
+    classDef grey fill:#e5e5e5,stroke:#000000,color:#000000;
+    class ui,enclave,caddy,ssr,fn,auth,worker,cron mono;
+    class pg,obj grey;
 ```
+
+Full description, deployment generations and known structural debt:
+[`ARCHITECTURE.md`](ARCHITECTURE.md). Threat boundaries and residual risk:
+[`THREAT_MODEL.md`](THREAT_MODEL.md). Draft decisions that would change
+this shape (four trust zones, five-layer email):
+[`docs/adr/`](docs/adr/README.md) — Draft, not accepted, nothing built.
 
 ### Request lifecycle
 
@@ -389,7 +385,34 @@ ROUT treats security as architecture, not as a feature. These guarantees are enf
 - Cookieless analytics, visit de-duplication without storing referrers (`db/0194_drop_visit_referrer.sql`), dropped birthdates (`db/0161`), scheduled purges of expired data, a sunset scrubber and parental-consent flows for minors.
 - Cookies are `Secure`, `HttpOnly`, `SameSite=Lax` and host-only.
 
-> Found a vulnerability? Please disclose it responsibly through the contact details on `/security`. Do not open a public issue.
+> Found a vulnerability? Follow [`SECURITY.md`](SECURITY.md) (private GitHub advisory preferred). Do not open a public issue.
+
+---
+
+## Proof-first security & verification matrix
+
+Checked 2026-12-26. "Live" means verifiable from outside or from CI today;
+"Partial" and "Pending" are gaps, named as gaps. No row may be quoted
+without its status.
+
+| Claim | How to verify | Status |
+|---|---|---|
+| `rout.be` DNSSEC-signed (alg 13, DS at parent) | `dig +dnssec rout.be DS` and a validating resolver returning `AD` (e.g. Cloudflare DoH `name=rout.be&type=DS`) | **Live** |
+| DMARC apex enforcement | `dig +short _dmarc.rout.be TXT` → `v=DMARC1; p=reject; sp=reject; pct=100` | **Live** |
+| DMARC on transactional subdomain | `dig +short _dmarc.send.rout.be TXT` → currently `p=none` | **Partial** — gap; enforcement is part of draft ADR-0002 |
+| SPF hard fail | `dig +short rout.be TXT`, `dig +short send.rout.be TXT` → currently `~all` (softfail) on both | **Partial** — gap; `-all` only when every sender is inventoried |
+| Ed25519 audit-checkpoint signatures | Production generation 58 (#286) deployed the signer via `rout_overlay_audit`; public pin `RLMlUNUl5zFR2KEOEkh797eTzDgcSx4feeV4BNZHaPo`; checkpoint for day 2026-12-25 (created 2026-12-26T03:20:37.781Z, last_id 125, row_count 123, `signature_alg` ed25519) verified `verify(pin,message,signature)=true` with negative control `false` (checked 2026-12-26 04:20 CET; health 200, schema 0338) | **Live** — with named limits: console `activate_ok`/timers/OOM **UNVERIFIED**, generation 59 URL-removal/Swift-delete/custody-export still open, old HMAC checkpoints 2026-12-22..24 remain and HMAC verify is offline only |
+| Scanner-proof e-mail sign-in | Mailed link never consumes on `GET`/`HEAD`; `POST` confirm bound to requesting browser + 8-char Crockford code (db/0338, generation 56) | **Live** (code + deploy); end-to-end redeem on a real account is re-proven per release, not assumed |
+| Passkey-first auth, 2FA mandatory for admins | `src/lib/auth/sign-in-policy.ts`, admin guard tests in CI | **Live** |
+| RLS deny-by-default, runtime `NOBYPASSRLS` | `bun run verify:rls` (Z3), `scripts/audit-rls.ts`; transport refuses owner/BYPASSRLS logins | **Live**, with modelled-scope limits named under Verification evidence |
+| Own EU edge, digest-pinned mirrored images | `infra/single-sovereign/`, containers CI (Cosign + SBOM gate) | **Live** (single node; HA is designed, not live) |
+| Database self-hosted in EU | Parity/roles/pgBackRest package exists; production still on Neon (EU) | **Pending** — cutover not done, do not claim otherwise |
+| External security audit | — | **None** — internal evidence only, no audit opinion |
+| FAPI 2 certification | `docs/security/FAPI2-GAP-ANALYSIS.md` | **None** — OIDC provider, not FAPI 2 certified |
+
+Reporting: [`SECURITY.md`](SECURITY.md). Architecture:
+[`ARCHITECTURE.md`](ARCHITECTURE.md). Threat model:
+[`THREAT_MODEL.md`](THREAT_MODEL.md).
 
 ---
 
@@ -397,7 +420,7 @@ ROUT treats security as architecture, not as a feature. These guarantees are enf
 
 ### Prerequisites
 
-- **Bun ≥ 1.4** (the lockfile is `bun.lock`). Node 20.19+ or 22.12+ works for tooling.
+- **Bun 1.3.3 exactly** (pinned in `packageManager`, `engines`, Dockerfiles and CI; the lockfile is `bun.lock`). Node 20.19+ or 22.12+ works for tooling.
 - A **PostgreSQL database on Neon** (EU region recommended), with:
   - an **owner** credential for migrations only, and
   - a **runtime login** that is granted the `rout_app` role (not an owner, not `BYPASSRLS`).
@@ -406,10 +429,10 @@ ROUT treats security as architecture, not as a feature. These guarantees are enf
 ### Install & run
 
 ```sh
-git clone https://github.com/Routbe/rout-compass-explorer.git
-cd rout-compass-explorer
+git clone https://github.com/Routbe/rout.git
+cd rout
 
-bun install
+bun install --frozen-lockfile --ignore-scripts
 
 # Copy the variables you need from ENVIRONMENT.md into .env.local (never commit it)
 #   minimum: DATABASE_URL, PUBLIC_ORIGIN, BETTER_AUTH_SECRET, BETTER_AUTH_URL
@@ -417,7 +440,7 @@ bun install
 bun run dev            # http://localhost:8080 (default port)
 ```
 
-Without a database the public marketing pages, QR Studio and documentation still render. Account features show a clear "not configured" state, and the server logs `[auth] no runtime database configured.`
+Without a database the public pages, QR Studio and documentation still render. Account features show a clear "not configured" state, and the server logs `[auth] no runtime database configured.`
 
 ### Available scripts
 
@@ -433,9 +456,40 @@ Without a database the public marketing pages, QR Studio and documentation still
 | `bun run lint` | ESLint (TypeScript, React Hooks, jsx-a11y, Prettier) |
 | `bun run format` | Prettier write |
 | `bunx tsgo --noEmit` | Fast type check |
-| `bun run build:vercel` | Release-env check, then a build with Nitro's `vercel` preset |
+| `bun run build:selfhost` | Self-host build (`ROUT_SELFHOST_BUILD=true`, Nitro `node-server`) into `dist/` |
+| `bun run verify:selfhost` | Verify a self-host deployment (TLS, health, schema version) |
+| `bun run env:check` | Fail if code reads an env var missing from the inventory |
+| `bun run mail:purge-check` | Fail if retired alias-provider references return |
 | `bun run verify:rls` | Z3 proof of the RLS policies in `db/schema.snapshot.json` |
 | `bun run test:dudect` | dudect timing audit (long; writes `docs/dudect-audit-report.md`) |
+
+### Self-hosting quickstart
+
+The supported production shape is the compose stack in this repository
+(app + Caddy + Valkey; Omni worker and local PostgreSQL are opt-in
+profiles). Full procedure, required env names and verification boundary:
+[`docs/SELFHOST.md`](docs/SELFHOST.md). Runtime settings live **outside**
+the repository, readable only by the operator; never commit them.
+
+```sh
+git clone https://github.com/Routbe/rout.git
+cd rout
+
+# /secure/path/runtime.env holds the required names from docs/SELFHOST.md
+# (PUBLIC_ORIGIN, PRIMARY_DOMAIN, ACME_EMAIL, DATABASE_URL as rout_app,
+#  CRON_SECRET, BETTER_AUTH_SECRET, READYZ_TOKEN, existing KEKs, ...)
+docker compose --env-file /secure/path/runtime.env config --quiet
+docker compose --env-file /secure/path/runtime.env build app
+docker compose --env-file /secure/path/runtime.env up -d
+
+# After DNS + certificate issuance; must pass before any cutover:
+docker compose --env-file /secure/path/runtime.env exec app bun scripts/verify-selfhost.ts
+```
+
+The app refuses to start with an owner database login, a
+superuser/`BYPASSRLS` role, missing TLS, or invalid required settings.
+Migrations are never applied by build or deploy; a human applies them with
+the owner credential (see Database below).
 
 ### Operational scripts (`scripts/`)
 
@@ -653,7 +707,7 @@ The app builds with **Nitro**:
 | Target | How |
 |---|---|
 | **Own server / container** (default) | `bun run build`, then `bun run start` (= `node dist/server/index.mjs`). Every package is bundled into `dist/`, so the folder runs on its own with Node 20.19+ or 22.12+; copy only `dist/` into the image. |
-| **Vercel** | `bun run build:vercel` (sets `NITRO_PRESET=vercel`). |
+| **Self-host compose** (production shape) | `docker compose --env-file /secure/path/runtime.env up -d` after `build app`; verify with `bun run verify:selfhost`. See [`docs/SELFHOST.md`](docs/SELFHOST.md). Vercel is exited as a runtime; do not add new Vercel dependencies. |
 | **Other hosts** | Any Nitro preset via `NITRO_PRESET=<preset> bun run build`. |
 | **Omni worker** | Separate Docker image on a persistent host (`worker/Dockerfile`). |
 
@@ -686,7 +740,7 @@ The app builds with **Nitro**:
 
 These items are referenced in the code or docs but not yet present in the repository:
 
-- [x] `vercel.json` and the `build:vercel` script (a real Vercel build from this tree is not yet confirmed).
+- [x] Vercel runtime exit: Git disconnected, wildcard removed, production on the own EU node. Project teardown and final rotation remain gated; `build:vercel` no longer exists.
 - [ ] The `db:check` and `release:check` package scripts. Use the direct `bun scripts/...` commands above.
 - [ ] Sealed bookings: live end-to-end booking, guest copy (`bkg`, needs an EXPAND migration), per-guest limit without e-mail, and hardware-passkey binding. (The profile-card request form is sealed since 2026-11-15; a live request is not yet confirmed.)
 - [ ] `public/sw.js`: `src/lib/pwa.ts` registers a service worker, but the file is not checked in, so there is no offline support yet.
@@ -696,7 +750,7 @@ These items are referenced in the code or docs but not yet present in the reposi
 
 ## 🤝 Contributing
 
-The full guide is in [`CONTRIBUTING.md`](CONTRIBUTING.md); security reports follow [`.github/SECURITY.md`](.github/SECURITY.md).
+The full guide is in [`CONTRIBUTING.md`](CONTRIBUTING.md); security reports follow [`SECURITY.md`](SECURITY.md).
 
 1. **Read the design notes first:** root `AGENTS.md` plus the `AGENTS.md` in the folder you touch. They record each decision and why it was made.
 2. Keep business rules **pure** in `*-rules.ts` and cover each rule with a focused test.
@@ -710,6 +764,13 @@ Commit style: short, imperative subject lines (`oauth: enforce pairwise default 
 
 ---
 
+## Repository history
+
+> [!NOTE]
+> The 193 frozen ROUT generations (`rout-001` to `rout-193`) and 32 Compass Navigator generations (`compass-001` to `compass-032`) are indexed in the [history inventory](docs/history/inventory.md), with original names, eras and generation order. This repository is the canonical current development.
+
+---
+
 ## 📄 License
 
 ROUT is free software, licensed under the **GNU Affero General Public License v3.0**. See [`LICENSE`](LICENSE).
@@ -717,5 +778,5 @@ ROUT is free software, licensed under the **GNU Affero General Public License v3
 If you run a modified version as a network service, the AGPL requires you to offer its source code to its users.
 
 <div align="center">
-<sub>Built in Europe · Privacy by design · <a href="https://rout.be">rout.be</a></sub>
+<sub>Built in Europe · <a href="https://rout.be">rout.be</a> · <a href="SECURITY.md">Security</a> · <a href="ARCHITECTURE.md">Architecture</a> · <a href="THREAT_MODEL.md">Threat model</a></sub>
 </div>
