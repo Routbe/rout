@@ -10,12 +10,14 @@ export const Route = createFileRoute("/api_/v1/payments/stripe-webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["STRIPE_SUPPORT_WEBHOOK_SECRET"] || process.env["STRIPE_WEBHOOK_SECRET"];
-        if (!secret) return new Response("Webhook not configured", { status: 503 });
+        const { secretCandidates } = await import("@/lib/dual-secret");
+        const supportSecrets = secretCandidates("STRIPE_SUPPORT_WEBHOOK_SECRET");
+        const secrets = supportSecrets.length > 0 ? supportSecrets : secretCandidates("STRIPE_WEBHOOK_SECRET");
+        if (secrets.length === 0) return new Response("Webhook not configured", { status: 503 });
         const body = await request.text();
         if (body.length > 256 * 1024) return new Response("Too large", { status: 413 });
         const { verifyStripeSignature } = await import("@/lib/webhook-replay");
-        if (!verifyStripeSignature(body, request.headers.get("stripe-signature") ?? "", secret)) return new Response("Invalid signature", { status: 401 });
+        if (!verifyStripeSignature(body, request.headers.get("stripe-signature") ?? "", secrets)) return new Response("Invalid signature", { status: 401 });
         let event: { type?: string; data?: { object?: Record<string, unknown> } };
         try {
           event = JSON.parse(body);

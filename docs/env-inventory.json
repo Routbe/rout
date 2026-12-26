@@ -63,6 +63,20 @@
    "vercelAdmin": true
   },
   {
+   "name": "ALTCHA_HMAC_KEY_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/altcha.server.ts",
+    "src/lib/dual-secret.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "APPLE_APP_BUNDLE_IDENTIFIER",
    "class": "optional-config",
    "owner": "apple",
@@ -194,6 +208,48 @@
    "inCode": false,
    "codeFiles": [],
    "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_SIGNIN_KEY_ID",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/apple-client-secret.server.ts",
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_SIGNIN_PRIVATE_KEY_P8",
+   "class": "optional-secret",
+   "owner": "apple",
+   "rotation": "provider-rotate",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/apple-client-secret.server.ts",
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "APPLE_SIGNIN_TEAM_ID",
+   "class": "optional-config",
+   "owner": "apple",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/auth/apple-client-secret.server.ts",
+    "src/lib/better-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -1995,16 +2051,14 @@
   },
   {
    "name": "IMPROVMX_API_KEY",
-   "class": "optional-secret",
+   "class": "dead-remove",
    "owner": "rout-app",
-   "rotation": "provider-rotate",
+   "rotation": "remove-at-cutover",
    "inCode": true,
    "codeFiles": [
-    "src/lib/alias.server.ts",
-    "src/lib/deployment-status.server.ts",
-    "src/lib/email-aliases.server.ts"
+    "src/lib/forwarding-hotfix.test.ts"
    ],
-   "inEnvironmentMd": true,
+   "inEnvironmentMd": false,
    "vercelRoutTargets": [
     [
      "production",
@@ -2399,6 +2453,20 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "MASTODON_STATE_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/dual-secret.ts",
+    "src/lib/mastodon-auth.server.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {
@@ -4568,6 +4636,20 @@
    "vercelAdmin": false
   },
   {
+   "name": "STRIPE_SUPPORT_WEBHOOK_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "stripe",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/dual-secret.ts",
+    "src/routes/api_.v1.payments.stripe-webhook.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "STRIPE_WEBHOOK_SECRET",
    "class": "optional-secret",
    "owner": "stripe",
@@ -4584,6 +4666,20 @@
      "production"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "stripe",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/dual-secret.ts",
+    "src/routes/api_.public.stripe-webhook.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

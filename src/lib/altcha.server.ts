@@ -25,6 +25,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { sql, withDbContext } from "@/lib/neon";
 import { POW_TIERS, isPowTierIndex, powVerifyBits } from "@/lib/pow-wasm/host";
 import { trustedClientIp } from "@/lib/client-ip";
+import { secretCandidates } from "@/lib/dual-secret";
 
 const TTL_SECONDS = 300;
 /** Same salt as the server-side sign-in throttle key (src/lib/signin-guard.server.ts). */
@@ -63,20 +64,31 @@ let warnedDerived = false;
  * not configured and fails closed, because a public constant would let anyone forge proofs.
  */
 async function hmacKey(): Promise<string | null> {
-  const direct = process.env["ALTCHA_HMAC_KEY"];
-  if (direct && direct.length >= 16) return direct;
+  const keys = await hmacKeys();
+  return keys[0] ?? null;
+}
+
+/**
+ * Dual-secret candidates [CURRENT, PREVIOUS] for ALTCHA_HMAC_KEY:
+ * issuance signs with CURRENT only; verification accepts either, so
+ * rotating the key does not burn proofs already being solved.
+ * The derived fallback (no direct key) is a single candidate.
+ */
+async function hmacKeys(): Promise<string[]> {
+  const direct = secretCandidates("ALTCHA_HMAC_KEY").filter((k) => k.length >= 16);
+  if (direct.length > 0) return direct;
   const { resolveAuthSecret } = await import("@/lib/better-auth.server");
   const dbUrl = process.env["DATABASE_URL"];
   const seed = resolveAuthSecret()?.secret ?? (dbUrl && dbUrl.length >= 16 ? dbUrl : null);
   if (!seed) {
     console.error("[pow] No ALTCHA_HMAC_KEY, BETTER_AUTH_SECRET or DATABASE_URL set: bot check refuses all proofs.");
-    return null;
+    return [];
   }
   if (!warnedDerived) {
     warnedDerived = true;
     console.warn("[pow] ALTCHA_HMAC_KEY not set — using a key derived from the auth secret.");
   }
-  return createHash("sha256").update(`rout-altcha:${seed}`).digest("hex");
+  return [createHash("sha256").update(`rout-altcha:${seed}`).digest("hex")];
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -105,6 +117,16 @@ export async function egressBucketHash(request: Request): Promise<string> {
   const bucket = egressBucket(request);
   if (!key) return sha256(`rout.pow.bucket|${bucket}`).slice(0, 16);
   return createHmac("sha256", key).update(`rout.pow.bucket|${bucket}`).digest("hex").slice(0, 16);
+}
+
+/** Bucket hashes under every dual-secret candidate (verify side). */
+async function egressBucketHashes(request: Request): Promise<string[]> {
+  const keys = await hmacKeys();
+  const bucket = egressBucket(request);
+  if (keys.length === 0) return [sha256(`rout.pow.bucket|${bucket}`).slice(0, 16)];
+  return keys.map((key) =>
+    createHmac("sha256", key).update(`rout.pow.bucket|${bucket}`).digest("hex").slice(0, 16),
+  );
 }
 
 /** Binding for the current request + action class. */
@@ -166,8 +188,8 @@ export async function verifyAltcha(
 ): Promise<AltchaResult> {
   if (!payload) return { ok: false, reason: "missing" };
   // No server secret: refuse everything, whatever the payload claims.
-  const key = await hmacKey();
-  if (!key) return { ok: false, reason: "not_configured" };
+  const keys = await hmacKeys();
+  if (keys.length === 0) return { ok: false, reason: "not_configured" };
   let p: {
     v?: unknown;
     algorithm?: unknown;
@@ -222,14 +244,24 @@ export async function verifyAltcha(
     return { ok: false, reason: "binding_mismatch" };
   }
   if (expected.bucketHash !== undefined && params.get("bkt") !== expected.bucketHash) {
-    return { ok: false, reason: "binding_mismatch" };
+    // Dual-secret overlap: a proof issued before rotation carries the
+    // bucket hash under PREVIOUS. Accept any candidate's hash for
+    // this same egress bucket; another network still mismatches all.
+    const accepted = opts.request ? await egressBucketHashes(opts.request) : [];
+    if (!params.get("bkt") || !accepted.includes(params.get("bkt")!)) {
+      return { ok: false, reason: "binding_mismatch" };
+    }
   }
 
   if (!safeEqual(seedForSalt(salt), challenge)) return { ok: false, reason: "bad_solution" };
-  const expectedSig = createHmac("sha256", key)
-    .update(`rout.pow.v2|${salt}|${challenge}`)
-    .digest("hex");
-  if (!safeEqual(expectedSig, signature)) return { ok: false, reason: "bad_signature" };
+  let signatureOk = false;
+  for (const key of keys) {
+    const expectedSig = createHmac("sha256", key)
+      .update(`rout.pow.v2|${salt}|${challenge}`)
+      .digest("hex");
+    if (safeEqual(expectedSig, signature)) signatureOk = true;
+  }
+  if (!signatureOk) return { ok: false, reason: "bad_signature" };
 
   // Memory-hard work check with the same WASM engine the worker solved in.
   let bits: number;

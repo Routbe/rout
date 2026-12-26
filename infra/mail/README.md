@@ -20,7 +20,8 @@ proof (see `docs/security/MAIL-EXIT-6A.md`).
   (`MAIL_ALIAS_PROVIDER=stalwart`, `MAIL_6A_ALIAS_ENDPOINT`): the sidecar
   applies create/pause/delete to the Stalwart directory under the
   alias-engine state machine and acks with the alias; the app fails
-  closed on any mismatch. ImprovMX stays the default until cutover.
+  closed on any mismatch. Until cutover the default is disabled:
+  aliases stay `pending`, no third-party provider is called.
 
 
 ## Backup diode (Exit F)
@@ -76,7 +77,7 @@ and IMAPS do not depend on that proof.
   out): role mailboxes, member-alias policy (exact
   `username@rout.be`, never catch-all), transactional streams,
   feature-flag defaults that preserve today
-  (`MAIL_TRANSPORT=infomaniak-smtp`, `MAIL_ALIAS_PROVIDER=improvmx`,
+  (`MAIL_TRANSPORT=infomaniak-smtp`, `MAIL_ALIAS_PROVIDER=disabled`,
   `MAIL_EGRESS_MODE=direct|wireguard-relay`).
 - `dns-desired.json` + `mta-sts/*.txt` — desired DNS per domain:
   MX mx1/mx2, SPF `v=spf1 mx -all`, DMARC p=reject/sp=reject/

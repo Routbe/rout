@@ -212,7 +212,7 @@ export const bulkGrantVipToUsers = createServerFn({ method: "POST" })
     return bulkGrantVip({ ...data, adminId: context.userId });
   });
 
-/** Bulk-retry the ImprovMX alias sync for the selected accounts. */
+/** Bulk-retry the alias sync for the selected accounts. */
 export const bulkRetryAlias = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) =>
@@ -274,7 +274,7 @@ export const banUser = createServerFn({ method: "POST" })
     return setBan({ ...data, adminId: context.userId });
   });
 
-/** Handle change / VIP short-handle grant, synced with ImprovMX. */
+/** Handle change / VIP short-handle grant, synced with the alias provider. */
 export const assignHandle = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) =>
@@ -381,7 +381,7 @@ export const listTransactions = createServerFn({ method: "POST" })
     return fetchTransactionsPage(data);
   });
 
-/** ImprovMX alias monitoring. */
+/** Alias monitoring. */
 export const listAliases = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => pageInput.parse(data ?? {}))
@@ -458,7 +458,7 @@ export const markPaymentManually = createServerFn({ method: "POST" })
     return markUserPaid({ ...data, adminId: context.userId });
   });
 
-/** Drains the ImprovMX sync queue, or requeues everything that failed. */
+/** Drains the alias sync queue, or requeues everything that failed. */
 export const runAliasSync = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) =>
@@ -718,7 +718,7 @@ export const myVipConsoleRole = createServerFn({ method: "GET" })
     return { role, allowed: role !== null };
   });
 
-/** Profiles holding an active VIP short-handle grant, incl. ImprovMX sync state. */
+/** Profiles holding an active VIP short-handle grant, incl. alias sync state. */
 export const listVipGrants = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
@@ -786,7 +786,7 @@ export const listVipAuditLog = createServerFn({ method: "POST" })
     return fetchVipAuditLog(data);
   });
 
-/** Requeue the ImprovMX alias job for one VIP account. */
+/** Requeue the alias job for one VIP account. */
 export const retryVipAliasSync = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).parse(data))

@@ -3,7 +3,7 @@
 # Stalwart version on staging before use; the schema evolves between
 # releases (infra/mail/README.md). This file is reviewed intent, not a
 # claim that it was booted. Feature flags default to today:
-# MAIL_TRANSPORT=infomaniak-smtp, MAIL_ALIAS_PROVIDER=improvmx,
+# MAIL_TRANSPORT=infomaniak-smtp, MAIL_ALIAS_PROVIDER=disabled,
 # MAIL_EGRESS_MODE=direct. Nothing here routes via a provider: in
 # 6a-direct mode mail never falls back to ImprovMX, Brevo or Infomaniak.
 

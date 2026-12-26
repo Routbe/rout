@@ -3,7 +3,7 @@
  *
  * Setting a forwarding address never activates mail forwarding on its own: the
  * address is stored as unconfirmed together with a single-use token, and the
- * ImprovMX alias is only (re)provisioned once the owner clicks the confirmation
+ * The alias is only (re)provisioned once the owner clicks the confirmation
  * link from that inbox.
  */
 
@@ -170,7 +170,7 @@ export async function requestForwardingConfirmation(
     const username = rows[0]?.["username"] as string | undefined;
     if (username) await pauseAlias(username);
   } catch {
-    /* ImprovMX is optional — never block the opt-in on it. */
+    /* Alias provisioning is optional — never block the opt-in on it. */
   }
 
   // The link origin is fixed server-side; a caller can never choose where the

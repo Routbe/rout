@@ -58,12 +58,14 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `ROUT_AUDIT_UA_SALT` — Server-only random secret salting audit user-agent hashes, separate from every checkpoint signing key. Without it a domain-separated derivation of `BETTER_AUTH_SECRET` is used; without either the UA hash is omitted. Generate fresh at cutover; never copy the legacy signing secret into it (that would keep a checkpoint-forging value in the app environment). Changing it changes UA hashes (correlation discontinuity, accepted at migration).
 - `SESSION_SECRET` — Server-only random secret.
 - `OAUTH_STATE_SECRET` — Server-only random secret.
-- `MASTODON_STATE_SECRET` — Server-only random secret.
+- `MASTODON_STATE_SECRET` — Server-only random secret. Seals the Mastodon OAuth state (AES-GCM).
+- `MASTODON_STATE_SECRET_PREVIOUS` — Optional, verify/open-only dual-secret slot: at rotation move the old `MASTODON_STATE_SECRET` here so in-flight sign-ins still open; remove after the overlap. Never seals.
 - `NEON_AUTH_COOKIE_SECRET` — Server-only random secret.
 - `BOOKING_TOKEN_SECRET` — Older dedicated alias for the booking signing secret, at least 32 characters. Used for signing only when `BOOKING_SIGNING_SECRET` is unset; during rotation it may hold the previous dedicated secret so outstanding v3 links keep verifying. Legacy (pre-v3) links verify against the dedicated secrets or `BETTER_AUTH_SECRET`, only until their own expiry (14 days).
 - `GO_LINK_SECRET` — Server-only random secret, 32+ characters. The only key that signs `/go` links and referral invite proofs (version-tagged `v2.` signatures); there is no fallback to session/auth/database secrets, and signing fails closed without it.
 - `GO_LINK_SECRET_PREVIOUS` — Optional, verify-only. At rotation, move the old `GO_LINK_SECRET` value here and put a fresh value in `GO_LINK_SECRET`: untagged legacy links keep verifying under the previous secret until the explicit sunset `2027-12-23T00:00:00Z` (`GO_LINK_LEGACY_SUNSET` in `src/lib/go-link.server.ts`), after which they land on the confirmation page. Remove this variable at the sunset; it never signs.
-- `ALTCHA_HMAC_KEY` — Server-only random secret.
+- `ALTCHA_HMAC_KEY` — Server-only random secret. Signs proof-of-work challenges.
+- `ALTCHA_HMAC_KEY_PREVIOUS` — Optional, verify-only dual-secret slot: at rotation move the old `ALTCHA_HMAC_KEY` here so proofs already being solved still verify; remove after the overlap. Never signs.
 - `CONTACT_HASH_SALT` — Server-only random secret.
 - `BOOKING_HMAC_KEY` — Server-only random secret, at least 32 characters; hashes external calendar event ids into busy blocks (booking engine, hash v2). Required for calendar sync, which fails closed without it; there is no fallback to `CONTACT_HASH_SALT`.
 - `ADMIN_BOOTSTRAP_TOKEN` — Server-only random secret.
@@ -80,7 +82,9 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `GOOGLE_CLIENT_ID` — OAuth app credential.
 - `GOOGLE_CLIENT_SECRET` — OAuth app credential.
 - `APPLE_CLIENT_ID` — OAuth app credential.
-- `APPLE_CLIENT_SECRET` — OAuth app credential.
+- `APPLE_CLIENT_SECRET` — OAuth app credential. Static fallback only: prefer minting from the .p8 triple below (a pre-minted JWT expires within 6 months).
+- `APPLE_SIGNIN_TEAM_ID` / `APPLE_SIGNIN_KEY_ID` — Apple Developer Team ID and the Key ID of the Sign-in-with-Apple .p8 key. With `APPLE_SIGNIN_PRIVATE_KEY_P8` set, the app mints the ES256 client-secret JWT itself (150-day validity, re-minted automatically).
+- `APPLE_SIGNIN_PRIVATE_KEY_P8` — Server-only secret: contents of the Sign-in-with-Apple .p8 private key (PEM, `\n` escapes accepted). Rotation is additive — deploy a new key, prove sign-in, then revoke the old key in the Apple Developer portal; revoking is what untaints an exposed key.
 - `APPLE_APP_BUNDLE_IDENTIFIER` — OAuth app credential.
 - `GITHUB_CLIENT_ID` — OAuth app credential.
 - `GITHUB_CLIENT_SECRET` — OAuth app credential.
@@ -121,7 +125,6 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `BREVO_ADMIN_EMAIL` — Transactional email / forwarding.
 - `BREVO_SMS_SENDER` — Transactional email / forwarding.
 - `EMAIL_FROM` — Transactional email / forwarding.
-- `IMPROVMX_API_KEY` — Transactional email / forwarding.
 - `CONTACT_ADMIN_EMAIL` — Transactional email / forwarding.
 - `ADMIN_EMAIL` — Transactional email / forwarding.
 - `OWNER_EMAILS` — Transactional email / forwarding.
@@ -131,6 +134,7 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `STRIPE_SECRET_KEY` — Payments and payouts.
 - `STRIPE_PUBLISHABLE_KEY` — Payments and payouts.
 - `STRIPE_WEBHOOK_SECRET` — Payments and payouts.
+- `STRIPE_WEBHOOK_SECRET_PREVIOUS` / `STRIPE_SUPPORT_WEBHOOK_SECRET_PREVIOUS` — Optional, verify-only dual-secret slots for webhook-secret rolls with delayed expiry: events signed under either secret verify during the overlap; remove after Stripe expires the old secret. Never sign.
 - `BUNQ_API_KEY` — Payments and payouts.
 - `BUNQ_ENV` — Payments and payouts.
 - `BUNQ_OAUTH_CLIENT_ID` — Payments and payouts.
@@ -295,7 +299,7 @@ Every value below is server-only, never `VITE_`-prefixed, and must stay identica
 - `ERROR_REPORT_EMAIL` — Recipient of automatic error reports; falls back to `ADMIN_EMAIL`, then the contact address.
 - `MAIL_TRANSPORT` — uniform sovereign transport (Phase 6A exit): exactly `6a-direct` (own Stalwart submission) or `infomaniak-smtp`; any other value fails closed with no Brevo/Postmark fallback. When unset, legacy `MAIL_PROVIDER` applies during the staged cutover. See `docs/security/MAIL-EXIT-6A.md`.
 - `MAIL_6A_SMTP_HOST`, `MAIL_6A_SMTP_PORT` (465/587), `MAIL_6A_USER_AUTH` / `MAIL_6A_PASS_AUTH`, `MAIL_6A_USER_SYSTEM` / `MAIL_6A_PASS_SYSTEM` — Stalwart submission for `6a-direct`; host and passwords have no defaults.
-- `MAIL_ALIAS_PROVIDER` — `improvmx` (default, legacy) or `stalwart` (own 6A alias engine via `MAIL_6A_ALIAS_ENDPOINT` + `MAIL_6A_ALIAS_TOKEN` sidecar contract); any other value fails closed.
+- `MAIL_ALIAS_PROVIDER` — only `stalwart` (own 6A alias engine via `MAIL_6A_ALIAS_ENDPOINT` + `MAIL_6A_ALIAS_TOKEN` sidecar contract) selects a provider; unset/empty disables alias provisioning (aliases stay `pending`) and any other value fails closed. There is no third-party alias provider and no code default.
 
 ## Ghost Mode rewrite (sovereign AI, added 2026-11-15)
 - `SOVEREIGN_AI_API_KEY` with either `INFOMANIAK_AI_PRODUCT_ID` (Infomaniak AI Tools) or `SOVEREIGN_AI_BASE_URL` (any OpenAI-compatible https endpoint); optional `SOVEREIGN_AI_MODEL`, `SOVEREIGN_AI_FALLBACK_MODEL`. Not configured → the rewrite is unavailable; text is never logged.

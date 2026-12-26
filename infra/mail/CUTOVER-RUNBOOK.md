@@ -3,7 +3,8 @@
 Status: **prepared, not executed.** Every numbered step that touches
 live DNS, mail, flags or providers needs its own explicit akkoord.
 Defaults today: `MAIL_TRANSPORT=infomaniak-smtp`,
-`MAIL_ALIAS_PROVIDER=improvmx`, `MAIL_EGRESS_MODE=direct`. Desired
+`MAIL_ALIAS_PROVIDER=disabled` (fail-closed; aliases pending),
+`MAIL_EGRESS_MODE=direct`. Desired
 state lives in `domains.json` + `dns-desired.json`; the gate is
 `infra/scripts/mail-exit-check.py --apply-ready` (refuses placeholders).
 

@@ -84,6 +84,14 @@ grep -Eq 'ROUT_STANDBY: "?false"?' /tmp/compose-legacy.yml
 # userland-proxy must stay false there (DNAT gateway peer rule).
 grep -q '"userland-proxy":false' docker/daemon.json
 echo "standby_internal_compose_wiring_ok legacy_defaults_ok"
+# CI-only bind guard: production + standby Caddyfiles must never
+# carry default_bind (public edge would go offline); ci/Caddyfile.ci
+# must be Caddyfile.internal plus exactly that loopback bind.
+if grep -q 'default_bind' Caddyfile Caddyfile.internal; then echo "default_bind leaked into prod/standby Caddyfile" >&2; exit 1; fi
+grep -q 'default_bind 127.0.0.1 ::1' ci/Caddyfile.ci
+grep -v 'default_bind' ci/Caddyfile.ci | grep -v '^\s*# CI-ONLY' | grep -v '^\s*# carry' | grep -v '^\s*# collides' | grep -v '^\s*# loopback pair' | grep -v '^\s*# Caddyfile and standby' > /tmp/caddyfile-ci-stripped
+diff /tmp/caddyfile-ci-stripped Caddyfile.internal >/dev/null || { echo "ci/Caddyfile.ci drifted from Caddyfile.internal beyond default_bind" >&2; exit 1; }
+echo "ci_only_loopback_bind_ok prod_wildcard_ok"
 cleanup() { rc=$?; if [ $rc -ne 0 ]; then $DC ps -a || true; $DC logs --no-color --tail=200 rout rout-admin ci-db caddy unbound fake-brevo-public fake-brevo-admin || true; ss -lntup || true; fi; $DC down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 boot() {
@@ -95,7 +103,7 @@ boot() {
   curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused --resolve rout.be:443:127.0.0.1 https://rout.be/api/public/health > /tmp/health.json
   cat /tmp/health.json; echo
   grep -q '"status":"operational"' /tmp/health.json
-  grep -q '"schema":"0337"' /tmp/health.json
+  grep -q '"schema":"0338"' /tmp/health.json
   curl -fsSk --resolve rout.be:443:127.0.0.1 https://rout.be/api/healthz >/dev/null
   curl -fsSk --resolve rout.dlp.li:443:127.0.0.1 https://rout.dlp.li/api/healthz >/dev/null
   # Admin isolation: public build must not serve admin, admin host only portal.
@@ -125,9 +133,13 @@ boot() {
   # Backends listen on 127.0.0.1:3000/3001 only, never wildcard.
   ss -lntup > /tmp/ss.txt 2>/dev/null || ss -lntu > /tmp/ss.txt
   cat /tmp/ss.txt
+  # CI Caddy binds loopback only (ci/Caddyfile.ci default_bind):
+  # runner 127.0.0.2:443 makes the production wildcard bind fail.
+  # Both loopback stacks must listen; wildcard would reintroduce it.
   for spec in 'tcp 80' 'tcp 443' 'udp 443'; do
     set -- $spec
-    grep -E "^$1 .*(\[::\]|\*|0\.0\.0\.0):$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 listener" >&2; exit 1; }
+    grep -E "^$1 .*127\.0\.0\.1:$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 ipv4 loopback listener" >&2; exit 1; }
+    grep -E "^$1 .*\[::1\]:$2[[:space:]]" /tmp/ss.txt >/dev/null || { echo "no $1/$2 ipv6 loopback listener" >&2; exit 1; }
   done
   # Backends: the 127.0.0.1 publish is DNAT (userland-proxy=false on
   # the VM; docker-proxy in CI) -- either way the app sees a bridge
@@ -325,7 +337,7 @@ test "$(docker exec rout-single-rout-1 printenv ROUT_STANDBY)" = false
 # Internal CA at runtime, no ACME: mounted Caddyfile is the internal
 # variant (tls internal, no email directive) and Caddy never logs an
 # ACME attempt while serving the boot/reboot proof above.
-docker inspect rout-single-caddy-1 --format '{{json .Mounts}}' | grep -q 'Caddyfile.internal'
+docker inspect rout-single-caddy-1 --format '{{json .Mounts}}' | grep -q 'ci/Caddyfile.ci'
 docker exec rout-single-caddy-1 grep -q 'tls internal' /etc/caddy/Caddyfile
 if docker exec rout-single-caddy-1 grep -Eq '^[[:space:]]*email[[:space:]]' /etc/caddy/Caddyfile; then echo "internal Caddyfile carries ACME email" >&2; exit 1; fi
 if $DC logs --no-color caddy | grep -qi 'acme'; then echo "caddy attempted ACME in internal mode" >&2; $DC logs --no-color caddy | grep -i 'acme' >&2; exit 1; fi
@@ -364,6 +376,25 @@ CHROME_FLAGS="--ignore-certificate-errors" CHROME_HOST_RESOLVER_RULES="MAP rout.
 for host in rout.be rout.dlp.li; do
   code=$(curl -sk --resolve $host:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://$host/api/auth/magic-link/verify?token=bogus-expired-token&callbackURL=/auth/continue")
   echo "invalid_token $host $code"; test "$code" != 500 || { echo "invalid token 500 on $host" >&2; exit 1; }
+done
+# Scanner HEAD + phone-without-cookie refusal, through Caddy.
+# HEAD is the other scanner verb: 200, no session cookie, nothing
+# consumed. A phone opening the link without the ml_binding cookie
+# and clicking gets a readable HTML refusal, never raw JSON; the
+# gateway refuses before Better Auth, so the token stays unconsumed.
+for host in rout.be rout.dlp.li; do
+  head_out=$(curl -sk --resolve $host:443:127.0.0.1 -I "https://$host/api/auth/magic-link/verify?token=ci-invalid-token-value-0123456789&callbackURL=/auth/continue")
+  echo "head_verify $host $(echo "$head_out" | head -1)"
+  echo "$head_out" | grep -qi '^HTTP/[^ ]* 200' || { echo "HEAD verify not 200 on $host" >&2; exit 1; }
+  if echo "$head_out" | grep -qi '^set-cookie:'; then echo "HEAD verify set a cookie on $host" >&2; exit 1; fi
+  phone=$(curl -sk --resolve $host:443:127.0.0.1 -w '\n%{http_code} %{content_type}' \
+    -H "Origin: https://$host" -H 'Accept: text/html' -H 'Accept-Language: en' \
+    --data 'token=ci-invalid-token-value-0123456789&bind=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
+    "https://$host/api/auth/magic-link/verify")
+  echo "phone_binding_refusal $host $(echo "$phone" | tail -1)"
+  echo "$phone" | tail -1 | grep -q '^403 text/html' || { echo "phone refusal not 403 HTML on $host" >&2; exit 1; }
+  echo "$phone" | grep -q 'different browser' || { echo "phone refusal page unreadable on $host" >&2; exit 1; }
+  if echo "$phone" | grep -q 'magic_link_binding_required'; then echo "phone refusal leaked raw JSON code on $host" >&2; exit 1; fi
 done
 # Zero-IP contract in the real DB: sessions exist, ipAddress always NULL.
 sessions=$($DC exec -T ci-db psql -U postgres -d rout -tAc 'select count(*) from neon_auth.session')

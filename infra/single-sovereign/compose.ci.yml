@@ -26,11 +26,12 @@ services:
     volumes: [./ci/unbound.conf:/etc/unbound/rout.conf:ro]
     ports: ["172.31.240.1:53:53/udp", "172.31.240.1:53:53/tcp", "172.31.241.1:53:53/udp", "172.31.241.1:53:53/tcp"]
   caddy:
-    # Same host-network shape as production; only the TLS issuer
-    # differs (Caddyfile.internal = internal CA, no ACME in CI).
+    # Same host-network shape as production; TLS issuer is the
+    # internal CA and ci/Caddyfile.ci adds a CI-only loopback
+    # default_bind (runner 127.0.0.2:443 vs wildcard collision).
     environment: {ACME_EMAIL: ci@rout.be}
     volumes: !override
-      - ./Caddyfile.internal:/etc/caddy/Caddyfile:ro
+      - ./ci/Caddyfile.ci:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
   fake-brevo-public:

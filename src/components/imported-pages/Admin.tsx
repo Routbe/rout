@@ -733,9 +733,9 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
   const toggleAllSelected = (checked: boolean) =>
     setSelected(checked ? users.map((u) => u.userId) : []);
 
-  // Without the backend ImprovMX key every alias action is a no-op: the whole
-  // sync surface is disabled and replaced by a setup guide.
-  const improvmxReady = aliasHealth?.configured === true;
+  // Without the own 6A alias sidecar configured every alias action is a
+  // no-op: the whole sync surface is disabled and replaced by a setup guide.
+  const aliasReady = aliasHealth?.configured === true;
 
   // Suspending or banning in bulk always needs a written reason.
   const bulkNeedsReason = bulk === "suspend" || bulk === "ban";
@@ -846,7 +846,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
       const res = await syncAliases({ data: { retryFailed, ...(userId ? { userId } : {}) } });
       setAliasQueue(res.queue);
       if (!res.configured) {
-        toast.error(res.error ?? "ImprovMX is not configured.");
+        toast.error(res.error ?? "Alias provider is not configured.");
         return;
       }
       if (res.failed > 0) {
@@ -1134,7 +1134,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
               busy={busy}
               setBusy={setBusy}
               askConfirm={askConfirm}
-              improvmxReady={improvmxReady}
+              aliasReady={aliasReady}
               onSyncNow={onSyncNow}
               refreshAliases={refreshAliases}
               refreshAudit={refreshAudit}
@@ -1770,24 +1770,26 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
           <TabsContent value="network" className="space-y-3">
             <section className="space-y-3 rounded-2xl border border-border bg-card p-4 pb-6 sm:p-5">
               <h2 className="flex items-center gap-2 text-lg font-medium">
-                <Mail className="h-4 w-4" aria-hidden /> ImprovMX aliasing
+                <Mail className="h-4 w-4" aria-hidden /> Alias provisioning (own 6A engine)
               </h2>
 
-              {aliasHealth && !improvmxReady ? (
+              {aliasHealth && !aliasReady ? (
                 <div
-                  data-testid="improvmx-missing-key"
+                  data-testid="alias-provider-not-configured"
                   className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
                 >
-                  <p className="font-semibold">ImprovMX API key missing in environment secrets</p>
+                  <p className="font-semibold">Alias provider not configured</p>
                   <p>
-                    Aliasing is paused: no @rout.be address can be created, renamed or frozen until
-                    the key is available on the server.
+                    Aliasing is paused: no @rout.be address can be created, renamed or frozen
+                    until the own 6A alias sidecar is configured on the server. Aliases stay
+                    pending; there is no third-party fallback.
                   </p>
                   <ol className="list-decimal space-y-0.5 pl-4">
-                    <li>Open improvmx.com → Account → API and copy the private key.</li>
                     <li>
-                      Store it as the backend secret{" "}
-                      <code className="font-mono">IMPROVMX_API_KEY</code> (never in the app code).
+                      Set <code className="font-mono">MAIL_ALIAS_PROVIDER=stalwart</code> with{" "}
+                      <code className="font-mono">MAIL_6A_ALIAS_ENDPOINT</code> and{" "}
+                      <code className="font-mono">MAIL_6A_ALIAS_TOKEN</code> for the internal
+                      sidecar (never in the app code).
                     </li>
                     <li>Come back here and press “Run sync now” to drain the queued aliases.</li>
                   </ol>
@@ -1805,7 +1807,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
                     variant="outline"
                     className="h-8"
                     data-testid="run-sync"
-                    disabled={busy === "sync" || !improvmxReady}
+                    disabled={busy === "sync" || !aliasReady}
                     onClick={() => onSyncNow(false)}
                   >
                     <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Run sync now
@@ -1815,7 +1817,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
                     variant="outline"
                     className="h-8"
                     data-testid="retry-failed"
-                    disabled={busy === "sync" || !improvmxReady}
+                    disabled={busy === "sync" || !aliasReady}
                     onClick={() => onSyncNow(true)}
                   >
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Retry failed
@@ -1831,8 +1833,8 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
                       <span className="font-mono tracking-normal">{aliasHealth.domain}</span>
                     </li>
                     <li>
-                      API key:{" "}
-                      {improvmxReady ? (
+                      Provider:{" "}
+                      {aliasReady ? (
                         <span className="text-emerald-600 dark:text-emerald-400">configured</span>
                       ) : (
                         <span className="text-amber-700 dark:text-amber-300">
@@ -1853,12 +1855,12 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
                 )}
               </div>
 
-              {!improvmxReady ? (
+              {!aliasReady ? (
                 <p
                   data-testid="alias-empty"
                   className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground"
                 >
-                  Configure IMPROVMX_API_KEY to view and sync aliases.
+                  Configure the 6A alias sidecar to view and sync aliases.
                 </p>
               ) : aliases.length === 0 ? (
                 <p
@@ -1924,7 +1926,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
                                   askConfirm({
                                     title: `Delete ${a.alias ?? "this alias"}?`,
                                     description:
-                                      "The ImprovMX forwarder is removed. Incoming mail will bounce.",
+                                      "The alias forwarder is removed. Incoming mail will bounce.",
                                     actionLabel: "Delete alias",
                                     destructive: true,
                                     run: () => onAlias(a, "delete"),

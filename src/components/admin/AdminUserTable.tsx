@@ -50,7 +50,7 @@ export function AdminUserTable({
   busy,
   setBusy,
   askConfirm,
-  improvmxReady,
+  aliasReady,
   onSyncNow,
   refreshAliases,
   refreshAudit,
@@ -59,7 +59,7 @@ export function AdminUserTable({
   busy: string | null;
   setBusy: (v: string | null) => void;
   askConfirm: (c: Confirmation) => void;
-  improvmxReady: boolean;
+  aliasReady: boolean;
   onSyncNow: (retryFailed?: boolean, userId?: string) => Promise<void>;
   refreshAliases: (page?: number, perPage?: number) => void | Promise<void>;
   refreshAudit: (cursor?: string | null) => void | Promise<void>;
@@ -498,7 +498,7 @@ export function AdminUserTable({
                               variant="secondary"
                               className="h-8"
                               data-testid="retry-alias"
-                              disabled={busy === row.userId || !improvmxReady}
+                              disabled={busy === row.userId || !aliasReady}
                               onClick={() => void onSyncNow(false, row.userId)}
                             >
                               <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Retry alias

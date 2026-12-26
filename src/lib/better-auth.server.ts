@@ -20,6 +20,7 @@ import { fediverseSession } from "@/lib/auth/fediverse-session";
 import { recoveryLoginSession } from "@/lib/auth/recovery-login-session";
 import { opaquePasswordAuth } from "@/lib/auth/opaque-password-plugin";
 import { fetchNativeUserInfo, nativeOidcEndpoints } from "@/lib/oauth/native-endpoints";
+import { resolveAppleClientSecret } from "@/lib/auth/apple-client-secret.server";
 
 /**
  * Self-hosted Better Auth — ROUT's own identity layer (System A).
@@ -75,6 +76,24 @@ function pair(id: string, secret: string) {
   const clientId = envAny(id);
   const clientSecret = envAny(secret);
   return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+/**
+ * Apple pair: the client secret is minted from the .p8 triple when
+ * provisioned (APPLE_SIGNIN_TEAM_ID/KEY_ID/PRIVATE_KEY_P8), else the
+ * static APPLE_CLIENT_SECRET as before. See apple-client-secret.server.ts.
+ */
+function applePair() {
+  const clientId = envAny("APPLE_CLIENT_ID");
+  if (!clientId) return null;
+  const clientSecret = resolveAppleClientSecret({
+    APPLE_CLIENT_ID: clientId,
+    APPLE_CLIENT_SECRET: envAny("APPLE_CLIENT_SECRET"),
+    APPLE_SIGNIN_TEAM_ID: env("APPLE_SIGNIN_TEAM_ID"),
+    APPLE_SIGNIN_KEY_ID: env("APPLE_SIGNIN_KEY_ID"),
+    APPLE_SIGNIN_PRIVATE_KEY_P8: env("APPLE_SIGNIN_PRIVATE_KEY_P8"),
+  });
+  return clientSecret ? { clientId, clientSecret } : null;
 }
 
 /** First-party publieke PKCE-client voor de native "ROUT ID"-login (db/78). */
@@ -189,7 +208,7 @@ export function createRoutAuth(request?: Request) {
       scope: ["openid", "profile", "email"],
     });
   }
-  const apple = pair("APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET");
+  const apple = applePair();
   if (apple) socialProviders["apple"] = { ...apple, disableSignUp: true, appBundleIdentifier: env("APPLE_APP_BUNDLE_IDENTIFIER") };
 
   // Explicit linking remains unchanged; public sign-in cannot create accounts implicitly.
@@ -210,7 +229,19 @@ export function createRoutAuth(request?: Request) {
         const { runDeferred } = await import("@/lib/background-task.server");
         await runDeferred(async () => {
           if (!(await mayReceiveSignInMail(email))) return;
-          const url = await linkTourDraft(request, email, issued);
+          const drafted = await linkTourDraft(request, email, issued);
+          // Browser binding: tag the mailed URL for the browser that
+          // requested it (ml_binding cookie, set by the gateway on
+          // POST /sign-in/magic-link). Without the cookie the link
+          // cannot redeem by click — scanner detonation and forwarded
+          // links die at the gateway without consuming the token —
+          // while the code in the same mail stays the cross-device
+          // path. See magic-link-binding.server.ts.
+          const { bindMagicLinkUrl, mlBindingNonceFromRequest } =
+            await import("@/lib/auth/magic-link-binding.server");
+          const url = request
+            ? bindMagicLinkUrl(secret, drafted, mlBindingNonceFromRequest(request))
+            : drafted;
           const { sendLocalizedEmail, localeFromRequest } = await import("@/lib/email.server");
           const { issueLoginCode } = await import("@/lib/login-code.server");
           const code = await issueLoginCode(email, url);
@@ -509,7 +540,7 @@ export function enabledProviders(): string[] {
   if (pair("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")) list.push("google");
   if (pair("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET")) list.push("github");
   if (pair("GITLAB_CLIENT_ID", "GITLAB_CLIENT_SECRET")) list.push("gitlab");
-  if (pair("APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET")) list.push("apple");
+  if (applePair()) list.push("apple");
   if (oidcConfigured()) list.push("oidc");
   if (pair("INFOMANIAK_CLIENT_ID", "INFOMANIAK_CLIENT_SECRET")) list.push("infomaniak");
   return list;
@@ -527,6 +558,7 @@ const PROVIDER_KEYS: Record<string, string[]> = {
 /** Is a sign-in provider fully configured? Names only — never values. */
 export function isProviderConfigured(id: string): boolean {
   if (id === "oidc") return oidcConfigured();
+  if (id === "apple") return Boolean(applePair());
   const keys = PROVIDER_KEYS[id];
   if (!keys) return false;
   return keys.every((k) => Boolean(envAny(k)));
@@ -535,6 +567,12 @@ export function isProviderConfigured(id: string): boolean {
 /** Key NAMES a provider still misses — safe for logs and diagnostics. */
 export function missingProviderKeys(id: string): string[] {
   if (id === "oidc") return oidcConfigured() ? [] : PROVIDER_KEYS["oidc"]!.filter((k) => !envAny(k));
+  if (id === "apple") {
+    if (applePair()) return [];
+    // Either the static secret or the full .p8 triple completes Apple;
+    // name the shorter path (static) plus the client id when absent.
+    return ["APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET"].filter((k) => !envAny(k));
+  }
   const keys = PROVIDER_KEYS[id];
   return keys ? keys.filter((k) => !envAny(k)) : ["*"];
 }

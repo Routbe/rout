@@ -1,6 +1,6 @@
 /**
  * 0333 ZK-database end-to-end against the real OpenBao container and
- * a real replayed 0337 database (CI only, throwaway material).
+ * a real replayed 0338 database (CI only, throwaway material).
  *
  * Uses the production code paths, not doubles:
  *   - OpenBaoUserKeyTransit (src/lib/zkdb/transit.server.ts) over
@@ -17,7 +17,7 @@
  *   provision  publisher side, before replication: provision the
  *              per-user Transit key, seal + blind-index one field,
  *              open + lookup prove the round-trip. The wrapped DEK
- *              then replicates with the rest of the 0337 schema.
+ *              then replicates with the rest of the 0338 schema.
  *   activate   subscriber side, after drain + Merkle 0-drift: open
  *              and lookup the replicated rows, rewrap the wrapped
  *              DEK to the rotated Transit key version under the

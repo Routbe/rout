@@ -111,6 +111,32 @@ open only 80/tcp, 443/tcp and 443/udp.
    (overlay stays); overlay removal removes the patch too, and a
    fresh full overlay or full bundles evict it. Same two-step rule:
    the code generation lands before the patch generation.
+5d. Rout-only audit overlay (#286 Ed25519 checkpoint signer): a
+   generation may carry `secrets: {"rout_overlay_audit": {url,
+   sha256}}` -- a dual-recipient age file whose plaintext may set
+   exactly `ROUT_AUDIT_SIGNING_PRIVATE_KEY` (Ed25519 PKCS#8,
+   base64/base64url), `ROUT_AUDIT_REQUIRE_ED25519=1` and
+   `ROUT_AUDIT_UA_SALT` (>=32 chars), stacked last at
+   `/etc/rout/secrets/rout-overlay-audit.env.age` (0600). It touches
+   nothing else: the legacy `ROUT_AUDIT_SIGNING_SECRET` stays in the
+   rout env as the retained HMAC verify key for pre-#286 checkpoints
+   until a separate unset generation, and `rout-admin` is never
+   touched. Pre-install gates: sha256 + stanzas, then
+   `rout-secrets.py --check-overlay-audit` (real decrypt of installed
+   bundles + overlay/patch when present + candidate, exact allowlist
+   and value shapes, writes nothing); a refused audit overlay leaves
+   installed state byte-identical and the previous signer live. The
+   audit keys are disjoint from overlay/patch keys, so overlay or
+   patch install/removal preserves the audit overlay -- silently
+   dropping it would downgrade checkpoint signing to HMAC. Rollback
+   is `secrets: {"rout_overlay_audit": null}` (only the audit overlay
+   goes). A fresh full-bundle generation while an audit overlay is
+   installed fails closed: remove the audit overlay in its own
+   generation first, so new bundles can neither silently evict nor
+   silently be overridden by the signer overlay. Same two-step rule:
+   the code generation lands before the audit generation. The
+   keypair is generated offline by the operator and the public key
+   pinned out-of-band; only the dual-recipient ciphertext travels.
 6. Every pull phase emits a `ROUT_PULL vm_epoch= generation= phase=
    http_status=/exit_code=/error=` marker to BOTH journal and
    `/dev/console` (Nova console log), with URL query strings and

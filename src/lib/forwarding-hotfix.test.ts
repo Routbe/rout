@@ -65,14 +65,19 @@ import { FRAME_ANCESTORS, securityHeaders } from "./security-headers";
 import { isApprovedHost } from "./app-url";
 import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";
 import { confirmForwardingToken, hashForwardingToken } from "./forwarding.server";
-import { createAlias } from "./alias.server";
+import { aliasHealth, createAlias, deleteAlias, pauseAlias } from "./alias.server";
 import { saveAliasDomains } from "./email-aliases.server";
 
 const TOKEN = "a".repeat(40);
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  // Allowlisted in scripts/check-no-improvmx.ts: legacy names appear here
+  // only as negative cases proving they can never select a provider.
   delete process.env["IMPROVMX_API_KEY"];
+  delete process.env["MAIL_ALIAS_PROVIDER"];
+  delete process.env["MAIL_6A_ALIAS_ENDPOINT"];
+  delete process.env["MAIL_6A_ALIAS_TOKEN"];
   db.aliases.length = 0;
   db.tokenConsumed = false;
 });
@@ -224,76 +229,96 @@ describe("H2 confirmation route", () => {
   });
 });
 
-describe("H3 alias provisioning never blindly overwrites on 409", () => {
-  it("fails closed without ownership proof and sends no PUT", async () => {
+describe("H3 alias provisioning is fail-closed without the own 6A engine", () => {
+  it("disabled by default: a leftover legacy key selects nothing, zero fetch", async () => {
     process.env["IMPROVMX_API_KEY"] = "test-key";
-    const methods: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        methods.push(init?.method ?? "GET");
-        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
-        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
-      }),
-    );
-    const result = await createAlias("jan", "jan@example.com");
-    expect(result).toEqual({ ok: false, reason: "alias_conflict" });
-    expect(methods).not.toContain("PUT");
-  });
-
-  it("G1: saving twice cannot earn ownership of an existing alias", async () => {
-    process.env["IMPROVMX_API_KEY"] = "test-key";
-    const methods: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        methods.push(init?.method ?? "GET");
-        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
-        if ((init?.method ?? "GET") === "PUT") return Response.json({ success: true });
-        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
-      }),
-    );
-    // First save hits the 409 and stores a failed row; the second save must
-    // not treat that self-created row as ownership proof and overwrite.
-    await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
-    expect(db.aliases.every((r) => r.status === "failed")).toBe(true);
-    const second = await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
-    expect(methods).not.toContain("PUT");
-    expect(second.ok && second.state.aliases.every((a) => a.status === "failed")).toBe(true);
-  });
-
-  it("G1: a pending row is not ownership proof in createAlias either", async () => {
-    process.env["IMPROVMX_API_KEY"] = "test-key";
-    db.aliases.push({
-      user_id: "user-1",
-      handle: "jan",
-      domain: "rout.be",
-      forward_to: "attacker@example.com",
-      status: "pending",
-      sync_error: null,
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createAlias("jan", "jan@example.com", "user-1")).toEqual({
+      ok: false,
+      reason: "not_configured",
     });
+    expect(await deleteAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    expect(await pauseAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    expect((await aliasHealth()).configured).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("the retired legacy provider value is invalid, never a guess, zero fetch", async () => {
+    process.env["MAIL_ALIAS_PROVIDER"] = "improvmx";
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createAlias("jan", "jan@example.com", "user-1")).toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
+    expect(await pauseAlias("jan")).toEqual({ ok: false, reason: "not_configured" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("G1: saving member domains twice stays pending, never fake-active, zero fetch", async () => {
+    process.env["IMPROVMX_API_KEY"] = "test-key";
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    const first = await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
+    expect(first.ok && first.state.aliases.every((a) => a.status === "pending")).toBe(true);
+    const second = await saveAliasDomains("user-1", ["rout.be", "dlp.li"]);
+    expect(second.ok && second.state.aliases.every((a) => a.status === "pending")).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sidecar 409 fails closed as alias_conflict and never overwrites", async () => {
+    process.env["MAIL_ALIAS_PROVIDER"] = "stalwart";
+    process.env["MAIL_6A_ALIAS_ENDPOINT"] = "http://127.0.0.1:8899";
+    process.env["MAIL_6A_ALIAS_TOKEN"] = "test-token";
     const methods: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init?: RequestInit) => {
         methods.push(init?.method ?? "GET");
-        if ((init?.method ?? "GET") === "POST") return new Response("conflict", { status: 409 });
-        return Response.json({ alias: { alias: "jan", forward: "someone-else@example.com" } });
+        return new Response("conflict", { status: 409 });
       }),
     );
-    const result = await createAlias("jan", "attacker@example.com", "user-1");
-    expect(result).toEqual({ ok: false, reason: "alias_conflict" });
-    expect(methods).not.toContain("PUT");
+    expect(await createAlias("jan", "jan@example.com", "user-1")).toEqual({
+      ok: false,
+      reason: "alias_conflict",
+    });
+    // Exactly one create attempt: no PUT/overwrite retry of any kind.
+    expect(methods).toEqual(["POST"]);
+  });
+
+  it("sidecar ack must echo the alias; a matching ack succeeds", async () => {
+    process.env["MAIL_ALIAS_PROVIDER"] = "stalwart";
+    process.env["MAIL_6A_ALIAS_ENDPOINT"] = "http://127.0.0.1:8899";
+    process.env["MAIL_6A_ALIAS_TOKEN"] = "test-token";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, alias: "someone-else@rout.be" })),
+    );
+    expect((await createAlias("jan", "jan@example.com", "user-1")).ok).toBe(false);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, alias: "jan@rout.be" })),
+    );
+    expect(await createAlias("jan", "jan@example.com", "user-1")).toEqual({
+      ok: true,
+      alias: "jan@rout.be",
+      forward: "jan@example.com",
+    });
   });
 
   it("refuses reserved system names before any provider call", async () => {
-    process.env["IMPROVMX_API_KEY"] = "test-key";
+    process.env["MAIL_ALIAS_PROVIDER"] = "stalwart";
+    process.env["MAIL_6A_ALIAS_ENDPOINT"] = "http://127.0.0.1:8899";
+    process.env["MAIL_6A_ALIAS_TOKEN"] = "test-token";
     const fetchMock = vi.fn(async () => new Response("ok"));
     vi.stubGlobal("fetch", fetchMock);
     expect(await createAlias("hallo", "attacker@example.com")).toEqual({
       ok: false,
       reason: "reserved_alias",
     });
+    expect(await pauseAlias("hallo")).toEqual({ ok: false, reason: "reserved_alias" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

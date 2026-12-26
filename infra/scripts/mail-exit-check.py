@@ -102,8 +102,9 @@ def check(reg, dns, policies, toml):
     flags = _dict(reg.get("feature_flags"))
     need(flags.get("MAIL_TRANSPORT") == "infomaniak-smtp",
          "default MAIL_TRANSPORT must preserve today (infomaniak-smtp)")
-    need(flags.get("MAIL_ALIAS_PROVIDER") == "improvmx",
-         "default MAIL_ALIAS_PROVIDER must stay improvmx until cutover")
+    need(flags.get("MAIL_ALIAS_PROVIDER") == "disabled",
+         "default MAIL_ALIAS_PROVIDER must stay disabled (fail-closed, "
+         "aliases pending) until the 6A sidecar cutover")
     need(flags.get("MAIL_EGRESS_MODE") in ("direct", "wireguard-relay"),
          "MAIL_EGRESS_MODE must be direct or wireguard-relay, never a provider")
 

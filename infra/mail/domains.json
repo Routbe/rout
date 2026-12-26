@@ -1,5 +1,5 @@
 {
-    "comment": "Exit E desired state: Stalwart replaces ImprovMX (inbound forwarding) and Brevo/SES (transactional) for every owned domain. DESIRED STATE ONLY - nothing here is live, no DNS/mail change happens from this file. Placeholders (REPLACE_*) must be filled from staging proof; infra/scripts/mail-exit-check.py --apply-ready refuses while any remain. ik.me is Infomaniak's domain, not owned, and is deliberately absent.",
+    "comment": "Exit E desired state: Stalwart replaces the legacy inbound forwarder and Brevo/SES (transactional) for every owned domain. DESIRED STATE ONLY - nothing here is live, no DNS/mail change happens from this file. Placeholders (REPLACE_*) must be filled from staging proof; infra/scripts/mail-exit-check.py --apply-ready refuses while any remain. ik.me is Infomaniak's domain, not owned, and is deliberately absent.",
     "domains": [
         {
             "domain": "rout.be",
@@ -35,14 +35,14 @@
             ]
         },
         {
-            "comment": "The ImprovMX exit proper: mx1/mx2.improvmx.com leave the MX set only in the zero-loss window (runbook step 6). rout.dlp.li is the admin web host, not mail: null MX + sp=reject cover it.",
+            "comment": "The legacy-forwarder exit proper: its mx1/mx2 hosts leave the dlp.li MX set only in the zero-loss window (runbook step 6). rout.dlp.li is the admin web host, not mail: null MX + sp=reject cover it.",
             "domain": "dlp.li",
             "inbound": true,
             "mailboxes": [
                 "postmaster@dlp.li",
                 "abuse@dlp.li"
             ],
-            "member_aliases": "exact aliases migrated from ImprovMX, SRS-rewritten forwarding, separate reputation lane from rout.be",
+            "member_aliases": "exact aliases migrated from the legacy forwarder, SRS-rewritten forwarding, separate reputation lane from rout.be",
             "outbound": "forwarding-only",
             "role": "forwarding-and-public-alias-lane",
             "transactional_streams": []
@@ -107,10 +107,10 @@
         "wireguard_relay": "if Infomaniak blocks port 25 or PTR: outbound+inbound via own EU relay node over WireGuard, PROXY v2 preserves client IP for SPF/rate-limits, relay IP carries PTR/SPF/DKIM alignment; flag flip only, same Stalwart queue, zero-loss"
     },
     "feature_flags": {
-        "MAIL_ALIAS_PROVIDER": "improvmx",
+        "MAIL_ALIAS_PROVIDER": "disabled",
         "MAIL_EGRESS_MODE": "direct",
         "MAIL_TRANSPORT": "infomaniak-smtp",
-        "comment": "Defaults preserve today. Cutover flips one flag at a time, each with its own akkoord (CUTOVER-RUNBOOK.md). MAIL_EGRESS_MODE=wireguard-relay is the port-25-blocked path; there is never a fallback to ImprovMX/Brevo/Infomaniak from 6a-direct."
+        "comment": "Alias provisioning is disabled by default (fail-closed, aliases pending) until the own 6A sidecar is proven; cutover flips MAIL_ALIAS_PROVIDER to stalwart with its own akkoord (CUTOVER-RUNBOOK.md). MAIL_EGRESS_MODE=wireguard-relay is the port-25-blocked path; there is never a fallback to a third-party provider or Infomaniak from 6a-direct."
     },
     "mx_hosts": [
         {
