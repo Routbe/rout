@@ -1,6 +1,6 @@
 # EU-PostgreSQL migratieplan — IaC Pad A (dedicated DB-node)
 
-Status: **design-only, 2026-12-24.** Niets hier raakt Neon, de live v9-node,
+Status: **design-only, 2026-12-24; dc4-a uitvoeringsblueprint 2026-12-26 in [`POSTGRES-EU-DC4A-BLUEPRINT.md`](POSTGRES-EU-DC4A-BLUEPRINT.md)** (privaat netwerk, LUKS2, CEPH_1_perf1-start met exacte perf2-overstap, IaC/runbooks in Draft #325). Waar dat document concreter is, wint het; schema-niveau live is inmiddels 0338, de 0337-verwijzingen hieronder lezen als het niveau op het cutover-moment. Niets hier raakt Neon, de live v9-node,
 DNS of Infomaniak aan. Elke fase hieronder heeft een eigen expliciete GO nodig;
 resource-creatie en spending sowieso. Dit document is het uitvoeringsplan voor
 Pad A en bouwt voort op [`SELFHOST-PG18-CUTOVER.md`](SELFHOST-PG18-CUTOVER.md)

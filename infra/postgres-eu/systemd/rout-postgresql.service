@@ -1,0 +1,37 @@
+# PostgreSQL Pad A DB node. Starts only on the unlocked LUKS2
+# mount; the pre-start check refuses any PGDATA that is not on the
+# expected mount, so a locked volume can never become an empty
+# database on the root disk.
+[Unit]
+Description=ROUT EU-PostgreSQL (Pad A, private only)
+After=network-online.target srv-dbdata.mount
+Requires=srv-dbdata.mount
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=postgres
+Group=postgres
+ExecStartPre=/usr/bin/test -f /srv/dbdata/pgdata/PG_VERSION
+ExecStart=/usr/lib/postgresql/18/bin/postgres -D /srv/dbdata/pgdata -c config_file=/etc/rout-db/postgresql.conf -c hba_file=/etc/rout-db/pg_hba.conf -c ident_file=/etc/rout-db/pg_ident.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=5
+# Sandbox: database writes only where it must.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/srv/dbdata /var/run/postgresql /var/spool/pgbackrest
+MemoryMax=6G
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

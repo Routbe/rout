@@ -1,0 +1,70 @@
+# PostgreSQL Pad A single DB node (dc4-a) — rendered config template.
+# Values marked MEASURE are 8 GiB start points, re-tuned in fase-2
+# rehearsal on evidence. Invariants (TLS, listen address, WAL
+# archiving, fsync) are not tuning knobs. Design:
+# docs/POSTGRES-EU-DC4A-BLUEPRINT.md. No secret in this file;
+# certificates arrive via custody to /etc/rout-db/tls (0700).
+#
+# initdb contract (one-time, on the LUKS2 mount only):
+#   initdb --data-checksums --encoding=UTF8 --locale=C.UTF-8 \
+#     --auth-local=peer --auth-host=reject -D /srv/dbdata/pgdata
+
+# --- Network: private address + loopback, never all interfaces ---
+listen_addresses = '10.10.4.21,localhost'
+port = 5432
+unix_socket_directories = '/var/run/postgresql'
+max_connections = 100
+
+# --- TLS: verify-full + mTLS is the only network login path ---
+ssl = on
+ssl_min_protocol_version = 'TLSv1.3'
+ssl_cert_file = '/etc/rout-db/tls/db-server.crt'
+ssl_key_file = '/etc/rout-db/tls/db-server.key'
+ssl_ca_file = '/etc/rout-db/tls/rout-internal-ca.crt'
+# Certificate CN must equal the login role (pg_hba cert verify-full).
+password_encryption = 'scram-sha-256'
+
+# --- Memory (MEASURE in rehearsal; node cap 8 GiB) ---
+shared_buffers = '2GB'
+effective_cache_size = '5GB'
+maintenance_work_mem = '256MB'
+work_mem = '16MB'
+huge_pages = try
+
+# --- WAL + pgBackRest PITR (RPO <= ~1-5 min) ---
+wal_level = replica
+archive_mode = on
+archive_command = 'pgbackrest --stanza=rout archive-push %p'
+archive_timeout = 60s
+max_wal_senders = 4
+wal_keep_size = '1GB'
+checkpoint_timeout = 15min
+checkpoint_completion_target = 0.9
+# Durability is never traded for IOPS on the perf1 volume.
+fsync = on
+full_page_writes = on
+synchronous_commit = on
+
+# --- Planner hint for the perf1 start (500 IOPS); re-measure ---
+# before and after the perf2 switch, same profile both times.
+random_page_cost = 1.1
+effective_io_concurrency = 16
+
+# --- Logging: enough to prove, never row content ---
+logging_collector = on
+log_directory = 'log'
+log_filename = 'postgresql-%Y-%m-%d.log'
+log_rotation_age = 1d
+log_min_duration_statement = 1000
+log_connections = on
+log_disconnections = on
+log_lock_waits = on
+log_temp_files = 0
+log_statement = 'ddl'
+
+# --- Safety rails ---
+statement_timeout = 0
+idle_in_transaction_session_timeout = 60s
+lock_timeout = 10s
+# data_checksums is an initdb property, not a GUC: verify with
+# pg_controldata / SHOW data_checksums in rehearsal, never set here.

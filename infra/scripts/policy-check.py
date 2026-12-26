@@ -444,6 +444,46 @@ def check(root: Path = ROOT) -> list[str]:
         "opentofu/environments/exit-f/main.tf"),
          "exit-f must point single_sovereign at its wired environment")
 
+    # postgres-eu Pad A (Draft #325): private-only DB node in dc4-a,
+    # 0 public 5432/6432, LUKS2 data volume starting on CEPH_1_perf1,
+    # perf2 gated on ticket INK-WZY-83648-794, DATABASE_URL stays on
+    # Neon until the cutover generation. Blueprint:
+    # docs/POSTGRES-EU-DC4A-BLUEPRINT.md.
+    pg_vars = text("opentofu/environments/postgres-eu/variables.tf")
+    pg_main = text("opentofu/environments/postgres-eu/main.tf")
+    pg_tests = text(
+        "opentofu/environments/postgres-eu/tests/postgres_eu.tftest.hcl")
+    need('default     = "CEPH_1_perf1"' in pg_vars
+         and 'contains(["CEPH_1_perf1", "CEPH_1_perf2"], var.data_volume_type)'
+         in pg_vars,
+         "postgres-eu data volume must start on CEPH_1_perf1 with perf2 as the only other type")
+    need("perf2_activation_ref" in pg_vars
+         and "INK-WZY-83648-794" in pg_vars
+         and "INK-WZY-83648-794" in pg_main,
+         "postgres-eu perf2 must stay gated on ticket INK-WZY-83648-794")
+    need('variable "go_evidence_ref"' in pg_vars
+         and "contains([4, 8], var.ram_gb)" in pg_vars,
+         "postgres-eu must gate apply on the GO reference and keep RAM an explicit 4-or-8 decision")
+    need(pg_main.count('resource "openstack_compute_instance_v2"') == 1
+         and 'resource "openstack_networking_floatingip_v2"' not in pg_main
+         and 'check "private_only_topology"' in pg_main
+         and 'check "max_ram_per_node_8gb"' in pg_main,
+         "postgres-eu must stay exactly 1 private-only instance, no floating IP, with topology and 8 GiB checks")
+    need(pg_main.count('remote_ip_prefix  = "${local.app_private_ip}/32"') >= 2
+         and not re.search(
+             r'remote_ip_prefix\s*=\s*"0\.0\.0\.0/0"[^}]*direction\s*=\s*"ingress"',
+             pg_main, re.S)
+         and not re.search(
+             r'direction\s*=\s*"ingress"[^}]*remote_ip_prefix\s*=\s*"0\.0\.0\.0/0"',
+             pg_main, re.S),
+         "postgres-eu ingress 6432/5432 must be scoped to the app private /32, never 0.0.0.0/0")
+    need("private_only_db_node_on_perf1" in pg_tests
+         and "perf2_without_ticket_activation_is_refused" in pg_tests
+         and "ram_above_8gb_is_refused" in pg_tests,
+         "postgres-eu mock tests must cover perf1 topology, perf2 refusal and the >8 GiB refusal")
+    need("single-sovereign postgres-eu" in text("scripts/pre-apply-gate.sh"),
+         "pre-apply gate must validate the postgres-eu environment")
+
     # No secret-shaped values in infra/ (names and placeholders only).
     # A pure command substitution ("$(openssl rand ...)") is generated
     # throwaway material, not a literal value, so it is not flagged;
