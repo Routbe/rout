@@ -142,6 +142,7 @@ The release validator requires only DATABASE_URL and PUBLIC_ORIGIN. The runtime 
 - `BUNQ_PRIVATE_KEY` — Payments and payouts.
 - `BUNQ_PUBLIC_KEY` — Payments and payouts.
 - `BANKING_WEBHOOK_SECRET` — Payments and payouts.
+- `BANKING_WEBHOOK_SECRET_PREVIOUS` — Optional, verify-only dual-secret slot: at rotation move the old `BANKING_WEBHOOK_SECRET` here and put a fresh value in `BANKING_WEBHOOK_SECRET`, so banking notifications presented under either secret verify during the overlap; remove after the sender flip is proven. Never presented by rout itself. A short (<16 chars) value is ignored, and this slot alone does not configure the endpoint.
 - `BANKING_WEBHOOK_HMAC_SECRET` — Payments and payouts.
 - `PAYMENT_BENEFICIARY` — Payments and payouts.
 - `PIX_KEY` — Payments and payouts.
