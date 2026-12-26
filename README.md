@@ -391,7 +391,7 @@ ROUT treats security as architecture, not as a feature. These guarantees are enf
 
 ## Proof-first security & verification matrix
 
-Checked 2026-12-25. "Live" means verifiable from outside or from CI today;
+Checked 2026-12-26. "Live" means verifiable from outside or from CI today;
 "Partial" and "Pending" are gaps, named as gaps. No row may be quoted
 without its status.
 
@@ -401,7 +401,7 @@ without its status.
 | DMARC apex enforcement | `dig +short _dmarc.rout.be TXT` → `v=DMARC1; p=reject; sp=reject; pct=100` | **Live** |
 | DMARC on transactional subdomain | `dig +short _dmarc.send.rout.be TXT` → currently `p=none` | **Partial** — gap; enforcement is part of draft ADR-0002 |
 | SPF hard fail | `dig +short rout.be TXT`, `dig +short send.rout.be TXT` → currently `~all` (softfail) on both | **Partial** — gap; `-all` only when every sender is inventoried |
-| Ed25519 audit-checkpoint signatures | Production generation 57 (#332/#333) shipped the `rout_overlay_audit` delivery path for the signer key | **Pending** — signer **not provisioned**, waits for offline key ceremony; checkpoints are HMAC-signed until then. No live Ed25519 audit signature exists yet |
+| Ed25519 audit-checkpoint signatures | Production generation 58 (#286) deployed the signer via `rout_overlay_audit`; public pin `RLMlUNUl5zFR2KEOEkh797eTzDgcSx4feeV4BNZHaPo`; checkpoint for day 2026-12-25 (created 2026-12-26T03:20:37.781Z, last_id 125, row_count 123, `signature_alg` ed25519) verified `verify(pin,message,signature)=true` with negative control `false` (checked 2026-12-26 04:20 CET; health 200, schema 0338) | **Live** — with named limits: console `activate_ok`/timers/OOM **UNVERIFIED**, generation 59 URL-removal/Swift-delete/custody-export still open, old HMAC checkpoints 2026-12-22..24 remain and HMAC verify is offline only |
 | Scanner-proof e-mail sign-in | Mailed link never consumes on `GET`/`HEAD`; `POST` confirm bound to requesting browser + 8-char Crockford code (db/0338, generation 56) | **Live** (code + deploy); end-to-end redeem on a real account is re-proven per release, not assumed |
 | Passkey-first auth, 2FA mandatory for admins | `src/lib/auth/sign-in-policy.ts`, admin guard tests in CI | **Live** |
 | RLS deny-by-default, runtime `NOBYPASSRLS` | `bun run verify:rls` (Z3), `scripts/audit-rls.ts`; transport refuses owner/BYPASSRLS logins | **Live**, with modelled-scope limits named under Verification evidence |
