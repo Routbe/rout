@@ -11,7 +11,7 @@ describe("mail transport layer (6A exit)", () => {
   it("defaults to infomaniak-smtp with the mailbox sender", () => {
     const r = resolveMailTransport(ik, "auth");
     expect(r.ok && r.transport.kind).toBe("infomaniak-smtp");
-    if (r.ok && r.transport.kind !== "legacy-brevo") {
+    if (r.ok && r.transport.kind !== "legacy-brevo" && r.transport.kind !== "internal-relay") {
       expect(r.transport.host).toBe("mail.infomaniak.com");
       expect(r.transport.fromEmail).toBe("auth@rout.be");
     }
@@ -57,6 +57,21 @@ describe("mail transport layer (6A exit)", () => {
     expect(r.ok && r.transport.kind).toBe("legacy-brevo");
     const r2 = resolveMailTransport({ ...ik, MAIL_TRANSPORT: "", MAIL_PROVIDER: " " }, "auth");
     expect(r2.ok && r2.transport.kind).toBe("infomaniak-smtp");
+  });
+  it("internal-relay is admin-only and refuses leftover provider credentials", () => {
+    const relay = {
+      MAIL_TRANSPORT: "internal-relay", APP_MODE: "admin",
+      ROUT_MAIL_RELAY_URL: "http://rout:3000/api/internal/mail-relay",
+      ROUT_MAIL_RELAY_SECRET: "r".repeat(48),
+    };
+    const r = resolveMailTransport(relay, "auth");
+    expect(r.ok && r.transport.kind).toBe("internal-relay");
+    expect(resolveMailTransport({ ...relay, APP_MODE: "public" }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...relay, BREVO_API_KEY: "xkeysib-synthetic" }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...relay, SMTP_PASS_AUTH: "x" }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...relay, MAIL_PROVIDER: "brevo" }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...relay, ROUT_MAIL_RELAY_URL: "https://rout.be/api/internal/mail-relay" }, "auth").ok).toBe(false);
+    expect(resolveMailTransport({ ...relay, ROUT_MAIL_RELAY_SECRET: "short" }, "auth").ok).toBe(false);
   });
   it("missing infomaniak pass refuses; transportConfigured reflects that", () => {
     expect(resolveMailTransport({}, "auth").ok).toBe(false);

@@ -143,6 +143,13 @@ export default {
         const { handleTlsAllow } = await import("./lib/tls-allow.server");
         return withEdgeHeaders(request, await handleTlsAllow(request), { nonce, mode });
       }
+      // Internal admin mail relay: typed + HMAC-signed, public build
+      // only (handler refuses on admin), Caddy 403s /api/internal/*
+      // from the internet. Admin holds zero provider credentials.
+      if (new URL(request.url).pathname === "/api/internal/mail-relay") {
+        const { handleMailRelay } = await import("./lib/mail-relay.server");
+        return withEdgeHeaders(request, await handleMailRelay(request), { nonce, mode });
+      }
       // One origin, no trailing slashes: a permanent 308 before any rendering (SEO S2).
       const target = mode === "admin" ? null : originRedirect(request);
       if (target) {

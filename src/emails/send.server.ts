@@ -25,6 +25,7 @@ import { sendViaSmtp, SmtpError } from "./smtp.server";
 import { buildBrevoPayload, sendViaBrevo } from "./brevo-driver";
 import { brevoKeyStatus } from "@/lib/brevo-key";
 import { resolveMailTransport } from "./transport";
+import { sendViaMailRelay } from "./mail-relay";
 import { encryptMailEntity, fetchWkdKey, PGP_OUTER_SUBJECT, type PgpOptions } from "./pgp";
 import type { EmailCategory } from "./template-ids";
 
@@ -71,6 +72,9 @@ export interface MailOptions {
   /** Legacy flag; our rendered HTML is always the only body. */
   htmlFirst?: boolean;
   skipAdminAlert?: boolean;
+  /** Internal: set only by the mail-relay handler; a relayed message
+   *  must never be relayed again (loop guard). Never caller-set. */
+  viaRelay?: boolean;
   correlationId?: string;
   /** Opt-in OpenPGP encryption to the recipient (pgp.ts). Default off. */
   pgp?: PgpOptions;
@@ -189,11 +193,46 @@ export async function sendMail(opts: MailOptions): Promise<{ sent: boolean; erro
   if (resolved.warning) console.warn("[Mailer]", resolved.warning, { correlationId });
   const provider = resolved.transport.kind;
   const brevoKey = provider === "legacy-brevo" ? brevoKeyStatus().key : null;
-  const account = provider === "legacy-brevo" ? null : resolved.transport;
+  const account =
+    resolved.transport.kind === "6a-direct" || resolved.transport.kind === "infomaniak-smtp"
+      ? resolved.transport
+      : null;
   if (provider === "legacy-brevo" && !brevoKey) {
     const msg = brevoKeyStatus().error ?? "BREVO_API_KEY ontbreekt.";
     console.error("[Mailer] brevo key refused", { correlationId, provider: "legacy-brevo", errorClass: "brevo_key_config" });
     return { sent: false, error: msg };
+  }
+
+  if (provider === "internal-relay") {
+    // Admin build: zero provider credentials here. The typed message
+    // goes to the public app over the internal relay; branding, header
+    // policy and the provider send happen there, exactly once. PGP is
+    // refused rather than silently downgraded: encrypted mail must not
+    // transit a relay that would see the plaintext body fields.
+    if (opts.viaRelay) return { sent: false, error: "Mail-relay-lus geweigerd." };
+    if (opts.pgp) return { sent: false, error: "PGP-mail wordt niet via de interne relay verstuurd; niets verzonden." };
+    if (!opts.html && !opts.text) return { sent: false, error: "No body was provided for this e-mail." };
+    const relayed = await sendViaMailRelay(process.env, {
+      to: opts.to,
+      correlationId,
+      ...(opts.subject ? { subject: opts.subject } : {}),
+      ...(opts.html ? { html: opts.html } : {}),
+      ...(opts.text ? { text: opts.text } : {}),
+      ...(opts.category ? { category: opts.category } : {}),
+      ...(typeof opts.language === "string" ? { language: opts.language } : {}),
+      ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+      ...(opts.tags ? { tags: opts.tags } : {}),
+      ...(opts.attachments ? { attachments: opts.attachments } : {}),
+      ...(opts.notificationUserId ? { notificationUserId: opts.notificationUserId } : {}),
+    }, remaining());
+    console[relayed.sent ? "info" : "error"]("[Mailer] relay result", {
+      correlationId, provider: "internal-relay", sent: relayed.sent,
+      errorClass: relayed.sent ? null : "relay_refused",
+    });
+    if (!relayed.sent && !opts.skipAdminAlert) {
+      notifyAdminOfFallback({ FAILED_TEMPLATE_ID: opts.category ?? "mail", USED_FALLBACK_ID: "none", RECIPIENT_EMAIL: opts.to, REASON: `${relayed.error ?? "relay failed"} [${correlationId}]` });
+    }
+    return relayed;
   }
   if (!opts.html && !opts.text) {
     console.error("[Mailer] nothing to send: no body supplied", { correlationId, category: opts.category ?? "(none)" });

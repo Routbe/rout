@@ -3539,6 +3539,47 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_MAIL_RELAY_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/mail-relay.ts",
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_MAIL_RELAY_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "generate-new-at-cutover",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/mail-relay.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_MAIL_RELAY_URL",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/emails/mail-relay.ts",
+    "src/emails/transport.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_PROVIDER_PAIRWISE_SECRET",
    "class": "required-secret",
    "owner": "rout-core",
