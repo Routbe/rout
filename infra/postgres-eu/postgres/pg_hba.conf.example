@@ -1,0 +1,35 @@
+# pg_hba Pad A DB node — deny by default, cert-only over the network.
+# Order matters: first match wins, and the final reject lines make
+# the default explicit instead of implied. Invariants asserted by
+# infra/tests/test_postgres_eu_blueprint.py:
+# - no trust, no password/md5/scram network login, no plain host;
+# - network logins only hostssl + cert clientcert=verify-full,
+#   only from the v9 private address 10.10.4.11/32, CN = role;
+# - local peer only for the bootstrap postgres on the node itself.
+#
+# TYPE  DATABASE  USER              ADDRESS         METHOD
+local   all       postgres                          peer
+local   replication rout_backup                     peer
+# Application capabilities via PgBouncer/direct, one login per
+# capability (roles.sql). PgBouncer connects from this same host
+# over loopback with its own client certificate per login role.
+hostssl rout      rout_runtime_app  10.10.4.11/32   cert clientcert=verify-full
+hostssl rout      rout_runtime_auth 10.10.4.11/32   cert clientcert=verify-full
+hostssl rout      rout_runtime_system 10.10.4.11/32 cert clientcert=verify-full
+hostssl rout      rout_omni         10.10.4.11/32   cert clientcert=verify-full
+# Migrator only inside a migration window; role is normally NOLOGIN
+# and activation is a ceremony, not a standing login.
+hostssl rout      rout_migrator     10.10.4.11/32   cert clientcert=verify-full
+# Admin break-glass read path; normally NOLOGIN (roles.sql).
+hostssl rout      rout_admin        10.10.4.11/32   cert clientcert=verify-full
+# PgBouncer server side: loopback mTLS. PgBouncer presents one
+# client certificate (CN=rout_pgbouncer); the ident map restricts
+# exactly which runtime roles that identity may log in as, and
+# nothing else. App certificates never use this map.
+hostssl rout      rout_runtime_app  127.0.0.1/32    cert clientcert=verify-full map=pgbouncer
+hostssl rout      rout_runtime_auth 127.0.0.1/32    cert clientcert=verify-full map=pgbouncer
+hostssl rout      rout_runtime_system 127.0.0.1/32  cert clientcert=verify-full map=pgbouncer
+# Everything else is refused, explicitly, on both families.
+host    all       all               0.0.0.0/0       reject
+host    all       all               ::0/0           reject
+local   all       all                               reject

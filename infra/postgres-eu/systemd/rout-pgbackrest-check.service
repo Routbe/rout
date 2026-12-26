@@ -1,0 +1,21 @@
+# pgBackRest stanza check: proves WAL archiving and repo access
+# are alive between backups. Spool depth beyond the RPO budget is
+# checked by the alert path, not hidden here.
+[Unit]
+Description=ROUT EU-PostgreSQL pgBackRest stanza check
+After=rout-postgresql.service
+Requires=rout-postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+EnvironmentFile=/etc/rout-db/pgbackrest.env
+ExecStart=/usr/bin/pgbackrest --stanza=rout check
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/dbdata /var/spool/pgbackrest /var/log/pgbackrest
+MemoryMax=512M
+TimeoutStartSec=15min

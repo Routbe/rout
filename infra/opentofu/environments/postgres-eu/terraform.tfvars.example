@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (gitignored). No secrets here, ever.
+# Pad A dc4-a blueprint start (docs/POSTGRES-EU-DC4A-BLUEPRINT.md):
+# one private-only DB node next to v9, LUKS2 data volume starting on
+# CEPH_1_perf1. CEPH_1_perf2 only after Infomaniak activates it via
+# ticket INK-WZY-83648-794 and perf2_activation_ref names that
+# confirmation. Still no apply without fase GO + exact plan review +
+# pre-apply gate.
+environment         = "staging"
+project_name        = "PCP-7C2W7G3"
+ram_gb              = 8 # a4-ram8-disk50-perf1; 4 only after measured working set
+image_name          = "Debian 13 trixie"
+availability_zone   = "az-1" # same AZ as v9
+data_volume_size_gb = 20    # start; definitive size after fase-0 measurement
+data_volume_type    = "CEPH_1_perf1"
+# perf2_activation_ref = "" # set only with the INK-WZY-83648-794 confirmation
+# Still required before plan/apply (operator values, no guessing):
+# application_credential_id, go_evidence_ref, key_pair_name

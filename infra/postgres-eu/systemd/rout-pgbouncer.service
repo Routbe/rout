@@ -1,0 +1,30 @@
+# PgBouncer Pad A DB node: transaction pooling, mTLS both sides.
+[Unit]
+Description=ROUT EU-PostgreSQL PgBouncer (mTLS, transaction pooling)
+After=network-online.target rout-postgresql.service
+Requires=rout-postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pgbouncer
+Group=pgbouncer
+ExecStart=/usr/sbin/pgbouncer /etc/rout-db/pgbouncer.ini
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/run/postgresql
+MemoryMax=512M
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target
