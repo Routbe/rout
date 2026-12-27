@@ -125,6 +125,9 @@ fi
 build_one a "$A" "UTC" "builder-a" "alice" 1 022 self "C" | tee "$WORK/build-a.log"
 build_one b "$B" "Pacific/Kiritimati" "builder-b-different-host" "bob" 8 077 "$BMODE" "C.UTF-8" | tee "$WORK/build-b.log"
 
+# Build B may run as nobody with umask 077: make its artifacts
+# readable for the comparison (content is what is compared).
+chmod -R a+rX "$B/src/target/$TARGET/release" 2>/dev/null || sudo chmod -R a+rX "$B/src/target/$TARGET/release"
 UID_A="$(grep -o 'uid=[0-9]*' "$WORK/build-a.log" | head -1 | cut -d= -f2)"
 UID_B="$(grep -o 'uid=[0-9]*' "$WORK/build-b.log" | head -1 | cut -d= -f2)"
 echo "REPRO uid_a=$UID_A uid_b=$UID_B"
