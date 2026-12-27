@@ -175,21 +175,25 @@ function brokerRing(running: Running, slot: string, epoch = 1): Keyring {
 /** Raw frame v2 call for admin/status/framing legs. */
 function rawCall(socketPath: string, data: Uint8Array): Promise<{ status: number; payload: Uint8Array }> {
   return new Promise((resolve, reject) => {
-    const socket = connect({ path: socketPath, allowHalfOpen: true });
+    const socket = connect(socketPath);
     const chunks: Uint8Array[] = [];
     socket.setTimeout(5000, () => reject(new Error("raw call timeout")));
     socket.on("error", reject);
-    socket.on("connect", () => socket.write(data, () => socket.end()));
-    socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
-    socket.on("end", () => {
+    socket.on("connect", () => socket.write(data));
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(new Uint8Array(chunk));
       const all = cat(chunks);
+      if (all.length < 4) return;
       const frameLen = new DataView(all.buffer, all.byteOffset).getUint32(0);
+      if (all.length < 4 + frameLen) return;
       if (all.length !== 4 + frameLen) {
         reject(new Error(`raw response frame invalid: ${all.length} vs ${frameLen}`));
         return;
       }
+      socket.destroy();
       resolve({ status: all[4]!, payload: all.subarray(5) });
     });
+    socket.on("end", () => reject(new Error("raw response truncated")));
   });
 }
 function frame(opcode: number, epoch: number, payload: Uint8Array): Uint8Array {

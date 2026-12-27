@@ -1,7 +1,10 @@
 //! Binary canonical length-prefixed IPC (frame v2). No JSON, no
-//! generic payload: exactly one frame per Unix-socket connection,
-//! then write-side EOF. The broker dispatches only after EOF, so
-//! trailing bytes refuse instead of smuggling a second operation.
+//! generic payload: exactly one frame per Unix-socket connection.
+//! The broker dispatches on the complete frame, refuses trailing
+//! bytes already queued behind it, answers, and closes: a second
+//! operation can never be dispatched on one connection. (No
+//! write-side-EOF requirement: some client runtimes cannot
+//! half-close a Unix socket without losing the response.)
 //!
 //! ```text
 //! request  = u32be(frame_len) || "RKB2" || u8(2) || u8(opcode)
@@ -53,7 +56,7 @@ pub struct Request {
     pub payload: Vec<u8>,
 }
 
-/// Read one request frame plus the mandatory write-side EOF.
+/// Read exactly one request frame.
 /// `Err(status)` is a framing refusal the caller still answers;
 /// `Err(None)` means the peer vanished and no answer is possible.
 pub fn read_request(stream: &mut UnixStream) -> Result<Request, Option<u8>> {
@@ -68,16 +71,20 @@ pub fn read_request(stream: &mut UnixStream) -> Result<Request, Option<u8>> {
     }
     let mut frame = vec![0u8; frame_len];
     stream.read_exact(&mut frame).map_err(|_| None)?;
-    // Exactly one frame: the next read must be EOF. A trailing
-    // byte, or a peer that never half-closes, refuses framing and
-    // nothing is dispatched. Legit clients half-close immediately,
-    // so EOF is already queued; the short timeout only bounds a
-    // peer holding the single-threaded loop hostage.
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+    // Exactly one frame: trailing bytes already queued behind it
+    // (same flight) refuse framing and nothing is dispatched.
+    // EOF or nothing queued dispatches; the connection is closed
+    // after the response either way, so bytes sent later are
+    // drained unread and can never become a second operation.
+    // 1ms peek via read timeout, not O_NONBLOCK: fcntl is not in
+    // the seccomp allowlist, so set_nonblocking would silently
+    // fail and the peek would block for the full read timeout.
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(1)));
     let mut extra = [0u8; 1];
     match stream.read(&mut extra) {
         Ok(0) => {}
-        _ => return Err(Some(STATUS_FRAMING)),
+        Err(_) => {}
+        Ok(_) => return Err(Some(STATUS_FRAMING)),
     }
     if &frame[..4] != MAGIC || frame[4] != VERSION {
         return Err(Some(STATUS_FRAMING));
@@ -100,8 +107,8 @@ pub fn write_response(stream: &mut UnixStream, status: u8, payload: &[u8]) {
     // Drain before close: closing a socket with unread request
     // bytes (peer-denied / framing refusals answer before reading
     // the frame) sends RST and can clobber the response. Legit
-    // clients half-close after one frame, so EOF is immediate;
-    // the bound only caps a peer that never half-closes.
+    // clients that half-close reach EOF immediately; the bound
+    // only caps a peer holding the connection open.
     let _ = stream.set_read_timeout(Some(Duration::from_millis(50)));
     let mut sink = [0u8; 4096];
     let mut drained = 0usize;

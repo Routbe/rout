@@ -2,7 +2,7 @@
 """E2E proof for rout-key-broker + rout-release-gate with EPHEMERAL
 CI keys only. Exercises the real musl binaries over real Unix
 sockets: binary canonical length-prefixed frame v2 (no JSON, cap
-enforced from the prefix, one frame then EOF), SO_PEERCRED
+enforced from the prefix, one frame per connection), SO_PEERCRED
 allow/deny, typed-only RPC incl. the kr2 seal/open zone
 (allowlisted slots, broker CSPRNG nonce, tamper/swap/allowlist
 negatives), provisioning-bundle refusals, monotone epoch,
@@ -256,7 +256,7 @@ try:
         check(call(kr2, 0x14, 1, fields_payload(swapped + [cct, civ]))[0] == 9,
               "kr2 context table outside template refused (allowlist)")
         # Framing negatives: oversize prefix refused without a body,
-        # trailing byte, bad magic, missing EOF.
+        # trailing byte, bad magic.
         check(raw_call(kr2, struct.pack(">I", 131073))[0] == 1,
               "oversize frame prefix refused from prefix alone")
         check(raw_call(kr2, frame(0x7f, 1, b"") + b"\x00")[0] == 1,

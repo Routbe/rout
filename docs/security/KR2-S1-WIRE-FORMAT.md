@@ -162,9 +162,11 @@ instead of masquerading as tampering.
 Binary canonical length-prefixed IPC over the per-zone Unix
 socket `kr2.sock` (`SO_PEERCRED` peer-uid allowlist, 0660 socket
 in a 0750 runtime dir). No JSON anywhere. Exactly one frame per
-connection, then write-side EOF; the broker dispatches only
-after EOF, so trailing bytes refuse instead of smuggling a
-second op.
+connection; the broker dispatches on the complete frame,
+refuses trailing bytes queued behind it, answers and closes,
+so a second op can never be dispatched on one connection.
+No write-side-EOF requirement (some client runtimes cannot
+half-close a Unix socket without losing the response).
 
 ```
 request  = u32be(frame_len) || "RKB2" || u8(2) || u8(opcode)
