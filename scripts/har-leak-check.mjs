@@ -24,12 +24,16 @@
  * exposure) fails the gate.
  *
  * Authenticated vault leg: when HAR_VAULT_STORAGE_STATE (Playwright
- * storageState JSON of a seeded member) and HAR_VAULT_CLAIM_CODE
- * (a seeded rvh1_ handoff code whose secret part is the canary
+ * storageState of the seeded fixture member) and HAR_VAULT_CLAIM_CODE
+ * (the seeded rvh1_ handoff code whose secret part is the canary
  * carrier) are set, the claim page also runs authenticated and the
- * full decrypt flow is HAR-scanned. Without that fixture the leg is
- * reported as not run, never as passed: CI has no seeded member or
- * database yet, so the authenticated flow remains unproven there.
+ * full decrypt flow is HAR-scanned. CI seeds that fixture per run
+ * (compile-time fenced, src/lib/ci-har-fixture.server.ts) and passes
+ * --require-authenticated-vault, so a missing fixture fails the gate
+ * there instead of degrading to a note. Without the flag and the
+ * fixture (local runs) the leg is reported as not run, never passed.
+ * The leg asserts the decrypted workspace summary actually renders:
+ * a sign-in redirect or a failed open can never read as a pass.
  *
  * The HAR files themselves are scanned and deleted in-process: a HAR
  * of a fragment-key page must never become a CI artifact.
@@ -48,6 +52,7 @@ import path from "node:path";
 const args = process.argv.slice(2);
 const urlFlag = args.indexOf("--url");
 const base = (urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:3000").replace(/\/$/, "");
+const requireVaultFixture = args.includes("--require-authenticated-vault");
 const chromeBin = process.env.CHROME_BIN || "google-chrome";
 
 const requireFromWorker = createRequire(new URL("../worker/package.json", import.meta.url));
@@ -180,8 +185,24 @@ try {
     const consoleTexts = [];
     page.on("console", (m) => consoleTexts.push(m.text()));
     page.on("pageerror", (e) => consoleTexts.push(String(e)));
-    await page.goto(`${base}/studio/workspaces/claim#${claimCode}`, { waitUntil: "networkidle", timeout: 60_000 })
-      .catch(() => page.waitForTimeout(2_000).catch(() => {}));
+    await page.goto(`${base}/studio/workspaces/claim#${claimCode}`, { waitUntil: "domcontentloaded", timeout: 60_000 })
+      .catch(() => {});
+    // Proof the authenticated decrypt really happened: the summary
+    // name only renders after the enclave opened the ciphertext.
+    // A sign-in redirect, a refused proof or a dead enclave all
+    // leave it absent and fail here instead of passing on traffic.
+    const summary = await page
+      .getByText("CI HAR fixture workspace", { exact: true })
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => true)
+      .catch(() => false);
+    check("vault-claim-authenticated: decrypted workspace summary rendered", summary);
+    const storage = await page
+      .evaluate(() => {
+        const dump = (s) => Object.fromEntries(Object.keys(s).map((k) => [k, s.getItem(k)]));
+        return { local: dump(localStorage), session: dump(sessionStorage) };
+      })
+      .catch(() => ({ local: {}, session: {} }));
     const finalUrl = page.url();
     await context.close();
     const har = JSON.parse(fs.readFileSync(harPath, "utf8"));
@@ -192,9 +213,18 @@ try {
     check("vault-claim-authenticated: 0 canary on the wire (urls/headers/bodies)", wireHits === 0, `${wireHits} hits`);
     check("vault-claim-authenticated: 0 canary in console/pageerror",
       consoleTexts.filter((t) => t.includes(secret)).length === 0);
+    check("vault-claim-authenticated: 0 canary in localStorage",
+      !JSON.stringify(storage.local).includes(secret));
+    check("vault-claim-authenticated: 0 canary in sessionStorage",
+      !JSON.stringify(storage.session).includes(secret));
+    check("vault-claim-authenticated: stayed on the claim page (no sign-in redirect)",
+      new URL(finalUrl).pathname === "/studio/workspaces/claim", new URL(finalUrl).pathname);
     check("vault-claim-authenticated: fragment stripped from final URL", !finalUrl.includes(secret));
+  } else if (requireVaultFixture) {
+    check("vault-claim-authenticated: fixture present (--require-authenticated-vault)", false,
+      "HAR_VAULT_STORAGE_STATE + HAR_VAULT_CLAIM_CODE must both be set");
   } else {
-    notes.push("note vault-claim-authenticated: NOT RUN (no HAR_VAULT_STORAGE_STATE + HAR_VAULT_CLAIM_CODE fixture; authenticated decrypt flow unproven in CI)");
+    notes.push("note vault-claim-authenticated: NOT RUN (no HAR_VAULT_STORAGE_STATE + HAR_VAULT_CLAIM_CODE fixture)");
   }
 } finally {
   await browser.close();

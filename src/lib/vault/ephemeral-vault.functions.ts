@@ -14,6 +14,12 @@ export const openEphemeralVault = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("@/lib/rate-limit.server");
     enforceRateLimit(`vault-open:${context.userId}`, 10, 60_000);
+    // CI HAR fixture hook: compile-time fenced (inert stub outside CI
+    // fixture builds) and scoped to the one seeded fixture vault;
+    // every other vault falls through to the database below.
+    const { ciHarFixtureVault } = await import("@/lib/ci-har-fixture.server");
+    const fixture = await ciHarFixtureVault(context.userId, data.vaultId, data.claimProof);
+    if (fixture) return fixture;
     const { readVerifiedVault } = await import("./ephemeral-vault.server");
     try {
       const v = await readVerifiedVault(data.vaultId, data.claimProof);

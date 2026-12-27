@@ -1089,6 +1089,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "CI",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/ci-har-fixture-fence.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "CLEANUP_ORIGIN",
    "class": "test-only",
    "owner": "rout-app",
@@ -2045,6 +2058,32 @@
     "src/lib/go-link.server.ts"
    ],
    "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "HAR_FIXTURE_SESSION_TOKEN",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/ci-har-fixture.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "HAR_FIXTURE_VAULT_SECRET",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/ci-har-fixture.server.ts"
+   ],
+   "inEnvironmentMd": false,
    "vercelRoutTargets": [],
    "vercelAdmin": false
   },
@@ -3398,6 +3437,19 @@
    "inCode": true,
    "codeFiles": [
     "src/emails/brevo-driver.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_CI_HAR_FIXTURE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/ci-har-fixture-fence.ts"
    ],
    "inEnvironmentMd": false,
    "vercelRoutTargets": [],

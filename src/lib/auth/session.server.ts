@@ -41,5 +41,10 @@ export function toSessionUser(row: Row): SessionUser {
  * Bluesky/Mastodon sign-in are no longer honoured.
  */
 export async function currentUser(): Promise<SessionUser | null> {
-  return getBridgedUser();
+  // CI HAR fixture hook: compile-time fenced (vite.config.ts resolves
+  // the specifier to an inert stub outside CI fixture builds), so
+  // this is always null in a production bundle. See
+  // src/lib/ci-har-fixture-fence.ts.
+  const { ciHarFixtureUser } = await import("@/lib/ci-har-fixture.server");
+  return (await ciHarFixtureUser()) ?? getBridgedUser();
 }

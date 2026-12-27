@@ -31,10 +31,27 @@ Known, deliberately reported (not failed) behaviour:
   return link from state). The gate now fails if any page leaves the
   canary in the final URL or in `sessionStorage` (except `/sign`,
   above).
-- The vault-claim leg runs unauthenticated in CI, so it proves the
-  sign-in redirect and page load carry no secret. An authenticated
-  leg exists in the script (`HAR_VAULT_STORAGE_STATE` +
-  `HAR_VAULT_CLAIM_CODE`): with a seeded member storageState and a
-  seeded `rvh1_` claim code it HAR-scans the full decrypt flow. CI
-  has no seeded member/database fixture yet, so that leg reports
-  NOT RUN there — never passed — until the fixture lands.
+- The vault claim runs twice. Unauthenticated, it proves the
+  sign-in redirect and page load carry no secret. Authenticated, it
+  runs against an ephemeral seeded fixture
+  (`src/lib/ci-har-fixture.server.ts`): a per-run random session
+  token and vault secret generated in the workflow, zero production
+  credentials, no database. The enclave derives the real claim
+  proof, the fixture verifies it and returns a payload sealed with
+  the real `sealVaultPayload`, and the leg asserts the decrypted
+  workspace summary renders — a redirect or failed open cannot pass.
+  The workflow passes `--require-authenticated-vault`, so the leg
+  fails there instead of reporting NOT RUN if the fixture is absent.
+- The fixture is compile-time fenced, not env-gated: `vite.config.ts`
+  resolves it to an inert stub in every build not explicitly started
+  as a CI fixture build (`ROUT_CI_HAR_FIXTURE=1`, refused outside
+  `CI=true`). The workflow proves the fence on the real `dist`
+  output — fixture marker absent from a normal build, present in
+  the fixture build — before running the gate against the latter.
+- Honest scope: the fixture replaces the Better Auth session
+  lookup, the `public.users` bridge and the
+  `rout_ephemeral_vault_*` SQL functions. It proves the fragment
+  secret's path through an authenticated claim page (wire, Referer,
+  console, storage, final URL) and the real enclave decrypt; it
+  does not prove session resolution, RLS or vault SQL, which keep
+  their own gates.

@@ -4,8 +4,16 @@
 # Playwright records a real HAR per page against the local build and
 # scripts/har-leak-check.mjs scans it for a per-run canary; the HAR
 # itself is deleted in-process and never uploaded as an artifact.
-# No database or secret is needed (throwaway CI values only, same
-# pattern as auth-e2e.yml).
+#
+# The authenticated vault leg runs against an ephemeral seeded
+# fixture (src/lib/ci-har-fixture.server.ts): a per-run random
+# session token + vault secret, zero production credentials, no
+# database. The fixture is compile-time fenced — vite.config.ts
+# resolves it to an inert stub outside a CI fixture build — and this
+# workflow proves the fence on the real dist output before running
+# the gate: marker absent from a normal build, present in the
+# fixture build. The gate runs with --require-authenticated-vault,
+# so the leg can never silently degrade to NOT RUN here.
 name: HAR leak check (fragment keys)
 
 on:
@@ -40,8 +48,18 @@ jobs:
       - name: Install worker deps (playwright-core)
         working-directory: worker
         run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build (self-host target)
-        run: bun run build:selfhost
+      - name: Build (self-host target) and prove the fixture fence
+        run: |
+          set -euo pipefail
+          bun run build:selfhost
+          if grep -rq "ROUT_CI_HAR_FIXTURE_V1" dist; then
+            echo "FAIL: CI HAR fixture marker present in a normal build" >&2
+            exit 1
+          fi
+          echo "ok fixture marker absent from normal build"
+          ROUT_CI_HAR_FIXTURE=1 bun run build:selfhost
+          grep -rq "ROUT_CI_HAR_FIXTURE_V1" dist
+          echo "ok fixture marker present in CI fixture build"
       - name: Start app and run the HAR leak gate
         env:
           ALTCHA_HMAC_KEY: ci-throwaway-pow-hmac-key-not-a-secret
@@ -50,6 +68,30 @@ jobs:
           PORT: "3000"
         run: |
           set -euo pipefail
+          # Ephemeral per-run seed: 32 random bytes each, base64url.
+          # Masked, never printed, dead with the runner.
+          HAR_FIXTURE_VAULT_SECRET="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+          HAR_FIXTURE_SESSION_TOKEN="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+          echo "::add-mask::$HAR_FIXTURE_VAULT_SECRET"
+          echo "::add-mask::$HAR_FIXTURE_SESSION_TOKEN"
+          export HAR_FIXTURE_VAULT_SECRET HAR_FIXTURE_SESSION_TOKEN
+          # Seeded member storageState: the fixture session cookie.
+          node -e '
+            const fs = require("node:fs");
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/har-storage-state.json", JSON.stringify({
+              cookies: [{
+                name: "rout_ci_har_fixture",
+                value: process.env.HAR_FIXTURE_SESSION_TOKEN,
+                domain: "127.0.0.1",
+                path: "/",
+                expires: Math.floor(Date.now() / 1000) + 3600,
+                httpOnly: true,
+                secure: false,
+                sameSite: "Lax",
+              }],
+              origins: [],
+            }), { mode: 0o600 });
+          '
           node dist/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
           APP_PID=$!
           trap 'kill $APP_PID || true; tail -50 "$RUNNER_TEMP/app.log" || true' EXIT
@@ -58,4 +100,6 @@ jobs:
             sleep 2
           done
           curl -sf -o /dev/null http://127.0.0.1:3000/login
-          node scripts/har-leak-check.mjs --url http://127.0.0.1:3000
+          HAR_VAULT_STORAGE_STATE="$RUNNER_TEMP/har-storage-state.json" \
+          HAR_VAULT_CLAIM_CODE="rvh1_0000000000004000800000000000c1a1_$HAR_FIXTURE_VAULT_SECRET" \
+            node scripts/har-leak-check.mjs --url http://127.0.0.1:3000 --require-authenticated-vault
