@@ -1,12 +1,12 @@
 [Unit]
 Description=ROUT single-sovereign bundle (Caddy + rout + rout-admin, Neon 0334)
-After=network-online.target docker.service rout-secrets.service rout-neon-pg.service
+After=network-online.target docker.service rout-secrets.service rout-unbound.service rout-neon-pg.service
 # Wants, not Requires, the Neon set resolver: it runs before the app
 # (After + its Before=rout-single) and re-applies last-good on DNS
 # failure, but a hard resolver failure must not block the whole stack
 # from starting -- container 5432 egress stays fail-closed on the
 # empty sets until the 2-minute timer succeeds, and OnFailure alerts.
-Wants=network-online.target rout-neon-pg.service
+Wants=network-online.target rout-unbound.service rout-neon-pg.service
 Requires=docker.service rout-secrets.service
 OnFailure=rout-alert@%n.service
 [Service]

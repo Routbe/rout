@@ -196,20 +196,30 @@ jobs:
       - name: Neon 5432 set resolver + packet proof (member accept, non-member drop)
         run: |
           set -euo pipefail
-          # Unit logic (injected DNS/nft boundary, named in the test)
-          # plus real nft + real getaddrinfo (/etc/hosts fixture) +
-          # real packets from a br-* netns: SYN to the neon_pg4 set
-          # member on 5432 accepts, SYN to a non-member hits the
-          # explicit counted 5432 drop, and DNS failure afterwards
-          # keeps last-good instead of flushing the set.
+          # Unit logic (injected validated-DNS/nft boundary, named in
+          # the test: AD-required wire parser, pinned EU CIDR
+          # intersection, TTL cap, last-good alert/expiry) plus real
+          # nft + fake validating DNS server on the wire + real
+          # packets from a br-* netns: SYN to the neon_pg4 set member
+          # on 5432 accepts, SYN to a non-member hits the explicit
+          # counted 5432 drop, and an AD-less answer afterwards keeps
+          # last-good instead of flushing the set. The DB TLS pin
+          # (sslmode=verify-full + fingerprint-pinned ISRG roots, no
+          # OS store) is proven against rout-secrets.py directly.
           python3 infra/single-sovereign/ci/test-neon-pg-resolver.py
+          python3 infra/single-sovereign/ci/test-db-tls-pin.py
           sudo python3 infra/single-sovereign/ci/test-neon-pg-resolver.py --real-nft
-          systemd-analyze verify infra/single-sovereign/systemd/rout-neon-pg.service infra/single-sovereign/systemd/rout-neon-pg.timer infra/single-sovereign/systemd/rout-secrets.service infra/single-sovereign/systemd/rout-single.service infra/single-sovereign/systemd/rout-alert@.service
+          systemd-analyze verify infra/single-sovereign/systemd/rout-unbound.service infra/single-sovereign/systemd/rout-neon-pg.service infra/single-sovereign/systemd/rout-neon-pg.timer infra/single-sovereign/systemd/rout-secrets.service infra/single-sovereign/systemd/rout-single.service infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'Before=rout-neon-pg.service rout-single.service' infra/single-sovereign/systemd/rout-unbound.service
           grep -q 'Before=rout-single.service' infra/single-sovereign/systemd/rout-neon-pg.service
-          grep -q 'Wants=network-online.target rout-neon-pg.service' infra/single-sovereign/systemd/rout-single.service
+          grep -q 'rout-secrets.service rout-unbound.service' infra/single-sovereign/systemd/rout-neon-pg.service
+          grep -q 'Wants=network-online.target rout-unbound.service rout-neon-pg.service' infra/single-sovereign/systemd/rout-single.service
           grep -q 'OnUnitActiveSec=2min' infra/single-sovereign/systemd/rout-neon-pg.timer
-          grep -q 'rout-neon-pg.service rout-neon-pg.timer rout-single.service' infra/single-sovereign/scripts/install.sh
+          grep -q 'rout-unbound.service rout-neon-pg.service rout-neon-pg.timer rout-single.service' infra/single-sovereign/scripts/install.sh
+          grep -q '"start", "rout-unbound.service"' infra/single-sovereign/scripts/rout-pull.py
           grep -q '"start", "rout-neon-pg.service"' infra/single-sovereign/scripts/rout-pull.py
+          grep -q 'validator iterator' infra/single-sovereign/unbound/rout.conf
+          grep -q 'auto-trust-anchor-file' infra/single-sovereign/unbound/rout.conf
       - name: Pull agent + systemd units + mock secret download
         run: |
           set -euo pipefail

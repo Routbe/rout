@@ -14,10 +14,12 @@ table inet rout_single
 delete table inet rout_single
 table inet rout_single {
   # Pinned Neon PostgreSQL egress destinations, populated by
-  # rout-neon-pg.service from the DATABASE_URL endpoint (atomic
-  # flush+add transaction, 2-minute refresh, last-good re-applied
-  # on DNS failure; see forward chain). Empty = no Neon egress,
-  # fail-closed by construction.
+  # rout-neon-pg.service from the DATABASE_URL endpoint: only
+  # DNSSEC-validated (AD) A/AAAA from the local Unbound that also
+  # intersect the pinned EU CIDRs (neon-eu-cidrs.json), atomic
+  # flush+add transaction, 2-minute refresh, TTL capped at 300s,
+  # last-good re-applied on failure (alert >1h, expired >12h).
+  # Empty = no Neon egress, fail-closed by construction.
   set neon_pg4 {
     type ipv4_addr
     flags interval

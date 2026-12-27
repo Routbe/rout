@@ -73,11 +73,15 @@ services:
       timeout: 15s
       start_period: 10s
       retries: 12
-  # Local DNSSEC-validating recursive Unbound, ONLY for
-  # pinnedOutboundFetch via ROUT_LOCAL_RESOLVER (gen11). Deliberately
-  # NOT container system DNS (no dns: on apps, Neon resolves via the
-  # standard embedded-DNS/host path) and NO depends_on from apps: an
-  # Unbound hiccup must never block DB/login at boot or reboot.
+  # Local DNSSEC-validating recursive Unbound: pinnedOutboundFetch
+  # via ROUT_LOCAL_RESOLVER (gen11) AND the host rout-neon-pg
+  # resolver, which requires AD-validated A/AAAA from 127.0.0.1:53
+  # intersected with the pinned EU CIDRs. Deliberately NOT container
+  # system DNS (no dns: on apps) and NO depends_on from apps: an
+  # Unbound hiccup must never block DB/login at boot or reboot
+  # (neon-pg keeps last-good, then fails closed with an alert).
+  # rout-unbound.service starts this service before rout-neon-pg;
+  # rout-single's compose up lists it again idempotently.
   # Host-network because icc=false blocks bridge container-to-
   # container traffic; rout.conf binds ONLY loopback + the two pinned
   # bridge gateways (172.31.240.1/241.1), no ports: publish, nft

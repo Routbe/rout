@@ -61,6 +61,7 @@ def main():
                      "rout-custody-export.timer",
                      "rout-storage-check.service",
                      "rout-storage-check.timer",
+                     "rout-unbound.service",
                      "rout-neon-pg.service",
                      "rout-neon-pg.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
@@ -273,6 +274,7 @@ def main():
         assert (root / "etc/systemd/system/rout-custody-export.service").exists()
         assert (root / "etc/systemd/system/rout-storage-check.service").exists()
         assert (root / "etc/systemd/system/rout-storage-check.timer").exists()
+        assert (root / "etc/systemd/system/rout-unbound.service").exists()
         assert (root / "etc/systemd/system/rout-neon-pg.service").exists()
         assert (root / "etc/systemd/system/rout-neon-pg.timer").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
@@ -313,8 +315,10 @@ def main():
         # restarts (install_bundle's nft table replace wiped the
         # neon_pg sets; restarting the app first would run it
         # without DB egress).
-        assert "systemctl enable rout-neon-pg.service rout-neon-pg.timer" \
-            in log, log
+        assert "systemctl enable rout-unbound.service " \
+            "rout-neon-pg.service rout-neon-pg.timer" in log, log
+        assert log.index("systemctl start rout-unbound.service") < \
+            log.index("systemctl start rout-neon-pg.service"), log
         assert "systemctl start rout-neon-pg.timer" in log, log
         assert log.count("systemctl start rout-neon-pg.service") >= 1, log
         assert log.index("systemctl start rout-neon-pg.service") < \
@@ -854,7 +858,12 @@ def main():
         neon_unit = (BUNDLE / "systemd/rout-neon-pg.service").read_text()
         assert "Before=rout-single.service" in neon_unit, neon_unit
         assert "After=network-online.target nftables.service " \
-            "rout-secrets.service" in neon_unit, neon_unit
+            "rout-secrets.service rout-unbound.service" in neon_unit, \
+            neon_unit
+        unbound_unit = (BUNDLE / "systemd/rout-unbound.service").read_text()
+        assert "Before=rout-neon-pg.service rout-single.service" \
+            in unbound_unit, unbound_unit
+        assert "--wait" in unbound_unit and "unbound" in unbound_unit
         assert "CapabilityBoundingSet=CAP_NET_ADMIN " \
             "CAP_DAC_READ_SEARCH" in neon_unit, neon_unit
         neon_timer = (BUNDLE / "systemd/rout-neon-pg.timer").read_text()

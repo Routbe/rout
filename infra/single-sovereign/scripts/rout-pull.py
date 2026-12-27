@@ -1209,6 +1209,10 @@ def rollback_to_prev():
         # Table replace wiped the neon_pg sets; if the restored
         # bundle pins 5432 to them, repopulate before the restart.
         # Log-only here: health_gate below is the rollback verdict.
+        if (SYSTEMD_DIR / "rout-unbound.service").exists():
+            subprocess.run(
+                [SYSTEMCTL, "start", "rout-unbound.service"],
+                capture_output=True, text=True, timeout=180)
         if (SYSTEMD_DIR / "rout-neon-pg.service").exists():
             result = subprocess.run(
                 [SYSTEMCTL, "start", "rout-neon-pg.service"],
@@ -1551,8 +1555,18 @@ def activate():
         # app without DB egress. Guarded for rollback bundles that
         # predate the unit (their ruleset has no pinned sets).
         if (SYSTEMD_DIR / "rout-neon-pg.service").exists():
-            run([SYSTEMCTL, "enable", "rout-neon-pg.service",
-                 "rout-neon-pg.timer"])
+            run([SYSTEMCTL, "enable", "rout-unbound.service",
+                 "rout-neon-pg.service", "rout-neon-pg.timer"])
+            # Validating Unbound first: the resolver requires AD
+            # answers from 127.0.0.1:53. Log-only start -- if it
+            # fails, the strict resolver start below still decides
+            # (fresh last-good passes, no last-good aborts).
+            unbound = subprocess.run(
+                [SYSTEMCTL, "start", "rout-unbound.service"],
+                capture_output=True, text=True, timeout=180)
+            if unbound.returncode != 0:
+                log(f"activate: rout-unbound start rc="
+                    f"{unbound.returncode}; resolver decides")
             run([SYSTEMCTL, "start", "rout-neon-pg.timer"])
             run([SYSTEMCTL, "start", "rout-neon-pg.service"])
         try:

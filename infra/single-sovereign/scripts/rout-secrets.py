@@ -29,6 +29,14 @@ Production contract:
   retained HMAC verify key until a separate unset generation, and
   the admin env is never touched. Any other key or value shape
   fails closed;
+- a Neon DATABASE_URL (*.aws.neon.tech) is pinned to TLS verify-full
+  against the bundle root CA (tls/neon-root-ca.pem, ISRG Root X1+X2,
+  fingerprint-checked here, never the OS store): sslmode is rewritten
+  to verify-full, libpq file parameters are stripped, and
+  DATABASE_TLS_CA_PEM is injected into both runtime envs. A bundle
+  that already carries DATABASE_TLS_* names next to a Neon URL fails
+  closed (two competing TLS policies); a non-Neon URL (future EU
+  PostgreSQL) is left exactly as decrypted, internal-CA env included;
 - both files are decrypted and validated before either is installed;
 - any failure removes both runtime files (fail closed, no stale secrets);
 - secret values are never printed.
@@ -36,12 +44,14 @@ Production contract:
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import re
 import stat
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 # Mail contract (2026-12-19, relay prep 2026-12-26): sign-in mail
@@ -120,6 +130,95 @@ PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
 
 class SecretsError(RuntimeError):
     pass
+
+
+# Neon TLS pin (see module docstring). Neon server certificates chain
+# to ISRG Root X2, cross-signed by ISRG Root X1 (Neon connect-securely
+# docs, checked 2026-12-27); both roots are pinned so either chain
+# verifies, and nothing else does. Fingerprints are the SHA-256 of
+# the DER, as published by Let's Encrypt; the bundle PEM is refused
+# unless it contains exactly these two certificates.
+NEON_ROOT_CA_FINGERPRINTS = {
+    # ISRG Root X1
+    "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+    # ISRG Root X2
+    "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470",
+}
+DATABASE_TLS_NAMES = {
+    "DATABASE_TLS_CA_PEM", "DATABASE_TLS_CERT_PEM",
+    "DATABASE_TLS_KEY_PEM", "DATABASE_TLS_SERVERNAME",
+}
+# libpq file parameters that would compete with the pinned CA.
+DATABASE_URL_TLS_FILE_PARAMS = {
+    "sslcert", "sslkey", "sslrootcert", "sslcrl", "sslpassword",
+}
+
+
+def neon_root_ca_pem() -> str:
+    """Bundle-pinned Neon root CA, single-line \\n-escaped for dotenv."""
+    path = env_path(
+        "ROUT_SECRETS_NEON_ROOT_CA",
+        str(Path(__file__).resolve().parent.parent
+            / "tls" / "neon-root-ca.pem"))
+    check_regular_file(path, "neon root CA", 0o664)  # public CA; fingerprint is the integrity gate
+    text = path.read_text()
+    blocks = re.findall(
+        r"-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+?)"
+        r"-----END CERTIFICATE-----", text)
+    fingerprints = set()
+    for body in blocks:
+        try:
+            der = base64.b64decode(re.sub(r"\s+", "", body),
+                                   validate=True)
+        except Exception as exc:
+            raise SecretsError("neon root CA: invalid PEM") from exc
+        fingerprints.add(hashlib.sha256(der).hexdigest())
+    if fingerprints != NEON_ROOT_CA_FINGERPRINTS:
+        raise SecretsError(
+            "neon root CA: fingerprint mismatch against pinned roots")
+    pem = "\n".join(
+        "-----BEGIN CERTIFICATE-----\n"
+        + "\n".join(re.findall(r".{1,64}", re.sub(r"\s+", "", body)))
+        + "\n-----END CERTIFICATE-----" for body in blocks)
+    # db-tls.ts clean() accepts the literal-\\n single-line form; a
+    # real newline would break single-line dotenv rendering.
+    return pem.replace("\n", "\\n")
+
+
+def pin_neon_tls(values: dict[str, str], label: str) -> dict[str, str]:
+    """Force verify-full + pinned root CA for a Neon DATABASE_URL.
+
+    Returns values unchanged for a non-Neon host. For Neon: refuses a
+    pre-existing DATABASE_TLS_* policy, rewrites sslmode to exactly
+    verify-full (dropping duplicates and libpq file parameters,
+    keeping every other parameter such as channel_binding), and
+    injects DATABASE_TLS_CA_PEM. The URL is rebuilt from parsed
+    parts so credentials are never re-encoded differently: userinfo
+    and path pass through byte-identical.
+    """
+    raw = values.get("DATABASE_URL", "")
+    try:
+        url = urllib.parse.urlsplit(raw)
+        host = (url.hostname or "").lower()
+    except ValueError:
+        return values  # shape errors belong to the app/resolver gates
+    if not host.endswith(".aws.neon.tech"):
+        return values
+    present = sorted(DATABASE_TLS_NAMES & values.keys())
+    if present:
+        raise SecretsError(
+            f"{label}: {','.join(present)} next to a Neon DATABASE_URL "
+            "competes with the pinned root CA; remove it from the bundle")
+    params = [(k, v) for k, v in urllib.parse.parse_qsl(
+        url.query, keep_blank_values=True)
+        if k != "sslmode" and k not in DATABASE_URL_TLS_FILE_PARAMS]
+    params.append(("sslmode", "verify-full"))
+    pinned = dict(values)
+    pinned["DATABASE_URL"] = urllib.parse.urlunsplit((
+        url.scheme, url.netloc, url.path,
+        urllib.parse.urlencode(params), url.fragment))
+    pinned["DATABASE_TLS_CA_PEM"] = neon_root_ca_pem()
+    return pinned
 
 
 def env_path(name: str, default: str) -> Path:
@@ -568,6 +667,10 @@ def load_values(
     validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
     validate(admin_values, ADMIN_REQUIRED,
              ADMIN_FORBIDDEN | ADMIN_MAIL_FORBIDDEN, "rout-admin")
+    # Neon TLS pin last, after every overlay: no overlay can widen it
+    # (overlays cannot set DATABASE_URL or DATABASE_TLS_* at all).
+    app_values = pin_neon_tls(app_values, "rout")
+    admin_values = pin_neon_tls(admin_values, "rout-admin")
     # Cross-bundle relay proof: admin relay mode is only bootable when
     # the public app holds the same current relay secret (it verifies;
     # _PREVIOUS on rout is verify-only and needs no admin counterpart).

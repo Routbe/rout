@@ -1,0 +1,37 @@
+[Unit]
+Description=ROUT validating Unbound (DNSSEC) for pinned outbound + Neon set resolver
+# Split out of rout-single so the validating resolver is up BEFORE
+# rout-neon-pg.service queries it for DNSSEC-validated (AD) Neon
+# A/AAAA answers: with Unbound inside rout-single, the boot-time
+# resolver run could only ever use last-good. rout-single's compose
+# up still lists unbound (idempotent, same container); this unit
+# only guarantees order and readiness. A failure here never blocks
+# the app: rout-neon-pg falls back to last-good and alerts, and
+# pinnedOutboundFetch keeps its existing failure mode.
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+Before=rout-neon-pg.service rout-single.service
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/rout/single-sovereign
+EnvironmentFile=/etc/rout/single-sovereign.env
+ExecStartPre=/usr/bin/python3 scripts/verify-bundle.py /opt/rout/single-sovereign
+# --wait on this one service only: the neon resolver needs a
+# listening validator, not just a created container. The compose
+# healthcheck proves UDP/53 answers on loopback.
+ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait --wait-timeout 60 unbound
+# No ExecStop: rout-single owns compose down for the whole stack;
+# stopping this unit must not take DNS away from a running app.
+TimeoutStartSec=120
+MemoryMax=512M
+MemorySwapMax=0
+TasksMax=256
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
