@@ -21,6 +21,7 @@ describe("provider signing KEK v1 -> v2", () => {
     // Current-only open fails; dual-open with _PREVIOUS set succeeds.
     await expect(openPrivateJwk("kid-a", sealedOld.sealed, sealedOld.iv, NEW)).rejects.toThrow();
     vi.stubEnv("ROUT_PROVIDER_SIGNING_KEK_PREVIOUS", OLD.material);
+    vi.stubEnv("ROUT_KEYRING_KR2_SEALING", "1");
     expect(await openPrivateJwkDual("kid-a", sealedOld.sealed, sealedOld.iv, NEW)).toEqual(JWK);
 
     const rewrapped = await rewrapPrivateJwk("kid-a", sealedOld, NEW);
@@ -50,5 +51,15 @@ describe("provider signing KEK v1 -> v2", () => {
     expect(rotationReason(active, currentFp, now)).toBe("kek_changed");
     expect(rotationReason(active, currentFp, now, await kekFingerprint(OLD))).toBeNull();
     expect(rotationReason(active, currentFp, now, "some-other-fingerprint")).toBe("kek_changed");
+  });
+
+  it("gate off: rewrap is a verified no-op even with _PREVIOUS set", async () => {
+    const sealedOld = await sealPrivateJwk("kid-a", JWK, OLD);
+    vi.stubEnv("ROUT_PROVIDER_SIGNING_KEK_PREVIOUS", OLD.material);
+    // Dual-open (read path) still works; rewrap writes nothing.
+    expect(await openPrivateJwkDual("kid-a", sealedOld.sealed, sealedOld.iv, NEW)).toEqual(JWK);
+    expect(await rewrapPrivateJwk("kid-a", sealedOld, NEW)).toEqual(sealedOld);
+    vi.stubEnv("ROUT_KEYRING_KR2_SEALING", "yes");
+    expect(await rewrapPrivateJwk("kid-a", sealedOld, NEW)).toEqual(sealedOld);
   });
 });

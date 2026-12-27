@@ -3526,6 +3526,19 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_KEYRING_KR2_SEALING",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto/keyring.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_LOCAL_RESOLVER",
    "class": "optional-config",
    "owner": "rout-app",

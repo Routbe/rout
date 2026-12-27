@@ -10,7 +10,11 @@
  * the stored fingerprint tells which KEK sealed a row without revealing it.
  * WebCrypto only, so it runs on workerd and on Vercel alike.
  *
- * Rotation (kid v1 -> v2): set ROUT_PROVIDER_SIGNING_KEK=<new> and
+ * Rotation (kid v1 -> v2) is env-gated like the keyring: until
+ * ROUT_KEYRING_KR2_SEALING is exactly "1", rewrap is a verified
+ * no-op and keys.server.ts does not apply the rotation-window rule,
+ * so this code alone changes no behaviour. Activation sets the gate
+ * together with ROUT_PROVIDER_SIGNING_KEK=<new> and
  * ROUT_PROVIDER_SIGNING_KEK_PREVIOUS=<old>. Sealing always uses the
  * current KEK; opening falls back to the previous KEK only (never a
  * derived-from-auth-secret value), and `rewrapPrivateJwk` re-seals a
@@ -19,6 +23,8 @@
  * for keeping a still-active key readable across the KEK window
  * without forcing that rotation earlier than planned.
  */
+
+import { keyringSealingEnabled } from "../crypto/keyring";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -133,6 +139,7 @@ export async function rewrapPrivateJwk(
 ): Promise<SealedPrivateKey> {
   if (row.fingerprint === (await kekFingerprint(kek))) return row;
   const jwk = await openPrivateJwkDual(kid, row.sealed, row.iv, kek);
+  if (!keyringSealingEnabled()) return row;
   const resealed = await sealPrivateJwk(kid, jwk, kek);
   const verify = await openPrivateJwk(kid, resealed.sealed, resealed.iv, kek);
   if (JSON.stringify(verify) !== JSON.stringify(jwk)) {

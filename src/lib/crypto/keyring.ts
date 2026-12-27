@@ -23,6 +23,20 @@
  *
  * This module never reads a real secret by itself: callers pass the
  * env map, tests pass synthetic material.
+ *
+ * Env gate (100% no-op until activation): kr2 sealing starts only
+ * when ROUT_KEYRING_KR2_SEALING is exactly "1" in the same env map.
+ * With the gate unset or any other value the write path is frozen at
+ * the pre-keyring behaviour: seals are legacy untagged ciphertext
+ * under the v1 material (the _PREVIOUS slot when present, else the
+ * current slot) with the legacy derivation and original AAD, the
+ * first pepper candidate is the legacy v1 hash, and rewrap returns
+ * the row unchanged. A generation carrying only this code therefore
+ * writes nothing a rollback to pre-keyring code cannot open. The
+ * read path is never gated: dual-open and dual-lookup stay active
+ * so turning the gate back off after activation still opens kr2
+ * rows. Activation is one deliberate generation: gate "1" together
+ * with current=<new> and _PREVIOUS=<old>, per key, on its own GO.
  */
 
 export type KeyringEnv = Record<string, string | undefined>;
@@ -33,6 +47,13 @@ export interface Keyring {
   currentKid: Kid;
   /** kid -> material, only for configured slots. */
   materials: Partial<Record<Kid, string>>;
+  /** True only when ROUT_KEYRING_KR2_SEALING is exactly "1". */
+  sealingEnabled: boolean;
+}
+
+/** The one activation switch for kr2 sealing; anything but "1" is off. */
+export function keyringSealingEnabled(env: KeyringEnv = process.env): boolean {
+  return env["ROUT_KEYRING_KR2_SEALING"] === "1";
 }
 
 const enc = new TextEncoder();
@@ -52,12 +73,13 @@ export function readKeyring(
 ): Keyring | null {
   const current = env[name]?.trim();
   if (!current || current.length < minLength) return null;
+  const sealingEnabled = keyringSealingEnabled(env);
   const previous = env[`${name}_PREVIOUS`]?.trim();
   if (previous && previous !== current) {
     if (previous.length < minLength) return null;
-    return { name, currentKid: "v2", materials: { v2: current, v1: previous } };
+    return { name, currentKid: "v2", materials: { v2: current, v1: previous }, sealingEnabled };
   }
-  return { name, currentKid: "v1", materials: { v1: current } };
+  return { name, currentKid: "v1", materials: { v1: current }, sealingEnabled };
 }
 
 export interface KeyringPurpose {
@@ -95,9 +117,20 @@ export async function sealWithKeyring(
   aad: string,
   plaintext: string,
 ): Promise<SealedValue> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  if (!ring.sealingEnabled) {
+    // Gate off: byte-format-identical legacy seal under the v1
+    // material, so pre-keyring code (rollback) opens it unchanged.
+    const material = ring.materials["v1"]!;
+    const ct = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: enc.encode(aad) },
+      await aesKey(purpose, "v1", material, true),
+      enc.encode(plaintext),
+    );
+    return { ciphertext: b64(new Uint8Array(ct)), iv: b64(iv), kid: "v1" };
+  }
   const kid = ring.currentKid;
   const material = ring.materials[kid]!;
-  const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: aadBytes(purpose, kid, aad) },
     await aesKey(purpose, kid, material, false),
@@ -172,6 +205,10 @@ export async function rewrapWithKeyring(
 ): Promise<SealedValue | null> {
   const opened = await openWithKeyring(ring, purpose, aad, ciphertext, iv);
   if (!opened) return null;
+  if (!ring.sealingEnabled) {
+    // Gate off: rewrap is a verified no-op, never a kr2 write.
+    return { ciphertext, iv, kid: opened.kid };
+  }
   if (!opened.needsRewrap) {
     return { ciphertext, iv, kid: opened.kid };
   }
@@ -197,7 +234,10 @@ async function hmacHex(label: string, material: string, preimage: string): Promi
  * Hash candidates for dual-lookup during a pepper window:
  * [current-kid hash, previous-kid hash?]. New writes store only the
  * first; lookups must check both until the window closes, or one
- * person becomes two identities mid-rotation.
+ * person becomes two identities mid-rotation. Gate off, the first
+ * candidate stays the legacy v1 hash (write path frozen) while the
+ * v2 candidate remains lookup-able for rows written while the gate
+ * was on.
  */
 export async function pepperedHashCandidates(
   ring: Keyring,
@@ -209,6 +249,8 @@ export async function pepperedHashCandidates(
     const material = ring.materials[kid];
     if (material) out.push({ kid, hash: await hmacHex(`${label}-${kid}`, material, preimage) });
   }
-  // Current kid first regardless of iteration order above.
-  return out.sort((a, b) => (a.kid === ring.currentKid ? -1 : b.kid === ring.currentKid ? 1 : 0));
+  // Write kid first: current kid when sealing is enabled, legacy v1
+  // while the gate is off.
+  const writeKid: Kid = ring.sealingEnabled ? ring.currentKid : "v1";
+  return out.sort((a, b) => (a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0));
 }

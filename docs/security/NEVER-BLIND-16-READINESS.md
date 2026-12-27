@@ -49,6 +49,27 @@ re-creation at next presentation; values cannot be rewrapped.
   and claimed-kid downgrade refusal, replay of rewrap idempotence,
   pepper candidate equality with the pre-keyring hash.
 
+## Env gate: 100% no-op until activation
+
+Kr2 sealing starts only when `ROUT_KEYRING_KR2_SEALING` is exactly
+`"1"`. Gate unset or any other value: subscriber seals stay legacy
+untagged ciphertext under the v1 material (legacy derivation +
+original AAD, byte-format-identical to pre-keyring code), the dedup
+write-hash stays the legacy v1 hash, subscriber and provider-KEK
+rewrap are verified no-ops, and the provider rotation-window rule
+does not apply. Deploying this code alone therefore writes nothing
+a rollback to pre-keyring code cannot open — the kr2
+seal/rollback incompatibility is closed by construction, not by
+operator discipline. The read path is never gated (dual-open,
+dual-lookup), so switching the gate back off after activation still
+opens kr2 rows. Activation is one deliberate generation per key:
+gate `"1"` together with current=<new> + `_PREVIOUS`=<old>, on that
+key's own GO; rollback after real kr2 rows exist is forward-fix
+(dual-open generation), never pre-keyring code. Negative tests:
+gate-off legacy seal opened by a v1-only ring, gate-off rewrap
+byte-identical, unopenable row still refused, non-`"1"` gate values
+stay off.
+
 ## Rotation order (each its own Draft + GO, never bulk)
 
 1. Rows already READY: evidence sweep, provider-signing window,

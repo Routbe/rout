@@ -6,8 +6,11 @@
  * - Ciphertext is bound to the owner and space (AES-GCM additional data): a
  *   row copied to another profile does not decrypt.
  * - De-duplication uses a keyed HMAC, never a plain hash of the address.
- * - Rotation is kid v1 -> v2 via the keyring (src/lib/crypto/keyring.ts):
- *   set SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
+ * - Rotation is kid v1 -> v2 via the keyring (src/lib/crypto/keyring.ts),
+ *   env-gated: until ROUT_KEYRING_KR2_SEALING is exactly "1" sealing and
+ *   the dedup write-hash stay byte-identical to the pre-keyring code
+ *   (100% no-op, rollback-safe). Activation sets the gate together with
+ *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
  *   <old>; legacy untagged rows and kr2.v1 rows keep opening, new seals are
  *   kr2.v2, `rewrapSubscriberEmail` migrates a row idempotently. The dedup
  *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`

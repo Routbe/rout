@@ -16,6 +16,7 @@ import {
   type SigningKeyMeta,
 } from "./key-rules";
 import { currentKek, kekFingerprint, openPrivateJwkDual, previousKek, sealPrivateJwk } from "./key-seal.server";
+import { keyringSealingEnabled } from "../crypto/keyring";
 
 export type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
 
@@ -107,7 +108,9 @@ export async function activeKey(now = new Date()): Promise<ActiveKey> {
   const fingerprint = await kekFingerprint(kek);
   let keys = await loadKeys();
   let active = activeSigningKey(keys);
-  const prev = previousKek();
+  // Env gate: the rotation-window rule applies only once kr2 sealing
+  // is activated; gate off keeps the pre-keyring rotation behaviour.
+  const prev = keyringSealingEnabled() ? previousKek() : null;
   const reason = rotationReason(active, fingerprint, now, prev ? await kekFingerprint(prev) : null);
   if (reason === "kek_conflict") {
     console.error(
