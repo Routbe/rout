@@ -57,48 +57,52 @@ EOF
   find "$root/src" "$root/vendor" -exec touch -d "$2" {} + 2>/dev/null || true
 }
 
-# Command prefix for network/UTS isolation + optional uid drop.
-# Prints nothing; sets global array WRAP.
-build_one() { # $1=label $2=root $3=tz $4=hostname $5=user $6=jobs $7=umask $8=uid-mode
-  local label="$1" root="$2" tz="$3" host="$4" user="$5" jobs="$6" um="$7" uidmode="$8"
+# Each build runs through a generated runner script so the
+# netns/UTS/uid wrapping stays a single exec (no shell array
+# tricks across sudo/unshare boundaries).
+build_one() { # $1=label $2=root $3=tz $4=hostname $5=user $6=jobs $7=umask $8=uid-mode $9=locale
+  local label="$1" root="$2" tz="$3" host="$4" user="$5" jobs="$6" um="$7" uidmode="$8" locale="$9"
   local cc_var="CC_$(echo "$TARGET" | tr '-' '_')"
   local cc_val="${!cc_var:-}"
   local rustflags="--remap-path-prefix=$root/src=. --remap-path-prefix=$root/vendor=vendor --remap-path-prefix=$root/home=.home --remap-path-prefix=$root/cargo-home=.cargo-home --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-Wl,--build-id=none"
   local cflags="-g0 -ffile-prefix-map=$root/src=. -ffile-prefix-map=$root/vendor=vendor -Wdate-time"
-  # Inner command runs under env -i: nothing leaks from the caller.
-  local inner=(
-    env -i
-    "PATH=$TOOLBIN:/usr/local/bin:/usr/bin:/bin"
-    "HOME=$root/home" "CARGO_HOME=$root/cargo-home"
-    "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}"
-    "TZ=$tz" "HOSTNAME=$host" "USER=$user" "LOGNAME=$user"
-    "LC_ALL=$9" "SOURCE_DATE_EPOCH=0" "ZERO_AR_DATE=1"
-    "CARGO_NET_OFFLINE=true" "CARGO_BUILD_JOBS=$jobs"
-    "CARGO_INCREMENTAL=0" "RUSTFLAGS=$rustflags"
-    "CFLAGS=$cflags" "TARGET_CFLAGS=$cflags"
-    "CARGO_TERM_COLOR=never"
-  )
-  [ -n "$cc_val" ] && inner+=("$cc_var=$cc_val")
-  inner+=(sh -c "umask $um; id; hostname; cd '$root/src' && exec '$TOOLBIN/cargo' build --release --locked --offline --target '$TARGET' --bins")
+  local runner="$WORK/run-$label.sh"
+  {
+    echo '#!/bin/sh'
+    echo 'set -eu'
+    printf 'umask %s\n' "$um"
+    printf 'export PATH=%s\n' "'$TOOLBIN:/usr/local/bin:/usr/bin:/bin'"
+    printf 'export HOME=%s CARGO_HOME=%s RUSTUP_HOME=%s\n' "'$root/home'" "'$root/cargo-home'" "'${RUSTUP_HOME:-$HOME/.rustup}'"
+    printf 'export TZ=%s HOSTNAME=%s USER=%s LOGNAME=%s LC_ALL=%s\n' "'$tz'" "'$host'" "'$user'" "'$user'" "'$locale'"
+    echo 'export SOURCE_DATE_EPOCH=0 ZERO_AR_DATE=1 CARGO_NET_OFFLINE=true CARGO_INCREMENTAL=0 CARGO_TERM_COLOR=never'
+    printf 'export CARGO_BUILD_JOBS=%s\n' "$jobs"
+    printf 'export RUSTFLAGS=%s\n' "'$rustflags'"
+    printf 'export CFLAGS=%s TARGET_CFLAGS=%s\n' "'$cflags'" "'$cflags'"
+    [ -n "$cc_val" ] && printf 'export %s=%s\n' "$cc_var" "'$cc_val'"
+    echo 'id; hostname'
+    printf 'cd %s\n' "'$root/src'"
+    printf 'exec %s build --release --locked --offline --target %s --bins\n' "'$TOOLBIN/cargo'" "'$TARGET'"
+  } > "$runner"
+  chmod 755 "$runner"
   echo "REPRO build=$label root=$root tz=$tz host=$host user=$user jobs=$jobs umask=$um uidmode=$uidmode"
   if [ "${REPRO_NETNS:-0}" = "1" ]; then
     if [ "$uidmode" = "nobody" ]; then
       if [ "$(id -u)" = "0" ]; then
-        unshare -n -u sh -c 'hostname "$1"; shift; exec runuser -u nobody -- "$@"' _ "$host" "${inner[@]}"
+        unshare -n -u sh -c 'hostname "$1"; exec runuser -u nobody -- "$2"' _ "$host" "$runner"
       else
-        sudo unshare -n -u sh -c 'hostname "$1"; shift; exec sudo -u nobody "$@"' _ "$host" "${inner[@]}"
+        sudo unshare -n -u sh -c 'hostname "$1"; exec sudo -u nobody "$2"' _ "$host" "$runner"
       fi
     elif [ "$(id -u)" = "0" ]; then
-      unshare -n -u sh -c 'hostname "$1"; shift; exec "$@"' _ "$host" "${inner[@]}"
+      unshare -n -u sh -c 'hostname "$1"; exec "$2"' _ "$host" "$runner"
     else
-      sudo unshare -n -u sh -c 'hostname "$1"; shift; exec sudo -u "$2" "${@:3}"' _ "$host" "$(id -un)" "${inner[@]}"
+      sudo unshare -n -u sh -c 'hostname "$1"; exec sudo -u "$2" "$3"' _ "$host" "$(id -un)" "$runner"
     fi
   else
     if [ "$uidmode" = "nobody" ]; then
-      if [ "$(id -u)" = "0" ]; then runuser -u nobody -- "${inner[@]}";
-      else sudo -u nobody "${inner[@]}"; fi
+      if [ "$(id -u)" = "0" ]; then runuser -u nobody -- "$runner";
+      else sudo -u nobody "$runner"; fi
     else
-      "${inner[@]}"
+      "$runner"
     fi
   fi
 }

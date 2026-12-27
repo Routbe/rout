@@ -579,6 +579,26 @@
     "windows_x86_64_gnullvm",
     "windows_x86_64_msvc",
     "zeroize"
+   ],
+   "tier1_count": 17,
+   "tier1_crates": [
+    "autocfg",
+    "bitflags",
+    "block-buffer",
+    "cfg-if",
+    "generic-array",
+    "hybrid-array",
+    "inout",
+    "proc-macro2",
+    "quote",
+    "rustc_version",
+    "semver",
+    "syn",
+    "thiserror",
+    "thiserror-impl",
+    "typenum",
+    "unicode-ident",
+    "version_check"
    ]
   },
   "crates/rout-models/Cargo.lock": {
