@@ -15,10 +15,13 @@
  *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
  *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening.
  *   Activation additionally requires the Rust Key-Broker kr2 RPC
- *   (PR #347 core, not wired yet): until then gate-on
- *   `sealSubscriberEmail` throws and `rewrapSubscriberEmail`
- *   returns null for rows needing reseal, fail-closed, instead of
- *   sealing kr2.v2.s1 with pure-JS AES. The dedup
+ *   (PR #347, stacked): ROUT_KEY_BROKER_KR2_SOCKET +
+ *   ROUT_KEY_BROKER_EPOCH set and a broker provisioning slot named
+ *   SUBSCRIBER_ENCRYPTION_KEY allowlisting purpose
+ *   rout-subscriber-aes with AAD prefix "subscriber:". Without a
+ *   broker, gate-on `sealSubscriberEmail` throws, s1 opens throw,
+ *   and `rewrapSubscriberEmail` returns null for rows needing
+ *   reseal, fail-closed, instead of using pure-JS AES. The dedup
  *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`
  *   returns [v2, v1] candidates for dual-lookup during the window; the
  *   DB join function still takes one hash, so dual-lookup wiring there is

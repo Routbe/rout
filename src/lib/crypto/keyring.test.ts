@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
-import { gcmsiv } from "@noble/ciphers/aes.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   keyringSealingEnabled,
   kr2ContextAad,
   kr2FreeFormAad,
-  KR2_S1_SEALING_REQUIRES_RUST_KEY_BROKER,
+  KR2_S1_REQUIRES_RUST_KEY_BROKER,
   kr2S1SealDeterministicConformanceOnly,
   openWithContext,
   openWithKeyring,
@@ -18,6 +18,7 @@ import {
   rewrapWithKeyring,
   sealWithContext,
   sealWithKeyring,
+  type Keyring,
   type KeyringContext,
   type KeyringContextPurpose,
 } from "./keyring";
@@ -46,10 +47,12 @@ async function legacySeal(plaintext: string) {
 }
 
 /**
- * Construct s1 values for OPEN-path tests via the conformance-only
- * deterministic core with synthetic material. Production seal APIs
- * refuse s1 sealing in V8 (Rust Key-Broker only, hardware AES);
- * these helpers are how a broker-sealed row is simulated here.
+ * Construct s1 values via the conformance-only deterministic core
+ * with synthetic material (golden-vector shape). Production
+ * seal/open route through the Rust broker; without a broker they
+ * throw, which is what most tests below assert. Real broker
+ * seal/open/tamper/swap proof: PR #347 kr2-ts-e2e against the
+ * compiled broker over a live Unix socket.
  */
 let nonceSeed = 0;
 const testNonce = () => Uint8Array.from({ length: 12 }, (_, i) => (nonceSeed += 1) + i);
@@ -80,54 +83,167 @@ const s1Ctx = (
   nonce: testNonce(), plaintext: frameFor(plaintext, purposeConst.padding),
 });
 
+/**
+ * Protocol test double for broker dispatch integration (canned
+ * responses, request capture). Client framing itself is pinned in
+ * keyring-broker.test.ts; broker crypto in #347 e2e.
+ */
+let server: Server | null = null;
+let dir: string | null = null;
+afterEach(async () => {
+  if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+  server = null;
+  if (dir) rmSync(dir, { recursive: true, force: true });
+  dir = null;
+});
+
+async function brokerRing(
+  handler: (opcode: number, fields: Uint8Array[]) => { status: number; fields: Uint8Array[] },
+  env: Record<string, string> = { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE },
+): Promise<{ ring: Keyring; opcodes: number[] }> {
+  dir = mkdtempSync(join(tmpdir(), "kr2-keyring-test-"));
+  const socketPath = join(dir, "kr2.sock");
+  const opcodes: number[] = [];
+  server = createServer((socket) => {
+    const chunks: Uint8Array[] = [];
+    socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
+    socket.on("end", () => {
+      const raw = Buffer.concat(chunks);
+      const fields: Uint8Array[] = [];
+      let offset = 18;
+      while (offset < raw.length) {
+        const len = raw.readUInt32BE(offset);
+        fields.push(new Uint8Array(raw.subarray(offset + 4, offset + 4 + len)));
+        offset += 4 + len;
+      }
+      opcodes.push(raw[9]!);
+      const { status, fields: outFields } = handler(raw[9]!, fields);
+      const payload = Buffer.concat(outFields.map((f) => {
+        const head = Buffer.alloc(4);
+        head.writeUInt32BE(f.length);
+        return Buffer.concat([head, f]);
+      }));
+      const head = Buffer.alloc(5);
+      head.writeUInt32BE(1 + payload.length, 0);
+      head[4] = status;
+      socket.end(Buffer.concat([head, payload]));
+    });
+  });
+  await new Promise<void>((resolve) => server!.listen(socketPath, resolve));
+  const ring = readKeyring("FOO_KEY", {
+    ...env,
+    ROUT_KEY_BROKER_KR2_SOCKET: socketPath,
+    ROUT_KEY_BROKER_EPOCH: "1",
+  })!;
+  return { ring, opcodes };
+}
+
+const cannedSealed = () => ({
+  status: 0,
+  fields: [
+    enc.encode("v2"),
+    enc.encode(`kr2.v2.s1.${b64(new Uint8Array(64).fill(7))}`),
+    enc.encode(b64(new Uint8Array(12).fill(3))),
+  ],
+});
+
 describe("keyring kid v1 -> v2", () => {
   it("reads slots: no previous = v1, previous set = current v2", () => {
     expect(readKeyring("FOO_KEY", { FOO_KEY: V1 })?.currentKid).toBe("v1");
     const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE });
     expect(ring?.currentKid).toBe("v2");
     expect(ring?.materials).toEqual({ v2: V2, v1: V1 });
+    expect(ring?.broker).toBeNull();
     expect(readKeyring("FOO_KEY", { FOO_KEY: "short" })).toBeNull();
     expect(readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: "short" })).toBeNull();
     expect(readKeyring("FOO_KEY", {})).toBeNull();
   });
 
-  it("production s1 sealing refuses in V8: Rust Key-Broker only", async () => {
-    const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
-    // Gate on must never seal with pure-JS AES, and never silently
-    // downgrade to legacy either: fail closed until broker RPC.
-    await expect(sealWithKeyring(ring, purpose, AAD, "ann@example.org"))
-      .rejects.toThrow(KR2_S1_SEALING_REQUIRES_RUST_KEY_BROKER);
+  it("broker-only ring carries no material and no guessed kid", () => {
+    const ring = readKeyring("FOO_KEY", {
+      ...GATE,
+      ROUT_KEY_BROKER_KR2_SOCKET: "/run/rout-key-broker/kr2.sock",
+      ROUT_KEY_BROKER_EPOCH: "4",
+    });
+    expect(ring?.currentKid).toBeNull();
+    expect(ring?.materials).toEqual({});
+    expect(ring?.broker).toEqual({
+      socketPath: "/run/rout-key-broker/kr2.sock", epoch: 4, timeoutMs: 2000,
+    });
+    // Partial broker config and broker-without-gate throw, never
+    // silently fall back to an in-process path.
+    expect(() => readKeyring("FOO_KEY", {
+      ...GATE, ROUT_KEY_BROKER_KR2_SOCKET: "/run/x.sock",
+    })).toThrow();
+    expect(() => readKeyring("FOO_KEY", {
+      FOO_KEY: V1,
+      ROUT_KEY_BROKER_KR2_SOCKET: "/run/x.sock",
+      ROUT_KEY_BROKER_EPOCH: "1",
+    })).toThrow("kr2_broker_configured_but_sealing_gate_off");
+    // Dangling _PREVIOUS without current is not a mode.
+    expect(readKeyring("FOO_KEY", {
+      ...GATE, FOO_KEY_PREVIOUS: V1,
+      ROUT_KEY_BROKER_KR2_SOCKET: "/run/x.sock",
+      ROUT_KEY_BROKER_EPOCH: "1",
+    })).toBeNull();
   });
 
-  it("opens broker-sealed tagged values, refuses transplant/unknown kid", async () => {
+  it("s1 seal AND open throw without a broker: Rust-only, no JS fallback", async () => {
     const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
+    await expect(sealWithKeyring(ring, purpose, AAD, "ann@example.org"))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
     const sealed = s1Free(V2, "v2", AAD, "ann@example.org");
+    await expect(openWithKeyring(ring, purpose, AAD, sealed.ciphertext, sealed.iv))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
+    // Even gate-off (rollback read) s1 open needs the broker: the
+    // pure-JS decrypt path is gone, not gated.
+    const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
+    await expect(openWithKeyring(off, purpose, AAD, sealed.ciphertext, sealed.iv))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
+    // Malformed/unknown-kid values are still null, not throws:
+    // they never reach the broker.
+    expect(await openWithKeyring(
+      ring, purpose, AAD, sealed.ciphertext.replace("kr2.v2.", "kr2.v9."), sealed.iv,
+    )).toBeNull();
+    expect(await openWithKeyring(ring, purpose, AAD, `${sealed.ciphertext}=`, sealed.iv))
+      .toBeNull();
+  });
+
+  it("seal/open/rewrap dispatch to the broker when configured", async () => {
+    const { ring, opcodes } = await brokerRing((opcode) => {
+      if (opcode === 0x11) return cannedSealed(); // seal free-form
+      if (opcode === 0x12) { // open free-form: current, no rewrap
+        return {
+          status: 0,
+          fields: [enc.encode("v2"), enc.encode("ann@example.org"), new Uint8Array([0])],
+        };
+      }
+      return { status: 3, fields: [] };
+    });
+    const sealed = await sealWithKeyring(ring, purpose, AAD, "ann@example.org");
+    expect(sealed.kid).toBe("v2");
     expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
     expect(await openWithKeyring(ring, purpose, AAD, sealed.ciphertext, sealed.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: false });
-    // Transplant to another row (AAD) fails.
-    expect(await openWithKeyring(ring, purpose, "subscriber:owner-b:root", sealed.ciphertext, sealed.iv)).toBeNull();
-    // Claimed-kid downgrade: relabelling v2 as v1 fails AEAD (kid in AAD+derivation).
-    expect(await openWithKeyring(ring, purpose, AAD, sealed.ciphertext.replace("kr2.v2.", "kr2.v1."), sealed.iv)).toBeNull();
-    // Unknown kid fails closed, never try-all.
-    expect(await openWithKeyring(ring, purpose, AAD, sealed.ciphertext.replace("kr2.v2.", "kr2.v9."), sealed.iv)).toBeNull();
-    // v1-only ring cannot open v2.
-    const oldRing = readKeyring("FOO_KEY", { FOO_KEY: V1 })!;
-    expect(await openWithKeyring(oldRing, purpose, AAD, sealed.ciphertext, sealed.iv)).toBeNull();
+    // Current s1 rewrap is a verified no-op (open only, no reseal).
+    expect(await rewrapWithKeyring(ring, purpose, AAD, sealed.ciphertext, sealed.iv))
+      .toEqual(sealed);
+    expect(opcodes).toEqual([0x11, 0x12, 0x12]);
   });
 
-  it("legacy untagged rows open; rewrap reseal refuses until broker RPC", async () => {
+  it("legacy untagged rows open; rewrap reseals via broker or refuses", async () => {
     const legacy = await legacySeal("ann@example.org");
     const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
     expect(await openWithKeyring(ring, purpose, AAD, legacy.ciphertext, legacy.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v1", needsRewrap: true });
-    // Resealing to s1 is broker-only: rewrap refuses (null) here
-    // instead of resealing with pure-JS AES. A value already at the
-    // current kid/suite is still a byte-identical no-op.
+    // No broker: reseal refuses (null), never pure-JS AES.
     expect(await rewrapWithKeyring(ring, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
-    const current = s1Free(V2, "v2", AAD, "ann@example.org");
-    expect(await rewrapWithKeyring(ring, purpose, AAD, current.ciphertext, current.iv))
-      .toEqual(current);
+    // With broker: legacy open (env material, migration window)
+    // then broker reseal to s1.
+    const { ring: brokered, opcodes } = await brokerRing(() => cannedSealed());
+    const rewrapped = await rewrapWithKeyring(brokered, purpose, AAD, legacy.ciphertext, legacy.iv);
+    expect(rewrapped?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
+    expect(opcodes).toEqual([0x11]);
     // Wrong previous material cannot open or rewrap legacy rows.
     const wrong = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: "w".repeat(48), ...GATE })!;
     expect(await rewrapWithKeyring(wrong, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
@@ -138,48 +254,41 @@ describe("keyring kid v1 -> v2", () => {
     const candidates = await pepperedHashCandidates(ring, "rout-subscriber-hash", "ann@example.org");
     expect(candidates.map((c) => c.kid)).toEqual(["v2", "v1"]);
     expect(candidates[0]!.hash).not.toBe(candidates[1]!.hash);
-    // v1 candidate equals the pre-keyring hash derivation byte-for-byte.
     const key = await crypto.subtle.importKey(
       "raw", enc.encode(`rout-subscriber-hash-v1:${V1}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
     );
     const sig = await crypto.subtle.sign("HMAC", key, enc.encode("ann@example.org"));
     const legacyHash = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(candidates[1]!.hash).toBe(legacyHash);
+    // Broker-only mode: no pepper op yet, throw instead of [].
+    const brokerOnly = readKeyring("FOO_KEY", {
+      ...GATE,
+      ROUT_KEY_BROKER_KR2_SOCKET: "/run/rout-key-broker/kr2.sock",
+      ROUT_KEY_BROKER_EPOCH: "1",
+    })!;
+    await expect(pepperedHashCandidates(brokerOnly, "rout-subscriber-hash", "ann@example.org"))
+      .rejects.toThrow("kr2_pepper_requires_broker_op_not_wired");
   });
 
   it("gate off is a 100% no-op: legacy seal, v1 hash first, rewrap unchanged", async () => {
     expect(keyringSealingEnabled({})).toBe(false);
     expect(keyringSealingEnabled({ ROUT_KEYRING_KR2_SEALING: "true" })).toBe(false);
     expect(keyringSealingEnabled({ ROUT_KEYRING_KR2_SEALING: "1" })).toBe(true);
-    // Even with a full rotation window configured, gate off writes
-    // only pre-keyring format under the v1 material.
     const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
     expect(ring.sealingEnabled).toBe(false);
     const sealed = await sealWithKeyring(ring, purpose, AAD, "ann@example.org");
     expect(sealed.ciphertext.startsWith("kr2.")).toBe(false);
     expect(sealed.kid).toBe("v1");
-    // Rollback proof: a v1-only ring (pre-keyring env) opens it.
     const rollback = readKeyring("FOO_KEY", { FOO_KEY: V1 })!;
     expect((await openWithKeyring(rollback, purpose, AAD, sealed.ciphertext, sealed.iv))?.plaintext)
       .toBe("ann@example.org");
-    // Rewrap verifies but writes nothing while the gate is off.
     const legacy = await legacySeal("ann@example.org");
     expect(await rewrapWithKeyring(ring, purpose, AAD, legacy.ciphertext, legacy.iv))
       .toEqual({ ciphertext: legacy.ciphertext, iv: legacy.iv, kid: "v1" });
-    // Unopenable rows still fail closed, gate or no gate.
     const wrong = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: "w".repeat(48) })!;
     expect(await rewrapWithKeyring(wrong, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
-    // Pepper write hash stays v1; v2 remains a lookup candidate.
     const candidates = await pepperedHashCandidates(ring, "rout-subscriber-hash", "ann@example.org");
     expect(candidates.map((c) => c.kid)).toEqual(["v1", "v2"]);
-  });
-
-  it("gate on after gate off: kr2 rows still open with the gate back off", async () => {
-    const sealed = s1Free(V2, "v2", AAD, "ann@example.org");
-    expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
-    const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
-    expect((await openWithKeyring(off, purpose, AAD, sealed.ciphertext, sealed.iv))?.plaintext)
-      .toBe("ann@example.org");
   });
 });
 
@@ -196,13 +305,8 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
   const ctxPurpose: KeyringContextPurpose = { label: "rout-subscriber-aes", padding: "padme" };
   const fixedPurpose: KeyringContextPurpose = { label: "rout-subscriber-aes", padding: "fixed" };
 
-  it("opens only under the exact context; production seal refuses", async () => {
-    expect(await sealWithContext(ring(), ctxPurpose, ctx, "ann@example.org")).toBeNull();
-    const sealed = s1Ctx(V2, "v2", ctxPurpose, ctx, "ann@example.org");
-    expect(sealed?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
-    expect(await openWithContext(ring(), ctxPurpose, ctx, sealed!.ciphertext, sealed!.iv))
-      .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: false });
-    // Every AAD field is load-bearing: swap any one, AEAD refuses.
+  it("context AAD binds every field; seal/open throw without broker", async () => {
+    const base = kr2ContextAad("v2", ctxPurpose, ctx);
     const swaps: KeyringContext[] = [
       { ...ctx, schemaVer: 2 },
       { ...ctx, table: "members" },
@@ -211,31 +315,49 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
       { ...ctx, subjectId: "owner-b" },
     ];
     for (const swapped of swaps) {
-      expect(await openWithContext(ring(), ctxPurpose, swapped, sealed!.ciphertext, sealed!.iv)).toBeNull();
+      expect(kr2ContextAad("v2", ctxPurpose, swapped)).not.toEqual(base);
     }
-    // Purpose must match the derivation label, at seal and open.
-    expect(await sealWithContext(ring(), ctxPurpose, { ...ctx, purpose: "other" }, "x")).toBeNull();
-    expect(await openWithContext(ring(), { label: "other", padding: "padme" }, { ...ctx, purpose: "other" },
-      sealed!.ciphertext, sealed!.iv)).toBeNull();
     // Field-boundary ambiguity: length prefixes keep "ab"+"c" != "a"+"bc".
-    const ab = s1Ctx(V2, "v2", ctxPurpose, { ...ctx, table: "ab", column: "c" }, "x");
-    expect(await openWithContext(ring(), ctxPurpose, { ...ctx, table: "a", column: "bc" },
-      ab!.ciphertext, ab!.iv)).toBeNull();
+    expect(kr2ContextAad("v2", ctxPurpose, { ...ctx, table: "ab", column: "c" }))
+      .not.toEqual(kr2ContextAad("v2", ctxPurpose, { ...ctx, table: "a", column: "bc" }));
+    // Padding mode is bound in the AAD.
+    expect(kr2ContextAad("v2", fixedPurpose, ctx)).not.toEqual(base);
+    // Valid seal/open requests without a broker throw (Rust-only);
+    // the AEAD swap/tamper negatives themselves run against the
+    // real broker in #347 e2e and the Rust kr2 unit tests.
+    await expect(sealWithContext(ring(), ctxPurpose, ctx, "ann@example.org"))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
+    const sealed = s1Ctx(V2, "v2", ctxPurpose, ctx, "ann@example.org");
+    await expect(openWithContext(ring(), ctxPurpose, ctx, sealed.ciphertext, sealed.iv))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
+    // Purpose must match the derivation label (invalid context: null).
+    expect(await sealWithContext(ring(), ctxPurpose, { ...ctx, purpose: "other" }, "x")).toBeNull();
+    expect(await openWithContext(ring(), { label: "other", padding: "padme" },
+      { ...ctx, purpose: "other" }, sealed.ciphertext, sealed.iv)).toBeNull();
+    // Cross-path shape: free-form open of a context seal still
+    // needs the broker (throws), never a JS decrypt attempt.
+    await expect(openWithKeyring(ring(), purpose, AAD, sealed.ciphertext, sealed.iv))
+      .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
   });
 
-  it("refuses tampered ciphertext, relabelled kid and legacy values", async () => {
-    const sealed = s1Ctx(V2, "v2", ctxPurpose, ctx, "ann@example.org");
-    const raw = atob(sealed.ciphertext.slice("kr2.v2.s1.".length));
-    const tampered = `kr2.v2.s1.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === 0 ? 1 : 0)))}`;
-    expect(await openWithContext(ring(), ctxPurpose, ctx, tampered, sealed.iv)).toBeNull();
-    expect(await openWithContext(ring(), ctxPurpose, ctx,
-      sealed.ciphertext.replace("kr2.v2.", "kr2.v1."), sealed.iv)).toBeNull();
-    expect(await openWithContext(ring(), ctxPurpose, ctx,
-      sealed.ciphertext.replace("kr2.v2.", "kr2.v9."), sealed.iv)).toBeNull();
-    const legacy = await legacySeal("ann@example.org");
-    expect(await openWithContext(ring(), ctxPurpose, ctx, legacy.ciphertext, legacy.iv)).toBeNull();
-    // Cross-path: free-form open cannot read a context seal.
-    expect(await openWithKeyring(ring(), purpose, AAD, sealed.ciphertext, sealed.iv)).toBeNull();
+  it("context seal/open/rewrap dispatch to the broker when configured", async () => {
+    const { ring: brokered, opcodes } = await brokerRing((opcode) => {
+      if (opcode === 0x13) return cannedSealed();
+      if (opcode === 0x14) {
+        return {
+          status: 0,
+          fields: [enc.encode("v1"), enc.encode("ann@example.org"), new Uint8Array([1])],
+        };
+      }
+      return { status: 3, fields: [] };
+    });
+    const sealed = await sealWithContext(brokered, ctxPurpose, ctx, "ann@example.org");
+    expect(sealed?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
+    // v1 row needing rewrap: open via broker, reseal via broker.
+    const old = s1Ctx(V1, "v1", ctxPurpose, ctx, "ann@example.org");
+    const rewrapped = await rewrapWithContext(brokered, ctxPurpose, ctx, old.ciphertext, old.iv);
+    expect(rewrapped?.kid).toBe("v2");
+    expect(opcodes).toEqual([0x13, 0x14, 0x13]);
   });
 
   it("gate off seals nothing; invalid context seals nothing", async () => {
@@ -247,122 +369,22 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
     ]) {
       expect(await sealWithContext(ring(), ctxPurpose, bad, "x")).toBeNull();
     }
+    // Above the largest fixed bucket: refuse, never grow silently.
+    expect(await sealWithContext(ring(), fixedPurpose, ctx, "x".repeat(70_000))).toBeNull();
+    const bogus = { label: "rout-subscriber-aes", padding: "bogus" as "padme" };
+    expect(await sealWithContext(ring(), bogus, ctx, "x")).toBeNull();
   });
 
-  it("PADME hides exact length within a bucket; fixed buckets are exact", async () => {
+  it("PADME hides exact length within a bucket; fixed buckets are exact", () => {
     expect(padmeLength(100)).toBe(104);
     expect(padmeLength(1000)).toBe(1024);
     const ctLength = (s: { ciphertext: string }) => atob(s.ciphertext.split(".")[3]!).length;
     const a = s1Ctx(V2, "v2", ctxPurpose, ctx, "a".repeat(40));
     const b = s1Ctx(V2, "v2", ctxPurpose, ctx, "b".repeat(55));
-    // Framed 44 vs 59 bytes: same 64-byte floor bucket, same ct size
-    // (bucket + 16-byte GCM-SIV tag + 32-byte committing tag), exact
-    // lengths not distinguishable.
     expect(ctLength(a)).toBe(64 + 16 + 32);
     expect(ctLength(b)).toBe(ctLength(a));
     const fixed = s1Ctx(V2, "v2", fixedPurpose, ctx, "ann@example.org");
     expect(ctLength(fixed)).toBe(256 + 16 + 32);
-    expect((await openWithContext(ring(), fixedPurpose, ctx, fixed.ciphertext, fixed.iv))?.plaintext)
-      .toBe("ann@example.org");
-    // Mode is bound in the AAD: a fixed-mode seal never opens under
-    // the padme purpose constant for the same column, and vice versa.
-    expect(await openWithContext(ring(), ctxPurpose, ctx, fixed.ciphertext, fixed.iv)).toBeNull();
-    expect(await openWithContext(ring(), fixedPurpose, ctx, a.ciphertext, a.iv)).toBeNull();
-    // Above the largest fixed bucket: refuse, never grow silently.
-    expect(await sealWithContext(ring(), fixedPurpose, ctx, "x".repeat(70_000))).toBeNull();
-    // No valid mode in the purpose constant: refuse, never default.
-    const bogus = { label: "rout-subscriber-aes", padding: "bogus" as "padme" };
-    expect(await sealWithContext(ring(), bogus, ctx, "x")).toBeNull();
-  });
-
-  it("context rewrap reseal refuses until broker RPC; current is no-op", async () => {
-    const sealed = s1Ctx(V1, "v1", ctxPurpose, ctx, "ann@example.org");
-    expect(sealed.kid).toBe("v1");
-    expect(await rewrapWithContext(ring(), ctxPurpose, ctx, sealed.ciphertext, sealed.iv))
-      .toBeNull();
-    const current = s1Ctx(V2, "v2", ctxPurpose, ctx, "ann@example.org");
-    expect(await rewrapWithContext(ring(), ctxPurpose, ctx, current.ciphertext, current.iv))
-      .toEqual(current);
-    // Wrong context cannot rewrap (swap protection on the write path).
-    expect(await rewrapWithContext(ring(), ctxPurpose, { ...ctx, rowId: "row-2" },
-      sealed.ciphertext, sealed.iv)).toBeNull();
-  });
-
-  it("strict canonical unpad: validly-encrypted non-canonical padding refuses", async () => {
-    // Craft frames by hand under the real v2 s1 key + context AAD +
-    // committing tag, so AEAD and commitment succeed and only the
-    // unpad rules can refuse. The length prefix is inside the
-    // encrypted frame, as in production seals.
-    const lp = (bytes: Uint8Array) => {
-      const out = new Uint8Array(4 + bytes.length);
-      new DataView(out.buffer).setUint32(0, bytes.length);
-      out.set(bytes, 4);
-      return out;
-    };
-    const cat = (parts: Uint8Array[]) => {
-      const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
-      let offset = 0;
-      for (const part of parts) { out.set(part, offset); offset += part.length; }
-      return out;
-    };
-    const craft = async (framed: Uint8Array, padding: string) => {
-      const fields = ["v2", "s1", ctx.purpose, padding, String(ctx.schemaVer),
-        ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
-      const aad = cat([enc.encode("rout-kr2-ctx-v2"),
-        ...fields.map((field) => lp(enc.encode(field)))]);
-      const key = hkdf(sha256, enc.encode(V2), enc.encode("rout-kr2-s1"),
-        cat([enc.encode("rout-kr2-s1-key"), lp(enc.encode("rout-subscriber-aes")), lp(enc.encode("v2"))]), 32);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const baseCt = gcmsiv(key, iv, aad).encrypt(framed);
-      const commitment = sha256(cat([enc.encode("rout-kr2-s1-commit"),
-        lp(key), lp(iv), lp(aad), lp(baseCt)]));
-      return { ciphertext: `kr2.v2.s1.${b64(cat([baseCt, commitment]))}`, iv: b64(iv) };
-    };
-    const frame = (body: Uint8Array, total: number, prefix = body.length) => {
-      const framed = new Uint8Array(total);
-      new DataView(framed.buffer).setUint32(0, prefix);
-      framed.set(body, 4);
-      return framed;
-    };
-    const body = enc.encode("ann@example.org");
-    // Positive control: canonical 64-byte padme frame opens, proving
-    // the craft path (key, AAD, prefix) is byte-correct.
-    const good = await craft(frame(body, 64), "padme");
-    expect((await openWithContext(ring(), ctxPurpose, ctx, good.ciphertext, good.iv))?.plaintext)
-      .toBe("ann@example.org");
-    const badPadme: Uint8Array[] = [
-      // Non-zero padding byte.
-      (() => { const f = frame(body, 64); f[63] = 1; return f; })(),
-      // Off-bucket totals: larger, one over, and below the floor.
-      frame(body, 128), frame(body, 65), frame(body, 32),
-      // Length prefix lying beyond the frame.
-      frame(body, 64, 1000),
-      // Length prefix shorter than the body: tail is non-zero pad.
-      frame(body, 64, 3),
-      // Invalid UTF-8 body.
-      frame(new Uint8Array([0xff, 0xfe]), 64),
-    ];
-    for (const framed of badPadme) {
-      const crafted = await craft(framed, "padme");
-      expect(await openWithContext(ring(), ctxPurpose, ctx, crafted.ciphertext, crafted.iv)).toBeNull();
-    }
-    // Fixed mode: only exact buckets are canonical.
-    const goodFixed = await craft(frame(body, 256), "fixed");
-    expect((await openWithContext(ring(), fixedPurpose, ctx, goodFixed.ciphertext, goodFixed.iv))?.plaintext)
-      .toBe("ann@example.org");
-    for (const total of [64, 512, 255]) {
-      const crafted = await craft(frame(body, total), "fixed");
-      expect(await openWithContext(ring(), fixedPurpose, ctx, crafted.ciphertext, crafted.iv)).toBeNull();
-    }
-    // Ciphertext tamper in the padding region / length-prefix region
-    // fails the committing tag: both are inside the authenticated
-    // plaintext and the base ciphertext the commitment hashes.
-    const sealed = s1Ctx(V2, "v2", ctxPurpose, ctx, "ann@example.org");
-    const raw = atob(sealed.ciphertext.slice("kr2.v2.s1.".length));
-    for (const at of [0, 63]) {
-      const tampered = `kr2.v2.s1.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === at ? 1 : 0)))}`;
-      expect(await openWithContext(ring(), ctxPurpose, ctx, tampered, sealed.iv)).toBeNull();
-    }
   });
 });
 
@@ -378,11 +400,10 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
   const bodyOf = (ciphertext: string) =>
     Uint8Array.from(atob(ciphertext.split(".")[3]!), (c) => c.charCodeAt(0));
 
-  it("reproduces the language-independent golden vectors byte-exact", async () => {
-    // Vectors were generated by an independent Python implementation
-    // (cryptography AESGCMSIV + HKDF-SHA256); see
-    // docs/security/KR2-S1-WIRE-FORMAT.md. Seal direction is pinned
-    // via the deterministic core, open direction via the public API.
+  it("reproduces the golden vectors byte-exact (seal direction)", async () => {
+    // Generated by an independent Python implementation; open
+    // direction is proven in Rust (kr2.rs golden test) and through
+    // the broker RPC in #347 e2e -- TS has no s1 open path anymore.
     const doc = JSON.parse(
       readFileSync("src/lib/crypto/keyring-vectors.json", "utf8"),
     ) as { spec: string; vectors: Record<string, unknown>[] };
@@ -408,17 +429,16 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
       const body = bodyOf(sealed.ciphertext);
       expect(hex(body.subarray(0, body.length - 32))).toBe(v["base_ciphertext_hex"]);
       expect(hex(body.subarray(body.length - 32))).toBe(v["commitment_hex"]);
-      // Public open path recovers the vector plaintext.
-      const opened = v["kind"] === "context"
-        ? await openWithContext(ring(), { label, padding: v["padding"] as "padme" | "fixed" },
+      // Public open without a broker throws for every vector shape.
+      const open = v["kind"] === "context"
+        ? openWithContext(ring(), { label, padding: v["padding"] as "padme" | "fixed" },
             v["context"] as KeyringContext, sealed.ciphertext, sealed.iv)
-        : await openWithKeyring(ring(), { label }, v["aad"] as string, sealed.ciphertext, sealed.iv);
-      expect(opened?.plaintext).toBe(v["plaintext_utf8"]);
-      expect(opened?.kid).toBe(kid);
+        : openWithKeyring(ring(), { label }, v["aad"] as string, sealed.ciphertext, sealed.iv);
+      await expect(open).rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
     }
   });
 
-  it("nonce misuse leaks only tuple equality, never keystream XOR", async () => {
+  it("nonce misuse leaks only tuple equality, never keystream XOR", () => {
     const nonce = new Uint8Array(12).fill(9);
     const seal = (aad: string, plaintext: string) => kr2S1SealDeterministicConformanceOnly({
       material: V2, kid: "v2", purposeLabel: purpose.label,
@@ -426,77 +446,21 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
     });
     const a = seal(AAD, "ann@example.org");
     const b = seal(AAD, "bob@example.org");
-    // Same key + nonce + AAD, different plaintext: bodies differ and
-    // their XOR is not the plaintext XOR (no reused keystream, the
-    // AES-GCM nonce-reuse failure). Both still open.
     const bodyA = bodyOf(a.ciphertext), bodyB = bodyOf(b.ciphertext);
     const ptXor = enc.encode("ann@example.org").map((x, i) => x ^ enc.encode("bob@example.org")[i]!);
     expect(bodyA.subarray(0, 15).map((x, i) => x ^ bodyB[i]!)).not.toEqual(ptXor);
-    expect((await openWithKeyring(ring(), purpose, AAD, a.ciphertext, a.iv))?.plaintext)
-      .toBe("ann@example.org");
-    expect((await openWithKeyring(ring(), purpose, AAD, b.ciphertext, b.iv))?.plaintext)
-      .toBe("bob@example.org");
-    // Identical tuple is deterministic: equality is the only leak,
-    // which is the MRAE bound. Random nonces in production seals
-    // keep even that from triggering.
+    // Identical tuple is deterministic: equality is the only leak
+    // (MRAE bound). Production nonces are broker CSPRNG draws.
     expect(seal(AAD, "ann@example.org")).toEqual(a);
-    // Same nonce under another AAD is an independent seal.
-    const c = seal("subscriber:owner-b:root", "ann@example.org");
-    expect(c.ciphertext).not.toBe(a.ciphertext);
-    expect(await openWithKeyring(ring(), purpose, AAD, c.ciphertext, c.iv)).toBeNull();
+    expect(seal("subscriber:owner-b:root", "ann@example.org").ciphertext).not.toBe(a.ciphertext);
   });
 
-  it("commitment binds key, nonce, AAD and base ciphertext", async () => {
-    const a = s1Free(V2, "v2", AAD, "ann@example.org");
-    const b = s1Free(V2, "v2", "subscriber:owner-b:root", "bob@example.org");
-    const bodyA = bodyOf(a.ciphertext), bodyB = bodyOf(b.ciphertext);
-    const withBody = (body: Uint8Array) => `kr2.v2.s1.${b64(body)}`;
-    // Transplanted committing tag from another seal (same key/kid).
-    const transplant = new Uint8Array(bodyA);
-    transplant.set(bodyB.subarray(bodyB.length - 32), bodyA.length - 32);
-    expect(await openWithKeyring(ring(), purpose, AAD, withBody(transplant), a.iv)).toBeNull();
-    // Tampered commitment byte, base-ciphertext byte, nonce byte.
-    for (const at of [0, bodyA.length - 1]) {
-      const tampered = new Uint8Array(bodyA);
-      tampered[at] ^= 1;
-      expect(await openWithKeyring(ring(), purpose, AAD, withBody(tampered), a.iv)).toBeNull();
-    }
-    const badNonce = Uint8Array.from(atob(a.iv), (c) => c.charCodeAt(0));
-    badNonce[0] ^= 1;
-    expect(await openWithKeyring(ring(), purpose, AAD, a.ciphertext, b64(badNonce))).toBeNull();
-    // Wrong material under the claimed kid, kid relabel, suite
-    // downgrade (strip .s1) and unknown suite all fail closed.
-    const wrong = readKeyring("FOO_KEY", { FOO_KEY: "w".repeat(48), FOO_KEY_PREVIOUS: V1, ...GATE })!;
-    expect(await openWithKeyring(wrong, purpose, AAD, a.ciphertext, a.iv)).toBeNull();
-    expect(await openWithKeyring(ring(), purpose, AAD,
-      a.ciphertext.replace("kr2.v2.s1.", "kr2.v1.s1."), a.iv)).toBeNull();
-    expect(await openWithKeyring(ring(), purpose, AAD,
-      a.ciphertext.replace("kr2.v2.s1.", "kr2.v2."), a.iv)).toBeNull();
-    expect(await openWithKeyring(ring(), purpose, AAD,
-      a.ciphertext.replace(".s1.", ".s2."), a.iv)).toBeNull();
-    // Non-canonical base64 and truncated bodies are refused, never
-    // best-effort decoded.
-    expect(await openWithKeyring(ring(), purpose, AAD, `${a.ciphertext}=`, a.iv)).toBeNull();
-    expect(await openWithKeyring(ring(), purpose, AAD,
-      withBody(bodyA.subarray(0, 47)), a.iv)).toBeNull();
-    expect(await openWithKeyring(ring(), purpose, AAD, a.ciphertext,
-      b64(new Uint8Array(16)))).toBeNull();
+  it("free-form AAD is length-prefixed: no label/AAD boundary confusion", () => {
+    expect(kr2FreeFormAad("v2", "rout-x", "v2:evil"))
+      .not.toEqual(kr2FreeFormAad("v2", "rout-x:v2", "evil"));
   });
 
-  it("free-form AAD is length-prefixed: no label/AAD boundary confusion", async () => {
-    // Under the pre-s1 colon join these two (label, aad) pairs
-    // produced the identical AAD string "rout-x:v2:v2:evil".
-    const sealed = s1Free(V2, "v2", "v2:evil", "secret", "rout-x");
-    expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
-    expect(await openWithKeyring(ring(), { label: "rout-x:v2" }, "evil",
-      sealed.ciphertext, sealed.iv)).toBeNull();
-    expect((await openWithKeyring(ring(), { label: "rout-x" }, "v2:evil",
-      sealed.ciphertext, sealed.iv))?.plaintext).toBe("secret");
-  });
-
-  it("pre-s1 kr2 seals dual-open; rewrap upgrade refuses until broker RPC", async () => {
-    // Craft pre-s1 seals exactly as the old code did: AES-256-GCM,
-    // SHA-256(label-kid:material) derivation, colon-joined AAD.
+  it("pre-s1 kr2 seals dual-open; rewrap upgrade needs the broker", async () => {
     const craftOld = async (kid: "v1" | "v2", material: string, aad: string, plaintext: Uint8Array) => {
       const digest = await crypto.subtle.digest(
         "SHA-256", enc.encode(`rout-subscriber-aes-${kid}:${material}`));
@@ -506,20 +470,15 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
         { name: "AES-GCM", iv, additionalData: enc.encode(aad) }, key, plaintext as BufferSource);
       return { ciphertext: `kr2.${kid}.${b64(new Uint8Array(ct))}`, iv: b64(iv) };
     };
-    // Free-form pre-s1 at the current kid: opens, needs rewrap, and
-    // rewrap upgrades the suite even though the kid does not move.
     const oldFree = await craftOld("v2", V2, `rout-subscriber-aes:v2:${AAD}`, enc.encode("ann@example.org"));
     expect(await openWithKeyring(ring(), purpose, AAD, oldFree.ciphertext, oldFree.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: true });
-    // Upgrade reseal is broker-only: refuse here, never pure-JS AES.
     expect(await rewrapWithKeyring(ring(), purpose, AAD, oldFree.ciphertext, oldFree.iv))
       .toBeNull();
-    // Gate off: rewrap of a pre-s1 row is a verified no-op.
     const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
     expect(await rewrapWithKeyring(off, purpose, AAD, oldFree.ciphertext, oldFree.iv))
       .toEqual({ ciphertext: oldFree.ciphertext, iv: oldFree.iv, kid: "v2" });
-    // Context pre-s1 (ctx-v1 AAD, framed padme plaintext): dual-open
-    // on the context path only, rewrap to s1 ctx-v2.
+    // Context pre-s1 (ctx-v1 AAD, framed padme plaintext).
     const lp = (bytes: Uint8Array) => {
       const out = new Uint8Array(4 + bytes.length);
       new DataView(out.buffer).setUint32(0, bytes.length);
@@ -528,12 +487,12 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
     };
     const fields = ["v1", ctx.purpose, "padme", String(ctx.schemaVer),
       ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
-    const aadV1 = new Uint8Array(
-      [enc.encode("rout-kr2-ctx-v1"), ...fields.map((f) => lp(enc.encode(f)))]
-        .reduce((n, part) => n + part.length, 0));
+    const aadParts = [enc.encode("rout-kr2-ctx-v1"), ...fields.map((f) => lp(enc.encode(f)))];
+    const aadV1 = new Uint8Array(aadParts.reduce((n, part) => n + part.length, 0));
     let offset = 0;
-    for (const part of [enc.encode("rout-kr2-ctx-v1"), ...fields.map((f) => lp(enc.encode(f)))]) {
-      aadV1.set(part, offset); offset += part.length;
+    for (const part of aadParts) {
+      aadV1.set(part, offset);
+      offset += part.length;
     }
     const framed = new Uint8Array(64);
     new DataView(framed.buffer).setUint32(0, 15);
@@ -548,9 +507,5 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
       .toEqual({ plaintext: "ann@example.org", kid: "v1", needsRewrap: true });
     expect(await rewrapWithContext(ring(), ctxPurpose, ctx, oldCtx.ciphertext, oldCtx.iv))
       .toBeNull();
-    // Cross-path stays closed in both directions under s1.
-    const freeSealed = s1Free(V2, "v2", AAD, "ann@example.org");
-    expect(await openWithContext(ring(), ctxPurpose, ctx,
-      freeSealed.ciphertext, freeSealed.iv)).toBeNull();
   });
 });

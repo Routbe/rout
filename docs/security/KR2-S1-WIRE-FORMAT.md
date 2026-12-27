@@ -3,34 +3,31 @@
 Status: Draft (PR #345). No caller migration, no env change, no
 activation. Gate-off writes remain byte-identical legacy format.
 
-**Production rule (hard): kr2 s1 sealing only via the Rust
-Key-Broker (`crates/rout-key-broker/src/kr2.rs`, PR #347) with
-hardware AES, never pure-JS AES in V8.** `@noble/ciphers` AES is
-table-based — no AES-NI, no constant-time guarantee against a
-co-located cache-timing attacker — so the TypeScript seal APIs
-(`sealWithKeyring` gate-on, `sealWithContext`, resealing rewraps)
-refuse fail-closed until a typed broker RPC is wired in its own
-reviewed PR + generation + GO. `ROUT_KEYRING_KR2_SEALING=1` alone
-must therefore never be set in production yet: seals/rewraps
-refuse, opens keep working. The TS deterministic core
-(`kr2S1SealDeterministicConformanceOnly`) is conformance-only with
-synthetic material. The broker refuses seal/open unless
-`aes::hardware_accelerated()` (AES-NI/VAES or ARMv8 AES); its
-constant-time software fallback is never used for kr2. Derived
-keys are `Zeroizing`, the AES key schedule/subkeys zeroize on
-drop, and long-lived material belongs in the broker's mlock'ed,
-dumpable=0/coredump_filter=0 key page once a kr2 zone is wired.
-Opening s1 values in TS still runs pure-JS decrypt (rollback
-readability) — a named gap with a hard wiring requirement: when
-the kr2 broker RPC is wired, TS **open** moves to fail-closed
-Rust-only in the same PR/generation as seal (typed broker open op,
-purpose/context allowlisted, breaker-limited; TS s1 open APIs then
-refuse like the seal APIs already do). Activation of
-`ROUT_KEYRING_KR2_SEALING` is blocked while any production path
-seals **or opens** s1 with raw key material in the V8 heap — 0 raw
-keys in V8 for both directions. Rollback readability is preserved
-through the broker open op, never by keeping a pure-JS AES
-fallback alive.
+**Production rule (hard): kr2 s1 sealing AND opening only via
+the Rust Key-Broker (`crates/rout-key-broker`, PR #347 stacked
+on this PR) with hardware AES, never pure-JS AES in V8.**
+`@noble/ciphers` AES is table-based — no AES-NI, no
+constant-time guarantee against a co-located cache-timing
+attacker — so the TypeScript APIs route every s1 seal/open
+through the typed broker RPC (below) and throw fail-closed when
+no broker is configured; there is no pure-JS s1 decrypt fallback
+and rollback readability of s1 rows goes through the broker
+open op. `ROUT_KEYRING_KR2_SEALING=1` alone must therefore never
+be set in production: activation is one generation carrying the
+gate, `ROUT_KEY_BROKER_KR2_SOCKET` + `ROUT_KEY_BROKER_EPOCH`,
+and the matching broker provisioning slot, on its own GO. The
+TS deterministic core (`kr2S1SealDeterministicConformanceOnly`)
+is conformance-only with synthetic material. The broker refuses
+seal/open unless `aes::hardware_accelerated()` (AES-NI/VAES or
+ARMv8 AES); its constant-time software fallback is never used
+for kr2. Derived keys are `Zeroizing`, the AES key
+schedule/subkeys zeroize on drop, and long-lived material lives
+in the broker's mlock'ed, dumpable=0/coredump_filter=0 key page.
+In broker-only mode (no env material) 0 raw key bytes enter V8
+on the s1 path; during the migration window env material may
+still serve the legacy/pre-s1 open-only paths and the pepper
+hash, and removing it is gated on a completed rewrap batch plus
+a broker pepper op (not in this PR — named gap).
 
 Golden vectors: `src/lib/crypto/keyring-vectors.json` (synthetic
 material only, generated with an independent Python implementation —
@@ -145,16 +142,66 @@ the broker from the OS CSPRNG, compute `base_ct =
 AES-256-GCM-SIV(K, nonce, AAD, plaintext)` on hardware AES, append
 `T*`. The deterministic cores (TS conformance-only, Rust
 broker-internal) exist for golden vectors; production callers
-never choose the nonce and never supply material/label/AAD to a
-generic seal oracle — the future typed kr2 zone allowlists
-purpose/context per column.
+never choose the nonce and never supply material to a generic
+seal oracle — the typed kr2 zone allowlists (slot, purpose,
+context template / free-form AAD prefix) from the broker
+provisioning bundle.
 
-Open: strict-parse prefix/kid/suite/base64/nonce, recompute `T*`
-and compare in constant time, only then run GCM-SIV decryption.
-Any mismatch — wrong key, kid relabel, suite downgrade, swapped
-context field, transplanted `T*`, truncated or non-canonical
-body — returns null. Unknown kid/suite fails closed; there is no
-try-all-keys path.
+Open (Rust broker only): strict-parse prefix/kid/suite/base64/
+nonce, recompute `T*` and compare in constant time, only then
+run GCM-SIV decryption. Any mismatch — wrong key, kid relabel,
+suite downgrade, swapped context field, transplanted `T*`,
+truncated or non-canonical body — is a broker crypto-mismatch
+status that TS maps to null. Unknown kid/suite fails closed;
+there is no try-all-keys path. Operational refusals (no broker,
+epoch mismatch, breaker trip, peer denied, framing) throw in TS
+instead of masquerading as tampering.
+
+## Broker RPC (frame v2)
+
+Binary canonical length-prefixed IPC over the per-zone Unix
+socket `kr2.sock` (`SO_PEERCRED` peer-uid allowlist, 0660 socket
+in a 0750 runtime dir). No JSON anywhere. Exactly one frame per
+connection, then write-side EOF; the broker dispatches only
+after EOF, so trailing bytes refuse instead of smuggling a
+second op.
+
+```
+request  = u32be(frame_len) || "RKB2" || u8(2) || u8(opcode)
+           || u64be(epoch) || payload
+response = u32be(frame_len) || u8(status) || payload
+payload  = fixed-schema lp fields per opcode (exact count,
+           per-field caps, no trailing bytes)
+```
+
+`frame_len` (everything after the prefix) is capped at 128 KiB
+and enforced from the 4-byte prefix before the body is read.
+Opcodes: `0x11` seal free-form `[slot, purpose, aad, plaintext]`,
+`0x12` open free-form `[slot, purpose, aad, ciphertext, iv]`,
+`0x13` seal context `[slot, purpose, padding, schema_ver, table,
+column, row_id, subject_id, plaintext]`, `0x14` open context
+(same + `[ciphertext, iv]`). Seal response `[kid, ciphertext,
+iv]`; open response `[kid, plaintext, needs_rewrap]`. There is
+no material field and no nonce field in any schema. The epoch
+is pinned client config (`ROUT_KEY_BROKER_EPOCH`), never
+auto-discovered: after an admin epoch advance, stale-epoch
+callers refuse (rollback gate), and the kr2 zone breaker
+(3000 ops/min initial cap) locks the zone on bulk seal/open
+until an epoch advance. Status codes: 0 ok, 1 framing, 2 epoch,
+3 unknown op, 4 breaker, 5 peer denied, 6 invalid schema,
+7 epoch-advance invalid, 8 crypto mismatch, 9 allowlist
+mismatch, 10 internal (e.g. hardware AES unavailable).
+
+Provisioning is a length-prefixed binary bundle on the broker's
+stdin fd (never argv/env/file): signing seeds plus up to 16 kr2
+slots, each binding slot name, purpose, kind (free-form with
+AAD prefix, or context with padding/schema/table/column
+template), current kid and current/previous material. Material
+is copied into the mlock'ed key page and the bundle buffer is
+zeroized; duplicate slot names and kid/material shape
+mismatches refuse startup. Material may repeat across slots
+(free-form to context migration of one column); purpose
+derivation and distinct AAD domains separate the oracles.
 
 ## Compatibility
 
@@ -181,14 +228,17 @@ try-all-keys path.
 - `@noble/ciphers` AES is pure JS: no AES-NI, no FIPS validation,
   and table-based AES is not a constant-time guarantee against a
   co-located cache-timing attacker. **Not acceptable for
-  production sealing** — hence the hard rule above: sealing only
-  in the Rust broker on hardware AES, TS seal APIs refuse until
-  the broker RPC is wired. TS pure-JS *decrypt* on the open path
-  remains until that PR adds the typed open op and makes TS-open
-  fail-closed Rust-only (hard requirement above); env-held
-  material in the app process is the corresponding gap.
+  production seal or open** — hence the hard rule above. The
+  conformance-only deterministic core remains in TS for golden
+  vectors with synthetic material; it is not reachable from the
+  production APIs. Env-held material during the migration
+  window (legacy/pre-s1 open, pepper) is the remaining custody
+  gap until the rewrap batch completes and a broker pepper op
+  exists.
 - No post-quantum claim: AES-256 + SHA-256 retain ~128-bit
   Grover-era strength, which is the design target here.
 - Pepper/hash dual-verify is unchanged by s1 (hash candidates
-  cannot rewrap; that path is not an AEAD).
+  cannot rewrap; that path is not an AEAD). In broker-only mode
+  it throws (`kr2_pepper_requires_broker_op_not_wired`) instead
+  of returning empty candidates.
 
