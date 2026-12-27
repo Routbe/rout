@@ -18,9 +18,18 @@
  * or localStorage. sessionStorage is reported separately: /sign
  * deliberately stashes its fragment there for the sign-in detour
  * (src/routes/sign.$requestId.tsx), so it is counted, not failed.
- * The final URL is reported per page; /w/<slug>/ask does not strip
- * its fragment today, which is a history/shoulder-surfing note, not a
- * network leak, and is surfaced in the report instead of hidden.
+ * The final URL must be fragment-free on every page: /sign and
+ * /w/<slug>/ask both strip the fragment after reading it, so a
+ * canary still in the address bar (history/shoulder-surfing
+ * exposure) fails the gate.
+ *
+ * Authenticated vault leg: when HAR_VAULT_STORAGE_STATE (Playwright
+ * storageState JSON of a seeded member) and HAR_VAULT_CLAIM_CODE
+ * (a seeded rvh1_ handoff code whose secret part is the canary
+ * carrier) are set, the claim page also runs authenticated and the
+ * full decrypt flow is HAR-scanned. Without that fixture the leg is
+ * reported as not run, never as passed: CI has no seeded member or
+ * database yet, so the authenticated flow remains unproven there.
  *
  * The HAR files themselves are scanned and deleted in-process: a HAR
  * of a fragment-key page must never become a CI artifact.
@@ -91,7 +100,7 @@ const pages = [
   {
     name: "workspace-ask",
     url: (c) => `${base}/w/har-leak-probe/ask#token=${c}`,
-    expectUrlClean: false, // known: fragment not stripped; reported below
+    expectUrlClean: true, // fragment stripped after read (WorkspaceAskPage)
   },
   {
     name: "vault-claim-redirect",
@@ -149,13 +158,43 @@ try {
     check(`${spec.name}: 0 canary on the wire (urls/headers/bodies)`, wireHits === 0, `${wireHits} hits`);
     check(`${spec.name}: 0 canary in console/pageerror`, consoleHits === 0, `${consoleHits} hits`);
     check(`${spec.name}: 0 canary in localStorage`, localHits === 0, `${localHits} hits`);
-    notes.push(`note ${spec.name}: sessionStorage canary ${sessionHits ? "present (by design on /sign)" : "absent"}`);
-    const urlClean = !finalUrl.includes(secret);
-    if (spec.expectUrlClean) {
-      check(`${spec.name}: fragment stripped from final URL`, urlClean);
+    if (spec.name === "sign") {
+      notes.push(`note ${spec.name}: sessionStorage canary ${sessionHits ? "present (by design on /sign)" : "absent"}`);
     } else {
-      notes.push(`note ${spec.name}: final URL ${urlClean ? "clean" : "still carries fragment (history exposure, not a network leak)"}`);
+      check(`${spec.name}: 0 canary in sessionStorage`, sessionHits === 0, `${sessionHits} hits`);
     }
+    const urlClean = !finalUrl.includes(secret);
+    check(`${spec.name}: fragment stripped from final URL`, urlClean && spec.expectUrlClean);
+  }
+  const storageState = process.env.HAR_VAULT_STORAGE_STATE;
+  const claimCode = process.env.HAR_VAULT_CLAIM_CODE;
+  if (storageState && claimCode) {
+    const secret = claimCode.split("_").at(-1) ?? "";
+    check("vault-claim-authenticated: fixture code carries a canary secret", secret.length >= 32);
+    const harPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rout-har-")), "vault-claim-authenticated.har");
+    const context = await browser.newContext({
+      recordHar: { path: harPath, mode: "full", content: "omit" },
+      storageState,
+    });
+    const page = await context.newPage();
+    const consoleTexts = [];
+    page.on("console", (m) => consoleTexts.push(m.text()));
+    page.on("pageerror", (e) => consoleTexts.push(String(e)));
+    await page.goto(`${base}/studio/workspaces/claim#${claimCode}`, { waitUntil: "networkidle", timeout: 60_000 })
+      .catch(() => page.waitForTimeout(2_000).catch(() => {}));
+    const finalUrl = page.url();
+    await context.close();
+    const har = JSON.parse(fs.readFileSync(harPath, "utf8"));
+    fs.rmSync(path.dirname(harPath), { recursive: true, force: true });
+    const entries = har.log?.entries ?? [];
+    const wireHits = entries.reduce((n, e) => n + harEntryHits(e, secret), 0);
+    check("vault-claim-authenticated: HAR captured real traffic", entries.length > 0, `${entries.length} entries`);
+    check("vault-claim-authenticated: 0 canary on the wire (urls/headers/bodies)", wireHits === 0, `${wireHits} hits`);
+    check("vault-claim-authenticated: 0 canary in console/pageerror",
+      consoleTexts.filter((t) => t.includes(secret)).length === 0);
+    check("vault-claim-authenticated: fragment stripped from final URL", !finalUrl.includes(secret));
+  } else {
+    notes.push("note vault-claim-authenticated: NOT RUN (no HAR_VAULT_STORAGE_STATE + HAR_VAULT_CLAIM_CODE fixture; authenticated decrypt flow unproven in CI)");
   }
 } finally {
   await browser.close();

@@ -40,7 +40,16 @@ export function WorkspaceAskPage({ data, slug }: Props) {
   const fetchAnswer = useServerFn(getWsAnswer);
 
   useEffect(() => {
-    setToken(wsAskTokenFromHash(window.location.hash));
+    // Read the reply token, then strip it from the address bar and
+    // history (same rule as /sign): the fragment is a bearer secret,
+    // it must not linger where shoulder-surfing, screenshots or a
+    // copied URL can leak it. The token lives in state only;
+    // copyLink rebuilds the return link from state on demand.
+    const fromHash = wsAskTokenFromHash(window.location.hash);
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setToken(fromHash);
   }, []);
 
   useEffect(() => {
@@ -93,7 +102,7 @@ export function WorkspaceAskPage({ data, slug }: Props) {
         },
       });
       if (!r.ok) return setView({ kind: "error", message: t(wsAskSendErrorKey(r.reason)), retry: true });
-      window.history.replaceState(null, "", `#token=${s.token}`);
+      // Token stays in state only; never written back into the URL.
       setText("");
       setToken(s.token);
       setView({ kind: "waiting", status: "open" });
@@ -103,7 +112,10 @@ export function WorkspaceAskPage({ data, slug }: Props) {
   };
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href).catch(() => undefined);
+    const href = token
+      ? `${window.location.origin}${window.location.pathname}#token=${token}`
+      : window.location.href;
+    await navigator.clipboard.writeText(href).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

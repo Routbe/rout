@@ -26,10 +26,15 @@ Known, deliberately reported (not failed) behaviour:
 - `/sign/<id>` stashes the fragment in `sessionStorage`
   (`rout.sign.k.<id>`) so it survives the sign-in detour, then strips
   it from the URL. The gate counts this separately.
-- `/w/<slug>/ask` does not strip its fragment from the address bar.
-  That is history/shoulder-surfing exposure, not a network leak; the
-  gate reports it on every run until the page strips it.
-- The vault-claim leg runs unauthenticated, so it proves the sign-in
-  redirect and page load carry no secret. The authenticated decrypt
-  flow (claim proof derivation, ciphertext fetch, commit) still needs
-  a seeded member + database fixture to be HAR-proven end to end.
+- `/w/<slug>/ask` strips its fragment after reading the reply token
+  (token lives in component state; the copy-link action rebuilds the
+  return link from state). The gate now fails if any page leaves the
+  canary in the final URL or in `sessionStorage` (except `/sign`,
+  above).
+- The vault-claim leg runs unauthenticated in CI, so it proves the
+  sign-in redirect and page load carry no secret. An authenticated
+  leg exists in the script (`HAR_VAULT_STORAGE_STATE` +
+  `HAR_VAULT_CLAIM_CODE`): with a seeded member storageState and a
+  seeded `rvh1_` claim code it HAR-scans the full decrypt flow. CI
+  has no seeded member/database fixture yet, so that leg reports
+  NOT RUN there — never passed — until the fixture lands.
