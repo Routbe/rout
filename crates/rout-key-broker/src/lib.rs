@@ -4,11 +4,13 @@
 //! over a canonical byte string built here from typed fields, with a
 //! domain separator and the monotone epoch bound in. There is no
 //! generic-sign, export, decrypt or unwrap operation anywhere.
-//! `kr2` is the broker-internal kr2 s1 seal/open core (hardware
-//! AES only, golden-vector pinned); it is not exposed over any
-//! socket yet -- see src/kr2.rs for the production rule.
+//! `kr2` is the kr2 s1 seal/open core (hardware AES only,
+//! golden-vector pinned) exposed only as typed, allowlisted
+//! seal/open ops on the kr2 zone socket; `ipc` is the binary
+//! canonical length-prefixed frame v2 every zone speaks.
 #![forbid(unsafe_code)]
 
+pub mod ipc;
 pub mod kr2;
 
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -24,15 +26,17 @@ pub enum Zone {
     Release,
     Transparency,
     Admin,
+    Kr2,
 }
 
 impl Zone {
-    pub const ALL: [Zone; 5] = [
+    pub const ALL: [Zone; 6] = [
         Zone::Identity,
         Zone::Audit,
         Zone::Release,
         Zone::Transparency,
         Zone::Admin,
+        Zone::Kr2,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -41,16 +45,18 @@ impl Zone {
             Zone::Release => "release",
             Zone::Transparency => "transparency",
             Zone::Admin => "admin",
+            Zone::Kr2 => "kr2",
         }
     }
-    /// Zones that hold a signing key (admin holds none by design).
+    /// Zones that hold a signing key (admin and kr2 hold none:
+    /// admin advances the epoch, kr2 holds AEAD material instead).
     pub fn key_index(self) -> Option<usize> {
         match self {
             Zone::Identity => Some(0),
             Zone::Audit => Some(1),
             Zone::Release => Some(2),
             Zone::Transparency => Some(3),
-            Zone::Admin => None,
+            Zone::Admin | Zone::Kr2 => None,
         }
     }
 }

@@ -1,4 +1,4 @@
-# rout-key-broker + rout-release-gate + kr2 s1 core (Draft, not deployed)
+# rout-key-broker + rout-release-gate + kr2 s1 zone (Draft, not deployed)
 
 Status: **Draft PR only. No merge, no deploy, no production key, no
 host contact.** CI proves everything below with ephemeral keys
@@ -15,7 +15,7 @@ unwrap operation to abuse, so bulk exfiltration of key material is
 impossible by construction and signature-oracle abuse is bounded
 per zone by the breaker.
 
-## Broker (`rout-key-broker`, Rust, <2000 LOC incl. gate + tests)
+## Broker (`rout-key-broker`, Rust, <2600 LOC incl. gate + tests)
 
 - `#![forbid(unsafe_code)]` in every target (CI greps for stray
   `unsafe`); syscall wrappers are pinned safe-API crates
@@ -26,21 +26,32 @@ per zone by the breaker.
   and requires identical SHA-256, `Type: DYN`, no `INTERP`.
 - Own dedicated UID: refuses root and refuses any uid other than
   `--expect-uid`. Per-zone Unix sockets (`identity`, `audit`,
-  `release`, `transparency`, `admin`) in a 0750 runtime dir,
-  sockets 0660, peer checked with `SO_PEERCRED` against a per-zone
-  uid allowlist (`--peer-uid zone=uid`).
-- Typed domain RPC only, fixed-size payload per op, canonical
-  signing bytes built by the broker (domain separator + epoch +
-  length-prefixed fields): identity session assertion (closed
+  `release`, `transparency`, `admin`, `kr2`) in a 0750 runtime
+  dir, sockets 0660, peer checked with `SO_PEERCRED` against a
+  per-zone uid allowlist (`--peer-uid zone=uid`).
+- Binary canonical length-prefixed IPC, frame v2 (`src/ipc.rs`,
+  no JSON): `u32be(frame_len) || "RKB2" || u8(2) || u8(opcode) ||
+  u64be(epoch) || payload`, exactly one frame per connection then
+  write-side EOF (dispatch only after EOF; trailing bytes
+  refuse), 128 KiB frame cap enforced from the 4-byte prefix
+  before the body is read. Responses are the same framing with a
+  status byte; refusals drain before close so RST cannot clobber
+  the status.
+- Typed domain RPC only: sign ops keep fixed-size payloads and
+  broker-built canonical signing bytes (domain separator + epoch
+  + length-prefixed fields): identity session assertion (closed
   audience enum, expiry window), audit checkpoint, release
   artifact, transparency checkpoint. Admin zone holds no key; its
-  only op advances the epoch.
+  only op advances the epoch. The kr2 zone (below) speaks
+  fixed-schema length-prefixed fields per opcode.
 - Monotone epoch: persisted checksummed + fsynced, corrupt state
   refuses startup, requests for any other epoch refuse, rollback
   refuses. Epoch advance is the operator action that also resets
   tripped breakers.
 - Bulk-exfil breaker: per-zone fixed-window op cap (identity
-  3000/min, audit 60, release 5, transparency 60, admin 10).
+  3000/min, audit 60, release 5, transparency 60, admin 10, kr2
+  3000 seal/open). Kr2 schema/allowlist refusals do not spend
+  budget; every allowlisted seal/open attempt does.
   Tripping locks the zone until epoch advance or restart; other
   zones keep serving.
 - Hardening, all fail-closed with in-process self-tests:
@@ -58,18 +69,29 @@ per zone by the breaker.
   the runtime dir (fully-enforced required, `/etc/passwd`
   self-test), seccomp allowlist (no `openat`, no socket creation,
   no `execve`/`ptrace`; self-test proves both refusals).
-- Seeds arrive on stdin (systemd `LoadCredential`/OpenBao agent fd
-  in production, ephemeral pipe in CI) — never argv, env or a key
-  file. Only public keys are printed (`READY ...` line) for pinning.
+- Provisioning bundle on stdin (systemd `LoadCredential`/OpenBao
+  agent fd in production, ephemeral pipe in CI) — never argv, env
+  or a key file: length-prefixed binary, `RKB2PROV` magic,
+  signing seeds plus up to 16 allowlisted kr2 slots (name,
+  purpose, free-form AAD prefix or context template, current
+  kid, current/previous material), exact consumption + EOF,
+  duplicate slot names and kid/material shape mismatches refuse
+  startup. Material is copied into the mlock'ed key page; the
+  bundle buffer is zeroized. Only public keys and the slot count
+  are printed (`READY ... kr2_slots=N`) for pinning.
 
-## kr2 suite s1 core (`src/kr2.rs`, PR #345 wire format)
+## kr2 suite s1 zone (`src/kr2.rs` + kr2 socket, PR #345 wire format)
 
-Production rule, hard: **kr2 s1 sealing only via this Rust broker
-with hardware AES, never pure-JS AES in V8.** `@noble/ciphers` AES
-is table-based (no AES-NI, no constant-time guarantee against a
-co-located cache-timing attacker), so the TypeScript seal APIs in
-PR #345 refuse fail-closed while no broker RPC is wired; the TS
-deterministic core is conformance-only with synthetic material.
+Production rule, hard: **kr2 s1 sealing AND opening only via
+this Rust broker with hardware AES, never pure-JS AES in V8.**
+`@noble/ciphers` AES is table-based (no AES-NI, no
+constant-time guarantee against a co-located cache-timing
+attacker), so the TypeScript APIs in PR #345 route every s1
+seal/open through this zone's typed RPC and throw fail-closed
+without a broker; there is no pure-JS s1 decrypt fallback. The
+TS deterministic core is conformance-only with synthetic
+material. In broker-only mode the app ring carries no material
+at all: 0 raw key bytes in V8 on the s1 path.
 
 - Same construction as `docs/security/KR2-S1-WIRE-FORMAT.md`:
   AES-256-GCM-SIV (RFC 8452) + CMT-4 committing tag
@@ -98,18 +120,28 @@ deterministic core is conformance-only with synthetic material.
 - Derived key in a `Zeroizing` buffer, AES key schedule and
   GCM-SIV subkeys zeroize on drop, committing tag compared in
   constant time (`subtle`) before decryption, plaintext/framed
-  buffers `Zeroizing`. Long-lived material belongs in the
-  mlock'ed dumpable=0 key page once a kr2 zone exists.
-- **Not wired**: no socket opcode exposes kr2 yet, no caller, no
-  material provisioning, no nonce source in the RPC path. The
-  deterministic-nonce core is for vectors/broker-internal use; a
-  future typed kr2 zone (own PR + generation + GO) must allowlist
-  purpose/context per column, draw the nonce from the OS CSPRNG
-  inside the broker, rate-limit with the breaker, and must never
-  become a generic seal/open oracle with caller-supplied material,
-  label, AAD or nonce. Until then `ROUT_KEYRING_KR2_SEALING` must
-  stay off in production: gate-on TS seals/rewraps refuse, opens
-  (still pure-JS decrypt, a named gap) keep working for rollback.
+  buffers `Zeroizing`. Long-lived material lives in the mlock'ed
+  dumpable=0 key page, lent to the AEAD as a slice, never copied
+  out or returned.
+- **Wired as typed ops** `0x11` seal free-form, `0x12` open
+  free-form, `0x13` seal context, `0x14` open context, kr2
+  socket only (sign opcode on kr2 and kr2 opcodes elsewhere
+  refuse as unknown op). Fixed-schema length-prefixed fields,
+  exact count, per-field caps: there is no material field and no
+  nonce field to smuggle. The slot allowlist (purpose + context
+  template / AAD prefix) is checked before the breaker and the
+  AEAD; production nonces are drawn from the OS CSPRNG inside
+  the broker (`getrandom`, already in the lockfile transitively,
+  Tier 0 registered; the direct pin adds no new crate). Status
+  8 = crypto mismatch (TS open maps to null), 9 = allowlist,
+  10 = internal; epoch/breaker/peer/framing refusals throw in
+  TS. Activation still needs its own generation + GO:
+  `ROUT_KEYRING_KR2_SEALING=1` together with
+  `ROUT_KEY_BROKER_KR2_SOCKET` + pinned `ROUT_KEY_BROKER_EPOCH`
+  and the matching provisioning slot. Env material may remain
+  during the migration window for legacy/pre-s1 open and the
+  pepper hash; removing it is gated on a completed rewrap batch
+  plus a broker pepper op (not in this PR, named gap).
 
 ## Release gate (`rout-release-gate verify`)
 
@@ -132,16 +164,26 @@ on the token, never in this binary.
 
 fmt, clippy `-D warnings`, unit tests (inclusion proofs for every
 tree size 1..17 and index, every gate negative, kr2 s1 golden
-vectors byte-exact + hardware-AES gate + kr2 negatives), LOC
-(<2000 incl. `src/kr2.rs`) + unsafe gates, reproducible static-PIE
-double build, then `ci/e2e.py`
-against the real musl binaries: socket perms, seccomp mode 2 +
-no_new_privs + `VmLck > 0` (mlock'ed key page) from `/proc`,
-dumpable=0/coredump_filter=0 readback marker, typed signs verified with an independent
-pure-python Ed25519 verifier, wrong-epoch/unknown-opcode/cross-zone
-/bad-audience/expired refusals, breaker trip + lock + zone
-isolation, epoch advance/rollback, SO_PEERCRED wrong-uid deny,
-gate PASS plus seven tamper negatives.
+vectors byte-exact + hardware-AES gate + kr2 negatives incl.
+strict unpad, IPC schema exactness), LOC (<2600 incl.
+`src/kr2.rs` + `src/ipc.rs`; budget raised from 2000 for this
+block, counted not hidden) + unsafe gates, reproducible
+static-PIE double build, then `ci/e2e.py` against the real musl
+binaries: socket perms, seccomp mode 2 + no_new_privs + `VmLck >
+0` (mlock'ed key page) from `/proc`, dumpable=0/
+coredump_filter=0 readback marker, typed signs verified with an
+independent pure-python Ed25519 verifier, wrong-epoch/unknown-
+opcode/cross-zone/bad-audience/expired refusals, kr2 seal/open +
+CSPRNG-nonce + tamper/swap/allowlist/schema negatives, framing
+negatives (oversize prefix, trailing byte, bad magic),
+provisioning refusals, breaker trip + lock + zone isolation,
+epoch advance/rollback, SO_PEERCRED wrong-uid deny (identity +
+kr2), gate PASS plus seven tamper negatives. Then
+`ci/kr2-ts-e2e.ts`: the production TypeScript keyring APIs
+(PR #345, stacked under this PR) against the same compiled
+broker over live sockets — broker-only seal/open, golden
+vectors open through the RPC, rewrap v1 -> v2, epoch rollback,
+bulk breaker, peer deny, throw-without-broker.
 
 ## Boundaries (hard)
 
@@ -150,10 +192,12 @@ gate PASS plus seven tamper negatives.
   adding one is a design change requiring its own review + GO, not
   an opcode addition. Callers get typed domain results only.
 - **Zone isolation is the capability boundary.** Each zone
-  (identity/audit/release/transparency/admin) has its own socket,
-  uid allowlist (`SO_PEERCRED`), key material and breaker budget;
-  a compromised caller in one zone cannot spend another zone's
-  budget or reach its keys. The admin zone holds no key.
+  (identity/audit/release/transparency/admin/kr2) has its own
+  socket, uid allowlist (`SO_PEERCRED`), key material and breaker
+  budget; a compromised caller in one zone cannot spend another
+  zone's budget or reach its keys. The admin zone holds no key;
+  the kr2 zone holds AEAD material and answers only allowlisted
+  slot seal/open, never a generic oracle.
 - **Epoch is monotone and broker-guarded.** Rollback, replay across
   epochs and corrupt state refuse; epoch advance is the operator
   action that resets tripped breakers, never a caller action.
@@ -166,22 +210,24 @@ gate PASS plus seven tamper negatives.
   reproducible digests, the pinned hardware signature over the
   digest statement, and a transparency-log inclusion proof. A
   Git tag or a CI-green run alone activates nothing.
-- **kr2 is not wired.** No socket opcode exposes kr2 yet; the
-  wiring PR must allowlist purpose/context per column, draw nonces
-  inside the broker, and rate-limit with the breaker.
+- **Kr2 activation is a generation, not a merge.** The zone is
+  wired and CI-proven, but no production slot is provisioned and
+  no caller config is set. Activation (gate + socket/epoch env +
+  provisioning slot + app-uid peer access) needs its own GO;
+  removing env material additionally needs the rewrap batch done
+  and a broker pepper op.
 
-### Hard wiring requirement: TS-open becomes Rust-only
+### Hard wiring requirement: TS-open is Rust-only (done in this stack)
 
-When the kr2 broker RPC is wired, TypeScript **open** moves to
-fail-closed Rust-only in the same PR/generation as seal: a typed
-broker open op (purpose/context allowlisted, breaker-limited)
-replaces the pure-JS decrypt path, and the TS s1 open APIs then
-refuse like the seal APIs already do. Activation of
-`ROUT_KEYRING_KR2_SEALING` is blocked while any production path
-seals **or opens** s1 with raw key material in the V8 heap
-(0 raw keys in V8 for both directions). Rollback readability is
-preserved through the broker open op, never by keeping a pure-JS
-AES fallback alive.
+TypeScript **open** moved to fail-closed Rust-only in the same
+stack as seal (#345 client + this broker zone): typed broker
+open ops (purpose/context allowlisted, breaker-limited) replace
+the pure-JS decrypt path, and the TS s1 open APIs throw without
+a broker like the seal APIs. Rollback readability of s1 rows is
+preserved through the broker open op, never by keeping a
+pure-JS AES fallback alive. The remaining custody gap is
+env-held material for legacy/pre-s1 open + pepper during the
+migration window, named above.
 
 ### Tiered cargo-vet norm (2026-12-27)
 
@@ -214,14 +260,19 @@ visible and ratcheted; it does not audit it away.
   Real ceremony still owed: which token (YubiKey PIV/FIDO2 Ed25519
   support varies), pinned pubkey in release policy, touch/PIN
   policy, backup token. Jona's click/custody, not code.
-- **Key provisioning is not wired**: stdin-fd contract is defined,
-  but no OpenBao/systemd credential unit is deployed and zone keys
-  have not been generated for production. The audit zone would
-  need a rotation ceremony to move the live #286 signer behind
-  the broker (dual-verify window, pin change).
-- **No caller is wired**: app/admin still sign in-process, and kr2
-  s1 has no RPC zone/opcode or material provisioning yet (above).
-  Wiring each zone is its own PR + generation, identity last.
+- **Key provisioning is not deployed**: the stdin bundle contract
+  is implemented and CI-proven, but no OpenBao/systemd credential
+  unit is deployed and zone keys / kr2 slots have not been
+  generated for production. The audit zone would need a rotation
+  ceremony to move the live #286 signer behind the broker
+  (dual-verify window, pin change).
+- **No production caller is wired**: app/admin still sign
+  in-process; the TS kr2 client is wired and e2e-proven but no
+  production env config or slot exists. Wiring each zone is its
+  own generation + GO, identity last. The kr2 breaker cap
+  (3000/min) and single-threaded loop need a real traffic number
+  before activation; epoch config distribution to app processes
+  is part of that generation.
 - Epoch persistence is single-file pwrite+fsync (checksummed,
   fail-closed on corruption); a torn write bricks startup until
   operator repair — deliberate, but the runbook for that repair

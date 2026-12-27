@@ -5,16 +5,16 @@
 //! vectors (`ci/keyring-vectors.json`, byte-identical copy of
 //! `src/lib/crypto/keyring-vectors.json`, synthetic material only).
 //!
-//! Production rule (hard): kr2 s1 sealing happens ONLY here, in the
-//! Rust broker, never with pure-JS AES in V8 (`@noble/ciphers` is
-//! table-based, not constant-time, no AES-NI). The TypeScript seal
-//! APIs therefore refuse while no broker RPC is wired (PR #345);
-//! its deterministic core is conformance-only. This module is
-//! broker-internal library code, NOT a socket operation: no RPC
-//! opcode exposes it yet, and a future typed kr2 zone must allowlist
-//! purpose/context per column -- never a generic seal/open oracle
-//! with caller-supplied material, label or AAD, and never a
-//! caller-chosen nonce (the broker draws it from the OS CSPRNG).
+//! Production rule (hard): kr2 s1 sealing AND opening happen ONLY
+//! here, in the Rust broker, never with pure-JS AES in V8
+//! (`@noble/ciphers` is table-based, not constant-time, no
+//! AES-NI). The TypeScript APIs route through the typed kr2 zone
+//! RPC (src/ipc.rs, PR #345 client) and throw without a broker;
+//! the TS deterministic core is conformance-only. The socket ops
+//! allowlist (slot, purpose, context template / AAD prefix) from
+//! the provisioning bundle -- never a generic seal/open oracle
+//! with caller-supplied material, and never a caller-chosen
+//! nonce: production seals draw it from the OS CSPRNG here.
 //!
 //! Hardware AES is mandatory, fail-closed: seal/open refuse unless
 //! `aes::hardware_accelerated()` (AES-NI/VAES on x86_64, ARMv8 AES
@@ -53,6 +53,13 @@ impl Kid {
             _ => Err("unknown kid"),
         }
     }
+    pub fn from_byte(b: u8) -> Result<Self, &'static str> {
+        match b {
+            1 => Ok(Kid::V1),
+            2 => Ok(Kid::V2),
+            _ => Err("unknown kid byte"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -65,6 +72,13 @@ impl Padding {
         match self {
             Padding::Padme => "padme",
             Padding::Fixed => "fixed",
+        }
+    }
+    pub fn from_byte(b: u8) -> Result<Self, &'static str> {
+        match b {
+            1 => Ok(Padding::Padme),
+            2 => Ok(Padding::Fixed),
+            _ => Err("unknown padding byte"),
         }
     }
 }
@@ -457,6 +471,43 @@ pub fn seal_context_deterministic(
     Ok(make_sealed(kid, nonce, &body))
 }
 
+/// Production free-form seal: nonce drawn from the OS CSPRNG
+/// inside the broker, never supplied by an RPC peer. Two seals of
+/// the same tuple therefore differ (no tuple-equality leak).
+pub fn seal_free_form(
+    material: &[u8],
+    kid: Kid,
+    purpose_label: &str,
+    aad: &str,
+    plaintext: &str,
+) -> Result<Sealed, &'static str> {
+    let mut nonce = [0u8; 12];
+    getrandom::getrandom(&mut nonce).map_err(|_| "os csprng failed; refusing to seal")?;
+    seal_free_form_deterministic(material, kid, purpose_label, aad, &nonce, plaintext)
+}
+
+/// Production context seal: broker-drawn CSPRNG nonce, as above.
+pub fn seal_context(
+    material: &[u8],
+    kid: Kid,
+    purpose_label: &str,
+    padding: Padding,
+    ctx: &Kr2Context,
+    plaintext: &str,
+) -> Result<Sealed, &'static str> {
+    let mut nonce = [0u8; 12];
+    getrandom::getrandom(&mut nonce).map_err(|_| "os csprng failed; refusing to seal")?;
+    seal_context_deterministic(
+        material,
+        kid,
+        purpose_label,
+        padding,
+        ctx,
+        &nonce,
+        plaintext,
+    )
+}
+
 pub fn open_context(
     material: &[u8],
     kid: Kid,
@@ -740,5 +791,86 @@ mod tests {
             256
         );
         assert!(frame_plaintext(&"x".repeat(70_000), Padding::Fixed).is_err());
+        // Strict canonical unpad: validly-sealed off-bucket frames,
+        // lying length prefixes and invalid UTF-8 all refuse, even
+        // though AEAD + committing tag verify. (Moved here from the
+        // TS test when TS-open became Rust-only.)
+        let craft = |framed: &[u8], padding: Padding| {
+            let body = seal_body(
+                &material,
+                Kid::V2,
+                "rout-subscriber-aes",
+                &context_aad(Kid::V2, padding, &ctx).unwrap(),
+                &nonce,
+                framed,
+            )
+            .unwrap();
+            make_sealed(Kid::V2, &nonce, &body)
+        };
+        let frame = |body: &[u8], total: usize, prefix: u32| {
+            let mut framed = vec![0u8; total];
+            framed[..4].copy_from_slice(&prefix.to_be_bytes());
+            framed[4..4 + body.len()].copy_from_slice(body);
+            framed
+        };
+        let body = b"ann@example.org";
+        // Positive controls first: canonical frames open.
+        let good = craft(&frame(body, 64, 15), Padding::Padme);
+        assert_eq!(open(&good.ciphertext, &good.iv).unwrap(), "ann@example.org");
+        for total in [128usize, 65, 32] {
+            let bad = craft(&frame(body, total, 15), Padding::Padme);
+            assert!(
+                open(&bad.ciphertext, &bad.iv).is_err(),
+                "padme total {total}"
+            );
+        }
+        for total in [64usize, 512, 255] {
+            let bad = craft(&frame(body, total, 15), Padding::Fixed);
+            assert!(
+                open_context(
+                    &material,
+                    Kid::V2,
+                    "rout-subscriber-aes",
+                    Padding::Fixed,
+                    &ctx,
+                    &bad.ciphertext,
+                    &bad.iv
+                )
+                .is_err(),
+                "fixed total {total}"
+            );
+        }
+        // Lying length prefix (beyond frame / shorter than body so
+        // the tail is non-zero pad) and invalid UTF-8 body.
+        let lying = craft(&frame(body, 64, 1000), Padding::Padme);
+        assert!(open(&lying.ciphertext, &lying.iv).is_err());
+        let short = craft(&frame(body, 64, 3), Padding::Padme);
+        assert!(open(&short.ciphertext, &short.iv).is_err());
+        let utf8 = craft(&frame(&[0xff, 0xfe], 64, 2), Padding::Padme);
+        assert!(open(&utf8.ciphertext, &utf8.iv).is_err());
+        // Production seal draws a fresh CSPRNG nonce: same tuple
+        // seals differently twice and both open.
+        let s1 = seal_context(
+            &material,
+            Kid::V2,
+            "rout-subscriber-aes",
+            Padding::Padme,
+            &ctx,
+            "ann@example.org",
+        )
+        .unwrap();
+        let s2 = seal_context(
+            &material,
+            Kid::V2,
+            "rout-subscriber-aes",
+            Padding::Padme,
+            &ctx,
+            "ann@example.org",
+        )
+        .unwrap();
+        assert_ne!(s1.iv, s2.iv);
+        assert_ne!(s1.ciphertext, s2.ciphertext);
+        assert_eq!(open(&s1.ciphertext, &s1.iv).unwrap(), "ann@example.org");
+        assert_eq!(open(&s2.ciphertext, &s2.iv).unwrap(), "ann@example.org");
     }
 }

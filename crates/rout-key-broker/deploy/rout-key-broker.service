@@ -1,9 +1,12 @@
 # Example only -- NOT installed anywhere. Production wiring needs
 # its own akkoord + generation: dedicated uid, credential source
-# (OpenBao agent / systemd LoadCredential feeding seeds on stdin),
+# (OpenBao agent / systemd LoadCredential feeding the binary
+# provisioning bundle -- signing seeds + allowlisted kr2 slots --
+# on stdin; the app uid needs kr2.sock peer access, the admin
+# socket stays operator-only),
 # pinned zone pubkeys in release policy.
 [Unit]
-Description=ROUT key broker (typed domain signing, per-zone sockets)
+Description=ROUT key broker (typed domain signing + kr2 seal/open, per-zone sockets)
 After=network.target
 
 [Service]

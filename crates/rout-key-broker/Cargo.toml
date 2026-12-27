@@ -4,14 +4,15 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "AGPL-3.0-only"
-description = "ROUT key broker + release gate: typed domain RPC only over per-zone Unix sockets (SO_PEERCRED), monotone epoch, bulk-exfil breaker, seccomp/Landlock/dumpable-0/mlock hardening; release gate requires hardware signature over reproducible digest plus transparency inclusion proof. Draft, not deployed; CI uses ephemeral keys only."
+description = "ROUT key broker + release gate: typed domain RPC only over per-zone Unix sockets (SO_PEERCRED, binary canonical length-prefixed frame v2, no JSON), kr2 s1 seal/open zone with allowlisted slots and broker-drawn CSPRNG nonces, monotone epoch, bulk-exfil breaker, seccomp/Landlock/dumpable-0/mlock hardening; release gate requires hardware signature over reproducible digest plus transparency inclusion proof. Draft, not deployed; CI uses ephemeral keys only."
 
 # Exact pins, like the other ROUT Rust crates: the committed
 # Cargo.lock is the reproducible dependency set. Own code is
 # #![forbid(unsafe_code)] in every target; syscall wrappers
 # (nix/landlock/seccompiler/prctl) contain unsafe internally,
 # which is exactly why they are pinned and the broker surface
-# stays under 2000 LOC (enforced in CI).
+# stays under 2600 LOC incl. ipc.rs (enforced in CI; budget
+# raised from 2000 for the kr2 RPC block, counted not hidden).
 [dependencies]
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize"] }
 sha2 = { version = "=0.10.9", default-features = false }
@@ -27,6 +28,10 @@ subtle = { version = "=2.6.1", default-features = false }
 # `aes::hardware_accelerated()` gates every seal/open.
 aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["alloc", "aes", "zeroize"] }
 aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
+# OS CSPRNG for kr2 nonces, drawn only inside the broker. Already
+# in the lockfile transitively (rand_core via ed25519-dalek, Tier 0
+# registered); the direct pin adds no new crate to the ratchet.
+getrandom = { version = "=0.2.17", default-features = false, features = ["std"] }
 nix = { version = "=0.29.0", default-features = false, features = ["user", "socket"] }
 landlock = "=0.4.4"
 seccompiler = "=0.4.0"

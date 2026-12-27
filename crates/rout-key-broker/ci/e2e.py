@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """E2E proof for rout-key-broker + rout-release-gate with EPHEMERAL
 CI keys only. Exercises the real musl binaries over real Unix
-sockets: SO_PEERCRED allow/deny, typed-only RPC, monotone epoch,
+sockets: binary canonical length-prefixed frame v2 (no JSON, cap
+enforced from the prefix, one frame then EOF), SO_PEERCRED
+allow/deny, typed-only RPC incl. the kr2 seal/open zone
+(allowlisted slots, broker CSPRNG nonce, tamper/swap/allowlist
+negatives), provisioning-bundle refusals, monotone epoch,
 bulk-exfil breaker, seccomp/Landlock status, and the release gate
 (reproducible digest + hardware sig + tlog inclusion) incl. every
-tamper negative. No production key, socket or host is touched."""
+tamper negative. The TypeScript client proof against the same
+binary is ci/kr2-ts-e2e.ts. No production key, socket or host is
+touched."""
 import hashlib, os, socket, stat, struct, subprocess, sys, tempfile, time
 
 BROKER, GATE, ARTIFACT, DIGEST_A, DIGEST_B, GIT_SHA = sys.argv[1:7]
@@ -54,30 +60,74 @@ def canon(domain, epoch, fields):
     return out
 
 def frame(op, epoch, payload):
-    return b"RKB1" + bytes([1, op]) + struct.pack(">Q", epoch) + struct.pack(">H", len(payload)) + payload
+    body = b"RKB2" + bytes([2, op]) + struct.pack(">Q", epoch) + payload
+    return struct.pack(">I", len(body)) + body
+
+def lp(b):
+    if isinstance(b, str): b = b.encode()
+    return struct.pack(">I", len(b)) + b
+
+def fields_payload(fields):
+    return b"".join(lp(f) for f in fields)
+
+def parse_fields(payload):
+    out, at = [], 0
+    while at < len(payload):
+        ln = struct.unpack(">I", payload[at:at+4])[0]
+        out.append(payload[at+4:at+4+ln]); at += 4 + ln
+    assert at == len(payload), "response fields not exact"
+    return out
+
+def recv_exact(s, n):
+    body = b""
+    while len(body) < n:
+        chunk = s.recv(n - len(body))
+        assert chunk, "short response"
+        body += chunk
+    return body
+
+def raw_call(sock_path, data, shutdown=True):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5); s.connect(sock_path); s.sendall(data)
+    if shutdown: s.shutdown(socket.SHUT_WR)
+    prefix = recv_exact(s, 4)
+    ln = struct.unpack(">I", prefix)[0]
+    assert 1 <= ln <= 131072, f"response frame len {ln}"
+    body = recv_exact(s, ln)
+    assert s.recv(1) == b"", "trailing bytes after response frame"
+    s.close()
+    return body[0], body[1:]
 
 def call(sock_path, op, epoch, payload):
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(5); s.connect(sock_path); s.sendall(frame(op, epoch, payload))
-    head = s.recv(3)
-    assert len(head) == 3, f"short response {head!r}"
-    status, ln = head[0], struct.unpack(">H", head[1:3])[0]
-    body = b""
-    while len(body) < ln: body += s.recv(ln - len(body))
-    s.close()
-    return status, body
+    return raw_call(sock_path, frame(op, epoch, payload))
 
-def start_broker(runtime, extra):
-    seeds = os.urandom(128)
+# Synthetic kr2 slot material (golden-vector shape, never real).
+V1, V2 = b"1" * 48, b"2" * 48
+def slot_free(name, purpose, prefix):
+    return (lp(name) + lp(purpose) + bytes([1, 2]) + lp(V2) + lp(V1) + lp(prefix))
+def slot_ctx(name, purpose, padding, schema, table, column):
+    return (lp(name) + lp(purpose) + bytes([2, 2]) + lp(V2) + lp(V1)
+            + bytes([padding]) + struct.pack(">I", schema) + lp(table) + lp(column))
+def provisioning(seeds=None, slots=None):
+    if seeds is None: seeds = os.urandom(128)
+    if slots is None:
+        slots = [slot_free("SUBSCRIBER_ENCRYPTION_KEY", "rout-subscriber-aes", "subscriber:"),
+                 slot_ctx("SUBSCRIBER_EMAIL_CTX", "rout-subscriber-aes", 1, 1, "subscribers", "email_enc"),
+                 slot_ctx("SUBSCRIBER_EMAIL_CTX_FIXED", "rout-subscriber-aes", 2, 1, "subscribers", "email_enc")]
+    body = b"RKB2PROV" + lp(seeds) + bytes([len(slots)]) + b"".join(slots)
+    return struct.pack(">I", len(body)) + body
+
+def start_broker(runtime, extra, breaker="5"):
     proc = subprocess.Popen(
         [BROKER, "--runtime-dir", runtime, "--expect-uid", str(os.getuid()),
-         "--breaker-max", "5", "--epoch", "1"] + extra,
+         "--breaker-max", breaker, "--epoch", "1"] + extra,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    proc.stdin.write(seeds); proc.stdin.close()
+    proc.stdin.write(provisioning()); proc.stdin.close()
     ready = proc.stdout.readline().decode().strip()
     assert ready.startswith("READY epoch=1 "), ready
-    pubs = dict(kv.split("=") for kv in ready.split()[2:])
-    return proc, {k: bytes.fromhex(v) for k, v in pubs.items()}
+    kv = dict(part.split("=", 1) for part in ready.split()[2:])
+    assert kv.pop("kr2_slots") == "3", ready
+    return proc, {k: bytes.fromhex(v) for k, v in kv.items()}
 
 def check(cond, label):
     print(("PASS " if cond else "FAIL ") + label)
@@ -88,7 +138,7 @@ runtime = os.path.join(tmp, "run")
 proc, pubs = start_broker(runtime, [])
 try:
     check(stat.S_IMODE(os.stat(runtime).st_mode) == 0o750, "runtime dir 0750")
-    for zone in ["identity", "audit", "release", "transparency", "admin"]:
+    for zone in ["identity", "audit", "release", "transparency", "admin", "kr2"]:
         p = os.path.join(runtime, zone + ".sock")
         check(stat.S_ISSOCK(os.stat(p).st_mode) and stat.S_IMODE(os.stat(p).st_mode) == 0o660,
               f"{zone} socket 0660")
@@ -147,6 +197,92 @@ try:
     check(st == 0 and struct.unpack(">Q", body)[0] == EPOCH, "epoch advance 1->2")
     check(call(audit, 0x01, 1, audit_payload)[0] == 2, "old epoch refused after advance")
     check(call(audit, 0x01, EPOCH, audit_payload)[0] == 0, "breaker reset by epoch advance")
+
+    # --- kr2 zone on its own instance (breaker budget for legs) ---
+    runtime_kr2 = os.path.join(tmp, "run-kr2")
+    proc_kr2, _ = start_broker(runtime_kr2, [], breaker="50")
+    try:
+        kr2 = os.path.join(runtime_kr2, "kr2.sock")
+        ident_kr2 = os.path.join(runtime_kr2, "identity.sock")
+        seal_f = ["SUBSCRIBER_ENCRYPTION_KEY", "rout-subscriber-aes",
+                  "subscriber:owner-a:root", "ann@example.org"]
+        st, body = call(kr2, 0x11, 1, fields_payload(seal_f))
+        kid, ct, iv = [f.decode() for f in parse_fields(body)]
+        check(st == 0 and kid == "v2" and ct.startswith("kr2.v2.s1."),
+              "kr2 free-form seal via broker")
+        st, body = call(kr2, 0x12, 1, fields_payload(seal_f[:3] + [ct, iv]))
+        okid, pt, rewrap = parse_fields(body)
+        check(st == 0 and okid == b"v2" and pt == b"ann@example.org" and rewrap == b"\x00",
+              "kr2 free-form open via broker")
+        # Broker CSPRNG nonce: same tuple seals differently.
+        st, body2 = call(kr2, 0x11, 1, fields_payload(seal_f))
+        _, ct2, iv2 = [f.decode() for f in parse_fields(body2)]
+        check(st == 0 and iv2 != iv and ct2 != ct, "kr2 seal nonce is broker-drawn CSPRNG")
+        # Tamper / swap / allowlist negatives.
+        import base64 as _b64
+        raw = bytearray(_b64.b64decode(ct.split(".s1.")[1])); raw[0] ^= 1
+        tampered = "kr2.v2.s1." + _b64.b64encode(bytes(raw)).decode()
+        check(call(kr2, 0x12, 1, fields_payload(seal_f[:3] + [tampered, iv]))[0] == 8,
+              "kr2 tampered ciphertext refused (crypto mismatch)")
+        check(call(kr2, 0x12, 1, fields_payload(
+            [seal_f[0], seal_f[1], "subscriber:owner-b:root", ct, iv]))[0] == 8,
+              "kr2 AAD swap refused")
+        check(call(kr2, 0x11, 1, fields_payload(
+            [seal_f[0], "other-purpose", seal_f[2], "x"]))[0] == 9,
+              "kr2 non-allowlisted purpose refused")
+        check(call(kr2, 0x11, 1, fields_payload(
+            [seal_f[0], seal_f[1], "admin:owner-a:root", "x"]))[0] == 9,
+              "kr2 AAD outside allowlisted prefix refused")
+        check(call(kr2, 0x11, 1, fields_payload(seal_f + ["nonce-smuggle"]))[0] == 6,
+              "kr2 extra field (smuggled nonce) refused by schema")
+        check(call(kr2, 0x01, 1, b"\x00" * 8)[0] == 3,
+              "sign opcode on kr2 socket refused")
+        check(call(ident_kr2, 0x11, 1, fields_payload(seal_f))[0] == 3,
+              "kr2 opcode on identity socket refused")
+        # Context seal/open + swap negatives.
+        ctx_f = ["SUBSCRIBER_EMAIL_CTX", "rout-subscriber-aes", b"\x01",
+                 struct.pack(">I", 1), "subscribers", "email_enc",
+                 "row-1", "owner-a", "ann@example.org"]
+        st, body = call(kr2, 0x13, 1, fields_payload(ctx_f))
+        kid, cct, civ = [f.decode() for f in parse_fields(body)]
+        check(st == 0 and kid == "v2", "kr2 context seal via broker")
+        st, body = call(kr2, 0x14, 1, fields_payload(ctx_f[:-1] + [cct, civ]))
+        check(st == 0 and parse_fields(body)[1] == b"ann@example.org",
+              "kr2 context open via broker")
+        swapped = list(ctx_f[:-1]); swapped[6] = "row-2"
+        check(call(kr2, 0x14, 1, fields_payload(swapped + [cct, civ]))[0] == 8,
+              "kr2 context row swap refused")
+        swapped = list(ctx_f[:-1]); swapped[4] = "members"
+        check(call(kr2, 0x14, 1, fields_payload(swapped + [cct, civ]))[0] == 9,
+              "kr2 context table outside template refused (allowlist)")
+        # Framing negatives: oversize prefix refused without a body,
+        # trailing byte, bad magic, missing EOF.
+        check(raw_call(kr2, struct.pack(">I", 131073))[0] == 1,
+              "oversize frame prefix refused from prefix alone")
+        check(raw_call(kr2, frame(0x7f, 1, b"") + b"\x00")[0] == 1,
+              "trailing byte after frame refused, nothing dispatched")
+        bad = bytearray(frame(0x7f, 1, b"")); bad[4] = 0x58
+        check(raw_call(kr2, bytes(bad))[0] == 1, "bad magic refused")
+        check(call(kr2, 0x7f, 1, b"")[0] == 0, "kr2 status after framing negatives")
+    finally:
+        proc_kr2.terminate(); proc_kr2.stderr.read()
+
+    # Provisioning refusals: duplicate slot, trailing bytes,
+    # kid/material shape mismatch all refuse startup.
+    for label, bundle in [
+        ("duplicate slot", provisioning(slots=[
+            slot_free("A", "p", "x:"), slot_free("A", "p", "x:")])),
+        ("trailing bytes", provisioning() + b"\x00"),
+        ("v2 without previous", provisioning(slots=[
+            lp("A") + lp("p") + bytes([1, 2]) + lp(V2) + lp(b"") + lp("x:")])),
+        ("bad magic", struct.pack(">I", 8) + b"RKB1PROV"),
+    ]:
+        rt = os.path.join(tmp, "run-bad-" + label.replace(" ", "-"))
+        proc_bad = subprocess.Popen(
+            [BROKER, "--runtime-dir", rt, "--expect-uid", str(os.getuid())],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, err = proc_bad.communicate(bundle, timeout=10)
+        check(proc_bad.returncode != 0, f"provisioning {label} refuses startup")
 
     # --- release gate: ephemeral hardware key + real tlog proof ---
     env = dict(os.environ, ROUT_EPHEMERAL_CI="1")
@@ -228,10 +364,13 @@ finally:
 
 # SO_PEERCRED deny: identity socket bound to a different uid.
 runtime2 = os.path.join(tmp, "run2")
-proc2, _ = start_broker(runtime2, ["--peer-uid", "identity=999999"])
+proc2, _ = start_broker(runtime2, ["--peer-uid", "identity=999999",
+                                   "--peer-uid", "kr2=999999"])
 try:
     st, _ = call(os.path.join(runtime2, "identity.sock"), 0x7f, 1, b"")
     check(st == 5, "SO_PEERCRED wrong-uid peer denied")
+    st, _ = call(os.path.join(runtime2, "kr2.sock"), 0x7f, 1, b"")
+    check(st == 5, "SO_PEERCRED wrong-uid peer denied on kr2 socket")
     st, _ = call(os.path.join(runtime2, "audit.sock"), 0x7f, 1, b"")
     check(st == 0, "allowed zone still served on same broker")
 finally:

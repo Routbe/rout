@@ -450,6 +450,7 @@ dependencies = [
  "aes",
  "aes-gcm-siv",
  "ed25519-dalek",
+ "getrandom",
  "landlock",
  "libc",
  "nix 0.29.0",

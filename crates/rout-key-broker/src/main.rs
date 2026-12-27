@@ -1,14 +1,21 @@
-//! rout-key-broker: holds zone signing keys in locked, non-dumpable
-//! memory and answers typed domain RPC only, one Unix socket per
-//! trust zone, peer-uid checked via SO_PEERCRED.
+//! rout-key-broker: holds zone signing keys and kr2 AEAD material
+//! in locked, non-dumpable memory and answers typed domain RPC
+//! only, one Unix socket per trust zone, peer-uid checked via
+//! SO_PEERCRED, binary canonical length-prefixed frame v2
+//! (src/ipc.rs, no JSON, 128 KiB frame cap).
 //!
-//! There is deliberately no generic-sign, key-export, decrypt or
-//! unwrap operation: a fully compromised caller in one zone can at
-//! most obtain rate-limited signatures over canonical statements of
-//! that zone's own domain, bound to the current monotone epoch.
+//! There is deliberately no generic-sign, key-export, unwrap or
+//! generic seal/open operation: a fully compromised caller in one
+//! zone can at most obtain rate-limited typed results of that
+//! zone's own domain (signatures over canonical statements, or
+//! kr2 seal/open for allowlisted slots), bound to the current
+//! monotone epoch. Kr2 nonces are drawn from the OS CSPRNG inside
+//! the broker; no schema field exists for material or a nonce.
 #![forbid(unsafe_code)]
 
 use ed25519_dalek::{Signer, SigningKey};
+use rout_key_broker::ipc::*;
+use rout_key_broker::kr2::{Kid, Kr2Context, Padding};
 use rout_key_broker::*;
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -17,11 +24,6 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroize;
-
-const MAGIC: &[u8; 4] = b"RKB1";
-const OP_SIGN: u8 = 0x01;
-const OP_STATUS: u8 = 0x7f;
-const MAX_PAYLOAD: usize = 128;
 
 struct Breaker {
     limit: u32,
@@ -44,7 +46,7 @@ impl Breaker {
     /// intervention) or restart; it never auto-resets.
     fn charge(&mut self) -> Result<(), u8> {
         if self.tripped {
-            return Err(4);
+            return Err(STATUS_BREAKER);
         }
         if self.window_start.elapsed() > Duration::from_secs(60) {
             self.window_start = Instant::now();
@@ -54,7 +56,7 @@ impl Breaker {
         if self.count > self.limit {
             self.tripped = true;
             eprintln!("breaker tripped: zone locked until epoch advance");
-            return Err(4);
+            return Err(STATUS_BREAKER);
         }
         Ok(())
     }
@@ -105,10 +107,13 @@ fn parse_args() -> Result<Config, String> {
     Ok(cfg)
 }
 
-/// Key page: page-aligned, mlock'ed (never swapped), MADV_DONTDUMP
-/// (excluded from core dumps), zeroized on drop. Seeds live only
-/// here; a SigningKey is materialised per operation and dropped
-/// (zeroize feature) immediately after signing.
+/// Key page: page-aligned, mlock'ed (never swapped), excluded
+/// from core dumps, zeroized on drop. The whole provisioning
+/// secret blob (4 signing seeds, then kr2 slot materials) lives
+/// only here; a SigningKey is materialised per operation and
+/// dropped (zeroize feature) immediately after signing, and kr2
+/// material is lent to the AEAD as a slice of this page, never
+/// copied out.
 struct KeyPage {
     buf: Vec<u8>,
     offset: usize,
@@ -116,17 +121,18 @@ struct KeyPage {
 }
 
 impl KeyPage {
-    fn new(seeds: &[u8; 128]) -> Result<Self, String> {
-        let mut buf = vec![0u8; 8192];
+    fn new(secret: &[u8]) -> Result<Self, String> {
+        let pages = secret.len().div_ceil(4096).max(1);
+        let mut buf = vec![0u8; pages * 4096 + 4096];
         let addr = buf.as_mut_ptr() as usize;
         let offset = (4096 - addr % 4096) % 4096;
-        buf[offset..offset + 128].copy_from_slice(seeds);
+        buf[offset..offset + secret.len()].copy_from_slice(secret);
         // mlock via region's safe API (the nix mlock wrapper is
         // not callable from safe code). MADV_DONTDUMP has
         // no safe wrapper; coredump_filter=0 at startup excludes
         // every mapping from core dumps, a superset of DONTDUMP on
         // this page, on top of PR_SET_DUMPABLE=0.
-        let lock = region::lock(buf.as_ptr().wrapping_add(offset), 4096)
+        let lock = region::lock(buf.as_ptr().wrapping_add(offset), pages * 4096)
             .map_err(|e| format!("mlock: {e}"))?;
         Ok(Self {
             buf,
@@ -142,6 +148,9 @@ impl KeyPage {
         let key = SigningKey::from_bytes(&seed);
         seed.zeroize();
         key.sign(msg).to_bytes()
+    }
+    fn material(&self, at: (usize, usize)) -> &[u8] {
+        &self.buf[self.offset + at.0..self.offset + at.0 + at.1]
     }
     fn pubkey(&self, key_index: usize) -> [u8; 32] {
         let mut seed = [0u8; 32];
@@ -160,8 +169,188 @@ impl Drop for KeyPage {
     }
 }
 
+enum SlotKind {
+    Free {
+        aad_prefix: String,
+    },
+    Context {
+        padding: Padding,
+        schema_ver: u32,
+        table: String,
+        column: String,
+    },
+}
+
+/// One allowlisted kr2 slot from the provisioning bundle. The
+/// caller names the slot; purpose and context template / AAD
+/// prefix must match exactly or the op refuses (allowlist status)
+/// before any crypto. Material is (offset, len) into the key
+/// page secret blob, never stored outside it.
+struct Slot {
+    name: String,
+    purpose: String,
+    kind: SlotKind,
+    current_kid: Kid,
+    current: (usize, usize),
+    previous: Option<(usize, usize)>,
+}
+
+struct Cursor<'a> {
+    buf: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Cursor<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        if self.at + n > self.buf.len() {
+            return Err("provisioning bundle truncated".into());
+        }
+        let out = &self.buf[self.at..self.at + n];
+        self.at += n;
+        Ok(out)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn lp(&mut self, cap: usize) -> Result<&'a [u8], String> {
+        let len = u32::from_be_bytes(self.take(4)?.try_into().unwrap()) as usize;
+        if len > cap {
+            return Err("provisioning field over cap".into());
+        }
+        self.take(len)
+    }
+    fn text(&mut self, cap: usize) -> Result<String, String> {
+        let s = std::str::from_utf8(self.lp(cap)?).map_err(|_| "provisioning text not utf-8")?;
+        if s.is_empty() || s.contains('\0') {
+            return Err("provisioning text empty or NUL".into());
+        }
+        Ok(s.to_string())
+    }
+}
+
+/// Provisioning bundle on stdin (systemd LoadCredential / OpenBao
+/// agent fd in production, ephemeral pipe in CI), binary canonical
+/// length-prefixed, never argv/env/a key file:
+///
+/// ```text
+/// u32be(len) || "RKB2PROV" || lp(signing_seeds[128]) || u8(slots)
+/// per slot: lp(name) lp(purpose) u8(kind) u8(current_kid)
+///           lp(current_material) lp(previous_material)
+///           free:    lp(aad_prefix)
+///           context: u8(padding) u32be(schema_ver) lp(table) lp(column)
+/// ```
+///
+/// Exact consumption plus EOF, caps on every field, duplicate
+/// slot names and kid/material shape mismatches refuse
+/// startup. Returns the secret blob (seeds || materials) for the
+/// key page and the slot metadata; the bundle buffer is zeroized.
+fn read_provisioning() -> Result<(Vec<u8>, Vec<Slot>), String> {
+    let mut stdin = std::io::stdin();
+    let mut prefix = [0u8; 4];
+    stdin
+        .read_exact(&mut prefix)
+        .map_err(|e| format!("provisioning read: {e}"))?;
+    let len = u32::from_be_bytes(prefix) as usize;
+    if !(16..=262_144).contains(&len) {
+        return Err("provisioning bundle length out of bounds".into());
+    }
+    let mut body = vec![0u8; len];
+    stdin
+        .read_exact(&mut body)
+        .map_err(|e| format!("provisioning read: {e}"))?;
+    let mut extra = [0u8; 1];
+    if stdin.read(&mut extra).map_err(|e| e.to_string())? != 0 {
+        body.zeroize();
+        return Err("provisioning bundle has trailing bytes".into());
+    }
+    let parsed = parse_provisioning(&body);
+    body.zeroize();
+    parsed
+}
+
+fn parse_provisioning(body: &[u8]) -> Result<(Vec<u8>, Vec<Slot>), String> {
+    let mut cur = Cursor { buf: body, at: 0 };
+    if cur.take(8)? != b"RKB2PROV" {
+        return Err("provisioning magic mismatch".into());
+    }
+    let seeds = cur.lp(128)?;
+    if seeds.len() != 128 || seeds.chunks(32).any(|s| s.iter().all(|b| *b == 0)) {
+        return Err("signing seeds must be 4 non-zero 32-byte seeds".into());
+    }
+    let mut secret = seeds.to_vec();
+    let count = cur.u8()? as usize;
+    if count > 16 {
+        return Err("too many kr2 slots".into());
+    }
+    let mut slots: Vec<Slot> = Vec::new();
+    for _ in 0..count {
+        let name = cur.text(128)?;
+        let purpose = cur.text(256)?;
+        let kind_byte = cur.u8()?;
+        let current_kid = Kid::from_byte(cur.u8()?).map_err(|e| e.to_string())?;
+        let current = cur.lp(512)?.to_vec();
+        let previous = cur.lp(512)?.to_vec();
+        if !(32..=512).contains(&current.len())
+            || current.iter().all(|b| *b == 0)
+            || (!previous.is_empty() && !(32..=512).contains(&previous.len()))
+            || previous.iter().all(|b| *b == 0) && !previous.is_empty()
+            || (current_kid == Kid::V2) == previous.is_empty()
+            || current == previous
+            || slots.iter().any(|s: &Slot| s.name == name)
+        {
+            return Err(format!("kr2 slot {name}: material/kid shape invalid"));
+        }
+        // Material may repeat across slots (free-form -> context
+        // migration of one column keeps one material): purpose
+        // derivation plus distinct AAD domains separate the
+        // oracles, and each slot template still allowlists its
+        // own binding. Within a slot current != previous (above).
+        let current_at = (secret.len(), current.len());
+        secret.extend_from_slice(&current);
+        let previous_at = if previous.is_empty() {
+            None
+        } else {
+            let at = (secret.len(), previous.len());
+            secret.extend_from_slice(&previous);
+            Some(at)
+        };
+        let kind = match kind_byte {
+            1 => SlotKind::Free {
+                aad_prefix: cur.text(256)?,
+            },
+            2 => {
+                let padding = Padding::from_byte(cur.u8()?).map_err(|e| e.to_string())?;
+                let schema_ver = u32::from_be_bytes(cur.take(4)?.try_into().unwrap());
+                if schema_ver == 0 {
+                    return Err(format!("kr2 slot {name}: schema_ver 0"));
+                }
+                SlotKind::Context {
+                    padding,
+                    schema_ver,
+                    table: cur.text(256)?,
+                    column: cur.text(256)?,
+                }
+            }
+            _ => return Err(format!("kr2 slot {name}: unknown kind")),
+        };
+        slots.push(Slot {
+            name,
+            purpose,
+            kind,
+            current_kid,
+            current: current_at,
+            previous: previous_at,
+        });
+    }
+    if cur.at != body.len() {
+        return Err("provisioning bundle trailing fields".into());
+    }
+    Ok((secret, slots))
+}
+
 struct Broker {
     keys: KeyPage,
+    slots: Vec<Slot>,
     epoch: u64,
     epoch_file: std::fs::File,
     breakers: BTreeMap<&'static str, Breaker>,
@@ -180,7 +369,7 @@ impl Broker {
 
     fn dispatch(&mut self, zone: Zone, opcode: u8, epoch: u64, p: &[u8]) -> (u8, Vec<u8>) {
         if epoch != self.epoch {
-            return (2, vec![]); // stale/future epoch: monotone gate
+            return (STATUS_EPOCH, vec![]); // stale/future: monotone gate
         }
         match opcode {
             OP_STATUS if p.is_empty() => {
@@ -194,10 +383,181 @@ impl Broker {
                         .map(|i| self.keys.pubkey(i))
                         .unwrap_or([0; 32]),
                 );
-                (0, out)
+                (STATUS_OK, out)
             }
-            OP_SIGN => self.sign_typed(zone, p),
-            _ => (3, vec![]), // no other operation exists
+            OP_SIGN if zone != Zone::Kr2 => self.sign_typed(zone, p),
+            OP_KR2_SEAL_FREE | OP_KR2_OPEN_FREE | OP_KR2_SEAL_CONTEXT | OP_KR2_OPEN_CONTEXT
+                if zone == Zone::Kr2 =>
+            {
+                self.kr2_typed(opcode, p)
+            }
+            _ => (STATUS_UNKNOWN_OP, vec![]), // no other operation exists
+        }
+    }
+
+    /// Typed kr2 seal/open. Schema first, allowlist second,
+    /// breaker third, crypto last: probing with invalid schema or
+    /// a non-allowlisted purpose/context never spends breaker
+    /// budget and never reaches the AEAD; every allowlisted
+    /// seal/open attempt (including tampered opens) does.
+    fn kr2_typed(&mut self, opcode: u8, p: &[u8]) -> (u8, Vec<u8>) {
+        let context_op = matches!(opcode, OP_KR2_SEAL_CONTEXT | OP_KR2_OPEN_CONTEXT);
+        let seal_op = matches!(opcode, OP_KR2_SEAL_FREE | OP_KR2_SEAL_CONTEXT);
+        let caps: &[usize] = match opcode {
+            OP_KR2_SEAL_FREE => &[128, 256, 1024, 65_536],
+            OP_KR2_OPEN_FREE => &[128, 256, 1024, 98_304, 64],
+            OP_KR2_SEAL_CONTEXT => &[128, 256, 1, 4, 256, 256, 256, 256, 65_536],
+            _ => &[128, 256, 1, 4, 256, 256, 256, 256, 98_304, 64],
+        };
+        let fields = match parse_fields(p, caps) {
+            Ok(f) => f,
+            Err(code) => return (code, vec![]),
+        };
+        let (slot_name, purpose) = match (text_field(fields[0]), text_field(fields[1])) {
+            (Ok(a), Ok(b)) => (a, b),
+            _ => return (STATUS_INVALID, vec![]),
+        };
+        let Some(slot_idx) = self
+            .slots
+            .iter()
+            .position(|s| s.name == slot_name && s.purpose == purpose)
+        else {
+            return (STATUS_ALLOWLIST, vec![]);
+        };
+        // Validate the typed binding against the slot template.
+        let mut aad = "";
+        let mut ctx_fields: Option<(Padding, Kr2Context)> = None;
+        if context_op {
+            let (Ok(padding), schema) = (
+                Padding::from_byte(fields[2].first().copied().unwrap_or(0)),
+                fields[3],
+            ) else {
+                return (STATUS_INVALID, vec![]);
+            };
+            if fields[2].len() != 1 || schema.len() != 4 {
+                return (STATUS_INVALID, vec![]);
+            }
+            let schema_ver = u32::from_be_bytes(schema.try_into().unwrap());
+            let texts: Result<Vec<&str>, u8> = fields[4..8].iter().map(|f| text_field(f)).collect();
+            let Ok(texts) = texts else {
+                return (STATUS_INVALID, vec![]);
+            };
+            let slot = &self.slots[slot_idx];
+            let SlotKind::Context {
+                padding: want_padding,
+                schema_ver: want_schema,
+                table,
+                column,
+            } = &slot.kind
+            else {
+                return (STATUS_ALLOWLIST, vec![]);
+            };
+            if padding != *want_padding
+                || schema_ver != *want_schema
+                || texts[0] != table
+                || texts[1] != column
+            {
+                return (STATUS_ALLOWLIST, vec![]);
+            }
+            ctx_fields = Some((
+                padding,
+                Kr2Context {
+                    schema_ver,
+                    table: texts[0],
+                    column: texts[1],
+                    row_id: texts[2],
+                    subject_id: texts[3],
+                    purpose,
+                },
+            ));
+        } else {
+            let Ok(a) = text_field(fields[2]) else {
+                return (STATUS_INVALID, vec![]);
+            };
+            aad = a;
+            let SlotKind::Free { aad_prefix } = &self.slots[slot_idx].kind else {
+                return (STATUS_ALLOWLIST, vec![]);
+            };
+            if !aad.starts_with(aad_prefix.as_str()) {
+                return (STATUS_ALLOWLIST, vec![]);
+            }
+        }
+        if let Err(code) = self.breakers.get_mut("kr2").unwrap().charge() {
+            return (code, vec![]);
+        }
+        let slot = &self.slots[slot_idx];
+        if seal_op {
+            let plaintext = match std::str::from_utf8(fields[fields.len() - 1]) {
+                Ok(t) => t,
+                Err(_) => return (STATUS_INVALID, vec![]),
+            };
+            let material = self.keys.material(slot.current);
+            let sealed = match &ctx_fields {
+                Some((padding, ctx)) => kr2::seal_context(
+                    material,
+                    slot.current_kid,
+                    purpose,
+                    *padding,
+                    ctx,
+                    plaintext,
+                ),
+                None => kr2::seal_free_form(material, slot.current_kid, purpose, aad, plaintext),
+            };
+            return match sealed {
+                Ok(sealed) => (
+                    STATUS_OK,
+                    encode_fields(&[
+                        sealed.kid.as_str().as_bytes(),
+                        sealed.ciphertext.as_bytes(),
+                        sealed.iv.as_bytes(),
+                    ]),
+                ),
+                Err(_) => (STATUS_INTERNAL, vec![]),
+            };
+        }
+        let (ciphertext, iv) = match (
+            text_field(fields[fields.len() - 2]),
+            text_field(fields[fields.len() - 1]),
+        ) {
+            (Ok(a), Ok(b)) => (a, b),
+            _ => return (STATUS_INVALID, vec![]),
+        };
+        // Kid selects the material slot; unknown/relabeled kid is a
+        // crypto mismatch, never try-all-keys.
+        let kid = if ciphertext.starts_with("kr2.v1.s1.") {
+            Kid::V1
+        } else if ciphertext.starts_with("kr2.v2.s1.") {
+            Kid::V2
+        } else {
+            return (STATUS_CRYPTO_MISMATCH, vec![]);
+        };
+        let material_at = if kid == slot.current_kid {
+            Some(slot.current)
+        } else if kid == Kid::V1 {
+            slot.previous
+        } else {
+            None
+        };
+        let Some(material_at) = material_at else {
+            return (STATUS_CRYPTO_MISMATCH, vec![]);
+        };
+        let material = self.keys.material(material_at);
+        let opened = match &ctx_fields {
+            Some((padding, ctx)) => {
+                kr2::open_context(material, kid, purpose, *padding, ctx, ciphertext, iv)
+            }
+            None => kr2::open_free_form(material, kid, purpose, aad, ciphertext, iv),
+        };
+        match opened {
+            Ok(plaintext) => (
+                STATUS_OK,
+                encode_fields(&[
+                    kid.as_str().as_bytes(),
+                    plaintext.as_bytes(),
+                    &[(kid != slot.current_kid) as u8],
+                ]),
+            ),
+            Err(_) => (STATUS_CRYPTO_MISMATCH, vec![]),
         }
     }
 
@@ -211,7 +571,7 @@ impl Broker {
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
                 if !(1..=4).contains(&audience) || expiry + 300 < now || expiry > now + 86_400 {
-                    return (6, vec![]);
+                    return (STATUS_INVALID, vec![]);
                 }
                 canon_identity(
                     self.epoch,
@@ -224,7 +584,7 @@ impl Broker {
             (Zone::Audit, 52) => {
                 let day = u32::from_be_bytes(p[..4].try_into().unwrap());
                 if day == 0 {
-                    return (6, vec![]);
+                    return (STATUS_INVALID, vec![]);
                 }
                 canon_audit(
                     self.epoch,
@@ -236,7 +596,7 @@ impl Broker {
             }
             (Zone::Release, 52) => {
                 if p[32..52].iter().all(|b| *b == 0) {
-                    return (6, vec![]);
+                    return (STATUS_INVALID, vec![]);
                 }
                 canon_release(
                     self.epoch,
@@ -247,7 +607,7 @@ impl Broker {
             (Zone::Transparency, 40) => {
                 let size = u64::from_be_bytes(p[..8].try_into().unwrap());
                 if size == 0 {
-                    return (6, vec![]);
+                    return (STATUS_INVALID, vec![]);
                 }
                 canon_checkpoint(self.epoch, size, p[8..40].try_into().unwrap())
             }
@@ -256,7 +616,7 @@ impl Broker {
                 // monotone epoch (and thereby resets breakers).
                 let new = u64::from_be_bytes(p.try_into().unwrap());
                 if new <= self.epoch || new > self.epoch + 1_000_000 {
-                    return (7, vec![]);
+                    return (STATUS_EPOCH_ADVANCE, vec![]);
                 }
                 if let Err(code) = self.breakers.get_mut("admin").unwrap().charge() {
                     return (code, vec![]);
@@ -271,7 +631,7 @@ impl Broker {
                     b.count = 0;
                     b.window_start = Instant::now();
                 }
-                return (0, self.epoch.to_be_bytes().to_vec());
+                return (STATUS_OK, self.epoch.to_be_bytes().to_vec());
             }
             _ => return (6, vec![]), // exact payload size per typed op
         };
@@ -279,7 +639,7 @@ impl Broker {
             return (code, vec![]);
         }
         let sig = self.keys.sign(zone.key_index().unwrap(), &msg);
-        (0, sig.to_vec())
+        (STATUS_OK, sig.to_vec())
     }
 }
 
@@ -294,34 +654,18 @@ fn handle(broker: &mut Broker, zone: Zone, allowed_uid: u32, mut stream: UnixStr
                 other.map(|c| c.uid()),
                 allowed_uid
             );
-            let _ = stream.write_all(&[5, 0, 0]);
+            write_response(&mut stream, STATUS_PEER_DENIED, &[]);
             return;
         }
     }
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let mut header = [0u8; 16];
-    if stream.read_exact(&mut header).is_err() {
-        return;
-    }
-    let (status, payload) = if &header[..4] != MAGIC || header[4] != 1 {
-        (1, vec![])
-    } else {
-        let len = u16::from_be_bytes(header[14..16].try_into().unwrap()) as usize;
-        if len > MAX_PAYLOAD {
-            (1, vec![])
-        } else {
-            let mut p = vec![0u8; len];
-            if stream.read_exact(&mut p).is_err() {
-                return;
-            }
-            let epoch = u64::from_be_bytes(header[6..14].try_into().unwrap());
-            broker.dispatch(zone, header[5], epoch, &p)
+    match read_request(&mut stream) {
+        Ok(req) => {
+            let (status, payload) = broker.dispatch(zone, req.opcode, req.epoch, &req.payload);
+            write_response(&mut stream, status, &payload);
         }
-    };
-    let mut resp = vec![status];
-    resp.extend_from_slice(&(payload.len() as u16).to_be_bytes());
-    resp.extend_from_slice(&payload);
-    let _ = stream.write_all(&resp);
+        Err(Some(status)) => write_response(&mut stream, status, &[]),
+        Err(None) => {} // peer vanished; nothing to answer
+    }
 }
 
 fn lockdown(runtime_dir: &std::path::Path) -> Result<(), String> {
@@ -450,18 +794,11 @@ fn run() -> Result<(), String> {
     std::fs::set_permissions(&cfg.runtime_dir, std::fs::Permissions::from_mode(0o750))
         .map_err(|e| e.to_string())?;
 
-    // Seeds arrive on stdin (systemd LoadCredential / OpenBao agent
-    // fd in production, ephemeral pipe in CI) — never argv, env or
-    // a key file. Exactly 4x32 bytes: identity, audit, release, tlog.
-    let mut seeds = [0u8; 128];
-    std::io::stdin()
-        .read_exact(&mut seeds)
-        .map_err(|e| format!("seed read: {e}"))?;
-    if seeds.iter().all(|b| *b == 0) {
-        return Err("all-zero seeds refused".into());
-    }
-    let keys = KeyPage::new(&seeds)?;
-    seeds.zeroize();
+    // Provisioning bundle on stdin (see read_provisioning):
+    // signing seeds + allowlisted kr2 slots, never argv/env/file.
+    let (mut secret, slots) = read_provisioning()?;
+    let keys = KeyPage::new(&secret)?;
+    secret.zeroize();
 
     // Monotone epoch, checksummed, fsynced; corrupt state refuses.
     let epoch_path = cfg.runtime_dir.join("epoch.bin");
@@ -487,6 +824,9 @@ fn run() -> Result<(), String> {
         ("release", 5),
         ("transparency", 60),
         ("admin", 10),
+        // Kr2 seal/open oracle budget: initial cap, needs a real
+        // traffic number before activation like identity's.
+        ("kr2", 3000),
     ]
     .into_iter()
     .collect();
@@ -501,6 +841,7 @@ fn run() -> Result<(), String> {
         .collect();
     let mut broker = Broker {
         keys,
+        slots,
         epoch,
         epoch_file,
         breakers,
@@ -525,12 +866,13 @@ fn run() -> Result<(), String> {
     }
 
     println!(
-        "READY epoch={} identity={} audit={} release={} transparency={}",
+        "READY epoch={} identity={} audit={} release={} transparency={} kr2_slots={}",
         broker.epoch,
         hex(&broker.keys.pubkey(0)),
         hex(&broker.keys.pubkey(1)),
         hex(&broker.keys.pubkey(2)),
         hex(&broker.keys.pubkey(3)),
+        broker.slots.len(),
     );
     std::io::stdout().flush().map_err(|e| e.to_string())?;
 
