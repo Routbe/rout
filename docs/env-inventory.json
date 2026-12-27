@@ -582,6 +582,7 @@
    "rotation": "provider-rotate",
    "inCode": true,
    "codeFiles": [
+    "src/lib/banking-webhook-auth.ts",
     "src/routes/api_.public.webhooks.banking.ts"
    ],
    "inEnvironmentMd": true,
@@ -596,6 +597,20 @@
      "development"
     ]
    ],
+   "vercelAdmin": false
+  },
+  {
+   "name": "BANKING_WEBHOOK_SECRET_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/banking-webhook-auth.ts",
+    "src/lib/dual-secret.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
    "vercelAdmin": false
   },
   {

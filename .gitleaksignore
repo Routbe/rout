@@ -1,0 +1,306 @@
+# Reviewed gitleaks baseline for the full-history scan (2026-12-27).
+#
+# Scope: exact per-finding fingerprints only
+# (commit:file:rule:line). No path, regex or rule allowlist,
+# and no .gitleaks.toml: a new or moved occurrence is a new
+# fingerprint and still fails the scan. The planted-secret
+# negative proof in .github/workflows/gitleaks.yml is unchanged.
+#
+# Coverage: 115 unique fingerprints covering all 117 findings
+# from the 2026-12-27 full-history triage (32 commits, 43 files;
+# two fingerprints each cover two matches on the same line).
+# Triage verdict: 0 suspect-real, 0 urgent rotation. Classes:
+#   test-fixture: 65
+#   test-vector-key: 16
+#   fuzz-corpus: 14
+#   test-fixture-key: 8
+#   false-positive: 7
+#   example-fixture: 4
+#   template-placeholder: 2
+#   public-by-design: 1
+# Owner confirmation (2026-12-27): the dashboard_token value in
+# the public endpoint catalogue example and the audit-signing
+# fixture key in the CI overlay test were never production
+# credentials. Production audit signing uses a separately
+# generated signer.
+#
+# Adding an entry here requires the same review: classify the
+# finding, confirm it is not a live credential, and record the
+# class and rationale in the group comment. Never add a
+# three-part file:rule:line entry (that matches every commit).
+
+# [example-fixture] src/lib/api-endpoints.ts
+# dashboard_token in static public endpoint catalogue requestExample (example.com demo data)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/api-endpoints.ts:generic-api-key:33
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/api-endpoints.ts:generic-api-key:53
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/api-endpoints.ts:generic-api-key:64
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/api-endpoints.ts:generic-api-key:118
+
+# [false-positive] docs/ENV-INVENTORY.md
+# names-only inventory prose mentioning Brevo key format, no value
+0cda83019e4bf9aecf8e903f52c664e8e639ce69:docs/ENV-INVENTORY.md:generic-api-key:86
+19d2a0c2cf7cbac6b59de788abbef3e512c271bd:docs/ENV-INVENTORY.md:generic-api-key:94
+
+# [false-positive] src/lib/crypto/hybrid-jws.ts
+# code identifier expression (key length check), no secret literal
+48ae25e1de4b8235e89387ba7fad5895be1cce97:src/lib/crypto/hybrid-jws.ts:generic-api-key:355
+a88e44344e13493a06562370c2cb525dc7a97567:src/lib/crypto/hybrid-jws.ts:generic-api-key:355
+
+# [false-positive] src/locales/pages/ui.en.json
+# i18n message key + UI string, no secret literal
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/locales/pages/ui.en.json:generic-api-key:57
+
+# [false-positive] src/locales/pages/ui.fr.json
+# i18n message key + UI string, no secret literal
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/locales/pages/ui.fr.json:generic-api-key:57
+
+# [false-positive] src/test/fixtures/acvp-ml-dsa-65.json
+# NIST ACVP source citation line, no secret literal
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/test/fixtures/acvp-ml-dsa-65.json:generic-api-key:2
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-badalg
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+d7109461fb28d0492093c88561df70f511219b9c:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-badalg:jwt:1
+fbb6ec8bd877cfe0daf6627c368bde5e4eb1c1c6:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-badalg:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-valid
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+d7109461fb28d0492093c88561df70f511219b9c:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-valid:jwt:1
+fbb6ec8bd877cfe0daf6627c368bde5e4eb1c1c6:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_differential/seed-valid:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-dup-escape
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+921f5fbf171fb8cdb5e7041e55efe1d8b1081a39:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-dup-escape:jwt:1
+9ff7ec7f6f8e5a5c6c2106cad46928d3861edd26:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-dup-escape:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-keys
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+921f5fbf171fb8cdb5e7041e55efe1d8b1081a39:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-keys:jwt:1
+9ff7ec7f6f8e5a5c6c2106cad46928d3861edd26:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-keys:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-valid
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+921f5fbf171fb8cdb5e7041e55efe1d8b1081a39:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-valid:jwt:1
+9ff7ec7f6f8e5a5c6c2106cad46928d3861edd26:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-escape-valid:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-lone-surrogate
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+921f5fbf171fb8cdb5e7041e55efe1d8b1081a39:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-lone-surrogate:jwt:1
+9ff7ec7f6f8e5a5c6c2106cad46928d3861edd26:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-lone-surrogate:jwt:1
+
+# [fuzz-corpus] crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-private-d-escape
+# DPoP JWT fuzz seed (fixed iat, test-key signature, alg EdDSA/none1 variants); proof token, not a credential
+921f5fbf171fb8cdb5e7041e55efe1d8b1081a39:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-private-d-escape:jwt:1
+9ff7ec7f6f8e5a5c6c2106cad46928d3861edd26:crates/rout-crypto-core/fuzz/corpus/fuzz_dpop_json_escape/seed-private-d-escape:jwt:1
+
+# [public-by-design] src/lib/indexnow/indexnow.test.ts
+# IndexNow key in test; IndexNow keys are published in a public key file by design
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/indexnow/indexnow.test.ts:generic-api-key:5
+
+# [template-placeholder] infra/dns/knot/config/knot-hidden-primary.conf
+# Knot config TEMPLATE with __TSIG_SECRET_...__ render token, fail-closed render; branch-only, not in main/HEAD
+d1a164fb67a53684d88d7a8a5e9dc300c9ed33db:infra/dns/knot/config/knot-hidden-primary.conf:generic-api-key:32
+
+# [template-placeholder] infra/dns/knot/config/knot-secondary.conf
+# Knot config TEMPLATE with __TSIG_SECRET_...__ render token, fail-closed render; branch-only, not in main/HEAD
+d1a164fb67a53684d88d7a8a5e9dc300c9ed33db:infra/dns/knot/config/knot-secondary.conf:generic-api-key:24
+
+# [test-fixture] infra/single-sovereign/ci/test-secrets.sh
+# truncated xkeysib- fixture (len 26/32 vs ~89 real Brevo format) in CI age/SOPS proof grep assertions
+214ee7990f4acf61d1441a88302af7ebd70176a1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:250
+214ee7990f4acf61d1441a88302af7ebd70176a1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:313
+214ee7990f4acf61d1441a88302af7ebd70176a1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:319
+2d3245f05b03070c823803e76ca6386a5c6115e4:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:40
+
+# [test-fixture] infra/single-sovereign/ci/test-secrets.sh
+# synthetic Stripe-shaped string (sk_test_, len 20, far below real key length; shared suffix across prefixes) in test asserting rejection/allowlist
+2d3245f05b03070c823803e76ca6386a5c6115e4:infra/single-sovereign/ci/test-secrets.sh:stripe-access-token:206
+
+# [test-fixture] infra/single-sovereign/ci/test-secrets.sh
+# truncated xkeysib- fixture (len 26/32 vs ~89 real Brevo format) in CI age/SOPS proof grep assertions
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:482
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:497
+
+# [test-fixture] infra/single-sovereign/ci/test-secrets.sh
+# CI age/SOPS proof fixture value (throwaway identity, dotenv fixtures)
+5afa2f2603d257208fa825733c31b6f3228e7fdd:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:190
+
+# [test-fixture] infra/single-sovereign/ci/test-secrets.sh
+# truncated xkeysib- fixture (len 26/32 vs ~89 real Brevo format) in CI age/SOPS proof grep assertions
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:482
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:497
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:36
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:40
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:36
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:40
+a8ba8a2ef4bce719153d1d52a674c04af950b85a:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:250
+a8ba8a2ef4bce719153d1d52a674c04af950b85a:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:313
+a8ba8a2ef4bce719153d1d52a674c04af950b85a:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:319
+f63c010bbb7a98b287ebde0683e520ed9401cc9f:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:362
+f63c010bbb7a98b287ebde0683e520ed9401cc9f:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:381
+f63c010bbb7a98b287ebde0683e520ed9401cc9f:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:387
+f76069a1092687890ebb634a06aa7390d1c3bcf1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:362
+f76069a1092687890ebb634a06aa7390d1c3bcf1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:381
+f76069a1092687890ebb634a06aa7390d1c3bcf1:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:387
+
+# [test-fixture] infra/single-sovereign/ci/test-storage-check.py
+# DUMMY dict / wrong-pair negative test values with dummy- prefix
+bd7513e6f9350aec8705390cdaca85f8a1a402c9:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:31
+bd7513e6f9350aec8705390cdaca85f8a1a402c9:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:33
+c6724288fc8979f47f45f3ccad8a0795c32eb723:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:31
+c6724288fc8979f47f45f3ccad8a0795c32eb723:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:33
+f63c010bbb7a98b287ebde0683e520ed9401cc9f:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:265
+f76069a1092687890ebb634a06aa7390d1c3bcf1:infra/single-sovereign/ci/test-storage-check.py:generic-api-key:265
+
+# [test-fixture] infra/single-sovereign/scripts/e2e.sh
+# Bearer wrong-secret / ci-cron-secret against localhost-resolved CI endpoint in e2e standby-gate test
+19f93276317308837b2ee0bd7ddbfd3d668bd7b4:infra/single-sovereign/scripts/e2e.sh:curl-auth-header:192
+19f93276317308837b2ee0bd7ddbfd3d668bd7b4:infra/single-sovereign/scripts/e2e.sh:curl-auth-header:195
+
+# [test-fixture] infra/single-sovereign/scripts/e2e.sh
+# truncated xkeysib- fixture in CI e2e env (fake Brevo endpoint), len 26 vs ~89 real format
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/scripts/e2e.sh:generic-api-key:31
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/scripts/e2e.sh:generic-api-key:45
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/scripts/e2e.sh:generic-api-key:326
+819338e21d400a933007724a8ff4b5a8b90879bd:infra/single-sovereign/scripts/e2e.sh:generic-api-key:327
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/scripts/e2e.sh:generic-api-key:31
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/scripts/e2e.sh:generic-api-key:45
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/scripts/e2e.sh:generic-api-key:326
+8308785175515ad3cc1651905c7d3ddd892981bc:infra/single-sovereign/scripts/e2e.sh:generic-api-key:327
+
+# [test-fixture] infra/single-sovereign/scripts/e2e.sh
+# ci-cron-secret-<shared CI suffix> in CI e2e env file
+8826daf8996a20f65a105ce901544d0c4818304e:infra/single-sovereign/scripts/e2e.sh:generic-api-key:18
+8f3ff159bc7f649538f3897bd4e196a625430ea7:infra/single-sovereign/scripts/e2e.sh:generic-api-key:18
+
+# [test-fixture] infra/single-sovereign/scripts/e2e.sh
+# Bearer wrong-secret / ci-cron-secret against localhost-resolved CI endpoint in e2e standby-gate test
+960cb78b11eff307cf04e424771ad0e9cf7b0854:infra/single-sovereign/scripts/e2e.sh:curl-auth-header:172
+960cb78b11eff307cf04e424771ad0e9cf7b0854:infra/single-sovereign/scripts/e2e.sh:curl-auth-header:175
+
+# [test-fixture] infra/tests/test_rout_secrets_allowlist.py
+# synthetic Stripe-shaped string (sk_live_, len 19, far below real key length; shared suffix across prefixes) in test asserting rejection/allowlist
+2d3245f05b03070c823803e76ca6386a5c6115e4:infra/tests/test_rout_secrets_allowlist.py:stripe-access-token:111
+2d3245f05b03070c823803e76ca6386a5c6115e4:infra/tests/test_rout_secrets_allowlist.py:stripe-access-token:114
+
+# [test-fixture] src/lib/cron-auth.test.ts
+# cron secret fixture with -secret-0123456789 pattern in unit test env
+# (next fingerprint covers 2 matches on the same line)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/cron-auth.test.ts:generic-api-key:4
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/cron-auth.test.ts:generic-api-key:10
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/cron-auth.test.ts:generic-api-key:13
+# (next fingerprint covers 2 matches on the same line)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/cron-auth.test.ts:generic-api-key:14
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/cron-auth.test.ts:generic-api-key:17
+
+# [test-fixture] src/lib/mcp-server/protocol.test.ts
+# sandbox API-key UUID fixture in MCP protocol test expectation
+4500a8ae7d806965535bb2182bdd231429cf9a9f:src/lib/mcp-server/protocol.test.ts:generic-api-key:24
+4500a8ae7d806965535bb2182bdd231429cf9a9f:src/lib/mcp-server/protocol.test.ts:generic-api-key:26
+87f8e7b1a2131ec259490bbe0625e6c4422703ca:src/lib/mcp-server/protocol.test.ts:generic-api-key:24
+87f8e7b1a2131ec259490bbe0625e6c4422703ca:src/lib/mcp-server/protocol.test.ts:generic-api-key:26
+
+# [test-fixture] src/lib/oauth/code-binding.test.ts
+# SECRET = test-secret-that-... literal in OAuth unit test
+6f51e13b69325ce56a6c3bf87ea2d6c2b636d3ac:src/lib/oauth/code-binding.test.ts:generic-api-key:13
+d13ffde066724cc1a4c639a14918a21b01943979:src/lib/oauth/code-binding.test.ts:generic-api-key:13
+
+# [test-fixture] src/lib/oauth/par.test.ts
+# SECRET = test-secret-that-... literal in OAuth unit test
+a5e2366192a8c9be7f589599d6e3773f85fd17e7:src/lib/oauth/par.test.ts:generic-api-key:6
+b5cf878066944511c3660a8eae8884bc480017cc:src/lib/oauth/par.test.ts:generic-api-key:6
+
+# [test-fixture] src/lib/org-attestation/trust-hardening.test.ts
+# cron-secret-<shared CI suffix> fixture in cron sweep unit test
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/lib/org-attestation/trust-hardening.test.ts:generic-api-key:14
+
+# [test-fixture] src/test/daily-cleanup-trust-sweep.test.ts
+# cron-secret-<shared CI suffix> fixture in cron sweep unit test
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/test/daily-cleanup-trust-sweep.test.ts:generic-api-key:20
+
+# [test-fixture] src/test/tip-rules.test.ts
+# synthetic Stripe-shaped string (sk_live_, len 29, far below real key length; shared suffix across prefixes) in test asserting rejection/allowlist
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/test/tip-rules.test.ts:stripe-access-token:6
+
+# [test-fixture] src/test/tip-rules.test.ts
+# synthetic Stripe-shaped string (sk_test_, len 29, far below real key length; shared suffix across prefixes) in test asserting rejection/allowlist
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/test/tip-rules.test.ts:stripe-access-token:7
+
+# [test-fixture] src/test/tip-rules.test.ts
+# synthetic Stripe-shaped string (rk_live_, len 29, far below real key length; shared suffix across prefixes) in test asserting rejection/allowlist
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:src/test/tip-rules.test.ts:stripe-access-token:10
+
+# [test-fixture-key] infra/single-sovereign/ci/test-secrets.sh
+# hardcoded audit-signing key fixture + sed-mutated negatives in CI overlay test; production signer was generated separately on v9
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:409
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:457
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:460
+40a07617ac258b9df317b8053a81ab15e1f0d289:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:478
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:409
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:457
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:460
+6b6762ceac5072e0a5bc25132ec72073a126f871:infra/single-sovereign/ci/test-secrets.sh:generic-api-key:478
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/keypair.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/keypair.json:generic-api-key:7
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature001.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature001.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature002.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature002.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature003.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature003.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature004.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature004.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature005.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature005.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature006.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature006.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature007.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature007.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature008.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature008.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature009.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature009.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/bbs/signature/signature010.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/bbs/signature/signature010.json:generic-api-key:4
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature001.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature001.json:generic-api-key:11
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature002.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature002.json:generic-api-key:11
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature003.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature003.json:generic-api-key:11
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature004.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature004.json:generic-api-key:11
+
+# [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature005.json
+# BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
+f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature005.json:generic-api-key:7

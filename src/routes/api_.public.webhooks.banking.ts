@@ -7,12 +7,19 @@
  * perfect match.
  *
  * Auth: a shared secret in `Authorization: Bearer <BANKING_WEBHOOK_SECRET>`
- * (or the `x-webhook-secret` header). Optionally, when
+ * (or the `x-webhook-secret` header), dual-accept during rotation:
+ * BANKING_WEBHOOK_SECRET_PREVIOUS is a verify-only overlap slot so the
+ * sender flip and the env flip no longer have to be simultaneous
+ * (see src/lib/banking-webhook-auth.ts). Optionally, when
  * `BANKING_WEBHOOK_HMAC_SECRET` is set, an `x-signature` HMAC-SHA256 hex
  * digest over the raw body is required as well.
  */
 import { createHmac, timingSafeEqual } from "crypto";
 import { createFileRoute } from "@tanstack/react-router";
+import {
+  bankingWebhookConfigured,
+  verifyBankingWebhookSecret,
+} from "@/lib/banking-webhook-auth";
 
 function safeEqual(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -61,10 +68,10 @@ export const Route = createFileRoute("/api_/public/webhooks/banking")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["BANKING_WEBHOOK_SECRET"];
-        // A short/blank secret is treated as "not configured": never accept
-        // an unauthenticated write path into payment activation.
-        if (!secret || secret.trim().length < 16) {
+        // A short/blank CURRENT secret is treated as "not configured":
+        // never accept an unauthenticated write path into payment
+        // activation. PREVIOUS alone does not configure the endpoint.
+        if (!bankingWebhookConfigured()) {
           console.error("[banking-webhook] refused: BANKING_WEBHOOK_SECRET missing or too short");
           return new Response("Webhook not configured", { status: 503 });
         }
@@ -74,7 +81,7 @@ export const Route = createFileRoute("/api_/public/webhooks/banking")({
           .trim();
         const headerSecret = (request.headers.get("x-webhook-secret") ?? "").trim();
         const presented = bearer || headerSecret;
-        if (!presented || !safeEqual(presented, secret)) {
+        if (!verifyBankingWebhookSecret(presented)) {
           console.warn("[banking-webhook] unauthorized request rejected");
           return new Response("Unauthorized", { status: 401 });
         }
