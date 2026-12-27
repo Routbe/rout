@@ -175,7 +175,7 @@ function brokerRing(running: Running, slot: string, epoch = 1): Keyring {
 /** Raw frame v2 call for admin/status/framing legs. */
 function rawCall(socketPath: string, data: Uint8Array): Promise<{ status: number; payload: Uint8Array }> {
   return new Promise((resolve, reject) => {
-    const socket = connect(socketPath);
+    const socket = connect({ path: socketPath, allowHalfOpen: true });
     const chunks: Uint8Array[] = [];
     socket.setTimeout(5000, () => reject(new Error("raw call timeout")));
     socket.on("error", reject);
