@@ -77,5 +77,5 @@ jobs:
           CC_x86_64_unknown_linux_musl: musl-gcc
         run: |
           set -euo pipefail
-          export REPRO_WORK="$RUNNER_TEMP/rout-repro"
+          export REPRO_WORK="/tmp/rout-repro-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           bash ci/reproducible-build.sh rout-key-broker rout-release-gate
