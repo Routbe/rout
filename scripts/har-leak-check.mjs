@@ -174,8 +174,10 @@ try {
   const storageState = process.env.HAR_VAULT_STORAGE_STATE;
   const claimCode = process.env.HAR_VAULT_CLAIM_CODE;
   if (storageState && claimCode) {
-    const secret = claimCode.split("_").at(-1) ?? "";
-    check("vault-claim-authenticated: fixture code carries a canary secret", secret.length >= 32);
+    // Exact rvh1 shape: the base64url secret may itself contain "_",
+    // so splitting on "_" would truncate the canary being scanned for.
+    const secret = /^rvh1_[0-9a-f]{32}_([A-Za-z0-9_-]{43})$/.exec(claimCode)?.[1] ?? "";
+    check("vault-claim-authenticated: fixture code carries a canary secret", secret.length === 43);
     const harPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rout-har-")), "vault-claim-authenticated.har");
     const context = await browser.newContext({
       recordHar: { path: harPath, mode: "full", content: "omit" },
