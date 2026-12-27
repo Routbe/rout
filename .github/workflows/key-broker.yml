@@ -47,10 +47,10 @@ jobs:
       - name: LOC budget (<2000) + forbid unsafe in every target
         run: |
           set -euo pipefail
-          loc=$(cat src/lib.rs src/main.rs src/bin/release-gate.rs | wc -l)
+          loc=$(cat src/lib.rs src/kr2.rs src/main.rs src/bin/release-gate.rs | wc -l)
           echo "rust LOC: $loc"
           test "$loc" -lt 2000
-          for f in src/lib.rs src/main.rs src/bin/release-gate.rs; do
+          for f in src/lib.rs src/kr2.rs src/main.rs src/bin/release-gate.rs; do
             grep -q '#!\[forbid(unsafe_code)\]' "$f"
           done
           if grep -rn 'unsafe' src/ | grep -v 'forbid(unsafe_code)'; then
@@ -61,7 +61,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
-      - name: Unit tests (inclusion proofs all sizes, gate negatives)
+      - name: Unit tests (inclusion proofs, gate negatives, kr2 s1 golden vectors + hardware-AES gate)
         run: cargo test --locked
       - name: Reproducible static musl PIE build (two clean builds)
         run: |

@@ -95,6 +95,9 @@ try:
     status_txt = open(f"/proc/{proc.pid}/status").read()
     check("Seccomp:\t2" in status_txt, "seccomp filter mode 2")
     check("NoNewPrivs:\t1" in status_txt, "no_new_privs")
+    vmlck = [l for l in status_txt.splitlines() if l.startswith("VmLck:")]
+    check(vmlck and int(vmlck[0].split()[1]) > 0,
+          f"mlock'ed key page resident (VmLck {vmlck})")
 
     ident = os.path.join(runtime, "identity.sock")
     audit = os.path.join(runtime, "audit.sock")
@@ -206,6 +209,13 @@ finally:
     proc.terminate()
     err = proc.stderr.read().decode()
     check("landlock_ok" in err and "seccomp_ok" in err, f"landlock+seccomp self-tests ({err.strip()!r})")
+    # dumpable=0/coredump_filter=0 are proven in-process by readback
+    # (external /proc reads are root-owned once dumpable=0); the
+    # broker refuses to serve without the marker. Zeroize of seeds/
+    # derived keys is code-level (zeroize on drop), not observable
+    # from outside by design.
+    check("dumpable_ok coredump_filter=0" in err,
+          f"dumpable=0 + coredump_filter=0 readback marker ({err.strip()!r})")
 
 # SO_PEERCRED deny: identity socket bound to a different uid.
 runtime2 = os.path.join(tmp, "run2")

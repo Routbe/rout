@@ -4,7 +4,12 @@
 //! over a canonical byte string built here from typed fields, with a
 //! domain separator and the monotone epoch bound in. There is no
 //! generic-sign, export, decrypt or unwrap operation anywhere.
+//! `kr2` is the broker-internal kr2 s1 seal/open core (hardware
+//! AES only, golden-vector pinned); it is not exposed over any
+//! socket yet -- see src/kr2.rs for the production rule.
 #![forbid(unsafe_code)]
+
+pub mod kr2;
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};

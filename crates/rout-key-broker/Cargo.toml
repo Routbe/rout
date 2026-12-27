@@ -15,8 +15,18 @@ description = "ROUT key broker + release gate: typed domain RPC only over per-zo
 [dependencies]
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize"] }
 sha2 = { version = "=0.10.9", default-features = false }
-zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
+# kr2 s1 (src/kr2.rs): same exact pins as crates/rout-crypto-core
+# (zeroize 1.9.2 as in crates/rout-privacy-pass; aes 0.9.4's
+# zeroize feature requires ^1.9, so the broker pin moves with it).
+# aes-gcm-siv with the `aes` backend (AES-NI/VAES or ARMv8 AES,
+# runtime-detected; kr2 refuses the software fallback) and
+# `zeroize` so intermediate subkeys are wiped; direct `aes` pin
+# with `zeroize` so the expanded key schedule wipes on drop and
+# `aes::hardware_accelerated()` gates every seal/open.
+aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["alloc", "aes", "zeroize"] }
+aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 nix = { version = "=0.29.0", default-features = false, features = ["user", "socket"] }
 landlock = "=0.4.4"
 seccompiler = "=0.4.0"

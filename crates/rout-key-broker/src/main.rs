@@ -413,10 +413,27 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    // Dumpable=0 + no-new-privs before anything sensitive exists.
+    // coredump_filter=0 FIRST, then dumpable=0, each verified by
+    // readback, fail-closed, before anything sensitive exists.
+    // Order is load-bearing: after PR_SET_DUMPABLE=0 the proc entry
+    // becomes root-owned and writing coredump_filter fails EACCES
+    // (the previous best-effort write after set_dumpable therefore
+    // never took effect). A broker that cannot prove it is
+    // non-dumpable must not serve; CI checks this marker plus
+    // VmLck > 0 from /proc status.
+    std::fs::write("/proc/self/coredump_filter", "0")
+        .map_err(|e| format!("coredump_filter write: {e}"))?;
+    let filter = std::fs::read_to_string("/proc/self/coredump_filter")
+        .map_err(|e| format!("coredump_filter readback: {e}"))?;
+    if u64::from_str_radix(filter.trim(), 16) != Ok(0) {
+        return Err("coredump_filter readback != 0; refusing to serve".into());
+    }
     prctl::set_dumpable(false).map_err(|e| format!("set_dumpable: {e}"))?;
+    if prctl::get_dumpable() != Ok(false) {
+        return Err("dumpable readback != 0; refusing to serve".into());
+    }
     prctl::set_no_new_privileges(true).map_err(|e| format!("set_no_new_privileges: {e}"))?;
-    let _ = std::fs::write("/proc/self/coredump_filter", "0");
+    eprintln!("dumpable_ok coredump_filter=0");
 
     let cfg = parse_args()?;
     let uid = nix::unistd::getuid().as_raw();
