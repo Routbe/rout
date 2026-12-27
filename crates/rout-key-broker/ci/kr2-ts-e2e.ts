@@ -103,6 +103,7 @@ function provisioning(): Uint8Array {
   return out;
 }
 
+const allRunning: Running[] = [];
 interface Running {
   proc: ChildProcess;
   runtime: string;
@@ -151,7 +152,9 @@ async function startBroker(extra: string[] = []): Promise<Running> {
     }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  return { proc, runtime, dir, stderr: () => err };
+  const running = { proc, runtime, dir, stderr: () => err };
+  allRunning.push(running);
+  return running;
 }
 
 function stopBroker(running: Running) {
@@ -176,7 +179,7 @@ function rawCall(socketPath: string, data: Uint8Array): Promise<{ status: number
     const chunks: Uint8Array[] = [];
     socket.setTimeout(5000, () => reject(new Error("raw call timeout")));
     socket.on("error", reject);
-    socket.on("connect", () => socket.end(data));
+    socket.on("connect", () => socket.write(data, () => socket.end()));
     socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
     socket.on("end", () => {
       const all = cat(chunks);
@@ -383,4 +386,11 @@ async function main() {
   console.log(`KR2 TS E2E ALL PASS (${passes} checks)`);
 }
 
-await main();
+try {
+  await main();
+} catch (err) {
+  for (const running of allRunning) {
+    console.error(`broker stderr (exit=${running.proc.exitCode}): ${running.stderr()}`);
+  }
+  throw err;
+}

@@ -210,7 +210,9 @@ function callBroker(
     socket.on("connect", () => {
       // One frame, then write-side EOF: the broker dispatches only
       // after EOF, so trailing bytes can never smuggle a second op.
-      socket.end(frame);
+      // write-then-end, not end(frame): some runtimes drop a
+      // Uint8Array passed to end() on Unix sockets.
+      socket.write(frame, () => socket.end());
     });
     socket.on("data", (chunk: Buffer) => {
       chunks.push(new Uint8Array(chunk));
