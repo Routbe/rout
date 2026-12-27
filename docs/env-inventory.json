@@ -685,6 +685,20 @@
    "vercelAdmin": false
   },
   {
+   "name": "BOOKING_HMAC_KEY_PREVIOUS",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "remove-at-legacy-sunset",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/booking-engine/adapters/zero-knowledge.ts",
+    "src/lib/dual-secret.ts"
+   ],
+   "inEnvironmentMd": true,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "BOOKING_SIGNING_SECRET",
    "class": "optional-secret",
    "owner": "rout-app",

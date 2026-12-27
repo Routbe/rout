@@ -4,6 +4,7 @@
  * descriptions, attendees and the raw external id are dropped here.
  */
 import type { BusyBlock } from "../types";
+import { secretCandidates, type SecretEnv } from "../../dual-secret";
 
 export interface RawExternalEvent {
   externalId: string;
@@ -22,11 +23,22 @@ export class BusyBlockConflictError extends Error {
   }
 }
 
+export const BOOKING_HMAC_KEY_NAME = "BOOKING_HMAC_KEY";
+const MIN_KEY_LENGTH = 32;
+
 /**
  * The dedicated key for busy-block hashes. BOOKING_HMAC_KEY only, at
  * least 32 characters, and never a fallback to CONTACT_HASH_SALT or any
  * other secret: a missing or short key fails the sync closed instead of
  * hashing calendar ids under a key that serves another purpose.
+ *
+ * Rotation follows the codebase-wide [CURRENT, PREVIOUS] convention
+ * (see dual-secret.ts, as in banking-webhook-auth.ts): new busy blocks
+ * are hashed only under BOOKING_HMAC_KEY, while
+ * BOOKING_HMAC_KEY_PREVIOUS is a verify-only overlap slot so provider
+ * ids minted under the retiring key stay recognisable until every
+ * calendar has re-synced under the new key. Absent PREVIOUS, hashing
+ * is byte-identical to the single-key behaviour.
  */
 export function bookingBusyHmacKey(env: Record<string, string | undefined> = process.env): string {
   const key = env["BOOKING_HMAC_KEY"];
@@ -38,6 +50,49 @@ async function hmacHex(key: string, value: string): Promise<string> {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(value));
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function providerIdFor(key: string, scope: string, externalId: string, startUtc: Date): Promise<string> {
+  return hmacHex(key, `booking-busy:v2:${JSON.stringify([scope, externalId, startUtc.toISOString()])}`);
+}
+
+/** Constant-time equality for fixed-length hex ids; no early exit. */
+function hexEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * True when `providerId` is the busy-block hash of this occurrence
+ * under BOOKING_HMAC_KEY or the BOOKING_HMAC_KEY_PREVIOUS overlap
+ * slot. Every candidate is tried, so timing does not reveal which
+ * slot matched. Fail-closed, mirroring banking-webhook-auth.ts:
+ * a missing or short CURRENT verifies nothing, even when PREVIOUS is
+ * set (a deployment carrying only the retiring key is a
+ * misconfiguration, not a rotation overlap), and a PREVIOUS shorter
+ * than 32 chars is ignored — it could never have minted a busy block,
+ * because toBusyBlocks refuses short keys.
+ */
+export async function verifyBusyBlockProviderId(
+  providerId: string,
+  scope: string,
+  externalId: string,
+  startUtc: Date,
+  env: SecretEnv = process.env,
+): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(providerId)) return false;
+  if (!scope || !externalId) return false;
+  if (!(startUtc instanceof Date) || Number.isNaN(startUtc.getTime())) return false;
+  const current = env[BOOKING_HMAC_KEY_NAME]?.trim();
+  if (!current || current.length < MIN_KEY_LENGTH) return false;
+  let ok = false;
+  for (const candidate of secretCandidates(BOOKING_HMAC_KEY_NAME, env)) {
+    if (candidate.length < MIN_KEY_LENGTH) continue;
+    if (hexEqual(await providerIdFor(candidate, scope, externalId, startUtc), providerId)) ok = true;
+  }
+  return ok;
 }
 
 /**
@@ -61,10 +116,7 @@ export async function toBusyBlocks(raw: RawExternalEvent[], hmacKey: string, sco
     if (!(e.startUtc instanceof Date) || !(e.endUtc instanceof Date)) continue;
     if (!(e.endUtc > e.startUtc)) continue;
     if (!e.externalId) throw new BusyBlockConflictError();
-    const providerId = await hmacHex(
-      hmacKey,
-      `booking-busy:v2:${JSON.stringify([scope, e.externalId, e.startUtc.toISOString()])}`,
-    );
+    const providerId = await providerIdFor(hmacKey, scope, e.externalId, e.startUtc);
     const block: BusyBlock = {
       providerId,
       startUtc: new Date(e.startUtc.getTime()),

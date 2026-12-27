@@ -4,7 +4,7 @@ import { computeDays, bookableStarts, andBits, expandRules } from "./bitmap";
 import { roundRobinOrder, collectiveDay } from "./routing";
 import { buildIcs } from "./ics";
 import { parseIcsBusy } from "./adapters/ics-parse";
-import { bookingBusyHmacKey, BusyBlockConflictError, toBusyBlocks } from "./adapters/zero-knowledge";
+import { bookingBusyHmacKey, BusyBlockConflictError, toBusyBlocks, verifyBusyBlockProviderId } from "./adapters/zero-knowledge";
 import { isSlotTakenError } from "./book.server";
 import { zonedToUtc } from "./time";
 import type { EventTypeRules } from "./types";
@@ -127,6 +127,45 @@ describe("busy-block hash v2", () => {
     expect(a!.providerId).not.toBe(otherScope!.providerId);
     const legacy = createHmac("sha256", KEY).update("cal-1:e1:2026-11-02T10:00:00.000Z").digest("hex");
     expect(a!.providerId).not.toBe(legacy);
+  });
+  it("dual-accepts BOOKING_HMAC_KEY_PREVIOUS for verification, hashes only under current", async () => {
+    const OLD = "o".repeat(32);
+    const NEW = "n".repeat(32);
+    const start = new Date("2026-11-02T10:00:00Z");
+    const raw = [ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z")];
+    const [oldBlock] = await toBusyBlocks(raw, OLD, "cal-1");
+    const [newBlock] = await toBusyBlocks(raw, NEW, "cal-1");
+    expect(oldBlock!.providerId).not.toBe(newBlock!.providerId);
+    const env = { BOOKING_HMAC_KEY: NEW, BOOKING_HMAC_KEY_PREVIOUS: OLD };
+    // Old and new provider ids both verify during the overlap.
+    expect(await verifyBusyBlockProviderId(oldBlock!.providerId, "cal-1", "e1", start, env)).toBe(true);
+    expect(await verifyBusyBlockProviderId(newBlock!.providerId, "cal-1", "e1", start, env)).toBe(true);
+    // Hashing uses current only, never the previous slot.
+    const [minted] = await toBusyBlocks(raw, bookingBusyHmacKey(env), "cal-1");
+    expect(minted!.providerId).toBe(newBlock!.providerId);
+    // A wrong key, wrong scope, wrong external id and wrong start all fail.
+    const [wrongBlock] = await toBusyBlocks(raw, "w".repeat(32), "cal-1");
+    expect(await verifyBusyBlockProviderId(wrongBlock!.providerId, "cal-1", "e1", start, env)).toBe(false);
+    expect(await verifyBusyBlockProviderId(newBlock!.providerId, "cal-2", "e1", start, env)).toBe(false);
+    expect(await verifyBusyBlockProviderId(newBlock!.providerId, "cal-1", "e2", start, env)).toBe(false);
+    expect(await verifyBusyBlockProviderId(newBlock!.providerId, "cal-1", "e1", new Date("2026-11-02T12:00:00Z"), env)).toBe(false);
+    expect(await verifyBusyBlockProviderId("not-hex", "cal-1", "e1", start, env)).toBe(false);
+  });
+  it("absent PREVIOUS is a byte-identical no-op, and PREVIOUS alone verifies nothing", async () => {
+    const raw = [ev("e1", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z")];
+    const [block] = await toBusyBlocks(raw, KEY, "cal-1");
+    const expected = createHmac("sha256", KEY)
+      .update(`booking-busy:v2:${JSON.stringify(["cal-1", "e1", "2026-11-02T10:00:00.000Z"])}`)
+      .digest("hex");
+    expect(block!.providerId).toBe(expected);
+    const start = new Date("2026-11-02T10:00:00Z");
+    expect(await verifyBusyBlockProviderId(block!.providerId, "cal-1", "e1", start, { BOOKING_HMAC_KEY: KEY })).toBe(true);
+    // Previous slot alone (current missing or short) is a misconfiguration.
+    expect(await verifyBusyBlockProviderId(block!.providerId, "cal-1", "e1", start, { BOOKING_HMAC_KEY_PREVIOUS: KEY })).toBe(false);
+    expect(await verifyBusyBlockProviderId(block!.providerId, "cal-1", "e1", start, { BOOKING_HMAC_KEY: "short", BOOKING_HMAC_KEY_PREVIOUS: KEY })).toBe(false);
+    // A short previous slot is ignored, never accepted.
+    const [shortBlock] = await toBusyBlocks(raw, "s".repeat(32), "cal-1");
+    expect(await verifyBusyBlockProviderId(shortBlock!.providerId, "cal-1", "e1", start, { BOOKING_HMAC_KEY: KEY, BOOKING_HMAC_KEY_PREVIOUS: "short" })).toBe(false);
   });
   it("dedupes exact duplicates in one batch", async () => {
     const raw = [
