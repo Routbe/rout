@@ -1,0 +1,101 @@
+# rout-manifest-verify + rout-pull (tools/rout-manifest-verify):
+# the pull chain must itself stay verifiable — fmt, clippy
+# -D warnings, full tests (hybrid AND, ACVP/Wycheproof KATs,
+# fetch/grant-store/activation negatives, compiled CLI pull over
+# loopback HTTP), and a static musl PIE build of both binaries
+# with ELF assertions (static-pie, no PT_INTERP, no DT_NEEDED).
+# Path-filtered so unrelated PRs do not pay for it; this workflow
+# is not a required check and must not become one without Jona's
+# akkoord. The pull chain is not wired into production; this job
+# proves the standalone crate only and touches no production path.
+name: rout-manifest-verify
+
+on:
+  pull_request:
+    paths:
+      - "tools/rout-manifest-verify/**"
+      - ".github/workflows/rout-manifest-verify.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/rout-manifest-verify/**"
+      - ".github/workflows/rout-manifest-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-manifest-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-manifest-verify tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/rout-manifest-verify
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (hybrid AND, KATs, fetch, grant store, activation, CLI pull)
+        run: cargo test --locked
+      - name: Transitive crate report (normal edges)
+        run: cargo tree --locked --edges normal
+
+  musl-pie:
+    name: rout-pull static musl PIE
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/rout-manifest-verify
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install musl C compiler (ring build-time only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          musl-gcc --version
+      - name: Install the pinned toolchain + musl target
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup target add x86_64-unknown-linux-musl
+          rustc -vV
+      - name: Build static musl PIE binaries
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          RUSTFLAGS: "-C target-feature=+crt-static -C relocation-model=pic"
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+          ls -la target/x86_64-unknown-linux-musl/release/rout-pull \
+                 target/x86_64-unknown-linux-musl/release/rout-manifest-verify
+      - name: Assert static-pie ELF (no INTERP, no NEEDED) and smoke run
+        run: |
+          set -euo pipefail
+          for bin in rout-pull rout-manifest-verify; do
+            path="target/x86_64-unknown-linux-musl/release/$bin"
+            file "$path"
+            file "$path" | grep -q "static-pie linked"
+            if readelf -l "$path" | grep -q INTERP; then
+              echo "$path has PT_INTERP" >&2; exit 1
+            fi
+            if readelf -d "$path" | grep -q NEEDED; then
+              echo "$path has DT_NEEDED" >&2; exit 1
+            fi
+          done
+          mkdir -p /tmp/rout-pull-smoke
+          ./target/x86_64-unknown-linux-musl/release/rout-pull current --root /tmp/rout-pull-smoke

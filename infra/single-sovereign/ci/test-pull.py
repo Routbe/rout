@@ -92,8 +92,10 @@ def main():
             # agent's install/refuse wiring is under test.
             "if sys.argv[1:2] in (['--check-overlay'],\n"
             "                     ['--check-overlay-patch'],\n"
+            "                     ['--check-overlay-internal'],\n"
             "                     ['--check-overlay-audit']):\n"
             " data = pathlib.Path(sys.argv[2]).read_bytes()\n"
+            " print('rout-secrets check stub', sys.argv[1])\n"
             " sys.exit(1 if b'BADCHECK' in data else 0)\n"
             "for k in ('ROUT_SECRETS_APP_RUNTIME','ROUT_SECRETS_ADMIN_RUNTIME'):\n"
             " p=pathlib.Path(os.environ[k]); p.parent.mkdir(parents=True,exist_ok=True)\n"
@@ -726,6 +728,147 @@ def main():
               "patch/full-bundle-blocked/removal")
 
 
+        # --- internal overlay generations (blind batch stacked
+        # after overlay/patch, before audit): disjoint keys,
+        # preserved across overlay/patch/audit install/removal,
+        # blocks full-bundle install until removed in its own
+        # generation (no silent bootstrap/tainted-value restore).
+        internal_good = (b"age-encryption.org/v1\n-> X25519 ci-node\n"
+                         b"-> ssh-ed25519 ci-operator\n--- ci-mac\n"
+                         b"ci-internal-ciphertext")
+        internal_single = (b"age-encryption.org/v1\n-> X25519 ci-node\n"
+                           b"--- ci-mac\nci-internal-ciphertext")
+        internal_badcheck = internal_good + b"BADCHECK"
+        internal_path = (root / "etc/rout/secrets"
+                         / "rout-overlay-internal.env.age")
+        internal_candidate = (root / "etc/rout/secrets"
+                              / ".rout-overlay-internal.candidate.age")
+
+        def desired_internal(gen, commit, data=None, sha=None):
+            if data is not None:
+                (www / "rout-overlay-internal.env.age").write_bytes(data)
+            d = {"schema": 1, "generation": gen, "enabled": True,
+                 "commit": commit, "acme_email": "hallo@rout.be",
+                 "secrets": {"rout_overlay_internal": {
+                     "url": f"{base}/rout-overlay-internal.env.age",
+                     "sha256": sha or hashlib.sha256(
+                         (www / "rout-overlay-internal.env.age")
+                         .read_bytes()).hexdigest()}}}
+            (www / "desired-state.json").write_text(json.dumps(d))
+            return d
+
+        # Install with no overlay/patch/audit present (disjoint
+        # stacking): pre-install check gate runs, lands 0600,
+        # bundles byte-identical, candidate gone.
+        assert not overlay_path.exists() and not patch_path.exists()
+        assert not audit_path.exists()
+        desired_internal(34, new_sha, internal_good)
+        r = pull(0)
+        assert ("overlay-internal-check: rout-secrets check stub "
+                "--check-overlay-internal") in r.stdout, r.stdout
+        assert "installed rout-overlay-internal.env.age" in r.stdout, \
+            r.stdout
+        assert internal_path.read_bytes() == internal_good
+        assert oct(internal_path.stat().st_mode)[-3:] == "600"
+        assert not internal_candidate.exists()
+        assert bundles_before == {
+            name: hashlib.sha256(
+                (root / "etc/rout/secrets" / name).read_bytes()).hexdigest()
+            for name in ("rout.env.sops", "rout-admin.env.sops")}
+        applied = json.loads(
+            (root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 34, applied
+
+        # URL-removal noop: internal overlay persists as the source.
+        d = desired(35, new_sha); d["secrets"] = None
+        (www / "desired-state.json").write_text(json.dumps(d))
+        pull(0)
+        assert internal_path.read_bytes() == internal_good
+
+        # Single-recipient, tampered sha and check refusal (the
+        # candidate never installs without --check-overlay-internal
+        # passing) all leave the installed internal overlay and the
+        # applied generation untouched.
+        desired_internal(36, new_sha, internal_single)
+        pull(1)
+        assert internal_path.read_bytes() == internal_good
+        desired_internal(37, new_sha, internal_good, sha="0" * 64)
+        pull(1)
+        assert internal_path.read_bytes() == internal_good
+        desired_internal(38, new_sha, internal_badcheck)
+        pull(1)
+        assert internal_path.read_bytes() == internal_good
+        assert not internal_candidate.exists()
+        applied = json.loads(
+            (root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 35, applied
+
+        # Overlay + patch install/removal preserve the internal
+        # overlay; audit install/removal preserves it too.
+        desired_overlay(39, new_sha, overlay_good)
+        pull(0)
+        assert internal_path.read_bytes() == internal_good
+        desired_patch(40, new_sha, patch_good)
+        pull(0)
+        assert internal_path.read_bytes() == internal_good
+        d = desired(41, new_sha)
+        d["secrets"] = {"rout_overlay": None}
+        (www / "desired-state.json").write_text(json.dumps(d))
+        pull(0)
+        assert not overlay_path.exists() and not patch_path.exists()
+        assert internal_path.read_bytes() == internal_good
+        desired_audit(42, new_sha, audit_good)
+        pull(0)
+        assert internal_path.read_bytes() == internal_good
+        assert audit_path.read_bytes() == audit_good
+
+        # Full-bundle install refused while internal+audit are
+        # installed: bundles and both overlays stay byte-identical.
+        desired(43, new_sha)
+        pull(1)
+        assert internal_path.read_bytes() == internal_good
+        assert audit_path.read_bytes() == audit_good
+        assert bundles_before == {
+            name: hashlib.sha256(
+                (root / "etc/rout/secrets" / name).read_bytes()).hexdigest()
+            for name in ("rout.env.sops", "rout-admin.env.sops")}
+        applied = json.loads(
+            (root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 42, applied
+
+        # Audit rollback preserves internal; full bundles still
+        # refused on internal alone.
+        d = desired(44, new_sha)
+        d["secrets"] = {"rout_overlay_audit": None}
+        (www / "desired-state.json").write_text(json.dumps(d))
+        pull(0)
+        assert not audit_path.exists()
+        assert internal_path.read_bytes() == internal_good
+        desired(45, new_sha)
+        pull(1)
+        assert internal_path.read_bytes() == internal_good
+        applied = json.loads(
+            (root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 44, applied
+
+        # Internal rollback: only the internal overlay goes; then
+        # full bundles install cleanly again.
+        d = desired(46, new_sha)
+        d["secrets"] = {"rout_overlay_internal": None}
+        (www / "desired-state.json").write_text(json.dumps(d))
+        r = pull(0)
+        assert "removed rout-overlay-internal.env.age" in r.stdout, \
+            r.stdout
+        assert not internal_path.exists()
+        desired(47, new_sha)
+        pull(0)
+        applied = json.loads(
+            (root / "var/lib/rout-pull/applied.json").read_text())
+        assert applied["generation"] == 47, applied
+        print("overlay_internal_generations_ok install/noop/single-"
+              "recipient/sha/check-refusal/preserved-across-overlay-"
+              "patch-audit/full-bundle-blocked/removal")
+
         # secret URL policy: public release asset / unsigned / long expiry refused
         import importlib.util
         spec = importlib.util.spec_from_file_location("rout_pull", PULL)
@@ -940,10 +1083,17 @@ def main():
                 base_desired, secrets={"rout_overlay_audit": spec}))
             mod.validate_desired(dict(
                 base_desired, secrets={"rout_overlay_audit": None}))
+            mod.validate_desired(dict(
+                base_desired, secrets={"rout_overlay_internal": spec}))
+            mod.validate_desired(dict(
+                base_desired, secrets={"rout_overlay_internal": None}))
             for bad_secrets in (
                     {"rout_overlay": spec, "rout": spec},
                     {"rout_overlay": spec, "rout_overlay_patch": spec},
                     {"rout_overlay_audit": spec, "rout_overlay": spec},
+                    {"rout_overlay_internal": spec,
+                     "rout_overlay_audit": spec},
+                    {"rout_overlay_internal": {"url": spec["url"]}},
                     {"rout_overlay_audit": {"url": spec["url"]}},
                     {"rout_overlay_patch": {"url": spec["url"]}},
                     {"overlay": spec},
@@ -1276,7 +1426,7 @@ def main():
         sh(["git", "-C", str(src), "commit", "-m", "bad gen"], env=env_git)
         bad_sha = sh(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
         sh(["git", "-C", str(src), "push", str(bare), "main"], env=env_git)
-        d = desired(34, bad_sha); d["secrets"] = None
+        d = desired(48, bad_sha); d["secrets"] = None
         (www / "desired-state.json").write_text(json.dumps(d))
         env_bad = {**env, "ROUT_PULL_HEALTH_TIMEOUT": "5",
                    "ROUT_PULL_HEALTH_POLL": "0.1"}
@@ -1292,7 +1442,7 @@ def main():
                 (root / "etc/rout/single-sovereign.env").read_text()
             applied = json.loads(
                 (root / "var/lib/rout-pull/applied.json").read_text())
-            assert applied["generation"] == 33, applied
+            assert applied["generation"] == 47, applied
         console = (tmp / "console.log").read_text()
         assert "phase=rollback_ok" in console, console[-2000:]
         assert "phase=circuit_open" in console, console[-2000:]
@@ -1363,7 +1513,8 @@ def main():
               "deploy-lock, prune-keep-active-n-1, sampler-rotation, alert-thresholds, check-alerts-bounded-tail-50mb, cron-active-standby-promotion, "
               "auto-rollback-n-1, circuit-breaker-3, diag-sidecars, "
               "custody-export+storage-check-once-per-generation-log-only-failure, "
-              "overlay-generations, overlay-patch-generations")
+              "overlay-generations, overlay-patch-generations, "
+              "overlay-internal-generations, overlay-audit-generations")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

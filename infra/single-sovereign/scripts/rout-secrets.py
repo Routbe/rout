@@ -20,6 +20,25 @@ Production contract:
   BREVO_API_KEY and SMTP_PASS_* unset survive a Scaleway-only
   rotation); a patch without an overlay, or with any other key,
   fails closed and the admin env is never touched;
+- an optional internal overlay ciphertext
+  (/etc/rout/secrets/rout-overlay-internal.env.age, age
+  dual-recipient) may set exactly ALTCHA_HMAC_KEY,
+  CARD_LIVENESS_SECRET, MASTODON_STATE_SECRET and CRON_SECRET
+  (each a fresh >=43-char base64url token, pairwise distinct and
+  different from the installed values) and must carry exactly
+  ADMIN_BOOTSTRAP_TOKEN, ALTCHA_HMAC_KEY_PREVIOUS and
+  MASTODON_STATE_SECRET_PREVIOUS empty (explicit unset, so no
+  tainted dual-secret PREVIOUS survives). It stacks after
+  overlay/patch and before the audit overlay. Rout gets the four
+  set + three unset; admin is apply-if-present only: an existing
+  ALTCHA_HMAC_KEY is replaced with the same new value and an
+  existing ADMIN_BOOTSTRAP_TOKEN is removed, nothing is ever
+  added to admin, and admin carrying CARD_LIVENESS_SECRET,
+  MASTODON_STATE_SECRET or either PREVIOUS name fails closed
+  (rotation would otherwise be silently incomplete). The cron
+  env is derived from the rout CRON_SECRET, so app and timers
+  flip atomically in the same install. Any other key or value
+  shape fails closed;
 - an optional rout-only audit overlay ciphertext
   (/etc/rout/secrets/rout-overlay-audit.env.age, age dual-recipient)
   may set exactly ROUT_AUDIT_SIGNING_PRIVATE_KEY (Ed25519 PKCS#8),
@@ -102,6 +121,35 @@ OVERLAY_AUDIT_SET_KEYS = {
 # contract is the single-line base64/base64url form only, so the
 # exact DER shape is provable here before install.
 ED25519_PKCS8_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
+# Internal overlay (blind internal batch): four set + three explicit
+# unset, exact shape. The PREVIOUS names must go with the rotation:
+# dual-secret verification accepts [CURRENT, PREVIOUS], so leaving a
+# tainted PREVIOUS installed would keep the old key valid. The
+# bootstrap token is unset-only here: a non-empty value in this
+# overlay would be a bootstrap (re)install carrier, never a rotation.
+OVERLAY_INTERNAL_SET_KEYS = {
+    "ALTCHA_HMAC_KEY",
+    "CARD_LIVENESS_SECRET",
+    "MASTODON_STATE_SECRET",
+    "CRON_SECRET",
+}
+OVERLAY_INTERNAL_UNSET_KEYS = {
+    "ADMIN_BOOTSTRAP_TOKEN",
+    "ALTCHA_HMAC_KEY_PREVIOUS",
+    "MASTODON_STATE_SECRET_PREVIOUS",
+}
+# Admin names whose presence would make the rotation silently
+# incomplete: this overlay never writes them into admin, so an admin
+# bundle carrying one must stop the install for its own decision.
+# (CRON_SECRET in admin is already ADMIN_FORBIDDEN.)
+OVERLAY_INTERNAL_ADMIN_REFUSE_KEYS = {
+    "CARD_LIVENESS_SECRET",
+    "MASTODON_STATE_SECRET",
+    "ALTCHA_HMAC_KEY_PREVIOUS",
+    "MASTODON_STATE_SECRET_PREVIOUS",
+}
+# token_urlsafe(32) is 43 chars; the maker uses token_urlsafe(48).
+OVERLAY_INTERNAL_VALUE_RE = re.compile(r"^[A-Za-z0-9_-]{43,}$")
 OVERLAY_UNSET_PREFIX = "SMTP_PASS_"
 PLACEHOLDER_RE = re.compile(r"^<[^>]+>$")
 
@@ -370,6 +418,101 @@ def parse_overlay_patch(data: bytes) -> dict[str, str]:
                          "rout-overlay-patch")
 
 
+def parse_overlay_internal(data: bytes) -> dict[str, str]:
+    """Internal overlay plaintext -> exactly the four blind set-values.
+
+    Exact shape, fail closed: the four set-keys required, the three
+    unset-keys required empty (a missing unset line is refused, so
+    bootstrap/PREVIOUS removal is explicit in the ciphertext, never
+    assumed), every other key name refused -- including SMTP_PASS_*
+    unset lines and any admin-only name. Values must be fresh
+    high-entropy base64url tokens, pairwise distinct: reusing one
+    value across ALTCHA/card/Mastodon/cron would collapse the
+    separation the rotation exists to create.
+    """
+    label = "rout-overlay-internal"
+    values = parse_dotenv(data, label)
+    allowed = OVERLAY_INTERNAL_SET_KEYS | OVERLAY_INTERNAL_UNSET_KEYS
+    unknown = sorted(set(values) - allowed)
+    if unknown:
+        raise SecretsError(
+            f"{label}: keys outside allowlist {','.join(unknown)}")
+    missing = sorted(allowed - set(values))
+    if missing:
+        raise SecretsError(
+            f"{label}: missing required keys {','.join(missing)}")
+    for key in sorted(OVERLAY_INTERNAL_UNSET_KEYS):
+        if values[key]:
+            raise SecretsError(
+                f"{label}: {key} must be empty (unset-only)")
+    for key in sorted(OVERLAY_INTERNAL_SET_KEYS):
+        if not OVERLAY_INTERNAL_VALUE_RE.fullmatch(values[key]):
+            raise SecretsError(
+                f"{label}: {key} must be at least 43 chars of "
+                "base64url [A-Za-z0-9_-]")
+    if len({values[key] for key in OVERLAY_INTERNAL_SET_KEYS}) != \
+            len(OVERLAY_INTERNAL_SET_KEYS):
+        raise SecretsError(
+            f"{label}: set values must be pairwise distinct")
+    return {key: values[key] for key in sorted(OVERLAY_INTERNAL_SET_KEYS)}
+
+
+def apply_overlay_internal(
+    app_values: dict[str, str],
+    admin_values: dict[str, str],
+    internal_values: dict[str, str],
+) -> tuple[dict[str, str], dict[str, str], tuple[str, str]]:
+    """Rout 4-set/3-unset + admin apply-if-present; state for markers.
+
+    Returns (app, admin, (admin_altcha, admin_bootstrap)) with each
+    state replaced|removed|absent -- names/states only, never
+    values. A new value equal to the installed rout (or admin
+    ALTCHA) value, or to a PREVIOUS value it replaces, is refused:
+    re-encrypting the old secret is not a rotation. Admin gains no
+    key it did not already carry.
+    """
+    label = "rout-overlay-internal"
+    refuse = sorted(OVERLAY_INTERNAL_ADMIN_REFUSE_KEYS & set(admin_values))
+    if refuse:
+        raise SecretsError(
+            f"{label}: admin carries {','.join(refuse)}; internal "
+            "rotation would be incomplete, refusing")
+    for key in sorted(OVERLAY_INTERNAL_SET_KEYS):
+        if app_values.get(key) == internal_values[key]:
+            raise SecretsError(
+                f"{label}: {key} equals the installed rout value; "
+                "not a rotation")
+    if admin_values.get("ALTCHA_HMAC_KEY") == \
+            internal_values["ALTCHA_HMAC_KEY"]:
+        raise SecretsError(
+            f"{label}: ALTCHA_HMAC_KEY equals the installed admin "
+            "value; not a rotation")
+    for previous, current in (
+            ("ALTCHA_HMAC_KEY_PREVIOUS", "ALTCHA_HMAC_KEY"),
+            ("MASTODON_STATE_SECRET_PREVIOUS", "MASTODON_STATE_SECRET")):
+        if app_values.get(previous) and \
+                app_values[previous] == internal_values[current]:
+            raise SecretsError(
+                f"{label}: {current} equals the installed "
+                f"{previous} value; not a rotation")
+    app = dict(app_values)
+    app.update(internal_values)
+    for key in OVERLAY_INTERNAL_UNSET_KEYS:
+        app.pop(key, None)
+    admin = dict(admin_values)
+    if "ALTCHA_HMAC_KEY" in admin:
+        admin["ALTCHA_HMAC_KEY"] = internal_values["ALTCHA_HMAC_KEY"]
+        admin_altcha = "replaced"
+    else:
+        admin_altcha = "absent"
+    if "ADMIN_BOOTSTRAP_TOKEN" in admin:
+        del admin["ADMIN_BOOTSTRAP_TOKEN"]
+        admin_bootstrap = "removed"
+    else:
+        admin_bootstrap = "absent"
+    return app, admin, (admin_altcha, admin_bootstrap)
+
+
 def parse_overlay_audit(data: bytes) -> dict[str, str]:
     """Audit overlay plaintext -> exactly the #286 signer activation.
 
@@ -483,17 +626,22 @@ def load_values(
     age_bin: str,
     overlay_patch_ciphertext: Path | None = None,
     overlay_audit_ciphertext: Path | None = None,
-) -> tuple[dict[str, str], dict[str, str], list[str]]:
-    """Decrypt + validate rout/admin, applying overlay, patch, audit.
+    overlay_internal_ciphertext: Path | None = None,
+) -> tuple[dict[str, str], dict[str, str], list[str],
+           tuple[str, str] | None]:
+    """Decrypt + validate rout/admin, applying every overlay slot.
 
-    Returns (app_values, admin_values, removed_smtp_names). Overlay,
-    patch and audit touch rout only; admin values are returned
-    exactly as decrypted. A patch without an overlay fails closed:
-    stacked alone it would revert BREVO_API_KEY to the bundle value
-    and restore SMTP_PASS_*. The audit overlay stacks last and is
-    disjoint from both, so it needs neither and survives their
-    rotation/removal; dropping it silently would downgrade
-    checkpoint signing to the legacy HMAC secret.
+    Returns (app_values, admin_values, removed_smtp_names,
+    internal_admin_state). Overlay, patch and audit touch rout only.
+    The internal overlay stacks after overlay/patch and before
+    audit: rout gets its 4 set + 3 unset, admin only the
+    apply-if-present ALTCHA replace / bootstrap removal (state
+    reported, values never). A patch without an overlay fails
+    closed: stacked alone it would revert BREVO_API_KEY to the
+    bundle value and restore SMTP_PASS_*. The audit overlay stacks
+    last and is disjoint from the rest, so it needs none of them
+    and survives their rotation/removal; dropping it silently
+    would downgrade checkpoint signing to the legacy HMAC secret.
     """
     check_regular_file(identity, "age identity", 0o600)
     check_regular_file(app_ciphertext, "rout ciphertext", 0o600)
@@ -523,6 +671,18 @@ def load_values(
         app_values, patch_removed = apply_overlay(
             app_values, parse_overlay_patch(patch_plain))
         removed = sorted(set(removed) | set(patch_removed))
+    internal_state: tuple[str, str] | None = None
+    if overlay_internal_ciphertext is not None:
+        check_regular_file(
+            overlay_internal_ciphertext,
+            "rout overlay internal ciphertext", 0o600)
+        internal_plain = decrypt_age(
+            age_bin, identity, overlay_internal_ciphertext,
+            "rout-overlay-internal")
+        app_values, admin_values, internal_state = \
+            apply_overlay_internal(
+                app_values, admin_values,
+                parse_overlay_internal(internal_plain))
     if overlay_audit_ciphertext is not None:
         check_regular_file(
             overlay_audit_ciphertext, "rout overlay audit ciphertext",
@@ -534,7 +694,7 @@ def load_values(
             app_values, parse_overlay_audit(audit_plain))
     validate(app_values, APP_REQUIRED, MAIL_FORBIDDEN, "rout")
     validate(admin_values, ADMIN_REQUIRED, ADMIN_FORBIDDEN | MAIL_FORBIDDEN, "rout-admin")
-    return app_values, admin_values, removed
+    return app_values, admin_values, removed, internal_state
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -547,6 +707,7 @@ def main(argv: list[str] | None = None) -> int:
     check_overlay: Path | None = None
     check_overlay_patch: Path | None = None
     check_overlay_audit: Path | None = None
+    check_overlay_internal: Path | None = None
     if argv:
         if len(argv) == 2 and argv[0] == "--check-overlay":
             check_overlay = Path(argv[1])
@@ -554,10 +715,13 @@ def main(argv: list[str] | None = None) -> int:
             check_overlay_patch = Path(argv[1])
         elif len(argv) == 2 and argv[0] == "--check-overlay-audit":
             check_overlay_audit = Path(argv[1])
+        elif len(argv) == 2 and argv[0] == "--check-overlay-internal":
+            check_overlay_internal = Path(argv[1])
         else:
             print("rout-secrets: FAIL usage: rout-secrets.py "
                   "[--check-overlay <age-file> | "
                   "--check-overlay-patch <age-file> | "
+                  "--check-overlay-internal <age-file> | "
                   "--check-overlay-audit <age-file>]", file=sys.stderr)
             return 2
     secrets_dir = env_path("ROUT_SECRETS_DIR", "/etc/rout/secrets")
@@ -580,6 +744,10 @@ def main(argv: list[str] | None = None) -> int:
         "ROUT_SECRETS_OVERLAY_AUDIT_CIPHERTEXT",
         str(secrets_dir / "rout-overlay-audit.env.age"),
     )
+    installed_internal = env_path(
+        "ROUT_SECRETS_OVERLAY_INTERNAL_CIPHERTEXT",
+        str(secrets_dir / "rout-overlay-internal.env.age"),
+    )
     app_runtime = env_path("ROUT_SECRETS_APP_RUNTIME", "/run/rout-app/runtime.env")
     admin_runtime = env_path(
         "ROUT_SECRETS_ADMIN_RUNTIME", "/run/rout-admin/runtime.env"
@@ -597,12 +765,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if check_overlay is not None:
         try:
-            _, _, removed = load_values(
+            _, _, removed, _ = load_values(
                 identity, app_ciphertext, admin_ciphertext,
                 check_overlay, sops_bin, age_bin,
                 overlay_audit_ciphertext=(
                     installed_audit
-                    if os.path.lexists(installed_audit) else None))
+                    if os.path.lexists(installed_audit) else None),
+                overlay_internal_ciphertext=(
+                    installed_internal
+                    if os.path.lexists(installed_internal) else None))
         except (SecretsError, OSError, ValueError) as exc:
             print(f"rout-secrets: FAIL check-overlay {exc}", file=sys.stderr)
             return 1
@@ -621,13 +792,16 @@ def main(argv: list[str] | None = None) -> int:
                 raise SecretsError(
                     "rout-overlay-patch: installed overlay missing; "
                     "a Scaleway-only patch must stack on the overlay")
-            _, _, removed = load_values(
+            _, _, removed, _ = load_values(
                 identity, app_ciphertext, admin_ciphertext,
                 installed_overlay, sops_bin, age_bin,
                 overlay_patch_ciphertext=check_overlay_patch,
                 overlay_audit_ciphertext=(
                     installed_audit
-                    if os.path.lexists(installed_audit) else None))
+                    if os.path.lexists(installed_audit) else None),
+                overlay_internal_ciphertext=(
+                    installed_internal
+                    if os.path.lexists(installed_internal) else None))
         except (SecretsError, OSError, ValueError) as exc:
             print("rout-secrets: FAIL check-overlay-patch "
                   f"{exc}", file=sys.stderr)
@@ -646,7 +820,7 @@ def main(argv: list[str] | None = None) -> int:
         # HMAC secret retained for verify-only custody. Writes
         # nothing, never removes live runtime files.
         try:
-            app_values, _, removed = load_values(
+            app_values, _, removed, _ = load_values(
                 identity, app_ciphertext, admin_ciphertext,
                 installed_overlay
                 if os.path.lexists(installed_overlay) else None,
@@ -654,7 +828,10 @@ def main(argv: list[str] | None = None) -> int:
                 overlay_patch_ciphertext=(
                     installed_patch
                     if os.path.lexists(installed_patch) else None),
-                overlay_audit_ciphertext=check_overlay_audit)
+                overlay_audit_ciphertext=check_overlay_audit,
+                overlay_internal_ciphertext=(
+                    installed_internal
+                    if os.path.lexists(installed_internal) else None))
         except (SecretsError, OSError, ValueError) as exc:
             print("rout-secrets: FAIL check-overlay-audit "
                   f"{exc}", file=sys.stderr)
@@ -670,6 +847,52 @@ def main(argv: list[str] | None = None) -> int:
               "admin=untouched")
         return 0
 
+    if check_overlay_internal is not None:
+        # Pre-install proof for the blind internal batch: installed
+        # overlay/patch/audit (when present) plus the candidate
+        # internal overlay must merge into valid rout+admin envs --
+        # exact 4 set / 3 unset, fresh distinct values, admin
+        # apply-if-present state -- before rout-pull may install
+        # it. Writes nothing, never removes live runtime files.
+        try:
+            app_values, admin_values, removed, internal_state = \
+                load_values(
+                    identity, app_ciphertext, admin_ciphertext,
+                    installed_overlay
+                    if os.path.lexists(installed_overlay) else None,
+                    sops_bin, age_bin,
+                    overlay_patch_ciphertext=(
+                        installed_patch
+                        if os.path.lexists(installed_patch) else None),
+                    overlay_audit_ciphertext=(
+                        installed_audit
+                        if os.path.lexists(installed_audit) else None),
+                    overlay_internal_ciphertext=check_overlay_internal)
+            assert internal_state is not None
+            # Cron derivation proof, names only: the cron env is
+            # built from this exact rout CRON_SECRET in main(), so
+            # app and timers cannot flip to different values.
+            if not app_values.get("CRON_SECRET"):
+                raise SecretsError(
+                    "rout-overlay-internal: rout CRON_SECRET missing "
+                    "after merge; cron derivation would fail")
+            if "CRON_SECRET" in admin_values:
+                raise SecretsError(
+                    "rout-overlay-internal: CRON_SECRET present in "
+                    "admin after merge")
+        except (SecretsError, OSError, ValueError) as exc:
+            print("rout-secrets: FAIL check-overlay-internal "
+                  f"{exc}", file=sys.stderr)
+            return 1
+        print("ROUT_STEP=overlay_internal_check_ok "
+              "scope=rout+admin-apply-if-present "
+              f"set={','.join(sorted(OVERLAY_INTERNAL_SET_KEYS))} "
+              f"unset={','.join(sorted(OVERLAY_INTERNAL_UNSET_KEYS))} "
+              f"admin_altcha={internal_state[0]} "
+              f"admin_bootstrap={internal_state[1]} "
+              "cron=derived-from-rout")
+        return 0
+
     # lexists, not exists: a dangling symlink overlay must fail closed
     # in load_values, never be silently ignored as "no overlay".
     overlay_ciphertext = (
@@ -678,6 +901,9 @@ def main(argv: list[str] | None = None) -> int:
         installed_patch if os.path.lexists(installed_patch) else None)
     audit_ciphertext = (
         installed_audit if os.path.lexists(installed_audit) else None)
+    internal_ciphertext = (
+        installed_internal
+        if os.path.lexists(installed_internal) else None)
     try:
         ensure_runtime_dir(app_runtime, "rout")
         ensure_runtime_dir(admin_runtime, "rout-admin")
@@ -686,11 +912,12 @@ def main(argv: list[str] | None = None) -> int:
         check_runtime_dir(admin_runtime, admin_uid, "rout-admin")
         check_runtime_dir(cron_runtime, cron_uid, "rout-cron")
 
-        app_values, admin_values, removed = load_values(
+        app_values, admin_values, removed, internal_state = load_values(
             identity, app_ciphertext, admin_ciphertext,
             overlay_ciphertext, sops_bin, age_bin,
             overlay_patch_ciphertext=patch_ciphertext,
-            overlay_audit_ciphertext=audit_ciphertext)
+            overlay_audit_ciphertext=audit_ciphertext,
+            overlay_internal_ciphertext=internal_ciphertext)
 
         # All plaintexts are valid before any runtime file appears.
         # Render single-quoted (literal dotenv) -- see render_runtime.
@@ -725,6 +952,15 @@ def main(argv: list[str] | None = None) -> int:
         overlay_state += (
             " patch=rout-only set="
             + ",".join(sorted(OVERLAY_PATCH_SET_KEYS)))
+    if internal_ciphertext is not None and internal_state is not None:
+        overlay_state += (
+            " internal=rout+admin-apply-if-present set="
+            + ",".join(sorted(OVERLAY_INTERNAL_SET_KEYS))
+            + " unset="
+            + ",".join(sorted(OVERLAY_INTERNAL_UNSET_KEYS))
+            + f" admin_altcha={internal_state[0]}"
+            + f" admin_bootstrap={internal_state[1]}"
+            + " cron=derived-from-rout")
     if audit_ciphertext is not None:
         overlay_state += (
             " audit=rout-only set="

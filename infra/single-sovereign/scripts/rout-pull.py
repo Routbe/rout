@@ -385,22 +385,26 @@ def validate_desired(d, instance=None):
         raise ValueError("acme_email invalid")
     if d["enabled"] and d["secrets"] is not None:
         s = d["secrets"]
-        # Five shapes only: full bundles (rout+rout_admin), rout-only
+        # Six shapes only: full bundles (rout+rout_admin), rout-only
         # overlay install (rout_overlay url+sha256), rout-only overlay
         # patch install (rout_overlay_patch url+sha256, Scaleway pair
-        # stacked on the installed overlay), rout-only audit overlay
-        # install (rout_overlay_audit url+sha256, #286 Ed25519 signer
-        # stacked last), or overlay/patch/audit removal (null, the
-        # rollback). Anything else fails closed in the agent that
-        # would have to install it.
+        # stacked on the installed overlay), internal overlay install
+        # (rout_overlay_internal url+sha256, blind 4-set/3-unset
+        # stacked after overlay/patch, before audit), rout-only audit
+        # overlay install (rout_overlay_audit url+sha256, #286 Ed25519
+        # signer stacked last), or overlay/patch/internal/audit
+        # removal (null, the rollback). Anything else fails closed in
+        # the agent that would have to install it.
         if not isinstance(s, dict) or set(s) not in (
                 {"rout", "rout_admin"}, {"rout_overlay"},
-                {"rout_overlay_patch"}, {"rout_overlay_audit"}):
+                {"rout_overlay_patch"}, {"rout_overlay_internal"},
+                {"rout_overlay_audit"}):
             raise ValueError(
                 "secrets must be null (keep installed ciphertext), "
                 "rout+rout_admin, rout_overlay, rout_overlay_patch, "
-                "or rout_overlay_audit")
+                "rout_overlay_internal, or rout_overlay_audit")
         if set(s) in ({"rout_overlay"}, {"rout_overlay_patch"},
+                      {"rout_overlay_internal"},
                       {"rout_overlay_audit"}) \
                 and next(iter(s.values())) is None:
             return d
@@ -598,6 +602,7 @@ def ensure_repo(commit):
 OVERLAY_FILENAME = "rout-overlay.env.age"
 OVERLAY_PATCH_FILENAME = "rout-overlay-patch.env.age"
 OVERLAY_AUDIT_FILENAME = "rout-overlay-audit.env.age"
+OVERLAY_INTERNAL_FILENAME = "rout-overlay-internal.env.age"
 # Dual-recipient age header stanzas, in order: node X25519 + operator
 # ssh-ed25519. An overlay decryptable only by this VM (or only by the
 # operator) is refused before install; custody must survive either.
@@ -611,7 +616,7 @@ def _check_installed_ciphertext(check_overlay=True):
                 or (p.stat().st_mode & 0o777) != 0o600:
             raise RuntimeError(f"{filename}: installed ciphertext missing or not 0600")
     for filename in (OVERLAY_FILENAME, OVERLAY_PATCH_FILENAME,
-                     OVERLAY_AUDIT_FILENAME):
+                     OVERLAY_INTERNAL_FILENAME, OVERLAY_AUDIT_FILENAME):
         overlay = SECRETS_DIR / filename
         if check_overlay and os.path.lexists(overlay) and (
                 not overlay.is_file() or overlay.is_symlink()
@@ -753,6 +758,40 @@ def _install_overlay_patch(spec):
     log(f"installed {OVERLAY_PATCH_FILENAME} sha256={digest[:12]} "
         "rout-only dual-recipient pair-test-pass")
 
+def _install_overlay_internal(spec):
+    """Install the blind internal overlay, stacked before audit.
+
+    Gates, all before the candidate replaces the installed internal
+    overlay: sha256 + dual-recipient header, and rout-secrets.py
+    --check-overlay-internal (real decrypt of installed bundles +
+    overlay/patch/audit when present + candidate, exact 4-set/
+    3-unset allowlist, fresh distinct values, admin apply-if-present
+    state, cron derived from the new rout CRON_SECRET). Any gate
+    failure leaves the installed state byte-identical and the old
+    internal secrets live. The internal keys are disjoint from
+    overlay/patch/audit keys, so it needs none of them and survives
+    their rotation/removal: silently dropping it would restore the
+    tainted bundle values and the bootstrap token.
+    """
+    candidate, digest = _download_age_candidate(
+        spec, OVERLAY_INTERNAL_FILENAME,
+        ".rout-overlay-internal.candidate.age")
+    try:
+        _run_preinstall_gate(
+            "overlay-internal-check",
+            [sys.executable, str(BUNDLE_DIR / "scripts/rout-secrets.py"),
+             "--check-overlay-internal", str(candidate)],
+            _bundle_secrets_env())
+        _replace_candidate(candidate, OVERLAY_INTERNAL_FILENAME)
+    finally:
+        candidate.unlink(missing_ok=True)
+    log(f"installed {OVERLAY_INTERNAL_FILENAME} sha256={digest[:12]} "
+        "rout+admin-apply-if-present dual-recipient "
+        "set=ALTCHA_HMAC_KEY,CARD_LIVENESS_SECRET,CRON_SECRET,"
+        "MASTODON_STATE_SECRET unset=ADMIN_BOOTSTRAP_TOKEN,"
+        "ALTCHA_HMAC_KEY_PREVIOUS,MASTODON_STATE_SECRET_PREVIOUS")
+
+
 def _install_overlay_audit(spec):
     """Install the #286 audit signer overlay, stacked last.
 
@@ -807,8 +846,10 @@ def install_secrets(desired):
             _check_installed_ciphertext(check_overlay=False)
             (SECRETS_DIR / OVERLAY_FILENAME).unlink(missing_ok=True)
             (SECRETS_DIR / OVERLAY_PATCH_FILENAME).unlink(missing_ok=True)
-            # Audit overlay deliberately preserved: disjoint keys,
-            # and dropping it would downgrade checkpoint signing.
+            # Internal + audit overlays deliberately preserved:
+            # disjoint keys; dropping internal would restore the
+            # tainted bundle values + bootstrap, dropping audit
+            # would downgrade checkpoint signing.
             log(f"removed {OVERLAY_FILENAME}; rout back to bundle values")
             return
         _check_installed_ciphertext()
@@ -827,11 +868,30 @@ def install_secrets(desired):
         _check_installed_ciphertext()
         _install_overlay_patch(spec)
         return
+    if set(desired["secrets"]) == {"rout_overlay_internal"}:
+        spec = desired["secrets"]["rout_overlay_internal"]
+        if spec is None:
+            # Internal rollback: only the internal overlay goes;
+            # bundles, overlay, patch and audit stay. Rout+admin
+            # fall back to bundle values on the next activate/boot
+            # -- including the bootstrap token and PREVIOUS keys,
+            # which is exactly why this removal is its own explicit
+            # generation (emergency brake only; re-rotate after),
+            # never a side effect of another install.
+            _check_installed_ciphertext(check_overlay=False)
+            (SECRETS_DIR / OVERLAY_INTERNAL_FILENAME).unlink(
+                missing_ok=True)
+            log(f"removed {OVERLAY_INTERNAL_FILENAME}; "
+                "rout+admin back to bundle internal values")
+            return
+        _check_installed_ciphertext()
+        _install_overlay_internal(spec)
+        return
     if set(desired["secrets"]) == {"rout_overlay_audit"}:
         spec = desired["secrets"]["rout_overlay_audit"]
         if spec is None:
             # Audit rollback: only the audit overlay goes; bundles,
-            # overlay and patch stay. Rout falls back to bundle
+            # overlay, patch and internal stay. Rout falls back to bundle
             # signer values on the next activate/boot -- with
             # REQUIRE gone that is the legacy HMAC signer, which is
             # exactly why this removal is its own explicit
@@ -844,13 +904,20 @@ def install_secrets(desired):
         _check_installed_ciphertext()
         _install_overlay_audit(spec)
         return
-    # Full-bundle install while an audit overlay is installed fails
-    # closed: fresh bundles are the source of truth for overlay and
-    # patch (evicted below), but evicting the audit overlay as a
-    # side effect would silently downgrade checkpoint signing, and
-    # keeping it would silently override signer keys the new bundles
-    # may carry. The operator removes it in its own explicit
+    # Full-bundle install while an internal or audit overlay is
+    # installed fails closed: fresh bundles are the source of truth
+    # for overlay and patch (evicted below), but evicting the
+    # internal overlay as a side effect would silently restore the
+    # tainted bundle values + bootstrap token, evicting the audit
+    # overlay would silently downgrade checkpoint signing, and
+    # keeping either would silently override keys the new bundles
+    # may carry. The operator removes each in its own explicit
     # generation first, then installs bundles.
+    if os.path.lexists(SECRETS_DIR / OVERLAY_INTERNAL_FILENAME):
+        raise RuntimeError(
+            f"{OVERLAY_INTERNAL_FILENAME}: installed internal "
+            "overlay blocks full-bundle install; remove it in its "
+            "own rout_overlay_internal:null generation first")
     if os.path.lexists(SECRETS_DIR / OVERLAY_AUDIT_FILENAME):
         raise RuntimeError(
             f"{OVERLAY_AUDIT_FILENAME}: installed audit overlay "
