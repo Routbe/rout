@@ -129,3 +129,82 @@ allemaal owner-checks in de one-sitting of fase 6, nergens als
 bewezen gepresenteerd. Fase 6 start niet vóór ~2026-12-26 08:03 CET
 en alleen op aparte GO; fase 5-revokes niet vóór de custody-proof en
 groene batchtests.
+
+## Update 2026-12-27 — gen55–59, custody-proof, cron uit, gitleaks-triage
+
+Status: **refresh van de stand, nog steeds nul teardown.** Fase 6 is
+niet gestart en vraagt een aparte GO; niets hieronder is een
+uitvoering. Namen/aantallen/statussen alleen, geen waarden.
+
+- **Gen55–59 live, productie gen59.** Gen55 ImprovMX-purge (account
+  en dlp.li-MX ongemoeid), gen56 scanner-proof magic-link + schema
+  0338, gen57–58 audit-Ed25519-signer live (checkpoint-proof PASS
+  2026-12-26; die sleutel is op v9 gegenereerd, nooit in Vercel
+  geweest en blijft buiten de rotatie-scope), gen59 verwijderde de
+  TempURL-overlay-slot (`secrets: null`, geen codewijziging live;
+  health 200/0338 op beide hosts, IPv4+IPv6). Wallet dual-verify
+  (#287) blijft **UNVERIFIED**, niet FAIL: 0 productie-passes om te
+  verifiëren, route antwoordt 401, geen 500.
+- **Custody-proof PASS (owner, 2026-12-27).** Dual-recipient
+  age-bundle id17 (165 namen: rout 138 / admin 25 / cron 2, incl. de
+  3 live audit-namen; SHA-256 exact, 0 plaintext, temp opgeruimd).
+  Daarmee is de blind-decryptie-gate die elke revoke/teardown
+  blokkeerde gesloten. Bundle is een bundel van twee ciphertexts,
+  geen verse single-file export — zo benoemd, niet mooier gemaakt.
+- **P1-cron gesloten.** De Vercel-cron `cleanup-assets` (`0 3 * * *`)
+  is door de owner op 2026-12-27 in het dashboard **Disabled**
+  gezet; de v9-tegenhanger draait op hetzelfde tijdstip. Daarmee is
+  de laatste actieve Vercel-runtime uit. Projecten, domeinen,
+  aliassen, Hobby-integraties (supabase/resend/zone/certs) en de
+  GitHub App-installatie bestaan nog: verwijderen is fase 6, en de
+  App-verwijdering blijft owner-klik, onbevestigd.
+- **72u-gate gepasseerd** (~2026-12-26 08:03 CET). Dat opent niets
+  automatisch: fase 6 start pas op aparte GO, na de laatste
+  custody-export en nadat fase-5-rotaties klaar zijn of per naam
+  expliciet door de owner zijn vrijgegeven. Teardown vóór rotatie
+  laat tainted waarden elders geldig.
+- **Fase 5 stand:** rotatie-split vastgesteld (58 config + 32 remove
+  + 60 secrets − 2 Neon = 58 actief: 11 interne zero-touch/remove,
+  20 keyring/stateful, 26 externe vars per provider gegroepeerd,
+  additive-first, instant-kill stand-by). Interne batch is
+  fail-closed geblokkeerd: live code kent alleen de bestaande
+  overlay-slots; voorbereid is gen60 slot-code → gen61
+  overlay-install → gen62 URL-verwijdering + verse custody, wachtend
+  op een nieuwe scoped SwiftOperator-token (geen Access Rules,
+  Unrestricted uit, TTL ≤24u) plus owner-akkoord. Nul revokes tot nu
+  toe; oude keys blijven actief tot live proof + custody per klasse.
+- **Klasse A dual-verify, exacte namen (names-only, code op main
+  geverifieerd 2026-12-27):** `PUBLIC_REF_SECRET` →
+  `PUBLIC_REF_SECRET_V2` en `WALLET_ID_SECRET` →
+  `WALLET_ID_SECRET_V2` bestaan als V2-slot in code/inventaris
+  (V2 nog niet geprovisioned; wallet UNVERIFIED hierboven).
+  `GO_LINK_SECRET` heeft **geen** `_V2`-slot: rotatie is verse
+  waarde in `GO_LINK_SECRET` + oude waarde naar
+  `GO_LINK_SECRET_PREVIOUS` (verify-only legacy, sunset
+  2027-12-23). Booking-token: geen `_V2`; vers in canoniek
+  `BOOKING_SIGNING_SECRET`, oud blijft verifiëren via
+  `BOOKING_TOKEN_SECRET` (dedicatedCandidates, TTL 14 dagen).
+  `BOOKING_HMAC_KEY` heeft **geen** dual-verify-slot in code
+  (busy-hash v2 is domein-separatie, geen sleutelversie): rotatie
+  vraagt eerst code of een expliciet geaccepteerde resync-rebuild.
+  Wie een `_V2`-naam provisioned die de code niet leest, roteert
+  theater — eerst slot in code, dan pas waarde.
+- **Gitleaks full-history triage klaar (2026-12-27):** 117/117
+  bevindingen geclassificeerd, suspect-real **0**, geen urgente
+  rotatiepost. Alleen owner-confirm op het voorbeeld-
+  `dashboard_token` in de publieke endpoint-catalogus en de CI
+  audit-fixture-sleutel (nooit productie); een smalle reviewed
+  baseline is een owner-beslissing, geen stilzwijgende allowlist.
+  De gitleaks required-check blijft een settings-beslissing.
+
+### Scorebord-delta t.o.v. 24 december
+
+| Fase | Stand 27 dec | Restant |
+|---|---|---|
+| 5 Secret-rotatie | Loopt, split + custody-proof klaar | Interne batch gen60–62 (token + akkoord), klasse A/B/C per stuk op GO, nul revokes tot proof per klasse |
+| 6 Teardown | Niet gestart; cron uit, 72u-gate gepasseerd | Aparte GO na laatste custody-export; domeinen/aliassen/projecten/teams/integraties/certs + GitHub App-verwijdering (owner-klik, onbevestigd) |
+
+Eerlijke gaten ongewijzigd tenzij hierboven gesloten:
+deployment-protection, provider-side redirect/webhook-URL's,
+actieve SMS-provider, Supabase/Resend-resources en
+App-installatie-verwijdering blijven owner-checks in fase 6.
