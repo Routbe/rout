@@ -56,8 +56,13 @@ interface Captured {
 
 let server: Server | null = null;
 let dir: string | null = null;
+const openSockets = new Set<Socket>();
 
 afterEach(async () => {
+  // Destroy tracked sockets first: with allowHalfOpen a hung
+  // connection otherwise blocks server.close() forever.
+  for (const socket of openSockets) socket.destroy();
+  openSockets.clear();
   if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
   server = null;
   if (dir) rmSync(dir, { recursive: true, force: true });
@@ -75,6 +80,9 @@ async function fakeBroker(
   // half-close must not make the double close its side, or the
   // client sees truncated instead of its own timeout).
   server = createServer({ allowHalfOpen: true }, (socket: Socket) => {
+    openSockets.add(socket);
+    socket.on("close", () => openSockets.delete(socket));
+    socket.on("error", () => {});
     const chunks: Uint8Array[] = [];
     socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
     socket.on("end", () => {
