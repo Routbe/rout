@@ -8,13 +8,47 @@
  *
  * Kid semantics: with no _PREVIOUS the current material is kid `v1`
  * (the legacy population). Once _PREVIOUS is set, current is `v2` and
- * previous is `v1`. New seals always carry the current kid in the
- * ciphertext prefix (`kr2.<kid>.` + base64 ct) and bind purpose + kid
- * + caller AAD into the AEAD, so a blob cannot be transplanted to
- * another purpose, row or claimed version. Legacy untagged ciphertext
- * is implicitly v1 and opens with previous-or-current material using
- * the caller's legacy derivation label, byte-identical to the
- * pre-keyring code path.
+ * previous is `v1`. New seals always carry the current kid and the
+ * suite tag in the ciphertext prefix (`kr2.<kid>.s1.` + base64 body)
+ * and bind purpose + kid + caller AAD into the AEAD, so a blob cannot
+ * be transplanted to another purpose, row or claimed version. Legacy
+ * untagged ciphertext is implicitly v1 and opens with
+ * previous-or-current material using the caller's legacy derivation
+ * label, byte-identical to the pre-keyring code path.
+ *
+ * Suite s1 (the only suite that seals): AES-256-GCM-SIV (RFC 8452,
+ * nonce-misuse resistant: a repeated nonce leaks only equality of
+ * the full (nonce, AAD, plaintext) tuple, never keystream XOR or
+ * the authentication key) plus a 32-byte committing tag
+ *   T* = SHA-256("rout-kr2-s1-commit" || lp(K) || lp(nonce)
+ *                || lp(AAD) || lp(base_ciphertext))
+ * verified in constant time before the base AEAD is touched. This
+ * is the CTX family (Chan-Rogaway) in its AE-then-hash form: literal
+ * CTX replaces the AEAD tag with H(K, N, A, T), which requires a
+ * tag-based AE and does not compose with misuse-resistant SIV
+ * (whose tag is the synthetic IV); hashing the whole base output
+ * instead keeps the black-box MRAE base intact. CMT-4 (commitment
+ * to key, nonce, AAD and plaintext) reduces to SHA-256 collision
+ * resistance: two distinct input tuples with the same wire output
+ * either differ in (K, nonce, AAD) with equal T* (a hash collision,
+ * the base ciphertext being identical) or share (K, nonce, AAD)
+ * with different plaintexts mapping to one base ciphertext
+ * (impossible, GCM-SIV encryption is injective for fixed inputs).
+ * AES-GCM-SIV alone is NOT key-committing; neither is XChaCha20-
+ * Poly1305, which is also not nonce-misuse resistant. Full wire
+ * spec + golden vectors: docs/security/KR2-S1-WIRE-FORMAT.md and
+ * src/lib/crypto/keyring-vectors.json.
+ *
+ * The pre-s1 kr2 format (`kr2.<kid>.` + base64 AES-256-GCM ct,
+ * SHA-256 derivation, colon-joined AAD) is open-only: it still
+ * dual-opens on both the free-form and context paths, reports
+ * needsRewrap, and rewrap upgrades it to s1 even at the same kid.
+ * It never seals again. Rollback floor after s1 activation is
+ * therefore this code: pre-s1 code cannot open s1 rows, so the
+ * gate may only be turned on in a generation carrying s1, and a
+ * rollback past s1 after activation would strand s1 rows (the
+ * gate-off legacy write path below stays rollback-safe only
+ * while the gate has never been on).
  *
  * Unknown kid fails closed — never try-all-keys on a tagged blob,
  * that would erase the tag's meaning. Downgrade is refused: rewrap
@@ -38,6 +72,10 @@
  * rows. Activation is one deliberate generation: gate "1" together
  * with current=<new> and _PREVIOUS=<old>, per key, on its own GO.
  */
+
+import { gcmsiv } from "@noble/ciphers/aes.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 
 export type KeyringEnv = Record<string, string | undefined>;
 export type Kid = "v1" | "v2";
@@ -104,8 +142,145 @@ async function aesKey(purpose: KeyringPurpose, kid: Kid, material: string, legac
 const aadBytes = (purpose: KeyringPurpose, kid: Kid, aad: string) =>
   enc.encode(`${purpose.label}:${kid}:${aad}`);
 
+/* ---------- suite s1: AES-256-GCM-SIV + CMT-4 committing tag ----------
+ * lp(x) = 4-byte big-endian length || x. Every variable-length field
+ * in every s1 encoding is length-prefixed; there are no separator
+ * joins to confuse. See docs/security/KR2-S1-WIRE-FORMAT.md. */
+
+const lp = (bytes: Uint8Array): Uint8Array => {
+  const out = new Uint8Array(4 + bytes.length);
+  new DataView(out.buffer).setUint32(0, bytes.length);
+  out.set(bytes, 4);
+  return out;
+};
+const concat = (parts: Uint8Array[]): Uint8Array => {
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+};
+const ctEqual = (a: Uint8Array, b: Uint8Array): boolean => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
+  return diff === 0;
+};
+
+/** Canonical s1 AAD for the free-form path. Exported for conformance. */
+export function kr2FreeFormAad(kid: Kid, purposeLabel: string, aad: string): Uint8Array {
+  return concat([enc.encode("rout-kr2-s1-aad"), lp(enc.encode(kid)), lp(enc.encode(purposeLabel)), lp(enc.encode(aad))]);
+}
+
+function deriveS1Key(purposeLabel: string, kid: Kid, material: string): Uint8Array {
+  return hkdf(
+    sha256,
+    enc.encode(material),
+    enc.encode("rout-kr2-s1"),
+    concat([enc.encode("rout-kr2-s1-key"), lp(enc.encode(purposeLabel)), lp(enc.encode(kid))]),
+    32,
+  );
+}
+
+function s1Commitment(key: Uint8Array, nonce: Uint8Array, aad: Uint8Array, baseCt: Uint8Array): Uint8Array {
+  return sha256(concat([enc.encode("rout-kr2-s1-commit"), lp(key), lp(nonce), lp(aad), lp(baseCt)]));
+}
+
+export interface Kr2S1SealInput {
+  material: string;
+  kid: Kid;
+  purposeLabel: string;
+  /** Canonical AAD bytes (kr2FreeFormAad / kr2ContextAad). */
+  aad: Uint8Array;
+  /** Exactly 12 bytes. Deterministic: same input, same wire value. */
+  nonce: Uint8Array;
+  /** Raw AEAD plaintext bytes (framed bytes on the context path). */
+  plaintext: Uint8Array;
+}
+
+/**
+ * Deterministic s1 seal, exported ONLY for golden-vector /
+ * cross-language conformance checks. Production callers must use
+ * sealWithKeyring / sealWithContext, which draw a fresh random
+ * nonce; reusing a nonce here is exactly the misuse GCM-SIV
+ * tolerates but still leaks tuple equality.
+ */
+export function kr2S1SealDeterministic(input: Kr2S1SealInput): SealedValue {
+  if (input.nonce.length !== 12) throw new Error("kr2 s1 nonce must be 12 bytes");
+  const key = deriveS1Key(input.purposeLabel, input.kid, input.material);
+  try {
+    const baseCt = gcmsiv(key, input.nonce, input.aad).encrypt(input.plaintext);
+    const body = concat([baseCt, s1Commitment(key, input.nonce, input.aad, baseCt)]);
+    return { ciphertext: `kr2.${input.kid}.s1.${b64(body)}`, iv: b64(input.nonce), kid: input.kid };
+  } finally {
+    key.fill(0);
+  }
+}
+
+function s1Seal(
+  purposeLabel: string, kid: Kid, material: string, aad: Uint8Array, plaintext: Uint8Array,
+): SealedValue {
+  return kr2S1SealDeterministic({
+    material, kid, purposeLabel, aad,
+    nonce: crypto.getRandomValues(new Uint8Array(12)), plaintext,
+  });
+}
+
+/**
+ * Open an s1 body. The committing tag is verified (constant time)
+ * before the base AEAD runs, so a wrong key / nonce / AAD /
+ * transplanted body is refused without a decryption oracle step.
+ * Null on any mismatch; never throws to the caller.
+ */
+function s1Open(
+  purposeLabel: string, kid: Kid, material: string, aad: Uint8Array, nonce: Uint8Array, body: Uint8Array,
+): Uint8Array | null {
+  // Minimum body: 16-byte GCM-SIV tag (empty plaintext) + 32-byte T*.
+  if (nonce.length !== 12 || body.length < 48) return null;
+  const baseCt = body.subarray(0, body.length - 32);
+  const commitment = body.subarray(body.length - 32);
+  const key = deriveS1Key(purposeLabel, kid, material);
+  try {
+    if (!ctEqual(s1Commitment(key, nonce, aad, baseCt), commitment)) return null;
+    return gcmsiv(key, nonce, aad).decrypt(baseCt);
+  } catch {
+    return null;
+  } finally {
+    key.fill(0);
+  }
+}
+
+type ParsedKr2 = { suite: "s1" | "pre-s1"; kid: Kid; body: Uint8Array };
+
+/** Strict parse: canonical base64 only (re-encode must round-trip). */
+function parseKr2(ciphertext: string): ParsedKr2 | null {
+  const s1 = /^kr2\.(v1|v2)\.s1\.([A-Za-z0-9+/]+={0,2})$/.exec(ciphertext);
+  const old = s1 ? null : /^kr2\.(v1|v2)\.([A-Za-z0-9+/]+={0,2})$/.exec(ciphertext);
+  const match = s1 ?? old;
+  if (!match) return null;
+  try {
+    const body = unb64(match[2]!);
+    if (b64(body) !== match[2]) return null;
+    return { suite: s1 ? "s1" : "pre-s1", kid: match[1] as Kid, body };
+  } catch {
+    return null;
+  }
+}
+
+/** Strict nonce parse for s1: canonical base64, exactly 12 bytes. */
+function parseNonce(iv: string): Uint8Array | null {
+  try {
+    const nonce = unb64(iv);
+    return nonce.length === 12 && b64(nonce) === iv ? nonce : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface SealedValue {
-  /** `kr2.<kid>.<base64 ct>` — kid travels with the ciphertext. */
+  /** `kr2.<kid>.s1.<base64 body>` — kid + suite travel with the ciphertext. */
   ciphertext: string;
   iv: string;
   kid: Kid;
@@ -117,8 +292,8 @@ export async function sealWithKeyring(
   aad: string,
   plaintext: string,
 ): Promise<SealedValue> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
   if (!ring.sealingEnabled) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
     // Gate off: byte-format-identical legacy seal under the v1
     // material, so pre-keyring code (rollback) opens it unchanged.
     const material = ring.materials["v1"]!;
@@ -131,12 +306,7 @@ export async function sealWithKeyring(
   }
   const kid = ring.currentKid;
   const material = ring.materials[kid]!;
-  const ct = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: aadBytes(purpose, kid, aad) },
-    await aesKey(purpose, kid, material, false),
-    enc.encode(plaintext),
-  );
-  return { ciphertext: `kr2.${kid}.${b64(new Uint8Array(ct))}`, iv: b64(iv), kid };
+  return s1Seal(purpose.label, kid, material, kr2FreeFormAad(kid, purpose.label, aad), enc.encode(plaintext));
 }
 
 export interface OpenedValue {
@@ -161,18 +331,27 @@ export async function openWithKeyring(
 ): Promise<OpenedValue | null> {
   if (!ciphertext || !iv) return null;
   try {
-    const tagged = /^kr2\.(v1|v2)\.([A-Za-z0-9+/=]+)$/.exec(ciphertext);
-    if (ciphertext.startsWith("kr2.") && !tagged) return null;
-    if (tagged) {
-      const kid = tagged[1] as Kid;
+    if (ciphertext.startsWith("kr2.")) {
+      const parsed = parseKr2(ciphertext);
+      if (!parsed) return null;
+      const { kid } = parsed;
       const material = ring.materials[kid];
       if (!material) return null;
+      if (parsed.suite === "s1") {
+        const nonce = parseNonce(iv);
+        if (!nonce) return null;
+        const pt = s1Open(purpose.label, kid, material, kr2FreeFormAad(kid, purpose.label, aad), nonce, parsed.body);
+        if (!pt) return null;
+        return { plaintext: dec.decode(pt), kid, needsRewrap: kid !== ring.currentKid };
+      }
+      // Pre-s1 kr2 (AES-256-GCM): open-only, always needs rewrap so
+      // the row migrates to the committing suite at the next write.
       const pt = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: unb64(iv) as BufferSource, additionalData: aadBytes(purpose, kid, aad) },
         await aesKey(purpose, kid, material, false),
-        unb64(tagged[2]!) as BufferSource,
+        parsed.body as BufferSource,
       );
-      return { plaintext: dec.decode(pt), kid, needsRewrap: kid !== ring.currentKid };
+      return { plaintext: dec.decode(pt), kid, needsRewrap: true };
     }
     // Legacy untagged = v1, original AAD, legacy derivation.
     const material = ring.materials["v1"];
@@ -214,7 +393,7 @@ export async function rewrapWithKeyring(
   }
   const resealed = await sealWithKeyring(ring, purpose, aad, opened.plaintext);
   const verify = await openWithKeyring(ring, purpose, aad, resealed.ciphertext, resealed.iv);
-  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid) {
+  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid || verify.needsRewrap) {
     return null;
   }
   return resealed;
@@ -262,9 +441,9 @@ export async function pepperedHashCandidates(
  * subject, column) and nothing notices. The context API makes the
  * full binding mandatory and canonical:
  *
- *   AAD = "rout-kr2-ctx-v1" || len-prefixed fields, in order:
- *         kid, purpose, padding, schema_ver, table, column, row_id,
- *         subject_id
+ *   AAD = "rout-kr2-ctx-v2" || len-prefixed fields, in order:
+ *         kid, suite ("s1"), purpose, padding, schema_ver, table,
+ *         column, row_id, subject_id
  *
  * Every field is required, non-empty and length-prefixed, so no
  * field-boundary ambiguity ("ab"+"c" vs "a"+"bc") and no silent
@@ -277,8 +456,9 @@ export async function pepperedHashCandidates(
  * length does not leak exact plaintext length. The frame is
  *   4-byte big-endian plaintext length || UTF-8 || zero padding
  * and the length prefix sits INSIDE the AEAD plaintext: it is
- * authenticated by the GCM tag, never carried in the AAD or beside
- * the ciphertext where it could be rewritten unauthenticated.
+ * authenticated by the AEAD tag and the s1 committing tag, never
+ * carried in the AAD or beside the ciphertext where it could be
+ * rewritten unauthenticated.
  *
  * The padding mode is fixed per purpose/column, never chosen per
  * call: it is a required field of the column's purpose constant
@@ -300,9 +480,11 @@ export async function pepperedHashCandidates(
  * (wrong bucket, non-zero pad, lying length prefix) is refused,
  * not best-effort decoded.
  *
- * Same `kr2.<kid>.` prefix and derivation as sealWithKeyring; the
+ * Same `kr2.<kid>.s1.` suite and derivation as sealWithKeyring; the
  * distinct AAD domain means a context-sealed value never opens via
- * the free-form path and vice versa. Sealing is gated exactly like
+ * the free-form path and vice versa. Pre-s1 context seals
+ * (`kr2.<kid>.`, ctx-v1 AAD, AES-256-GCM) still dual-open here and
+ * report needsRewrap. Sealing is gated exactly like
  * sealWithKeyring, except fail-closed with null instead of a legacy
  * write: a context value written while the gate is off could not be
  * opened by rollback code, so it is never written. Opening is never
@@ -333,7 +515,8 @@ export interface KeyringContextPurpose extends KeyringPurpose {
   padding: KeyringPadding;
 }
 
-const CTX_DOMAIN = "rout-kr2-ctx-v1";
+const CTX_DOMAIN = "rout-kr2-ctx-v2";
+const CTX_DOMAIN_V1 = "rout-kr2-ctx-v1";
 const FIXED_BUCKETS = [256, 1024, 4096, 16384, 65536] as const;
 
 function validContext(ctx: KeyringContext, purpose: KeyringContextPurpose): boolean {
@@ -346,25 +529,22 @@ function validContext(ctx: KeyringContext, purpose: KeyringContextPurpose): bool
   return true;
 }
 
-function contextAad(kid: Kid, purpose: KeyringContextPurpose, ctx: KeyringContext): Uint8Array {
+/** Canonical s1 context AAD. Exported for conformance vectors. */
+export function kr2ContextAad(kid: Kid, purpose: KeyringContextPurpose, ctx: KeyringContext): Uint8Array {
+  const fields = [
+    kid, "s1", ctx.purpose, purpose.padding, String(ctx.schemaVer),
+    ctx.table, ctx.column, ctx.rowId, ctx.subjectId,
+  ];
+  return concat([enc.encode(CTX_DOMAIN), ...fields.map((field) => lp(enc.encode(field)))]);
+}
+
+/** Pre-s1 context AAD (ctx-v1, no suite field): dual-open only. */
+function contextAadV1(kid: Kid, purpose: KeyringContextPurpose, ctx: KeyringContext): Uint8Array {
   const fields = [
     kid, ctx.purpose, purpose.padding, String(ctx.schemaVer),
     ctx.table, ctx.column, ctx.rowId, ctx.subjectId,
   ];
-  const parts = [enc.encode(CTX_DOMAIN)];
-  for (const field of fields) {
-    const bytes = enc.encode(field);
-    const len = new Uint8Array(4);
-    new DataView(len.buffer).setUint32(0, bytes.length);
-    parts.push(len, bytes);
-  }
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
+  return concat([enc.encode(CTX_DOMAIN_V1), ...fields.map((field) => lp(enc.encode(field)))]);
 }
 
 /** PADME padded length for a framed plaintext of `length` bytes. */
@@ -434,13 +614,7 @@ export async function sealWithContext(
   const kid = ring.currentKid;
   const material = ring.materials[kid];
   if (!material) return null;
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: contextAad(kid, purpose, context) as BufferSource },
-    await aesKey(purpose, kid, material, false),
-    framed as BufferSource,
-  );
-  return { ciphertext: `kr2.${kid}.${b64(new Uint8Array(ct))}`, iv: b64(iv), kid };
+  return s1Seal(purpose.label, kid, material, kr2ContextAad(kid, purpose, context), framed);
 }
 
 /** Open a context-sealed value; null on any context/kid/tamper mismatch. */
@@ -452,22 +626,34 @@ export async function openWithContext(
   iv: string,
 ): Promise<OpenedValue | null> {
   if (!ciphertext || !iv || !validContext(context, purpose)) return null;
-  const tagged = /^kr2\.(v1|v2)\.([A-Za-z0-9+/=]+)$/.exec(ciphertext);
-  if (!tagged) return null;
-  const kid = tagged[1] as Kid;
+  const parsed = parseKr2(ciphertext);
+  if (!parsed) return null;
+  const { kid } = parsed;
   const material = ring.materials[kid];
   if (!material) return null;
   try {
-    const framed = new Uint8Array(
-      await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: unb64(iv) as BufferSource, additionalData: contextAad(kid, purpose, context) as BufferSource },
-        await aesKey(purpose, kid, material, false),
-        unb64(tagged[2]!) as BufferSource,
-      ),
-    );
+    let framed: Uint8Array | null;
+    if (parsed.suite === "s1") {
+      const nonce = parseNonce(iv);
+      if (!nonce) return null;
+      framed = s1Open(purpose.label, kid, material, kr2ContextAad(kid, purpose, context), nonce, parsed.body);
+    } else {
+      // Pre-s1 context seal: AES-256-GCM under the ctx-v1 AAD.
+      framed = new Uint8Array(
+        await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: unb64(iv) as BufferSource, additionalData: contextAadV1(kid, purpose, context) as BufferSource },
+          await aesKey(purpose, kid, material, false),
+          parsed.body as BufferSource,
+        ),
+      );
+    }
+    if (!framed) return null;
     const plaintext = unframePlaintext(framed, purpose.padding);
     if (plaintext === null) return null;
-    return { plaintext, kid, needsRewrap: kid !== ring.currentKid };
+    return {
+      plaintext, kid,
+      needsRewrap: parsed.suite !== "s1" || kid !== ring.currentKid,
+    };
   } catch {
     return null;
   }
@@ -488,6 +674,6 @@ export async function rewrapWithContext(
   const resealed = await sealWithContext(ring, purpose, context, opened.plaintext);
   if (!resealed) return null;
   const verify = await openWithContext(ring, purpose, context, resealed.ciphertext, resealed.iv);
-  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid) return null;
+  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid || verify.needsRewrap) return null;
   return resealed;
 }

@@ -1,5 +1,7 @@
 /**
- * Encryption for signup-block addresses. WebCrypto only (runs on Workers).
+ * Encryption for signup-block addresses. Legacy path WebCrypto;
+ * kr2 suite s1 via @noble/ciphers + @noble/hashes (pure JS, no native
+ * dependency).
  *
  * - The key lives outside the database (`SUBSCRIBER_ENCRYPTION_KEY`), so a
  *   database dump alone reveals no address.
@@ -11,8 +13,10 @@
  *   the dedup write-hash stay byte-identical to the pre-keyring code
  *   (100% no-op, rollback-safe). Activation sets the gate together with
  *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
- *   <old>; legacy untagged rows and kr2.v1 rows keep opening, new seals are
- *   kr2.v2, `rewrapSubscriberEmail` migrates a row idempotently. The dedup
+ *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening, new
+ *   seals are kr2.v2.s1 (AES-256-GCM-SIV + CMT-4 committing tag, see
+ *   docs/security/KR2-S1-WIRE-FORMAT.md), `rewrapSubscriberEmail`
+ *   migrates a row idempotently. The dedup
  *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`
  *   returns [v2, v1] candidates for dual-lookup during the window; the
  *   DB join function still takes one hash, so dual-lookup wiring there is

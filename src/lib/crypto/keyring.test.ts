@@ -1,6 +1,13 @@
+import { readFileSync } from "node:fs";
+import { gcmsiv } from "@noble/ciphers/aes.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { describe, expect, it } from "vitest";
 import {
   keyringSealingEnabled,
+  kr2ContextAad,
+  kr2FreeFormAad,
+  kr2S1SealDeterministic,
   openWithContext,
   openWithKeyring,
   padmeLength,
@@ -51,7 +58,7 @@ describe("keyring kid v1 -> v2", () => {
   it("seals tagged with current kid, opens, refuses transplant/unknown kid", async () => {
     const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
     const sealed = await sealWithKeyring(ring, purpose, AAD, "ann@example.org");
-    expect(sealed.ciphertext.startsWith("kr2.v2.")).toBe(true);
+    expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
     expect(await openWithKeyring(ring, purpose, AAD, sealed.ciphertext, sealed.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: false });
     // Transplant to another row (AAD) fails.
@@ -71,7 +78,7 @@ describe("keyring kid v1 -> v2", () => {
     expect(await openWithKeyring(ring, purpose, AAD, legacy.ciphertext, legacy.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v1", needsRewrap: true });
     const rewrapped = await rewrapWithKeyring(ring, purpose, AAD, legacy.ciphertext, legacy.iv);
-    expect(rewrapped?.ciphertext.startsWith("kr2.v2.")).toBe(true);
+    expect(rewrapped?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
     expect((await openWithKeyring(ring, purpose, AAD, rewrapped!.ciphertext, rewrapped!.iv))?.plaintext)
       .toBe("ann@example.org");
     // Idempotent: second rewrap is a byte-identical no-op.
@@ -126,7 +133,7 @@ describe("keyring kid v1 -> v2", () => {
   it("gate on after gate off: kr2 rows still open with the gate back off", async () => {
     const on = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
     const sealed = await sealWithKeyring(on, purpose, AAD, "ann@example.org");
-    expect(sealed.ciphertext.startsWith("kr2.v2.")).toBe(true);
+    expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
     const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
     expect((await openWithKeyring(off, purpose, AAD, sealed.ciphertext, sealed.iv))?.plaintext)
       .toBe("ann@example.org");
@@ -148,7 +155,7 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
 
   it("seals and opens only under the exact context", async () => {
     const sealed = await sealWithContext(ring(), ctxPurpose, ctx, "ann@example.org");
-    expect(sealed?.ciphertext.startsWith("kr2.v2.")).toBe(true);
+    expect(sealed?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
     expect(await openWithContext(ring(), ctxPurpose, ctx, sealed!.ciphertext, sealed!.iv))
       .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: false });
     // Every AAD field is load-bearing: swap any one, AEAD refuses.
@@ -174,8 +181,8 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
 
   it("refuses tampered ciphertext, relabelled kid and legacy values", async () => {
     const sealed = (await sealWithContext(ring(), ctxPurpose, ctx, "ann@example.org"))!;
-    const raw = atob(sealed.ciphertext.slice("kr2.v2.".length));
-    const tampered = `kr2.v2.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === 0 ? 1 : 0)))}`;
+    const raw = atob(sealed.ciphertext.slice("kr2.v2.s1.".length));
+    const tampered = `kr2.v2.s1.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === 0 ? 1 : 0)))}`;
     expect(await openWithContext(ring(), ctxPurpose, ctx, tampered, sealed.iv)).toBeNull();
     expect(await openWithContext(ring(), ctxPurpose, ctx,
       sealed.ciphertext.replace("kr2.v2.", "kr2.v1."), sealed.iv)).toBeNull();
@@ -201,15 +208,16 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
   it("PADME hides exact length within a bucket; fixed buckets are exact", async () => {
     expect(padmeLength(100)).toBe(104);
     expect(padmeLength(1000)).toBe(1024);
-    const ctLength = (s: { ciphertext: string }) => atob(s.ciphertext.split(".")[2]!).length;
+    const ctLength = (s: { ciphertext: string }) => atob(s.ciphertext.split(".")[3]!).length;
     const a = (await sealWithContext(ring(), ctxPurpose, ctx, "a".repeat(40)))!;
     const b = (await sealWithContext(ring(), ctxPurpose, ctx, "b".repeat(55)))!;
     // Framed 44 vs 59 bytes: same 64-byte floor bucket, same ct size
-    // (bucket + 16-byte GCM tag), exact lengths not distinguishable.
-    expect(ctLength(a)).toBe(64 + 16);
+    // (bucket + 16-byte GCM-SIV tag + 32-byte committing tag), exact
+    // lengths not distinguishable.
+    expect(ctLength(a)).toBe(64 + 16 + 32);
     expect(ctLength(b)).toBe(ctLength(a));
     const fixed = (await sealWithContext(ring(), fixedPurpose, ctx, "ann@example.org"))!;
-    expect(ctLength(fixed)).toBe(256 + 16);
+    expect(ctLength(fixed)).toBe(256 + 16 + 32);
     expect((await openWithContext(ring(), fixedPurpose, ctx, fixed.ciphertext, fixed.iv))?.plaintext)
       .toBe("ann@example.org");
     // Mode is bound in the AAD: a fixed-mode seal never opens under
@@ -239,29 +247,34 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
   });
 
   it("strict canonical unpad: validly-encrypted non-canonical padding refuses", async () => {
-    // Craft frames by hand under the real v2 key + context AAD, so
-    // AEAD succeeds and only the unpad rules can refuse. The length
-    // prefix is inside the encrypted frame, as in production seals.
-    const craft = async (framed: Uint8Array, padding: string) => {
-      const fields = ["v2", ctx.purpose, padding, String(ctx.schemaVer),
-        ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
-      const parts = [enc.encode("rout-kr2-ctx-v1")];
-      for (const field of fields) {
-        const bytes = enc.encode(field);
-        const len = new Uint8Array(4);
-        new DataView(len.buffer).setUint32(0, bytes.length);
-        parts.push(len, bytes);
-      }
-      const aad = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+    // Craft frames by hand under the real v2 s1 key + context AAD +
+    // committing tag, so AEAD and commitment succeed and only the
+    // unpad rules can refuse. The length prefix is inside the
+    // encrypted frame, as in production seals.
+    const lp = (bytes: Uint8Array) => {
+      const out = new Uint8Array(4 + bytes.length);
+      new DataView(out.buffer).setUint32(0, bytes.length);
+      out.set(bytes, 4);
+      return out;
+    };
+    const cat = (parts: Uint8Array[]) => {
+      const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
       let offset = 0;
-      for (const part of parts) { aad.set(part, offset); offset += part.length; }
-      const digest = await crypto.subtle.digest("SHA-256", enc.encode(`rout-subscriber-aes-v2:${V2}`));
-      const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt"]);
+      for (const part of parts) { out.set(part, offset); offset += part.length; }
+      return out;
+    };
+    const craft = async (framed: Uint8Array, padding: string) => {
+      const fields = ["v2", "s1", ctx.purpose, padding, String(ctx.schemaVer),
+        ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
+      const aad = cat([enc.encode("rout-kr2-ctx-v2"),
+        ...fields.map((field) => lp(enc.encode(field)))]);
+      const key = hkdf(sha256, enc.encode(V2), enc.encode("rout-kr2-s1"),
+        cat([enc.encode("rout-kr2-s1-key"), lp(enc.encode("rout-subscriber-aes")), lp(enc.encode("v2"))]), 32);
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv, additionalData: aad as BufferSource }, key, framed as BufferSource,
-      );
-      return { ciphertext: `kr2.v2.${b64(new Uint8Array(ct))}`, iv: b64(iv) };
+      const baseCt = gcmsiv(key, iv, aad).encrypt(framed);
+      const commitment = sha256(cat([enc.encode("rout-kr2-s1-commit"),
+        lp(key), lp(iv), lp(aad), lp(baseCt)]));
+      return { ciphertext: `kr2.v2.s1.${b64(cat([baseCt, commitment]))}`, iv: b64(iv) };
     };
     const frame = (body: Uint8Array, total: number, prefix = body.length) => {
       const framed = new Uint8Array(total);
@@ -300,12 +313,205 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
       expect(await openWithContext(ring(), fixedPurpose, ctx, crafted.ciphertext, crafted.iv)).toBeNull();
     }
     // Ciphertext tamper in the padding region / length-prefix region
-    // fails the GCM tag: both are inside the authenticated plaintext.
+    // fails the committing tag: both are inside the authenticated
+    // plaintext and the base ciphertext the commitment hashes.
     const sealed = (await sealWithContext(ring(), ctxPurpose, ctx, "ann@example.org"))!;
-    const raw = atob(sealed.ciphertext.slice("kr2.v2.".length));
+    const raw = atob(sealed.ciphertext.slice("kr2.v2.s1.".length));
     for (const at of [0, 63]) {
-      const tampered = `kr2.v2.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === at ? 1 : 0)))}`;
+      const tampered = `kr2.v2.s1.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === at ? 1 : 0)))}`;
       expect(await openWithContext(ring(), ctxPurpose, ctx, tampered, sealed.iv)).toBeNull();
     }
+  });
+});
+
+describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
+  const ring = () => readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
+  const ctx: KeyringContext = {
+    schemaVer: 1, table: "subscribers", column: "email_enc",
+    rowId: "row-1", subjectId: "owner-a", purpose: "rout-subscriber-aes",
+  };
+  const ctxPurpose: KeyringContextPurpose = { label: "rout-subscriber-aes", padding: "padme" };
+  const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const unhex = (s: string) => Uint8Array.from(s.match(/../g) ?? [], (h) => parseInt(h, 16));
+  const bodyOf = (ciphertext: string) =>
+    Uint8Array.from(atob(ciphertext.split(".")[3]!), (c) => c.charCodeAt(0));
+
+  it("reproduces the language-independent golden vectors byte-exact", async () => {
+    // Vectors were generated by an independent Python implementation
+    // (cryptography AESGCMSIV + HKDF-SHA256); see
+    // docs/security/KR2-S1-WIRE-FORMAT.md. Seal direction is pinned
+    // via the deterministic core, open direction via the public API.
+    const doc = JSON.parse(
+      readFileSync(new URL("./keyring-vectors.json", import.meta.url), "utf8"),
+    ) as { spec: string; vectors: Record<string, unknown>[] };
+    expect(doc.spec).toBe("rout-kr2-s1");
+    expect(doc.vectors.length).toBeGreaterThanOrEqual(5);
+    for (const v of doc.vectors) {
+      const kid = v["kid"] as "v1" | "v2";
+      const label = v["purpose_label"] as string;
+      const aad = v["kind"] === "context"
+        ? kr2ContextAad(kid, { label, padding: v["padding"] as "padme" | "fixed" },
+            v["context"] as KeyringContext)
+        : kr2FreeFormAad(kid, label, v["aad"] as string);
+      expect(hex(aad)).toBe(v["aad_hex"]);
+      const plaintext = v["kind"] === "context"
+        ? unhex(v["framed_plaintext_hex"] as string)
+        : enc.encode(v["plaintext_utf8"] as string);
+      const sealed = kr2S1SealDeterministic({
+        material: v["material"] as string, kid, purposeLabel: label, aad,
+        nonce: unhex(v["nonce_hex"] as string), plaintext,
+      });
+      expect(sealed.ciphertext).toBe(v["ciphertext"]);
+      expect(sealed.iv).toBe(v["iv"]);
+      const body = bodyOf(sealed.ciphertext);
+      expect(hex(body.subarray(0, body.length - 32))).toBe(v["base_ciphertext_hex"]);
+      expect(hex(body.subarray(body.length - 32))).toBe(v["commitment_hex"]);
+      // Public open path recovers the vector plaintext.
+      const opened = v["kind"] === "context"
+        ? await openWithContext(ring(), { label, padding: v["padding"] as "padme" | "fixed" },
+            v["context"] as KeyringContext, sealed.ciphertext, sealed.iv)
+        : await openWithKeyring(ring(), { label }, v["aad"] as string, sealed.ciphertext, sealed.iv);
+      expect(opened?.plaintext).toBe(v["plaintext_utf8"]);
+      expect(opened?.kid).toBe(kid);
+    }
+  });
+
+  it("nonce misuse leaks only tuple equality, never keystream XOR", async () => {
+    const nonce = new Uint8Array(12).fill(9);
+    const seal = (aad: string, plaintext: string) => kr2S1SealDeterministic({
+      material: V2, kid: "v2", purposeLabel: purpose.label,
+      aad: kr2FreeFormAad("v2", purpose.label, aad), nonce, plaintext: enc.encode(plaintext),
+    });
+    const a = seal(AAD, "ann@example.org");
+    const b = seal(AAD, "bob@example.org");
+    // Same key + nonce + AAD, different plaintext: bodies differ and
+    // their XOR is not the plaintext XOR (no reused keystream, the
+    // AES-GCM nonce-reuse failure). Both still open.
+    const bodyA = bodyOf(a.ciphertext), bodyB = bodyOf(b.ciphertext);
+    const ptXor = enc.encode("ann@example.org").map((x, i) => x ^ enc.encode("bob@example.org")[i]!);
+    expect(bodyA.subarray(0, 15).map((x, i) => x ^ bodyB[i]!)).not.toEqual(ptXor);
+    expect((await openWithKeyring(ring(), purpose, AAD, a.ciphertext, a.iv))?.plaintext)
+      .toBe("ann@example.org");
+    expect((await openWithKeyring(ring(), purpose, AAD, b.ciphertext, b.iv))?.plaintext)
+      .toBe("bob@example.org");
+    // Identical tuple is deterministic: equality is the only leak,
+    // which is the MRAE bound. Random nonces in production seals
+    // keep even that from triggering.
+    expect(seal(AAD, "ann@example.org")).toEqual(a);
+    // Same nonce under another AAD is an independent seal.
+    const c = seal("subscriber:owner-b:root", "ann@example.org");
+    expect(c.ciphertext).not.toBe(a.ciphertext);
+    expect(await openWithKeyring(ring(), purpose, AAD, c.ciphertext, c.iv)).toBeNull();
+  });
+
+  it("commitment binds key, nonce, AAD and base ciphertext", async () => {
+    const a = (await sealWithKeyring(ring(), purpose, AAD, "ann@example.org"));
+    const b = (await sealWithKeyring(ring(), purpose, "subscriber:owner-b:root", "bob@example.org"));
+    const bodyA = bodyOf(a.ciphertext), bodyB = bodyOf(b.ciphertext);
+    const withBody = (body: Uint8Array) => `kr2.v2.s1.${b64(body)}`;
+    // Transplanted committing tag from another seal (same key/kid).
+    const transplant = new Uint8Array(bodyA);
+    transplant.set(bodyB.subarray(bodyB.length - 32), bodyA.length - 32);
+    expect(await openWithKeyring(ring(), purpose, AAD, withBody(transplant), a.iv)).toBeNull();
+    // Tampered commitment byte, base-ciphertext byte, nonce byte.
+    for (const at of [0, bodyA.length - 1]) {
+      const tampered = new Uint8Array(bodyA);
+      tampered[at] ^= 1;
+      expect(await openWithKeyring(ring(), purpose, AAD, withBody(tampered), a.iv)).toBeNull();
+    }
+    const badNonce = Uint8Array.from(atob(a.iv), (c) => c.charCodeAt(0));
+    badNonce[0] ^= 1;
+    expect(await openWithKeyring(ring(), purpose, AAD, a.ciphertext, b64(badNonce))).toBeNull();
+    // Wrong material under the claimed kid, kid relabel, suite
+    // downgrade (strip .s1) and unknown suite all fail closed.
+    const wrong = readKeyring("FOO_KEY", { FOO_KEY: "w".repeat(48), FOO_KEY_PREVIOUS: V1, ...GATE })!;
+    expect(await openWithKeyring(wrong, purpose, AAD, a.ciphertext, a.iv)).toBeNull();
+    expect(await openWithKeyring(ring(), purpose, AAD,
+      a.ciphertext.replace("kr2.v2.s1.", "kr2.v1.s1."), a.iv)).toBeNull();
+    expect(await openWithKeyring(ring(), purpose, AAD,
+      a.ciphertext.replace("kr2.v2.s1.", "kr2.v2."), a.iv)).toBeNull();
+    expect(await openWithKeyring(ring(), purpose, AAD,
+      a.ciphertext.replace(".s1.", ".s2."), a.iv)).toBeNull();
+    // Non-canonical base64 and truncated bodies are refused, never
+    // best-effort decoded.
+    expect(await openWithKeyring(ring(), purpose, AAD, `${a.ciphertext}=`, a.iv)).toBeNull();
+    expect(await openWithKeyring(ring(), purpose, AAD,
+      withBody(bodyA.subarray(0, 47)), a.iv)).toBeNull();
+    expect(await openWithKeyring(ring(), purpose, AAD, a.ciphertext,
+      b64(new Uint8Array(16)))).toBeNull();
+  });
+
+  it("free-form AAD is length-prefixed: no label/AAD boundary confusion", async () => {
+    // Under the pre-s1 colon join these two (label, aad) pairs
+    // produced the identical AAD string "rout-x:v2:v2:evil".
+    const sealed = await sealWithKeyring(ring(), { label: "rout-x" }, "v2:evil", "secret");
+    expect(sealed.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
+    expect(await openWithKeyring(ring(), { label: "rout-x:v2" }, "evil",
+      sealed.ciphertext, sealed.iv)).toBeNull();
+    expect((await openWithKeyring(ring(), { label: "rout-x" }, "v2:evil",
+      sealed.ciphertext, sealed.iv))?.plaintext).toBe("secret");
+  });
+
+  it("pre-s1 kr2 seals dual-open and rewrap upgrades them to s1", async () => {
+    // Craft pre-s1 seals exactly as the old code did: AES-256-GCM,
+    // SHA-256(label-kid:material) derivation, colon-joined AAD.
+    const craftOld = async (kid: "v1" | "v2", material: string, aad: string, plaintext: Uint8Array) => {
+      const digest = await crypto.subtle.digest(
+        "SHA-256", enc.encode(`rout-subscriber-aes-${kid}:${material}`));
+      const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt"]);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: enc.encode(aad) }, key, plaintext as BufferSource);
+      return { ciphertext: `kr2.${kid}.${b64(new Uint8Array(ct))}`, iv: b64(iv) };
+    };
+    // Free-form pre-s1 at the current kid: opens, needs rewrap, and
+    // rewrap upgrades the suite even though the kid does not move.
+    const oldFree = await craftOld("v2", V2, `rout-subscriber-aes:v2:${AAD}`, enc.encode("ann@example.org"));
+    expect(await openWithKeyring(ring(), purpose, AAD, oldFree.ciphertext, oldFree.iv))
+      .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: true });
+    const upgraded = await rewrapWithKeyring(ring(), purpose, AAD, oldFree.ciphertext, oldFree.iv);
+    expect(upgraded?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
+    expect(await rewrapWithKeyring(ring(), purpose, AAD, upgraded!.ciphertext, upgraded!.iv))
+      .toEqual(upgraded);
+    // Gate off: rewrap of a pre-s1 row is a verified no-op.
+    const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
+    expect(await rewrapWithKeyring(off, purpose, AAD, oldFree.ciphertext, oldFree.iv))
+      .toEqual({ ciphertext: oldFree.ciphertext, iv: oldFree.iv, kid: "v2" });
+    // Context pre-s1 (ctx-v1 AAD, framed padme plaintext): dual-open
+    // on the context path only, rewrap to s1 ctx-v2.
+    const lp = (bytes: Uint8Array) => {
+      const out = new Uint8Array(4 + bytes.length);
+      new DataView(out.buffer).setUint32(0, bytes.length);
+      out.set(bytes, 4);
+      return out;
+    };
+    const fields = ["v1", ctx.purpose, "padme", String(ctx.schemaVer),
+      ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
+    const aadV1 = new Uint8Array(
+      [enc.encode("rout-kr2-ctx-v1"), ...fields.map((f) => lp(enc.encode(f)))]
+        .reduce((n, part) => n + part.length, 0));
+    let offset = 0;
+    for (const part of [enc.encode("rout-kr2-ctx-v1"), ...fields.map((f) => lp(enc.encode(f)))]) {
+      aadV1.set(part, offset); offset += part.length;
+    }
+    const framed = new Uint8Array(64);
+    new DataView(framed.buffer).setUint32(0, 15);
+    framed.set(enc.encode("ann@example.org"), 4);
+    const digest = await crypto.subtle.digest("SHA-256", enc.encode(`rout-subscriber-aes-v1:${V1}`));
+    const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: aadV1 as BufferSource }, key, framed as BufferSource);
+    const oldCtx = { ciphertext: `kr2.v1.${b64(new Uint8Array(ct))}`, iv: b64(iv) };
+    expect(await openWithContext(ring(), ctxPurpose, ctx, oldCtx.ciphertext, oldCtx.iv))
+      .toEqual({ plaintext: "ann@example.org", kid: "v1", needsRewrap: true });
+    const rewrappedCtx = await rewrapWithContext(ring(), ctxPurpose, ctx, oldCtx.ciphertext, oldCtx.iv);
+    expect(rewrappedCtx?.ciphertext.startsWith("kr2.v2.s1.")).toBe(true);
+    expect((await openWithContext(ring(), ctxPurpose, ctx,
+      rewrappedCtx!.ciphertext, rewrappedCtx!.iv))?.plaintext).toBe("ann@example.org");
+    // Cross-path stays closed in both directions under s1.
+    const freeSealed = await sealWithKeyring(ring(), purpose, AAD, "ann@example.org");
+    expect(await openWithContext(ring(), ctxPurpose, ctx,
+      freeSealed.ciphertext, freeSealed.iv)).toBeNull();
   });
 });
