@@ -105,6 +105,9 @@ async function collectCanarySurfaces() {
     performance: "", indexedDB: "", cacheStorage: "", historyState: "",
     windowName: "", localStorage: "", sessionStorage: "",
     counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 },
+    // Entry shapes only (type, fragment present, name length): the
+    // canary itself is never passed into the page to classify a hit.
+    performanceEntryKinds: [],
     errors: [],
   };
   const CAP = 8_000_000;
@@ -159,6 +162,8 @@ async function collectCanarySurfaces() {
   try {
     const entries = performance.getEntries();
     out.counts.performanceEntries = entries.length;
+    out.performanceEntryKinds = entries.map(
+      (e) => `${e.entryType}:${e.name.includes("#") ? "hash" : "nohash"}:${e.name.length}`);
     out.performance = cap("performance", entries
       .map((e) => `${e.entryType} ${e.name} ${e.initiatorType ?? ""}`)
       .join("\n"));
@@ -247,7 +252,9 @@ function checkSurfaces(label, surfaces, needles) {
     `${surfaces.counts.performanceEntries} entries`);
   for (const [key, human] of SURFACES) {
     const hits = needles.filter((n) => n && surfaces[key].includes(n)).length;
-    check(`${label}: 0 canary in ${human}`, hits === 0, `${hits} hits`);
+    const kinds = key === "performance" && hits > 0
+      ? ` entry-kinds=${(surfaces.performanceEntryKinds ?? []).join(",")}` : "";
+    check(`${label}: 0 canary in ${human}`, hits === 0, `${hits} hits${kinds}`);
   }
 }
 
@@ -325,7 +332,7 @@ try {
     }, planted).catch(() => false);
     check("surface negative control: plant written", plantedOk);
     const surfaces = await page.evaluate(collectCanarySurfaces)
-      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: {}, performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
+      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: {}, performanceEntryKinds: [], performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
     check("surface negative control: surfaces readable", surfaces.errors.length === 0, surfaces.errors.join("; "));
     for (const [key, human] of [...SURFACES, ["localStorage", "localStorage"], ["sessionStorage", "sessionStorage"]]) {
       check(`surface negative control: planted canary found in ${human}`, surfaces[key].includes(planted));
@@ -350,7 +357,7 @@ try {
       await page.waitForTimeout(2_000).catch(() => {});
     }
     const surfaces = await page.evaluate(collectCanarySurfaces)
-      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
+      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performanceEntryKinds: [], performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
     const finalUrl = page.url();
     await context.close(); // flushes the HAR
 
@@ -410,7 +417,7 @@ try {
       .catch(() => false);
     check("vault-claim-authenticated: decrypted workspace summary rendered", summary);
     const surfaces = await page.evaluate(collectCanarySurfaces)
-      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
+      .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performanceEntryKinds: [], performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
     const finalUrl = page.url();
     await context.close();
     const har = JSON.parse(fs.readFileSync(harPath, "utf8"));
@@ -473,7 +480,7 @@ try {
       // never settles and fails instead of passing as a refusal.
       const settled = await negPage.waitForFunction(() =>
         document.querySelector('[role="alert"]') !== null ||
-        location.pathname === "/login" ||
+        location.pathname.includes("sign-in") ||
         document.body.innerText.includes("CI HAR fixture workspace"),
         null, { timeout: 30_000 }).then(() => true).catch(() => false);
       check(`${neg.name}: page settled (alert or sign-in, not blank)`, settled, negPage.url().split("#")[0]);
@@ -481,7 +488,7 @@ try {
         .isVisible().catch(() => false);
       check(`${neg.name}: decrypted summary NOT rendered`, !summaryShown);
       const negSurfaces = await negPage.evaluate(collectCanarySurfaces)
-        .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
+        .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 }, performanceEntryKinds: [], performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
       const negUrl = negPage.url();
       await negContext.close();
       const negEntries = JSON.parse(fs.readFileSync(negHar, "utf8")).log?.entries ?? [];
