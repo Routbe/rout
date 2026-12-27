@@ -245,3 +245,15 @@ activation, no real keys/pin, KAT subsets not full corpora,
 https fetch is not exercised against a live TLS server in CI
 (loopback http fixture + URL policy only), aarch64 musl not built.
 
+## Reproducible offline build + Tier 0 vet (Block C)
+
+`ci/reproducible-build.sh rout-pull rout-manifest-verify` vendors
+all sources, then builds both binaries twice offline (network
+namespace, fresh CARGO_HOME, vendored sources only) in differing
+environments (path depth, TZ, hostname, USER, locale, umask,
+mtimes, jobs 1 vs 8; uid runner vs nobody in CI) with fixed
+SOURCE_DATE_EPOCH and path remapping, and requires cmp 0-byte
+diff + identical SHA-256. CI: `.github/workflows/
+reproducible-rout-pull.yml`. Tier 0 cargo-vet audits live in
+`supply-chain/` (0 unaudited Tier 0 exemptions, enforced by
+`ci/check-vet-tier0.py`); Tier 1 exemptions remain listed there.

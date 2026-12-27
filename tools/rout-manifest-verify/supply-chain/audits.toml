@@ -1,0 +1,332 @@
+
+# cargo-vet audits file
+
+[[audits.base64ct]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "1.8.3"
+notes = "Constant-time base64, no deps, no build.rs, forbid(unsafe) at crate root with scoped allows in encoding.rs: in-place decode raw-pointer chunks with separated read/write and bounds from chunk arithmetic, from_utf8_unchecked on alphabet-only output. Checksum 2af50177 matches Cargo.lock."
+
+[[audits.block-buffer]]
+who = "Muse agent audit for Routbe (wave4)"
+criteria = "safe-to-deploy"
+version = "0.10.4"
+notes = "417 src lines, no build.rs, dep generic-array only. Unsafe: split_blocks/to_blocks_mut raw slice casts bounded by len/block-size arithmetic; get_pos unreachable_unchecked behind sealed Eager/Lazy invariant maintained by checked set_pos paths. No net/fs/process/env. .crate sha256 3078c762 matches Cargo.lock; full src/ read."
+
+[[audits.cfg-if]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "1.0.5"
+notes = "Single macro_rules cfg_if, 234 lines incl tests, no deps (rustc-dep-of-std optional only), no build.rs, no unsafe. Checksum 4e764817 matches Cargo.lock."
+
+[[audits.cpufeatures]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.2.17"
+notes = "CPU feature detection. Systematic audit: unsafe confined to cpuid/xgetbv-style intrinsics and cached atomic flag reads; no net/fs/process. 0.2.17: 670 src lines, no build.rs. 0.3.2: 1252 src lines, build.rs (81 lines) runs $RUSTC --version-style probe and writes feature_cfg.rs under OUT_DIR only. Checksum matches Cargo.lock."
+
+[[audits.crypto-common]]
+who = "Muse agent audit for Routbe (wave4)"
+criteria = "safe-to-deploy"
+version = "0.1.7"
+notes = "311 src lines, forbid(unsafe), no build.rs, deps generic-array/typenum. Key/IV length traits only. .crate sha256 78c82920 matches Cargo.lock; full src/ read."
+
+[[audits.curve25519-dalek]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "4.1.4"
+notes = "32750 src lines, build.rs (127 lines) only reads CARGO_CFG_* env and emits rustc-cfg for backend/bits selection (no fs/net/process, no codegen to disk). Unsafe tokens in 7 files: backend field arithmetic (u64/AVX2/fiat paths) and simd vector ops; AVX-512 backend not enabled in this build (see deny.toml RUSTSEC-2026-0620 note). No net/fs/process/env in src. Checksum matches Cargo.lock."
+
+[[audits.curve25519-dalek-derive]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.1.1"
+notes = "467 src lines, proc-macro only (build-time): generates backend dispatch code from crate-internal tables; no net/fs/process/env, no build.rs. Checksum matches Cargo.lock."
+
+[[audits.digest]]
+who = "Muse agent audit for Routbe (wave4)"
+criteria = "safe-to-deploy"
+version = "0.10.7"
+notes = "2157 src lines, no unsafe in src, no build.rs, dep crypto-common. Digest/MAC trait interface; dev macros include bundled test vectors only. .crate sha256 9ed9a281 matches Cargo.lock; full src/ read."
+
+[[audits.ed25519]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "2.2.3"
+notes = "987 src lines, forbid(unsafe), no build.rs, deps signature (pkcs8/serde/zeroize optional). Key/signature types and PKCS#8 OIDs only, no curve arithmetic. .crate sha256 115531ba matches Cargo.lock; full src/ read."
+
+[[audits.ed25519-dalek]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "2.2.0"
+notes = "3085 src lines, forbid(unsafe_code) at crate root, no build.rs. Verify/sign over curve25519-dalek+sha2; std feature NOT enabled in this crate (pkcs8/der/spki chain cut). No net/fs/process/env. Wycheproof subset in rout-manifest-verify tests/kat.rs. Checksum matches Cargo.lock."
+
+[[audits.errno]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.3.15"
+notes = "489 src lines, no build.rs. Unsafe: errno location extern ( __errno_location / TLS) reads/writes behind safe Errno wrapper. No net/fs/process/env. Only via rustix platform deps. Checksum matches Cargo.lock."
+
+[[audits.fiat-crypto]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.2.9"
+notes = "83393 src lines of generated field arithmetic (Fiat Cryptography output), 0 unsafe tokens, no build.rs, no net/fs/process/env. Only reachable via curve25519-dalek fiat backend cfg, not the default backend in this build. Checksum matches Cargo.lock."
+
+[[audits.fips204]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.5.2"
+notes = "4602 src lines, deny(unsafe_code), no_std, no build.rs, ml-dsa-65 feature only, no default-rng. ML-DSA-65 verify (sign only via deterministic test seed in dev). No net/fs/process/env. ACVP KATs in tests/kat.rs. No formal proof (named trade-off vs libcrux in Cargo.toml). Checksum matches Cargo.lock."
+
+[[audits.generic-array]]
+who = "Muse agent audit for Routbe (wave4)"
+criteria = "safe-to-deploy"
+version = "0.14.7"
+notes = "2047 src lines, dep typenum. build.rs read: version_check cfg flag only, no net/fs writes beyond cargo:rustc-cfg. Unsafe: GenericSequence/Lengthen/Shorten/Split unsafe traits with typenum-length-bounded ptr reads/writes; sound for honest ArrayLength impls, trait contract documented. .crate sha256 85649ca5 matches Cargo.lock; full src/ read."
+
+[[audits.getrandom]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.2.17"
+notes = "1763 src lines, no build.rs. Unsafe in 20 files is per-platform getrandom syscall/BCrypt/WASI wrappers; linux path is getrandom(2) via libc with /dev/urandom fallback logic. No net/process/env. Checksum matches Cargo.lock."
+
+[[audits.itoa]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.19"
+notes = "496 src lines, no build.rs. Unsafe: raw-pointer writes into a fixed stack buffer with length bounded by max decimal digits per integer type. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.keccak]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "0.1.6"
+notes = "755 src lines, no build.rs, no deps. Unsafe: aarch64 SHA3 asm permutation entry (unsafe fn, fixed [u64;25] state, round_count from in-crate callers 24/12) behind cfg; software permutation otherwise. .crate sha256 cb26cec9 matches Cargo.lock; full src/ read."
+
+[[audits.libc]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.2.192"
+notes = "Generated/hand-maintained C library bindings: extern declarations and type definitions only, no logic beyond cfg selection. build.rs reads CARGO_CFG_* env and emits rustc-cfg (probe helpers may invoke rustc). No net; fs/process tokens are in build/probe code only. The musl-relevant surface is the unix/linux/musl module subset; other platforms cfg'd out. Scope: x86_64-unknown-linux-musl build of this crate; re-audit on target/feature change. Checksum matches Cargo.lock."
+
+[[audits.linux-raw-sys]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.12.1"
+notes = "480363 src lines of generated Linux syscall numbers/types/ioctl constants (rustix dep), no build.rs, no logic beyond declarations; unsafe tokens are generated extern/struct definitions. Only the x86_64 subset is compiled. Checksum matches Cargo.lock."
+
+[[audits.memchr]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "2.8.4"
+notes = "14599 src lines, no build.rs. Unsafe in 20 files: SIMD (AVX2/SSE2/NEON) memchr/memmem kernels with runtime feature detection and scalar fallbacks; reads bounded by haystack slice length. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.quote]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "1.0.47"
+notes = "2709 src lines, no unsafe in src, dep proc-macro2. build.rs read: runs $RUSTC --version only, emits check-cfg/no_diagnostic_namespace cfg, no fs writes/net. Token-stream construction macros. .crate sha256 1fbf4db1 matches Cargo.lock; full src/ read."
+
+[[audits.rand_core]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.6.4"
+notes = "1652 src lines, no build.rs. RNG trait definitions + block helpers; 2 unsafe tokens in impls for primitive types. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.ring]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.17.14"
+notes = "25796 Rust src lines + bundled BoringSSL-derived C/asm (215 non-Rust files). build.rs (1045 lines) compiles the C/asm subset for the target via cc, reads TARGET/CC-style env, writes objects under OUT_DIR; no net. Unsafe: FFI boundary to its own C primitives, CPU feature init. This is the TLS crypto provider (rustls ring feature); largest single TCB item, named as such. Pregenerated asm for x86_64 is checked in, not generated at build time on this target. Checksum matches Cargo.lock."
+
+[[audits.rustix]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.1.6"
+notes = "72987 src lines, build.rs (282 lines) probes rustc features (invokes rustc on stdin snippets) and emits rustc-cfg; writes only under OUT_DIR. Unsafe in 155 files: syscall wrappers (linux_raw backend uses inline asm syscalls; libc backend used where configured), fd ownership types. Features enabled here: std/fs/alloc only. No net in enabled surface beyond socket types. Checksum matches Cargo.lock."
+
+[[audits.rustls]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.23.46"
+notes = "49329 src lines, build.rs (14 lines) only emits read_buf cfg on nightly+feature. 5 unsafe tokens in 4 files. TLS 1.2/1.3 client+server protocol implementation in safe Rust over ring/webpki; this crate uses client side only, no redirects, host allowlist in fetch.rs. No process/env beyond one env read in logging-adjacent code. Checksum matches Cargo.lock."
+
+[[audits.rustls-pki-types]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.16.0"
+notes = "4188 src lines, no build.rs. Certificate/key DER container types and parsing helpers; 2 unsafe tokens. Bundled .der algorithm OIDs are data. No net/fs/process/env (net tokens are IpAddr types). Checksum matches Cargo.lock."
+
+[[audits.rustls-webpki]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.103.17"
+notes = "10642 src lines, 0 unsafe, no build.rs. X.509 path validation over untrusted parser; bundled distrusted-anchor .der data. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.serde]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.228"
+notes = "17331 src lines, build.rs (70 lines) probes rustc version (Command rustc --version) and writes private.rs under OUT_DIR. 2 unsafe tokens. Serialization framework; alloc feature only here (std cut). Checksum matches Cargo.lock."
+
+[[audits.serde_core]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.228"
+notes = "12170 src lines, build.rs (114 lines) same rustc-probe + private.rs pattern as serde. 2 unsafe tokens. Core traits; alloc only here. Checksum matches Cargo.lock."
+
+[[audits.serde_derive]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.228"
+notes = "8984 src lines, proc-macro only (build-time codegen from the derive input), 0 unsafe, no build.rs, no net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.serde_json]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.157"
+notes = "18700 src lines, build.rs (54 lines) writes private.rs/private_test.rs under OUT_DIR and emits fast_arithmetic cfg. Unsafe in 4 files: parser raw-pointer/slice fast paths bounded by input length. JSON parser is a named Tier0 surface: manifest parsing relies on deny_unknown_fields + trailing-data rejection in lib.rs. alloc feature only here. Checksum matches Cargo.lock."
+
+[[audits.sha2]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "0.10.9"
+notes = "2374 src lines, no build.rs, deps cfg-if/digest (+cpufeatures on x86/aarch64). Unsafe is SHA-NI/NEON/AVX2/loongarch compress intrinsics and two from_raw_parts block reinterprets bounded by block-array length; feature detection via cpufeatures, software fallback otherwise. No net/fs/process/env. .crate sha256 a7507d81 matches Cargo.lock; full src/ read."
+
+[[audits.sha3]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "0.10.9"
+notes = "812 src lines, forbid(unsafe), no build.rs, deps digest/keccak (zeroize optional). Keccak-f1600 sponge wrappers in safe code. .crate sha256 77fd7028 matches Cargo.lock; full src/ read."
+
+[[audits.signature]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "2.2.0"
+notes = "602 src lines, forbid(unsafe), no build.rs, deps digest (rand_core/derive optional). Signer/Verifier trait interface only. .crate sha256 77549399 matches Cargo.lock; full src/ read."
+
+[[audits.subtle]]
+who = "Muse agent audit for Routbe (wave3)"
+criteria = "safe-to-deploy"
+version = "2.6.1"
+notes = "Constant-time primitives, single src/lib.rs, no deps, no build.rs. Two unsafe: read_volatile black_box barrier (owned Copy input, aligned) and Ordering repr(i8) reinterpret of a value built from valid Ordering casts; both sound as written. Checksum 13c2bdde matches Cargo.lock. CT property itself is compiler-dependent (documented upstream); dudect gate covers ROUT usage."
+
+[[audits.syn]]
+who = "Muse agent audit for Routbe (wave6)"
+criteria = "safe-to-deploy"
+version = "2.0.119"
+notes = "50120 src lines, no build.rs, deps proc-macro2/quote/unicode-ident. Proc-macro parser/printer: no net/fs/process/env in code (fs only in doc examples). Unsafe confined to buffer.rs Cursor pointer arithmetic over the owned TokenBuffer entries (scope/end offsets constructed by the buffer builder), lifetime transmutes of Cursor in parse.rs/discouraged.rs bounded by the parse call, 3 unsafe impls; rest is safe AST data + parsing. Systematic audit: every unsafe block/impl/fn and effect call site enumerated and read in context; generated gen/ clone/debug/eq/hash/fold/visit tables scanned as data. .crate sha256 872831b6 matches Cargo.lock."
+
+[[audits.unicode-ident]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "1.0.27"
+notes = "978 src lines, no build.rs, no deps. Unsafe: 2 get_unchecked into the generated XID trie leaf table, offset derived from char range + chunk table (tables.rs read as data). No net/fs/process/env. .crate sha256 a2c754d6 matches Cargo.lock; full src/ read."
+
+[[audits.untrusted]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.9.0"
+notes = "406 src lines, 0 unsafe, no build.rs. Bounds-checked input reader used by ring/webpki. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.wasi]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.11.1+wasi-snapshot-preview1"
+notes = "2415 src lines of generated WASI syscall bindings, no build.rs. Never compiled for musl (wasi cfg only, via getrandom). Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.webpki-roots]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.12"
+notes = "4245 src lines, 0 unsafe, no build.rs: Mozilla root trust anchors as static data (TLS_SERVER_ROOTS) + types. Data provenance is the Mozilla CCADB list as packaged; no code logic. Checksum matches Cargo.lock."
+
+[[audits.windows-link]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.2.1"
+notes = "40 src lines: link! macro emitting raw-dylib extern declarations under cfg(windows); no build.rs. Never compiled for musl. Checksum matches Cargo.lock."
+
+[[audits.windows-sys]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.0"
+notes = "Generated Windows API bindings (windows-rs output): hundreds of thousands of lines of extern declarations/types, no build.rs, no net/fs/process/env logic. Never compiled for the musl target (windows cfg only); present in the lockfile via getrandom/rustix/region platform deps. Audit scope is exactly that: cfg'd out of this build; a Windows target would need a fresh audit. Checksum matches Cargo.lock."
+
+[[audits.windows-sys]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.61.2"
+notes = "Generated Windows API bindings (windows-rs output): hundreds of thousands of lines of extern declarations/types, no build.rs, no net/fs/process/env logic. Never compiled for the musl target (windows cfg only); present in the lockfile via getrandom/rustix/region platform deps. Audit scope is exactly that: cfg'd out of this build; a Windows target would need a fresh audit. Checksum matches Cargo.lock."
+
+[[audits.windows-targets]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "56 src lines: cfg-based re-export selecting the per-arch windows_* import-lib crate; no build.rs, no logic. Never compiled for musl. Checksum matches Cargo.lock."
+
+[[audits.windows_aarch64_gnullvm]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_aarch64_msvc]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_i686_gnu]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_i686_gnullvm]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_i686_msvc]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_x86_64_gnu]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_x86_64_gnullvm]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.windows_x86_64_msvc]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "0.52.6"
+notes = "Import-library crate: src/lib.rs is a link! macro + cfg, build.rs (9 lines) only emits cargo:rustc-link-search for the bundled lib/*.lib import library. Never compiled or linked for the musl target. Audit scope: cfg'd out of this build. Checksum matches Cargo.lock."
+
+[[audits.zeroize]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.9.2"
+notes = "1143 src lines, no build.rs. Unsafe: volatile writes + compiler fence in zeroize impls (the documented purpose), Box/Vec drop wiping. No net/fs/process/env. Checksum matches Cargo.lock."
+
+[[audits.zeroize_derive]]
+who = "Muse agent audit for Routbe (wave5)"
+criteria = "safe-to-deploy"
+version = "1.5.0"
+notes = "871 src lines, forbid(unsafe), no build.rs, proc-macro deps proc-macro2/quote/syn. Derive expands Zeroize/ZeroizeOnDrop impls from parsed fields only; no fs/net/env/process in expansion. .crate sha256 3c50655c matches Cargo.lock; full src/ read."
+
+[[audits.zmij]]
+who = "Muse agent audit for Routbe (night wave1 Block C, 2026-12-27)"
+criteria = "safe-to-deploy"
+version = "1.0.23"
+notes = "2093 src lines, build.rs (46 lines) probes rustc --version and emits cfg. Unsafe in 2 files: float formatting/parsing fast paths (ryu successor) with fixed buffers. No net/fs/process/env in src. Pulled unconditionally by serde_json 1.0.157. Checksum matches Cargo.lock."

@@ -37,6 +37,9 @@ description = "ROUT pull chain design-start: schema-2 hybrid manifest verifier (
 # Ed25519 is ed25519-dalek at the same exact pin as rout-verify /
 # rout-crypto-core, verify_strict only (Wycheproof subset in
 # tests/kat.rs, including small/mixed-order keys that must refuse).
+# No "std" feature: it dragged pkcs8/der/const-oid/spki into the
+# lockfile for key encoding this verifier never does (Block C cut:
+# 71 -> 66 lock packages, Tier 0 names 52 -> 48).
 #
 # Fetch is rustls (ring provider, same pin as rout-verify) +
 # webpki-roots: TLS 1.2/1.3, ALPN http/1.1, no redirects.
@@ -47,17 +50,20 @@ description = "ROUT pull chain design-start: schema-2 hybrid manifest verifier (
 # string checks.
 [dependencies]
 fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false }
 # Direct pin only for the torsion-free public-key check in
 # verify_ed25519_strict (already transitive via ed25519-dalek).
 curve25519-dalek = { version = "=4.1.4", default-features = false, features = ["alloc"] }
-serde = { version = "=1.0.228", features = ["derive"] }
-serde_json = { version = "=1.0.157" }
+serde = { version = "=1.0.228", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
 sha2 = { version = "=0.10.9", default-features = false }
 base64ct = { version = "=1.8.3", features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
-webpki-roots = { version = "=0.26.11" }
+# Direct 1.0.12: the 0.26.11 crate is only a re-export shim over
+# webpki-roots 1.0.12 (same TLS_SERVER_ROOTS API), so pinning the
+# shim put two versions of one crate in the TCB lockfile.
+webpki-roots = { version = "=1.0.12" }
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "alloc"] }
 
 # Integration tests sign real hybrid manifests (TEST keys only),
@@ -67,8 +73,8 @@ rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs"
 # acvp-internal only for the ACVP internal-interface KATs; never
 # enabled in the production dependency above.
 fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65", "acvp-internal"] }
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
-serde_json = { version = "=1.0.157" }
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
 sha2 = { version = "=0.10.9", default-features = false }
 base64ct = { version = "=1.8.3", features = ["alloc"] }
 
