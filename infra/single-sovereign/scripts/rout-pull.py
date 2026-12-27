@@ -1206,6 +1206,16 @@ def rollback_to_prev():
             run(["nft", "-c", "-f", str(NFT_CONF)])
             run(["nft", "-f", str(NFT_CONF)])
     if not SKIP_SYSTEMD:
+        # Table replace wiped the neon_pg sets; if the restored
+        # bundle pins 5432 to them, repopulate before the restart.
+        # Log-only here: health_gate below is the rollback verdict.
+        if (SYSTEMD_DIR / "rout-neon-pg.service").exists():
+            result = subprocess.run(
+                [SYSTEMCTL, "start", "rout-neon-pg.service"],
+                capture_output=True, text=True, timeout=120)
+            if result.returncode != 0:
+                log(f"rollback: rout-neon-pg start rc="
+                    f"{result.returncode}; health gate decides")
         run([SYSTEMCTL, "restart", "rout-single.service"])
     health_gate()
     # Cron state follows the restored env/bundle, not the failed one.
@@ -1532,6 +1542,19 @@ def activate():
         if (SYSTEMD_DIR / "rout-storage-check.timer").exists():
             run([SYSTEMCTL, "enable", "rout-storage-check.timer"])
             run([SYSTEMCTL, "start", "rout-storage-check.timer"])
+        # Neon 5432 egress is pinned to the neon_pg4/neon_pg6 sets
+        # and install_bundle's table replace wiped them: repopulate
+        # from DATABASE_URL (last-good on DNS failure) BEFORE the
+        # app restarts. Strict, unlike custody/storage: a resolver
+        # failure here means no last-good and empty sets, so the
+        # generation must abort into rollback, never restart the
+        # app without DB egress. Guarded for rollback bundles that
+        # predate the unit (their ruleset has no pinned sets).
+        if (SYSTEMD_DIR / "rout-neon-pg.service").exists():
+            run([SYSTEMCTL, "enable", "rout-neon-pg.service",
+                 "rout-neon-pg.timer"])
+            run([SYSTEMCTL, "start", "rout-neon-pg.timer"])
+            run([SYSTEMCTL, "start", "rout-neon-pg.service"])
         try:
             run([SYSTEMCTL, "restart", "rout-single.service"])
         except Exception:

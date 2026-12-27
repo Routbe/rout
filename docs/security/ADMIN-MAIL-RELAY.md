@@ -70,19 +70,56 @@ current route (SMTP egress is dropped by nftables).
 - PGP-required mail is refused over the relay (fail-closed), not
   downgraded. Admin auth/system mail does not use PGP today.
 
-## nftables egress pinning (foundation, not activatable yet)
+## nftables egress pinning + Neon set resolver
 
 - The generic `br-* tcp {80,443,5432}` accept is gone: 5432 egress is
   pinned to the `neon_pg4`/`neon_pg6` nft sets (Neon endpoint) plus
   the future EU-PostgreSQL private subnet `10.10.4.0/24` (Pad A,
   mTLS enforced by `pg_hba clientcert=verify-full` there — nftables
   cannot verify certificates). Intra-bridge 5432 (CI/local PG) stays.
-- The sets ship **empty = fail-closed**. Activation gate, in order:
-  host resolver populates the sets from the `DATABASE_URL` endpoint
-  (A/AAAA, TTL-bounded refresh, atomic replace, counters visible),
-  Boot e2e proves Neon egress + relay directionality both ways, then
-  this ruleset may ride a generation. Merging/deploying before the
-  resolver exists breaks Neon egress by design.
+  Any other container 5432 destination hits an explicit counted drop
+  after the pinned accepts, so the non-Neon negative case is
+  observable, not just implied by the forward policy.
+- The sets ship **empty = fail-closed** and are populated by
+  `rout-neon-pg.service` (`scripts/rout-neon-pg-resolver.py`):
+  endpoint hostnames come only from `DATABASE_URL` in the rout +
+  rout-admin tmpfs runtime envs (union; credentials/hostname never
+  logged, counts-only markers), host must be `*.neon.tech` on 5432,
+  every resolved address must be global unicast (a private/loopback
+  answer = rebinding, refused whole). The replace is one nft
+  transaction (`nft -c` pre-check, then a single `nft -f -` with
+  flush+add for both families): packets see the old set or the new
+  set, never a half-populated one.
+- Boot order: `nftables.service` (empty sets) → `rout-secrets.service`
+  (tmpfs envs) → `rout-neon-pg.service` (`Before=rout-single.service`,
+  `rout-single` Wants+After it) → app. A 2-minute timer refreshes
+  pooler DNS rotation; addresses seen within a 600s grace window for
+  the same endpoint set stay in the set so a just-rotated-out address
+  still connects. DNS failure never flushes: last-good addresses from
+  `/var/lib/rout/neon-pg/last-good.json` (0600, survives reboot) are
+  re-applied and the run exits 0 degraded; with no last-good the sets
+  stay empty and the run exits 1 (OnFailure alert). Config errors
+  (non-Neon host, non-5432 port, unreadable runtime env) fail loud
+  without touching the sets.
+- Every generation: `install_bundle`'s table replace wipes the sets,
+  so rout-pull `activate()` enables + starts the resolver (strict —
+  failure aborts into rollback) after secrets decrypt and before
+  `restart rout-single`; the rollback path repopulates the same way.
+  `install.sh` enables resolver + timer before `rout-single` too.
+- CI proof (`ci/test-neon-pg-resolver.py`, single-sovereign workflow):
+  unit logic with injected DNS/nft boundary (atomic shape,
+  keep-last-good, fail-closed without last-good, rebinding/config
+  refusal, grace), plus real nft + real getaddrinfo against an
+  `/etc/hosts` fixture and a real packet proof from a `br-*` netns —
+  SYN to the set member on 5432 increments the Neon accept counter,
+  SYN to a non-member increments the explicit 5432 drop counter, and
+  a subsequent DNS failure keeps the set contents unchanged.
+- Remaining activation gate: Boot e2e / staging on the VM proving
+  Neon egress with the populated sets + relay directionality both
+  ways, in its own generation with its own GO. Host DNS resolution
+  uses the host resolver path (same as apt/git egress); the local
+  Unbound container starts with the app, after this unit, so it
+  cannot be the boot resolver — noted, not hidden.
 - Relay directionality rules now sit before the generic bridge
   accepts, so rout -> admin drops on 80/443/5432 too (previously the
   generic accept won over the drop counter rule).

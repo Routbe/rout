@@ -1,0 +1,55 @@
+[Unit]
+Description=Populate nft neon_pg4/neon_pg6 sets from the DATABASE_URL Neon endpoint
+# Boot order: nftables.service loads the bundle ruleset with EMPTY
+# sets (fail-closed), rout-secrets.service decrypts DATABASE_URL into
+# tmpfs, then this unit resolves the endpoint and atomically swaps
+# the sets in -- all before rout-single starts the app containers,
+# whose tcp/5432 egress is pinned to these sets. A DNS failure
+# re-applies the last-good addresses instead of flushing.
+After=network-online.target nftables.service rout-secrets.service
+Wants=network-online.target
+Requires=rout-secrets.service
+Before=rout-single.service
+OnFailure=rout-alert@%n.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+# Counts-only markers (ROUT_NEON_PG ok/fail) must be retrievable
+# blind from journal+console; endpoint host and credentials never
+# reach either.
+StandardOutput=journal+console
+StandardError=journal+console
+ExecStart=/usr/bin/python3 /opt/rout/single-sovereign/scripts/rout-neon-pg-resolver.py
+TimeoutStartSec=60
+MemoryMax=128M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Last-good addresses survive reboot (nft sets do not): StateDirectory
+# creates /var/lib/rout/neon-pg before namespace setup (gen19 lesson).
+StateDirectory=rout/neon-pg
+StateDirectoryMode=0700
+ReadWritePaths=/var/lib/rout/neon-pg
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# AF_NETLINK for nft set updates, AF_INET(6) for DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+# NET_ADMIN for the nft transaction; DAC_READ_SEARCH to read the
+# 0600 tmpfs runtime envs owned by the app uids (custody lesson).
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh nft neon_pg4/neon_pg6 sets (Neon pooler DNS rotation)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=rout-neon-pg.service
+
+[Install]
+WantedBy=timers.target
