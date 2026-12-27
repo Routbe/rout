@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -90,7 +90,10 @@ const s1Ctx = (
  */
 let server: Server | null = null;
 let dir: string | null = null;
+const openSockets = new Set<Socket>();
 afterEach(async () => {
+  for (const socket of openSockets) socket.destroy();
+  openSockets.clear();
   if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
   server = null;
   if (dir) rmSync(dir, { recursive: true, force: true });
@@ -105,10 +108,18 @@ async function brokerRing(
   const socketPath = join(dir, "kr2.sock");
   const opcodes: number[] = [];
   server = createServer((socket) => {
+    openSockets.add(socket);
+    socket.on("close", () => openSockets.delete(socket));
+    socket.on("error", () => {});
     const chunks: Uint8Array[] = [];
-    socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
-    socket.on("end", () => {
+    let handled = false;
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(new Uint8Array(chunk));
       const raw = Buffer.concat(chunks);
+      // Client sends one frame, no half-close: dispatch when complete.
+      if (handled || raw.length < 4) return;
+      if (raw.length < 4 + raw.readUInt32BE(0)) return;
+      handled = true;
       const fields: Uint8Array[] = [];
       let offset = 18;
       while (offset < raw.length) {
