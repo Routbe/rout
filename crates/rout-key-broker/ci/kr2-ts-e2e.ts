@@ -136,6 +136,21 @@ async function startBroker(extra: string[] = []): Promise<Running> {
     });
   });
   check(ready.includes("kr2_slots=3"), `broker READY with 3 kr2 slots (${ready.split(" ").slice(0, 2).join(" ")})`);
+  // READY is printed BEFORE lockdown() applies Landlock+seccomp;
+  // an RPC raced into that window can be reset when lockdown
+  // completes/fails. Wait for the lockdown marker (bounded), and
+  // surface broker stderr if it exits instead: a bare truncated
+  // response hides the real cause.
+  const lockDeadline = Date.now() + 10_000;
+  while (!err.includes("seccomp_ok")) {
+    if (proc.exitCode !== null) {
+      throw new Error(`broker exited ${proc.exitCode} during lockdown: ${err}`);
+    }
+    if (Date.now() > lockDeadline) {
+      throw new Error(`broker lockdown timeout: ${err}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
   return { proc, runtime, dir, stderr: () => err };
 }
 
