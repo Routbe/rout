@@ -1,14 +1,40 @@
 # kr2 suite s1 wire format — AES-256-GCM-SIV + CMT-4 committing tag
 
 Status: Draft (PR #345). No caller migration, no env change, no
-activation. Sealing stays behind `ROUT_KEYRING_KR2_SEALING=1`;
-gate-off writes remain byte-identical legacy format.
+activation. Gate-off writes remain byte-identical legacy format.
+
+**Production rule (hard): kr2 s1 sealing only via the Rust
+Key-Broker (`crates/rout-key-broker/src/kr2.rs`, PR #347) with
+hardware AES, never pure-JS AES in V8.** `@noble/ciphers` AES is
+table-based — no AES-NI, no constant-time guarantee against a
+co-located cache-timing attacker — so the TypeScript seal APIs
+(`sealWithKeyring` gate-on, `sealWithContext`, resealing rewraps)
+refuse fail-closed until a typed broker RPC is wired in its own
+reviewed PR + generation + GO. `ROUT_KEYRING_KR2_SEALING=1` alone
+must therefore never be set in production yet: seals/rewraps
+refuse, opens keep working. The TS deterministic core
+(`kr2S1SealDeterministicConformanceOnly`) is conformance-only with
+synthetic material. The broker refuses seal/open unless
+`aes::hardware_accelerated()` (AES-NI/VAES or ARMv8 AES); its
+constant-time software fallback is never used for kr2. Derived
+keys are `Zeroizing`, the AES key schedule/subkeys zeroize on
+drop, and long-lived material belongs in the broker's mlock'ed,
+dumpable=0/coredump_filter=0 key page once a kr2 zone is wired.
+Opening s1 values in TS still runs pure-JS decrypt (rollback
+readability) — a named gap the broker-RPC PR must close with a
+typed open op before activation.
 
 Golden vectors: `src/lib/crypto/keyring-vectors.json` (synthetic
 material only, generated with an independent Python implementation —
 `cryptography` AESGCMSIV + HKDF-SHA256 — and reproduced byte-exact
-by the TypeScript test). This document is the language-independent
-spec a Rust/Go/Python port must match.
+by the TypeScript test **and** by the Rust broker test from a
+byte-identical copy at `crates/rout-key-broker/ci/keyring-vectors.json`;
+SHA-256 of both copies:
+`cbf926760b820d0b9113f308c1378d897ed993e22e4e0e8a0db4e941a6fec671`,
+asserted in Rust). Rust ↔ Python ↔ TypeScript are bit-identical
+on all 5 vectors (AAD, framed plaintext, base ciphertext,
+commitment, wire ciphertext, iv). This document is the
+language-independent spec any other port must match.
 
 ## Why this construction
 
@@ -106,10 +132,14 @@ canonical: exact bucket, all-zero pad, fatal UTF-8 decode.
 
 ## Seal / open
 
-Seal: draw a fresh random 12-byte nonce, compute `base_ct =
-AES-256-GCM-SIV(K, nonce, AAD, plaintext)`, append `T*`. The
-deterministic core (`kr2S1SealDeterministic`) exists only for
-conformance vectors; production callers never choose the nonce.
+Seal (Rust broker only): draw a fresh random 12-byte nonce inside
+the broker from the OS CSPRNG, compute `base_ct =
+AES-256-GCM-SIV(K, nonce, AAD, plaintext)` on hardware AES, append
+`T*`. The deterministic cores (TS conformance-only, Rust
+broker-internal) exist for golden vectors; production callers
+never choose the nonce and never supply material/label/AAD to a
+generic seal oracle — the future typed kr2 zone allowlists
+purpose/context per column.
 
 Open: strict-parse prefix/kid/suite/base64/nonce, recompute `T*`
 and compare in constant time, only then run GCM-SIV decryption.
@@ -142,9 +172,12 @@ try-all-keys path.
   degrades to equality leak only.
 - `@noble/ciphers` AES is pure JS: no AES-NI, no FIPS validation,
   and table-based AES is not a constant-time guarantee against a
-  co-located cache-timing attacker. Acceptable for server-side
-  field encryption with env-held keys; revisit if s1 ever moves
-  into a browser/enclave boundary.
+  co-located cache-timing attacker. **Not acceptable for
+  production sealing** — hence the hard rule above: sealing only
+  in the Rust broker on hardware AES, TS seal APIs refuse until
+  the broker RPC is wired. TS pure-JS *decrypt* on the open path
+  remains until that PR adds a typed open op; env-held material
+  in the app process is the corresponding gap.
 - No post-quantum claim: AES-256 + SHA-256 retain ~128-bit
   Grover-era strength, which is the design target here.
 - Pepper/hash dual-verify is unchanged by s1 (hash candidates

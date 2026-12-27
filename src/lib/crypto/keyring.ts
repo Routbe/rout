@@ -39,6 +39,23 @@
  * spec + golden vectors: docs/security/KR2-S1-WIRE-FORMAT.md and
  * src/lib/crypto/keyring-vectors.json.
  *
+ * PRODUCTION RULE (hard): kr2 s1 sealing happens ONLY in the Rust
+ * Key-Broker (crates/rout-key-broker/src/kr2.rs, PR #347) with
+ * hardware AES (AES-NI/VAES or ARMv8 AES, fail-closed -- the
+ * broker refuses the software fallback), never with pure-JS AES
+ * in V8. @noble/ciphers AES is table-based: no AES-NI and no
+ * constant-time guarantee against a co-located cache-timing
+ * attacker. The seal APIs below therefore REFUSE s1 sealing
+ * (throw / null, fail-closed, no silent legacy downgrade) until a
+ * typed broker RPC is wired in its own reviewed PR + generation;
+ * kr2S1SealDeterministicConformanceOnly exists solely to reproduce
+ * the golden vectors with synthetic material and must never be
+ * called with production material or a production nonce. Opening
+ * s1 values still runs pure-JS decrypt here so existing/rollback
+ * rows stay readable -- that is a named gap the broker-RPC PR must
+ * close (typed open op, material out of the app env) before the
+ * sealing gate may be turned on in production.
+ *
  * The pre-s1 kr2 format (`kr2.<kid>.` + base64 AES-256-GCM ct,
  * SHA-256 derivation, colon-joined AAD) is open-only: it still
  * dual-opens on both the free-form and context paths, reports
@@ -70,7 +87,10 @@
  * read path is never gated: dual-open and dual-lookup stay active
  * so turning the gate back off after activation still opens kr2
  * rows. Activation is one deliberate generation: gate "1" together
- * with current=<new> and _PREVIOUS=<old>, per key, on its own GO.
+ * with current=<new> and _PREVIOUS=<old>, per key, on its own GO --
+ * and only once the Rust Key-Broker kr2 RPC is wired (above).
+ * Turning the gate on before that fails closed on every s1 seal /
+ * rewrap instead of sealing with pure-JS AES in V8.
  */
 
 import { gcmsiv } from "@noble/ciphers/aes.js";
@@ -202,12 +222,17 @@ export interface Kr2S1SealInput {
 
 /**
  * Deterministic s1 seal, exported ONLY for golden-vector /
- * cross-language conformance checks. Production callers must use
- * sealWithKeyring / sealWithContext, which draw a fresh random
- * nonce; reusing a nonce here is exactly the misuse GCM-SIV
- * tolerates but still leaks tuple equality.
+ * cross-language conformance checks with SYNTHETIC material.
+ * Production sealing is Rust-Key-Broker-only (hardware AES, see
+ * header); sealWithKeyring / sealWithContext refuse s1 sealing
+ * until the broker RPC is wired. Never call this with production
+ * material, and never reuse a nonce: GCM-SIV tolerates it but
+ * still leaks tuple equality.
  */
-export function kr2S1SealDeterministic(input: Kr2S1SealInput): SealedValue {
+export const KR2_S1_SEALING_REQUIRES_RUST_KEY_BROKER =
+  "kr2_s1_sealing_requires_rust_key_broker";
+
+export function kr2S1SealDeterministicConformanceOnly(input: Kr2S1SealInput): SealedValue {
   if (input.nonce.length !== 12) throw new Error("kr2 s1 nonce must be 12 bytes");
   const key = deriveS1Key(input.purposeLabel, input.kid, input.material);
   try {
@@ -217,15 +242,6 @@ export function kr2S1SealDeterministic(input: Kr2S1SealInput): SealedValue {
   } finally {
     key.fill(0);
   }
-}
-
-function s1Seal(
-  purposeLabel: string, kid: Kid, material: string, aad: Uint8Array, plaintext: Uint8Array,
-): SealedValue {
-  return kr2S1SealDeterministic({
-    material, kid, purposeLabel, aad,
-    nonce: crypto.getRandomValues(new Uint8Array(12)), plaintext,
-  });
 }
 
 /**
@@ -304,9 +320,10 @@ export async function sealWithKeyring(
     );
     return { ciphertext: b64(new Uint8Array(ct)), iv: b64(iv), kid: "v1" };
   }
-  const kid = ring.currentKid;
-  const material = ring.materials[kid]!;
-  return s1Seal(purpose.label, kid, material, kr2FreeFormAad(kid, purpose.label, aad), enc.encode(plaintext));
+  // Gate on: s1 sealing is Rust-Key-Broker-only (hardware AES,
+  // never pure-JS AES in V8). No broker RPC is wired yet, so
+  // refuse fail-closed -- never fall back to legacy or noble AES.
+  throw new Error(KR2_S1_SEALING_REQUIRES_RUST_KEY_BROKER);
 }
 
 export interface OpenedValue {
@@ -368,12 +385,13 @@ export async function openWithKeyring(
 }
 
 /**
- * Idempotent rewrap: a value already at the current kid is returned
- * unchanged (skip-current), a v1 value is opened, re-sealed under v2
- * and verified by opening the new value and comparing plaintext
- * before the caller persists it (compare-and-swap on the old
- * ciphertext stays the caller's DB step). Null = cannot open, abort
- * the batch; never overwrite a row that does not verify.
+ * Idempotent rewrap: a value already at the current kid/suite is
+ * returned unchanged (skip-current). A value needing reseal returns
+ * null while s1 sealing is Rust-Key-Broker-only and no broker RPC
+ * is wired (compare-and-swap on the old ciphertext stays the
+ * caller's DB step once it is). Null = cannot open or cannot
+ * reseal here, abort the batch; never overwrite a row that does
+ * not verify, and never reseal with pure-JS AES in V8.
  */
 export async function rewrapWithKeyring(
   ring: Keyring,
@@ -391,12 +409,9 @@ export async function rewrapWithKeyring(
   if (!opened.needsRewrap) {
     return { ciphertext, iv, kid: opened.kid };
   }
-  const resealed = await sealWithKeyring(ring, purpose, aad, opened.plaintext);
-  const verify = await openWithKeyring(ring, purpose, aad, resealed.ciphertext, resealed.iv);
-  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid || verify.needsRewrap) {
-    return null;
-  }
-  return resealed;
+  // Resealing is s1 sealing: Rust-Key-Broker-only, not wired yet.
+  // Refuse (abort the batch) instead of resealing with pure-JS AES.
+  return null;
 }
 
 /* ---------- Pepper / hash dual-verify (class C: cannot rewrap) ---------- */
@@ -598,9 +613,11 @@ function unframePlaintext(framed: Uint8Array, padding: KeyringPadding): string |
 }
 
 /**
- * Seal with mandatory context AAD + padding. Null (fail closed) when
- * the kr2 gate is off, the context is invalid, or fixed-bucket
- * padding would exceed the largest bucket.
+ * Seal with mandatory context AAD + padding. Null (fail closed)
+ * when the kr2 gate is off, the context is invalid, fixed-bucket
+ * padding would exceed the largest bucket -- and, while s1 sealing
+ * is Rust-Key-Broker-only with no broker RPC wired, always: this
+ * function never seals with pure-JS AES in V8.
  */
 export async function sealWithContext(
   ring: Keyring,
@@ -609,12 +626,11 @@ export async function sealWithContext(
   plaintext: string,
 ): Promise<SealedValue | null> {
   if (!ring.sealingEnabled || !validContext(context, purpose)) return null;
-  const framed = framePlaintext(plaintext, purpose.padding);
-  if (!framed) return null;
-  const kid = ring.currentKid;
-  const material = ring.materials[kid];
-  if (!material) return null;
-  return s1Seal(purpose.label, kid, material, kr2ContextAad(kid, purpose, context), framed);
+  if (!framePlaintext(plaintext, purpose.padding)) return null;
+  if (!ring.materials[ring.currentKid]) return null;
+  // Valid seal request, wrong place: production s1 sealing belongs
+  // to the Rust Key-Broker (hardware AES). Refuse fail-closed.
+  return null;
 }
 
 /** Open a context-sealed value; null on any context/kid/tamper mismatch. */
@@ -670,10 +686,6 @@ export async function rewrapWithContext(
   const opened = await openWithContext(ring, purpose, context, ciphertext, iv);
   if (!opened) return null;
   if (!ring.sealingEnabled || !opened.needsRewrap) return { ciphertext, iv, kid: opened.kid };
-  // Reseal under the same purpose constant: mode is preserved.
-  const resealed = await sealWithContext(ring, purpose, context, opened.plaintext);
-  if (!resealed) return null;
-  const verify = await openWithContext(ring, purpose, context, resealed.ciphertext, resealed.iv);
-  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid || verify.needsRewrap) return null;
-  return resealed;
+  // Resealing is s1 sealing: Rust-Key-Broker-only, not wired yet.
+  return null;
 }

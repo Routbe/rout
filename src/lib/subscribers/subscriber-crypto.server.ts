@@ -1,7 +1,7 @@
 /**
  * Encryption for signup-block addresses. Legacy path WebCrypto;
- * kr2 suite s1 via @noble/ciphers + @noble/hashes (pure JS, no native
- * dependency).
+ * kr2 suite s1 sealing is Rust-Key-Broker-only (hardware AES, never
+ * pure-JS AES in V8 -- see src/lib/crypto/keyring.ts header).
  *
  * - The key lives outside the database (`SUBSCRIBER_ENCRYPTION_KEY`), so a
  *   database dump alone reveals no address.
@@ -13,10 +13,12 @@
  *   the dedup write-hash stay byte-identical to the pre-keyring code
  *   (100% no-op, rollback-safe). Activation sets the gate together with
  *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
- *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening, new
- *   seals are kr2.v2.s1 (AES-256-GCM-SIV + CMT-4 committing tag, see
- *   docs/security/KR2-S1-WIRE-FORMAT.md), `rewrapSubscriberEmail`
- *   migrates a row idempotently. The dedup
+ *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening.
+ *   Activation additionally requires the Rust Key-Broker kr2 RPC
+ *   (PR #347 core, not wired yet): until then gate-on
+ *   `sealSubscriberEmail` throws and `rewrapSubscriberEmail`
+ *   returns null for rows needing reseal, fail-closed, instead of
+ *   sealing kr2.v2.s1 with pure-JS AES. The dedup
  *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`
  *   returns [v2, v1] candidates for dual-lookup during the window; the
  *   DB join function still takes one hash, so dual-lookup wiring there is
