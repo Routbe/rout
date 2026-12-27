@@ -17,7 +17,7 @@ ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std
 sha2 = { version = "=0.10.9", default-features = false }
 zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
-nix = { version = "=0.29.0", default-features = false, features = ["mman", "user", "socket", "ucred"] }
+nix = { version = "=0.29.0", default-features = false, features = ["mman", "user", "socket"] }
 landlock = "=0.4.4"
 seccompiler = "=0.4.0"
 prctl = "=1.0.0"
