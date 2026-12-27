@@ -822,10 +822,18 @@ def main():
         secrets_unit = (BUNDLE / "systemd/rout-secrets.service").read_text()
         assert "RuntimeDirectory=rout-app rout-admin" in secrets_unit, secrets_unit
         assert "render_runtime(app_values)" in secrets_py, secrets_py
-        # Container egress must include external Neon 5432 (gen9:
-        # database_verification_failed, egress was 53/80/443 only).
+        # Container 5432 egress is pinned (never broad): Neon sets +
+        # EU-PG subnet only. The sets ship empty/fail-closed until
+        # the host resolver populates them (activation gate).
         nft = (BUNDLE / "nftables-single.nft").read_text()
-        assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {80,443} accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {80,443,5432} accept' not in nft, nft
+        assert 'ip daddr @neon_pg4 tcp dport 5432' in nft, nft
+        assert 'ip6 daddr @neon_pg6 tcp dport 5432' in nft, nft
+        assert 'ip daddr 10.10.4.0/24 tcp dport 5432' in nft, nft
+        # Relay directionality precedes generic bridge accepts.
+        assert nft.index('172.31.244.2 ip daddr 172.31.244.3 counter drop') < \
+            nft.index('iifname "br-*" tcp dport {80,443} accept'), nft
         assert 'iifname "br-*" udp dport {443} accept' in nft, nft
         assert 'br-*" tcp dport {53' not in nft and 'br-*" udp dport {53' not in nft, nft
         assert '5053' not in nft, nft

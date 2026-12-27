@@ -9,7 +9,7 @@
     "ci/init.sql": "sha256:33b10e19bf98cdaad1beb5cca024d356dbf46d18d27d4934fe327f94c045c1b0",
     "ci/test-cron.py": "sha256:1572a5ef1cd23318004e166b0ca133308be7a61aaa69bc080fca60a15dc1c129",
     "ci/test-custody.py": "sha256:02f2f38c27d214631eebf7cd9591b3f0ccc1c2654d23a0c53e6901a058dd7cbd",
-    "ci/test-pull.py": "sha256:e2d4bd43144ad47c4c3850644e31c8cd1380b08864d821855335d5824129e1ff",
+    "ci/test-pull.py": "sha256:52b8e0fd536afd7fccb7c9f40b8f5cfd346f7fbf5cd7f77810f41d1ef9a64737",
     "ci/test-secrets.sh": "sha256:c67b11950c1538f1d1c504ed536a62d347e94e65a6f34c43e8ce882f0ea49100",
     "ci/test-storage-check.py": "sha256:c72fab2737f54668d913d6057725e15e4f5d9cc9047f97a6004ecb2004bc3060",
     "ci/unbound.conf": "sha256:72745d4805ce477424c5bc4d9fbdfcf0b56a6bbdbd95d60f2e89dfe71a14e6cc",
