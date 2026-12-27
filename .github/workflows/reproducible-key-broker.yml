@@ -1,0 +1,81 @@
+# rout-key-broker: reproducible + offline-vendor proof and Tier 0
+# cargo-vet gate (night wave1 Block C). Builds rout-key-broker rout-release-gate twice from
+# vendored sources in differing environments (path depth, TZ,
+# hostname via UTS namespace, USER, locale, umask, mtimes,
+# parallelism 1 vs 8, uid runner vs nobody), inside a network
+# namespace with CARGO_NET_OFFLINE=true and a fresh CARGO_HOME,
+# and requires cmp 0-byte diff + identical SHA-256 (with a
+# 1-byte-corruption negative gate). Also: cargo vet check and
+# ci/check-vet-tier0.py (Tier 0 unaudited exemptions must be 0).
+# Path-filtered; not a required check, must not become one
+# without Jona's akkoord. No deploy, no production path.
+name: reproducible-key-broker
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-key-broker/**"
+      - ".github/workflows/reproducible-key-broker.yml"
+      - "infra/apex-wave2/supply/check.py"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-key-broker/**"
+      - ".github/workflows/reproducible-key-broker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproducible-key-broker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reproducible:
+    name: rout-key-broker reproducible offline-vendor + Tier0 vet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install musl C compiler (ring build-time only, where used)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools > /dev/null
+          musl-gcc --version
+      - name: Install pinned toolchain world-readable under /opt (uid-diff build)
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /opt/rout-rust
+          sudo chown "$USER" /opt/rout-rust
+          export RUSTUP_HOME=/opt/rout-rust/rustup
+          export CARGO_HOME=/opt/rout-rust/cargo
+          echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "CARGO_HOME=$CARGO_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+          rustup default 1.95.0
+          chmod -R a+rX /opt/rout-rust
+          rustc -vV
+      - name: Tier 0 vet gate (0 unaudited exemptions) + cargo vet check
+        run: |
+          set -euo pipefail
+          python3 ci/check-vet-tier0.py
+          cargo install cargo-vet --version 0.10.2 --locked
+          cargo vet --version
+          cargo vet check --locked
+      - name: Reproducible offline-vendor double build (differing envs, netns, uid diff)
+        env:
+          REPRO_NETNS: "1"
+          REPRO_REQUIRE_UID_DIFF: "1"
+          TARGET: x86_64-unknown-linux-musl
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: |
+          set -euo pipefail
+          export REPRO_WORK="$RUNNER_TEMP/rout-repro"
+          bash ci/reproducible-build.sh rout-key-broker rout-release-gate

@@ -772,11 +772,14 @@ fn run() -> Result<(), String> {
     if u64::from_str_radix(filter.trim(), 16) != Ok(0) {
         return Err("coredump_filter readback != 0; refusing to serve".into());
     }
-    prctl::set_dumpable(false).map_err(|e| format!("set_dumpable: {e}"))?;
-    if prctl::get_dumpable() != Ok(false) {
+    nix::sys::prctl::set_dumpable(false).map_err(|e| format!("set_dumpable: {e}"))?;
+    if nix::sys::prctl::get_dumpable() != Ok(false) {
         return Err("dumpable readback != 0; refusing to serve".into());
     }
-    prctl::set_no_new_privileges(true).map_err(|e| format!("set_no_new_privileges: {e}"))?;
+    nix::sys::prctl::set_no_new_privs().map_err(|e| format!("set_no_new_privs: {e}"))?;
+    if nix::sys::prctl::get_no_new_privs() != Ok(true) {
+        return Err("no_new_privs readback != 1; refusing to serve".into());
+    }
     eprintln!("dumpable_ok coredump_filter=0");
 
     let cfg = parse_args()?;

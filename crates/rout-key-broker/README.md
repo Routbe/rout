@@ -288,3 +288,16 @@ visible and ratcheted; it does not audit it away.
   cosigning, gossip) does not exist yet; the gate verifies proofs
   against a pinned log key, CI builds the tree in-memory.
 
+## Reproducible offline build + Tier 0 vet (Block C)
+
+`ci/reproducible-build.sh rout-key-broker rout-release-gate`
+vendors all sources, then builds both binaries twice offline
+(network namespace, fresh CARGO_HOME, vendored sources only) in
+differing environments (path depth, TZ, hostname, USER, locale,
+umask, mtimes, jobs 1 vs 8; uid runner vs nobody in CI) with
+fixed SOURCE_DATE_EPOCH and path remapping, and requires cmp
+0-byte diff + identical SHA-256. CI:
+`.github/workflows/reproducible-key-broker.yml`. Tier 0
+cargo-vet audits live in `supply-chain/` (0 unaudited Tier 0
+exemptions, enforced by `ci/check-vet-tier0.py`); Tier 1
+exemptions remain listed there.

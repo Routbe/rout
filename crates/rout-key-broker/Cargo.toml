@@ -9,12 +9,15 @@ description = "ROUT key broker + release gate: typed domain RPC only over per-zo
 # Exact pins, like the other ROUT Rust crates: the committed
 # Cargo.lock is the reproducible dependency set. Own code is
 # #![forbid(unsafe_code)] in every target; syscall wrappers
-# (nix/landlock/seccompiler/prctl) contain unsafe internally,
+# (nix/landlock/seccompiler/region) contain unsafe internally,
 # which is exactly why they are pinned and the broker surface
 # stays under 2600 LOC incl. ipc.rs (enforced in CI; budget
 # raised from 2000 for the kr2 RPC block, counted not hidden).
 [dependencies]
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize"] }
+# No "std" feature: it dragged pkcs8/der/const-oid/spki/base64ct
+# into the lockfile (Block C cut). getrandom below stays: kr2
+# nonces are drawn inside the broker.
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["zeroize"] }
 sha2 = { version = "=0.10.9", default-features = false }
 zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
@@ -32,10 +35,14 @@ aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 # in the lockfile transitively (rand_core via ed25519-dalek, Tier 0
 # registered); the direct pin adds no new crate to the ratchet.
 getrandom = { version = "=0.2.17", default-features = false, features = ["std"] }
-nix = { version = "=0.29.0", default-features = false, features = ["user", "socket"] }
-landlock = "=0.4.4"
-seccompiler = "=0.4.0"
-prctl = "=1.0.0"
+# "process" only for nix::sys::prctl (set_dumpable/no_new_privs);
+# that replaces the prctl crate, which also dragged a second nix
+# (0.30.1) into the lockfile. One nix, one prctl surface.
+nix = { version = "=0.29.0", default-features = false, features = ["user", "socket", "process"] }
+landlock = { version = "=0.4.4", default-features = false }
+# default-features off: the optional "json" feature (serde +
+# serde_json) must never enter the broker graph by default.
+seccompiler = { version = "=0.4.0", default-features = false }
 # Safe mlock wrapper (nix marks mlock/madvise unsafe; region::lock is
 # the safe API). MADV_DONTDUMP has no safe wrapper in any maintained
 # crate, so the broker writes coredump_filter=0 instead, which
