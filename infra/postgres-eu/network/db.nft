@@ -1,0 +1,53 @@
+#!/usr/sbin/nft -f
+# rout-db-1 host firewall (Pad A, dc4-a). Independent mirror of the
+# OpenStack security group in infra/opentofu/environments/
+# postgres-eu/main.tf: a mistake in one layer opens nothing.
+# Invariants (asserted by infra/tests/test_postgres_eu_blueprint.py):
+# - input/forward/output all default-drop;
+# - 6432/5432 ingress only from the v9 private address 10.10.4.11;
+# - no SSH accept anywhere (console break-glass only);
+# - DHCP renewal allowed or the private lease dies days later;
+# - egress only backup/update/DNS/NTP ports.
+flush ruleset
+
+table inet rout_db {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        # DHCPv4 renewal and DHCPv6 client port (lease survival).
+        udp sport 67 udp dport 68 accept
+        udp sport 547 udp dport 546 accept
+        # PgBouncer and direct PostgreSQL, app node only.
+        ip saddr 10.10.4.11 tcp dport 6432 accept
+        ip saddr 10.10.4.11 tcp dport 5432 accept
+        # ICMP from the app node only, for path diagnosis.
+        ip saddr 10.10.4.11 icmp type { echo-request, destination-unreachable, time-exceeded } accept
+        # IPv6 neighbour discovery / PMTUD on the private net.
+        icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, packet-too-big, destination-unreachable, time-exceeded } accept
+        counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        counter drop
+    }
+
+    chain output {
+        type filter hook output priority 0; policy drop;
+        oif "lo" accept
+        ct state established,related accept
+        # DHCP renewal out.
+        udp sport 68 udp dport 67 accept
+        udp sport 546 udp dport 547 accept
+        # Egress allowlist: pgBackRest/kDrive/Debian (443/80),
+        # DNS (53), NTP (123). Nothing else leaves the DB node.
+        tcp dport { 443, 80 } accept
+        udp dport 53 accept
+        tcp dport 53 accept
+        udp dport 123 accept
+        icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } accept
+        counter drop
+    }
+}

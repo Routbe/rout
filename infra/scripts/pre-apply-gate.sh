@@ -27,7 +27,7 @@ echo "== tofu fmt =="
 tofu fmt -check -recursive infra/opentofu
 
 echo "== tofu init (no backend, no credentials) + validate + test, all environments =="
-for env in staging exit-f single-sovereign; do
+for env in staging exit-f single-sovereign postgres-eu; do
 (
   cd "infra/opentofu/environments/$env"
   tofu init -backend=false -input=false

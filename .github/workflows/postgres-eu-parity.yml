@@ -1,0 +1,139 @@
+# EU-PostgreSQL Pad A parity package proof: real PostgreSQL 18,
+# synthetic schema only. Proves roles.sql applies and self-asserts,
+# parity.ts snapshot/compare is exact and fails on one mutated row,
+# and the four cluster roles refuse what the contract says they must
+# refuse. No production database, secret or network target involved;
+# the passwords below are throwaway CI material for login probes
+# (production roles are PASSWORD NULL, cert-only).
+name: PostgreSQL EU parity
+
+on:
+  pull_request:
+    paths:
+      - "infra/postgres-eu/**"
+      - "docs/POSTGRES-EU-PAD-A.md"
+      - ".github/workflows/postgres-eu-parity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pg-eu-parity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Roles + parity on PostgreSQL 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Start PostgreSQL 18
+        run: |
+          docker run -d --name rout-pg-eu \
+            -e POSTGRES_PASSWORD=ci-owner-password \
+            -e POSTGRES_DB=rout \
+            -p 127.0.0.1:54330:5432 \
+            --platform linux/amd64 \
+            postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462
+          for i in $(seq 1 60); do
+            docker exec rout-pg-eu pg_isready -U postgres -d rout && break
+            sleep 2
+          done
+          docker exec rout-pg-eu pg_isready -U postgres -d rout
+
+      - name: Synthetic schema (audit, migrations, sequences, RLS)
+        run: |
+          docker exec -i rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 <<'SQL'
+          create schema neon_auth;
+          create schema vault_enclave;
+          create table public.schema_migrations (filename text primary key, checksum text not null);
+          insert into public.schema_migrations values ('0337_audit_outbox.sql', 'synthetic-checksum');
+          create table public.users_synth (id uuid primary key, handle text not null, created_at timestamptz not null);
+          insert into public.users_synth values
+            ('00000000-0000-4000-8000-000000000001', 'alpha', '2026-12-24T10:00:00Z'),
+            ('00000000-0000-4000-8000-000000000002', 'beta', '2026-12-24T11:00:00Z');
+          alter table public.users_synth enable row level security;
+          create table public.security_audit_logs (id bigint primary key, current_hash text not null);
+          insert into public.security_audit_logs values (1, 'head-hash-synthetic');
+          create table public.audit_outbox (
+            id uuid primary key, delivered_at timestamptz, dead_at timestamptz);
+          create table neon_auth."user" (id text primary key, email text not null);
+          insert into neon_auth."user" values ('u1', 'synthetic@example.invalid');
+          create sequence public.synth_seq start 41;
+          select nextval('public.synth_seq');
+          SQL
+
+      - name: Apply roles.sql twice (idempotent, self-asserting)
+        run: |
+          docker cp infra/postgres-eu/postgres/roles.sql rout-pg-eu:/tmp/roles.sql
+          docker exec rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 -f /tmp/roles.sql
+          docker exec rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 -f /tmp/roles.sql
+
+      - name: Parity snapshot + compare exact
+        env:
+          PARITY_DATABASE_URL: postgresql://postgres:ci-owner-password@localhost:54330/rout
+        run: |
+          bun infra/postgres-eu/scripts/parity.ts snapshot --out /tmp/source.json
+          bun infra/postgres-eu/scripts/parity.ts snapshot --out /tmp/target.json
+          bun infra/postgres-eu/scripts/parity.ts compare /tmp/source.json /tmp/target.json
+
+      - name: Parity compare must fail on one mutated row (negative)
+        env:
+          PARITY_DATABASE_URL: postgresql://postgres:ci-owner-password@localhost:54330/rout
+        run: |
+          docker exec rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 \
+            -c "update public.users_synth set handle = 'mutated' where handle = 'alpha'"
+          bun infra/postgres-eu/scripts/parity.ts snapshot --out /tmp/mutated.json
+          if bun infra/postgres-eu/scripts/parity.ts compare /tmp/source.json /tmp/mutated.json; then
+            echo "parity compare unexpectedly passed on mutated data" >&2
+            exit 1
+          fi
+          docker exec rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 \
+            -c "update public.users_synth set handle = 'alpha' where handle = 'mutated'"
+
+      - name: Role probes as real logins (CI-only passwords)
+        run: |
+          docker exec -i rout-pg-eu psql -U postgres -d rout -v ON_ERROR_STOP=1 <<'SQL'
+          -- rout_admin starts NOLOGIN; the ceremony flips it, CI mirrors that.
+          do $$ begin
+            if (select rolcanlogin from pg_roles where rolname = 'rout_admin') then
+              raise exception 'rout_admin must start NOLOGIN';
+            end if;
+          end $$;
+          alter role rout_admin login password 'ci-admin-password';
+          alter role rout_runtime_app password 'ci-app-password';
+          alter role rout_backup password 'ci-backup-password';
+          SQL
+          # rout_admin reads audit, cannot update it (append-only).
+          docker exec -e PGPASSWORD=ci-admin-password rout-pg-eu \
+            psql -h 127.0.0.1 -U rout_admin -d rout -v ON_ERROR_STOP=1 -Atc \
+            "select current_hash from public.security_audit_logs" | grep -qx head-hash-synthetic
+          if docker exec -e PGPASSWORD=ci-admin-password rout-pg-eu \
+            psql -h 127.0.0.1 -U rout_admin -d rout -v ON_ERROR_STOP=1 -c \
+            "update public.security_audit_logs set current_hash = 'forged'"; then
+            echo "rout_admin UPDATE on audit log unexpectedly succeeded" >&2; exit 1
+          fi
+          # rout_backup cannot read any table over SQL.
+          if docker exec -e PGPASSWORD=ci-backup-password rout-pg-eu \
+            psql -h 127.0.0.1 -U rout_backup -d rout -v ON_ERROR_STOP=1 -c \
+            "select count(*) from public.users_synth"; then
+            echo "rout_backup table read unexpectedly succeeded" >&2; exit 1
+          fi
+          # Runtime login steps to its own capability, never sideways.
+          docker exec -e PGPASSWORD=ci-app-password rout-pg-eu \
+            psql -h 127.0.0.1 -U rout_runtime_app -d rout -v ON_ERROR_STOP=1 -c \
+            "set role rout_app; select current_user"
+          if docker exec -e PGPASSWORD=ci-app-password rout-pg-eu \
+            psql -h 127.0.0.1 -U rout_runtime_app -d rout -v ON_ERROR_STOP=1 -c \
+            "set role rout_system"; then
+            echo "sideways SET ROLE unexpectedly succeeded" >&2; exit 1
+          fi

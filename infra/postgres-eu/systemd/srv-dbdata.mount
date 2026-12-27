@@ -1,0 +1,19 @@
+# LUKS2 data volume mount. What is the filesystem UUID inside the
+# LUKS container, filled in at the formatting ceremony and recorded
+# in the fase-3 report; mounting by device name is forbidden because
+# device order is not identity. The crypttab entry is noauto: unlock
+# is a console ceremony (runbooks/LUKS-UNLOCK.md), and PostgreSQL
+# Requires this mount, so a locked volume means visible failure,
+# never a silent fallback to the root disk.
+[Unit]
+Description=ROUT EU-PostgreSQL LUKS2 data volume
+Before=rout-postgresql.service
+
+[Mount]
+What=/dev/disk/by-uuid/REPLACE-WITH-FILESYSTEM-UUID
+Where=/srv/dbdata
+Type=xfs
+Options=noatime,nodiratime
+
+[Install]
+WantedBy=multi-user.target

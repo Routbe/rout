@@ -1,0 +1,87 @@
+#cloud-config
+# rout-db-1 bootstrap template (Pad A, dc4-a). Rendered by OpenTofu
+# templatefile with hostname/environment/private IPs only.
+# Hard rules, enforced by review and the blueprint test:
+# - NO secret, passphrase, key or token in this file, ever. LUKS
+#   formatting/unlock and certificate delivery are console/custody
+#   ceremonies after bootstrap, never cloud-init.
+# - Bootstrap prepares the node and fails closed with console-visible
+#   ROUT_DB_STEP markers; it does not format the data volume, does
+#   not initialise a cluster, and does not start PostgreSQL on an unproven config.
+# - PostgreSQL major (17 fallback vs 18 target) is the fase-0 gate;
+#   the server package is installed by the rendered config step
+#   after that decision, and bootstrap verifies the major instead
+#   of assuming it. See docs/POSTGRES-EU-DC4A-BLUEPRINT.md.
+hostname: ${hostname}
+manage_etc_hosts: true
+package_update: true
+package_upgrade: false
+packages:
+  - cryptsetup
+  - nftables
+  - pgbouncer
+  - pgbackrest
+  - xfsprogs
+  - age
+  - jq
+  - curl
+  - ca-certificates
+users:
+  - name: debian
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+write_files:
+  - path: /usr/local/sbin/rout-db-bootstrap
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      # Idempotent node preparation. Every step prints a marker to
+      # the Nova console; any failure exits non-zero and leaves
+      # PostgreSQL stopped. No secret is read or written here.
+      set -euo pipefail
+      step() { echo "ROUT_DB_STEP $1"; }
+      step "start environment=${environment} db_ip=${db_private_ip} app_ip=${app_private_ip}"
+      # SSH: console break-glass only. No security-group rule opens
+      # 22 on any family; password auth stays off regardless.
+      install -d -m 0755 /etc/ssh/sshd_config.d
+      printf '%s\n' 'PasswordAuthentication no' 'PermitRootLogin no' \
+        'KbdInteractiveAuthentication no' \
+        > /etc/ssh/sshd_config.d/rout-db.conf
+      step "ssh-hardened"
+      # Service users and directories. PGDATA itself lives only on
+      # the LUKS2 mount; creating it here would invite a silent
+      # fallback to the root volume, so only the mountpoint exists.
+      id postgres >/dev/null 2>&1 || useradd --system --home /var/lib/postgresql --shell /usr/sbin/nologin postgres
+      id pgbouncer >/dev/null 2>&1 || useradd --system --home /var/lib/pgbouncer --shell /usr/sbin/nologin pgbouncer
+      install -d -o root -g root -m 0755 /srv/dbdata
+      install -d -o postgres -g postgres -m 0750 /var/spool/pgbackrest
+      install -d -o root -g postgres -m 0750 /etc/rout-db
+      install -d -o root -g root -m 0700 /etc/rout-db/tls
+      step "users-and-dirs"
+      # Tool versions are proof, not assumption: pgBackRest must be
+      # >= 2.55 for PostgreSQL 18 (see pgbackrest.conf.example).
+      command -v cryptsetup >/dev/null
+      command -v nft >/dev/null
+      pgbackrest version | head -n 1
+      step "tools-present"
+      # Data volume: report only. Formatting is a one-time console
+      # ceremony that refuses to run on a volume with an existing
+      # LUKS header or filesystem signature (runbooks/LUKS-UNLOCK.md).
+      lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS || true
+      step "volume-reported-not-formatted"
+      # Nothing database-shaped starts from bootstrap. The rendered
+      # config step installs units from infra/postgres-eu/systemd/
+      # after LUKS unlock, certificates and roles are proven.
+      step "done postgres-not-started"
+  - path: /etc/hosts.rout-db
+    permissions: "0644"
+    content: |
+      # Internal DB name, local resolver config only. No public DNS
+      # record exists for the DB node; the name is in the server
+      # certificate SAN for TLS verify-full.
+      ${db_private_ip} db.rout.internal
+      ${app_private_ip} app.rout.internal
+runcmd:
+  - ["/usr/local/sbin/rout-db-bootstrap"]

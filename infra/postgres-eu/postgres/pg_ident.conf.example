@@ -1,0 +1,10 @@
+# pg_ident Pad A DB node — exactly one mapping exists: the
+# PgBouncer client certificate (CN=rout_pgbouncer, loopback only
+# via pg_hba map=pgbouncer) may log in as the three runtime
+# capability logins, and as nothing else. No admin, migrator,
+# owner or backup mapping exists; adding one is a new decision.
+#
+# MAPNAME   SYSTEM-USERNAME   PG-USERNAME
+pgbouncer   rout_pgbouncer    rout_runtime_app
+pgbouncer   rout_pgbouncer    rout_runtime_auth
+pgbouncer   rout_pgbouncer    rout_runtime_system

@@ -1,0 +1,52 @@
+;; PgBouncer Pad A DB node — transaction pooling, mTLS both sides.
+;; No shared pool password: clients authenticate with a certificate
+;; whose CN is the login role, and PgBouncer presents its own
+;; client certificate to PostgreSQL (verify-full + ident map). Secrets and
+;; private keys arrive via custody to /etc/rout-db/tls (0700),
+;; never in git. Design: docs/POSTGRES-EU-DC4A-BLUEPRINT.md.
+[databases]
+;; Single database entry: the client certificate CN is the login
+;; role, and PgBouncer pools per (database, user) pair, so identity
+;; is never pooled across capabilities. Server side, PgBouncer
+;; presents CN=rout_pgbouncer and pg_ident restricts which runtime
+;; roles that identity may become. Direct 5432 stays for
+;; omni/migrator/backup only.
+rout = host=127.0.0.1 port=5432 dbname=rout pool_size=20
+
+[pgbouncer]
+listen_addr = 10.10.4.21
+listen_port = 6432
+unix_socket_dir = /var/run/postgresql
+pool_mode = transaction
+max_client_conn = 200
+default_pool_size = 20
+reserve_pool_size = 5
+server_idle_timeout = 600
+server_lifetime = 3600
+client_login_timeout = 10
+query_wait_timeout = 30
+;; Prepared statements stay off app-side (prepare: false); the
+;; rehearsal proves no session-level SET/advisory-lock/temp-table
+;; survives a transaction before this pooling mode is trusted.
+max_prepared_statements = 0
+ignore_startup_parameters = extra_float_digits
+
+;; Client side: certificate required, CN is the username.
+auth_type = cert
+auth_file = /etc/rout-db/pgbouncer-userlist.txt
+client_tls_sslmode = verify-full
+client_tls_ca_file = /etc/rout-db/tls/rout-internal-ca.crt
+client_tls_cert_file = /etc/rout-db/tls/db-server.crt
+client_tls_key_file = /etc/rout-db/tls/db-server.key
+client_tls_protocols = secure
+
+;; Server side: verify-full to PostgreSQL, no downgrade path.
+server_tls_sslmode = verify-full
+server_tls_ca_file = /etc/rout-db/tls/rout-internal-ca.crt
+server_tls_cert_file = /etc/rout-db/tls/pgbouncer-client.crt
+server_tls_key_file = /etc/rout-db/tls/pgbouncer-client.key
+server_tls_protocols = secure
+
+log_connections = 1
+log_disconnections = 1
+stats_period = 60

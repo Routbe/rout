@@ -1,0 +1,23 @@
+# Weekly pgBackRest full backup to the encrypted WORM repo.
+# EnvironmentFile holds repo passphrase + backup IAM key, delivered
+# from dual-recipient custody to RAM-backed /etc/rout-db (0600);
+# it never exists in git. A failed backup is a failed unit, and
+# the alert path treats it as an incident, not a log line.
+[Unit]
+Description=ROUT EU-PostgreSQL pgBackRest full backup
+After=rout-postgresql.service
+Requires=rout-postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+EnvironmentFile=/etc/rout-db/pgbackrest.env
+ExecStart=/usr/bin/pgbackrest --stanza=rout --type=full backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/dbdata /var/spool/pgbackrest /var/log/pgbackrest
+MemoryMax=1G
+TimeoutStartSec=2h
