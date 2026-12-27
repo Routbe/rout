@@ -342,7 +342,7 @@ describe("kr2 suite s1 (AES-256-GCM-SIV + CMT-4 committing tag)", () => {
     // docs/security/KR2-S1-WIRE-FORMAT.md. Seal direction is pinned
     // via the deterministic core, open direction via the public API.
     const doc = JSON.parse(
-      readFileSync(new URL("./keyring-vectors.json", import.meta.url), "utf8"),
+      readFileSync("src/lib/crypto/keyring-vectors.json", "utf8"),
     ) as { spec: string; vectors: Record<string, unknown>[] };
     expect(doc.spec).toBe("rout-kr2-s1");
     expect(doc.vectors.length).toBeGreaterThanOrEqual(5);
