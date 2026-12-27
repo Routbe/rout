@@ -69,3 +69,20 @@ current route (SMTP egress is dropped by nftables).
   proven on the VM (step 2 gate above).
 - PGP-required mail is refused over the relay (fail-closed), not
   downgraded. Admin auth/system mail does not use PGP today.
+
+## nftables egress pinning (foundation, not activatable yet)
+
+- The generic `br-* tcp {80,443,5432}` accept is gone: 5432 egress is
+  pinned to the `neon_pg4`/`neon_pg6` nft sets (Neon endpoint) plus
+  the future EU-PostgreSQL private subnet `10.10.4.0/24` (Pad A,
+  mTLS enforced by `pg_hba clientcert=verify-full` there — nftables
+  cannot verify certificates). Intra-bridge 5432 (CI/local PG) stays.
+- The sets ship **empty = fail-closed**. Activation gate, in order:
+  host resolver populates the sets from the `DATABASE_URL` endpoint
+  (A/AAAA, TTL-bounded refresh, atomic replace, counters visible),
+  Boot e2e proves Neon egress + relay directionality both ways, then
+  this ruleset may ride a generation. Merging/deploying before the
+  resolver exists breaks Neon egress by design.
+- Relay directionality rules now sit before the generic bridge
+  accepts, so rout -> admin drops on 80/443/5432 too (previously the
+  generic accept won over the drop counter rule).
