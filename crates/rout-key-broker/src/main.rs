@@ -121,8 +121,8 @@ impl KeyPage {
         let addr = buf.as_mut_ptr() as usize;
         let offset = (4096 - addr % 4096) % 4096;
         buf[offset..offset + 128].copy_from_slice(seeds);
-        // mlock via region's safe API (nix::sys::mman::mlock is an
-        // unsafe fn and own code forbids unsafe). MADV_DONTDUMP has
+        // mlock via region's safe API (the nix mlock wrapper is
+        // not callable from safe code). MADV_DONTDUMP has
         // no safe wrapper; coredump_filter=0 at startup excludes
         // every mapping from core dumps, a superset of DONTDUMP on
         // this page, on top of PR_SET_DUMPABLE=0.
