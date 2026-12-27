@@ -332,7 +332,7 @@ describe("kr2 context wire format (mandatory AAD + padding)", () => {
       .rejects.toThrow(KR2_S1_REQUIRES_RUST_KEY_BROKER);
     // Purpose must match the derivation label (invalid context: null).
     expect(await sealWithContext(ring(), ctxPurpose, { ...ctx, purpose: "other" }, "x")).toBeNull();
-    expect(await openWithContext(ring(), { label: "other", padding: "padme" },
+    expect(await openWithContext(ring(), ctxPurpose,
       { ...ctx, purpose: "other" }, sealed.ciphertext, sealed.iv)).toBeNull();
     // Cross-path shape: free-form open of a context seal still
     // needs the broker (throws), never a JS decrypt attempt.
