@@ -53,10 +53,16 @@ export function rotationReason(
   active: SigningKeyMeta | null,
   currentKekFingerprint: string,
   now: Date,
+  previousKekFingerprint?: string | null,
 ): RotationReason | null {
   if (!active) return "missing";
   if (active.storage === "legacy_plaintext") return null;
   if (now.getTime() - active.createdAt.getTime() >= KEY_MAX_AGE_MS) return "expired";
+  // KEK rotation window: a key sealed under the named previous KEK
+  // keeps signing (dual-open reads it) until the rewrap batch moves
+  // it or the window closes. Without this, fingerprint change would
+  // force a signing-key rotation instead of a KEK rewrap.
+  if (previousKekFingerprint && active.kekFingerprint === previousKekFingerprint) return null;
   if (active.kekFingerprint !== currentKekFingerprint) {
     return now.getTime() - active.createdAt.getTime() >= KEK_SWITCH_MIN_AGE_MS ? "kek_changed" : "kek_conflict";
   }
