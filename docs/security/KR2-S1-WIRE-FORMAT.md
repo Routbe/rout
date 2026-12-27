@@ -21,8 +21,16 @@ keys are `Zeroizing`, the AES key schedule/subkeys zeroize on
 drop, and long-lived material belongs in the broker's mlock'ed,
 dumpable=0/coredump_filter=0 key page once a kr2 zone is wired.
 Opening s1 values in TS still runs pure-JS decrypt (rollback
-readability) — a named gap the broker-RPC PR must close with a
-typed open op before activation.
+readability) — a named gap with a hard wiring requirement: when
+the kr2 broker RPC is wired, TS **open** moves to fail-closed
+Rust-only in the same PR/generation as seal (typed broker open op,
+purpose/context allowlisted, breaker-limited; TS s1 open APIs then
+refuse like the seal APIs already do). Activation of
+`ROUT_KEYRING_KR2_SEALING` is blocked while any production path
+seals **or opens** s1 with raw key material in the V8 heap — 0 raw
+keys in V8 for both directions. Rollback readability is preserved
+through the broker open op, never by keeping a pure-JS AES
+fallback alive.
 
 Golden vectors: `src/lib/crypto/keyring-vectors.json` (synthetic
 material only, generated with an independent Python implementation —
@@ -176,9 +184,11 @@ try-all-keys path.
   production sealing** — hence the hard rule above: sealing only
   in the Rust broker on hardware AES, TS seal APIs refuse until
   the broker RPC is wired. TS pure-JS *decrypt* on the open path
-  remains until that PR adds a typed open op; env-held material
-  in the app process is the corresponding gap.
+  remains until that PR adds the typed open op and makes TS-open
+  fail-closed Rust-only (hard requirement above); env-held
+  material in the app process is the corresponding gap.
 - No post-quantum claim: AES-256 + SHA-256 retain ~128-bit
   Grover-era strength, which is the design target here.
 - Pepper/hash dual-verify is unchanged by s1 (hash candidates
   cannot rewrap; that path is not an AEAD).
+
