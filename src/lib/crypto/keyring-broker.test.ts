@@ -76,17 +76,22 @@ async function fakeBroker(
   dir = mkdtempSync(join(tmpdir(), "kr2-broker-test-"));
   const socketPath = join(dir, "kr2.sock");
   const requests: Captured[] = [];
-  // allowHalfOpen: a null handler response must truly hang (client
-  // half-close must not make the double close its side, or the
-  // client sees truncated instead of its own timeout).
-  server = createServer({ allowHalfOpen: true }, (socket: Socket) => {
+  server = createServer((socket: Socket) => {
     openSockets.add(socket);
     socket.on("close", () => openSockets.delete(socket));
     socket.on("error", () => {});
     const chunks: Uint8Array[] = [];
-    socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
-    socket.on("end", () => {
+    let handled = false;
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(new Uint8Array(chunk));
       const raw = cat(chunks);
+      // Client sends exactly one frame and does not half-close;
+      // dispatch when the frame is complete (or oversize-announced
+      // responses are handler-driven, request is always one frame).
+      if (handled || raw.length < 4) return;
+      const announced = new DataView(raw.buffer, raw.byteOffset).getUint32(0);
+      if (raw.length < 4 + announced) return;
+      handled = true;
       const frameLen = new DataView(raw.buffer, raw.byteOffset).getUint32(0);
       expect(raw.length).toBe(4 + frameLen);
       expect(new TextDecoder().decode(raw.subarray(4, 8))).toBe("RKB2");

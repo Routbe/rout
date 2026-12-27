@@ -3,7 +3,7 @@
  * (crates/rout-key-broker, PR #347 stacked on this PR).
  *
  * Wire protocol v2 (binary, canonical, no JSON): exactly one frame
- * per Unix-socket connection, then write-side EOF.
+ * per Unix-socket connection; the broker answers and closes.
  *
  *   request  = u32be(frame_len) || "RKB2" || u8(version=2)
  *              || u8(opcode) || u64be(epoch) || payload
@@ -194,10 +194,7 @@ function callBroker(
   const cfg = validateKr2BrokerConfig(config);
   const frame = encodeFrame(opcode, cfg.epoch, fields);
   return new Promise((resolve, reject) => {
-    // allowHalfOpen: we half-close after the frame and still read
-    // the response; without it some runtimes emit local 'end' on
-    // end() and the response is lost as truncated.
-    const socket = connect({ path: cfg.socketPath, allowHalfOpen: true });
+    const socket = connect(cfg.socketPath);
     const chunks: Uint8Array[] = [];
     let received = 0;
     let settled = false;
@@ -211,11 +208,11 @@ function callBroker(
     socket.on("timeout", () => fail(new Kr2BrokerError("kr2_broker_timeout")));
     socket.on("error", () => fail(new Kr2BrokerError("kr2_broker_unreachable")));
     socket.on("connect", () => {
-      // One frame, then write-side EOF: the broker dispatches only
-      // after EOF, so trailing bytes can never smuggle a second op.
-      // write-then-end, not end(frame): some runtimes drop a
-      // Uint8Array passed to end() on Unix sockets.
-      socket.write(frame, () => socket.end());
+      // Exactly one frame; never half-close (some runtimes lose
+      // the response on end() over Unix sockets). The broker
+      // dispatches on the complete frame, refuses trailing bytes
+      // queued behind it, answers and closes.
+      socket.write(frame);
     });
     socket.on("data", (chunk: Buffer) => {
       chunks.push(new Uint8Array(chunk));
@@ -231,6 +228,16 @@ function callBroker(
         }
         if (received > 4 + frameLen) {
           fail(new Kr2BrokerError("kr2_broker_response_trailing_bytes"));
+          return;
+        }
+        if (received === 4 + frameLen) {
+          // Complete response frame: resolve without waiting for
+          // EOF, then close our side.
+          if (settled) return;
+          settled = true;
+          const all = concat(chunks, received);
+          socket.destroy();
+          resolve({ status: all[4]!, payload: all.subarray(5) });
         }
       }
     });
