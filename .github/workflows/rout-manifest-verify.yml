@@ -53,6 +53,12 @@ jobs:
         run: cargo test --locked
       - name: Transitive crate report (normal edges)
         run: cargo tree --locked --edges normal
+      - name: cargo-deny (Tier 1 norm - licenses/bans/sources/advisories)
+        run: |
+          set -euo pipefail
+          cargo install cargo-deny --version 0.18.6 --locked
+          cargo deny --version
+          cargo deny check --locked licenses bans sources advisories
 
   musl-pie:
     name: rout-pull static musl PIE
@@ -99,3 +105,4 @@ jobs:
           done
           mkdir -p /tmp/rout-pull-smoke
           ./target/x86_64-unknown-linux-musl/release/rout-pull current --root /tmp/rout-pull-smoke
+

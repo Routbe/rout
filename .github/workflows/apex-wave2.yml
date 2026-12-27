@@ -13,14 +13,14 @@ on:
       - "infra/edge/envoy.yaml"
       - "infra/supply-chain/pins.json"
       - "crates/rout-crypto-core/supply-chain/**"
-      - "crates/**/Cargo.lock"
-      - "tools/**/Cargo.lock"
+      - "**/Cargo.lock"
       - ".github/workflows/**"
   push:
     branches: [main]
     paths:
       - "infra/apex-wave2/**"
       - "infra/edge/envoy.yaml"
+      - "**/Cargo.lock"
       - ".github/workflows/apex-wave2.yml"
   workflow_dispatch:
 
@@ -76,7 +76,7 @@ jobs:
         run: bash infra/apex-wave2/ebpf/run-qemu.sh
 
   supply-ratchet:
-    name: cargo-vet + US-dependency register ratchet
+    name: cargo-vet tiered ratchet + US-dependency register
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -92,3 +92,4 @@ jobs:
           cargo install cargo-vet --version 0.10.2 --locked
           cargo vet --version
           cargo vet check --locked
+

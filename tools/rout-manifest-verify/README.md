@@ -143,6 +143,58 @@ binary has no dynamic dependencies.
   fiat-crypto, find-msvc-tools, pkcs8, semver, shlex, spki,
   version_check, wasi, windows-*).
 
+### ML-DSA implementation seam: fips204 now, libcrux later
+
+Production verification goes through exactly one seam:
+`verify_ml_dsa_65(public_key, message, context, signature)` in
+`src/lib.rs`. No `fips204` type appears in the manifest, epoch-chain,
+fetch, grant-store or activation code, and the wire format (1952-byte
+public key, 3309-byte signature, context `rout-manifest-v2`, hybrid
+AND with Ed25519) does not depend on the implementation. Test-only
+key generation/signing (`cfg(test)` fixtures, `tests/kat.rs`) uses
+`fips204` directly and is not shipped in either binary.
+
+Trade-off, stated plainly: `fips204 =0.4.6` is `#![deny(unsafe_code)]`,
+exact-pinned, the same implementation `crates/rout-crypto-core`
+already carries, and pinned here against NIST ACVP KATs — but it has
+**no formal proof**. `libcrux-ml-dsa` has hax/F* proofs for its
+portable field/NTT arithmetic and serialization, but is pre-1.0 and
+pulled 51 extra crate names into this lockfile (96 vs 69), including
+build-time bindgen/clang-sys surface in a pull-agent TCB. The seam
+exists so this choice is reversible without touching callers: swap
+to libcrux behind `verify_ml_dsa_65` when (a) an audited/1.0 release
+exists whose hax proof covers the verify path actually used,
+(b) the same ACVP + Wycheproof vectors pass unchanged, (c) the
+lockfile delta is registered under the tiered vet norm below with
+Tier 0 audits for the new crates, and (d) the static musl PIE build
+stays reproducible. Until then fips204 is named Tier 0 audit debt,
+not a formally verified primitive, and activation stays gated on
+the Tier 0 rule below.
+
+### Tiered cargo-vet norm (2026-12-27)
+
+The global "0 exemptions" goal is replaced by a tiered norm,
+registered in `infra/apex-wave2/supply/vet-baseline.json` (schema 2)
+and enforced by `infra/apex-wave2/supply/check.py`, which discovers
+every `Cargo.lock` in the repository and fails on any unregistered
+lockfile or crate — an invisible lockfile is a CI failure.
+
+- **Tier 0** (crypto primitives/protocols, parsers/wire formats/TLS,
+  syscalls/sandboxing; canonical set `TIER0_CRATES` in `check.py`):
+  0 unaudited exemptions before this component is activated. Every
+  Tier 0 crate version needs a trusted crypto-safe/safe-to-deploy
+  audit import or an own written audit. Adding a Tier 0 crate
+  requires the audit first plus explicit owner akkoord.
+- **Tier 1** (other transitive/build crates): strict monotone
+  ratchet — never grows without explicit owner akkoord — plus
+  cargo-deny (`deny.toml` in this crate, run in CI:
+  licenses/bans/sources/advisories, no silent ignores).
+
+This lockfile: 69 crate names = 52 Tier 0 + 16 Tier 1 + 1
+first-party (`rout-manifest-verify`). Those 52 are debt to audit
+before activation, not approval; registering them makes them
+visible and ratcheted, it does not clear them.
+
 ## Usage
 
 ```text
@@ -187,3 +239,4 @@ cap; streaming staging is future work), no systemd/docker/secrets
 activation, no real keys/pin, KAT subsets not full corpora,
 https fetch is not exercised against a live TLS server in CI
 (loopback http fixture + URL policy only), aarch64 musl not built.
+

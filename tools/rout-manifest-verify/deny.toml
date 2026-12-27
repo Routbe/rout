@@ -1,0 +1,41 @@
+# cargo-deny gate for rout-manifest-verify (Tier 1 norm, 2026-12-27):
+# licenses/bans/sources/advisories, no silent ignores. Tier 0 crates
+# additionally need a vet audit before activation (see
+# infra/apex-wave2/supply/vet-baseline.json); this file is not an audit.
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "OpenSSL",
+    "SSLeay",
+]
+private = { ignore = true, registries = [] }
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    { name = "openssl-sys", reason = "rustls-only; no OpenSSL in ROUT Rust (ring's bundled primitives are the named exception)" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[advisories]
+ignore = []
