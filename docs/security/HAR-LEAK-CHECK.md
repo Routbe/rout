@@ -16,9 +16,17 @@ Playwright (the `playwright-core` already locked in `worker/`, driving
 the runner's Chrome) records a full HAR per page with a fresh canary
 key in the fragment. The gate fails on any canary hit in request
 URLs/query strings, request/response headers (incl. `Referer`),
-request bodies, console messages, page errors, or `localStorage`.
-A planted-canary negative control runs first, so a blind scanner
-cannot pass. HAR files are scanned and deleted in-process and are
+request bodies, console messages, page errors, `localStorage`,
+Performance entries (navigation/resource/mark/measure names),
+IndexedDB (database/store names, keys and values, including
+byte-array values), CacheStorage (cache names, request URLs,
+response headers and bodies), `history.state`, or `window.name`.
+Planted-canary negative controls run first — one in a synthetic
+HAR entry, one planted into every browser surface above (as text
+and as IndexedDB bytes) in a throwaway context on the real
+origin — so a blind or unreadable surface fails instead of
+passing. Surface reads are size-capped and truncation fails
+closed. HAR files are scanned and deleted in-process and are
 never uploaded as artifacts.
 
 Known, deliberately reported (not failed) behaviour:
@@ -48,10 +56,38 @@ Known, deliberately reported (not failed) behaviour:
   `CI=true`). The workflow proves the fence on the real `dist`
   output — fixture marker absent from a normal build, present in
   the fixture build — before running the gate against the latter.
+- Adversarial API negatives replay the real claim code
+  unauthenticated, with a wrong session token, with a tampered
+  secret (wrong claim proof) and against another vault id. The
+  decrypted summary must never render, the page must settle on an
+  alert or the sign-in route (a blank crash is not a refusal), and
+  every canary surface must stay clean.
+- Cross-tenant / RLS negatives at the SQL layer live in
+  `scripts/pg18/cross-tenant.ts` (one definition, two runners):
+  tenant A attacks tenant B's seeded rows as `rout_app` with the
+  exact per-request context the app sets, plus anonymous
+  (no-context) cases, forged inserts, workspace self-join and
+  plant/move-into-another-workspace attempts, and the revoked
+  `ephemeral_vaults` / `vault_enclave` tables. Positive controls
+  (A sees A's own rows) run in the same suite. The cases run on a
+  full PGlite replay in every test pass
+  (`src/test/pg18-role-split-replay.test.ts`) and on real
+  PostgreSQL 18 in `scripts/pg18/replay-and-probe.ts`.
 - Honest scope: the fixture replaces the Better Auth session
   lookup, the `public.users` bridge and the
   `rout_ephemeral_vault_*` SQL functions. It proves the fragment
   secret's path through an authenticated claim page (wire, Referer,
-  console, storage, final URL) and the real enclave decrypt; it
-  does not prove session resolution, RLS or vault SQL, which keep
-  their own gates.
+  console, storage, Performance/IndexedDB/CacheStorage/
+  `history.state`/`window.name`, final URL), the real enclave
+  decrypt, and the API refusals above; it does not prove session
+  resolution or vault SQL. The SQL negatives prove table-level
+  RLS for the seeded surfaces on a replayed schema, not every
+  `SECURITY DEFINER` function (that sweep is
+  `src/test/rls-non-interference.test.ts`, replayed to 0275) and
+  not production data. Known-open F6 (duplicate-key oracle) and
+  F9 (`rout_resolve_account` e-mail) are not asserted closed.
+  Residual canary gaps: a secret imported as a non-extractable
+  `CryptoKey` in IndexedDB is not text-scannable (only its
+  type/algorithm are read), worker/service-worker globals and
+  other origins' storage are out of scope, and Performance
+  entries are read at settle time, not observed continuously.
