@@ -1,5 +1,7 @@
 /**
- * Encryption for signup-block addresses. WebCrypto only (runs on Workers).
+ * Encryption for signup-block addresses. Legacy path WebCrypto;
+ * kr2 suite s1 sealing is Rust-Key-Broker-only (hardware AES, never
+ * pure-JS AES in V8 -- see src/lib/crypto/keyring.ts header).
  *
  * - The key lives outside the database (`SUBSCRIBER_ENCRYPTION_KEY`), so a
  *   database dump alone reveals no address.
@@ -11,8 +13,15 @@
  *   the dedup write-hash stay byte-identical to the pre-keyring code
  *   (100% no-op, rollback-safe). Activation sets the gate together with
  *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
- *   <old>; legacy untagged rows and kr2.v1 rows keep opening, new seals are
- *   kr2.v2, `rewrapSubscriberEmail` migrates a row idempotently. The dedup
+ *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening.
+ *   Activation additionally requires the Rust Key-Broker kr2 RPC
+ *   (PR #347, stacked): ROUT_KEY_BROKER_KR2_SOCKET +
+ *   ROUT_KEY_BROKER_EPOCH set and a broker provisioning slot named
+ *   SUBSCRIBER_ENCRYPTION_KEY allowlisting purpose
+ *   rout-subscriber-aes with AAD prefix "subscriber:". Without a
+ *   broker, gate-on `sealSubscriberEmail` throws, s1 opens throw,
+ *   and `rewrapSubscriberEmail` returns null for rows needing
+ *   reseal, fail-closed, instead of using pure-JS AES. The dedup
  *   hash cannot rewrap (preimage not stored): `subscriberEmailHashes`
  *   returns [v2, v1] candidates for dual-lookup during the window; the
  *   DB join function still takes one hash, so dual-lookup wiring there is
@@ -31,7 +40,13 @@ const AES_PURPOSE = { label: "rout-subscriber-aes" };
 const HASH_LABEL = "rout-subscriber-hash";
 
 export function subscriberKeyConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return (env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim().length >= 32;
+  if ((env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim().length >= 32) return true;
+  // Broker-only activation shape: no env material, kr2 gate on
+  // plus broker socket/epoch (slot SUBSCRIBER_ENCRYPTION_KEY in
+  // the broker provisioning bundle).
+  return env["ROUT_KEYRING_KR2_SEALING"] === "1"
+    && Boolean(env["ROUT_KEY_BROKER_KR2_SOCKET"]?.trim())
+    && Boolean(env["ROUT_KEY_BROKER_EPOCH"]?.trim());
 }
 
 function ring(): Keyring {

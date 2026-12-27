@@ -3568,6 +3568,32 @@
    "vercelAdmin": false
   },
   {
+   "name": "ROUT_KEY_BROKER_EPOCH",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto/keyring-broker.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "ROUT_KEY_BROKER_KR2_SOCKET",
+   "class": "optional-config",
+   "owner": "rout-core",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "src/lib/crypto/keyring-broker.server.ts"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "ROUT_LOCAL_RESOLVER",
    "class": "optional-config",
    "owner": "rout-app",
