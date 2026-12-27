@@ -194,7 +194,10 @@ function callBroker(
   const cfg = validateKr2BrokerConfig(config);
   const frame = encodeFrame(opcode, cfg.epoch, fields);
   return new Promise((resolve, reject) => {
-    const socket = connect(cfg.socketPath);
+    // allowHalfOpen: we half-close after the frame and still read
+    // the response; without it some runtimes emit local 'end' on
+    // end() and the response is lost as truncated.
+    const socket = connect({ path: cfg.socketPath, allowHalfOpen: true });
     const chunks: Uint8Array[] = [];
     let received = 0;
     let settled = false;
