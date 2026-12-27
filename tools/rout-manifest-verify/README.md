@@ -89,8 +89,13 @@ binary has no dynamic dependencies.
   `linux-raw-sys` (syscall wrappers), `curve25519-dalek`.
   `fips204` is `#![deny(unsafe_code)]`; `rustls`/`webpki` are
   safe Rust over ring.
-- ML-DSA-65: `fips204 =0.4.6`, same exact pin as
-  `crates/rout-crypto-core`, only `ml-dsa-65`, no `default-rng`
+- ML-DSA-65: `fips204 =0.5.2`, only `ml-dsa-65`, no `default-rng`
+  (bumped from `=0.4.6` for RUSTSEC-2026-0682/-0707 when
+  cargo-deny first ran here; `crates/rout-crypto-core` still
+  pins 0.4.6 and needs the same bump as its own Tier 0 item.
+  rustls `=0.23.46` and serde_json `=1.0.157` were bumped in
+  the same pass for RUSTSEC-2026-0285/-0346/-0348/-0349 and
+  -0649/-0650/-0659)
   (production code never signs or generates keys). This replaced
   `libcrux-ml-dsa` from the first version of this PR. Trade-off:
   libcrux's portable path has hax/F* proofs for field/NTT
@@ -137,7 +142,7 @@ binary has no dynamic dependencies.
   rand_core, ring, rustix, rustls, rustls-pki-types,
   rustls-webpki, ryu, serde, serde_core, serde_derive,
   serde_json, sha2, sha3, signature, subtle, syn, typenum,
-  unicode-ident, untrusted, webpki-roots (x2 versions), zeroize,
+  unicode-ident, untrusted, webpki-roots (x2 versions), zeroize, zmij,
   zeroize_derive. The rest of the lockfile is cfg-gated
   (windows/wasi/build-only: cc, const-oid, der, errno,
   fiat-crypto, find-msvc-tools, pkcs8, semver, shlex, spki,
@@ -154,9 +159,9 @@ AND with Ed25519) does not depend on the implementation. Test-only
 key generation/signing (`cfg(test)` fixtures, `tests/kat.rs`) uses
 `fips204` directly and is not shipped in either binary.
 
-Trade-off, stated plainly: `fips204 =0.4.6` is `#![deny(unsafe_code)]`,
-exact-pinned, the same implementation `crates/rout-crypto-core`
-already carries, and pinned here against NIST ACVP KATs — but it has
+Trade-off, stated plainly: `fips204 =0.5.2` is `#![deny(unsafe_code)]`,
+exact-pinned, the same implementation family `crates/rout-crypto-core`
+carries (at 0.4.6, pending its own advisory bump), and pinned here against NIST ACVP KATs — but it has
 **no formal proof**. `libcrux-ml-dsa` has hax/F* proofs for its
 portable field/NTT arithmetic and serialization, but is pre-1.0 and
 pulled 51 extra crate names into this lockfile (96 vs 69), including

@@ -5,7 +5,8 @@
 //!   `vectors/acvp-ml-dsa-65.json` — keyGen seed -> pk/sk hashes,
 //!   sigVer valid + invalid (too many hints / modified message /
 //!   modified signature). ACVP sigVer here is the internal
-//!   interface, so it runs through fips204's `_internal_verify`
+//!   interface, so it runs through fips204's `verify_internal`
+//!   (dev-only `acvp-internal` feature)
 //!   in tests only; production external verify (with context) is
 //!   additionally proven to reject that internal signature as an
 //!   external message, and the manifest tests sign/verify through
@@ -68,7 +69,7 @@ fn acvp_fips204_ml_dsa_65_kat() {
     #[allow(deprecated)]
     {
         assert!(
-            fips204::ml_dsa_65::_internal_verify(&pk, &message, &signature, &[]),
+            pk.verify_internal(&message, &signature),
             "ACVP valid sigVer must verify"
         );
         for invalid in vectors["sigver"]["invalid"]
@@ -80,7 +81,7 @@ fn acvp_fips204_ml_dsa_65_kat() {
                 .try_into()
                 .expect("sig len");
             assert!(
-                !fips204::ml_dsa_65::_internal_verify(&pk, &message, &signature, &[]),
+                !pk.verify_internal(&message, &signature),
                 "ACVP invalid sigVer tcId {} must refuse",
                 invalid["tcId"]
             );

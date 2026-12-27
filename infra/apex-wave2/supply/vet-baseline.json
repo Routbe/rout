@@ -952,7 +952,6 @@
     "rustls",
     "rustls-pki-types",
     "rustls-webpki",
-    "ryu",
     "semver",
     "serde",
     "serde_core",
@@ -983,7 +982,8 @@
     "windows_x86_64_gnullvm",
     "windows_x86_64_msvc",
     "zeroize",
-    "zeroize_derive"
+    "zeroize_derive",
+    "zmij"
    ],
    "first_party": [
     "rout-manifest-verify"
@@ -1016,7 +1016,6 @@
     "rustls",
     "rustls-pki-types",
     "rustls-webpki",
-    "ryu",
     "serde",
     "serde_core",
     "serde_derive",
@@ -1041,7 +1040,8 @@
     "windows_x86_64_gnullvm",
     "windows_x86_64_msvc",
     "zeroize",
-    "zeroize_derive"
+    "zeroize_derive",
+    "zmij"
    ],
    "tier1_count": 16,
    "tier1_crates": [
