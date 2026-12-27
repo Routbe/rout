@@ -221,8 +221,11 @@ def real_nft_tests():
         after = chain()
         assert counter(after, "@neon_pg4") > counter(before, "@neon_pg4"), \
             after
-        assert counter(after, "tcp dport 5432 counter drop") > \
-            counter(before, "tcp dport 5432 counter drop"), after
+        # nft renders the drop as: iifname "br-*" tcp dport 5432
+        # counter packets N bytes M drop
+        drop_needle = 'iifname "br-*" tcp dport 5432 counter'
+        assert counter(after, drop_needle) > \
+            counter(before, drop_needle), after
         print("neon_pg_packet_proof_ok member_accept non_member_drop")
 
         # DNS failure (fixture removed -> real NXDOMAIN): keep-last-good.

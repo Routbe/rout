@@ -9,7 +9,7 @@
     "ci/init.sql": "sha256:33b10e19bf98cdaad1beb5cca024d356dbf46d18d27d4934fe327f94c045c1b0",
     "ci/test-cron.py": "sha256:1572a5ef1cd23318004e166b0ca133308be7a61aaa69bc080fca60a15dc1c129",
     "ci/test-custody.py": "sha256:02f2f38c27d214631eebf7cd9591b3f0ccc1c2654d23a0c53e6901a058dd7cbd",
-    "ci/test-neon-pg-resolver.py": "sha256:d436b8d5dfa64f5fd7b710331f14e00effe264f6571f14107e0f22c030015430",
+    "ci/test-neon-pg-resolver.py": "sha256:a98641a982b5c22f5e51ec9cf1614e61c92ec0b646b2561f703a4a4f8e8e7e04",
     "ci/test-pull.py": "sha256:a7bae0970dc0ee786b7f0880d8c0e31607e036689df5a865b37dc2db6f98deb5",
     "ci/test-secrets.sh": "sha256:c67b11950c1538f1d1c504ed536a62d347e94e65a6f34c43e8ce882f0ea49100",
     "ci/test-storage-check.py": "sha256:c72fab2737f54668d913d6057725e15e4f5d9cc9047f97a6004ecb2004bc3060",
