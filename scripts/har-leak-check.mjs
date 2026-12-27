@@ -346,6 +346,11 @@ try {
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(`${base}/login`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
+    // Let the app settle (router redirects replace history.state)
+    // before planting, or the plant races the redirect and the
+    // control reads a state the app legitimately overwrote.
+    await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
+    await page.waitForTimeout(1_000);
     const plantedOk = await page.evaluate(async (plant) => {
       performance.mark(plant);
       history.replaceState({ plant }, "", location.pathname);
@@ -370,6 +375,12 @@ try {
       return true;
     }, planted).catch(() => false);
     check("surface negative control: plant written", plantedOk);
+    // Re-plant the two surfaces a router navigation can overwrite,
+    // immediately before reading them back.
+    await page.evaluate((plant) => {
+      history.replaceState({ plant }, "", location.pathname);
+      window.name = plant;
+    }, planted).catch(() => {});
     const surfaces = await page.evaluate(collectCanarySurfaces)
       .catch((e) => ({ errors: [String(e?.name ?? "evaluate failed")], counts: {}, performanceEntryKinds: [], performance: "", indexedDB: "", cacheStorage: "", historyState: "", windowName: "", localStorage: "", sessionStorage: "" }));
     check("surface negative control: surfaces readable", surfaces.errors.length === 0, surfaces.errors.join("; "));
