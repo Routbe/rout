@@ -1034,6 +1034,25 @@
     "zeroize",
     "zeroize_derive",
     "zmij"
+   ],
+   "tier1_count": 16,
+   "tier1_crates": [
+    "bitflags",
+    "block-buffer",
+    "cc",
+    "cfg-if",
+    "find-msvc-tools",
+    "generic-array",
+    "once_cell",
+    "proc-macro2",
+    "quote",
+    "rustc_version",
+    "semver",
+    "shlex",
+    "syn",
+    "typenum",
+    "unicode-ident",
+    "version_check"
    ]
   },
   "tools/rout-verify/Cargo.lock": {
