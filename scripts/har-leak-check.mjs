@@ -21,14 +21,19 @@
  * response headers and bodies), history.state, or window.name.
  * Every surface scanner is first proven against a planted canary in
  * a throwaway context, so a scanner that cannot read a surface
- * fails instead of passing it. sessionStorage is reported
- * separately: /sign
- * deliberately stashes its fragment there for the sign-in detour
- * (src/routes/sign.$requestId.tsx), so it is counted, not failed.
- * The final URL must be fragment-free on every page: /sign and
- * /w/<slug>/ask both strip the fragment after reading it, so a
- * canary still in the address bar (history/shoulder-surfing
- * exposure) fails the gate.
+ * fails instead of passing it. sessionStorage fails on every page,
+ * /sign included: the redirect-hop shim (src/lib/fragment-hop.ts)
+ * stashes the fragment one-shot, the clean route removeItem()s it
+ * immediately into memory, and /sign re-stashes only on an explicit
+ * sign-in click — never on page load.
+ * The redirect-hop itself is asserted per leg from the HAR: the
+ * first document for the fragment path is the shim (no rout-hop
+ * marker, Referrer-Policy: no-referrer, zero /assets/ requests
+ * before the clean document — 0 app bundle on the landing), the
+ * second document is the clean ?rout-hop=1 URL, history grows by
+ * exactly the initial navigation (location.replace, no extra
+ * entry), the PerformanceNavigationTiming entry is fragment-free,
+ * and the final URL carries neither canary nor hop marker.
  *
  * Authenticated vault leg: when HAR_VAULT_STORAGE_STATE (Playwright
  * storageState of the seeded fixture member) and HAR_VAULT_CLAIM_CODE
@@ -104,7 +109,7 @@ async function collectCanarySurfaces() {
   const out = {
     performance: "", indexedDB: "", cacheStorage: "", historyState: "",
     windowName: "", localStorage: "", sessionStorage: "",
-    counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0 },
+    counts: { performanceEntries: 0, indexedDbDatabases: 0, cacheNames: 0, historyLength: 0 },
     // Entry shapes only (type, fragment present, name length): the
     // canary itself is never passed into the page to classify a hit.
     performanceEntryKinds: [],
@@ -168,6 +173,7 @@ async function collectCanarySurfaces() {
       .map((e) => `${e.entryType} ${e.name} ${e.initiatorType ?? ""}`)
       .join("\n"));
   } catch (e) { out.errors.push(`performance: ${e?.name ?? "error"}`); }
+  try { out.counts.historyLength = history.length; } catch { /* counted below */ }
   try { out.historyState = cap("historyState", await ser(history.state)); }
   catch (e) { out.errors.push(`historyState: ${e?.name ?? "error"}`); }
   try { out.windowName = String(window.name ?? ""); }
@@ -250,12 +256,42 @@ function checkSurfaces(label, surfaces, needles) {
       `perf=${surfaces.counts.performanceEntries} idb=${surfaces.counts.indexedDbDatabases} caches=${surfaces.counts.cacheNames}`);
   check(`${label}: Performance entries captured`, surfaces.counts.performanceEntries > 0,
     `${surfaces.counts.performanceEntries} entries`);
+  const navKinds = (surfaces.performanceEntryKinds ?? []).filter((k) => k.startsWith("navigation:"));
+  check(`${label}: PerformanceNavigationTiming entry fragment-free`,
+    navKinds.length > 0 && navKinds.every((k) => k.startsWith("navigation:nohash:")),
+    navKinds.join(",") || "(no navigation entry)");
   for (const [key, human] of SURFACES) {
     const hits = needles.filter((n) => n && surfaces[key].includes(n)).length;
     const kinds = key === "performance" && hits > 0
       ? ` entry-kinds=${(surfaces.performanceEntryKinds ?? []).join(",")}` : "";
     check(`${label}: 0 canary in ${human}`, hits === 0, `${hits} hits${kinds}`);
   }
+}
+
+/**
+ * Redirect-hop evidence from the HAR of one leg: shim document first
+ * (no marker, no-referrer, no app bundle before the clean document),
+ * clean document second, and no extra history entry for the hop.
+ */
+function checkHopEvidence(label, entries, pathname, initialHistory, finalHistory) {
+  const docs = entries
+    .map((e, i) => ({ e, i, url: new URL(e.request?.url ?? "http://invalid/") }))
+    .filter((d) => d.url.pathname === pathname);
+  const shim = docs.find((d) => d.url.searchParams.get("rout-hop") !== "1");
+  const clean = docs.find((d) => d.url.searchParams.get("rout-hop") === "1");
+  check(`${label}: landing shim served before clean document`,
+    Boolean(shim && clean && shim.i < clean.i),
+    `docs=${docs.map((d) => d.url.search || "(none)").join(",")}`);
+  const referrerPolicy = (shim?.e.response?.headers ?? [])
+    .find((h) => h.name.toLowerCase() === "referrer-policy")?.value ?? "";
+  check(`${label}: shim Referrer-Policy no-referrer`, referrerPolicy === "no-referrer", referrerPolicy || "(absent)");
+  const assetsBeforeClean = clean
+    ? entries.slice(0, clean.i).filter((e) => (e.request?.url ?? "").includes("/assets/")).length
+    : -1;
+  check(`${label}: 0 app bundle before clean document (shim only)`,
+    assetsBeforeClean === 0, `${assetsBeforeClean} asset requests`);
+  check(`${label}: no extra history entry for the hop`,
+    finalHistory <= initialHistory + 1, `history ${initialHistory} -> ${finalHistory}`);
 }
 
 // Negative control first: a scanner that cannot find a planted canary
@@ -278,16 +314,19 @@ function checkSurfaces(label, surfaces, needles) {
 const pages = [
   {
     name: "sign",
+    pathname: "/sign/00000000-0000-4000-8000-000000000000",
     url: (c) => `${base}/sign/00000000-0000-4000-8000-000000000000#k=${c}`,
     expectUrlClean: true,
   },
   {
     name: "workspace-ask",
+    pathname: "/w/har-leak-probe/ask",
     url: (c) => `${base}/w/har-leak-probe/ask#token=${c}`,
-    expectUrlClean: true, // fragment stripped after read (WorkspaceAskPage)
+    expectUrlClean: true,
   },
   {
     name: "vault-claim-redirect",
+    pathname: "/studio/workspaces/claim",
     url: (c) => `${base}/studio/workspaces/claim#rvh1_${"0".repeat(32)}_${c}`,
     expectUrlClean: true,
   },
@@ -349,6 +388,7 @@ try {
     const consoleTexts = [];
     page.on("console", (m) => consoleTexts.push(m.text()));
     page.on("pageerror", (e) => consoleTexts.push(String(e)));
+    const initialHistory = await page.evaluate(() => history.length).catch(() => 0);
     let navError = "";
     try {
       await page.goto(spec.url(secret), { waitUntil: "networkidle", timeout: 60_000 });
@@ -379,13 +419,10 @@ try {
     check(`${spec.name}: 0 canary on the wire (urls/headers/bodies)`, wireHits === 0, `${wireHits} hits`);
     check(`${spec.name}: 0 canary in console/pageerror`, consoleHits === 0, `${consoleHits} hits`);
     check(`${spec.name}: 0 canary in localStorage`, localHits === 0, `${localHits} hits`);
-    if (spec.name === "sign") {
-      notes.push(`note ${spec.name}: sessionStorage canary ${sessionHits ? "present (by design on /sign)" : "absent"}`);
-    } else {
-      check(`${spec.name}: 0 canary in sessionStorage`, sessionHits === 0, `${sessionHits} hits`);
-    }
+    check(`${spec.name}: 0 canary in sessionStorage`, sessionHits === 0, `${sessionHits} hits`);
     checkSurfaces(spec.name, surfaces, [secret]);
-    const urlClean = !finalUrl.includes(secret);
+    checkHopEvidence(spec.name, entries, spec.pathname, initialHistory, surfaces.counts.historyLength);
+    const urlClean = !finalUrl.includes(secret) && !finalUrl.includes("rout-hop");
     check(`${spec.name}: fragment stripped from final URL`, urlClean && spec.expectUrlClean);
   }
   const storageState = process.env.HAR_VAULT_STORAGE_STATE;
@@ -404,6 +441,7 @@ try {
     const consoleTexts = [];
     page.on("console", (m) => consoleTexts.push(m.text()));
     page.on("pageerror", (e) => consoleTexts.push(String(e)));
+    const initialHistory = await page.evaluate(() => history.length).catch(() => 0);
     await page.goto(`${base}/studio/workspaces/claim#${claimCode}`, { waitUntil: "domcontentloaded", timeout: 60_000 })
       .catch(() => {});
     // Proof the authenticated decrypt really happened: the summary
@@ -433,9 +471,12 @@ try {
     check("vault-claim-authenticated: 0 canary in sessionStorage",
       !surfaces.sessionStorage.includes(secret));
     checkSurfaces("vault-claim-authenticated", surfaces, [secret]);
+    checkHopEvidence("vault-claim-authenticated", entries, "/studio/workspaces/claim",
+      initialHistory, surfaces.counts.historyLength);
     check("vault-claim-authenticated: stayed on the claim page (no sign-in redirect)",
       new URL(finalUrl).pathname === "/studio/workspaces/claim", new URL(finalUrl).pathname);
-    check("vault-claim-authenticated: fragment stripped from final URL", !finalUrl.includes(secret));
+    check("vault-claim-authenticated: fragment stripped from final URL",
+      !finalUrl.includes(secret) && !finalUrl.includes("rout-hop"));
 
     // Adversarial API negatives: the real claim code must not open
     // for anyone but the seeded member with the exact proof, and
@@ -473,6 +514,7 @@ try {
       const negConsole = [];
       negPage.on("console", (m) => negConsole.push(m.text()));
       negPage.on("pageerror", (e) => negConsole.push(String(e)));
+      const negInitialHistory = await negPage.evaluate(() => history.length).catch(() => 0);
       await negPage.goto(`${base}/studio/workspaces/claim#${neg.code}`,
         { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
       // Settle = alert rendered, sign-in route, or (the failure we
@@ -504,8 +546,10 @@ try {
       check(`${neg.name}: 0 canary in sessionStorage`,
         neg.needles.every((needle) => !negSurfaces.sessionStorage.includes(needle)));
       checkSurfaces(neg.name, negSurfaces, neg.needles);
+      checkHopEvidence(neg.name, negEntries, "/studio/workspaces/claim",
+        negInitialHistory, negSurfaces.counts.historyLength);
       check(`${neg.name}: fragment stripped from final URL`,
-        neg.needles.every((needle) => !negUrl.includes(needle)));
+        neg.needles.every((needle) => !negUrl.includes(needle)) && !negUrl.includes("rout-hop"));
     }
   } else if (requireVaultFixture) {
     check("vault-claim-authenticated: fixture present (--require-authenticated-vault)", false,

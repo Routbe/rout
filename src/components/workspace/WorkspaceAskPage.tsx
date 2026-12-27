@@ -10,6 +10,7 @@ import { b64uDecode, b64uEncode } from "@/lib/booking-engine/sealed-booking";
 import { useI18n } from "@/lib/i18n";
 import { getWsAnswer, getWsAskPage, submitWsQuestion } from "@/lib/workspace-ask.functions";
 import { WS_ASK_MAX_LENGTH, wsAskCanSend, wsAskSendErrorKey, wsAskStatusKey, wsAskTokenFromHash } from "@/lib/workspace-ask-view";
+import { takeFragmentHop } from "@/lib/fragment-hop";
 
 type Props = { data: Awaited<ReturnType<typeof getWsAskPage>>; slug: string };
 type View =
@@ -40,16 +41,14 @@ export function WorkspaceAskPage({ data, slug }: Props) {
   const fetchAnswer = useServerFn(getWsAnswer);
 
   useEffect(() => {
-    // Read the reply token, then strip it from the address bar and
-    // history (same rule as /sign): the fragment is a bearer secret,
-    // it must not linger where shoulder-surfing, screenshots or a
-    // copied URL can leak it. The token lives in state only;
-    // copyLink rebuilds the return link from state on demand.
-    const fromHash = wsAskTokenFromHash(window.location.hash);
-    if (window.location.hash) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    setToken(fromHash);
+    // Redirect-hop (src/lib/fragment-hop.ts): the landing shim moved
+    // the reply token out of the navigation entry before the app
+    // loaded; take it one-shot here (removeItem immediately). The
+    // token lives in state only; copyLink rebuilds the return link
+    // from state on demand.
+    const taken = takeFragmentHop();
+    const fromHash = taken ? wsAskTokenFromHash(taken) : null;
+    if (fromHash) setToken(fromHash);
   }, []);
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import { sanitizePdf, type SanitizeResult } from "@/lib/sign/pdf-sanitizer";
 import { maySign } from "@/lib/sign/sign-rules";
 import { keyFromFragment } from "@/lib/sign/sign-envelope";
 import { b64ToBytes, bytesToB64 } from "@/lib/sign/b64";
+import { stashFragmentHop, takeFragmentHop } from "@/lib/fragment-hop";
 
 const title = "Document ondertekenen — ROUT Sign";
 const description = "Lees het opgeschoonde document volledig en bevestig je handtekening met je passkey.";
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/sign/$requestId")({
 });
 
 type Opened = NonNullable<Awaited<ReturnType<typeof openSignRequestFn>>>;
-const stashKey = (id: string) => `rout.sign.k.${id}`;
+const legacyStashKey = (id: string) => `rout.sign.k.${id}`;
 
 function SignRequestPage() {
   const { requestId } = Route.useParams();
@@ -55,14 +56,26 @@ function SignRequestPage() {
   const [done, setDone] = useState(false);
   const [pqState, setPqState] = useState<"checking" | "valid" | "invalid" | "unavailable" | null>(null);
 
-  // The key lives only in the fragment; it is kept for this tab across the sign-in detour, then the URL is cleaned.
+  // Redirect-hop (src/lib/fragment-hop.ts): the landing shim already
+  // moved the fragment out of the navigation entry; take it one-shot
+  // here — removeItem runs immediately and the key lives in state
+  // only. It returns to sessionStorage solely if the visitor clicks
+  // through to sign-in (below), never on page load.
   useEffect(() => {
-    const fromHash = window.location.hash.length > 1 ? window.location.hash : null;
-    if (fromHash) {
-      sessionStorage.setItem(stashKey(requestId), fromHash);
-      history.replaceState(null, "", window.location.pathname);
+    const taken = takeFragmentHop();
+    if (taken) {
+      setFragment(taken);
+      return;
     }
-    setFragment(fromHash ?? sessionStorage.getItem(stashKey(requestId)));
+    // Pre-hop tabs may still hold the old stash key; consume + remove
+    // it so no copy lingers in sessionStorage after the upgrade.
+    try {
+      const legacy = sessionStorage.getItem(legacyStashKey(requestId));
+      sessionStorage.removeItem(legacyStashKey(requestId));
+      if (legacy) setFragment(legacy);
+    } catch {
+      /* storage unavailable; the original link still works */
+    }
   }, [requestId]);
 
   useEffect(() => {
@@ -143,7 +156,6 @@ function SignRequestPage() {
       );
       if (res?.result === "ok") {
         setDone(true);
-        sessionStorage.removeItem(stashKey(requestId));
       } else toast.error(t(`sign.result.${res?.result ?? "invalid_input"}`));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("sign.error.generic"));
@@ -177,7 +189,7 @@ function SignRequestPage() {
         <section className="space-y-3 rounded-2xl border border-border p-5 text-sm">
           <p>{t("sign.request.signIn")}</p>
           <Button asChild className="min-h-11">
-            <Link to="/auth/$authView" params={{ authView: "sign-in" }} search={{ redirect: `/sign/${requestId}` } as never}>{t("sign.request.signInButton")}</Link>
+            <Link to="/auth/$authView" params={{ authView: "sign-in" }} search={{ redirect: `/sign/${requestId}` } as never} onClick={() => { if (fragment) stashFragmentHop(window.location.pathname, fragment); }}>{t("sign.request.signInButton")}</Link>
           </Button>
         </section>
       )}

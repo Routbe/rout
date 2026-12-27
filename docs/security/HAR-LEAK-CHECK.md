@@ -29,16 +29,45 @@ passing. Surface reads are size-capped and truncation fails
 closed. HAR files are scanned and deleted in-process and are
 never uploaded as artifacts.
 
+Redirect-hop (the PerformanceNavigationTiming fix): Chrome keeps the
+initial URL — fragment included — in the navigation timing entry for
+the life of the document, even after `replaceState` strips the
+address bar, so a fragment read by the app document stays readable
+by any later same-origin script. A browser document navigation to
+the three pages above therefore first receives a minimal landing
+shim from `src/server.ts` (inline nonce script only, zero app
+bundle, `Referrer-Policy: no-referrer`; `src/lib/fragment-hop.ts`).
+The shim stashes the fragment one-shot in `sessionStorage` under a
+pathname-scoped key and `location.replace()`s to the same URL plus
+`?rout-hop=1` — no extra history entry — so the app document's
+navigation entry, history and Referer never carry the fragment. The
+clean route takes the value exactly once (`removeItem` immediately,
+then memory/component state only) and strips the hop marker. The
+gate asserts this per leg from the HAR: shim document before the
+clean document, `no-referrer` on the shim, zero `/assets/` requests
+before the clean document, history growth of exactly the initial
+navigation, a fragment-free navigation entry, and a final URL with
+neither canary nor hop marker. `sessionStorage` fails on every leg,
+`/sign` included: it re-stashes only when the visitor explicitly
+clicks through to sign-in, never on page load.
+
 Known, deliberately reported (not failed) behaviour:
 
-- `/sign/<id>` stashes the fragment in `sessionStorage`
-  (`rout.sign.k.<id>`) so it survives the sign-in detour, then strips
-  it from the URL. The gate counts this separately.
-- `/w/<slug>/ask` strips its fragment after reading the reply token
-  (token lives in component state; the copy-link action rebuilds the
-  return link from state). The gate now fails if any page leaves the
-  canary in the final URL or in `sessionStorage` (except `/sign`,
-  above).
+- The shim is served only on real browser document navigations
+  (`Sec-Fetch-Dest: document` / `Sec-Fetch-Mode: navigate`).
+  Crawlers and API clients keep receiving the rendered app (OG
+  tags, canonical, JSON-LD), and a browser too old to send
+  Sec-Fetch headers likewise gets the app directly and keeps the
+  old `replaceState` behaviour — its navigation entry can still
+  retain the fragment. That residual is accepted for crawler
+  correctness, not hidden.
+- If `sessionStorage` is unavailable in the shim, the hop still
+  happens and the secret is lost; the visitor reopens the original
+  link. Keeping the fragment in the app document instead would
+  reopen the navigation-entry leak.
+- The vault secret held in memory by the auth gate survives an
+  in-document sign-in return, not a full reload — the same as the
+  fragment did before the hop.
 - The vault claim runs twice. Unauthenticated, it proves the
   sign-in redirect and page load carry no secret. Authenticated, it
   runs against an ephemeral seeded fixture
