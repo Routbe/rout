@@ -108,7 +108,9 @@ function textField(value: string, cap: number, what: string, allowEmpty = false)
   return field(value, cap, what);
 }
 
-export function validateKr2BrokerConfig(config: Kr2BrokerConfig): Kr2BrokerConfig {
+export function validateKr2BrokerConfig(
+  config: Kr2BrokerConfig,
+): Kr2BrokerConfig & { timeoutMs: number } {
   if (
     !config.socketPath.startsWith("/") ||
     config.socketPath.includes("\0") ||
