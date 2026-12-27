@@ -71,7 +71,10 @@ async function fakeBroker(
   dir = mkdtempSync(join(tmpdir(), "kr2-broker-test-"));
   const socketPath = join(dir, "kr2.sock");
   const requests: Captured[] = [];
-  server = createServer((socket: Socket) => {
+  // allowHalfOpen: a null handler response must truly hang (client
+  // half-close must not make the double close its side, or the
+  // client sees truncated instead of its own timeout).
+  server = createServer({ allowHalfOpen: true }, (socket: Socket) => {
     const chunks: Uint8Array[] = [];
     socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
     socket.on("end", () => {
