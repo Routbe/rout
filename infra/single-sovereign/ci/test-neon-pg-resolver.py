@@ -3,21 +3,30 @@
 
 Default mode (no root): real resolver logic with an injected query
 boundary (the validating-Unbound wire answers, named as such) and a
-recording nft runner. Asserts the atomic shape, DNSSEC AD refusal,
+recording nft runner. Asserts the atomic shape, the DNSSEC reality
+of the Neon zone (aws.neon.tech is demonstrably unsigned, checked
+2026-12-27: AD-less NOERROR from the validator boots and is logged
+dnssec=insecure_unsigned_zone, while AD stays mandatory outside the
+insecure suffix and validator SERVFAIL keeps last-good),
 pinned-EU-CIDR intersection refusal, rebinding refusal, region/config
-refusal, TTL cap, keep-last-good with degraded/alert/expired ages,
-rotation grace, host-change grace cut, and that credentials/hostname
-never reach stdout or state. The DNS wire parser itself is tested
-with crafted packets: AD present/absent, SERVFAIL, CNAME chain,
-off-chain address, compression pointers, truncation.
+refusal (including the real ep-<id>[-pooler].c-<n>.<region> host
+shape Neon serves today), TTL cap, keep-last-good with
+degraded/alert/expired ages, rotation grace, host-change grace cut,
+and that credentials/hostname never reach stdout or state. The DNS
+wire parser itself is tested with crafted packets: AD
+present/absent, SERVFAIL, CNAME chain, off-chain address,
+compression pointers, truncation.
 
 --real-nft mode (CI, root): real nft binary + a fake validating DNS
 server on 127.0.0.1:<ephemeral> speaking the real wire protocol
-(AD set, in-pin answer), the real bundle ruleset, and a real packet
-proof from a netns on a br-* veth: SYN to the set member on 5432
+(in-pin answer), the real bundle ruleset, and a real packet proof
+from a netns on a br-* veth: SYN to the set member on 5432
 increments the neon accept counter, SYN to a non-member increments
 the explicit 5432 drop counter. Then the DNS server answers without
-AD (unsigned/bogus): keep-last-good, set unchanged, exit 0 degraded.
+AD (the real unsigned Neon zone): the set is applied fresh, exit 0,
+marker dnssec=insecure_unsigned_zone -- no boot lockout. Then it
+SERVFAILs (bogus/stripped at the validator): keep-last-good, set
+unchanged, exit 0 degraded.
 """
 import contextlib
 import importlib.util
@@ -40,7 +49,10 @@ spec = importlib.util.spec_from_file_location(
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-HOST = "ep-ci-pooler.eu-central-1.aws.neon.tech"
+# The shape Neon actually serves today, cell label included
+# (verified against the live endpoint 2026-12-27). The older
+# 5-label form without c-<n> is asserted accepted below.
+HOST = "ep-ci-pooler.c-5.eu-central-1.aws.neon.tech"
 URL = f"postgres://ciuser:cipassword@{HOST}/rout?sslmode=verify-full"
 # In-pin fixture addresses (AWS AMAZON eu-central-1, see
 # neon-eu-cidrs.json) and out-of-pin global addresses.
@@ -54,7 +66,7 @@ OUT6 = "2606:2800:220:1:248:1893:25c8:1946"
 NOW0 = 1798379000
 
 
-def fake_query(answers, ttl=60):
+def fake_query(answers, ttl=60, ad=True):
     """answers: dict qtype_name -> [ip, ...] or an Exception."""
     def query(host, qtype_name):
         if isinstance(answers, Exception):
@@ -63,7 +75,7 @@ def fake_query(answers, ttl=60):
         if isinstance(ips, Exception):
             raise ips
         return (ttl if ips else None), [ipaddress.ip_address(i)
-                                        for i in ips]
+                                        for i in ips], ad
     return query
 
 
@@ -79,7 +91,7 @@ class NftRecorder:
 
 
 def run_case(tmp, url=URL, answers=None, ttl=60, now=NOW0, nft=None,
-             state=None):
+             state=None, ad=True):
     env = tmp / "runtime.env"
     env.write_text(f"DATABASE_URL='{url}'\n")
     mod.RUNTIME_ENVS = [str(env)]
@@ -90,7 +102,7 @@ def run_case(tmp, url=URL, answers=None, ttl=60, now=NOW0, nft=None,
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = mod.main(now=now, query=fake_query(
-            answers if answers is not None else {"A": [IN4]}, ttl),
+            answers if answers is not None else {"A": [IN4]}, ttl, ad),
             run=nft)
     return rc, buf.getvalue(), nft
 
@@ -115,38 +127,54 @@ def wire_packet(name, qtype, answers, ad=True, rcode=0, query_id=7,
 def wire_tests():
     a = ipaddress.ip_address(IN4).packed
     # Validated answer with compression pointer parses.
-    ttl, ips = mod.parse_response(
+    ttl, ips, ad = mod.parse_response(
         wire_packet(HOST, 1, [(HOST, 1, a)]), 7, HOST, 1)
-    assert ttl == 120 and [str(i) for i in ips] == [IN4]
-    # No AD bit: refused whole (unsigned/bogus/unvalidated).
+    assert ttl == 120 and [str(i) for i in ips] == [IN4] and ad
+    # DNSSEC-strict by default: no AD bit, refused whole. This is
+    # the rule wherever a zone demonstrably signs.
     try:
         mod.parse_response(wire_packet(HOST, 1, [(HOST, 1, a)],
                                        ad=False), 7, HOST, 1)
-        raise AssertionError("AD-less answer accepted")
+        raise AssertionError("AD-less answer accepted under strict")
     except mod.ResolutionError as e:
         assert str(e) == "dnssec_not_validated", e
-    # SERVFAIL (bogus DNSSEC at the validator) refused.
+    # The Neon suffix is the one demonstrably unsigned exception
+    # (2026-12-27: no DS at the aws.neon.tech delegation, signed
+    # NSEC proof, endpoint AD=0): AD-less NOERROR parses and
+    # reports ad=False, never dressed up as validated.
+    assert not mod.dnssec_ad_required(HOST)
+    assert mod.dnssec_ad_required("db.example.com")
+    assert mod.dnssec_ad_required("neon.tech")
+    ttl, ips, ad = mod.parse_response(
+        wire_packet(HOST, 1, [(HOST, 1, a)], ad=False), 7, HOST, 1,
+        mod.dnssec_ad_required(HOST))
+    assert [str(i) for i in ips] == [IN4] and not ad
+    # SERVFAIL (bogus/stripped DNSSEC at the validator) refused
+    # even for the unsigned suffix: insecure is not bogus.
     try:
-        mod.parse_response(wire_packet(HOST, 1, [], rcode=2), 7, HOST, 1)
+        mod.parse_response(wire_packet(HOST, 1, [], rcode=2), 7, HOST, 1,
+                           mod.dnssec_ad_required(HOST))
         raise AssertionError("SERVFAIL accepted")
     except mod.ResolutionError as e:
         assert str(e) == "dns_rcode_2", e
     # CNAME chain: address owned by the target counts, TTL is the min.
-    target = "pooler.eu-central-1.aws.neon.tech"
+    # Real chain shape: endpoint CNAMEs to the cell name.
+    target = "c-5.eu-central-1.aws.neon.tech"
     packet = wire_packet(HOST, 1, [
         (HOST, 5, mod.encode_name(target)), (target, 1, a)], ttl=90)
-    ttl, ips = mod.parse_response(packet, 7, HOST, 1)
-    assert [str(i) for i in ips] == [IN4] and ttl == 90
+    ttl, ips, ad = mod.parse_response(packet, 7, HOST, 1)
+    assert [str(i) for i in ips] == [IN4] and ttl == 90 and ad
     # Off-chain address is ignored, leaving an empty answer.
     packet = wire_packet(HOST, 1, [("evil.example.com", 1, a)])
-    ttl, ips = mod.parse_response(packet, 7, HOST, 1)
+    ttl, ips, ad = mod.parse_response(packet, 7, HOST, 1)
     assert ips == [], ips
     # Query asks for DNSSEC: RD+AD flags and DO in the OPT.
     query = mod.build_query(HOST, 1, 7)
     _id, flags, _qd, _an, _ns, ar = struct.unpack("!HHHHHH", query[:12])
     assert flags & 0x0100 and flags & 0x0020 and ar == 1, hex(flags)
     assert query[-6:-2] == struct.pack("!I", 0x00008000), query.hex()
-    print("neon_pg_wire_ok ad_required cname_chain off_chain_ignored")
+    print("neon_pg_wire_ok ad_strict_except_unsigned_neon "
+          "servfail_refused cname_chain off_chain_ignored")
 
 
 def unit_tests():
@@ -156,7 +184,7 @@ def unit_tests():
     rc, out, nft = run_case(tmp, answers={"A": [IN4], "AAAA": [IN6]},
                             ttl=3600)
     assert rc == 0, out
-    assert "source=dnssec ttl=300 v4=1 v6=1" in out, out
+    assert "source=validating_resolver dnssec=ad ttl=300" in out, out
     assert "cipassword" not in out and HOST not in out, out
     assert [c[0][1] for c in nft.calls] == ["-c", "-f"], nft.calls
     txn = nft.calls[1][1].decode()
@@ -166,15 +194,41 @@ def unit_tests():
     state = json.loads((tmp / "last-good.json").read_text())
     assert state["schema"] == 2 and state["hosts"] == [HOST]
     assert state["ttl_effective"] == 300 and state["pin_sync_token"]
+    assert state["dnssec"] == "ad", state
     assert "cipassword" not in json.dumps(state)
     assert oct((tmp / "last-good.json").stat().st_mode)[-3:] == "600"
 
-    # DNSSEC failure with fresh last-good: re-apply, degraded, exit 0.
+    # Boot-lockout regression, the real Neon zone: AD-less NOERROR
+    # from the validator with NO last-good at all must apply the
+    # in-pin set and exit 0, logged honestly as insecure. The old
+    # AD-required rule could never pass here (aws.neon.tech has no
+    # DS), so the app would have started without DB egress forever.
+    tmp_insecure = pathlib.Path(tempfile.mkdtemp(prefix="neon-pg-test-"))
+    rc, out, nft = run_case(tmp_insecure, answers={"A": [IN4]},
+                            ad=False)
+    assert rc == 0, out
+    assert "source=validating_resolver" in out, out
+    assert "dnssec=insecure_unsigned_zone" in out, out
+    assert "alert=" not in out, out
+    assert IN4 in nft.calls[-1][1].decode()
+    state = json.loads((tmp_insecure / "last-good.json").read_text())
+    assert state["dnssec"] == "insecure_unsigned_zone", state
+
+    # Older 5-label host shape (no cell label) still accepted.
     rc, out, nft = run_case(
-        tmp, answers=mod.ResolutionError("dnssec_not_validated"),
+        tmp_insecure,
+        url="postgres://u:p@ep-ci-pooler.eu-central-1.aws.neon.tech"
+            "/rout?sslmode=verify-full",
+        answers={"A": [IN4]}, ad=False, now=NOW0 + 10)
+    assert rc == 0 and "dnssec=insecure_unsigned_zone" in out, out
+
+    # Validator SERVFAIL (bogus/stripped) with fresh last-good:
+    # re-apply, degraded, exit 0. Insecure never means bogus.
+    rc, out, nft = run_case(
+        tmp, answers=mod.ResolutionError("dns_rcode_2"),
         now=NOW0 + 100)
     assert rc == 0 and "source=last_good alert=degraded" in out, out
-    assert "reason=dnssec_not_validated" in out, out
+    assert "reason=dns_rcode_2" in out, out
     txn = nft.calls[-1][1].decode()
     assert IN4 in txn and "add element" in txn, txn
 
@@ -196,7 +250,7 @@ def unit_tests():
     # Failure with no last-good: fail-closed, nft never invoked.
     tmp2 = pathlib.Path(tempfile.mkdtemp(prefix="neon-pg-test-"))
     rc, out, nft = run_case(
-        tmp2, answers=mod.ResolutionError("dnssec_not_validated"))
+        tmp2, answers=mod.ResolutionError("dns_rcode_2"))
     assert rc == 1 and "no_last_good" in out, out
     assert nft.calls == [], nft.calls
 
@@ -222,6 +276,10 @@ def unit_tests():
     for bad in ("postgres://u:p@db.example.com/rout",
                 f"postgres://u:p@ep-x.eu-central-1.aws.neon.tech.evil.com/rout",
                 "postgres://u:p@ep-x.us-east-1.aws.neon.tech/rout",
+                "postgres://u:p@ep-x.c-5.us-east-1.aws.neon.tech/rout",
+                "postgres://u:p@ep-x.x-5.eu-central-1.aws.neon.tech/rout",
+                "postgres://u:p@db-x.c-5.eu-central-1.aws.neon.tech/rout",
+                "postgres://u:p@ep-x.c-5.eu-central-1.aws.neon.tech.evil.com/rout",
                 f"postgres://u:p@{HOST}:6432/rout"):
         rc, out, nft = run_case(tmp, url=bad, now=NOW0 + 300)
         assert rc == 1 and "reason=config_" in out, (bad, out)
@@ -259,7 +317,8 @@ def unit_tests():
                             now=NOW0 + 100200, nft=NftRecorder(fail=True))
     assert rc == 1 and "nft_apply_failed" in out, out
     assert (tmp / "last-good.json").read_text() == before
-    print("neon_pg_resolver_unit_ok dnssec_pin_ttl_last_good_alert")
+    print("neon_pg_resolver_unit_ok unsigned_neon_boots "
+          "pin_ttl_last_good_alert")
 
 
 def counter(chain_text, needle):
@@ -272,13 +331,16 @@ def counter(chain_text, needle):
 class FakeValidator(threading.Thread):
     """Wire-protocol stand-in for the validating Unbound (named).
 
-    Answers A with an in-pin address and AD set, AAAA NODATA with AD;
-    flip .ad off to simulate an unsigned/bogus zone answer.
+    Answers A with an in-pin address, AAAA NODATA. Flip .ad off to
+    simulate the real unsigned Neon zone (NOERROR, AD=0); set
+    .rcode=2 to simulate the validator refusing a bogus/stripped
+    answer with SERVFAIL.
     """
 
     def __init__(self):
         super().__init__(daemon=True)
         self.ad = True
+        self.rcode = 0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.port = self.sock.getsockname()[1]
@@ -297,6 +359,7 @@ class FakeValidator(threading.Thread):
                 answers = [(name, 1, ipaddress.ip_address(IN4).packed)]
             self.sock.sendto(
                 wire_packet(name, qtype, answers, ad=self.ad,
+                            rcode=self.rcode,
                             query_id=query_id, ttl=60), peer)
 
 
@@ -306,7 +369,7 @@ def real_nft_tests():
     env_file = tmp / "runtime.env"
     env_file.write_text(
         "DATABASE_URL='postgres://ciuser:cipassword@"
-        "ep-ci-pooler.eu-central-1.aws.neon.tech/rout"
+        "ep-ci-pooler.c-5.eu-central-1.aws.neon.tech/rout"
         "?sslmode=verify-full'\n")
     validator = FakeValidator()
     validator.start()
@@ -328,8 +391,8 @@ def real_nft_tests():
         r = sh([sys.executable,
                 str(BUNDLE / "scripts/rout-neon-pg-resolver.py")],
                env=resolver_env)
-        assert "source=dnssec" in r.stdout and "v4=1" in r.stdout, \
-            r.stdout
+        assert "source=validating_resolver dnssec=ad" in r.stdout \
+            and "v4=1" in r.stdout, r.stdout
         assert "cipassword" not in r.stdout + r.stderr
         filled = sh(["nft", "list", "set", "inet", "rout_single",
                      "neon_pg4"]).stdout
@@ -371,18 +434,32 @@ def real_nft_tests():
             counter(before, drop_needle), after
         print("neon_pg_packet_proof_ok member_accept non_member_drop")
 
-        # AD-less answer (unsigned/bogus zone): refused whole,
-        # keep-last-good re-applies the previous set, exit 0 degraded.
+        # AD-less NOERROR (the real unsigned aws.neon.tech zone):
+        # applied fresh through validator + EU pin, exit 0, honest
+        # insecure marker. This is the boot-lockout regression: the
+        # old AD-required rule failed here forever.
         validator.ad = False
         r = sh([sys.executable,
                 str(BUNDLE / "scripts/rout-neon-pg-resolver.py")],
                env=resolver_env)
-        assert "source=last_good" in r.stdout, r.stdout
-        assert "dnssec_not_validated" in r.stdout, r.stdout
+        assert "source=validating_resolver" in r.stdout, r.stdout
+        assert "dnssec=insecure_unsigned_zone" in r.stdout, r.stdout
         still = sh(["nft", "list", "set", "inet", "rout_single",
                     "neon_pg4"]).stdout
         assert IN4 in still, still
-        print("neon_pg_real_nft_ok adless_keep_last_good")
+
+        # Validator SERVFAIL (bogus/stripped): refused, keep-last-
+        # good re-applies the previous set, exit 0 degraded.
+        validator.rcode = 2
+        r = sh([sys.executable,
+                str(BUNDLE / "scripts/rout-neon-pg-resolver.py")],
+               env=resolver_env)
+        assert "source=last_good" in r.stdout, r.stdout
+        assert "dns_rcode_2" in r.stdout, r.stdout
+        still = sh(["nft", "list", "set", "inet", "rout_single",
+                    "neon_pg4"]).stdout
+        assert IN4 in still, still
+        print("neon_pg_real_nft_ok unsigned_boots servfail_last_good")
     finally:
         validator.sock.close()
         subprocess.run(["ip", "netns", "del", "rout-neon-ci"],

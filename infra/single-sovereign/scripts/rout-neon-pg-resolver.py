@@ -15,26 +15,46 @@ An address enters the sets only through ALL of these gates:
 - Endpoint hostnames come only from DATABASE_URL in the tmpfs runtime
   envs (rout + rout-admin, union). Credentials are parsed in memory,
   never logged, never written to state. Log lines carry counts only.
-- Hostname must be an endpoint in a pinned EU region,
-  *.<region>.aws.neon.tech on port 5432, where <region> is the region
-  of the pinned CIDR file (neon-eu-cidrs.json, eu-central-1). Any
-  other Neon region is a config error, fail loud: widening the pin is
-  a reviewed PR, never a runtime decision.
-- A/AAAA answers must be DNSSEC-validated: queries go over the wire
-  to the local validating Unbound (127.0.0.1:53, rout-unbound.service,
-  validator module + root trust anchor) with DO+AD set, and an answer
-  without the AD bit is refused whole. There is no getaddrinfo /
-  host-resolver fallback: an unsigned or bogus zone, a dead Unbound
-  and a poisoned upstream all land in the same keep-last-good path.
-  Whether the real endpoint zone is signed is a staging gate: if AD
-  never comes back, this unit alerts and the sets stay on last-good
-  (then empty) instead of silently accepting unvalidated answers.
-- Every validated address must intersect the pinned Neon EU CIDRs:
+- Hostname must be an endpoint in a pinned EU region on port 5432:
+  ep-<id>[-pooler].[c-<n>.]<region>.aws.neon.tech, where <region> is
+  the region of the pinned CIDR file (neon-eu-cidrs.json,
+  eu-central-1) and the optional c-<n> cell label is the shape Neon
+  actually serves today (verified 2026-12-27 against the live
+  endpoint; the 5-label form without a cell is the older shape).
+  Any other Neon region is a config error, fail loud: widening the
+  pin is a reviewed PR, never a runtime decision.
+- A/AAAA answers come only from the local validating Unbound
+  (127.0.0.1:53, rout-unbound.service, validator module + root trust
+  anchor, harden-dnssec-stripped, val-permissive-mode: no) over the
+  wire with DO+AD set. There is no getaddrinfo / host-resolver /
+  public-recursive fallback. DNSSEC-strict (AD bit required) applies
+  wherever the zone demonstrably signs. The Neon endpoint zone
+  demonstrably does not: checked 2026-12-27 through two independent
+  validating resolvers, neon.tech is signed (DS/DNSKEY/RRSIG, AD)
+  but the aws.neon.tech delegation carries no DS (signed NSEC proof
+  of absence in the parent, AD on that proof) and no DNSKEY, so the
+  endpoint A/AAAA answers return AD=0 with no RRSIG while signed
+  controls return AD=1. Requiring AD here would be a permanent boot
+  lockout, not a security gate. So for the aws.neon.tech suffix only
+  (DNSSEC_INSECURE_SUFFIXES, evidence-dated), a NOERROR answer from
+  the local validator without AD is accepted as what the validator
+  proved it to be -- an insecure (provably unsigned) delegation --
+  and logged dnssec=insecure_unsigned_zone, never as validated.
+  Bogus or stripped signatures in a signed zone still SERVFAIL at
+  the validator (harden-dnssec-stripped + val-permissive-mode: no)
+  and land in keep-last-good; a dead Unbound does the same. If Neon
+  starts signing, AD appears on its own, the marker flips to
+  dnssec=ad, and removing the suffix from the insecure list (making
+  AD mandatory) is a reviewed PR. Identity in the Neon phase is
+  therefore: validating resolver (bogus refused) intersect pinned
+  EU CIDRs (below), plus sslmode=verify-full against the pinned
+  root CA in rout-secrets.py -- DNS is a locator, TLS is identity.
+- Every resolved address must intersect the pinned Neon EU CIDRs:
   neon-eu-cidrs.json is the AWS-published AMAZON prefix set for
   eu-central-1, collapsed, with its ip-ranges.json syncToken pinned
   in git (Neon publishes no proxy CIDRs of its own, so this is the
   EU envelope, not a Neon-only range; identity is the pinned TLS
-  root CA in rout-secrets.py, this gate bounds where a validated
+  root CA in rout-secrets.py, this gate bounds where a resolved
   name may point). One address outside the pin refuses the whole
   answer. A pin older than 180 days is refused as stale.
 - Every address must be global unicast (rebinding refusal, kept
@@ -49,7 +69,7 @@ An address enters the sets only through ALL of these gates:
   families in a single `nft -f -` invocation, pre-checked with
   `nft -c`): packets see the old set or the new set, never a
   half-populated one, and a failed apply changes nothing.
-- Failure (DNSSEC, DNS, pin, intersection) never widens and never
+- Failure (validator SERVFAIL, DNS, pin, intersection) never widens and never
   flushes while last-good is fresh: the last-good addresses are
   re-applied (covers reboot, where nftables.service loads empty
   sets) and the run exits 0 degraded with an alert marker. Past
@@ -65,6 +85,7 @@ import ipaddress
 import json
 import os
 import pathlib
+import re
 import secrets
 import socket
 import struct
@@ -92,6 +113,14 @@ MAX_LAST_GOOD_AGE_SEC = 12 * 3600
 MAX_PIN_AGE_SEC = 180 * 86400
 MAX_PER_FAMILY = 32
 DNS_TIMEOUT_SEC = 5
+# Suffixes whose delegation is demonstrably unsigned, so AD can never
+# come back and requiring it would lock boot forever. Evidence
+# 2026-12-27 (two validating resolvers, signed controls AD=1):
+# neon.tech signed, aws.neon.tech DS absent with signed NSEC proof,
+# no DNSKEY, endpoint A/AAAA AD=0 without RRSIG. Every other name
+# stays DNSSEC-strict: AD required. Re-check before activation and
+# whenever Neon announces signing; then delete the entry.
+DNSSEC_INSECURE_SUFFIXES = ("aws.neon.tech",)
 
 
 class ConfigError(Exception):
@@ -108,10 +137,20 @@ def parse_database_url(value):
         raise ConfigError("scheme")
     host = (url.hostname or "").lower().rstrip(".")
     labels = host.split(".")
-    # ep-<id>[-pooler].<region>.aws.neon.tech -- exactly one endpoint
-    # label, so a lookalike suffix cannot smuggle another zone in.
-    if len(labels) != 5 or labels[2:] != ["aws", "neon", "tech"] \
-            or not labels[0] or not labels[1]:
+    # ep-<id>[-pooler].[c-<n>.]<region>.aws.neon.tech -- exactly one
+    # endpoint label and at most one cell label, so a lookalike
+    # suffix cannot smuggle another zone in. The c-<n> form is the
+    # shape Neon serves today; rejecting it was a boot lockout.
+    if len(labels) == 6:
+        endpoint, cell, region = labels[0], labels[1], labels[2]
+        if not re.fullmatch(r"c-[0-9]+", cell):
+            raise ConfigError("host_shape")
+    elif len(labels) == 5:
+        endpoint, region = labels[0], labels[1]
+    else:
+        raise ConfigError("host_shape")
+    if labels[-3:] != ["aws", "neon", "tech"] or not region \
+            or not re.fullmatch(r"ep-[a-z0-9][a-z0-9-]*", endpoint):
         raise ConfigError("host_shape")
     try:
         port = url.port or 5432
@@ -119,7 +158,7 @@ def parse_database_url(value):
         raise ConfigError("port")
     if port != 5432:
         raise ConfigError("port_not_5432")
-    return host, labels[1]
+    return host, region
 
 
 def read_endpoint_hosts(paths):
@@ -177,10 +216,13 @@ def in_pin(ip, nets):
 
 
 # --- DNS wire client to the local validating Unbound -----------------
-# Stdlib only, deliberately: the answer we trust is Unbound's AD bit
-# (validator + root anchor in unbound/rout.conf), and this client
-# must not silently fall back to the host resolver, /etc/hosts or a
-# public recursive. Anything it cannot parse is a ResolutionError.
+# Stdlib only, deliberately: the verdict we trust is the local
+# validator's (validator + root anchor in unbound/rout.conf: AD
+# where the zone signs, SERVFAIL where it is bogus/stripped,
+# NOERROR+AD=0 only where the delegation is provably unsigned),
+# and this client must not silently fall back to the host resolver,
+# /etc/hosts or a public recursive. Anything it cannot parse is a
+# ResolutionError.
 
 QTYPE = {"A": 1, "AAAA": 28, "CNAME": 5}
 
@@ -239,8 +281,19 @@ def build_query(name, qtype, query_id):
     return header + question + opt
 
 
-def parse_response(packet, query_id, name, qtype):
-    """Return (min_ttl, [ip, ...]) for one validated A/AAAA answer."""
+def dnssec_ad_required(name):
+    """AD is mandatory except under a demonstrably unsigned suffix."""
+    return not any(name == suffix or name.endswith("." + suffix)
+                   for suffix in DNSSEC_INSECURE_SUFFIXES)
+
+
+def parse_response(packet, query_id, name, qtype, require_ad=True):
+    """Return (min_ttl, [ip, ...], ad) for one A/AAAA answer.
+
+    require_ad defaults to strict; dns_query relaxes it only for
+    DNSSEC_INSECURE_SUFFIXES. A SERVFAIL (bogus/stripped at the
+    validator) is refused regardless of require_ad.
+    """
     if len(packet) < 12:
         raise ResolutionError("dns_bad_packet")
     rid, flags, qd, an, _ns, _ar = struct.unpack("!HHHHHH", packet[:12])
@@ -251,9 +304,11 @@ def parse_response(packet, query_id, name, qtype):
     rcode = flags & 0x000F
     if rcode != 0:
         raise ResolutionError(f"dns_rcode_{rcode}")
-    if not flags & 0x0020:
-        # No AD: unsigned zone, stripped signatures or a resolver
-        # that did not validate. Refused whole, never downgraded.
+    ad = bool(flags & 0x0020)
+    if require_ad and not ad:
+        # No AD where the zone demonstrably signs: stripped
+        # signatures or a resolver that did not validate.
+        # Refused whole, never downgraded.
         raise ResolutionError("dnssec_not_validated")
     offset = 12
     for _ in range(qd):
@@ -304,11 +359,15 @@ def parse_response(packet, query_id, name, qtype):
             raise ResolutionError("dns_bad_address")
         ips.append(ip)
         ttls.append(ttl)
-    return (min(ttls) if ttls else None), ips
+    return (min(ttls) if ttls else None), ips, ad
 
 
 def dns_query(name, qtype_name):
-    """One validated A/AAAA query to the local Unbound. No fallback."""
+    """One A/AAAA query to the local validating Unbound. No fallback.
+
+    AD is required unless the name sits under a demonstrably
+    unsigned suffix; SERVFAIL from the validator always refuses.
+    """
     qtype = QTYPE[qtype_name]
     server, _, port = DNS_SERVER.rpartition(":")
     try:
@@ -327,7 +386,8 @@ def dns_query(name, qtype_name):
                 sock.send(packet)
                 response, _peer = sock.recvfrom(4096)
             try:
-                return parse_response(response, query_id, name, qtype)
+                return parse_response(response, query_id, name, qtype,
+                                      dnssec_ad_required(name))
             except ResolutionError as e:
                 if str(e) != "dns_truncated":
                     raise
@@ -345,7 +405,8 @@ def dns_query(name, qtype_name):
                     if not chunk:
                         raise ResolutionError("dns_bad_packet")
                     response += chunk
-            return parse_response(response, query_id, name, qtype)
+            return parse_response(response, query_id, name, qtype,
+                                      dnssec_ad_required(name))
         except ResolutionError:
             raise
         except OSError as e:
@@ -354,11 +415,18 @@ def dns_query(name, qtype_name):
 
 
 def resolve_hosts(hosts, nets, query=dns_query):
-    """Validated answers intersected with the pinned EU CIDRs."""
-    v4, v6, ttls = set(), set(), []
+    """Validator answers intersected with the pinned EU CIDRs.
+
+    Returns (v4, v6, effective_ttl, dnssec) where dnssec is "ad"
+    only when every answer carried AD, else
+    "insecure_unsigned_zone" -- the marker must never claim
+    validation the zone does not offer.
+    """
+    v4, v6, ttls, all_ad = set(), set(), [], True
     for host in hosts:
         for qtype_name, bucket in (("A", v4), ("AAAA", v6)):
-            ttl, ips = query(host, qtype_name)
+            ttl, ips, ad = query(host, qtype_name)
+            all_ad = all_ad and ad
             if ttl is not None:
                 ttls.append(ttl)
             for ip in ips:
@@ -372,7 +440,8 @@ def resolve_hosts(hosts, nets, query=dns_query):
     if len(v4) > MAX_PER_FAMILY or len(v6) > MAX_PER_FAMILY:
         raise ResolutionError("dns_too_many_addresses")
     effective_ttl = min([MAX_TTL_SEC] + ttls) if ttls else MAX_TTL_SEC
-    return v4, v6, effective_ttl
+    return v4, v6, effective_ttl, \
+        ("ad" if all_ad else "insecure_unsigned_zone")
 
 
 def load_state():
@@ -385,12 +454,14 @@ def load_state():
         return None
 
 
-def save_state(hosts, v4_seen, v6_seen, now, ttl, sync_token):
+def save_state(hosts, v4_seen, v6_seen, now, ttl, sync_token,
+               dnssec="unknown"):
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = STATE_FILE.with_suffix(".tmp")
     payload = json.dumps(
         {"schema": 2, "updated_at": now, "hosts": hosts,
          "ttl_effective": ttl, "pin_sync_token": sync_token,
+         "dnssec": dnssec,
          "v4": v4_seen, "v6": v6_seen}, sort_keys=True) + "\n"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
@@ -455,7 +526,7 @@ def main(now=None, query=dns_query, run=subprocess.run):
         return last_good(host_regions, nets, now, str(e), run)
     hosts = [h for h, _r in host_regions]
     try:
-        v4, v6, ttl = resolve_hosts(hosts, nets, query)
+        v4, v6, ttl, dnssec = resolve_hosts(hosts, nets, query)
     except ResolutionError as e:
         return last_good(host_regions, nets, now, str(e), run)
     state = load_state()
@@ -480,8 +551,9 @@ def main(now=None, query=dns_query, run=subprocess.run):
         print("ROUT_NEON_PG fail alert=nft reason=nft_apply_failed",
               flush=True)
         return 1
-    save_state(hosts, v4_seen, v6_seen, now, ttl, sync_token)
-    print(f"ROUT_NEON_PG ok source=dnssec ttl={ttl} "
+    save_state(hosts, v4_seen, v6_seen, now, ttl, sync_token, dnssec)
+    print(f"ROUT_NEON_PG ok source=validating_resolver "
+          f"dnssec={dnssec} ttl={ttl} "
           f"v4={len(v4_seen)} v6={len(v6_seen)}", flush=True)
     return 0
 

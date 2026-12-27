@@ -3,9 +3,12 @@ Description=Populate nft neon_pg4/neon_pg6 sets from the DATABASE_URL Neon endpo
 # Boot order: nftables.service loads the bundle ruleset with EMPTY
 # sets (fail-closed), rout-secrets.service decrypts DATABASE_URL into
 # tmpfs, rout-unbound.service brings up the DNSSEC-validating
-# resolver, then this unit resolves the endpoint (AD-required wire
-# queries to 127.0.0.1:53, intersected with the pinned EU CIDRs in
-# neon-eu-cidrs.json) and atomically swaps
+# resolver, then this unit resolves the endpoint (wire queries to
+# 127.0.0.1:53; AD required where a zone signs, aws.neon.tech is
+# demonstrably unsigned so NOERROR+AD=0 there is logged
+# dnssec=insecure_unsigned_zone and bogus still SERVFAILs;
+# intersected with the pinned EU CIDRs in neon-eu-cidrs.json)
+# and atomically swaps
 # the sets in -- all before rout-single starts the app containers,
 # whose tcp/5432 egress is pinned to these sets. A DNS failure
 # re-applies the last-good addresses instead of flushing.

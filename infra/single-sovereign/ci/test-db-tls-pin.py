@@ -20,7 +20,9 @@ spec = importlib.util.spec_from_file_location(
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-NEON = ("postgres://rout_app:s3cret@ep-ci-pooler.eu-central-1"
+# Real host shape Neon serves today, cell label included
+# (verified 2026-12-27): ep-<id>-pooler.c-<n>.<region>.aws.neon.tech
+NEON = ("postgres://rout_app:s3cret@ep-ci-pooler.c-5.eu-central-1"
         ".aws.neon.tech/rout?sslmode=require&channel_binding=require"
         "&sslrootcert=/etc/ssl/certs/ca-certificates.crt")
 

@@ -1,8 +1,9 @@
 [Unit]
 Description=ROUT validating Unbound (DNSSEC) for pinned outbound + Neon set resolver
 # Split out of rout-single so the validating resolver is up BEFORE
-# rout-neon-pg.service queries it for DNSSEC-validated (AD) Neon
-# A/AAAA answers: with Unbound inside rout-single, the boot-time
+# rout-neon-pg.service queries it for Neon A/AAAA answers through
+# the validator (AD where a zone signs; aws.neon.tech unsigned,
+# bogus SERVFAILs): with Unbound inside rout-single, the boot-time
 # resolver run could only ever use last-good. rout-single's compose
 # up still lists unbound (idempotent, same container); this unit
 # only guarantees order and readiness. A failure here never blocks

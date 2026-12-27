@@ -86,25 +86,48 @@ current route (SMTP egress is dropped by nftables).
   - endpoint hostnames only from `DATABASE_URL` in the rout +
     rout-admin tmpfs runtime envs (union; credentials/hostname never
     logged, counts-only markers), shape
-    `ep-<id>[-pooler].<region>.aws.neon.tech` on 5432, region must
-    equal the pinned region (eu-central-1) — another Neon region is
-    a config error, widening is a reviewed PR;
-  - A/AAAA must be **DNSSEC-validated**: wire queries to the local
-    validating Unbound (`127.0.0.1:53`, `rout-unbound.service` starts
-    it before this unit; validator module + root trust anchor,
-    `harden-dnssec-stripped`) with DO+AD set, answer without the AD
-    bit refused whole. No getaddrinfo/host-resolver/public-recursive
-    fallback exists in the code;
-  - every validated address must **intersect the pinned Neon EU
+    `ep-<id>[-pooler].[c-<n>.]<region>.aws.neon.tech` on 5432 (the
+    `c-<n>` cell label is the shape Neon actually serves today,
+    verified against the live endpoint 2026-12-27; the older
+    5-label form stays accepted), region must equal the pinned
+    region (eu-central-1) — another Neon region is a config error,
+    widening is a reviewed PR;
+  - A/AAAA come only from the **local validating Unbound**
+    (`127.0.0.1:53`, `rout-unbound.service` starts it before this
+    unit; validator module + root trust anchor,
+    `harden-dnssec-stripped`, `val-permissive-mode: no`) over the
+    wire with DO+AD set. No getaddrinfo/host-resolver/
+    public-recursive fallback exists in the code. DNSSEC-strict
+    (AD bit required) applies wherever a zone demonstrably signs —
+    and the Neon endpoint zone demonstrably does not: checked
+    2026-12-27 through two independent validating resolvers,
+    `neon.tech` is signed (DS/DNSKEY/RRSIG, AD) but the
+    `aws.neon.tech` delegation has no DS (signed NSEC proof of
+    absence in the parent, AD on that proof) and no DNSKEY, so
+    endpoint A/AAAA return AD=0 without RRSIG while signed
+    controls return AD=1. Requiring AD would be a permanent boot
+    lockout, so for the `aws.neon.tech` suffix only
+    (`DNSSEC_INSECURE_SUFFIXES`, evidence-dated in code) a NOERROR
+    answer without AD is accepted as the validator proved it — an
+    insecure, provably unsigned delegation — and logged
+    `dnssec=insecure_unsigned_zone`, never as validated. Bogus or
+    stripped signatures still SERVFAIL at the validator and keep
+    last-good. If Neon starts signing, AD appears on its own, the
+    marker flips to `dnssec=ad`, and deleting the insecure-suffix
+    entry (AD mandatory) is a reviewed PR. Neon-phase identity is
+    therefore validating resolver (bogus refused) ∩ pinned EU
+    CIDRs + `sslmode=verify-full` pinned CA below: DNS locates,
+    TLS identifies;
+  - every resolved address must **intersect the pinned Neon EU
     CIDRs** (`neon-eu-cidrs.json`: AWS-published AMAZON prefixes for
     eu-central-1, collapsed, ip-ranges.json syncToken pinned in git,
     pin refused when older than 180 days). Neon publishes no proxy
     CIDRs, so this is the EU envelope (~5.4M IPv4 addresses), not a
     Neon-only range — server identity is the TLS pin below, this
-    gate bounds where a validated name may point. One address
+    gate bounds where a resolved name may point. One address
     outside the pin refuses the whole answer;
   - every address global unicast (rebinding refused whole);
-  - **TTL capped** at 300s effective, 2-minute timer revalidates
+  - **TTL capped** at 300s effective, 2-minute timer re-resolves
     inside it, 600s rotation grace for the same endpoint set.
   The replace is one nft transaction (`nft -c` pre-check, then a
   single `nft -f -` flush+add both families): packets see the old
@@ -125,8 +148,8 @@ current route (SMTP egress is dropped by nftables).
 - Boot order: `nftables.service` (empty sets) → `rout-secrets.service`
   (tmpfs envs, TLS pin) → `rout-unbound.service` (validating DNS,
   `--wait` health) → `rout-neon-pg.service`
-  (`Before=rout-single.service`) → app. Failure (DNSSEC/DNS/pin/
-  intersection) never widens: fresh last-good from
+  (`Before=rout-single.service`) → app. Failure (validator
+  SERVFAIL/DNS/pin/intersection) never widens: fresh last-good from
   `/var/lib/rout/neon-pg/last-good.json` (0600, survives reboot,
   filtered through today's pin) is re-applied, exit 0 degraded with
   `alert=degraded` marker; last-good older than 1h exits 1 so
@@ -140,19 +163,25 @@ current route (SMTP egress is dropped by nftables).
   aborts into rollback) before `restart rout-single`; the rollback
   path repopulates the same way. `install.sh` enables the same order.
 - CI proof (`ci/test-neon-pg-resolver.py` + `ci/test-db-tls-pin.py`,
-  single-sovereign workflow): wire-parser negatives (AD-less,
-  SERVFAIL, off-chain), intersection/rebinding/region refusal, TTL
-  cap, last-good degraded/stale/expired, grace, TLS-pin rewrite +
-  fingerprint tamper refusal; plus real nft + a fake validating DNS
-  server on the wire (named boundary) and a real packet proof from a
-  `br-*` netns — member SYN accepts, non-member SYN hits the counted
-  5432 drop, AD-less answer afterwards keeps last-good.
+  single-sovereign workflow): wire-parser negatives (AD-less under
+  strict, SERVFAIL even for the unsigned suffix, off-chain),
+  unsigned-Neon boot with no last-good (lockout regression),
+  real `c-<n>` host shape + legacy shape, intersection/rebinding/
+  region refusal, TTL cap, last-good degraded/stale/expired, grace,
+  TLS-pin rewrite on the real host shape + fingerprint tamper
+  refusal; plus real nft + a fake validating DNS server on the wire
+  (named boundary) and a real packet proof from a `br-*` netns —
+  member SYN accepts, non-member SYN hits the counted 5432 drop,
+  AD-less answer afterwards applies fresh, SERVFAIL after that
+  keeps last-good.
 - Remaining activation gates, staging/Boot-e2e in its own generation
-  with its own GO: (1) the real endpoint zone actually returns AD
-  through the VM Unbound — if `aws.neon.tech` is unsigned, this unit
-  will alert on last-good and then fail closed by design, and the
-  generation must not proceed until that is resolved with Neon, not
-  by downgrading here; (2) Neon egress with populated sets + relay
+  with its own GO: (1) through the VM Unbound the real endpoint
+  resolves NOERROR with `dnssec=insecure_unsigned_zone` (AD=0 is
+  the proven reality of the unsigned `aws.neon.tech` delegation,
+  2026-12-27 — re-check then; if AD=1 appears instead, Neon
+  started signing and the insecure-suffix entry comes out in a
+  reviewed PR before activation) and a bogus-name control still
+  SERVFAILs; (2) Neon egress with populated sets + relay
   directionality both ways; (3) app DB login under verify-full
   against the pinned roots (pooler + direct hostnames).
 - Relay directionality rules now sit before the generic bridge

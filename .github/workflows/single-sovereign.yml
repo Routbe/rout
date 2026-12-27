@@ -196,13 +196,17 @@ jobs:
       - name: Neon 5432 set resolver + packet proof (member accept, non-member drop)
         run: |
           set -euo pipefail
-          # Unit logic (injected validated-DNS/nft boundary, named in
-          # the test: AD-required wire parser, pinned EU CIDR
+          # Unit logic (injected validator/nft boundary, named in
+          # the test: aws.neon.tech is demonstrably unsigned so an
+          # AD-less NOERROR boots as dnssec=insecure_unsigned_zone
+          # while AD stays mandatory outside that suffix and
+          # validator SERVFAIL keeps last-good; pinned EU CIDR
           # intersection, TTL cap, last-good alert/expiry) plus real
           # nft + fake validating DNS server on the wire + real
           # packets from a br-* netns: SYN to the neon_pg4 set member
           # on 5432 accepts, SYN to a non-member hits the explicit
-          # counted 5432 drop, and an AD-less answer afterwards keeps
+          # counted 5432 drop, an AD-less answer afterwards applies
+          # fresh (no boot lockout), and a SERVFAIL after that keeps
           # last-good instead of flushing the set. The DB TLS pin
           # (sslmode=verify-full + fingerprint-pinned ISRG roots, no
           # OS store) is proven against rout-secrets.py directly.
@@ -220,6 +224,9 @@ jobs:
           grep -q '"start", "rout-neon-pg.service"' infra/single-sovereign/scripts/rout-pull.py
           grep -q 'validator iterator' infra/single-sovereign/unbound/rout.conf
           grep -q 'auto-trust-anchor-file' infra/single-sovereign/unbound/rout.conf
+          grep -q 'harden-dnssec-stripped: yes' infra/single-sovereign/unbound/rout.conf
+          grep -q 'val-permissive-mode: no' infra/single-sovereign/unbound/rout.conf
+          grep -q 'val-permissive-mode: no' infra/single-sovereign/ci/unbound.conf
       - name: Pull agent + systemd units + mock secret download
         run: |
           set -euo pipefail

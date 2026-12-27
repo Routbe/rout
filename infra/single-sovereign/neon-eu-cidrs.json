@@ -6,7 +6,7 @@
   "generated": "2026-12-27",
   "region": "eu-central-1",
   "service": "AMAZON",
-  "note": "Neon publishes no proxy CIDRs; AMAZON eu-central-1 is the pinned EU envelope. DNSSEC-validated answers outside it are refused. Refresh by regenerating from ip-ranges.json in a reviewed PR; resolver refuses pins older than 180 days.",
+  "note": "Neon publishes no proxy CIDRs; AMAZON eu-central-1 is the pinned EU envelope. Validator answers outside it are refused (aws.neon.tech is demonstrably unsigned, so identity is sslmode=verify-full pinned CA, not AD). Refresh by regenerating from ip-ranges.json in a reviewed PR; resolver refuses pins older than 180 days.",
   "ipv4": [
     "1.178.10.0/24",
     "3.2.53.0/24",
