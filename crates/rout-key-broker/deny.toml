@@ -11,12 +11,7 @@ allow = [
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
-    "ISC",
-    "Unicode-DFS-2016",
     "Unicode-3.0",
-    "Zlib",
-    "BSL-1.0",
-    "CC0-1.0",
 ]
 private = { ignore = true, registries = [] }
 confidence-threshold = 0.8
@@ -36,4 +31,14 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = []
 
 [advisories]
-ignore = []
+# RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend scalar-mul bug):
+# not reachable in this build - stable toolchain, no
+# --cfg curve25519_dalek_backend="avx512"/"unstable_avx512", no
+# target_feature=+avx512ifma/+avx512vl, no -C target-cpu=native in
+# CI or the musl PIE build (RUSTFLAGS are crt-static/pic only).
+# Revisit on any backend/target-cpu change or ed25519-dalek upgrade
+# to a curve25519-dalek >=5.1.0 line; this ignore must not outlive
+# that upgrade.
+ignore = [
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend not enabled: stable toolchain, no avx512 cfg/target_feature/target-cpu=native in this build" },
+]
