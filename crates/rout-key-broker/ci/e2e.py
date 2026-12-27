@@ -92,10 +92,19 @@ try:
         p = os.path.join(runtime, zone + ".sock")
         check(stat.S_ISSOCK(os.stat(p).st_mode) and stat.S_IMODE(os.stat(p).st_mode) == 0o660,
               f"{zone} socket 0660")
-    status_txt = open(f"/proc/{proc.pid}/status").read()
+    # READY is printed before lockdown() applies Landlock+seccomp,
+    # so poll /proc status until the hardened state is visible
+    # (bounded): instant reads race the lockdown and flake.
+    status_txt, vmlck = "", []
+    for _ in range(100):
+        status_txt = open(f"/proc/{proc.pid}/status").read()
+        vmlck = [l for l in status_txt.splitlines() if l.startswith("VmLck:")]
+        if ("Seccomp:\t2" in status_txt and "NoNewPrivs:\t1" in status_txt
+                and vmlck and int(vmlck[0].split()[1]) > 0):
+            break
+        time.sleep(0.05)
     check("Seccomp:\t2" in status_txt, "seccomp filter mode 2")
     check("NoNewPrivs:\t1" in status_txt, "no_new_privs")
-    vmlck = [l for l in status_txt.splitlines() if l.startswith("VmLck:")]
     check(vmlck and int(vmlck[0].split()[1]) > 0,
           f"mlock'ed key page resident (VmLck {vmlck})")
 
