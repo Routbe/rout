@@ -201,6 +201,45 @@ encrypt "$WORK/admin-mail.env" "$WORK/secrets/rout-admin.env.sops"
 expect_fail_closed brevo-override-in-prod
 restore_good
 
+# Admin mail-relay shape (ADR-4 prep): admin holds zero provider
+# credentials; rout holds the same current relay secret. Half-migrated
+# shapes (leftover Brevo/SMTP, wrong URL, mismatched secret) refuse.
+RELAY_SECRET_CI=$(printf 'r%.0s' $(seq 1 48))
+cp "$WORK/rout.plain.env" "$WORK/rout-relay.env"
+echo "ROUT_MAIL_RELAY_SECRET=$RELAY_SECRET_CI" >>"$WORK/rout-relay.env"
+cat >"$WORK/admin-relay.env" <<EOF
+MAIL_TRANSPORT=internal-relay
+ROUT_MAIL_RELAY_URL=http://rout:3000/api/internal/mail-relay
+ROUT_MAIL_RELAY_SECRET=$RELAY_SECRET_CI
+PUBLIC_ORIGIN=https://rout.dlp.li
+DATABASE_URL=postgres://ci:ci@127.0.0.1:5432/ci
+BETTER_AUTH_SECRET=ci-auth-secret-value
+READYZ_TOKEN=ci-readyz-token-value
+EOF
+encrypt "$WORK/rout-relay.env" "$WORK/secrets/rout.env.sops"
+encrypt "$WORK/admin-relay.env" "$WORK/secrets/rout-admin.env.sops"
+run_ok
+grep -q "^MAIL_TRANSPORT='internal-relay'$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+if grep -Eq '^(BREVO_API_KEY|MAIL_PROVIDER|SMTP_)' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "provider credential survived in relay-mode admin runtime" >&2; exit 1
+fi
+echo "relay_admin_ok"
+cp "$WORK/admin-relay.env" "$WORK/admin-relay-bad.env"
+echo 'BREVO_API_KEY=xkeysib-ci-leftover-key-value' >>"$WORK/admin-relay-bad.env"
+encrypt "$WORK/admin-relay-bad.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed relay-leftover-brevo
+cp "$WORK/admin-relay.env" "$WORK/admin-relay-bad.env"
+echo 'SMTP_PASS_AUTH=ci-leftover-smtp' >>"$WORK/admin-relay-bad.env"
+encrypt "$WORK/admin-relay-bad.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed relay-leftover-smtp
+sed 's#http://rout:3000#https://rout.be#' "$WORK/admin-relay.env" >"$WORK/admin-relay-bad.env"
+encrypt "$WORK/admin-relay-bad.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed relay-wrong-url
+sed "s/$RELAY_SECRET_CI/$(printf 'x%.0s' $(seq 1 48))/" "$WORK/admin-relay.env" >"$WORK/admin-relay-bad.env"
+encrypt "$WORK/admin-relay-bad.env" "$WORK/secrets/rout-admin.env.sops"
+expect_fail_closed relay-secret-mismatch
+restore_good
+
 # Identity permissions and symlink ciphertext are refused before decrypt.
 chmod 644 "$WORK/secrets/age.key"
 expect_fail_closed identity-mode-too-wide

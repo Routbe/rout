@@ -60,7 +60,10 @@ def main():
                      "rout-custody-export.service",
                      "rout-custody-export.timer",
                      "rout-storage-check.service",
-                     "rout-storage-check.timer"):
+                     "rout-storage-check.timer",
+                     "rout-unbound.service",
+                     "rout-neon-pg.service",
+                     "rout-neon-pg.timer"):
             shutil.copyfile(BUNDLE / "systemd" / unit, bundle / "systemd" / unit)
         # Cron schedule: all 16 generated timers + service + heartbeat.
         for unit in sorted((BUNDLE / "systemd").glob("rout-cron*")):
@@ -271,6 +274,9 @@ def main():
         assert (root / "etc/systemd/system/rout-custody-export.service").exists()
         assert (root / "etc/systemd/system/rout-storage-check.service").exists()
         assert (root / "etc/systemd/system/rout-storage-check.timer").exists()
+        assert (root / "etc/systemd/system/rout-unbound.service").exists()
+        assert (root / "etc/systemd/system/rout-neon-pg.service").exists()
+        assert (root / "etc/systemd/system/rout-neon-pg.timer").exists()
         applied = json.loads((root / "var/lib/rout-pull/applied.json").read_text())
         assert applied["generation"] == 1 and applied["commit"] == main_sha
         assert (root / "etc/systemd/system/rout-alert@.service").exists(), \
@@ -305,6 +311,18 @@ def main():
         assert "systemctl start rout-custody-export.timer" in log, log
         assert "systemctl enable rout-storage-check.timer" in log, log
         assert "systemctl start rout-storage-check.timer" in log, log
+        # Neon set resolver: enabled + started BEFORE rout-single
+        # restarts (install_bundle's nft table replace wiped the
+        # neon_pg sets; restarting the app first would run it
+        # without DB egress).
+        assert "systemctl enable rout-unbound.service " \
+            "rout-neon-pg.service rout-neon-pg.timer" in log, log
+        assert log.index("systemctl start rout-unbound.service") < \
+            log.index("systemctl start rout-neon-pg.service"), log
+        assert "systemctl start rout-neon-pg.timer" in log, log
+        assert log.count("systemctl start rout-neon-pg.service") >= 1, log
+        assert log.index("systemctl start rout-neon-pg.service") < \
+            log.index("systemctl restart rout-single.service"), log
         # Timer alone never fires on deploy (gen37: OnBootSec already
         # past, weekly not missed): activate() starts the service
         # itself exactly once for the generation, after the restart.
@@ -822,10 +840,41 @@ def main():
         secrets_unit = (BUNDLE / "systemd/rout-secrets.service").read_text()
         assert "RuntimeDirectory=rout-app rout-admin" in secrets_unit, secrets_unit
         assert "render_runtime(app_values)" in secrets_py, secrets_py
-        # Container egress must include external Neon 5432 (gen9:
-        # database_verification_failed, egress was 53/80/443 only).
+        # Container 5432 egress is pinned (never broad): Neon sets +
+        # EU-PG subnet only. The sets ship empty/fail-closed until
+        # the host resolver populates them (activation gate).
         nft = (BUNDLE / "nftables-single.nft").read_text()
-        assert 'iifname "br-*" tcp dport {80,443,5432} accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {80,443} accept' in nft, nft
+        assert 'iifname "br-*" tcp dport {80,443,5432} accept' not in nft, nft
+        assert 'ip daddr @neon_pg4 tcp dport 5432' in nft, nft
+        assert 'ip6 daddr @neon_pg6 tcp dport 5432' in nft, nft
+        assert 'ip daddr 10.10.4.0/24 tcp dport 5432' in nft, nft
+        # Non-Neon 5432 negative: explicit counted drop after the
+        # pinned accepts, and the resolver unit that populates the
+        # sets is wired before the app (boot order + refresh timer).
+        assert 'iifname "br-*" tcp dport 5432 counter drop' in nft, nft
+        assert nft.index('@neon_pg4 tcp dport 5432 counter accept') < \
+            nft.index('tcp dport 5432 counter drop'), nft
+        neon_unit = (BUNDLE / "systemd/rout-neon-pg.service").read_text()
+        assert "Before=rout-single.service" in neon_unit, neon_unit
+        assert "After=network-online.target nftables.service " \
+            "rout-secrets.service rout-unbound.service" in neon_unit, \
+            neon_unit
+        unbound_unit = (BUNDLE / "systemd/rout-unbound.service").read_text()
+        assert "Before=rout-neon-pg.service rout-single.service" \
+            in unbound_unit, unbound_unit
+        assert "--wait" in unbound_unit and "unbound" in unbound_unit
+        assert "CapabilityBoundingSet=CAP_NET_ADMIN " \
+            "CAP_DAC_READ_SEARCH" in neon_unit, neon_unit
+        neon_timer = (BUNDLE / "systemd/rout-neon-pg.timer").read_text()
+        assert "OnUnitActiveSec=2min" in neon_timer, neon_timer
+        single_unit = (BUNDLE / "systemd/rout-single.service").read_text()
+        assert "rout-neon-pg.service" in single_unit, single_unit
+        resolver = (BUNDLE / "scripts/rout-neon-pg-resolver.py").read_text()
+        assert "flush set" in resolver and "last_good" in resolver
+        # Relay directionality precedes generic bridge accepts.
+        assert nft.index('172.31.244.2 ip daddr 172.31.244.3 counter drop') < \
+            nft.index('iifname "br-*" tcp dport {80,443} accept'), nft
         assert 'iifname "br-*" udp dport {443} accept' in nft, nft
         assert 'br-*" tcp dport {53' not in nft and 'br-*" udp dport {53' not in nft, nft
         assert '5053' not in nft, nft

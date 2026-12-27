@@ -193,6 +193,40 @@ jobs:
           grep -q 'step firewall do_firewall' infra/single-sovereign/gitops/cloud-init-v5.yaml
           mkdir -p infra/single-sovereign/ci && touch infra/single-sovereign/ci/rout.env infra/single-sovereign/ci/rout-admin.env && docker compose -f infra/single-sovereign/compose.yml -f infra/single-sovereign/compose.ci.yml config >/dev/null
         env: {ROUT_IMAGE: "rout@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_ADMIN_IMAGE: "rout-admin@sha256:0000000000000000000000000000000000000000000000000000000000000000", ROUT_UNBOUND_IMAGE: "unbound@sha256:0000000000000000000000000000000000000000000000000000000000000000", ACME_EMAIL: ci@rout.be}
+      - name: Neon 5432 set resolver + packet proof (member accept, non-member drop)
+        run: |
+          set -euo pipefail
+          # Unit logic (injected validator/nft boundary, named in
+          # the test: aws.neon.tech is demonstrably unsigned so an
+          # AD-less NOERROR boots as dnssec=insecure_unsigned_zone
+          # while AD stays mandatory outside that suffix and
+          # validator SERVFAIL keeps last-good; pinned EU CIDR
+          # intersection, TTL cap, last-good alert/expiry) plus real
+          # nft + fake validating DNS server on the wire + real
+          # packets from a br-* netns: SYN to the neon_pg4 set member
+          # on 5432 accepts, SYN to a non-member hits the explicit
+          # counted 5432 drop, an AD-less answer afterwards applies
+          # fresh (no boot lockout), and a SERVFAIL after that keeps
+          # last-good instead of flushing the set. The DB TLS pin
+          # (sslmode=verify-full + fingerprint-pinned ISRG roots, no
+          # OS store) is proven against rout-secrets.py directly.
+          python3 infra/single-sovereign/ci/test-neon-pg-resolver.py
+          python3 infra/single-sovereign/ci/test-db-tls-pin.py
+          sudo python3 infra/single-sovereign/ci/test-neon-pg-resolver.py --real-nft
+          systemd-analyze verify infra/single-sovereign/systemd/rout-unbound.service infra/single-sovereign/systemd/rout-neon-pg.service infra/single-sovereign/systemd/rout-neon-pg.timer infra/single-sovereign/systemd/rout-secrets.service infra/single-sovereign/systemd/rout-single.service infra/single-sovereign/systemd/rout-alert@.service
+          grep -q 'Before=rout-neon-pg.service rout-single.service' infra/single-sovereign/systemd/rout-unbound.service
+          grep -q 'Before=rout-single.service' infra/single-sovereign/systemd/rout-neon-pg.service
+          grep -q 'rout-secrets.service rout-unbound.service' infra/single-sovereign/systemd/rout-neon-pg.service
+          grep -q 'Wants=network-online.target rout-unbound.service rout-neon-pg.service' infra/single-sovereign/systemd/rout-single.service
+          grep -q 'OnUnitActiveSec=2min' infra/single-sovereign/systemd/rout-neon-pg.timer
+          grep -q 'rout-unbound.service rout-neon-pg.service rout-neon-pg.timer rout-single.service' infra/single-sovereign/scripts/install.sh
+          grep -q '"start", "rout-unbound.service"' infra/single-sovereign/scripts/rout-pull.py
+          grep -q '"start", "rout-neon-pg.service"' infra/single-sovereign/scripts/rout-pull.py
+          grep -q 'validator iterator' infra/single-sovereign/unbound/rout.conf
+          grep -q 'auto-trust-anchor-file' infra/single-sovereign/unbound/rout.conf
+          grep -q 'harden-dnssec-stripped: yes' infra/single-sovereign/unbound/rout.conf
+          grep -q 'val-permissive-mode: no' infra/single-sovereign/unbound/rout.conf
+          grep -q 'val-permissive-mode: no' infra/single-sovereign/ci/unbound.conf
       - name: Pull agent + systemd units + mock secret download
         run: |
           set -euo pipefail

@@ -1,15 +1,22 @@
 /**
  * Uniform outbound mail transport layer (Phase 6A sovereign exit).
  *
- * Exactly two sovereign transports exist:
+ * Sovereign transports:
+ *   - "internal-relay": admin build only. The admin app holds zero
+ *     provider credentials and POSTs typed, HMAC-signed messages to
+ *     the public app over the internal mail-relay network
+ *     (src/emails/mail-relay.ts). Refused on any non-admin build, and
+ *     refused while BREVO_API_KEY / SMTP_PASS_* are still present in
+ *     the admin env — relay mode and provider credentials never mix.
  *   - "infomaniak-smtp": Infomaniak submission (mail.infomaniak.com), the
  *     current production path.
  *   - "6a-direct": ROUT's own Stalwart submission service (Phase 6A engine),
  *     configured explicitly; there is no default host and no fallback.
  *
  * Selection rules, fail-closed:
- *   - MAIL_TRANSPORT, when set, must be exactly "6a-direct" or
- *     "infomaniak-smtp". Any other value (including "brevo"/"postmark")
+ *   - MAIL_TRANSPORT, when set, must be exactly "6a-direct",
+ *     "infomaniak-smtp" or "internal-relay" (admin build only). Any
+ *     other value (including "brevo"/"postmark")
  *     refuses to send; a typo can never silently reroute auth mail.
  *   - When MAIL_TRANSPORT is unset, the legacy MAIL_PROVIDER is honoured
  *     for the staged cutover only: "brevo" keeps the temporary Brevo driver,
@@ -25,11 +32,13 @@
  * Pure resolver over an env map: no I/O, fully testable.
  */
 
+import { mailRelaySecret, resolveMailRelayUrl } from "./mail-relay";
+
 export type Mailbox = "auth" | "system";
-export type SovereignTransport = "6a-direct" | "infomaniak-smtp";
+export type SovereignTransport = "6a-direct" | "infomaniak-smtp" | "internal-relay";
 
 export interface SmtpTransportConfig {
-  kind: SovereignTransport;
+  kind: "6a-direct" | "infomaniak-smtp";
   host: string;
   port: 465 | 587;
   user: string;
@@ -38,12 +47,19 @@ export interface SmtpTransportConfig {
   fromEmail: string;
 }
 
+export interface RelayTransportConfig {
+  kind: "internal-relay";
+  url: string;
+}
+
 export type ResolvedTransport =
   | { ok: true; transport: SmtpTransportConfig; warning?: string }
+  | { ok: true; transport: RelayTransportConfig; warning?: string }
   | { ok: true; transport: { kind: "legacy-brevo" }; warning: string }
   | { ok: false; error: string };
 
 type Env = Record<string, string | undefined>;
+
 
 const clean = (v: string | undefined) => {
   const t = v?.trim();
@@ -87,14 +103,33 @@ function direct6a(env: Env, box: Mailbox): ResolvedTransport {
   return { ok: true, transport: { kind: "6a-direct", host, port, user, pass, fromEmail: user } };
 }
 
+function internalRelay(env: Env): ResolvedTransport {
+  if (clean(env["APP_MODE"]) !== "admin") {
+    return { ok: false, error: "MAIL_TRANSPORT=internal-relay is alleen voor de admin-build; verzending geweigerd." };
+  }
+  // Relay mode proves the provider credentials are gone. If they are
+  // still in the bundle, refuse: a half-migrated admin env must never
+  // silently keep the old shared Brevo key / SMTP passwords alive.
+  const leftovers = ["BREVO_API_KEY", "SMTP_PASS_AUTH", "SMTP_PASS_SYSTEM", "MAIL_PROVIDER"]
+    .filter((name) => clean(env[name]) !== undefined);
+  if (leftovers.length > 0) {
+    return { ok: false, error: `MAIL_TRANSPORT=internal-relay maar provider-credentials nog aanwezig (${leftovers.join(", ")}); verzending geweigerd.` };
+  }
+  const url = resolveMailRelayUrl(env);
+  if (!url) return { ok: false, error: "MAIL_TRANSPORT=internal-relay maar ROUT_MAIL_RELAY_URL ontbreekt of is geen interne relay-URL; verzending geweigerd." };
+  if (!mailRelaySecret(env)) return { ok: false, error: "MAIL_TRANSPORT=internal-relay maar ROUT_MAIL_RELAY_SECRET ontbreekt of is te kort; verzending geweigerd." };
+  return { ok: true, transport: { kind: "internal-relay", url } };
+}
+
 export function resolveMailTransport(env: Env, box: Mailbox): ResolvedTransport {
   const explicit = clean(env["MAIL_TRANSPORT"])?.toLowerCase();
   if (explicit !== undefined) {
     if (explicit === "6a-direct") return direct6a(env, box);
     if (explicit === "infomaniak-smtp") return infomaniak(env, box);
+    if (explicit === "internal-relay") return internalRelay(env);
     return {
       ok: false,
-      error: `MAIL_TRANSPORT=${explicit} bestaat niet; alleen 6a-direct of infomaniak-smtp. Verzending geweigerd (geen Brevo/Postmark-fallback).`,
+      error: `MAIL_TRANSPORT=${explicit} bestaat niet; alleen 6a-direct, infomaniak-smtp of internal-relay (admin). Verzending geweigerd (geen Brevo/Postmark-fallback).`,
     };
   }
   const legacy = clean(env["MAIL_PROVIDER"])?.toLowerCase();
