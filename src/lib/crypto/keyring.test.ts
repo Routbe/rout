@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   keyringSealingEnabled,
+  openWithContext,
   openWithKeyring,
+  padmeLength,
   pepperedHashCandidates,
   readKeyring,
+  rewrapWithContext,
   rewrapWithKeyring,
+  sealWithContext,
   sealWithKeyring,
+  type KeyringContext,
 } from "./keyring";
 
 const V1 = "1".repeat(48);
@@ -124,5 +129,102 @@ describe("keyring kid v1 -> v2", () => {
     const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
     expect((await openWithKeyring(off, purpose, AAD, sealed.ciphertext, sealed.iv))?.plaintext)
       .toBe("ann@example.org");
+  });
+});
+
+describe("kr2 context wire format (mandatory AAD + padding)", () => {
+  const ctx: KeyringContext = {
+    schemaVer: 1,
+    table: "subscribers",
+    column: "email_enc",
+    rowId: "row-1",
+    subjectId: "owner-a",
+    purpose: "rout-subscriber-aes",
+  };
+  const ring = () => readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
+
+  it("seals and opens only under the exact context", async () => {
+    const sealed = await sealWithContext(ring(), purpose, ctx, "ann@example.org");
+    expect(sealed?.ciphertext.startsWith("kr2.v2.")).toBe(true);
+    expect(await openWithContext(ring(), purpose, ctx, sealed!.ciphertext, sealed!.iv))
+      .toEqual({ plaintext: "ann@example.org", kid: "v2", needsRewrap: false });
+    // Every AAD field is load-bearing: swap any one, AEAD refuses.
+    const swaps: KeyringContext[] = [
+      { ...ctx, schemaVer: 2 },
+      { ...ctx, table: "members" },
+      { ...ctx, column: "name_enc" },
+      { ...ctx, rowId: "row-2" },
+      { ...ctx, subjectId: "owner-b" },
+    ];
+    for (const swapped of swaps) {
+      expect(await openWithContext(ring(), purpose, swapped, sealed!.ciphertext, sealed!.iv)).toBeNull();
+    }
+    // Purpose must match the derivation label, at seal and open.
+    expect(await sealWithContext(ring(), purpose, { ...ctx, purpose: "other" }, "x")).toBeNull();
+    expect(await openWithContext(ring(), { label: "other" }, { ...ctx, purpose: "other" },
+      sealed!.ciphertext, sealed!.iv)).toBeNull();
+    // Field-boundary ambiguity: length prefixes keep "ab"+"c" != "a"+"bc".
+    const ab = await sealWithContext(ring(), purpose, { ...ctx, table: "ab", column: "c" }, "x");
+    expect(await openWithContext(ring(), purpose, { ...ctx, table: "a", column: "bc" },
+      ab!.ciphertext, ab!.iv)).toBeNull();
+  });
+
+  it("refuses tampered ciphertext, relabelled kid and legacy values", async () => {
+    const sealed = (await sealWithContext(ring(), purpose, ctx, "ann@example.org"))!;
+    const raw = atob(sealed.ciphertext.slice("kr2.v2.".length));
+    const tampered = `kr2.v2.${b64(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (i === 0 ? 1 : 0)))}`;
+    expect(await openWithContext(ring(), purpose, ctx, tampered, sealed.iv)).toBeNull();
+    expect(await openWithContext(ring(), purpose, ctx,
+      sealed.ciphertext.replace("kr2.v2.", "kr2.v1."), sealed.iv)).toBeNull();
+    expect(await openWithContext(ring(), purpose, ctx,
+      sealed.ciphertext.replace("kr2.v2.", "kr2.v9."), sealed.iv)).toBeNull();
+    const legacy = await legacySeal("ann@example.org");
+    expect(await openWithContext(ring(), purpose, ctx, legacy.ciphertext, legacy.iv)).toBeNull();
+    // Cross-path: free-form open cannot read a context seal.
+    expect(await openWithKeyring(ring(), purpose, AAD, sealed.ciphertext, sealed.iv)).toBeNull();
+  });
+
+  it("gate off seals nothing; invalid context seals nothing", async () => {
+    const off = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
+    expect(await sealWithContext(off, purpose, ctx, "ann@example.org")).toBeNull();
+    for (const bad of [
+      { ...ctx, schemaVer: 0 }, { ...ctx, schemaVer: 1.5 }, { ...ctx, table: "" },
+      { ...ctx, rowId: "a\0b" }, { ...ctx, subjectId: "x".repeat(257) },
+    ]) {
+      expect(await sealWithContext(ring(), purpose, bad, "x")).toBeNull();
+    }
+  });
+
+  it("PADME hides exact length within a bucket; fixed buckets are exact", async () => {
+    expect(padmeLength(100)).toBe(104);
+    expect(padmeLength(1000)).toBe(1024);
+    const ctLength = (s: { ciphertext: string }) => atob(s.ciphertext.split(".")[2]!).length;
+    const a = (await sealWithContext(ring(), purpose, ctx, "a".repeat(40)))!;
+    const b = (await sealWithContext(ring(), purpose, ctx, "b".repeat(55)))!;
+    // Framed 44 vs 59 bytes: same 64-byte floor bucket, same ct size
+    // (bucket + 16-byte GCM tag), exact lengths not distinguishable.
+    expect(ctLength(a)).toBe(64 + 16);
+    expect(ctLength(b)).toBe(ctLength(a));
+    const fixed = (await sealWithContext(ring(), purpose, ctx, "ann@example.org", "fixed"))!;
+    expect(ctLength(fixed)).toBe(256 + 16);
+    expect((await openWithContext(ring(), purpose, ctx, fixed.ciphertext, fixed.iv))?.plaintext)
+      .toBe("ann@example.org");
+    // Above the largest fixed bucket: refuse, never grow silently.
+    expect(await sealWithContext(ring(), purpose, ctx, "x".repeat(70_000), "fixed")).toBeNull();
+  });
+
+  it("rewrap moves v1 context seals to v2 and is idempotent", async () => {
+    const v1Only = readKeyring("FOO_KEY", { FOO_KEY: V1, ...GATE })!;
+    const sealed = (await sealWithContext(v1Only, purpose, ctx, "ann@example.org"))!;
+    expect(sealed.kid).toBe("v1");
+    const rewrapped = await rewrapWithContext(ring(), purpose, ctx, sealed.ciphertext, sealed.iv);
+    expect(rewrapped?.kid).toBe("v2");
+    expect((await openWithContext(ring(), purpose, ctx, rewrapped!.ciphertext, rewrapped!.iv))?.plaintext)
+      .toBe("ann@example.org");
+    expect(await rewrapWithContext(ring(), purpose, ctx, rewrapped!.ciphertext, rewrapped!.iv))
+      .toEqual(rewrapped);
+    // Wrong context cannot rewrap (swap protection on the write path).
+    expect(await rewrapWithContext(ring(), purpose, { ...ctx, rowId: "row-2" },
+      sealed.ciphertext, sealed.iv)).toBeNull();
   });
 });

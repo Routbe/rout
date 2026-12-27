@@ -254,3 +254,194 @@ export async function pepperedHashCandidates(
   const writeKid: Kid = ring.sealingEnabled ? ring.currentKid : "v1";
   return out.sort((a, b) => (a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0));
 }
+
+/* ---------- kr2 wire format: mandatory context AAD + padding ----------
+ *
+ * Follow-up to the kid v1->v2 keyring above. The free-form `aad`
+ * string of sealWithKeyring lets a caller forget a binding (row,
+ * subject, column) and nothing notices. The context API makes the
+ * full binding mandatory and canonical:
+ *
+ *   AAD = "rout-kr2-ctx-v1" || len-prefixed fields, in order:
+ *         kid, purpose, schema_ver, table, column, row_id, subject_id
+ *
+ * Every field is required, non-empty and length-prefixed, so no
+ * field-boundary ambiguity ("ab"+"c" vs "a"+"bc") and no silent
+ * transplant across table/column/row/subject/purpose/schema/kid:
+ * changing any one fails AEAD. `context.purpose` must equal the
+ * derivation purpose label, so the AAD purpose and the key
+ * derivation can never disagree.
+ *
+ * Plaintext is framed (4-byte big-endian length + UTF-8 + zero
+ * padding) and padded before encryption, so ciphertext length does
+ * not leak exact plaintext length:
+ *   - "padme" (default): PADME bucketing (Barman, lbarman.ch/blog/
+ *     padme) — at most ~12% overhead, length hidden within bucket.
+ *   - "fixed": fixed buckets 256/1Ki/4Ki/16Ki/64Ki, for columns
+ *     where even the PADME bucket is too revealing. Above 64Ki the
+ *     seal refuses instead of silently growing a new bucket.
+ *
+ * Same `kr2.<kid>.` prefix and derivation as sealWithKeyring; the
+ * distinct AAD domain means a context-sealed value never opens via
+ * the free-form path and vice versa. Sealing is gated exactly like
+ * sealWithKeyring, except fail-closed with null instead of a legacy
+ * write: a context value written while the gate is off could not be
+ * opened by rollback code, so it is never written. Opening is never
+ * gated. No caller is migrated by this module alone; adopting the
+ * context API per column is its own reviewed change.
+ */
+
+export interface KeyringContext {
+  /** Wire/schema version of the sealed column; integer >= 1. */
+  schemaVer: number;
+  table: string;
+  column: string;
+  rowId: string;
+  subjectId: string;
+  /** Must equal the KeyringPurpose label used for derivation. */
+  purpose: string;
+}
+
+export type KeyringPadding = "padme" | "fixed";
+
+const CTX_DOMAIN = "rout-kr2-ctx-v1";
+const FIXED_BUCKETS = [256, 1024, 4096, 16384, 65536] as const;
+
+function validContext(ctx: KeyringContext, purpose: KeyringPurpose): boolean {
+  if (!Number.isInteger(ctx.schemaVer) || ctx.schemaVer < 1 || ctx.schemaVer > 2 ** 31 - 1) return false;
+  if (ctx.purpose !== purpose.label) return false;
+  for (const field of [ctx.table, ctx.column, ctx.rowId, ctx.subjectId, ctx.purpose]) {
+    if (!field || field.length > 256 || field.includes("\0")) return false;
+  }
+  return true;
+}
+
+function contextAad(kid: Kid, ctx: KeyringContext): Uint8Array {
+  const fields = [kid, ctx.purpose, String(ctx.schemaVer), ctx.table, ctx.column, ctx.rowId, ctx.subjectId];
+  const parts = [enc.encode(CTX_DOMAIN)];
+  for (const field of fields) {
+    const bytes = enc.encode(field);
+    const len = new Uint8Array(4);
+    new DataView(len.buffer).setUint32(0, bytes.length);
+    parts.push(len, bytes);
+  }
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/** PADME padded length for a framed plaintext of `length` bytes. */
+export function padmeLength(length: number): number {
+  if (length <= 1) return length;
+  const exponent = Math.floor(Math.log2(length));
+  const significant = Math.floor(Math.log2(exponent)) + 1;
+  const lastBits = exponent - significant;
+  if (lastBits <= 0) return length;
+  const mask = 2 ** lastBits - 1;
+  return (length + mask) & ~mask;
+}
+
+function paddedLength(framed: number, padding: KeyringPadding): number | null {
+  if (padding === "fixed") return FIXED_BUCKETS.find((bucket) => bucket >= framed) ?? null;
+  return Math.max(64, padmeLength(framed));
+}
+
+function framePlaintext(plaintext: string, padding: KeyringPadding): Uint8Array | null {
+  const body = enc.encode(plaintext);
+  const total = paddedLength(4 + body.length, padding);
+  if (total === null) return null;
+  const framed = new Uint8Array(total);
+  new DataView(framed.buffer).setUint32(0, body.length);
+  framed.set(body, 4);
+  return framed;
+}
+
+function unframePlaintext(framed: Uint8Array): string | null {
+  if (framed.length < 4) return null;
+  const length = new DataView(framed.buffer, framed.byteOffset).getUint32(0);
+  if (4 + length > framed.length) return null;
+  // Padding must be all zero; non-zero padding is tampering or a
+  // framing confusion, never a valid seal from this module.
+  for (let i = 4 + length; i < framed.length; i++) if (framed[i] !== 0) return null;
+  return dec.decode(framed.subarray(4, 4 + length));
+}
+
+/**
+ * Seal with mandatory context AAD + padding. Null (fail closed) when
+ * the kr2 gate is off, the context is invalid, or fixed-bucket
+ * padding would exceed the largest bucket.
+ */
+export async function sealWithContext(
+  ring: Keyring,
+  purpose: KeyringPurpose,
+  context: KeyringContext,
+  plaintext: string,
+  padding: KeyringPadding = "padme",
+): Promise<SealedValue | null> {
+  if (!ring.sealingEnabled || !validContext(context, purpose)) return null;
+  const framed = framePlaintext(plaintext, padding);
+  if (!framed) return null;
+  const kid = ring.currentKid;
+  const material = ring.materials[kid];
+  if (!material) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: contextAad(kid, context) as BufferSource },
+    await aesKey(purpose, kid, material, false),
+    framed as BufferSource,
+  );
+  return { ciphertext: `kr2.${kid}.${b64(new Uint8Array(ct))}`, iv: b64(iv), kid };
+}
+
+/** Open a context-sealed value; null on any context/kid/tamper mismatch. */
+export async function openWithContext(
+  ring: Keyring,
+  purpose: KeyringPurpose,
+  context: KeyringContext,
+  ciphertext: string,
+  iv: string,
+): Promise<OpenedValue | null> {
+  if (!ciphertext || !iv || !validContext(context, purpose)) return null;
+  const tagged = /^kr2\.(v1|v2)\.([A-Za-z0-9+/=]+)$/.exec(ciphertext);
+  if (!tagged) return null;
+  const kid = tagged[1] as Kid;
+  const material = ring.materials[kid];
+  if (!material) return null;
+  try {
+    const framed = new Uint8Array(
+      await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: unb64(iv) as BufferSource, additionalData: contextAad(kid, context) as BufferSource },
+        await aesKey(purpose, kid, material, false),
+        unb64(tagged[2]!) as BufferSource,
+      ),
+    );
+    const plaintext = unframePlaintext(framed);
+    if (plaintext === null) return null;
+    return { plaintext, kid, needsRewrap: kid !== ring.currentKid };
+  } catch {
+    return null;
+  }
+}
+
+/** Idempotent context rewrap, verified before the caller persists it. */
+export async function rewrapWithContext(
+  ring: Keyring,
+  purpose: KeyringPurpose,
+  context: KeyringContext,
+  ciphertext: string,
+  iv: string,
+  padding: KeyringPadding = "padme",
+): Promise<SealedValue | null> {
+  const opened = await openWithContext(ring, purpose, context, ciphertext, iv);
+  if (!opened) return null;
+  if (!ring.sealingEnabled || !opened.needsRewrap) return { ciphertext, iv, kid: opened.kid };
+  const resealed = await sealWithContext(ring, purpose, context, opened.plaintext, padding);
+  if (!resealed) return null;
+  const verify = await openWithContext(ring, purpose, context, resealed.ciphertext, resealed.iv);
+  if (!verify || verify.plaintext !== opened.plaintext || verify.kid !== ring.currentKid) return null;
+  return resealed;
+}
