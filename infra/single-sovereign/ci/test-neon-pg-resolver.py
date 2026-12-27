@@ -17,7 +17,7 @@ fixture, no external DNS dependence), the real bundle ruleset, and a
 real packet proof from a netns on a br-* veth: SYN to the set member
 on 5432 increments the neon accept counter, SYN to a non-member
 increments the explicit 5432 drop counter. Then the hosts entry is
-removed (real NXDOMAIN) and the resolver must keep-last-good: set
+removed and DNS pointed at a dead nameserver: keep-last-good, set
 contents unchanged, exit 0, source=last_good.
 """
 import importlib.util
@@ -228,11 +228,21 @@ def real_nft_tests():
             counter(before, drop_needle), after
         print("neon_pg_packet_proof_ok member_accept non_member_drop")
 
-        # DNS failure (fixture removed -> real NXDOMAIN): keep-last-good.
+        # DNS failure: fixture removed AND resolver pointed at a dead
+        # nameserver (ci-pooler.neon.tech wildcard-resolves publicly,
+        # so NXDOMAIN alone is not a failure). Keep-last-good must
+        # re-apply the previous set instead of flushing it.
         hosts_path.write_bytes(hosts_before)
-        r = sh([sys.executable,
-                str(BUNDLE / "scripts/rout-neon-pg-resolver.py")],
-               env=resolver_env)
+        resolv_path = pathlib.Path("/etc/resolv.conf")
+        resolv_before = resolv_path.read_bytes()
+        try:
+            resolv_path.write_text("nameserver 127.0.0.1\n")
+            r = sh([sys.executable,
+                    str(BUNDLE / "scripts/rout-neon-pg-resolver.py")],
+                   env={**resolver_env,
+                        "RES_OPTIONS": "attempts:1 timeout:1"})
+        finally:
+            resolv_path.write_bytes(resolv_before)
         assert "source=last_good" in r.stdout, r.stdout
         still = sh(["nft", "list", "set", "inet", "rout_single",
                     "neon_pg4"]).stdout
