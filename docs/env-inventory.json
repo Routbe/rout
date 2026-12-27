@@ -2049,6 +2049,32 @@
    "vercelAdmin": false
   },
   {
+   "name": "HAR_VAULT_CLAIM_CODE",
+   "class": "optional-secret",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/har-leak-check.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
+   "name": "HAR_VAULT_STORAGE_STATE",
+   "class": "optional-config",
+   "owner": "rout-app",
+   "rotation": "recreate-config",
+   "inCode": true,
+   "codeFiles": [
+    "scripts/har-leak-check.mjs"
+   ],
+   "inEnvironmentMd": false,
+   "vercelRoutTargets": [],
+   "vercelAdmin": false
+  },
+  {
    "name": "HOST",
    "class": "optional-config",
    "owner": "rout-app",
