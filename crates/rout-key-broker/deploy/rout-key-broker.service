@@ -1,0 +1,38 @@
+# Example only -- NOT installed anywhere. Production wiring needs
+# its own akkoord + generation: dedicated uid, credential source
+# (OpenBao agent / systemd LoadCredential feeding seeds on stdin),
+# pinned zone pubkeys in release policy.
+[Unit]
+Description=ROUT key broker (typed domain signing, per-zone sockets)
+After=network.target
+
+[Service]
+Type=simple
+User=rout-key-broker
+Group=rout-key-broker
+ExecStart=/usr/local/bin/rout-key-broker --runtime-dir /run/rout-key-broker --expect-uid 971
+RuntimeDirectory=rout-key-broker
+RuntimeDirectoryMode=0750
+# Defence in depth; the broker also self-applies dumpable=0,
+# no_new_privs, Landlock and seccomp and refuses to serve if any
+# of them cannot be enforced.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=true
+LockPersonality=true
+RestrictRealtime=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitCORE=0
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

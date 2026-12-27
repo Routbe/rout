@@ -1,0 +1,102 @@
+# rout-key-broker + release gate (crates/rout-key-broker): typed
+# domain RPC only over per-zone Unix sockets, monotone epoch,
+# bulk-exfil breaker, seccomp/Landlock/dumpable-0/mlock hardening,
+# static musl PIE reproducible build, release gate = hardware sig
+# over reproducible digest + transparency inclusion proof.
+# EPHEMERAL CI KEYS ONLY: nothing here signs a real release, holds
+# a production key, deploys, or contacts any host. Path-filtered;
+# not a required check, must not become one without Jona's akkoord.
+name: key-broker
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-key-broker/**"
+      - ".github/workflows/key-broker.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-key-broker/**"
+      - ".github/workflows/key-broker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: key-broker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  key-broker:
+    name: key-broker tests + static musl PIE reproducible + e2e gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain + musl target
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target x86_64-unknown-linux-musl --no-self-update
+          rustc -vV
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
+      - name: LOC budget (<2000) + forbid unsafe in every target
+        run: |
+          set -euo pipefail
+          loc=$(cat src/lib.rs src/main.rs src/bin/release-gate.rs | wc -l)
+          echo "rust LOC: $loc"
+          test "$loc" -lt 2000
+          for f in src/lib.rs src/main.rs src/bin/release-gate.rs; do
+            grep -q '#!\[forbid(unsafe_code)\]' "$f"
+          done
+          if grep -rn 'unsafe' src/ | grep -v 'forbid(unsafe_code)'; then
+            echo "unsafe token outside forbid attribute" >&2; exit 1
+          fi
+          echo "forbid(unsafe_code) present, no unsafe blocks"
+      - name: Generate lockfile if absent (bootstrap; committed lock wins)
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+            echo "=== Cargo.lock base64 (bootstrap) ==="
+            base64 -w0 Cargo.lock; echo
+          fi
+      - name: Format + clippy (warnings are failures)
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+      - name: Unit tests (inclusion proofs all sizes, gate negatives)
+        run: cargo test --locked
+      - name: Reproducible static musl PIE build (two clean builds)
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=0
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-static-pie"
+          for d in a b; do
+            CARGO_TARGET_DIR="$RUNNER_TEMP/target-$d" cargo build --release --locked \
+              --target x86_64-unknown-linux-musl --bins
+          done
+          for bin in rout-key-broker rout-release-gate; do
+            da=$(sha256sum "$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release/$bin" | cut -d' ' -f1)
+            db=$(sha256sum "$RUNNER_TEMP/target-b/x86_64-unknown-linux-musl/release/$bin" | cut -d' ' -f1)
+            echo "$bin digest-a=$da digest-b=$db"
+            test "$da" = "$db"
+            file "$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release/$bin"
+            readelf -h "$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release/$bin" | grep -E 'Type:|Machine:'
+            readelf -h "$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release/$bin" | grep -q 'Type:.*DYN'
+            if readelf -l "$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release/$bin" | grep -q INTERP; then
+              echo "dynamic interpreter present: not static" >&2; exit 1
+            fi
+            echo "$bin static PIE, reproducible"
+          done
+      - name: E2E broker + release gate (ephemeral CI keys only)
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/target-a/x86_64-unknown-linux-musl/release"
+          DIGEST_A=$(sha256sum "$BIN/rout-key-broker" | cut -d' ' -f1)
+          DIGEST_B=$(sha256sum "$RUNNER_TEMP/target-b/x86_64-unknown-linux-musl/release/rout-key-broker" | cut -d' ' -f1)
+          python3 ci/e2e.py "$BIN/rout-key-broker" "$BIN/rout-release-gate" \
+            "$BIN/rout-key-broker" "$DIGEST_A" "$DIGEST_B" "$GITHUB_SHA"
