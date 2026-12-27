@@ -40,7 +40,13 @@ const AES_PURPOSE = { label: "rout-subscriber-aes" };
 const HASH_LABEL = "rout-subscriber-hash";
 
 export function subscriberKeyConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return (env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim().length >= 32;
+  if ((env["SUBSCRIBER_ENCRYPTION_KEY"] ?? "").trim().length >= 32) return true;
+  // Broker-only activation shape: no env material, kr2 gate on
+  // plus broker socket/epoch (slot SUBSCRIBER_ENCRYPTION_KEY in
+  // the broker provisioning bundle).
+  return env["ROUT_KEYRING_KR2_SEALING"] === "1"
+    && Boolean(env["ROUT_KEY_BROKER_KR2_SOCKET"]?.trim())
+    && Boolean(env["ROUT_KEY_BROKER_EPOCH"]?.trim());
 }
 
 function ring(): Keyring {
