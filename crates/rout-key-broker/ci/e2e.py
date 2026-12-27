@@ -35,7 +35,7 @@ def _scalarmult(P, e):
     return _edwards(Q, P) if e & 1 else Q
 def _decodeint(s): return int.from_bytes(s, "little")
 def _decodepoint(s):
-    y = _decodeint(s) & (_q)
+    y = _decodeint(s) & (2**255 - 1)
     x = _xrecover(y)
     if x & 1 != (s[31] >> 7): x = _q - x
     return [x, y]

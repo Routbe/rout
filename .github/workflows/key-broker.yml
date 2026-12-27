@@ -57,13 +57,6 @@ jobs:
             echo "unsafe token outside forbid attribute" >&2; exit 1
           fi
           echo "forbid(unsafe_code) present, no unsafe blocks"
-      - name: Generate lockfile if absent (bootstrap; committed lock wins)
-        run: |
-          if [ ! -f Cargo.lock ]; then
-            cargo generate-lockfile
-            echo "=== Cargo.lock base64 (bootstrap) ==="
-            base64 -w0 Cargo.lock; echo
-          fi
       - name: Format + clippy (warnings are failures)
         run: |
           cargo fmt --check

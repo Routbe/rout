@@ -64,30 +64,67 @@ fn canon(domain: &[u8], epoch: u64, fields: &[&[u8]]) -> Vec<u8> {
 
 /// Identity zone: session assertion. Audience is a closed enum byte
 /// validated by the broker, never free text.
-pub fn canon_identity(epoch: u64, subject_hash: &[u8; 32], audience: u8, expiry: u64, nonce: &[u8; 16]) -> Vec<u8> {
-    canon(b"rout.id.session.v1", epoch, &[subject_hash, &[audience], &expiry.to_be_bytes(), nonce])
+pub fn canon_identity(
+    epoch: u64,
+    subject_hash: &[u8; 32],
+    audience: u8,
+    expiry: u64,
+    nonce: &[u8; 16],
+) -> Vec<u8> {
+    canon(
+        b"rout.id.session.v1",
+        epoch,
+        &[subject_hash, &[audience], &expiry.to_be_bytes(), nonce],
+    )
 }
 
 /// Audit zone: daily checkpoint, same shape as the live #286 signer.
-pub fn canon_audit(epoch: u64, day: u32, last_id: u64, row_count: u64, head_hash: &[u8; 32]) -> Vec<u8> {
-    canon(b"rout.audit.checkpoint.v1", epoch, &[&day.to_be_bytes(), &last_id.to_be_bytes(), &row_count.to_be_bytes(), head_hash])
+pub fn canon_audit(
+    epoch: u64,
+    day: u32,
+    last_id: u64,
+    row_count: u64,
+    head_hash: &[u8; 32],
+) -> Vec<u8> {
+    canon(
+        b"rout.audit.checkpoint.v1",
+        epoch,
+        &[
+            &day.to_be_bytes(),
+            &last_id.to_be_bytes(),
+            &row_count.to_be_bytes(),
+            head_hash,
+        ],
+    )
 }
 
 /// Release zone: binds artifact digest to the exact git commit.
 pub fn canon_release(epoch: u64, artifact_digest: &[u8; 32], git_sha: &[u8; 20]) -> Vec<u8> {
-    canon(b"rout.release.artifact.v1", epoch, &[artifact_digest, git_sha])
+    canon(
+        b"rout.release.artifact.v1",
+        epoch,
+        &[artifact_digest, git_sha],
+    )
 }
 
 /// Transparency zone: signed tree head (checkpoint) for the log.
 pub fn canon_checkpoint(epoch: u64, tree_size: u64, root: &[u8; 32]) -> Vec<u8> {
-    canon(b"rout.tlog.checkpoint.v1", epoch, &[&tree_size.to_be_bytes(), root])
+    canon(
+        b"rout.tlog.checkpoint.v1",
+        epoch,
+        &[&tree_size.to_be_bytes(), root],
+    )
 }
 
 /// The statement the hardware key signs and the log leaf commits to.
 /// Distinct domain from the broker release signature so a broker
 /// signature can never be replayed as a hardware signature.
 pub fn release_statement(epoch: u64, artifact_digest: &[u8; 32], git_sha: &[u8; 20]) -> Vec<u8> {
-    canon(b"rout.release.hardware.v1", epoch, &[artifact_digest, git_sha])
+    canon(
+        b"rout.release.hardware.v1",
+        epoch,
+        &[artifact_digest, git_sha],
+    )
 }
 
 pub fn sha256(data: &[u8]) -> [u8; 32] {
@@ -278,9 +315,23 @@ mod tests {
                 verify_inclusion(&leaves[index], index as u64, size as u64, &proof, &root)
                     .unwrap_or_else(|e| panic!("size {size} index {index}: {e}"));
                 // Negative: wrong leaf, wrong index, truncated proof.
-                assert!(verify_inclusion(&leaf_hash(b"evil"), index as u64, size as u64, &proof, &root).is_err());
+                assert!(verify_inclusion(
+                    &leaf_hash(b"evil"),
+                    index as u64,
+                    size as u64,
+                    &proof,
+                    &root
+                )
+                .is_err());
                 if size > 1 {
-                    assert!(verify_inclusion(&leaves[index], index as u64, size as u64, &proof[..proof.len() - 1], &root).is_err());
+                    assert!(verify_inclusion(
+                        &leaves[index],
+                        index as u64,
+                        size as u64,
+                        &proof[..proof.len() - 1],
+                        &root
+                    )
+                    .is_err());
                 }
             }
         }
@@ -299,7 +350,13 @@ mod tests {
         let statement = release_statement(4, &digest, &git);
         let hw_sig = hw.sign(&statement).to_bytes();
         let leaves: Vec<[u8; 32]> = (0..8)
-            .map(|i| if i == 5 { leaf_hash(&statement) } else { leaf_hash(&[i; 4]) })
+            .map(|i| {
+                if i == 5 {
+                    leaf_hash(&statement)
+                } else {
+                    leaf_hash(&[i; 4])
+                }
+            })
             .collect();
         let (root, proof) = tree(&leaves, 5);
         let ck_sig = log.sign(&canon_checkpoint(4, 8, &root)).to_bytes();
@@ -324,13 +381,37 @@ mod tests {
         let other = sha256(b"other");
         let bad_sig = key(8).sign(&statement).to_bytes();
         // Each single-field corruption must refuse.
-        assert!(verify_release(&ReleaseEvidence { build_digest_b: &other, ..base }).is_err());
-        assert!(verify_release(&ReleaseEvidence { artifact_digest: &other, ..base }).is_err());
-        assert!(verify_release(&ReleaseEvidence { hardware_sig: &bad_sig, ..base }).is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            build_digest_b: &other,
+            ..base
+        })
+        .is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            artifact_digest: &other,
+            ..base
+        })
+        .is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            hardware_sig: &bad_sig,
+            ..base
+        })
+        .is_err());
         assert!(verify_release(&ReleaseEvidence { epoch: 5, ..base }).is_err());
-        assert!(verify_release(&ReleaseEvidence { leaf_index: 4, ..base }).is_err());
-        assert!(verify_release(&ReleaseEvidence { checkpoint_sig: &bad_sig, ..base }).is_err());
-        assert!(verify_release(&ReleaseEvidence { tree_size: 9, ..base }).is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            leaf_index: 4,
+            ..base
+        })
+        .is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            checkpoint_sig: &bad_sig,
+            ..base
+        })
+        .is_err());
+        assert!(verify_release(&ReleaseEvidence {
+            tree_size: 9,
+            ..base
+        })
+        .is_err());
     }
 
     #[test]

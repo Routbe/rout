@@ -5,6 +5,7 @@
 //!      that digest + git commit + epoch;
 //!   3. that exact statement is included in the transparency log
 //!      under a checkpoint signed by the pinned log key.
+//!
 //! Any missing/tampered evidence refuses (exit 1). Public keys are
 //! pinned by release policy (flags from the policy file in CI/prod),
 //! never taken from the artifact.
@@ -25,14 +26,19 @@ fn flags() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut i = 0;
     while i + 1 < args.len() {
-        out.insert(args[i].trim_start_matches("--").to_string(), args[i + 1].clone());
+        out.insert(
+            args[i].trim_start_matches("--").to_string(),
+            args[i + 1].clone(),
+        );
         i += 2;
     }
     out
 }
 
 fn need<'a>(f: &'a BTreeMap<String, String>, k: &str) -> Result<&'a str, String> {
-    f.get(k).map(|s| s.as_str()).ok_or_else(|| format!("--{k} required"))
+    f.get(k)
+        .map(|s| s.as_str())
+        .ok_or_else(|| format!("--{k} required"))
 }
 
 fn ephemeral_guard() -> Result<(), String> {
@@ -45,13 +51,16 @@ fn ephemeral_guard() -> Result<(), String> {
 }
 
 fn run() -> Result<(), String> {
-    let cmd = std::env::args().nth(1).ok_or("subcommand required: verify|keygen-ephemeral|sign-ephemeral")?;
+    let cmd = std::env::args()
+        .nth(1)
+        .ok_or("subcommand required: verify|keygen-ephemeral|sign-ephemeral")?;
     let f = flags();
     match cmd.as_str() {
         "verify" => {
             let artifact = std::fs::read(need(&f, "artifact")?).map_err(|e| e.to_string())?;
             let digest = sha256(&artifact);
-            let proof_text = std::fs::read_to_string(need(&f, "proof")?).map_err(|e| e.to_string())?;
+            let proof_text =
+                std::fs::read_to_string(need(&f, "proof")?).map_err(|e| e.to_string())?;
             let mut proof = Vec::new();
             for line in proof_text.lines().filter(|l| !l.trim().is_empty()) {
                 proof.push(unhex::<32>(line).map_err(|e| e.to_string())?);
@@ -62,17 +71,28 @@ fn run() -> Result<(), String> {
                 artifact_digest: &digest,
                 build_digest_a: &unhex::<32>(need(&f, "digest-a")?).map_err(|e| e.to_string())?,
                 build_digest_b: &unhex::<32>(need(&f, "digest-b")?).map_err(|e| e.to_string())?,
-                hardware_pubkey: &unhex::<32>(need(&f, "hardware-pubkey")?).map_err(|e| e.to_string())?,
+                hardware_pubkey: &unhex::<32>(need(&f, "hardware-pubkey")?)
+                    .map_err(|e| e.to_string())?,
                 hardware_sig: &unhex::<64>(need(&f, "hardware-sig")?).map_err(|e| e.to_string())?,
                 log_pubkey: &unhex::<32>(need(&f, "log-pubkey")?).map_err(|e| e.to_string())?,
-                tree_size: need(&f, "tree-size")?.parse().map_err(|_| "bad tree-size")?,
-                checkpoint_root: &unhex::<32>(need(&f, "checkpoint-root")?).map_err(|e| e.to_string())?,
-                checkpoint_sig: &unhex::<64>(need(&f, "checkpoint-sig")?).map_err(|e| e.to_string())?,
-                leaf_index: need(&f, "leaf-index")?.parse().map_err(|_| "bad leaf-index")?,
+                tree_size: need(&f, "tree-size")?
+                    .parse()
+                    .map_err(|_| "bad tree-size")?,
+                checkpoint_root: &unhex::<32>(need(&f, "checkpoint-root")?)
+                    .map_err(|e| e.to_string())?,
+                checkpoint_sig: &unhex::<64>(need(&f, "checkpoint-sig")?)
+                    .map_err(|e| e.to_string())?,
+                leaf_index: need(&f, "leaf-index")?
+                    .parse()
+                    .map_err(|_| "bad leaf-index")?,
                 inclusion_proof: &proof,
             };
             verify_release(&ev).map_err(|e| format!("RELEASE REFUSED: {e}"))?;
-            println!("RELEASE GATE PASS digest={} epoch={}", hex(&digest), ev.epoch);
+            println!(
+                "RELEASE GATE PASS digest={} epoch={}",
+                hex(&digest),
+                ev.epoch
+            );
             Ok(())
         }
         "keygen-ephemeral" => {

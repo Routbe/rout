@@ -45,7 +45,10 @@ per zone by the breaker.
   zones keep serving.
 - Hardening, all fail-closed with in-process self-tests:
   `PR_SET_DUMPABLE=0`, `no_new_privs`, `coredump_filter=0`, seeds
-  in an mlock'ed page with `MADV_DONTDUMP`, `SigningKey`
+  in an mlock'ed page (region safe API; `MADV_DONTDUMP` has no
+  safe Rust wrapper — nix marks it unsafe — so the broker writes
+  `coredump_filter=0`, excluding every mapping from core dumps, a
+  superset of DONTDUMP on the key page), `SigningKey`
   materialised per op and zeroized on drop, Landlock confined to
   the runtime dir (fully-enforced required, `/etc/passwd`
   self-test), seccomp allowlist (no `openat`, no socket creation,

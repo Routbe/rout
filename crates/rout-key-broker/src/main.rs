@@ -32,7 +32,12 @@ struct Breaker {
 
 impl Breaker {
     fn new(limit: u32) -> Self {
-        Self { limit, window_start: Instant::now(), count: 0, tripped: false }
+        Self {
+            limit,
+            window_start: Instant::now(),
+            count: 0,
+            tripped: false,
+        }
     }
     /// Bulk-exfil breaker: fixed window cap per zone. Tripping
     /// locks the zone until an admin epoch advance (operator
@@ -87,7 +92,8 @@ fn parse_args() -> Result<Config, String> {
                     .find(|z| z.name() == zone)
                     .ok_or("unknown zone")?
                     .name();
-                cfg.peer_uid.insert(zone, uid.parse().map_err(|_| "bad peer uid")?);
+                cfg.peer_uid
+                    .insert(zone, uid.parse().map_err(|_| "bad peer uid")?);
             }
             other => return Err(format!("unknown flag {other}")),
         }
@@ -106,6 +112,7 @@ fn parse_args() -> Result<Config, String> {
 struct KeyPage {
     buf: Vec<u8>,
     offset: usize,
+    _lock: region::LockGuard,
 }
 
 impl KeyPage {
@@ -114,23 +121,33 @@ impl KeyPage {
         let addr = buf.as_mut_ptr() as usize;
         let offset = (4096 - addr % 4096) % 4096;
         buf[offset..offset + 128].copy_from_slice(seeds);
-        let ptr = std::ptr::NonNull::new(buf.as_mut_ptr().wrapping_add(offset).cast())
-            .ok_or("null key page")?;
-        nix::sys::mman::mlock(ptr, 4096).map_err(|e| format!("mlock: {e}"))?;
-        nix::sys::mman::madvise(ptr, 4096, nix::sys::mman::MmapAdvise::MADV_DONTDUMP)
-            .map_err(|e| format!("madvise DONTDUMP: {e}"))?;
-        Ok(Self { buf, offset })
+        // mlock via region's safe API (nix::sys::mman::mlock is an
+        // unsafe fn and own code forbids unsafe). MADV_DONTDUMP has
+        // no safe wrapper; coredump_filter=0 at startup excludes
+        // every mapping from core dumps, a superset of DONTDUMP on
+        // this page, on top of PR_SET_DUMPABLE=0.
+        let lock = region::lock(buf.as_ptr().wrapping_add(offset), 4096)
+            .map_err(|e| format!("mlock: {e}"))?;
+        Ok(Self {
+            buf,
+            offset,
+            _lock: lock,
+        })
     }
     fn sign(&self, key_index: usize, msg: &[u8]) -> [u8; 64] {
         let mut seed = [0u8; 32];
-        seed.copy_from_slice(&self.buf[self.offset + key_index * 32..self.offset + key_index * 32 + 32]);
+        seed.copy_from_slice(
+            &self.buf[self.offset + key_index * 32..self.offset + key_index * 32 + 32],
+        );
         let key = SigningKey::from_bytes(&seed);
         seed.zeroize();
         key.sign(msg).to_bytes()
     }
     fn pubkey(&self, key_index: usize) -> [u8; 32] {
         let mut seed = [0u8; 32];
-        seed.copy_from_slice(&self.buf[self.offset + key_index * 32..self.offset + key_index * 32 + 32]);
+        seed.copy_from_slice(
+            &self.buf[self.offset + key_index * 32..self.offset + key_index * 32 + 32],
+        );
         let pk = SigningKey::from_bytes(&seed).verifying_key().to_bytes();
         seed.zeroize();
         pk
@@ -154,7 +171,8 @@ impl Broker {
     fn persist_epoch(&mut self) -> std::io::Result<()> {
         let mut rec = [0u8; 16];
         rec[..8].copy_from_slice(&self.epoch.to_be_bytes());
-        rec[8..].copy_from_slice(&sha256(&rec[..8])[..8]);
+        let tag = sha256(&rec[..8]);
+        rec[8..].copy_from_slice(&tag[..8]);
         self.epoch_file.seek(SeekFrom::Start(0))?;
         self.epoch_file.write_all(&rec)?;
         self.epoch_file.sync_all()
@@ -170,7 +188,12 @@ impl Broker {
                 let mut out = self.epoch.to_be_bytes().to_vec();
                 out.push(b.tripped as u8);
                 out.extend_from_slice(&b.count.to_be_bytes());
-                out.extend_from_slice(&zone.key_index().map(|i| self.keys.pubkey(i)).unwrap_or([0; 32]));
+                out.extend_from_slice(
+                    &zone
+                        .key_index()
+                        .map(|i| self.keys.pubkey(i))
+                        .unwrap_or([0; 32]),
+                );
                 (0, out)
             }
             OP_SIGN => self.sign_typed(zone, p),
@@ -183,11 +206,20 @@ impl Broker {
             (Zone::Identity, 57) => {
                 let audience = p[32];
                 let expiry = u64::from_be_bytes(p[33..41].try_into().unwrap());
-                let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
                 if !(1..=4).contains(&audience) || expiry + 300 < now || expiry > now + 86_400 {
                     return (6, vec![]);
                 }
-                canon_identity(self.epoch, p[..32].try_into().unwrap(), audience, expiry, p[41..57].try_into().unwrap())
+                canon_identity(
+                    self.epoch,
+                    p[..32].try_into().unwrap(),
+                    audience,
+                    expiry,
+                    p[41..57].try_into().unwrap(),
+                )
             }
             (Zone::Audit, 52) => {
                 let day = u32::from_be_bytes(p[..4].try_into().unwrap());
@@ -206,7 +238,11 @@ impl Broker {
                 if p[32..52].iter().all(|b| *b == 0) {
                     return (6, vec![]);
                 }
-                canon_release(self.epoch, p[..32].try_into().unwrap(), p[32..52].try_into().unwrap())
+                canon_release(
+                    self.epoch,
+                    p[..32].try_into().unwrap(),
+                    p[32..52].try_into().unwrap(),
+                )
             }
             (Zone::Transparency, 40) => {
                 let size = u64::from_be_bytes(p[..8].try_into().unwrap());
@@ -251,8 +287,13 @@ fn handle(broker: &mut Broker, zone: Zone, allowed_uid: u32, mut stream: UnixStr
     let peer = nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials);
     match peer {
         Ok(cred) if cred.uid() == allowed_uid => {}
-        _ => {
-            eprintln!("peer denied on {} socket", zone.name());
+        other => {
+            eprintln!(
+                "peer denied on {} socket: {:?} (allowed uid {})",
+                zone.name(),
+                other.map(|c| c.uid()),
+                allowed_uid
+            );
             let _ = stream.write_all(&[5, 0, 0]);
             return;
         }
@@ -284,6 +325,7 @@ fn handle(broker: &mut Broker, zone: Zone, allowed_uid: u32, mut stream: UnixStr
 }
 
 fn lockdown(runtime_dir: &std::path::Path) -> Result<(), String> {
+    use landlock::{Access, RulesetAttr, RulesetCreatedAttr};
     // Landlock: filesystem access confined to the runtime dir
     // (sockets + epoch file already open/bound before this point).
     let abi = landlock::ABI::V3;
@@ -309,14 +351,38 @@ fn lockdown(runtime_dir: &std::path::Path) -> Result<(), String> {
     // Seccomp allowlist: only what the serve loop needs. No openat,
     // no socket creation, no execve, no ptrace, no mount.
     let allowed: &[i64] = &[
-        libc::SYS_read, libc::SYS_write, libc::SYS_writev, libc::SYS_close,
-        libc::SYS_accept4, libc::SYS_clock_gettime, libc::SYS_getrandom,
-        libc::SYS_rt_sigreturn, libc::SYS_exit_group, libc::SYS_futex,
-        libc::SYS_mmap, libc::SYS_munmap, libc::SYS_mprotect, libc::SYS_brk,
-        libc::SYS_madvise, libc::SYS_getsockopt, libc::SYS_setsockopt,
-        libc::SYS_fcntl, libc::SYS_lseek, libc::SYS_fsync, libc::SYS_fdatasync,
-        libc::SYS_nanosleep, libc::SYS_clock_nanosleep, libc::SYS_restart_syscall,
-        libc::SYS_shutdown, libc::SYS_getpid, libc::SYS_getuid,
+        libc::SYS_read,
+        libc::SYS_write,
+        libc::SYS_writev,
+        libc::SYS_close,
+        libc::SYS_accept4,
+        libc::SYS_clock_gettime,
+        libc::SYS_getrandom,
+        libc::SYS_rt_sigreturn,
+        libc::SYS_exit_group,
+        libc::SYS_futex,
+        libc::SYS_mmap,
+        libc::SYS_munmap,
+        libc::SYS_mprotect,
+        libc::SYS_brk,
+        libc::SYS_madvise,
+        libc::SYS_getsockopt,
+        libc::SYS_setsockopt,
+        libc::SYS_fcntl,
+        libc::SYS_lseek,
+        libc::SYS_fsync,
+        libc::SYS_fdatasync,
+        libc::SYS_nanosleep,
+        libc::SYS_clock_nanosleep,
+        libc::SYS_restart_syscall,
+        libc::SYS_shutdown,
+        libc::SYS_getpid,
+        libc::SYS_getuid,
+        // musl implements read/write on sockets as recvfrom/sendto;
+        // socket creation stays denied, so these can only talk to
+        // already-accepted peer connections.
+        libc::SYS_recvfrom,
+        libc::SYS_sendto,
     ];
     let rules: BTreeMap<i64, Vec<seccompiler::SeccompRule>> =
         allowed.iter().map(|n| (*n, vec![])).collect();
@@ -327,9 +393,12 @@ fn lockdown(runtime_dir: &std::path::Path) -> Result<(), String> {
         seccompiler::TargetArch::x86_64,
     )
     .map_err(|e| format!("seccomp filter: {e}"))?;
-    let prog: seccompiler::BpfProgram = filter.try_into().map_err(|e| format!("seccomp bpf: {e}"))?;
+    let prog: seccompiler::BpfProgram =
+        filter.try_into().map_err(|e| format!("seccomp bpf: {e}"))?;
     seccompiler::apply_filter(&prog).map_err(|e| format!("seccomp apply: {e}"))?;
-    if std::fs::File::open("/etc/passwd").is_ok() || std::net::TcpListener::bind("127.0.0.1:0").is_ok() {
+    if std::fs::File::open("/etc/passwd").is_ok()
+        || std::net::TcpListener::bind("127.0.0.1:0").is_ok()
+    {
         return Err("seccomp self-test failed".into());
     }
     eprintln!("seccomp_ok");
@@ -346,7 +415,7 @@ fn main() {
 fn run() -> Result<(), String> {
     // Dumpable=0 + no-new-privs before anything sensitive exists.
     prctl::set_dumpable(false).map_err(|e| format!("set_dumpable: {e}"))?;
-    prctl::set_no_new_privs(true).map_err(|e| format!("set_no_new_privs: {e}"))?;
+    prctl::set_no_new_privileges(true).map_err(|e| format!("set_no_new_privileges: {e}"))?;
     let _ = std::fs::write("/proc/self/coredump_filter", "0");
 
     let cfg = parse_args()?;
@@ -355,7 +424,10 @@ fn run() -> Result<(), String> {
         return Err("refusing to run as root; use the dedicated broker uid".into());
     }
     if uid != cfg.expect_uid {
-        return Err(format!("uid {uid} != expected broker uid {}", cfg.expect_uid));
+        return Err(format!(
+            "uid {uid} != expected broker uid {}",
+            cfg.expect_uid
+        ));
     }
     std::fs::create_dir_all(&cfg.runtime_dir).map_err(|e| e.to_string())?;
     std::fs::set_permissions(&cfg.runtime_dir, std::fs::Permissions::from_mode(0o750))
@@ -365,7 +437,9 @@ fn run() -> Result<(), String> {
     // fd in production, ephemeral pipe in CI) — never argv, env or
     // a key file. Exactly 4x32 bytes: identity, audit, release, tlog.
     let mut seeds = [0u8; 128];
-    std::io::stdin().read_exact(&mut seeds).map_err(|e| format!("seed read: {e}"))?;
+    std::io::stdin()
+        .read_exact(&mut seeds)
+        .map_err(|e| format!("seed read: {e}"))?;
     if seeds.iter().all(|b| *b == 0) {
         return Err("all-zero seeds refused".into());
     }
@@ -375,8 +449,12 @@ fn run() -> Result<(), String> {
     // Monotone epoch, checksummed, fsynced; corrupt state refuses.
     let epoch_path = cfg.runtime_dir.join("epoch.bin");
     let mut epoch_file = std::fs::OpenOptions::new()
-        .read(true).write(true).create(true).truncate(false)
-        .open(&epoch_path).map_err(|e| e.to_string())?;
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&epoch_path)
+        .map_err(|e| e.to_string())?;
     let mut rec = [0u8; 16];
     let n = epoch_file.read(&mut rec).map_err(|e| e.to_string())?;
     let epoch = if n == 0 {
@@ -387,13 +465,29 @@ fn run() -> Result<(), String> {
         return Err("epoch state corrupt; refusing to start (fail-closed)".into());
     };
     let limits: BTreeMap<&str, u32> = [
-        ("identity", 3000), ("audit", 60), ("release", 5),
-        ("transparency", 60), ("admin", 10),
-    ].into_iter().collect();
-    let breakers = Zone::ALL.iter().map(|z| {
-        (z.name(), Breaker::new(cfg.breaker_max.unwrap_or(limits[z.name()])))
-    }).collect();
-    let mut broker = Broker { keys, epoch, epoch_file, breakers };
+        ("identity", 3000),
+        ("audit", 60),
+        ("release", 5),
+        ("transparency", 60),
+        ("admin", 10),
+    ]
+    .into_iter()
+    .collect();
+    let breakers = Zone::ALL
+        .iter()
+        .map(|z| {
+            (
+                z.name(),
+                Breaker::new(cfg.breaker_max.unwrap_or(limits[z.name()])),
+            )
+        })
+        .collect();
+    let mut broker = Broker {
+        keys,
+        epoch,
+        epoch_file,
+        breakers,
+    };
     broker.persist_epoch().map_err(|e| e.to_string())?;
 
     let mut listeners = Vec::new();
@@ -416,8 +510,10 @@ fn run() -> Result<(), String> {
     println!(
         "READY epoch={} identity={} audit={} release={} transparency={}",
         broker.epoch,
-        hex(&broker.keys.pubkey(0)), hex(&broker.keys.pubkey(1)),
-        hex(&broker.keys.pubkey(2)), hex(&broker.keys.pubkey(3)),
+        hex(&broker.keys.pubkey(0)),
+        hex(&broker.keys.pubkey(1)),
+        hex(&broker.keys.pubkey(2)),
+        hex(&broker.keys.pubkey(3)),
     );
     std::io::stdout().flush().map_err(|e| e.to_string())?;
 
@@ -429,7 +525,11 @@ fn run() -> Result<(), String> {
             match listener.accept() {
                 Ok((stream, _)) => {
                     served = true;
-                    let allowed = cfg.peer_uid.get(zone.name()).copied().unwrap_or(cfg.expect_uid);
+                    let allowed = cfg
+                        .peer_uid
+                        .get(zone.name())
+                        .copied()
+                        .unwrap_or(cfg.expect_uid);
                     handle(&mut broker, *zone, allowed, stream);
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
