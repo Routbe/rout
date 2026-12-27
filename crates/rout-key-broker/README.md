@@ -143,6 +143,71 @@ pure-python Ed25519 verifier, wrong-epoch/unknown-opcode/cross-zone
 isolation, epoch advance/rollback, SO_PEERCRED wrong-uid deny,
 gate PASS plus seven tamper negatives.
 
+## Boundaries (hard)
+
+- **No key ever leaves the broker.** There is no export, unwrap,
+  generic-sign, generic-decrypt or generic seal/open operation, and
+  adding one is a design change requiring its own review + GO, not
+  an opcode addition. Callers get typed domain results only.
+- **Zone isolation is the capability boundary.** Each zone
+  (identity/audit/release/transparency/admin) has its own socket,
+  uid allowlist (`SO_PEERCRED`), key material and breaker budget;
+  a compromised caller in one zone cannot spend another zone's
+  budget or reach its keys. The admin zone holds no key.
+- **Epoch is monotone and broker-guarded.** Rollback, replay across
+  epochs and corrupt state refuse; epoch advance is the operator
+  action that resets tripped breakers, never a caller action.
+- **Seeds enter on an fd only** (systemd `LoadCredential`/OpenBao
+  agent in production, ephemeral pipe in CI) — never argv, env, a
+  key file, or the app environment. Target state is 0 secrets in
+  app-env; until a zone is wired, the app still holding that zone's
+  secret is the named gap, per zone, not a silent assumption.
+- **Release activation needs all three**: two independent
+  reproducible digests, the pinned hardware signature over the
+  digest statement, and a transparency-log inclusion proof. A
+  Git tag or a CI-green run alone activates nothing.
+- **kr2 is not wired.** No socket opcode exposes kr2 yet; the
+  wiring PR must allowlist purpose/context per column, draw nonces
+  inside the broker, and rate-limit with the breaker.
+
+### Hard wiring requirement: TS-open becomes Rust-only
+
+When the kr2 broker RPC is wired, TypeScript **open** moves to
+fail-closed Rust-only in the same PR/generation as seal: a typed
+broker open op (purpose/context allowlisted, breaker-limited)
+replaces the pure-JS decrypt path, and the TS s1 open APIs then
+refuse like the seal APIs already do. Activation of
+`ROUT_KEYRING_KR2_SEALING` is blocked while any production path
+seals **or opens** s1 with raw key material in the V8 heap
+(0 raw keys in V8 for both directions). Rollback readability is
+preserved through the broker open op, never by keeping a pure-JS
+AES fallback alive.
+
+### Tiered cargo-vet norm (2026-12-27)
+
+The global "0 exemptions" goal is replaced by a tiered norm,
+registered in `infra/apex-wave2/supply/vet-baseline.json` (schema 2)
+and enforced by `infra/apex-wave2/supply/check.py`, which discovers
+every `Cargo.lock` in the repository and fails on any unregistered
+lockfile or crate. This crate's lockfile was previously invisible
+to that ratchet; it is now registered in full.
+
+- **Tier 0** (crypto, parsers, syscalls/sandboxing; canonical set
+  `TIER0_CRATES` in `check.py`): 0 unaudited exemptions before
+  activation — trusted crypto-safe/safe-to-deploy audit import or
+  own written audit per crate version; additions need the audit
+  first plus explicit owner akkoord. The 9 new syscall/sandboxing
+  crates this crate introduces (`cfg_aliases`, `enumflags2`,
+  `enumflags2_derive`, `landlock`, `memoffset`, `nix`, `prctl`,
+  `region`, `seccompiler`) are Tier 0 by that definition.
+- **Tier 1** (other transitive/build crates): strict monotone
+  ratchet, growth only with explicit owner akkoord, plus
+  cargo-deny (`deny.toml` in this crate, run in CI).
+
+This lockfile: 72 crate names = 54 Tier 0 + 17 Tier 1 + 1
+first-party (`rout-key-broker`). Registration makes the debt
+visible and ratcheted; it does not audit it away.
+
 ## Honest gaps (before any merge/deploy akkoord)
 
 - **Hardware key is simulated in CI** (ephemeral software key).
@@ -171,3 +236,4 @@ gate PASS plus seven tamper negatives.
 - Transparency log itself (append-only storage, witness
   cosigning, gossip) does not exist yet; the gate verifies proofs
   against a pinned log key, CI builds the tree in-memory.
+

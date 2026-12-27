@@ -63,6 +63,12 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
       - name: Unit tests (inclusion proofs, gate negatives, kr2 s1 golden vectors + hardware-AES gate)
         run: cargo test --locked
+      - name: cargo-deny (Tier 1 norm - licenses/bans/sources/advisories)
+        run: |
+          set -euo pipefail
+          cargo install cargo-deny --version 0.18.6 --locked
+          cargo deny --version
+          cargo deny check --locked licenses bans sources advisories
       - name: Reproducible static musl PIE build (two clean builds)
         run: |
           set -euo pipefail
@@ -93,3 +99,4 @@ jobs:
           DIGEST_B=$(sha256sum "$RUNNER_TEMP/target-b/x86_64-unknown-linux-musl/release/rout-key-broker" | cut -d' ' -f1)
           python3 ci/e2e.py "$BIN/rout-key-broker" "$BIN/rout-release-gate" \
             "$BIN/rout-key-broker" "$DIGEST_A" "$DIGEST_B" "$GITHUB_SHA"
+
