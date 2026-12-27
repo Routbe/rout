@@ -7,7 +7,10 @@
  *      (rout_runtime_app/auth/system, INHERIT FALSE, member of exactly one
  *      role) plus the single-login rout_runtime for comparison;
  *   3. runs the shared role probes (scripts/pg18/probes.ts) over
- *      verify-full + mTLS connections (DATABASE_TLS_* gate);
+ *      verify-full + mTLS connections (DATABASE_TLS_* gate), plus
+ *      the adversarial cross-tenant / RLS negatives
+ *      (scripts/pg18/cross-tenant.ts) as rout_app with a tenant
+ *      context and with no context;
  *   4. proves the sideways step: with a per-role login, SET ROLE to another
  *      capability role must fail 42501; with the single login it succeeds
  *      (documented residual risk, asserted so it cannot silently change);
@@ -29,6 +32,7 @@ import { databaseTlsOptions } from "../../src/lib/db-tls";
 import { listMigrationFiles, planMigrations } from "../migration-plan";
 import { guardedMigration, migrationDefinerGuardSql } from "../security-definer-policy";
 import { ROLE_PROBES, sqlstate } from "./probes";
+import { CROSS_TENANT_CASES, XTENANT_SEED } from "./cross-tenant";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 let failures = 0;
@@ -109,6 +113,34 @@ try {
       await db.end({ timeout: 5 }).catch(() => undefined);
     }
     check(`probe_${probe.domain}_${probe.role}`, got === probe.expect, `want=${probe.expect} got=${got}`);
+  }
+
+  // 3b. Adversarial cross-tenant / RLS negatives on real PG18
+  // (scripts/pg18/cross-tenant.ts; same cases on PGlite in
+  // src/test/pg18-role-split-replay.test.ts). Seeded as owner,
+  // attacked over the per-role app login as rout_app with the
+  // exact per-request context the app sets (db-context.ts).
+  for (const sql of XTENANT_SEED) await owner.unsafe(sql);
+  for (const c of CROSS_TENANT_CASES) {
+    const db = connect("rout_runtime_app");
+    let got = "unknown-error";
+    try {
+      await db.begin(async (tx) => {
+        await tx.unsafe("set local role rout_app");
+        await tx.unsafe(
+          "select set_config('rout.current_user_id', $1, true), set_config('rout.user_id', $1, true), set_config('rout.workspace_id', '', true)",
+          [c.as ?? ""],
+        );
+        const rows = await tx.unsafe(c.sql);
+        const n = (rows as unknown as Array<{ n?: number }>)[0]?.n ?? rows.count ?? 0;
+        got = `rows:${n}`;
+      });
+    } catch (error) {
+      got = sqlstate(error) ?? "unknown-error";
+    } finally {
+      await db.end({ timeout: 5 }).catch(() => undefined);
+    }
+    check(`xtenant_${c.name}`, got === c.expect, `want=${c.expect} got=${got}`);
   }
 
   // 4. Sideways step: per-role login must fail, single login succeeds.

@@ -11,6 +11,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { replayDb } from "../../scripts/formal-rls/replay";
 import { ROLE_PROBES, sqlstate } from "../../scripts/pg18/probes";
+import { CROSS_TENANT_CASES, XTENANT_SEED } from "../../scripts/pg18/cross-tenant";
+import { contextStatements } from "@/lib/db-context";
 import { CODE_SCHEMA_LEVEL } from "@/lib/schema-version";
 
 let db: PGlite;
@@ -86,6 +88,39 @@ describe("vanilla replay + role split", () => {
   for (const p of ROLE_PROBES) {
     it(`${p.domain}: ${p.role} — ${p.note}`, async () => {
       expect(await probe(p.role, p.sql)).toBe(p.expect);
+    });
+  }
+});
+
+// Adversarial cross-tenant / RLS negatives on the full current
+// replay (scripts/pg18/cross-tenant.ts; same cases on real PG18 in
+// replay-and-probe.ts). Seeded as owner, attacked as rout_app with
+// the exact per-request context the app sets.
+describe("cross-tenant RLS negatives (full replay)", () => {
+  beforeAll(async () => {
+    for (const sql of XTENANT_SEED) await db.query(sql);
+  }, 120_000);
+
+  async function attack(userId: string | null, sql: string): Promise<string> {
+    await db.exec("begin");
+    try {
+      await db.exec("set local role rout_app");
+      for (const st of contextStatements({ userId, workspaceId: null })) {
+        await db.query(st.query, st.params as unknown[]);
+      }
+      const r = await db.query<{ n?: number }>(sql);
+      await db.exec("commit");
+      const n = r.rows[0]?.n ?? r.affectedRows ?? 0;
+      return `rows:${n}`;
+    } catch (error) {
+      await db.exec("rollback");
+      return sqlstate(error) ?? "unknown-error";
+    }
+  }
+
+  for (const c of CROSS_TENANT_CASES) {
+    it(`xtenant ${c.name}: ${c.note}`, async () => {
+      expect(await attack(c.as, c.sql)).toBe(c.expect);
     });
   }
 });

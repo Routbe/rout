@@ -25,6 +25,11 @@ import { resolve } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { nitroTarget } from "./scripts/nitro-target";
 import { buildMode, isAdminShellSpecifier, routeIgnorePattern } from "./src/lib/app-mode-routes";
+import {
+  assertCiHarFixtureBuildAllowed,
+  ciHarFixtureBuild,
+  isCiHarFixtureSpecifier,
+} from "./src/lib/ci-har-fixture-fence";
 
 // The catalog is imported by both the browser and the SSR environment; a stale
 // SSR copy kept serving old page titles until the dev server restarted.
@@ -102,6 +107,29 @@ export default defineConfig(({ command, mode }) => {
     },
   };
 
+  // Compile-time fence for the CI HAR fixture: the seeded-session
+  // fixture module resolves to an inert stub in every build that was
+  // not explicitly started as a CI fixture build, so its code and
+  // marker strings physically cannot enter a production bundle. A
+  // fixture build outside CI is refused outright. The HAR workflow
+  // greps dist both ways (marker absent, then present).
+  assertCiHarFixtureBuildAllowed(process.env);
+  const harFixture = ciHarFixtureBuild(process.env);
+  const ciHarFixtureExclusion: Plugin = {
+    name: "rout-ci-har-fixture-exclusion",
+    enforce: "pre",
+    resolveId(id: string) {
+      if (!harFixture && isCiHarFixtureSpecifier(id)) return "\0rout-ci-har-fixture-stub";
+    },
+    load(id: string) {
+      if (id !== "\0rout-ci-har-fixture-stub") return;
+      return [
+        "export async function ciHarFixtureUser() { return null; }",
+        "export async function ciHarFixtureVault() { return null; }",
+      ].join("\n");
+    },
+  };
+
   // VITE_* variables are inlined at build time, exactly as before.
   const envDefine: Record<string, string> = {};
   for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), "VITE_"))) {
@@ -139,6 +167,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       adminShellExclusion,
+      ciHarFixtureExclusion,
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({

@@ -10,6 +10,7 @@ import { b64uDecode, b64uEncode } from "@/lib/booking-engine/sealed-booking";
 import { useI18n } from "@/lib/i18n";
 import { getWsAnswer, getWsAskPage, submitWsQuestion } from "@/lib/workspace-ask.functions";
 import { WS_ASK_MAX_LENGTH, wsAskCanSend, wsAskSendErrorKey, wsAskStatusKey, wsAskTokenFromHash } from "@/lib/workspace-ask-view";
+import { takeFragmentHop } from "@/lib/fragment-hop";
 
 type Props = { data: Awaited<ReturnType<typeof getWsAskPage>>; slug: string };
 type View =
@@ -40,7 +41,14 @@ export function WorkspaceAskPage({ data, slug }: Props) {
   const fetchAnswer = useServerFn(getWsAnswer);
 
   useEffect(() => {
-    setToken(wsAskTokenFromHash(window.location.hash));
+    // Redirect-hop (src/lib/fragment-hop.ts): the landing shim moved
+    // the reply token out of the navigation entry before the app
+    // loaded; take it one-shot here (removeItem immediately). The
+    // token lives in state only; copyLink rebuilds the return link
+    // from state on demand.
+    const taken = takeFragmentHop();
+    const fromHash = taken ? wsAskTokenFromHash(taken) : null;
+    if (fromHash) setToken(fromHash);
   }, []);
 
   useEffect(() => {
@@ -93,7 +101,7 @@ export function WorkspaceAskPage({ data, slug }: Props) {
         },
       });
       if (!r.ok) return setView({ kind: "error", message: t(wsAskSendErrorKey(r.reason)), retry: true });
-      window.history.replaceState(null, "", `#token=${s.token}`);
+      // Token stays in state only; never written back into the URL.
       setText("");
       setToken(s.token);
       setView({ kind: "waiting", status: "open" });
@@ -103,7 +111,10 @@ export function WorkspaceAskPage({ data, slug }: Props) {
   };
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href).catch(() => undefined);
+    const href = token
+      ? `${window.location.origin}${window.location.pathname}#token=${token}`
+      : window.location.href;
+    await navigator.clipboard.writeText(href).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

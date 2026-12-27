@@ -10,6 +10,7 @@ import { claimState } from "@/lib/agent/agent-claims";
 import { claimAgentWorkspace, previewAgentWorkspaceClaim } from "@/lib/agent/agent-claims.functions";
 import { parseHandoffCode } from "@/lib/vault/handoff-code";
 import { VaultClaim } from "@/components/vault/VaultClaim";
+import { takeFragmentHop } from "@/lib/fragment-hop";
 
 export const Route = createFileRoute("/_authenticated/studio_/workspaces/claim")({
   head: () => ({
@@ -49,12 +50,13 @@ function ClaimWorkspaceHub() {
 
   useEffect(() => {
     setCanScan(typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia);
-    // Handoff links carry the code in the fragment (never sent to the server); strip it from the address bar.
-    const fromHash = parseHandoffCode(window.location.hash);
-    if (fromHash) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      setVault(fromHash);
-    }
+    // Redirect-hop (src/lib/fragment-hop.ts): the landing shim moved
+    // the handoff code out of the navigation entry before the app
+    // loaded (the auth layout may already hold it in memory); take
+    // it one-shot here — removeItem ran on take, state only now.
+    const taken = takeFragmentHop();
+    const fromHash = taken ? parseHandoffCode(taken) : null;
+    if (fromHash) setVault(fromHash);
   }, []);
 
   async function check(value: string) {

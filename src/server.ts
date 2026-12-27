@@ -11,6 +11,7 @@ import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 import { installGracefulShutdown } from "./lib/draining";
 import { appMode, hostAllowed, serverModeDecision } from "./lib/app-mode";
 import { sanitizeSelfhostForwardingHeaders } from "./lib/client-ip";
+import { fragmentHopShimHtml, shouldServeFragmentHopShim } from "./lib/fragment-hop";
 
 type ServerEntry = {
   fetch: (
@@ -155,6 +156,28 @@ export default {
               location: target,
               "content-type": "text/html; charset=utf-8",
               "cache-control": "public, max-age=3600",
+            },
+          }),
+          { nonce, mode },
+        );
+      }
+      // Redirect-hop for fragment-secret pages (/sign/<id>,
+      // /w/<slug>/ask, /studio/workspaces/claim): a browser document
+      // navigation first gets the minimal landing shim (inline nonce
+      // script, zero app bundle, Referrer-Policy: no-referrer via the
+      // edge headers). The shim stashes the fragment one-shot in
+      // sessionStorage and location.replace()s to ?rout-hop=1, so the
+      // app document's PerformanceNavigationTiming entry, history and
+      // Referer never carry the fragment (src/lib/fragment-hop.ts).
+      if (mode !== "admin" && shouldServeFragmentHopShim(request.method, url, request.headers)) {
+        return withEdgeHeaders(
+          request,
+          new Response(fragmentHopShimHtml(nonce), {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "no-store",
+              "referrer-policy": "no-referrer",
             },
           }),
           { nonce, mode },
