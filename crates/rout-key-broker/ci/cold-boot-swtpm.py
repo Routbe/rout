@@ -124,10 +124,12 @@ def main():
 
         tpm("tpm2_createprimary", "-C", "o", "-g", "sha256", "-G", "ecc256",
             "-c", "primary.ctx")
-        # Policy digest for the current (enrolled) PCR values.
-        tpm("tpm2_startauthsession", "--policy-session", "-S", "session.dat")
+        # Policy digest for the current (enrolled) PCR values:
+        # trial session (no --policy-session) + -L writes the
+        # digest; -f would be an expected-PCR input file.
+        tpm("tpm2_startauthsession", "-S", "session.dat")
         tpm("tpm2_policypcr", "-S", "session.dat", "-l", "sha256:7,11,14",
-            "-f", "policy.digest")
+            "-L", "policy.digest")
         tpm("tpm2_flushcontext", "session.dat")
         check(os.path.getsize(os.path.join(tmp, "policy.digest")) == 32,
               "PCR policy digest created (sha256)")
