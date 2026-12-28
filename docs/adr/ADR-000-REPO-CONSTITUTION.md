@@ -30,25 +30,42 @@ coupling decisions made today can be judged against it, and so the split,
 when it happens, is a cut along measured seams rather than a rewrite.
 
 Measured on main `e4f4c7549e90b3401235ecc25a6b4047540c3d47` (2026-12-28)
-by `scripts/check-import-boundaries.py` (see "The ratchet" below):
-3,169 TypeScript/JavaScript files under `src/` + `worker/`, 13,555 static
-imports, of which 3,716 are cross-zone edges between the five zones the
-checker classifies (admin 119 files, public 1,135, connectors 64,
-tcb 471, shared 1,380). 128 of the cross-zone edges are type-only; there
-are 0 unresolved internal imports. The full matrix:
+by `scripts/check-import-boundaries.mjs` (TypeScript AST, rules v2; see
+"The ratchet" below): 3,172 TypeScript/JavaScript files under `src/` +
+`worker/`, 13,557 static imports, of which 3,743 are cross-zone edges
+between the six zones the checker classifies (admin 135 files, public
+1,120, connectors 60, tcb 470, contract 6, shared 1,381). 136 of the
+cross-zone edges are type-only; there are 0 unresolved internal imports
+and 0 computed dynamic imports. The full matrix:
 
-| from \ to | admin | public | connectors | tcb | shared |
-|---|---|---|---|---|---|
-| admin | — | 135 | 5 | 39 | 152 |
-| public | 42 | — | 55 | 312 | 2,128 |
-| connectors | 4 | 2 | — | 16 | 55 |
-| tcb | 4 | 11 | 1 | — | 231 |
-| shared | 22 | 113 | 39 | 350 | — |
+| from \\ to | admin | public | connectors | tcb | contract | shared |
+|---|---|---|---|---|---|---|
+| admin | — | 184 | 0 | 39 | 8 | 188 |
+| public | 0 | — | 47 | 311 | 8 | 2,081 |
+| connectors | 0 | 2 | — | 15 | 7 | 53 |
+| tcb | 3 | 11 | 1 | — | 1 | 231 |
+| contract | 0 | 0 | 2 | 1 | — | 4 |
+| shared | 12 | 134 | 37 | 350 | 13 | — |
+
+Rules v1 measured 3,716 cross-zone edges with a lowercase filename
+substring rule that miszoned the capitalised `Admin*.tsx` portal pages
+and `AdminAppShell` as public, hiding 42 `public -> admin` edges and
+the pages' real `admin -> public/shared` coupling. Rules v2 classify
+by explicit path / zone-root rules only, so the honest cross-zone total
+rises to 3,743 while every forbidden direction falls to zero:
+`public -> admin` 42 -> 0, `admin <-> connectors` 9 -> 0 (resolved
+through the neutral contract layer below, not by reclassification),
+and `admin -> tcb` stays at its v1 count of 39 (no +1; the checker
+caps it there). The ratchet baseline is 3,706 edges: cross-zone edges
+whose target is not the contract zone, because contract imports are
+the sanctioned direction while contract's own outgoing edges and the
+contract file list remain ratcheted.
 
 Reading the matrix honestly: the monorepo is not separable today.
-`public -> shared` (2,128) and `shared -> tcb` (350) say the shared
-residue is where the product actually lives; `public -> admin` (42) and
-`tcb -> admin/public/connectors` (16) are direction violations against
+`public -> shared` (2,081) and `shared -> tcb` (350) say the shared
+residue is where the product actually lives; `admin -> public` (184,
+mostly shared UI primitives the portal still borrows) and
+`tcb -> admin/public/connectors` (15) are direction violations against
 the end state (nothing may import admin; the TCB imports nothing above
 it). The constitution therefore does not order a big-bang split. It
 fixes the target repositories, the dependency direction between them,
@@ -66,10 +83,10 @@ Non-TypeScript inventory at the same commit, for cut sizing:
 
 One product, separated by trust and change-rate, never by feature team.
 Short timeless names, no date or org prefix in the name itself (existing
-naming convention). The owner summary said "12 repos" and then named the
-13 below; this ADR records all 13 names as specified and flags the count
-as an open decision (merge `rout-ios` + `rout-android` into one
-`rout-mobile`, or accept 13) rather than silently dropping one.
+naming convention). Exactly **13 repositories** (owner decision,
+2026-12-28): `rout-ios` and `rout-android` are separate repositories,
+not one `rout-mobile`. The count is closed; adding or merging a
+repository requires a superseding ADR.
 
 | Repository | Holds | Licence | May depend on |
 |---|---|---|---|
@@ -222,37 +239,70 @@ Every repo, no exceptions for size:
 
 ### The ratchet (in force from this PR, before any cut)
 
-`scripts/check-import-boundaries.py` + `scripts/import-boundary-baseline.json`
+`scripts/check-import-boundaries.mjs` + `scripts/import-boundary-baseline.json`
 + `.github/workflows/import-boundaries.yml` implement the measurable
 half of this constitution inside today's monorepo:
 
-- Zones are classified by explicit path rules in the checker (admin
-  first, so `src/lib/bunq-admin.functions.ts` is admin surface calling
-  a connector). The classifier is an inventory heuristic, stated as
-  such; changing the rules bumps `RULES_VERSION` and requires a
-  re-measurement PR, so reclassification cannot launder coupling.
-- The baseline is the exact set of 3,716 cross-zone edges measured on
-  `e4f4c754`. A new cross-zone edge fails CI. A removed edge fails as
-  a stale baseline until the baseline is shrunk in the same PR, so a
-  removed coupling cannot silently return. `--write-baseline` refuses
-  to grow the set. Unresolved internal imports are ratcheted the same
-  way (currently 0).
-- Type-only imports, literal dynamic `import()`, re-exports and
-  `require()` count as edges. Asset imports and external packages are
-  inventoried, not edges. Computed dynamic imports are invisible to
-  static analysis — named limitation; bundle/leak gates remain the
-  complementary proof.
-- The workflow runs the checker's planted-coupling self-test first
-  (12 assertions: planted admin→connectors edge fails, baseline
-  refuses growth, stale baseline fails, unresolved import fails,
-  commented import is not an edge, …), then the real check. A green
+- **AST, not regex.** Specifiers come from the TypeScript compiler AST
+  (the locked `typescript` devDependency): import/export declarations,
+  type-only imports, `import("...").Type` type queries, re-exports and
+  literal dynamic `import()`/`require()` count as edges; import-shaped
+  strings, comments and template literals do not. A computed dynamic
+  `import()`/`require()` fails the gate outright, because it would hide
+  a coupling from every static check. Asset imports and external
+  packages are inventoried, not edges. Bundle/leak gates remain the
+  complementary runtime proof.
+- **Explicit zone roots, no filename heuristic.** Zones are classified
+  by named path rules in the checker: the 13 `Admin*.tsx` portal pages
+  and `AdminAppShell` are listed explicitly as admin (rules v1's
+  lowercase substring rule miszoned them as public), admin handler
+  modules are matched by name token under `src/lib/`, the composition
+  root `src/routes/__root.tsx` is shared, and `src/contracts/**` is the
+  contract zone. Changing the rules bumps `RULES_VERSION` and requires
+  a re-measurement PR, so reclassification cannot launder coupling.
+- **Neutral contract layer.** `src/contracts/` is the in-monorepo seed
+  of the `rout-spec` typed APIs: pure contract data/rules
+  (`integration-switches`, `integrations-catalog`), the neutral
+  killswitch read path, typed facades for verification mail and bunq
+  status, and the privileged DB client as
+  `src/contracts/db-privileged.server.ts` — renamed from
+  `src/lib/db/admin.server.ts`, whose name collided with the
+  admin-portal module `src/lib/admin.server.ts` and made every
+  member/connector handler look like an admin importer. Every zone may
+  import contract; contract may import connector/tcb/shared
+  implementations behind its typed surface, never admin or public.
+  This resolved all 9 `admin <-> connectors` edges without moving
+  admin logic into connectors or connector logic into admin: switch
+  writing stays admin-only, switch reading is contract, and the admin
+  portal reaches Brevo/bunq only through contract facades.
+- **Exact monotone baseline.** The baseline is the exact set of 3,706
+  ratchet edges (3,743 cross-zone edges minus 37 sanctioned
+  `-> contract` imports; contract's own 7 outgoing edges count, and
+  the 6 contract files are listed in the baseline so a new facade is a
+  reviewed spec decision, not a silent shrink). A new ratchet edge
+  fails CI. A removed edge fails as a stale baseline until the baseline
+  is shrunk in the same PR, so a removed coupling cannot silently
+  return. `--write-baseline` refuses to grow the set, add a contract
+  file, or absorb a direction violation. Unresolved internal imports
+  are ratcheted the same way (currently 0).
+- **Direction law above the baseline.** `public -> admin`,
+  `admin -> connectors`, `connectors -> admin`, `contract -> admin`
+  and `contract -> public` must be exactly zero regardless of the
+  baseline, and `admin -> tcb` is capped at 39 (its rules-v1 count, no
+  +1 from rezoning). The workflow runs the checker's planted-coupling
+  self-test first (14 assertions: planted `public -> admin` and
+  `admin -> connectors` edges fail direction law, computed dynamic
+  import fails, string/comment/template imports are not edges, a new
+  contract file fails until reviewed, …), then the real check. A green
   run therefore proves the gate can fail and currently does not.
 
 Direction targets the ratchet serves, in priority order: `* -> admin`
-to zero (admin apart), `tcb -> *` to zero except spec/core contracts,
+to zero (admin apart; `shared -> admin` 12 and `tcb -> admin` 3
+remain), `tcb -> *` to zero except spec/core contracts,
 `public -> tcb` and `public -> connectors` replaced by spec-typed APIs,
-then draining `shared` into its owning repos. No target has a date;
-the ratchet guarantees the direction is never negative.
+`admin -> public` drained into a shared design system or the admin
+repo's own UI, then draining `shared` into its owning repos. No target
+has a date; the ratchet guarantees the direction is never negative.
 
 ### Cut order (after the sequencing gate)
 
@@ -318,10 +368,13 @@ born after it is born on Forgejo with GitHub as mirror from day one.
 ## Verification gates (before Accepted, and per cut)
 
 - This PR: checker self-test green (planted negatives fail), real
-  check green against the `e4f4c754` baseline, matrix in this ADR
-  equals checker output at that commit.
-- Before Accepted: owner resolves the 12-vs-13 count and the proposed
-  licences; ADR-0001/ADR-0002 sequencing gates reconciled with the cut
+  check green against the rules-v2 baseline measured on `e4f4c754`
+  plus this PR's contract-layer moves, matrix in this ADR equals
+  checker output, forbidden directions at zero and `admin -> tcb`
+  at 39.
+- Before Accepted: owner resolves the proposed licences (the
+  13-repository count is decided, see above); ADR-0001/ADR-0002
+  sequencing gates reconciled with the cut
   order above (no cut before #326/#325 close).
 - Per cut: ratchet edges for the departing zone at zero or replaced by
   spec-typed API pins; provenance/licence check recorded; production

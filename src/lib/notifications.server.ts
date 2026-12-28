@@ -36,7 +36,7 @@ interface Recipient {
  * zonder accountadres gaat er geen mail uit, alleen de in-app melding.
  */
 async function resolveRecipient(userId: string): Promise<Recipient> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   let email: string | null = null;
   let locale: NotificationLocale = "nl";
@@ -166,7 +166,7 @@ export async function notifyUser(
     const copy = notificationCopy(kind, locale);
     const category = NOTIFICATION_EMAIL_CATEGORY[kind];
     const dashboardUrl = `${siteOrigin().replace(/\/$/, "")}/dashboard`;
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
     const { error } = await dbAdmin.from("notifications" as "profiles").insert({
       user_id: userId,

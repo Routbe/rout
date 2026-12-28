@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { BrandIcon } from "@/components/integrations/BrandIcon";
-import { integrationById, shownLiveStats, type LiveStatKey } from "@/lib/integrations-catalog";
+import { integrationById, shownLiveStats, type LiveStatKey } from "@/contracts/integrations-catalog";
 import { paymentUri } from "@/lib/integrations-rules";
 import { proxied } from "@/lib/image-proxy-rules";
 import { DynStyle } from "@/components/DynStyle";

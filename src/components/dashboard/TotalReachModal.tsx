@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { accountReach, formatReach, relativeTimeNl, type ReachSettings } from "@/lib/total-reach";
-import { integrationById } from "@/lib/integrations-catalog";
+import { integrationById } from "@/contracts/integrations-catalog";
 import {
   getReachSettings,
   syncFollowersNow,

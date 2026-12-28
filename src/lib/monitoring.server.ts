@@ -25,7 +25,7 @@ export async function fetchWebhookEvents(opts: {
   status?: string | null;
   search?: string | null;
 }): Promise<WebhookEventRow[]> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   let query = dbAdmin
     .from("webhook_events")
     .select("*")
@@ -56,7 +56,7 @@ export async function fetchWebhookEvents(opts: {
  * invite. No visit logging, no referer, no visitor metadata whatsoever.
  */
 export async function fetchReferralAnalytics(userId: string, _handle: string | null) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   const { data: profile } = await dbAdmin
     .from("profiles")

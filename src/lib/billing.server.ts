@@ -82,7 +82,7 @@ export async function buildInvoicePdf(
     select handle, verified_legal_name from public.profiles where id = ${userId} limit 1
   `) as Row[];
 
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data: account } = await dbAdmin.auth.admin.getUserById(userId);
 
   const baseCents = Number(payment["amount_cents"] ?? 0);

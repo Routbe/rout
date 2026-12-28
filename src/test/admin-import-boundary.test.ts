@@ -47,7 +47,6 @@ function isAdminOnly(file: string): boolean {
     /^src\/routes\/api_?\.admin(\.|$)/.test(file) ||
     /^src\/lib\/(admin[-.]|.*-admin[-.])/.test(file) ||
     file === "src/lib/auth/owner-admin.server.ts" ||
-    file === "src/lib/db/admin.server.ts" ||
     file === "src/lib/wallet/card-admin.functions.ts" ||
     file === "src/lib/oauth/console-admin.functions.ts" ||
     file === "src/types/admin.ts"
@@ -71,7 +70,7 @@ const SHARED_SERVER_MODULES = new Set([
   "src/lib/admin-assert.server.ts", // assertAdminRole/assertVipConsoleRole + audit writer
   "src/lib/admin-access.server.ts", // delegated-permission assertions, feature blocks
   "src/lib/auth/owner-admin.server.ts", // owner/bootstrap role resolution
-  "src/lib/db/admin.server.ts", // service-role DB client used by member handlers
+  "src/contracts/db-privileged.server.ts", // privileged DB client (contract layer) used by member handlers
 ]);
 
 const ALLOWED_EDGES = new Set([

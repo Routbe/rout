@@ -29,7 +29,7 @@ export interface ContactQuery {
 }
 
 export async function fetchContactSubmissions(q: ContactQuery): Promise<ContactSubmissionRow[]> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   let query = dbAdmin
     .from("contact_submissions")

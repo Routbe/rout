@@ -13,10 +13,10 @@ export const getBunqApiHealth = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { bunqConfigured, checkBunqApiStatus } = await import("./bunq.server");
-    if (!bunqConfigured()) {
+    const { bunqStatusConfigured, readBunqApiStatus } = await import("@/contracts/bunq-status.server");
+    if (!bunqStatusConfigured()) {
       return { ok: false, status: 0, message: "Niet geconfigureerd", configured: false };
     }
-    const result = await checkBunqApiStatus();
+    const result = await readBunqApiStatus();
     return { ...result, configured: true };
   });

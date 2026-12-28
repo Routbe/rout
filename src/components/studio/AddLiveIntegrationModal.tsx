@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, BadgeCheck, Search } from "lucide-react";
 import { BrandIcon } from "@/components/integrations/BrandIcon";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { INTEGRATIONS, integrationById, type Integration, type IntegrationCategory } from "@/lib/integrations-catalog";
+import { INTEGRATIONS, integrationById, type Integration, type IntegrationCategory } from "@/contracts/integrations-catalog";
 import { getMyIntegrations, saveIntegration } from "@/lib/integrations.functions";
 import { getMyPresence, setSpotifyPresenceVisible } from "@/lib/presence.functions";
 import { IntegrationVault } from "./IntegrationVault";

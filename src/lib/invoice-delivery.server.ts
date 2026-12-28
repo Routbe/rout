@@ -80,7 +80,7 @@ export async function deliverPaymentInvoice(
   const attachments = await withRetry(
     async () => {
       const { renderInvoicePdf } = await import("./invoice-pdf.server");
-      const { dbAdmin } = await import("@/lib/db/admin.server");
+      const { dbAdmin } = await import("@/contracts/db-privileged.server");
       const { data: account } = await dbAdmin.auth.admin.getUserById(input.userId);
       return [
         {

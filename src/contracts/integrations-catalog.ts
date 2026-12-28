@@ -1,4 +1,9 @@
-/** Connections Hub catalogue (browser-safe). */
+/**
+ * Contract layer (ADR-000): the Connections Hub catalogue as a neutral
+ * contract. Pure data + rules, browser-safe, no I/O; admin, public and
+ * connector code all read the same catalogue from here instead of
+ * importing each other's zones. Seed of the rout-spec catalogue schema.
+ */
 export type IntegrationCategory =
   | "music" | "gaming" | "streaming" | "socials" | "work" | "health"
   | "design" | "culture" | "home" | "payments";

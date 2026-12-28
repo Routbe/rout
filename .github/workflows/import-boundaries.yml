@@ -1,10 +1,15 @@
 # Import-boundary ratchet (ADR-000, docs/adr/ADR-000-REPO-CONSTITUTION.md).
 #
-# The baseline is the exact set of cross-zone import edges measured on
-# main e4f4c754. A new cross-zone edge fails; a removed edge fails as a
-# stale baseline until the baseline is shrunk in the same PR, so coupling
-# can only ever decrease. The planted-coupling self-test runs first: a
-# green run proves the gate can fail and currently does not.
+# Rules v2: TypeScript-AST specifier extraction, explicit path/zone-root
+# classification (no filename heuristic), a neutral contract layer in
+# src/contracts/, and direction law above the exact baseline:
+# public->admin, admin<->connectors and contract->admin/public must be
+# zero, admin->tcb is capped at 39. The baseline is the exact ratchet
+# edge set (cross-zone minus sanctioned ->contract imports); a new edge
+# fails, a removed edge fails as stale until the baseline shrinks in the
+# same PR, so coupling can only ever decrease. The planted-coupling
+# self-test runs first: a green run proves the gate can fail and
+# currently does not.
 name: Import boundaries (ADR-000 ratchet)
 
 on:
@@ -12,18 +17,22 @@ on:
     paths:
       - "src/**"
       - "worker/**"
-      - "scripts/check-import-boundaries.py"
+      - "scripts/check-import-boundaries.mjs"
       - "scripts/import-boundary-baseline.json"
       - "docs/adr/ADR-000-REPO-CONSTITUTION.md"
       - ".github/workflows/import-boundaries.yml"
+      - "package.json"
+      - "bun.lock"
   push:
     branches: [main]
     paths:
       - "src/**"
       - "worker/**"
-      - "scripts/check-import-boundaries.py"
+      - "scripts/check-import-boundaries.mjs"
       - "scripts/import-boundary-baseline.json"
       - ".github/workflows/import-boundaries.yml"
+      - "package.json"
+      - "bun.lock"
   workflow_dispatch:
 
 permissions:
@@ -42,12 +51,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      # The checker uses the locked typescript devDependency for AST
+      # parsing; install scripts never run.
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Planted-coupling self-test (gate must be able to fail)
-        run: python3 scripts/check-import-boundaries.py --self-test
+        run: bun scripts/check-import-boundaries.mjs --self-test
       - name: Ratchet check against baseline
         run: |
           set -euo pipefail
-          python3 scripts/check-import-boundaries.py | tee "$RUNNER_TEMP/import-boundaries.txt"
+          bun scripts/check-import-boundaries.mjs | tee "$RUNNER_TEMP/import-boundaries.txt"
           {
             echo "### Import-boundary ratchet (ADR-000)"
             echo '```'

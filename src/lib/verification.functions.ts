@@ -497,7 +497,7 @@ export const pollPaymentStatus = createServerFn({ method: "POST" })
     z.object({ paymentId: z.string().uuid().optional() }).parse(data ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
     const base = dbAdmin
       .from("verification_payments")
       .select("id, user_id, status, provider, provider_ref, updated_at, created_at")

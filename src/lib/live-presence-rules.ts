@@ -1,4 +1,4 @@
-import { INTEGRATIONS } from "@/lib/integrations-catalog";
+import { INTEGRATIONS } from "@/contracts/integrations-catalog";
 /** Live-status visibility: some integrations only show while (recently) in use. Browser-safe. */
 const MIN = 60_000;
 const HOUR = 60 * MIN;

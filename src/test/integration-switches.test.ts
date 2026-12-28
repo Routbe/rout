@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isShownPublicly, mayFetchLive, mayLink } from "@/lib/integration-switches";
+import { isShownPublicly, mayFetchLive, mayLink } from "@/contracts/integration-switches";
 
 describe("integration killswitches", () => {
   it("off hides the provider from public profiles", () => {

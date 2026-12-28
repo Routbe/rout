@@ -1,19 +1,14 @@
+/**
+ * Admin-only integration-killswitch management (ADR-000 admin zone).
+ * The neutral read path for connector/public code is
+ * src/contracts/integration-switches-read.server.ts; listing, setting
+ * and cache-flushing switches requires the manage_integrations admin
+ * permission, re-checked in the database (db/0240).
+ */
 import { sql } from "@/lib/neon";
-import type { SwitchMap, SwitchMode } from "./integration-switches";
+import type { SwitchMode } from "@/contracts/integration-switches";
 
 type Row = Record<string, unknown>;
-
-/** Reads all switches; fails open (everything on) on db errors. */
-export async function readSwitches(): Promise<SwitchMap> {
-  try {
-    const rows = (await sql`select provider, mode from public.platform_integration_switches`) as Row[];
-    const map: SwitchMap = {};
-    for (const r of rows) map[String(r["provider"])] = String(r["mode"]) as SwitchMode;
-    return map;
-  } catch {
-    return {};
-  }
-}
 
 export async function listSwitches() {
   // Admin-only in the database as well (manage_integrations, db/0240).

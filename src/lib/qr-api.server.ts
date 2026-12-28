@@ -88,7 +88,7 @@ export function siteOrigin(req: Request): string {
 }
 
 export async function admin() {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   return dbAdmin;
 }
 
