@@ -108,8 +108,9 @@ openssl x509 -req -in "$WORK/srv.csr" -CA "$WORK/ca.crt" -CAkey "$WORK/ca.key" \
 python3 "$HERE/tls_proxy.py" $TLS_PORT $S3_PORT "$WORK/srv.crt" "$WORK/srv.key" &
 PROXY_PID=$!
 sleep 1
-curl -sf --cacert "$WORK/ca.crt" "https://127.0.0.1:$TLS_PORT/" >/dev/null \
-  || fail "TLS proxy does not serve a verifiable chain"
+TLS_CODE="$(curl -s --cacert "$WORK/ca.crt" -o /dev/null -w '%{http_code}' \
+  "https://127.0.0.1:$TLS_PORT/" || true)"
+[ "$TLS_CODE" != "000" ] || fail "TLS proxy does not serve a verifiable chain"
 pass "TLS proxy up, certificate verifies against drill CA"
 
 write_pgbackrest_conf() { # container pg1-path pg1-port
