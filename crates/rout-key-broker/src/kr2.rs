@@ -265,8 +265,7 @@ pub fn blind_index_hex(
     if material.len() < 32 || !valid_field(hash_label) || preimage.is_empty() {
         return Err("blind-index material/label/preimage invalid");
     }
-    let material =
-        std::str::from_utf8(material).map_err(|_| "blind-index material not utf-8")?;
+    let material = std::str::from_utf8(material).map_err(|_| "blind-index material not utf-8")?;
     let key = format!("{hash_label}-{}:{material}", kid.as_str());
     let mac = hmac_sha256(key.as_bytes(), &[preimage.as_bytes()]);
     Ok(mac.iter().map(|b| format!("{b:02x}")).collect())
@@ -915,13 +914,23 @@ mod tests {
     fn blind_index_matches_ts_pepper_vectors() {
         // Independently computed HMAC-SHA256(key="{label}-{kid}:{material}").
         assert_eq!(
-            blind_index_hex(&[b'2'; 48], Kid::V2, "rout-subscriber-hash", "alice@example.test")
-                .unwrap(),
+            blind_index_hex(
+                &[b'2'; 48],
+                Kid::V2,
+                "rout-subscriber-hash",
+                "alice@example.test"
+            )
+            .unwrap(),
             "6cca00d18f96abfb8721bbf3a8988070022eaf0b09cadb37c89c43a2c19cca9f"
         );
         assert_eq!(
-            blind_index_hex(&[b'1'; 48], Kid::V1, "rout-subscriber-hash", "alice@example.test")
-                .unwrap(),
+            blind_index_hex(
+                &[b'1'; 48],
+                Kid::V1,
+                "rout-subscriber-hash",
+                "alice@example.test"
+            )
+            .unwrap(),
             "a97c839f1b2d59a170a6616b6db0298aba5977c99557182356ef0811518083a7"
         );
         assert!(blind_index_hex(&[0xff; 48], Kid::V1, "rout-subscriber-hash", "x").is_err());

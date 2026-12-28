@@ -437,7 +437,7 @@ impl Broker {
             }
             OP_SIGN if zone != Zone::Kr2 => self.sign_typed(zone, p),
             OP_KR2_SEAL_FREE | OP_KR2_OPEN_FREE | OP_KR2_SEAL_CONTEXT | OP_KR2_OPEN_CONTEXT
-                | OP_KR2_BLIND_INDEX
+            | OP_KR2_BLIND_INDEX
                 if zone == Zone::Kr2 =>
             {
                 self.kr2_typed(opcode, p)
@@ -477,7 +477,7 @@ impl Broker {
             return (STATUS_ALLOWLIST, vec![]);
         };
         if opcode == OP_KR2_BLIND_INDEX {
-            return self.kr2_blind_index(slot_idx, purpose, fields);
+            return self.kr2_blind_index(slot_idx, purpose, &fields);
         }
         // Validate the typed binding against the slot template.
         let mut aad = "";
@@ -650,10 +650,8 @@ impl Broker {
             preimage,
         );
         let previous = match slot.previous {
-            Some(at) => {
-                kr2::blind_index_hex(self.keys.material(at), Kid::V1, hash_label, preimage)
-                    .map(Some)
-            }
+            Some(at) => kr2::blind_index_hex(self.keys.material(at), Kid::V1, hash_label, preimage)
+                .map(Some),
             None => Ok(None),
         };
         match (current, previous) {

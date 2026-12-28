@@ -66,8 +66,10 @@
  * still be present during the migration window for the legacy /
  * pre-s1 open-only paths and the pepper hash; removing it (and
  * with it those paths) is the activation end state, gated on a
- * completed rewrap batch plus a broker pepper op (not in this
- * PR, named gap). While env material is present the s1 path
+ * completed rewrap batch. The broker blind-index op (0x15)
+ * covers the pepper hash in broker-only mode for allowlisted
+ * (purpose, hash-label) pairs. While env material is present
+ * the s1 path
  * ignores it, but the bytes are in the process -- do not claim
  * the end state before the env slots are actually removed.
  *
