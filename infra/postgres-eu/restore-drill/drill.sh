@@ -51,7 +51,7 @@ psql_dst() { docker exec -i "$DST" psql -U postgres -d rout -v ON_ERROR_STOP=1 "
 probe() { # user password ok|fail label sql
   local user="$1" pw="$2" expect="$3" label="$4" sql="$5"
   if docker exec -e PGPASSWORD="$pw" "$DST" \
-       psql -h 127.0.0.1 -U "$user" -d rout -v ON_ERROR_STOP=1 -Atc "$sql" \
+       psql -h 127.0.0.1 -U "$user" -d rout -v ON_ERROR_STOP=1 -qAtc "$sql" \
        >/dev/null 2>&1; then
     [ "$expect" = ok ] || { echo "FAIL (unexpected success): $label" >&2; exit 1; }
   else
@@ -62,7 +62,7 @@ probe() { # user password ok|fail label sql
 probe_eq() { # user password expected label sql
   local got
   got="$(docker exec -e PGPASSWORD="$2" "$DST" \
-    psql -h 127.0.0.1 -U "$1" -d rout -v ON_ERROR_STOP=1 -Atc "$5")"
+    psql -h 127.0.0.1 -U "$1" -d rout -v ON_ERROR_STOP=1 -qAtc "$5")"
   [ "$got" = "$3" ] || { echo "FAIL: $4 (got '$got', want '$3')" >&2; exit 1; }
   pass "$4"
 }
