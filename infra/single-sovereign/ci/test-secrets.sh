@@ -42,6 +42,12 @@ SCALEWAY_ACCESS_KEY=ci-old-scaleway-access
 SCALEWAY_SECRET_KEY=ci-old-scaleway-secret
 SMTP_PASS_AUTH=ci-old-smtp-auth
 SMTP_PASS_SYSTEM=ci-old-smtp-system
+ALTCHA_HMAC_KEY=ci-old-altcha-hmac-key-0123456789abcdef0123456789
+ALTCHA_HMAC_KEY_PREVIOUS=ci-old-altcha-previous-key-0123456789abcdef01
+CARD_LIVENESS_SECRET=ci-old-card-liveness-secret-0123456789abcdef
+MASTODON_STATE_SECRET=ci-old-mastodon-state-secret-0123456789abcdef
+MASTODON_STATE_SECRET_PREVIOUS=ci-old-mastodon-previous-secret-0123456789abc
+ADMIN_BOOTSTRAP_TOKEN=ci-old-bootstrap-token-rout
 ROUT_AUDIT_SIGNING_SECRET=ci-legacy-hmac-secret
 EOF
 cat >"$WORK/rout-admin.plain.env" <<'EOF'
@@ -52,6 +58,9 @@ DATABASE_URL=postgres://ci.invalid/rout?sslmode=require
 BETTER_AUTH_SECRET=ci-auth-secret-value
 READYZ_TOKEN=ci-readyz-token-value
 SMTP_PASS_AUTH=ci-admin-smtp-auth
+ALTCHA_HMAC_KEY=ci-admin-old-altcha-key-0123456789abcdef01234
+ADMIN_BOOTSTRAP_TOKEN=ci-old-bootstrap-token-admin
+CI_ADMIN_SENTINEL=ci-admin-sentinel-unchanged
 EOF
 
 encrypt() {
@@ -82,7 +91,7 @@ run_ok() {
   out=$(python3 scripts/rout-secrets.py)
   echo "$out"
   case "$out" in
-    *ci-cron-secret-value*|*ci-auth-secret-value*|*ci-vault-kek-value*|*ci-new-scaleway-secret*|*ci-old-smtp-auth*)
+    *ci-cron-secret-value*|*ci-new-cron-secret*|*ci-new-altcha-hmac*|*ci-auth-secret-value*|*ci-vault-kek-value*|*ci-new-scaleway-secret*|*ci-old-smtp-auth*)
       echo "secret leaked to stdout" >&2; exit 1 ;;
   esac
   test "$(stat -c %a "$ROUT_SECRETS_APP_RUNTIME")" = 600
@@ -519,6 +528,186 @@ if grep -Eq '^ROUT_AUDIT_SIGNING_PRIVATE_KEY=' "$ROUT_SECRETS_APP_RUNTIME"; then
 fi
 grep -q "^ROUT_AUDIT_SIGNING_SECRET='ci-legacy-hmac-secret'$" "$ROUT_SECRETS_APP_RUNTIME"
 echo "overlay_audit_removal_ok"
+
+# --- Internal overlay (blind batch: ALTCHA/card/Mastodon/cron set,
+# bootstrap + both PREVIOUS unset; admin apply-if-present). Overlay
+# is installed at this point, audit was removed above, so stacking
+# after overlay/patch and before audit is the exercised order.
+cat >"$WORK/internal.plain.env" <<'EOF'
+ALTCHA_HMAC_KEY=ci-new-altcha-hmac-key-0123456789abcdef0123456789
+CARD_LIVENESS_SECRET=ci-new-card-liveness-secret-0123456789abcdef0123
+MASTODON_STATE_SECRET=ci-new-mastodon-state-secret-0123456789abcdef01
+CRON_SECRET=ci-new-cron-secret-0123456789abcdef0123456789abcd
+ADMIN_BOOTSTRAP_TOKEN=
+ALTCHA_HMAC_KEY_PREVIOUS=
+MASTODON_STATE_SECRET_PREVIOUS=
+EOF
+encrypt_overlay "$WORK/internal.plain.env" "$WORK/internal.env.age"
+rm -f "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"
+out=$(python3 scripts/rout-secrets.py --check-overlay-internal "$WORK/internal.env.age")
+echo "$out"
+case "$out" in
+  *"overlay_internal_check_ok"*"set=ALTCHA_HMAC_KEY,CARD_LIVENESS_SECRET,CRON_SECRET,MASTODON_STATE_SECRET"*"unset=ADMIN_BOOTSTRAP_TOKEN,ALTCHA_HMAC_KEY_PREVIOUS,MASTODON_STATE_SECRET_PREVIOUS"*"admin_altcha=replaced"*"admin_bootstrap=removed"*"cron=derived-from-rout"*) ;;
+  *) echo "internal check marker wrong: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *ci-new-altcha*|*ci-new-cron*|*ci-old-bootstrap*)
+    echo "internal value leaked to stdout" >&2; exit 1 ;;
+esac
+test ! -e "$ROUT_SECRETS_APP_RUNTIME"
+echo "overlay_internal_check_ok"
+
+expect_internal_check_fail() {
+  label=$1
+  printf 'STALE=1\n' >"$ROUT_SECRETS_APP_RUNTIME"
+  chmod 600 "$ROUT_SECRETS_APP_RUNTIME"
+  if python3 scripts/rout-secrets.py --check-overlay-internal "$2" >"$WORK/fail.out" 2>"$WORK/fail.err"; then
+    echo "internal check unexpectedly succeeded: $label" >&2; exit 1
+  fi
+  grep -q '^STALE=1$' "$ROUT_SECRETS_APP_RUNTIME"
+  if grep -Eq 'ci-new-altcha|ci-new-cron|ci-old-bootstrap' \
+      "$WORK/fail.out" "$WORK/fail.err"; then
+    echo "secret leaked in internal check failure: $label" >&2; exit 1
+  fi
+  echo "overlay_internal_check_negative_ok $label"
+}
+cp "$WORK/internal.plain.env" "$WORK/internal-bad.env"; echo 'DATABASE_URL=ci-extra-must-refuse' >>"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-extra-key "$WORK/internal-bad.age"
+grep -v '^CRON_SECRET=' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-missing-key "$WORK/internal-bad.age"
+grep -v '^ADMIN_BOOTSTRAP_TOKEN=' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-missing-unset-line "$WORK/internal-bad.age"
+sed 's/^ADMIN_BOOTSTRAP_TOKEN=.*/ADMIN_BOOTSTRAP_TOKEN=ci-bootstrap-reinstall/' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-bootstrap-nonempty "$WORK/internal-bad.age"
+sed 's/^ALTCHA_HMAC_KEY_PREVIOUS=.*/ALTCHA_HMAC_KEY_PREVIOUS=ci-old-altcha-previous-key-0123456789abcdef01/' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-previous-nonempty "$WORK/internal-bad.age"
+sed 's/^CARD_LIVENESS_SECRET=.*/CARD_LIVENESS_SECRET=short/' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-too-short "$WORK/internal-bad.age"
+sed 's|^MASTODON_STATE_SECRET=.*|MASTODON_STATE_SECRET=ci-new-mastodon+state/secret=0123456789abcdef01|' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-bad-charset "$WORK/internal-bad.age"
+cp "$WORK/internal.plain.env" "$WORK/internal-bad.env"; echo 'CI_ADMIN_SENTINEL=ci-attacker-sentinel-value' >>"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-admin-touching-key "$WORK/internal-bad.age"
+sed 's/^ALTCHA_HMAC_KEY=.*/ALTCHA_HMAC_KEY=ci-old-altcha-hmac-key-0123456789abcdef0123456789/' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-reused-old-value "$WORK/internal-bad.age"
+sed 's/^CARD_LIVENESS_SECRET=.*/CARD_LIVENESS_SECRET=ci-new-altcha-hmac-key-0123456789abcdef0123456789/' "$WORK/internal.plain.env" >"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-duplicate-values "$WORK/internal-bad.age"
+cp "$WORK/internal.plain.env" "$WORK/internal-bad.env"; echo 'SMTP_PASS_AUTH=' >>"$WORK/internal-bad.env"
+encrypt_overlay "$WORK/internal-bad.env" "$WORK/internal-bad.age"
+expect_internal_check_fail internal-smtp-unset "$WORK/internal-bad.age"
+
+# Installed internal overlay applies at boot stacked on the overlay:
+# rout 4 new + bootstrap/PREVIOUS gone, admin ALTCHA replaced +
+# bootstrap gone + sentinel byte-unchanged, cron runtime derived
+# from the new rout CRON_SECRET (exact value, old value nowhere).
+cp "$WORK/internal.env.age" "$WORK/secrets/rout-overlay-internal.env.age"
+chmod 600 "$WORK/secrets/rout-overlay-internal.env.age"
+out=$(run_ok)
+echo "$out"
+case "$out" in
+  *"internal=rout+admin-apply-if-present"*"admin_altcha=replaced"*"admin_bootstrap=removed"*"cron=derived-from-rout"*) ;;
+  *) echo "internal boot marker wrong: $out" >&2; exit 1 ;;
+esac
+grep -q "^ALTCHA_HMAC_KEY='ci-new-altcha-hmac-key-0123456789abcdef0123456789'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^CARD_LIVENESS_SECRET='ci-new-card-liveness-secret-0123456789abcdef0123'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^MASTODON_STATE_SECRET='ci-new-mastodon-state-secret-0123456789abcdef01'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^CRON_SECRET='ci-new-cron-secret-0123456789abcdef0123456789abcd'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^CRON_SECRET='ci-new-cron-secret-0123456789abcdef0123456789abcd'\$" "$ROUT_SECRETS_CRON_RUNTIME"
+if grep -Eq '^(ADMIN_BOOTSTRAP_TOKEN|ALTCHA_HMAC_KEY_PREVIOUS|MASTODON_STATE_SECRET_PREVIOUS)=' "$ROUT_SECRETS_APP_RUNTIME"; then
+  echo "bootstrap/PREVIOUS survived internal overlay in rout runtime" >&2; exit 1
+fi
+if grep -Eq 'ci-old-altcha|ci-old-card|ci-old-mastodon|ci-old-bootstrap|ci-cron-' \
+    "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"; then
+  echo "old internal value survived in rout/cron runtime" >&2; exit 1
+fi
+grep -q "^ALTCHA_HMAC_KEY='ci-new-altcha-hmac-key-0123456789abcdef0123456789'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^CI_ADMIN_SENTINEL='ci-admin-sentinel-unchanged'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+if grep -Eq '^(ADMIN_BOOTSTRAP_TOKEN|CARD_LIVENESS_SECRET|MASTODON_STATE_SECRET|CRON_SECRET|ALTCHA_HMAC_KEY_PREVIOUS|MASTODON_STATE_SECRET_PREVIOUS)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "internal overlay leaked a forbidden name into admin runtime" >&2; exit 1
+fi
+if grep -Eq 'ci-admin-old-altcha|ci-old-bootstrap' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "old admin internal value survived" >&2; exit 1
+fi
+echo "overlay_internal_boot_ok"
+
+# Admin apply-if-present, absent case: an admin bundle without
+# ALTCHA/bootstrap gains neither key; marker reports absent/absent.
+grep -v -e '^ROUT_VAULT_KEK=' -e '^ALTCHA_HMAC_KEY=' \
+  -e '^ADMIN_BOOTSTRAP_TOKEN=' "$WORK/rout-admin.plain.env" \
+  >"$WORK/admin-absent.env"
+encrypt "$WORK/admin-absent.env" "$WORK/secrets/rout-admin.env.sops"
+out=$(python3 scripts/rout-secrets.py --check-overlay-internal "$WORK/internal.env.age")
+echo "$out"
+case "$out" in
+  *"admin_altcha=absent"*"admin_bootstrap=absent"*) ;;
+  *) echo "internal absent-admin marker wrong: $out" >&2; exit 1 ;;
+esac
+out=$(run_ok)
+echo "$out"
+case "$out" in
+  *"admin_altcha=absent"*"admin_bootstrap=absent"*) ;;
+  *) echo "internal absent-admin boot marker wrong: $out" >&2; exit 1 ;;
+esac
+if grep -Eq '^(ALTCHA_HMAC_KEY|ADMIN_BOOTSTRAP_TOKEN)=' "$ROUT_SECRETS_ADMIN_RUNTIME"; then
+  echo "internal overlay added a key to admin runtime" >&2; exit 1
+fi
+grep -q "^CI_ADMIN_SENTINEL='ci-admin-sentinel-unchanged'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^CRON_SECRET='ci-new-cron-secret-0123456789abcdef0123456789abcd'\$" "$ROUT_SECRETS_CRON_RUNTIME"
+echo "overlay_internal_admin_absent_ok"
+cp "$WORK/rout-admin.env.sops.good" "$WORK/secrets/rout-admin.env.sops"
+chmod 600 "$WORK/secrets/rout-admin.env.sops"
+
+# Admin carrying a name this overlay never writes (Mastodon) would
+# make the rotation silently incomplete: check and boot refuse.
+grep -v '^ROUT_VAULT_KEK=' "$WORK/rout-admin.plain.env" >"$WORK/admin-refuse.env"
+echo 'MASTODON_STATE_SECRET=ci-admin-mastodon-must-refuse' >>"$WORK/admin-refuse.env"
+encrypt "$WORK/admin-refuse.env" "$WORK/secrets/rout-admin.env.sops"
+expect_internal_check_fail internal-admin-mastodon-present "$WORK/internal.env.age"
+expect_fail_closed internal-admin-mastodon-present
+cp "$WORK/rout-admin.env.sops.good" "$WORK/secrets/rout-admin.env.sops"
+chmod 600 "$WORK/secrets/rout-admin.env.sops"
+
+# Installed internal overlay mode/symlink refused like the others.
+chmod 644 "$WORK/secrets/rout-overlay-internal.env.age"
+expect_fail_closed internal-mode-too-wide
+chmod 600 "$WORK/secrets/rout-overlay-internal.env.age"
+mv "$WORK/secrets/rout-overlay-internal.env.age" "$WORK/internal.env.age.installed"
+ln -s "$WORK/internal.env.age" "$WORK/secrets/rout-overlay-internal.env.age"
+expect_fail_closed internal-symlink
+rm "$WORK/secrets/rout-overlay-internal.env.age"
+mv "$WORK/internal.env.age.installed" "$WORK/secrets/rout-overlay-internal.env.age"
+chmod 600 "$WORK/secrets/rout-overlay-internal.env.age"
+out=$(run_ok)
+echo "$out"
+grep -q "^CRON_SECRET='ci-new-cron-secret-0123456789abcdef0123456789abcd'\$" "$ROUT_SECRETS_CRON_RUNTIME"
+echo "overlay_internal_installed_negative_ok"
+
+# Removal (rout_overlay_internal:null semantics): bundle values
+# return in rout+admin, including bootstrap/PREVIOUS -- the
+# emergency-brake rollback, after which re-rotation is required.
+rm "$WORK/secrets/rout-overlay-internal.env.age"
+out=$(run_ok)
+echo "$out"
+grep -q "^ALTCHA_HMAC_KEY='ci-old-altcha-hmac-key-0123456789abcdef0123456789'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ADMIN_BOOTSTRAP_TOKEN='ci-old-bootstrap-token-rout'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ALTCHA_HMAC_KEY_PREVIOUS='ci-old-altcha-previous-key-0123456789abcdef01'\$" "$ROUT_SECRETS_APP_RUNTIME"
+grep -q "^ALTCHA_HMAC_KEY='ci-admin-old-altcha-key-0123456789abcdef01234'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^ADMIN_BOOTSTRAP_TOKEN='ci-old-bootstrap-token-admin'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+grep -q "^CI_ADMIN_SENTINEL='ci-admin-sentinel-unchanged'\$" "$ROUT_SECRETS_ADMIN_RUNTIME"
+if grep -Eq 'ci-new-altcha|ci-new-cron' \
+    "$ROUT_SECRETS_APP_RUNTIME" "$ROUT_SECRETS_ADMIN_RUNTIME" "$ROUT_SECRETS_CRON_RUNTIME"; then
+  echo "new internal value survived internal overlay removal" >&2; exit 1
+fi
+echo "overlay_internal_removal_ok"
 
 # Installed bad overlay fails closed at boot (runtime removed).
 cp "$WORK/overlay.plain.env" "$WORK/overlay-bad.env"; echo 'READYZ_TOKEN=evil' >>"$WORK/overlay-bad.env"

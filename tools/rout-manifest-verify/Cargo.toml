@@ -1,0 +1,121 @@
+[package]
+name = "rout-manifest-verify"
+version = "0.3.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT split pull chain design-start: schema-3 binary hybrid manifest (Ed25519 AND ML-DSA-65), rout-fetch (network-only staging) + rout-activate (networkless seccomp activation); fail-closed, not wired into production rout-pull.py"
+
+# Exact pins, like tools/rout-verify and crates/rout-crypto-core: the
+# committed Cargo.lock is the reproducible dependency set. Own code is
+# #![forbid(unsafe_code)] in lib, all bins and tests. Transitive
+# crates that do contain unsafe/asm are named in README.md
+# (ring via rustls in rout-fetch only, rustix/linux-raw-sys,
+# curve25519-dalek, seccompiler in rout-activate only). Wave2
+# Task B removed serde/serde_json/base64ct with the signed JSON
+# manifest (schema-3 binary frame instead): lock 66 -> 59
+# packages, seccompiler the one new name (already pinned
+# elsewhere in the repo, Tier 0 audited).
+#
+# ML-DSA-65 is fips204 =0.5.2 (bumped from =0.4.6 for
+# RUSTSEC-2026-0682/-0707, surfaced by cargo-deny; crates/
+# rout-crypto-core still pins 0.4.6 and needs the same bump as
+# its own Tier 0 item), only the ml-dsa-65 feature and no
+# default-rng (this crate never generates keys or signs in
+# production code; deterministic test signing uses try_sign_with_seed).
+# fips204 is #![no_std] + #![deny(unsafe_code)]. It replaced
+# libcrux-ml-dsa in this PR: the libcrux graph pulled ~50 extra
+# crates (bindgen/clang-sys/tokio/regex/...) into the lockfile for a
+# verifier, and its "libcrux-secrets" package name next to a
+# crates.io checksum tripped the gitleaks generic-api-key rule,
+# which had been papered over with a commit fingerprint in
+# .gitleaksignore. Trade-off, honestly: libcrux's portable path has
+# hax/F* proofs for field/NTT arithmetic and serialization;
+# fips204 has no formal proof, but is deny(unsafe), is already the
+# repo's ML-DSA implementation, and is pinned here against NIST
+# ACVP FIPS204 KATs (tests/kat.rs). The hybrid AND means a break of
+# either leg alone does not forge a manifest.
+#
+# Ed25519 is ed25519-dalek at the same exact pin as rout-verify /
+# rout-crypto-core, verify_strict only (Wycheproof subset in
+# tests/kat.rs, including small/mixed-order keys that must refuse).
+# No "std" feature: it dragged pkcs8/der/const-oid/spki into the
+# lockfile for key encoding this verifier never does (Block C cut:
+# 71 -> 66 lock packages, Tier 0 names 52 -> 48).
+#
+# Fetch (feature `fetch`, rout-fetch only) is rustls (ring
+# provider, same pin as rout-verify) + webpki-roots: TLS 1.2/1.3,
+# ALPN http/1.1, no redirects. rout-activate builds without it.
+# Filesystem activation/store is rustix (same pin as
+# parser-sandbox): safe wrappers over openat/renameat/symlinkat/
+# fsync/flock, always O_NOFOLLOW, so own code stays forbid(unsafe)
+# while the fd-relative semantics are real syscalls, not path
+# string checks.
+[dependencies]
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+# Direct pin only for the torsion-free public-key check in
+# verify_ed25519_strict (already transitive via ed25519-dalek).
+curve25519-dalek = { version = "=4.1.4", default-features = false, features = ["alloc"] }
+sha2 = { version = "=0.10.9", default-features = false }
+subtle = { version = "=2.6.1", default-features = false }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+# Direct 1.0.12: the 0.26.11 crate is only a re-export shim over
+# webpki-roots 1.0.12 (same TLS_SERVER_ROOTS API), so pinning the
+# shim put two versions of one crate in the TCB lockfile.
+webpki-roots = { version = "=1.0.12", optional = true }
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "alloc"] }
+# seccomp socket-deny for rout-activate only (feature `activate`):
+# seccompiler without its `json` feature (no serde in the graph),
+# libc only for SYS_*/EPERM constants in own code. Both already
+# pinned elsewhere in the repo; libc was already in this lockfile
+# via ring/rustix, seccompiler is the one new lockfile name.
+seccompiler = { version = "=0.4.0", default-features = false, optional = true }
+libc = { version = "=0.2.192", default-features = false, optional = true }
+
+# Split-TCB features (wave2 Task B): each binary is built with
+# exactly its own feature set in CI and in the reproducible
+# build, and CI asserts rout-activate's graph contains no
+# rustls/ring/webpki-roots. `default` enables both halves only
+# so `cargo test` exercises the whole crate in one run; it is
+# never a shipped binary configuration.
+[features]
+default = ["fetch", "activate"]
+fetch = ["dep:rustls", "dep:webpki-roots"]
+activate = ["dep:seccompiler", "dep:libc"]
+
+# Integration tests sign real hybrid manifests (TEST keys only),
+# serve real loopback HTTP, and drive the compiled binaries; same
+# exact pins, no extra crates.
+[dev-dependencies]
+# acvp-internal only for the ACVP internal-interface KATs; never
+# enabled in the production dependency above.
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65", "acvp-internal"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
+
+[[bin]]
+name = "rout-manifest-verify"
+path = "src/main.rs"
+
+[[bin]]
+name = "rout-fetch"
+path = "src/bin/rout-fetch.rs"
+required-features = ["fetch"]
+
+[[bin]]
+name = "rout-activate"
+path = "src/bin/rout-activate.rs"
+required-features = ["activate"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(fuzzing)'] }

@@ -137,6 +137,42 @@ open only 80/tcp, 443/tcp and 443/udp.
    the code generation lands before the audit generation. The
    keypair is generated offline by the operator and the public key
    pinned out-of-band; only the dual-recipient ciphertext travels.
+5e. Internal overlay (blind internal batch): a generation may carry
+   `secrets: {"rout_overlay_internal": {url, sha256}}` -- a
+   dual-recipient age file whose plaintext must set exactly
+   `ALTCHA_HMAC_KEY`, `CARD_LIVENESS_SECRET`,
+   `MASTODON_STATE_SECRET` and `CRON_SECRET` (each >=43 chars
+   base64url, pairwise distinct, different from the installed
+   values) and carry exactly `ADMIN_BOOTSTRAP_TOKEN`,
+   `ALTCHA_HMAC_KEY_PREVIOUS` and `MASTODON_STATE_SECRET_PREVIOUS`
+   empty (explicit unset, so no tainted dual-secret PREVIOUS
+   survives), stacked after overlay/patch and before the audit
+   overlay at `/etc/rout/secrets/rout-overlay-internal.env.age`
+   (0600). Rout gets the 4 set + 3 unset; `rout-admin` is
+   apply-if-present only (existing `ALTCHA_HMAC_KEY` replaced with
+   the same new value, existing `ADMIN_BOOTSTRAP_TOKEN` removed,
+   nothing ever added, and admin carrying `CARD_LIVENESS_SECRET`,
+   `MASTODON_STATE_SECRET` or either PREVIOUS name fails closed).
+   The cron env is derived from the rout `CRON_SECRET`, so app and
+   timers flip atomically. Pre-install gates: sha256 + stanzas,
+   then `rout-secrets.py --check-overlay-internal` (real decrypt of
+   installed bundles + overlay/patch/audit when present +
+   candidate, exact allowlist and value shapes, admin state
+   marker, writes nothing); a refused internal overlay leaves
+   installed state byte-identical and the old values live. The
+   internal keys are disjoint from overlay/patch/audit keys, so
+   their install/removal preserves the internal overlay --
+   silently dropping it would restore the tainted bundle values
+   and the bootstrap token. Rollback is
+   `secrets: {"rout_overlay_internal": null}` (only the internal
+   overlay goes; bundle values including bootstrap/PREVIOUS
+   return, so re-rotation is required after). A fresh full-bundle
+   generation while an internal overlay is installed fails closed:
+   remove it in its own generation first. Same two-step rule: the
+   code generation (slot in `rout-pull.py` + `rout-secrets.py`,
+   `secrets: null`) lands before the install generation, because
+   the previous bundle's agent refuses the `rout_overlay_internal`
+   shape; slot-code and install are never the same generation.
 6. Every pull phase emits a `ROUT_PULL vm_epoch= generation= phase=
    http_status=/exit_code=/error=` marker to BOTH journal and
    `/dev/console` (Nova console log), with URL query strings and
@@ -177,3 +213,49 @@ TPM sealing and cosign-signed desired-state are later hardening gates.
   in the single-sovereign workflow, not by the pull test.
 - Not proven until the real VM runs it: first pull on dc4-a, image build
   time/RAM on `a4-ram8`, reboot recovery, soak.
+
+## Foundation: hybrid manifest, epoch checkpoints, upload grants (inert)
+
+`scripts/rout-manifest.py` + `ci/test-manifest.py` pin the schema and
+refusal behaviour for the next trust step, without activating it:
+rout-pull does not consult it, desired-state stays gen59
+`secrets:null`, and no signature is verified yet (Python stdlib has
+no Ed25519/ML-DSA verifier; a pinned library or the Rust core is the
+activation gate, on its own GO).
+
+- Schema-3 binary manifest (wave2 Task B; signed JSON schema 2
+  removed): one canonical fixed-order frame (`ROUTMF03`, raw
+  digests/keys/signatures, strictly ascending paths, exact EOF),
+  BOTH signature legs mandatory — Ed25519 (32-byte key, 64-byte
+  signature) and ML-DSA-65 (1952-byte key, 3309-byte signature,
+  FIPS 204) with distinct kids over the frame body. Either leg
+  alone, a JSON manifest, or one trailing byte refuses.
+- Forward-secure epoch checkpoints: epoch advances by exactly 1,
+  each checkpoint hash-chains to the previous manifest digest and
+  pre-commits the next epoch's hybrid public-key hash, so a
+  compromised epoch key cannot forge earlier or later epochs.
+- Single-use write-only upload grants replace reusable presigned
+  URLs for overlay slots: one slot, one object sha256, one size,
+  PUT only, TTL <= 3600s, stored record holds only the token hash,
+  second use / GET / DELETE / wrong object all refuse. The store
+  must persist consumption atomically (CAS); the module is policy.
+
+Rust split pull-chain design-start (`tools/rout-manifest-verify`,
+same Draft PR, still inert): `rout-manifest-verify` performs the
+real hybrid verification (Ed25519 `verify_strict` + torsion-free
+key check AND ML-DSA-65 FIPS 204 via fips204, ACVP/Wycheproof
+KAT subsets) and owns the anti-replay grant store. The pull core
+is split (wave2 Task B) into `rout-fetch` — unprivileged,
+network-only HTTPS staging (rustls/ring, webpki roots, host
+allowlist, no redirects, exact content-length), never activates —
+and `rout-activate` — networkless activation (<600 LOC bin +
+activate module, `#![forbid(unsafe_code)]`, 0 rustls/ring/HTTP in
+its graph, seccomp socket-deny installed before parsing,
+fd-relative atomic activation with per-file digest, fsync,
+`renameat(RENAME_NOREPLACE)`, `current` symlink flip, monotonic
+binary state). Neither half trusts the other; activate
+re-verifies the staged frame. Static musl PIE, reproducible
+offline-vendor builds, and a Debian-vs-Alpine 0-byte-diff build
+of `rout-activate` run in CI. Not wired into `rout-pull.py`, no
+systemd/docker/secrets steps, no real signing keys or genesis
+pin yet; wiring is its own GO.

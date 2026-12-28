@@ -18,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
+      - name: Hybrid manifest + epoch checkpoint + upload grant negatives
+        run: python3 infra/single-sovereign/ci/test-manifest.py
       - name: Secrets age/SOPS tmpfs boot + reboot + negatives (real binaries)
         run: |
           set -euo pipefail
