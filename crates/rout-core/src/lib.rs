@@ -18,22 +18,23 @@
 //!   (`ci/keyring-vectors.json`, byte-identical copy, SHA-256 pinned
 //!   in the test) — the same vectors the Python generator, the
 //!   TypeScript conformance core and the Rust Key-Broker reproduce.
-//! - [`inclusion`]: RFC 6962 Merkle inclusion-proof verification
-//!   (the proof shape C2SP tlog / Sigsum checkpoints commit to),
-//!   with strict proof-length/index checks and negative tests
-//!   against an independently computed (Python hashlib) tree.
+//! - [`inclusion`]: RFC 6962 Merkle inclusion *and* consistency
+//!   proof verification, strict C2SP tlog checkpoint parsing over
+//!   the exact signed bytes, Ed25519-strict log-signature (type
+//!   0x01) and witness-cosignature (type 0x04, `cosignature/v1`)
+//!   verification, multi-witness quorum counting over distinct
+//!   configured witnesses, and split-view / rollback transition
+//!   checks against a previously verified checkpoint. Log and
+//!   witness keys (hardware witness public keys included) and the
+//!   current time are injectable only: no trust anchor and no
+//!   clock is compiled into this crate, and a parsed checkpoint
+//!   is never trusted until verification returns.
 //!
-//! What is a labelled STUB (returns `Err`, never a fake PASS):
-//! - Checkpoint *signature* verification (Sigsum/C2SP signed
-//!   checkpoint): parsing is real, signature checking is
-//!   `inclusion::Error::SignatureVerificationNotImplemented` until
-//!   the witness/key policy is settled. Callers must not treat a
-//!   parsed checkpoint as trusted.
-//! - Consistency proofs, witness cosignatures, UniFFI bindings,
-//!   nonce generation (callers/broker own randomness; the
-//!   deterministic seal here exists for conformance and for the
-//!   broker, which draws the nonce — production callers never pick
-//!   a nonce, per the KR2-S1 spec's hard rule).
+//! What is NOT here yet (absent, never a fake PASS): UniFFI
+//! bindings and nonce generation (callers/broker own randomness;
+//! the deterministic seal here exists for conformance and for the
+//! broker, which draws the nonce — production callers never pick
+//! a nonce, per the KR2-S1 spec's hard rule).
 
 #![no_std]
 #![forbid(unsafe_code)]

@@ -11,7 +11,7 @@ No network, filesystem, clock, environment or RNG access in core
 logic: `no_std` + `alloc`, `#![forbid(unsafe_code)]`, inputs and
 outputs are values. CI proves it three ways: the wasm32 build
 (no OS surface), a grep gate for `std::`/IO APIs in `src/`, and
-the dependency set (two primitive crates + zeroize/subtle).
+the dependency set (three primitive crates + zeroize/subtle).
 
 ## Real vs stub
 
@@ -24,16 +24,25 @@ Real, test-proven:
   (`ci/keyring-vectors.json`, byte-identical copy of the #345
   file, SHA-256 `cbf92676…c671` pinned in the test) — AAD, framed
   plaintext, base ciphertext, commitment, wire value and iv.
-- RFC 6962 inclusion-proof verification (`src/inclusion.rs`)
-  with exact proof-length/index bounds, against an independently
-  computed tree; C2SP checkpoint text parsing (strict).
+- RFC 6962 inclusion *and* consistency proof verification
+  (`src/inclusion.rs`) with exact proof-length/index/node-count
+  bounds; consistency is checked exhaustively for every
+  1 <= m < n <= 32 against an independent SUBPROOF builder, plus
+  split-view (same size, other root) and rollback negatives.
+- C2SP tlog checkpoint verification: strict signed-note parsing
+  over the exact signed bytes (extensions included), Ed25519
+  strict log signature (type 0x01), timestamped witness
+  cosignatures (type 0x04, `cosignature/v1`), multi-witness
+  quorum over distinct configured witnesses with injected time
+  and freshness policy, and transition verification against a
+  previously verified checkpoint. Vectors are OpenSSL-generated
+  (test-only keys) and anchored on the official RFC 8032 TEST 2
+  vector. Log/witness keys — hardware witness public keys
+  included — are injectable only; no trust anchor, origin or
+  clock is compiled in.
 
-Stub, fail-closed (`Err`, never a fake PASS):
+Not here yet (absent, never a fake PASS):
 
-- Checkpoint signature verification and consistency proofs
-  (`SignatureVerificationNotImplemented` /
-  `ConsistencyNotImplemented`) until the Sigsum/C2SP witness and
-  key policy is settled.
 - UniFFI bindings, nonce generation (broker/caller owns
   randomness; deterministic seal is conformance/broker-internal).
 

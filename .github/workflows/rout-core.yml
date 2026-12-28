@@ -1,6 +1,7 @@
 # rout-core skeleton (crates/rout-core, ADR-000 MPL-2.0 Sans-IO):
 # fmt, clippy -D warnings, KR2-S1 golden-vector parity (5/5 shared
-# vectors), inclusion-proof tests, Sans-IO grep gate and the
+# vectors), inclusion/consistency + C2SP checkpoint/quorum tests
+# (split-view/rollback negatives), Sans-IO grep gate and the
 # wasm32 build as the no-OS-surface proof. Path-filtered; not a
 # required check.
 name: rout-core
@@ -49,7 +50,7 @@ jobs:
         run: cargo fmt --check
       - name: Clippy (warnings are failures)
         run: cargo clippy --all-targets --locked -- -D warnings
-      - name: Tests (KR2-S1 golden vectors 5/5 + inclusion proofs)
+      - name: Tests (KR2-S1 vectors 5/5 + inclusion/consistency + C2SP quorum)
         run: cargo test --locked
       - name: WASM build (no OS surface proof)
         run: |

@@ -4,8 +4,7 @@
 
 use rout_core::encoding::{base64_encode, hex_decode};
 use rout_core::inclusion::{
-    expected_proof_len, leaf_hash, parse_checkpoint, verify_checkpoint_signature,
-    verify_consistency, verify_inclusion, Error,
+    expected_proof_len, leaf_hash, parse_checkpoint, verify_inclusion, Error,
 };
 
 fn h(hex: &str) -> [u8; 32] {
@@ -69,21 +68,23 @@ fn negatives_fail() {
 }
 
 #[test]
-fn checkpoint_parse_real_signature_stub_fail_closed() {
+fn checkpoint_parse_strict() {
     let text = format!(
-        "rout.be/log\n5\n{}\n\n— rout.be/log AAAA\n",
+        "rout.be/log\n5\n{}\n\n— rout.be/log AAAAAA==\n",
         base64_encode(&h(ROOT))
     );
     let cp = parse_checkpoint(&text).unwrap();
     assert_eq!(cp.origin, "rout.be/log");
     assert_eq!(cp.tree_size, 5);
     assert_eq!(cp.root_hash, h(ROOT));
-    // Stub must never report success.
+    // Parsing alone trusts nothing: signature/quorum verification
+    // lives in tests/tlog.rs and this unsigned fixture (a bare key ID is
+    // not a signature) must not verify there.
+    assert_eq!(cp.signatures.len(), 1);
     assert_eq!(
-        verify_checkpoint_signature(&cp),
-        Err(Error::SignatureVerificationNotImplemented)
+        cp.body,
+        format!("rout.be/log\n5\n{}\n", base64_encode(&h(ROOT)))
     );
-    assert_eq!(verify_consistency(), Err(Error::ConsistencyNotImplemented));
     // Malformed shapes refuse.
     for bad in [
         "rout.be/log\n0\nAAAA\n\n— x AAAA\n",
