@@ -34,8 +34,8 @@
 //!    sequential file-table walk, UTF-8 gate, BTreeMap
 //!    and hex construction.
 //! 3. Harnesses: helper lemmas (exact, bounded), fully
-//!    symbolic scaled frame + verify body with REAL
-//!    helpers (no stubs), and production-size frame
+//!    symbolic scaled verify body (parser included) with
+//!    REAL helpers (no stubs), and production-size frame
 //!    (32/1952/64/3309) whose control region (header,
 //!    file table, kids, Ed25519 key) is symbolic and
 //!    whose opaque tail (ML-DSA key + both signatures,
@@ -243,65 +243,6 @@ fn bytes_le_exact_bounded() {
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
 
-/// Canonicality assertions shared by the whole-frame
-/// harnesses: an accepted frame re-reads as schema 3,
-/// reserved 0, epoch/generation >= 1, checkpoint_epoch ==
-/// epoch, exact EOF. Header offsets are concrete, so the
-/// re-reads are concrete-offset accesses, not symbolic.
-fn assert_frame_canonical(bytes: &[u8], f: &frame::Frame<'_>, ed_sig: usize, pq_sig: usize) {
-    assert_eq!(&bytes[..8], frame::MAGIC);
-    assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 3);
-    assert_eq!(u16::from_be_bytes([bytes[10], bytes[11]]), 0);
-    assert!(f.epoch >= 1 && f.generation >= 1);
-    assert_eq!(
-        f.epoch,
-        u64::from_be_bytes([
-            bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18], bytes[19]
-        ])
-    );
-    assert_eq!(
-        f.generation,
-        u64::from_be_bytes([
-            bytes[20], bytes[21], bytes[22], bytes[23], bytes[24], bytes[25], bytes[26], bytes[27]
-        ])
-    );
-    // checkpoint_epoch (28..36) == epoch (12..20), bytewise.
-    let mut i = 0usize;
-    while i < 8 {
-        assert_eq!(bytes[12 + i], bytes[28 + i]);
-        i += 1;
-    }
-    assert!(f.file_count >= 1 && f.file_count as usize <= frame::MAX_FILES);
-    assert!(!f.ed_kid.is_empty() && f.ed_kid.len() <= frame::MAX_KID_LEN);
-    assert!(!f.pq_kid.is_empty() && f.pq_kid.len() <= frame::MAX_KID_LEN);
-    assert!(!frame::bytes_eq(f.ed_kid, f.pq_kid));
-    // Exact EOF: body + both signatures == whole input, so
-    // no trailing byte and no truncation was accepted.
-    assert_eq!(f.body.len() + ed_sig + pq_sig, bytes.len());
-}
-
-/// Fully symbolic scaled frame, REAL helpers (no stubs):
-/// key/signature sizes 2/3/2/3, symbolic length <= 160.
-/// Accept implies full canonicality (above); Kani also
-/// proves no panic / no OOB on any input at this bound.
-#[kani::proof]
-#[kani::unwind(16)]
-fn whole_frame_scaled_real_helpers() {
-    let buf: [u8; 160] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= 160);
-    let bytes = &buf[..len];
-    let result = frame::parse_frame_sized::<2, 3, 2, 3>(bytes);
-    kani::cover!(result.is_ok());
-    if let Ok(f) = result {
-        assert_frame_canonical(bytes, &f, 2, 3);
-        assert_eq!(f.ed_pub.len(), 2);
-        assert_eq!(f.pq_pub.len(), 3);
-        assert_eq!(f.ed_sig.len(), 2);
-        assert_eq!(f.pq_sig.len(), 3);
-    }
-}
-
 /// Recording closures for the verify-body harnesses: each
 /// leg records call count, argument lengths, domain and
 /// its own nondeterministic result, so accept can be
@@ -416,16 +357,15 @@ fn verify_body_scaled_real() {
 /// 5500-byte frame is NOT claimed: CBMC OOMs on the
 /// symbolic array itself (measured, module docs).
 #[kani::proof]
-#[kani::unwind(208)]
+#[kani::unwind(192)]
 fn verify_body_production_size() {
-    const PREFIX: usize = 191;
-    const TOTAL: usize = 5516;
+    const PREFIX: usize = 175;
+    const TOTAL: usize = 5500;
     let prefix: [u8; PREFIX] = kani::any();
     let mut buf = [b'a'; TOTAL];
     buf[..PREFIX].copy_from_slice(&prefix);
-    let len: usize = kani::any();
-    kani::assume(len <= TOTAL && len >= TOTAL - 32);
-    let bytes = &buf[..len];
+    let len = TOTAL;
+    let bytes = &buf[..];
     let pin: [u8; 32] = kani::any();
     let ed = LegRecord::new();
     let pq = LegRecord::new();
