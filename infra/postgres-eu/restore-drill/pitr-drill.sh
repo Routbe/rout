@@ -144,7 +144,7 @@ pg1-database=rout
 CONF
   docker exec "$1" sh -c 'chown postgres:postgres /etc/pgbackrest/pgbackrest.conf /etc/pgbackrest/ca.crt; chmod 640 /etc/pgbackrest/pgbackrest.conf; mkdir -p /tmp/pgbackrest-lock; chown postgres:postgres /tmp/pgbackrest-lock'
 }
-psql_src() { docker exec -i "$SRC" psql -U postgres -d rout -v ON_ERROR_STOP=1 "$@"; }
+psql_src() { docker exec -i "$SRC" psql -U postgres -d rout -p $SRC_PORT -v ON_ERROR_STOP=1 "$@"; }
 
 echo "== source cluster with WAL archiving to locked repo =="
 docker run -d --name "$SRC" --network host \
