@@ -115,8 +115,12 @@ def main():
                 f"rout-ci-measured-{label}-v1".encode()).hexdigest()
             tpm("tpm2_pcrextend", f"{pcr}:sha256={digest}")
         out = tpm("tpm2_pcrread", "sha256:7,11,14").stdout
-        check(all(f"  {p} " in out or f"{p} :" in out for p in (7, 11, 14)),
-              "PCR 7+11+14 extended and read back")
+        print(out.strip())
+        import re as _re
+        pcrs = dict(_re.findall(r"(?m)^\s*(7|11|14)\s*:\s*0x([0-9A-Fa-f]+)", out))
+        check(len(pcrs) == 3 and all(
+            len(v) == 64 and set(v) != {"0"} for v in pcrs.values()),
+            "PCR 7+11+14 extended and read back (non-zero digests)")
 
         tpm("tpm2_createprimary", "-C", "o", "-g", "sha256", "-G", "ecc256",
             "-c", "primary.ctx")
