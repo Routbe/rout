@@ -118,6 +118,8 @@ jobs:
           readelf -h /tmp/cross-out/rout-activate-alpine | grep -E 'Entry|Machine|Type'
           cmp -l /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine | head -20 || true
           cmp -l /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine | wc -l || true
+          diff <(readelf -S -W /tmp/cross-out/rout-activate-debian) <(readelf -S -W /tmp/cross-out/rout-activate-alpine) | head -40 || true
+          diff <(strings -a /tmp/cross-out/rout-activate-debian | sort) <(strings -a /tmp/cross-out/rout-activate-alpine | sort) | head -60 || true
           if cmp -s /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine; then
             echo "CROSS_DISTRO_PASS diff_bytes=0"
           else
