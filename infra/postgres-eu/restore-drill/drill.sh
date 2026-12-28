@@ -177,6 +177,8 @@ probe rout_runtime_app "$APP_PW" fail "negative: row_security=off bypass refused
   "SET ROLE rout_app; SET row_security = off; SELECT count(*) FROM public.users_synth"
 probe rout_runtime_app "$APP_PW" fail "negative: app cannot disable RLS" \
   "SET ROLE rout_app; ALTER TABLE public.users_synth DISABLE ROW LEVEL SECURITY"
+echo "diag audit acl: $(psql_dst -qAtc "SELECT pg_get_userbyid(relowner) || ' ' || coalesce(relacl::text,'null') FROM pg_class WHERE relname='security_audit_logs'")"
+echo "diag app memberships: $(psql_dst -qAtc "SELECT string_agg(g.rolname,',') FROM pg_auth_members am JOIN pg_roles g ON g.oid=am.roleid JOIN pg_roles m ON m.oid=am.member WHERE m.rolname='rout_app'")"
 probe rout_runtime_app "$APP_PW" fail "negative: app cannot grant itself audit UPDATE" \
   "SET ROLE rout_app; GRANT UPDATE ON public.security_audit_logs TO rout_app"
 # FORCE binds the owner: rout_owner has no users policy, sees none.
