@@ -37,13 +37,17 @@
 //!    subtle loop inline the scaled core did not finish
 //!    (>13 min); stubbed it verifies in ~230 s.
 //! 4. Harnesses: gates over full ranges, helper lemmas
-//!    (path <= 16, kid <= 32, eq/le <= 16), scaled core
-//!    (2/3/2/3, fully symbolic frame <= 160), and
-//!    production-size core (32/1952/64/3309, exact
-//!    5500-byte frame, 175-byte symbolic control region,
-//!    concrete opaque tail). CI runs `--jobs 1`: two
-//!    heavy harnesses in parallel OOM the runner
-//!    (measured, shutdown at ~7 min).
+//!    (path <= 16, kid <= 32, eq/le <= 16), and scaled
+//!    core (2/3/2/3, fully symbolic frame <= 160). A
+//!    production-size core harness (32/1952/64/3309,
+//!    exact 5500-byte frame, 175-byte symbolic control
+//!    region, concrete opaque tail) was measured and
+//!    removed: sequential suite still unfinished at
+//!    26 min (production harness alone >20 min), and in
+//!    parallel it OOMs the runner (~7 min shutdown).
+//!    Production-size proof is BLOCKED on CBMC cost at
+//!    standard-CI bounds; scaled is the highest proven
+//!    frame bound. CI runs `--jobs 1` for memory.
 //!
 //! NOT proven, honestly: real-helper whole-frame proof
 //! (cancelled unfinished at 32/19/19 min across three
@@ -351,81 +355,4 @@ fn stub_bytes_eq(a: &[u8], b: &[u8]) -> bool {
     let result: bool = kani::any();
     kani::assume(!result || a.len() == b.len());
     result
-}
-
-/// Real `verify_manifest` security core at PRODUCTION
-/// sizes (Ed25519 32/64, ML-DSA-65 1952/3309), exact
-/// minimum frame 5500 bytes: 175-byte symbolic control
-/// region (header, file table, kids, Ed25519 key),
-/// remaining 5325 bytes concrete `b'a'` filler for the
-/// ML-DSA key + both signatures (opaque bytes the parser
-/// and body never branch on except through the abstracted
-/// hash/legs). Helpers + pin comparison compositionally
-/// stubbed; hash/legs closures assert call arguments.
-#[kani::proof]
-#[kani::stub(frame::check_path_bytes, stub_check_path)]
-#[kani::stub(frame::check_kid, stub_check_kid)]
-#[kani::stub(frame::bytes_le, stub_bytes_le)]
-#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
-#[kani::stub(pin_matches, stub_pin_matches)]
-#[kani::unwind(192)]
-fn verify_body_production_size() {
-    const PREFIX: usize = 175;
-    const TOTAL: usize = 5500;
-    let prefix: [u8; PREFIX] = kani::any();
-    let mut buf = [b'a'; TOTAL];
-    buf[..PREFIX].copy_from_slice(&prefix);
-    let bytes = &buf[..];
-    let pin: [u8; 32] = kani::any();
-    let body_len = TOTAL - ED25519_SIG_LEN - MLDSA65_SIG_LEN;
-    let result = verify_manifest_sized::<
-        ED25519_PUB_LEN,
-        MLDSA65_PUB_LEN,
-        ED25519_SIG_LEN,
-        MLDSA65_SIG_LEN,
-        _,
-        _,
-        _,
-        _,
-    >(
-        bytes,
-        &pin,
-        |ed_pub, pq_pub| {
-            assert_eq!(ed_pub.len(), ED25519_PUB_LEN);
-            assert_eq!(pq_pub.len(), MLDSA65_PUB_LEN);
-            pin
-        },
-        |body| {
-            assert_eq!(body.len(), body_len);
-            [0u8; 32]
-        },
-        |pub_key, domain, body, sig| {
-            assert_eq!(pub_key.len(), ED25519_PUB_LEN);
-            assert_eq!(domain, DOMAIN);
-            assert_eq!(body.len(), body_len);
-            assert_eq!(sig.len(), ED25519_SIG_LEN);
-            if kani::any() {
-                Ok(())
-            } else {
-                Err(refuse("leg"))
-            }
-        },
-        |pub_key, domain, body, sig| {
-            assert_eq!(pub_key.len(), MLDSA65_PUB_LEN);
-            assert_eq!(domain, DOMAIN);
-            assert_eq!(body.len(), body_len);
-            assert_eq!(sig.len(), MLDSA65_SIG_LEN);
-            if kani::any() {
-                Ok(())
-            } else {
-                Err(refuse("leg"))
-            }
-        },
-    );
-    if let Ok(v) = result {
-        assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
-        assert_eq!(v.epoch_key_sha256, pin);
-        assert!(v.frame.file_count >= 1);
-        assert_eq!(v.frame.body.len(), body_len);
-    }
 }
