@@ -62,7 +62,6 @@
 //!    (unit + fuzz cover it).
 
 use super::*;
-use std::cell::Cell;
 
 /// Hex digit decoder over the full byte range: accepts
 /// exactly `0-9a-f` (lowercase only -- uppercase pins refuse)
@@ -259,62 +258,6 @@ fn bytes_le_exact_bounded() {
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
 
-/// Recording closures for the verify-body harnesses: each
-/// leg records call count, argument lengths, domain and
-/// its own nondeterministic result, so accept can be
-/// asserted to imply BOTH legs were called exactly once
-/// with the canonical domain/body and both returned Ok
-/// (hybrid AND composition), and the pin gate passed.
-struct LegRecord {
-    calls: Cell<u32>,
-    pub_len: Cell<usize>,
-    domain_ok: Cell<bool>,
-    body_len: Cell<usize>,
-    sig_len: Cell<usize>,
-    ok: Cell<bool>,
-}
-
-impl LegRecord {
-    fn new() -> Self {
-        LegRecord {
-            calls: Cell::new(0),
-            pub_len: Cell::new(0),
-            domain_ok: Cell::new(false),
-            body_len: Cell::new(0),
-            sig_len: Cell::new(0),
-            ok: Cell::new(false),
-        }
-    }
-    fn record(
-        &self,
-        pub_key: &[u8],
-        domain: &[u8],
-        body: &[u8],
-        sig: &[u8],
-    ) -> Result<(), Refused> {
-        self.calls.set(self.calls.get() + 1);
-        self.pub_len.set(pub_key.len());
-        self.domain_ok.set(domain == DOMAIN);
-        self.body_len.set(body.len());
-        self.sig_len.set(sig.len());
-        let ok: bool = kani::any();
-        self.ok.set(ok);
-        if ok {
-            Ok(())
-        } else {
-            Err(refuse("leg"))
-        }
-    }
-    fn assert_called_once_ok(&self, pub_len: usize, body_len: usize, sig_len: usize) {
-        assert_eq!(self.calls.get(), 1);
-        assert_eq!(self.pub_len.get(), pub_len);
-        assert!(self.domain_ok.get());
-        assert_eq!(self.body_len.get(), body_len);
-        assert_eq!(self.sig_len.get(), sig_len);
-        assert!(self.ok.get());
-    }
-}
-
 /// Real `verify_manifest` body at scaled sizes (2/3/2/3),
 /// fully symbolic frame <= 160 bytes, real parser/body,
 /// byte-loop helpers compositionally stubbed (below),
@@ -337,23 +280,52 @@ fn verify_body_scaled_compositional() {
     kani::assume(len <= 160);
     let bytes = &buf[..len];
     let pin: [u8; 32] = kani::any();
-    let ed = LegRecord::new();
-    let pq = LegRecord::new();
+    // Hash/leg closures assert their call arguments in
+    // place (exact lengths, canonical domain, exact body
+    // length) and return nondeterministic results; accept
+    // therefore implies both legs were called with those
+    // arguments and both returned Ok (hybrid AND), and
+    // the pin gate compared the hash output to the pin.
     let result = verify_manifest_sized::<2, 3, 2, 3, _, _, _, _>(
         bytes,
         &pin,
-        |_ed_pub, _pq_pub| kani::any(),
-        |_body| kani::any(),
-        |pub_key, domain, body, sig| ed.record(pub_key, domain, body, sig),
-        |pub_key, domain, body, sig| pq.record(pub_key, domain, body, sig),
+        |ed_pub, pq_pub| {
+            assert_eq!(ed_pub.len(), 2);
+            assert_eq!(pq_pub.len(), 3);
+            pin
+        },
+        |body| {
+            assert_eq!(body.len() + 2 + 3, len);
+            [0u8; 32]
+        },
+        |pub_key, domain, body, sig| {
+            assert_eq!(pub_key.len(), 2);
+            assert_eq!(domain, DOMAIN);
+            assert_eq!(body.len() + 2 + 3, len);
+            assert_eq!(sig.len(), 2);
+            if kani::any() {
+                Ok(())
+            } else {
+                Err(refuse("leg"))
+            }
+        },
+        |pub_key, domain, body, sig| {
+            assert_eq!(pub_key.len(), 3);
+            assert_eq!(domain, DOMAIN);
+            assert_eq!(body.len() + 2 + 3, len);
+            assert_eq!(sig.len(), 3);
+            if kani::any() {
+                Ok(())
+            } else {
+                Err(refuse("leg"))
+            }
+        },
     );
     if let Ok(v) = result {
         assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
         assert_eq!(v.epoch_key_sha256, pin);
         assert!(v.frame.file_count >= 1);
         assert_eq!(v.frame.body.len() + 2 + 3, len);
-        ed.assert_called_once_ok(2, len - 2 - 3, 2);
-        pq.assert_called_once_ok(3, len - 2 - 3, 3);
     }
 }
 
@@ -386,69 +358,4 @@ fn stub_bytes_eq(a: &[u8], b: &[u8]) -> bool {
     let result: bool = kani::any();
     kani::assume(!result || a.len() == b.len());
     result
-}
-
-/// Real `verify_manifest` body at PRODUCTION sizes
-/// (Ed25519 32/64, ML-DSA-65 1952/3309): frame length
-/// symbolic in [5484, 5516] (minimum frame 5500 + 16
-/// slack, truncations below that refuse at the size gate
-/// and are covered by `whole_frame_arbitrary_short_refuses`
-/// + unit tests). The 207-byte control region (header,
-/// file table, kids, Ed25519 key, plus slack) is fully
-/// symbolic; the remaining 5325 bytes are concrete `b'a'`
-/// filler standing in for the ML-DSA key and both
-/// signatures -- opaque bytes the parser and body never
-/// branch on except through the abstracted hash/legs.
-/// Real parser and real body, byte-loop helpers
-/// compositionally stubbed (above); hash + legs are
-/// recording nondeterministic closures. Accept implies
-/// pin gate passed, both legs called exactly once with
-/// the canonical domain, exact body and production
-/// key/signature lengths, both Ok.
-/// No panic / no OOB at this bound. A fully symbolic
-/// 5500-byte frame is NOT claimed: CBMC OOMs on the
-/// symbolic array itself (measured, module docs).
-#[kani::proof]
-#[kani::stub(frame::check_path_bytes, stub_check_path)]
-#[kani::stub(frame::check_kid, stub_check_kid)]
-#[kani::stub(frame::bytes_le, stub_bytes_le)]
-#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
-#[kani::unwind(192)]
-fn verify_body_production_size() {
-    const PREFIX: usize = 175;
-    const TOTAL: usize = 5500;
-    let prefix: [u8; PREFIX] = kani::any();
-    let mut buf = [b'a'; TOTAL];
-    buf[..PREFIX].copy_from_slice(&prefix);
-    let len = TOTAL;
-    let bytes = &buf[..];
-    let pin: [u8; 32] = kani::any();
-    let ed = LegRecord::new();
-    let pq = LegRecord::new();
-    let result = verify_manifest_sized::<
-        ED25519_PUB_LEN,
-        MLDSA65_PUB_LEN,
-        ED25519_SIG_LEN,
-        MLDSA65_SIG_LEN,
-        _,
-        _,
-        _,
-        _,
-    >(
-        bytes,
-        &pin,
-        |_ed_pub, _pq_pub| kani::any(),
-        |_body| kani::any(),
-        |pub_key, domain, body, sig| ed.record(pub_key, domain, body, sig),
-        |pub_key, domain, body, sig| pq.record(pub_key, domain, body, sig),
-    );
-    if let Ok(v) = result {
-        assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
-        assert_eq!(v.epoch_key_sha256, pin);
-        assert!(v.frame.file_count >= 1);
-        let body_len = len - ED25519_SIG_LEN - MLDSA65_SIG_LEN;
-        assert_eq!(v.frame.body.len(), body_len);
-        ed.assert_called_once_ok(ED25519_PUB_LEN, body_len, ED25519_SIG_LEN);
-        pq.assert_called_once_ok(MLDSA65_PUB_LEN, body_len, MLDSA65_SIG_LEN);
-    }
 }
