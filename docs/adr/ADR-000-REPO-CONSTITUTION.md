@@ -1,0 +1,351 @@
+# ADR-000: Repository constitution — one product, separated repositories
+
+Status: **Draft** (2026-12-28). Not accepted. No implementation authorized:
+this ADR creates no repository, moves no code, changes no licence and
+deploys nothing. Production stays frozen on generation 59.
+
+Sequencing gate: the cut described here starts only after, in order,
+(1) #326 (Vercel exit teardown + secret rotation) is closed,
+(2) #325 (EU PostgreSQL exit) is live, and (3) the owner PQ/hardware-key
+ceremony has supplied the air-gapped recipients and hardware public keys
+that end the current hard stop. Each repository cut then needs its own
+owner akkoord and its own generation; nothing in this ADR is that akkoord.
+
+Anchor: DESIGN-NOTES §5 (2026-12-27, owner-approved end architecture) is
+not in this repository, so this ADR is the in-repo anchor for it. Where
+this ADR and DESIGN-NOTES §5 conflict, the conflict is named explicitly
+(see "Desktop: no Tauri" below) and the owner decision recorded here wins
+for repository structure; DESIGN-NOTES §5 keeps winning for runtime
+architecture (Key-Broker, hardware-signed releases, transparency log,
+zero-IP edge, three zones).
+
+## Context
+
+ROUT is one product — a Sovereign Digital Identity OS — currently built as
+one monorepo (`Routbe/rout`, AGPL-3.0) deployed as one web runtime with
+build-time surface separation (`APP_MODE`). ADR-0001 already records why
+build-time separation is not a physical boundary. This ADR records the
+repository-level end state that ADR-0001's trust zones imply, so that
+coupling decisions made today can be judged against it, and so the split,
+when it happens, is a cut along measured seams rather than a rewrite.
+
+Measured on main `e4f4c7549e90b3401235ecc25a6b4047540c3d47` (2026-12-28)
+by `scripts/check-import-boundaries.py` (see "The ratchet" below):
+3,169 TypeScript/JavaScript files under `src/` + `worker/`, 13,555 static
+imports, of which 3,716 are cross-zone edges between the five zones the
+checker classifies (admin 119 files, public 1,135, connectors 64,
+tcb 471, shared 1,380). 128 of the cross-zone edges are type-only; there
+are 0 unresolved internal imports. The full matrix:
+
+| from \ to | admin | public | connectors | tcb | shared |
+|---|---|---|---|---|---|
+| admin | — | 135 | 5 | 39 | 152 |
+| public | 42 | — | 55 | 312 | 2,128 |
+| connectors | 4 | 2 | — | 16 | 55 |
+| tcb | 4 | 11 | 1 | — | 231 |
+| shared | 22 | 113 | 39 | 350 | — |
+
+Reading the matrix honestly: the monorepo is not separable today.
+`public -> shared` (2,128) and `shared -> tcb` (350) say the shared
+residue is where the product actually lives; `public -> admin` (42) and
+`tcb -> admin/public/connectors` (16) are direction violations against
+the end state (nothing may import admin; the TCB imports nothing above
+it). The constitution therefore does not order a big-bang split. It
+fixes the target repositories, the dependency direction between them,
+and a monotone ratchet that makes today's coupling the maximum it will
+ever be.
+
+Non-TypeScript inventory at the same commit, for cut sizing:
+`crates/` 98 files, `wasm/` 132, `formal/` 46, `specs/` 21, `infra/` 444,
+`deploy/` 31, `db/` 331 migrations (+24 `db-pending/`, 5 `db-archive/`),
+`tools/` 37, `worker/` 22, 42 GitHub workflows.
+
+## Decision (proposed)
+
+### The repositories
+
+One product, separated by trust and change-rate, never by feature team.
+Short timeless names, no date or org prefix in the name itself (existing
+naming convention). The owner summary said "12 repos" and then named the
+13 below; this ADR records all 13 names as specified and flags the count
+as an open decision (merge `rout-ios` + `rout-android` into one
+`rout-mobile`, or accept 13) rather than silently dropping one.
+
+| Repository | Holds | Licence | May depend on |
+|---|---|---|---|
+| `rout-spec` | Protocol specifications, wire formats, schemas, conformance vectors and test suites. The contract layer every other repo pins. | CC0-1.0 for specification text; MPL-2.0 for reference code, schemas and vectors | nothing |
+| `rout-core` | Pure, reusable core libraries: crypto glue, protocol logic, models. No I/O, no network, no ambient authority. Shared by server and clients. | MPL-2.0 | `rout-spec` |
+| `rout-tcb` | The trusted computing base: Key-Broker, identity/auth core, signing, audit checkpointing. Small enough to audit line by line. | AGPL-3.0-or-later | `rout-spec`, `rout-core` |
+| `rout-os` | Immutable host image: dm-verity rootfs, zero-SSH node definition, pull/verify agent. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec`, `rout-tcb` (pinned artefacts) |
+| `rout-admin` | Admin portal, apart: own repo, own origin, own build, own DB role, own secret set. Never imported by anything. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec` only (typed API client generated from spec) |
+| `rout-connectors` | Connector-broker: all third-party integrations, per-connector secret isolation and circuit breaker, LIVE/STAGED flags. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec`, `rout-core` |
+| `rout-mail` | Member mailboxes (`routmail.eu`, ADR-0002 layer 3) + auth-mail sealed channel (layer 2) implementation. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec`, `rout-core` |
+| `rout-post` | Workspace/creator dispatch (`routpost.eu`, ADR-0002 layer 4), reputation-isolated sending. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec`, `rout-core` |
+| `rout-web-public` | Public/member web surface: profiles, QR, links, booking pages. Holds no signing keys, no admin sessions, no vault KEK. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec`, `rout-core` |
+| `rout-desktop` | Desktop client. Native UI per platform; **no Tauri, no Electron, no webview shell** (see below). | owner decision (proposed MPL-2.0) | `rout-spec`, `rout-core` (FFI) |
+| `rout-ios` | iOS client, native Swift/SwiftUI. | owner decision (proposed MPL-2.0) | `rout-spec`, `rout-core` (FFI) |
+| `rout-android` | Android client, native Kotlin/Compose. | owner decision (proposed MPL-2.0) | `rout-spec`, `rout-core` (FFI) |
+| `rout-ops` | Operations: infrastructure as code, DNS, deployment definitions, runbooks, transparency-log frontend. No runtime product code. | owner decision (proposed AGPL-3.0-or-later) | `rout-spec` (pinned artefact hashes) |
+
+Dependency direction is a DAG and is law, not taste: `rout-spec` depends
+on nothing; `rout-core` only on spec; everything else points down toward
+spec/core; `rout-admin` is a leaf that nothing imports and that imports
+no product internals — it talks to the system only through the typed,
+spec-generated API, exactly like an external client with stronger
+credentials. A dependency that would create a cycle is a design error to
+be resolved in `rout-spec`, never a shared-utils repo: there is no
+`rout-shared`, because a shared repo is where boundaries go to die. Code
+used by two repos is either contract (spec), pure logic (core), or it is
+duplicated deliberately and the duplication is named.
+
+Licence notes: the three licences above marked without "proposed" are
+owner-specified. The current monorepo is AGPL-3.0 as a whole; this ADR
+relicenses nothing. Moving code into an MPL-2.0 or CC0 repo is a
+relicensing act that needs contributor-rights verification per file
+history before the cut, and files whose provenance cannot support the
+target licence do not move until that is resolved. `rout-tcb` staying
+AGPL is deliberate: the network-copyleft obligation sits on the part an
+operator must not be able to enclose, while `rout-core` MPL lets clients
+and third parties embed the pure logic file-by-file.
+
+### Desktop: no Tauri (supersedes DESIGN-NOTES §5.6 on this point)
+
+DESIGN-NOTES §5.6 proposed a Tauri client path. The owner decision
+recorded here replaces it: `rout-desktop` is native UI per platform
+sharing only `rout-core` logic over FFI and `rout-spec` generated types.
+No Tauri, no Electron, no embedded webview as the application shell, and
+the same rule for mobile: no React Native, no Flutter, no shared UI
+layer. Rationale: a webview shell re-imports the browser attack surface
+(XSS-to-key-material, webview patch lag, JS bridge) into the one place
+that holds user keys, which is the exact surface the rest of the
+architecture spends its budget removing. The cost — three native UIs —
+is accepted deliberately; shared behaviour lives in `rout-core` where it
+is testable once, and UI divergence between platforms is a product
+decision, not an accident. Client releases still follow DESIGN-NOTES
+§5.4–§5.6 release law (reproducible build, hardware-signed tag,
+transparency-log inclusion, in-app update verification); only the shell
+technology changes.
+
+### Forgejo canonical, GitHub mirror
+
+The canonical forge is a self-hosted Forgejo on EU infrastructure under
+ROUT control. GitHub is a read-only mirror: public visibility and
+discoverability without making a US platform the root of history.
+
+- Canonical history, pull requests, issues, releases and branch
+  protection live on Forgejo. The GitHub mirror is push-mirrored from
+  Forgejo, never the reverse; a commit that exists only on GitHub is by
+  definition not part of the project.
+- Mirror integrity is verified, not assumed: mirror pushes are signed,
+  a scheduled divergence check compares canonical and mirror heads per
+  repo and alarms on any difference, and the mirror can be deleted and
+  recreated from canonical at any time without loss.
+- CI on GitHub Actions is mirror CI: useful signal, zero authority. A
+  release exists only as a hardware-signed tag verified by the pull
+  layer (DESIGN-NOTES §5.4); neither Forgejo nor GitHub nor any CI can
+  forge one. Forgejo's own CI (runners on EU infrastructure) is the
+  canonical gate once the migration gate below passes.
+- Migration gate before Forgejo becomes canonical: hardened instance
+  (own origin, passkey/2FA, no public registration), backup + restore
+  drill proven, signed push-mirroring to GitHub proven including the
+  divergence alarm firing on a planted divergence, branch protection and
+  signed-commit requirements equivalent to today's GitHub ruleset, and
+  an export drill proving the full history + issues leave Forgejo in
+  open formats. Until that gate passes, GitHub remains canonical and
+  this section is target state only.
+- Snapshot/history repos (the numbered `rout-001`… archive convention)
+  are not recreated on Forgejo as active repos; history preservation is
+  by signed archive bundles, per existing convention.
+
+### The quality law
+
+Every repo, no exceptions for size:
+
+1. **Zero CI theatre.** CI-green means real running proof against real
+   containers/runtimes. Stubs, fakes, in-process mocks and unwired code
+   are named in the PR, never merged silently. A gate that has never
+   failed is not a gate: every new gate ships with a planted-violation
+   negative that proves it can fail.
+2. **One PR, one topic**, reviewable as a single auditable unit.
+   Merges, production SQL, DNS and infra changes only after explicit
+   owner akkoord per action. Branch protection and required signed
+   commits never go off, on any forge.
+3. **Secrets never in any repo, chat or log** — names only. Custody
+   follows DESIGN-NOTES §5.1–§5.3 (PQ age, Key-Broker, zero secrets in
+   app env); a repo that needs a secret at build time is redesigned.
+4. **Supply chain is pinned and registered.** Actions and base images
+   by digest/SHA, lockfiles committed and registered in the vet
+   registry, cargo-vet tier norm (Tier 0 crypto/parser/syscall: zero
+   unaudited exemptions; Tier 1: monotone ratchet + cargo-deny),
+   secret scanning over full history with exact-fingerprint baselines.
+5. **Ratchets only tighten.** Coverage, vet exemptions, import
+   boundaries, bundle-leak markers, definer counts: every baseline in
+   every repo is monotone. Raising a baseline needs the same akkoord
+   as the change that caused it, named as such — never a drive-by.
+6. **TCB/core extra law.** `rout-tcb` and `rout-core` additionally:
+   `#![forbid(unsafe_code)]` in first-party code, LOC budget for the
+   Key-Broker (<2,000, CI-enforced), Kani harnesses for parsers and
+   state machines, Tamarin 52/52 before dependent features leave
+   STAGED, two independent EU builders bit-identical, SBOM +
+   provenance in the transparency log. Growth past a budget requires
+   removing something, in the same PR.
+7. **Spec extra law.** `rout-spec` changes ship with conformance
+   vectors that fail against the old spec and pass against the new
+   one; a spec change without a vector is prose, not a contract.
+8. **Honest status vocabulary.** PASS / FAIL / UNVERIFIED / NOT RUN are
+   distinct in every report. NOT RUN is never PASS; a skipped or
+   path-filtered check proves nothing and is reported as such.
+
+### Cross-repo pinning and expand–contract
+
+- Consumers pin `rout-spec` and `rout-core` by exact version + content
+  hash (tag and tree hash), never by floating branch. A pin update is
+  a reviewed PR in the consumer showing the spec/core changelog diff;
+  pin updates for `rout-spec`, `rout-core` and `rout-tcb` artefacts are
+  never auto-merged.
+- Contract changes are expand–contract, the same discipline as DB
+  migrations and kr2 reader-before-seal: **expand** first (additive
+  change, dual-accept window, old and new both valid), then migrate
+  every pinned consumer, then **contract** (remove the old form) only
+  after the compatibility matrix in `rout-spec` shows zero consumers on
+  the old form and the dual-accept window has been observed in
+  production. Slot-code and install never land in the same generation;
+  the cross-repo form is: contract code and its first consumer never
+  land in the same release train.
+- Wire/schema versioning is explicit in the artefact (purpose-version
+  in AAD/manifest style), never negotiated silently at runtime.
+  Downgrade and transplant negatives are merge gates for every format
+  change.
+- The compatibility matrix (which consumer pins which spec/core
+  version) lives in `rout-spec`, is machine-checked in CI of both
+  sides, and is the single source of truth for "can we contract yet".
+
+### The ratchet (in force from this PR, before any cut)
+
+`scripts/check-import-boundaries.py` + `scripts/import-boundary-baseline.json`
++ `.github/workflows/import-boundaries.yml` implement the measurable
+half of this constitution inside today's monorepo:
+
+- Zones are classified by explicit path rules in the checker (admin
+  first, so `src/lib/bunq-admin.functions.ts` is admin surface calling
+  a connector). The classifier is an inventory heuristic, stated as
+  such; changing the rules bumps `RULES_VERSION` and requires a
+  re-measurement PR, so reclassification cannot launder coupling.
+- The baseline is the exact set of 3,716 cross-zone edges measured on
+  `e4f4c754`. A new cross-zone edge fails CI. A removed edge fails as
+  a stale baseline until the baseline is shrunk in the same PR, so a
+  removed coupling cannot silently return. `--write-baseline` refuses
+  to grow the set. Unresolved internal imports are ratcheted the same
+  way (currently 0).
+- Type-only imports, literal dynamic `import()`, re-exports and
+  `require()` count as edges. Asset imports and external packages are
+  inventoried, not edges. Computed dynamic imports are invisible to
+  static analysis — named limitation; bundle/leak gates remain the
+  complementary proof.
+- The workflow runs the checker's planted-coupling self-test first
+  (12 assertions: planted admin→connectors edge fails, baseline
+  refuses growth, stale baseline fails, unresolved import fails,
+  commented import is not an edge, …), then the real check. A green
+  run therefore proves the gate can fail and currently does not.
+
+Direction targets the ratchet serves, in priority order: `* -> admin`
+to zero (admin apart), `tcb -> *` to zero except spec/core contracts,
+`public -> tcb` and `public -> connectors` replaced by spec-typed APIs,
+then draining `shared` into its owning repos. No target has a date;
+the ratchet guarantees the direction is never negative.
+
+### Cut order (after the sequencing gate)
+
+Strangler-style, one repo at a time, each cut its own akkoord,
+generation and rollback; the monorepo keeps serving throughout and a
+cut is only done when production runs the cut artefact, not when the
+repo exists:
+
+1. `rout-spec` — extract specs, schemas, vectors. Lowest risk, unblocks
+   every pin. (`specs/`, `formal/` models, wire-format docs.)
+2. `rout-ops` — infra/deploy/DNS definitions and runbooks. No runtime
+   coupling; proves Forgejo + pinning discipline on low-blast-radius
+   content. (`infra/`, `deploy/`.)
+3. `rout-core` — pure libraries out of `crates/` + `wasm/` + pure
+   `src/lib` logic, MPL provenance check per file.
+4. `rout-tcb` — Key-Broker and identity core, once the broker exists
+   and is proven in the monorepo (Draft #347 track); AGPL, Tier-0 law.
+5. `rout-os` — immutable image definition consuming pinned tcb
+   artefacts; staging refusal proof before any production node.
+6. `rout-connectors` — connector-broker, per-connector migration,
+   LIVE/STAGED flags preserved; integrations are the moat and are
+   never pruned to make the cut easier.
+7. `rout-admin` — apart, once `* -> admin` is zero in the ratchet and
+   the spec-typed admin API exists; own origin/build/DB role/secrets
+   from its first generation.
+8. `rout-mail`, then `rout-post` — ADR-0002 layers 3 and 4, each with
+   its DNS/mail-auth verification gates; auth-mail sealed channel
+   moves only with byte-identical purity proof.
+9. `rout-web-public` — what remains of the web surface once admin,
+   connectors, mail and TCB are out; the monorepo then retires to an
+   archive snapshot under the existing naming convention.
+10. `rout-desktop`, `rout-ios`, `rout-android` — clients last, on
+    stable spec/core pins; native UI, core over FFI, release law per
+    §5.4. Client work before spec/core stability would pin churn.
+
+Forgejo canonicalisation is orthogonal and earlier: it can proceed once
+its migration gate passes, independent of the cut order, and every repo
+born after it is born on Forgejo with GitHub as mirror from day one.
+
+## Consequences
+
+- Review atomicity decreases as repos separate; the pinning +
+  expand–contract discipline is the price, paid deliberately for blast
+  radius. Cross-cutting changes become multi-PR trains with a named
+  order, never a flag day.
+- `shared` (1,380 files, the largest zone) is the real work: most cuts
+  are preceded by draining shared code into an owner. The ratchet makes
+  that drain visible PR by PR instead of aspirational.
+- Three native client UIs cost more than one webview shell. Accepted
+  (see Desktop). If that cost ever forces a shell, it requires a new
+  ADR superseding this section, not a quiet dependency addition — and
+  the ratchet/dependency law makes the addition loud by construction.
+- Licence separation (CC0/MPL/AGPL) enables embedding and third-party
+  implementation of the spec and core while keeping the TCB enclosed-
+  proof; it also creates provenance work at cut time that cannot be
+  shortcut.
+- Forgejo canonical removes platform dependency for history and review,
+  at the cost of operating a forge to the same standard as production
+  (backup, restore drills, hardening). A forge operated below that
+  standard is worse than GitHub; the migration gate exists for exactly
+  that reason.
+
+## Verification gates (before Accepted, and per cut)
+
+- This PR: checker self-test green (planted negatives fail), real
+  check green against the `e4f4c754` baseline, matrix in this ADR
+  equals checker output at that commit.
+- Before Accepted: owner resolves the 12-vs-13 count and the proposed
+  licences; ADR-0001/ADR-0002 sequencing gates reconciled with the cut
+  order above (no cut before #326/#325 close).
+- Per cut: ratchet edges for the departing zone at zero or replaced by
+  spec-typed API pins; provenance/licence check recorded; production
+  runs the cut artefact with rollback proven; compatibility matrix
+  updated; mirror divergence check green for the new repo.
+- Forgejo gate: as listed under "Forgejo canonical" — including the
+  planted-divergence alarm actually firing.
+
+## Alternatives considered
+
+- **Stay one monorepo forever, zones by directory + ratchet only.**
+  Rejected as end state, adopted as the interim: the ratchet in this PR
+  is exactly that, but a directory boundary cannot give admin its own
+  secret set, the TCB its own licence/audit surface, or clients a
+  core they can embed. Repo separation is what makes those physical.
+- **Split by feature/product area** (profiles repo, booking repo, …).
+  Rejected: multiplies interfaces without shrinking blast radius; the
+  trust boundary is the only cut that pays for itself.
+- **Micro-repos per crate/service.** Rejected: pinning and review cost
+  explode, expand–contract trains become unmanageable for a small
+  operator; thirteen repos is already the upper bound of operable.
+- **GitHub canonical forever.** Rejected as end state for the same
+  sovereignty reason as the rest of the stack; retained until the
+  Forgejo gate passes, because an unproven forge is a bigger risk than
+  a proven platform.
+- **Tauri/Electron desktop, shared-UI mobile.** Rejected by owner
+  decision recorded above; supersedes DESIGN-NOTES §5.6 shell choice.

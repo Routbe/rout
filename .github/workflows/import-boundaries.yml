@@ -1,0 +1,56 @@
+# Import-boundary ratchet (ADR-000, docs/adr/ADR-000-REPO-CONSTITUTION.md).
+#
+# The baseline is the exact set of cross-zone import edges measured on
+# main e4f4c754. A new cross-zone edge fails; a removed edge fails as a
+# stale baseline until the baseline is shrunk in the same PR, so coupling
+# can only ever decrease. The planted-coupling self-test runs first: a
+# green run proves the gate can fail and currently does not.
+name: Import boundaries (ADR-000 ratchet)
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "worker/**"
+      - "scripts/check-import-boundaries.py"
+      - "scripts/import-boundary-baseline.json"
+      - "docs/adr/ADR-000-REPO-CONSTITUTION.md"
+      - ".github/workflows/import-boundaries.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "worker/**"
+      - "scripts/check-import-boundaries.py"
+      - "scripts/import-boundary-baseline.json"
+      - ".github/workflows/import-boundaries.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-boundaries-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  import-boundaries:
+    name: Import-boundary ratchet (exact edge set)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Planted-coupling self-test (gate must be able to fail)
+        run: python3 scripts/check-import-boundaries.py --self-test
+      - name: Ratchet check against baseline
+        run: |
+          set -euo pipefail
+          python3 scripts/check-import-boundaries.py | tee "$RUNNER_TEMP/import-boundaries.txt"
+          {
+            echo "### Import-boundary ratchet (ADR-000)"
+            echo '```'
+            cat "$RUNNER_TEMP/import-boundaries.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

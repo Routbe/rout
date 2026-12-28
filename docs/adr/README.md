@@ -8,6 +8,7 @@ pull request(s) with its own deploy generation.
 
 | ADR | Title | Status |
 |---|---|---|
+| [ADR-000](ADR-000-REPO-CONSTITUTION.md) | Repository constitution — separated repos, Forgejo canonical, import-boundary ratchet | Draft |
 | [0001](0001-hard-split-four-trust-zones.md) | Hard split into four trust zones | Draft |
 | [0002](0002-five-layer-email-architecture.md) | Five-layer email architecture | Draft |
 
