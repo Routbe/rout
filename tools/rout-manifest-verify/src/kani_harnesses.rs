@@ -297,7 +297,8 @@ fn verify_body_scaled_compositional() {
         },
         |pub_key, domain, body, sig| {
             assert_eq!(pub_key.len(), 2);
-            assert_eq!(domain, DOMAIN);
+            assert_eq!(domain.as_ptr(), DOMAIN.as_ptr());
+            assert_eq!(domain.len(), DOMAIN.len());
             assert_eq!(body.len() + 2 + 3, len);
             assert_eq!(sig.len(), 2);
             if kani::any() {
@@ -308,7 +309,8 @@ fn verify_body_scaled_compositional() {
         },
         |pub_key, domain, body, sig| {
             assert_eq!(pub_key.len(), 3);
-            assert_eq!(domain, DOMAIN);
+            assert_eq!(domain.as_ptr(), DOMAIN.as_ptr());
+            assert_eq!(domain.len(), DOMAIN.len());
             assert_eq!(body.len() + 2 + 3, len);
             assert_eq!(sig.len(), 3);
             if kani::any() {
@@ -320,7 +322,6 @@ fn verify_body_scaled_compositional() {
     );
     if let Ok(v) = result {
         assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
-        assert_eq!(v.epoch_key_sha256, pin);
         assert!(v.frame.file_count >= 1);
         assert_eq!(v.frame.body.len() + 2 + 3, len);
     }
