@@ -106,6 +106,7 @@ const counts = {
   skipped_current: 0, skipped_empty: 0, verified: 0, hash_blocked: 0,
 };
 
+const casMissThisRun = new Set<string>();
 async function claimBatch(): Promise<Row[]> {
   const rows = await sql.begin(async (tx) => {
     const claimed = await tx<Row[]>`
@@ -113,6 +114,7 @@ async function claimBatch(): Promise<Row[]> {
         from ${tx(SCHEMA)}.sweep_rows
        where email_ciphertext <> ''
          and email_ciphertext not like 'kr2.v2.s1.%'
+         and id <> all(${[...casMissThisRun]}::uuid[])
        order by id
        limit ${batchSize}
          for update skip locked`;
@@ -154,11 +156,12 @@ async function sweepRow(claimed: Row): Promise<void> {
   const [row] = await sql<Row[]>`
     select id, owner_user_id, space, email_hash, email_ciphertext, email_iv, status
       from ${sql(SCHEMA)}.sweep_rows where id = ${claimed.id}`;
-  if (!row) { counts.cas_miss += 1; await markJournal(claimed.id, "cas_miss"); return; }
+  if (!row) { counts.cas_miss += 1; casMissThisRun.add(claimed.id); await markJournal(claimed.id, "cas_miss"); return; }
   if (sha256(row.email_ciphertext) !==
       (claimed.journal_old_ct_sha256 ?? sha256(claimed.email_ciphertext))) {
     // Changed under the sweep since claim: never overwrite.
     counts.cas_miss += 1;
+    casMissThisRun.add(row.id);
     await markJournal(row.id, "cas_miss");
     return;
   }
@@ -242,7 +245,7 @@ async function sweepRow(claimed: Row): Promise<void> {
     return hashMigrated ? ("done" as const) : ("duplicate_hash" as const);
   });
   killAt("after_cas_commit");
-  if (outcome === "cas_miss") counts.cas_miss += 1;
+  if (outcome === "cas_miss") { counts.cas_miss += 1; casMissThisRun.add(row.id); }
   else {
     counts.migrated += 1;
     if (outcome === "duplicate_hash") counts.duplicate_hash += 1;
