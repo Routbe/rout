@@ -234,7 +234,7 @@ echo "restored rows: $ROWS"
 pass "PITR exact: pre-target rows present, post-target row absent"
 
 echo "== negative proofs on the locked WAL object =="
-WAL_LINE="$(s3 list-versions pgbackrest/archive/ | grep -E '\.gz ' | head -n 1 || true)"
+WAL_LINE="$(s3 list-versions pgbackrest/archive/ | grep -E 'archive/rout/.*\.zst ' | head -n 1 || true)"
 [ -n "$WAL_LINE" ] || { s3 list-versions pgbackrest/ | head -n 20; fail "no archived WAL object found in repo"; }
 WAL_KEY="$(echo "$WAL_LINE" | awk '{print $1}')"
 WAL_VER="$(echo "$WAL_LINE" | awk '{print $2}')"
