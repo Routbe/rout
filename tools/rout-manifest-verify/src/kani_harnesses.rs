@@ -1,65 +1,58 @@
 //! Kani bounded model-checking harnesses (wave4 Block2,
 //! 2026-12-28: sequential-cursor parser + real
-//! `verify_manifest` body).
+//! `verify_manifest` security core).
 //!
 //! Previous state (measured 2026-12-28, Kani 0.68.0 /
-//! CBMC 6.11.0): compositional proof at scaled sizes
-//! (frame <= 160 symbolic bytes, helper stubs), because
-//! the old parser's symbolic-offset indexing
-//! (`get(pos..end)`, `path[i]`) plus symbolic-length loops
-//! made CBMC time out / OOM at production size (5500
-//! symbolic bytes: 240 s timeout; stubbed: OOM at 94 s;
-//! `check_path_bytes` over 512 symbolic bytes: 180 s
-//! timeout at iteration 89). The parser has zero crypto
-//! calls, so abstracting Ed25519/ML-DSA never was the fix.
+//! CBMC 6.11.0): compositional parse-only proof at scaled
+//! sizes (frame <= 160 symbolic bytes, helper stubs, 66 s
+//! on standard CI), because symbolic-offset indexing plus
+//! symbolic-length loops made CBMC time out / OOM at
+//! production size. The parser has zero crypto calls, so
+//! abstracting Ed25519/ML-DSA never was the fix.
 //!
-//! Wave4 changes what is proven, without weakening any
-//! requirement:
+//! Wave4, measured on standard CI (ubuntu-24.04):
 //! 1. Parser rewritten as a bare remaining-slice cursor
 //!    advanced only by `split_at_checked` /
-//!    `split_first_chunk` / `split_first`; every byte loop
-//!    consumes sequentially. No position arithmetic, no
-//!    slice indexing in the parser.
-//! 2. `verify_manifest` body extracted as
-//!    `verify_manifest_sized`, generic over key/signature
-//!    sizes and over the two SHA-256 functions and two
-//!    signature legs. Production passes the real
-//!    functions; harnesses pass recording closures that
-//!    return nondeterministic results (legs are FIPS 204
-//!    ACVP / Wycheproof KAT-tested, SHA-256 is pinned
-//!    `sha2`; neither is re-proven here). Everything else
-//!    in the body is the exact production code: parser,
-//!    shape gate, constant-time pin comparison, hybrid
-//!    AND composition (asserted via call recording),
-//!    sequential file-table walk, UTF-8 gate, BTreeMap
-//!    and hex construction.
-//! 3. Harnesses: helper lemmas (exact, bounded), fully
-//!    symbolic scaled verify body (parser included), and
-//!    production-size frame
-//!    (32/1952/64/3309) whose control region (header,
-//!    file table, kids, Ed25519 key) is symbolic and
-//!    whose opaque tail (ML-DSA key + both signatures,
-//!    bytes the parser/body never branch on except via
-//!    the abstracted hash/legs) is concrete filler, with
-//!    In both whole-frame harnesses the four byte-loop
-//!    helpers are compositionally stubbed
-//!    (nondeterministic, assuming only lemma conclusions
-//!    from (1)): measured 2026-12-28 on standard CI,
-//!    real-helper whole-frame harnesses do not finish
-//!    (12-harness suite cancelled at 32 min, 11-harness
-//!    real+real cancelled at 19 min, real-scaled +
-//!    compositional-production cancelled at 19 min, all
-//!    unfinished; local VM is slower still), so
-//!    compositional helpers + real parser/body is the
-//!    highest bound that fits standard CI. Cover
-//!    statements are deliberately absent: reachability
-//!    search over the symbolic frame is a suspected
-//!    CBMC cost driver (unmeasured in isolation).
-//!    Real-helper whole-frame proof is BLOCKED on CBMC symbolic
-//!    execution cost, not on a counterexample.
-//!    Exact bounds are stated per harness below and in
-//!    the PR body; anything not listed is NOT claimed
-//!    (unit + fuzz cover it).
+//!    `split_first_chunk` / `split_first`, two passes
+//!    (structure to exact EOF, then content); byte loops
+//!    are sequential iterator / `split_first` state
+//!    machines. No position arithmetic, no slice indexing
+//!    in the parser. Parse-only compositional harness on
+//!    the new parser: PASS, 243 s verification.
+//! 2. `verify_manifest` security core extracted as
+//!    `verify_manifest_sized` (parser, shape gate, pin
+//!    gate, hybrid AND), generic over key/signature sizes
+//!    and hash/leg functions; presentation (BTreeMap/hex/
+//!    UTF-8) split into `present_manifest_sized`,
+//!    unit-tested only -- including it in the proof made
+//!    both whole-frame harnesses OOM (>20 min, runner
+//!    shutdown). Hash/legs enter as closures asserting
+//!    their call arguments and returning nondeterministic
+//!    results (legs FIPS 204 ACVP / Wycheproof KAT-tested,
+//!    SHA-256 pinned `sha2`; neither re-proven here).
+//! 3. Compositional stubs, assuming only proven lemma
+//!    conclusions: the four byte-loop helpers (lemmas
+//!    below) and `pin_matches` (subtle ct_eq; stub assumes
+//!    true => equal, unit-tested exactness). With the
+//!    subtle loop inline the scaled core did not finish
+//!    (>13 min); stubbed it verifies in ~230 s.
+//! 4. Harnesses: gates over full ranges, helper lemmas
+//!    (path <= 16, kid <= 32, eq/le <= 16), scaled core
+//!    (2/3/2/3, fully symbolic frame <= 160), and
+//!    production-size core (32/1952/64/3309, exact
+//!    5500-byte frame, 175-byte symbolic control region,
+//!    concrete opaque tail). CI runs `--jobs 1`: two
+//!    heavy harnesses in parallel OOM the runner
+//!    (measured, shutdown at ~7 min).
+//!
+//! NOT proven, honestly: real-helper whole-frame proof
+//! (cancelled unfinished at 32/19/19 min across three
+//! suite shapes -- BLOCKED on CBMC symbolic-execution
+//! cost, no counterexample), fully symbolic 5500-byte
+//! frame, helper exactness at full 512/128 lengths,
+//! presentation map/hex construction, hash/leg internals.
+//! Unit + fuzz cover those. No cover statements (suspected
+//! reachability-search cost, unmeasured in isolation).
 
 use super::*;
 
@@ -256,45 +249,6 @@ fn bytes_le_exact_bounded() {
         i += 1;
     }
     assert_eq!(frame::bytes_le(a, b), spec_le);
-}
-
-/// Whole scaled frame, compositional helpers: key/signature
-/// sizes 2/3/2/3, symbolic length <= 160, same parser code
-/// path as production. Accept implies canonical header,
-/// epoch/generation >= 1, checkpoint_epoch == epoch,
-/// bounded kids, exact EOF. No panic / no OOB at this bound.
-#[kani::proof]
-#[kani::stub(frame::check_path_bytes, stub_check_path)]
-#[kani::stub(frame::check_kid, stub_check_kid)]
-#[kani::stub(frame::bytes_le, stub_bytes_le)]
-#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
-#[kani::unwind(16)]
-fn whole_frame_scaled_compositional() {
-    let buf: [u8; 160] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= 160);
-    let bytes = &buf[..len];
-    if let Ok(f) = frame::parse_frame_sized::<2, 3, 2, 3>(bytes) {
-        assert!(f.epoch >= 1 && f.generation >= 1);
-        assert!(f.file_count >= 1 && f.file_count as usize <= frame::MAX_FILES);
-        assert_eq!(f.body.len() + 2 + 3, len);
-        assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 3);
-        assert_eq!(u16::from_be_bytes([bytes[10], bytes[11]]), 0);
-        assert!(bytes[12] == bytes[28] && bytes[19] == bytes[35]);
-        assert_eq!(
-            f.epoch,
-            u64::from_be_bytes([
-                bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18],
-                bytes[19]
-            ])
-        );
-        assert!(!f.ed_kid.is_empty() && f.ed_kid.len() <= frame::MAX_KID_LEN);
-        assert!(!f.pq_kid.is_empty() && f.pq_kid.len() <= frame::MAX_KID_LEN);
-        assert_eq!(f.ed_pub.len(), 2);
-        assert_eq!(f.pq_pub.len(), 3);
-        assert_eq!(f.ed_sig.len(), 2);
-        assert_eq!(f.pq_sig.len(), 3);
-    }
 }
 
 fn stub_pin_matches(epoch_key: &[u8; 32], pin: &[u8; 32]) -> bool {

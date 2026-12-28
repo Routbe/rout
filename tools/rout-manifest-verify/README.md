@@ -90,21 +90,22 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   subsets, and compiled split-CLI end to end (fetch stages over
   loopback HTTP and must not create `current`; activate applies,
   replay no-ops, post-stage tamper refuses at activate).
-- Kani (`src/kani_harnesses.rs`): pure gates over full ranges,
-  helper lemmas at bounded lengths, fully symbolic scaled
-  real `verify_manifest` body (parser included), and the
-  real body at production sizes, both with compositionally
-  stubbed byte-loop helpers (real-helper whole-frame does
-  not finish on standard CI, measured)
-  with a symbolic control region, concrete opaque tail and
-  compositionally stubbed byte-loop helpers (hash/legs
-  abstracted as recording closures; legs are
-  KAT-tested, SHA-256 is pinned `sha2`). Exact bounds and the
-  honestly-not-proven remainder (fully symbolic 5500-byte
-  frame, helper exactness at full 512/128 lengths) are stated
-  in the harness module docs. The parser is a sequential
-  `split_at_checked` cursor, two passes (structure to exact
-  EOF, then content), with no slice indexing.
+- Kani (`src/kani_harnesses.rs`, CI `--jobs 1`): pure gates
+  over full ranges, helper lemmas at bounded lengths, and
+  the real `verify_manifest` security core (parser, shape,
+  pin, hybrid AND; presentation map/hex split out,
+  unit-tested) at scaled sizes with a fully symbolic
+  <= 160-byte frame and at production sizes (exact
+  5500-byte frame, symbolic control region, concrete
+  opaque tail), both with compositionally stubbed
+  byte-loop helpers + pin comparison and hash/legs as
+  argument-asserting closures (legs KAT-tested, SHA-256
+  pinned `sha2`). Real-helper whole-frame proof does not
+  finish on standard CI (measured, BLOCKED on CBMC cost);
+  exact bounds and the not-proven remainder are stated in
+  the harness module docs. The parser is a sequential
+  `split_at_checked` cursor, two passes (structure to
+  exact EOF, then content), with no slice indexing.
 - cargo-fuzz: schema-3 frame parser target with binary corpus
   seeds (valid, truncated, trailing, unsorted, duplicate,
   traversal, huge count, JSON downgrade).
