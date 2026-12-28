@@ -57,6 +57,8 @@
 pub mod activate;
 pub mod fd;
 pub mod fetch;
+#[cfg(kani)]
+mod kani_harnesses;
 pub mod pull;
 pub mod store;
 
@@ -334,6 +336,20 @@ fn canonical_body(manifest: &Manifest) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// Fuzzing-only entry to the exact schema-2 parser (cargo-fuzz
+/// sets `cfg(fuzzing)`; this is absent from every normal build).
+/// Returns only structural facts, never key material.
+#[cfg(fuzzing)]
+pub fn fuzz_parse_manifest(json: &[u8]) -> Result<(u64, u64, u64, usize), Refused> {
+    let manifest = parse_manifest(json)?;
+    Ok((
+        manifest.schema,
+        manifest.epoch,
+        manifest.generation,
+        manifest.files.len(),
+    ))
+}
+
 fn parse_manifest(json: &[u8]) -> Result<Manifest, Refused> {
     if json.is_empty() || json.len() > MAX_MANIFEST_BYTES {
         return Err(refuse("manifest size out of bounds"));
@@ -395,18 +411,32 @@ pub fn verify_ml_dsa_65(
     }
 }
 
+/// Structural shape gate, pure: exact schema, positive
+/// epoch/generation, non-empty bounded file set. Extracted
+/// so Kani proves the exact production gate over the full
+/// input range.
+pub(crate) fn manifest_shape_ok(
+    schema: u64,
+    epoch: u64,
+    generation: u64,
+    files_len: usize,
+) -> bool {
+    schema == SCHEMA && epoch >= 1 && generation >= 1 && (1..=MAX_FILES).contains(&files_len)
+}
+
 /// Verify one schema-2 hybrid manifest against an out-of-band pin
 /// for its epoch keys. Both signatures must verify (AND).
 pub fn verify_manifest(json: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, Refused> {
     let manifest = parse_manifest(json)?;
-    if manifest.schema != SCHEMA {
-        return Err(refuse("schema must be 2"));
-    }
-    if manifest.epoch < 1 || manifest.generation < 1 {
-        return Err(refuse("epoch and generation must be positive"));
-    }
-    if manifest.files.is_empty() || manifest.files.len() > MAX_FILES {
-        return Err(refuse("files must be a non-empty bounded object"));
+    if !manifest_shape_ok(
+        manifest.schema,
+        manifest.epoch,
+        manifest.generation,
+        manifest.files.len(),
+    ) {
+        return Err(refuse(
+            "schema must be 2, epoch/generation positive, files non-empty bounded",
+        ));
     }
     for (path, digest) in &manifest.files {
         check_path(path)?;
@@ -504,6 +534,23 @@ pub fn verify_manifest(json: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, 
     })
 }
 
+/// Monotone epoch gate: advance by exactly 1, never wrap, never
+/// roll back. `checked_add` makes `prev == u64::MAX` refuse
+/// instead of overflowing.
+pub(crate) fn epoch_advance_ok(prev: u64, next: u64) -> bool {
+    prev.checked_add(1) == Some(next)
+}
+
+/// Grant TTL window gate: `expires_at - now` in `1..=3600`,
+/// computed with `checked_sub` so extreme timestamps refuse
+/// instead of overflowing.
+pub(crate) fn grant_window_ok(expires_at: i64, now: i64) -> bool {
+    match expires_at.checked_sub(now) {
+        Some(window) => window > 0 && window <= MAX_GRANT_TTL_SECONDS,
+        None => false,
+    }
+}
+
 /// Verify an epoch advance: `prev` against the out-of-band pin,
 /// then `next` against the keys `prev` pre-committed. Both
 /// manifests need both signature legs; gaps, replays, rollbacks,
@@ -516,7 +563,7 @@ pub fn verify_epoch_advance(
     let prev = verify_manifest(prev_json, pin)?;
     let next_pin = parse_sha256_hex(&prev.next_epoch_key_sha256)?;
     let next = verify_manifest(next_json, &next_pin)?;
-    if prev.epoch.checked_add(1) != Some(next.epoch) {
+    if !epoch_advance_ok(prev.epoch, next.epoch) {
         return Err(refuse("epoch must advance by exactly 1"));
     }
     if next.generation <= prev.generation {
@@ -593,11 +640,7 @@ pub(crate) fn validate_grant_record(
     if record.used_at.is_some() {
         return Err(refuse("grant already consumed"));
     }
-    let window = record
-        .expires_at
-        .checked_sub(now)
-        .ok_or(refuse("grant expiry out of bounds"))?;
-    if window <= 0 || window > MAX_GRANT_TTL_SECONDS {
+    if !grant_window_ok(record.expires_at, now) {
         return Err(refuse("grant expired or ttl too long"));
     }
     if presented.is_empty() || presented.len() > MAX_PRESENTED_LEN {

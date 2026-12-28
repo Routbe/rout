@@ -4,6 +4,8 @@
 # fetch/grant-store/activation negatives, compiled CLI pull over
 # loopback HTTP), and a static musl PIE build of both binaries
 # with ELF assertions (static-pie, no PT_INTERP, no DT_NEEDED).
+# Kani bounded proofs + short cargo-fuzz runs (Block B) cover
+# the pure gates/decoders; bounds are stated per harness.
 # Path-filtered so unrelated PRs do not pay for it; this workflow
 # is not a required check and must not become one without Jona's
 # akkoord. The pull chain is not wired into production; this job
@@ -106,3 +108,43 @@ jobs:
           mkdir -p /tmp/rout-pull-smoke
           ./target/x86_64-unknown-linux-musl/release/rout-pull current --root /tmp/rout-pull-smoke
 
+
+  kani:
+    name: rout-manifest-verify Kani proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same pinned Kani action as rout-crypto-core.yml.
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: tools/rout-manifest-verify
+          args: --lib
+
+  fuzz:
+    name: rout-manifest-verify cargo-fuzz (short runs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/rout-manifest-verify
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-fuzz/libFuzzer needs nightly for sanitizer
+      # instrumentation; the crate itself stays on pinned
+      # stable everywhere else (same pattern as
+      # rout-crypto-core.yml). Corpus seeds are committed;
+      # coverage corpus is regenerated per run, not committed.
+      - name: Install nightly + cargo-fuzz (pinned)
+        run: |
+          rustup toolchain install nightly --profile minimal --no-self-update
+          rustup run nightly rustc -vV
+          cargo +nightly install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz targets build
+        run: cargo +nightly fuzz build
+      - name: Fuzz run (60 s, schema-2 manifest parser)
+        run: cargo +nightly fuzz run fuzz_manifest_parser -- -max_total_time=60 -timeout=10 -max_len=16384
