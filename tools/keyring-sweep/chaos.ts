@@ -155,12 +155,24 @@ async function resetAndSeed(running: Running) {
   await sql.unsafe("drop schema if exists keyring_sweep_fixture cascade");
   await sql.unsafe(schemaSql);
   const legacy = legacyRing();
+  // Legacy stored hash = v1 pepper candidate from the broker op
+  // (byte-identical to the former TS env HMAC, removed in wave4
+  // block3: pepper is broker-only in every gate state, so seeding
+  // a legacy hash goes through the window ring, never env HMAC).
+  const legacyHash = async (email: string) => {
+    const candidates = await pepperedHashCandidates(
+      windowRing(running), HASH_LABEL, email,
+    );
+    const v1 = candidates.find((c) => c.kid === "v1");
+    if (!v1) throw new Error("v1 pepper candidate missing");
+    return v1;
+  };
   for (let i = 0; i < ROWS; i++) {
     const email = `user${i}@example.test`;
     const sealed = await sealWithKeyring(
       legacy, PURPOSE, `subscriber:${OWNER}:root`, email,
     );
-    const [hash] = await pepperedHashCandidates(legacy, HASH_LABEL, email);
+    const hash = await legacyHash(email);
     await sql`
       insert into keyring_sweep_fixture.sweep_rows
         (id, owner_user_id, space, email_hash, email_ciphertext, email_iv)
@@ -180,9 +192,7 @@ async function resetAndSeed(running: Running) {
       (id, owner_user_id, space, email_hash, email_ciphertext, email_iv)
     values (${rowId(100)}, ${OWNER}, 'root', ${currentHash!.hash},
             ${current.ciphertext}, ${current.iv})`;
-  const [emptyHash] = await pepperedHashCandidates(
-    legacy, HASH_LABEL, "gone@example.test",
-  );
+  const emptyHash = await legacyHash("gone@example.test");
   await sql`
     insert into keyring_sweep_fixture.sweep_rows
       (id, owner_user_id, space, email_hash, email_ciphertext, email_iv, status)
