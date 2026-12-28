@@ -17,8 +17,9 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get update -qq
   # gcc only links host build scripts/proc-macros; the target
   # binary links with rust-lld (see RUSTFLAGS below).
-  apt-get install -y -qq curl ca-certificates gcc binutils >/dev/null
-  export CC=gcc
+  apt-get install -y -qq curl ca-certificates musl musl-tools binutils >/dev/null
+  export CC=musl-gcc
+  cp /out/libgcc_s.so.1 /usr/lib/libgcc_s.so.1
   DISTRO=debian
 elif command -v apk >/dev/null 2>&1; then
   apk add --no-cache curl ca-certificates gcc musl-dev binutils >/dev/null
@@ -32,7 +33,7 @@ cat /etc/os-release | head -2
 export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo HOME=/tmp/home
 mkdir -p "$HOME" "$CARGO_HOME"
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-  sh -s -- -y --default-toolchain 1.95.0 --profile minimal \
+  sh -s -- -y --default-host x86_64-unknown-linux-musl --default-toolchain 1.95.0 --profile minimal \
     --target x86_64-unknown-linux-musl --no-modify-path
 export PATH="$CARGO_HOME/bin:$PATH"
 rustc -vV

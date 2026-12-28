@@ -105,6 +105,15 @@ jobs:
             cp -a "$GITHUB_WORKSPACE" "/tmp/cross-$distro"
             rm -rf "/tmp/cross-$distro/tools/rout-manifest-verify/target"
           done
+          # Same musl-host pinned toolchain in both distros:
+          # gnu-host vs musl-host rustc produced different code
+          # layout (4717 diff bytes, same size/sections/strings).
+          # Debian has no musl libgcc_s for librustc_driver, so
+          # extract it from the pinned Alpine image (toolchain
+          # runtime, not a build input to the target binary).
+          docker run --rm -v /tmp/cross-out:/out \
+            postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462 \
+            sh -c 'cp /usr/lib/libgcc_s.so.1 /out/libgcc_s.so.1'
           docker run --rm -v /tmp/cross-debian:/build -v /tmp/cross-out:/out \
             postgres:18.1@sha256:2ccc3d98b960df5ed1ee2d32d3d5338a3c688cf899c0e951ce6d45fb07395abc \
             sh /build/tools/rout-manifest-verify/ci/cross-distro-build.sh /out/rout-activate-debian
