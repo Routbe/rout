@@ -94,8 +94,9 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   helper lemmas at bounded lengths, fully symbolic scaled
   real `verify_manifest` body (parser included) with real
   helpers (no stubs), and the real body at production sizes
-  with a symbolic control region and concrete opaque tail
-  (hash/legs abstracted as recording closures; legs are
+  with a symbolic control region, concrete opaque tail and
+  compositionally stubbed byte-loop helpers (hash/legs
+  abstracted as recording closures; legs are
   KAT-tested, SHA-256 is pinned `sha2`). Exact bounds and the
   honestly-not-proven remainder (fully symbolic 5500-byte
   frame, helper exactness at full 512/128 lengths) are stated

@@ -40,10 +40,17 @@
 //!    file table, kids, Ed25519 key) is symbolic and
 //!    whose opaque tail (ML-DSA key + both signatures,
 //!    bytes the parser/body never branch on except via
-//!    the abstracted hash/legs) is concrete filler.
-//!    Exact bounds and timings are stated per harness
-//!    below and in the PR body; anything not listed is
-//!    NOT claimed (unit + fuzz cover it).
+//!    the abstracted hash/legs) is concrete filler, with
+//!    the four byte-loop helpers compositionally stubbed
+//!    (nondeterministic, assuming only lemma conclusions
+//!    from (1)): measured 2026-12-28, the real-helper
+//!    production harness plus the real-helper scaled
+//!    harness together exceed the standard-CI 30-minute
+//!    Kani job (cancelled at 19-32 min unfinished), so
+//!    this is the highest bound that fits standard CI.
+//!    Exact bounds are stated per harness below and in
+//!    the PR body; anything not listed is NOT claimed
+//!    (unit + fuzz cover it).
 
 use super::*;
 use std::cell::Cell;
@@ -337,6 +344,37 @@ fn verify_body_scaled_real() {
     }
 }
 
+// Compositional stubs for the production-size harness:
+// nondeterministic (over-approximating) and assuming ONLY
+// conclusions proven by the helper lemmas above.
+fn stub_check_path(path: &[u8]) -> Result<(), Refused> {
+    if kani::any() {
+        kani::assume(!path.is_empty() && path.len() <= frame::MAX_PATH_LEN && path[0] != b'/');
+        Ok(())
+    } else {
+        Err(refuse("stub"))
+    }
+}
+
+fn stub_check_kid(kid: &[u8]) -> Result<(), Refused> {
+    if kani::any() {
+        kani::assume(!kid.is_empty() && kid.len() <= frame::MAX_KID_LEN);
+        Ok(())
+    } else {
+        Err(refuse("stub"))
+    }
+}
+
+fn stub_bytes_le(_a: &[u8], _b: &[u8]) -> bool {
+    kani::any()
+}
+
+fn stub_bytes_eq(a: &[u8], b: &[u8]) -> bool {
+    let result: bool = kani::any();
+    kani::assume(!result || a.len() == b.len());
+    result
+}
+
 /// Real `verify_manifest` body at PRODUCTION sizes
 /// (Ed25519 32/64, ML-DSA-65 1952/3309): frame length
 /// symbolic in [5484, 5516] (minimum frame 5500 + 16
@@ -348,7 +386,8 @@ fn verify_body_scaled_real() {
 /// filler standing in for the ML-DSA key and both
 /// signatures -- opaque bytes the parser and body never
 /// branch on except through the abstracted hash/legs.
-/// Real parser, real helpers, real body; hash + legs are
+/// Real parser and real body, byte-loop helpers
+/// compositionally stubbed (above); hash + legs are
 /// recording nondeterministic closures. Accept implies
 /// pin gate passed, both legs called exactly once with
 /// the canonical domain, exact body and production
@@ -357,6 +396,10 @@ fn verify_body_scaled_real() {
 /// 5500-byte frame is NOT claimed: CBMC OOMs on the
 /// symbolic array itself (measured, module docs).
 #[kani::proof]
+#[kani::stub(frame::check_path_bytes, stub_check_path)]
+#[kani::stub(frame::check_kid, stub_check_kid)]
+#[kani::stub(frame::bytes_le, stub_bytes_le)]
+#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
 #[kani::unwind(192)]
 fn verify_body_production_size() {
     const PREFIX: usize = 175;
