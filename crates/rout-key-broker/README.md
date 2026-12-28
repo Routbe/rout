@@ -142,8 +142,7 @@ at all: 0 raw key bytes in V8 on the s1 path.
   and the matching provisioning slot. Env material may remain
   during the migration window for legacy/pre-s1 open and the
   pepper hash; removing it is gated on a completed rewrap batch
-  plus a broker pepper op (now implemented broker-side, below;
-  TS wiring is the remaining gap).
+  (broker pepper op + TS wiring done, below).
 
 ## Blind index + pepper candidates (kr2 zone, opcodes 0x15/0x16)
 
@@ -172,10 +171,21 @@ label, table, column or normalization to rebind.
   share a dedicated **index breaker (600/min default)**,
   tighter than seal/open: a deterministic index over
   low-entropy values is a dictionary oracle by construction.
-- TS wiring (`pepperedHashCandidates` broker mode still throws
-  `kr2_pepper_requires_broker_op_not_wired` in PR #345) is the
-  remaining gap; the broker ops are e2e-proven over live
-  sockets with independent Python HMAC vectors.
+- TS wiring done: `kr2BrokerBlindIndex` /
+  `kr2BrokerPepperCandidates` typed client
+  (`src/lib/crypto/keyring-broker.server.ts`, strict response
+  shape: pepper is exactly `[v1]` or `[v2, v1]`, 32-byte hashes)
+  plus `blindIndexWithKeyring` / broker-mode
+  `pepperedHashCandidates` (`src/lib/crypto/keyring.ts`, slot
+  convention `<name>_BLIND` / `<name>_PEPPER`, override via
+  options). Fail-closed: blind always requires the broker;
+  pepper with a broker configured never falls back to the env
+  HMAC, gate-on without a broker throws, only the gate-off
+  legacy path keeps the byte-identical env hash (rollback
+  no-op). 0 raw pepper/key bytes in V8 on the broker path.
+  Live proof: `ci/kr2-ts-e2e.ts` against the compiled broker
+  (pepper byte-identical to legacy TS HMAC, broker-side
+  normalization, kind-mismatch/allowlist/shape negatives).
 
 ## IPC slowloris boundary (nonblocking bounded connections)
 
@@ -209,7 +219,7 @@ for the full read timeout, repeatedly.
   gate (|t| < 4.5, first-vs-last mismatch classes, leaky
   canary must go red) runs in CI.
 
-## Cold-boot unlock (design only)
+## Cold-boot unlock (design + swtpm CI flow proof)
 
 `deploy/COLD-BOOT-UNLOCK.md`: 2-of-3 Shamir split of the
 bundle key — TPM2-sealed share (systemd-creds, PCR 7+11+14
@@ -218,6 +228,10 @@ so no single on-disk artifact is a naked KEK. Unattended
 A+B reboot and operator cold-boot modes with honest limits
 (hypervisor RAM/vTPM snapshot is out of scope; vTPM on v9 is
 UNVERIFIED until staging-proven). Nothing installed.
+`ci/cold-boot-swtpm.py` proves the seal -> PCR-check -> unseal
+-> stdin-fd flow plus wrong-PCR refusal against swtpm in CI;
+swtpm is a software TPM and proves flow, not hardware trust --
+production requires a physical TPM2 or staging-proven vTPM.
 
 ## Release gate (`rout-release-gate verify`)
 
@@ -291,7 +305,8 @@ bulk breaker, peer deny, throw-without-broker.
   no caller config is set. Activation (gate + socket/epoch env +
   provisioning slot + app-uid peer access) needs its own GO;
   removing env material additionally needs the rewrap batch done
-  and a broker pepper op (broker-side done, TS wiring pending).
+  (broker pepper op + TS wiring done; provisioning the pepper
+  slot is part of activation).
 
 ### Hard wiring requirement: TS-open is Rust-only (done in this stack)
 
@@ -302,8 +317,9 @@ the pure-JS decrypt path, and the TS s1 open APIs throw without
 a broker like the seal APIs. Rollback readability of s1 rows is
 preserved through the broker open op, never by keeping a
 pure-JS AES fallback alive. The remaining custody gap is
-env-held material for legacy/pre-s1 open + pepper during the
-migration window, named above.
+env-held material for legacy/pre-s1 open during the migration
+window, named above (pepper routes through the broker once
+configured).
 
 ### Tiered cargo-vet norm (2026-12-27)
 
@@ -329,6 +345,22 @@ to that ratchet; it is now registered in full.
 This lockfile: 72 crate names = 54 Tier 0 + 17 Tier 1 + 1
 first-party (`rout-key-broker`). Registration makes the debt
 visible and ratcheted; it does not audit it away.
+
+`crates/rout-crypto-core` Tier 0 debt closed 2026-12-28: the 74
+unaudited Tier 0 exemptions (aes/argon2/blake3/curve25519-dalek/
+der/elliptic-curve/getrandom/libc/ml-dsa/ml-kem/opaque-ke/p256/
+serde/voprf/vsss-rs/x25519-dalek/x509-cert and their generation-
+skew duplicates) each got a first-party audit in that crate's
+`supply-chain/audits.toml` (what was reviewed, unsafe/build/io
+surface, scope limits for large/generated crates stated in the
+note; blake3 note names the cc-assembled SIMD FFI plainly).
+Result: 107/107 Tier 0 package versions audited, 0 Tier 0
+exemptions, 22 Tier 1 exemptions remain ratcheted
+(`cargo vet check`: 120 fully audited, 22 exempted). Duplicate
+versions (der 0.7/0.8, elliptic-curve 0.13/0.14, rand_core
+0.6/0.10, ...) are upstream generation skew between the
+opaque-ke/dalek graph and the RustCrypto 0.11 graph; removing
+them needs upstream bumps, not a feature toggle found here.
 
 ## Honest gaps (before any merge/deploy akkoord)
 

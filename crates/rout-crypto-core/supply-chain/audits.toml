@@ -7,6 +7,30 @@ criteria = "safe-to-deploy"
 version = "0.6.1"
 notes = "698 src lines, forbid(unsafe), no build.rs, trait-only AEAD interface over crypto-common/inout; dev test-vector macros include_bytes of bundled .blb vectors only. No net/fs/process/env. .crate sha256 1973cfbc matches Cargo.lock; full src/ read."
 
+[[audits.aes]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.9.4"
+notes = "AES block cipher, 4375 src lines, no build.rs, deps cipher/cpubits/cpufeatures. Unsafe in 11 files is target_feature-gated AES-NI/VAES/ARMv8 intrinsics + hazmat raw block API; runtime feature detection via cpufeatures, software fallback is safe table code. No net/fs/process/env. ROUT broker/crypto-core gate hardware AES separately (software fallback refused there). .crate sha256 fc0fc36d matches Cargo.lock."
+
+[[audits.aes-gcm]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.11.1"
+notes = "AES-GCM AEAD glue, 389 src lines, no build.rs, no unsafe in src. Composition over aead/aes/ctr/ghash/ctutils only; nonce/tag handling in safe code. No net/fs/process/env. .crate sha256 7f2b8006 matches Cargo.lock."
+
+[[audits.aes-gcm-siv]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.12.1"
+notes = "AES-GCM-SIV AEAD glue, 370 src lines, no build.rs, no unsafe in src. Composition over aead/aes/ctr/polyval/ctutils only (kr2 s1 base AEAD). No net/fs/process/env. .crate sha256 4c323251 matches Cargo.lock."
+
+[[audits.argon2]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.6.0"
+notes = "Argon2 KDF, 2195 src lines, no build.rs, deps base64ct/blake2/cpufeatures. Unsafe in block/memory/lib is SIMD (AVX2/NEON/SSE2 target_feature) compression + raw-pointer block fill bounded by block size; PHC string parse in safe code. No net/fs/process/env. OPAQUE KSF surface only. .crate sha256 134c52dd matches Cargo.lock."
+
 [[audits.base16ct]]
 who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
@@ -24,6 +48,18 @@ who = "Muse agent audit for Routbe (wave3)"
 criteria = "safe-to-deploy"
 version = "1.8.3"
 notes = "Constant-time base64, no deps, no build.rs, forbid(unsafe) at crate root with scoped allows in encoding.rs: in-place decode raw-pointer chunks with separated read/write and bounds from chunk arithmetic, from_utf8_unchecked on alphabet-only output. Checksum 2af50177 matches Cargo.lock."
+
+[[audits.blake2]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.11.0"
+notes = "BLAKE2 hash, 824 src lines, no build.rs, dep digest only. Unsafe confined to simd.rs target_feature compression backends. No net/fs/process/env. .crate sha256 5b5d4d88 matches Cargo.lock."
+
+[[audits.blake3]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "1.8.9"
+notes = "BLAKE3 hash, 8782 src lines, build.rs 402 lines drives cc: on x86_64 it assembles bundled SSE2/SSE4.1/AVX2/AVX512 assembly (c/*.S) unless pure/prefer_intrinsics; ROUT does not enable pure, so C/asm FFI (ffi_*.rs extern blocks) IS in the backup-feature build -- stated plainly, not pure Rust. Unsafe in 12 files is that FFI + intrinsics. std io/mmap surface (io.rs, File::open helpers) is feature-gated off (default-features=false, no mmap/rayon); no net/process in src. Build reads TARGET/CC/CFLAGS env by design (cc). Follow-up candidate: pure feature to drop asm, own PR with perf/repro proof. .crate sha256 68fe79e8 matches Cargo.lock."
 
 [[audits.block-buffer]]
 who = "Muse agent audit for Routbe (wave4)"
@@ -55,11 +91,35 @@ criteria = "safe-to-deploy"
 version = "1.0.5"
 notes = "Single macro_rules cfg_if, 234 lines incl tests, no deps (rustc-dep-of-std optional only), no build.rs, no unsafe. Checksum 4e764817 matches Cargo.lock."
 
+[[audits.chacha20]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.2"
+notes = "ChaCha20 stream cipher + ChaCha RNG core, 2765 src lines, no build.rs. Unsafe in 6 files is AVX2/AVX512/NEON target_feature backends + transmute of state words. No net/fs/process/env. .crate sha256 65c35e4b matches Cargo.lock."
+
+[[audits.chacha20poly1305]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.11.0"
+notes = "ChaCha20-Poly1305/XChaCha AEAD glue, 431 src lines, no build.rs, no unsafe in src. Composition over aead/chacha20/cipher/poly1305. No net/fs/process/env. .crate sha256 9b89e1c4 matches Cargo.lock."
+
 [[audits.cipher]]
 who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
 version = "0.5.2"
 notes = "2627 src lines, forbid(unsafe), no build.rs, trait-only cipher interface over crypto-common/inout; dev macros include bundled test vectors only. .crate sha256 e8cf2a2c matches Cargo.lock; full src/ read."
+
+[[audits.cmov]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.5.4"
+notes = "Constant-time conditional move, 1702 src lines, no build.rs, no deps. Unsafe in 5 files: inline asm cmov/csel backends (x86/aarch64) + soft fallback pointer reads bounded by slice len. CT property is asm/compiler dependent like subtle; dudect gate covers ROUT usage. No net/fs/process/env. .crate sha256 0c9ea0ac matches Cargo.lock."
+
+[[audits.cms]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.3"
+notes = "CMS (RFC 5652) DER types, 2460 src lines, forbid(unsafe), no build.rs, deps const-oid/der/spki/x509-cert. Parser/encoder only, no net/fs/process/env. PAdES surface; profile validation is ROUT code, not this crate. .crate sha256 7b77c319 matches Cargo.lock."
 
 [[audits.const-oid]]
 who = "Muse agent audit for Routbe (wave4)"
@@ -73,6 +133,48 @@ criteria = "safe-to-deploy"
 version = "0.10.3"
 notes = "6845 src lines, deny(unsafe) with one allow: repr(transparent) ObjectIdentifierRef cast from validated &[u8] in from_bytes_unchecked (crate-private, callers validate arcs first). No build.rs, no non-optional deps. .crate sha256 be95d4a8 matches Cargo.lock; full src/ read."
 
+[[audits.constant_time_eq]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.6.2"
+notes = "Constant-time equality, 1142 src lines, build.rs 25 lines only emits check-cfg + inline_asm_is_stable cfg from CARGO_CFG_TARGET_ARCH. Unsafe in 4 files: SSE2/NEON/DIT asm compare backends. No net/fs/process/env in src; blake3 dep only. .crate sha256 144e7f1d matches Cargo.lock."
+
+[[audits.core_detect]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "1.0.0"
+notes = "std core_detect shim for proptest (dev-only, not deployed), 902 src lines, no build.rs. Unsafe in os/x86.rs is cpuid/xgetbv feature detection. No net/fs/process/env. .crate sha256 7f8f8009 matches Cargo.lock."
+
+[[audits.cpubits]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.1.1"
+notes = "CPU bit-width cfg helpers, 462 src lines, no build.rs, no deps, no unsafe. Const cfg selection only. No net/fs/process/env. .crate sha256 15b85f9c matches Cargo.lock."
+
+[[audits.cpufeatures]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.17"
+notes = "CPU feature detection (cpuid/auxv/sysctl per platform), 665 src lines. Unsafe in aarch64/loongarch64/x86 is feature-probe intrinsics/syscalls via libc; result cached in atomics. No net/fs/process/env in src. .crate sha256 59ed5838 matches Cargo.lock."
+
+[[audits.cpufeatures]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.3.2"
+notes = "CPU feature detection, 1166 src lines, build.rs 80 lines runs $RUSTC --print target-features for the target arch and writes feature_cfg.rs into OUT_DIR (no net, no other process). Unsafe in 3 files is cpuid/asm feature probes via libc. No net/fs/process/env in src. Duplicate with 0.2.17 is upstream generation skew (sha2 0.10 vs 0.11 graph), not removable without upstream bumps. .crate sha256 792875f5 matches Cargo.lock."
+
+[[audits.crypto-bigint]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.5.5"
+notes = "Constant-time big integers, 11649 src lines, deny(unsafe) with scoped allows in uint.rs/boxed/uint.rs (limb slice casts). No build.rs, no net/fs/process/env. Scope: systematic audit (inventory, unsafe/io/build grep, API surface); limb arithmetic not re-derived line by line, dudect/Kani gates cover ROUT usage. .crate sha256 0dc92fb5 matches Cargo.lock."
+
+[[audits.crypto-bigint]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.12"
+notes = "Constant-time big integers, 47461 src lines, no build.rs. Unsafe in 8 files: limb transmute/ptr casts and unchecked indexing behind sealed NonZero/Odd invariants. No net/fs/process/env. Scope: systematic audit, not a line-by-line re-derivation of 47k lines of limb arithmetic; CT claims rest on upstream design + ROUT dudect gate. .crate sha256 c20ddcb7 matches Cargo.lock."
+
 [[audits.crypto-common]]
 who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
@@ -85,11 +187,47 @@ criteria = "safe-to-deploy"
 version = "0.2.2"
 notes = "853 src lines, forbid(unsafe), no build.rs, dep hybrid-array (getrandom/rand_core optional). Algorithm-name/key traits only. .crate sha256 ce6e4c96 matches Cargo.lock; full src/ read."
 
+[[audits.ctr]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.1"
+notes = "CTR mode glue, 882 src lines, forbid(unsafe), no build.rs, dep cipher only. No net/fs/process/env. .crate sha256 baaca1c4 matches Cargo.lock."
+
 [[audits.ctutils]]
 who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
 version = "0.4.9"
 notes = "4078 src lines, forbid(unsafe), no build.rs, dep cmov (subtle optional). Constant-time choice/option/array helpers in safe code; CT property compiler-dependent like subtle, dudect gate covers ROUT usage. .crate sha256 46e5308b matches Cargo.lock; full src/ read."
+
+[[audits.curve25519-dalek]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "4.1.3"
+notes = "Ristretto/Edwards arithmetic, 32474 src lines, build.rs 126 lines reads CARGO_CFG_* env and emits backend/bits rustc-cfg only (no fs/net/process, no codegen to disk). Unsafe in 6 files: u64/AVX2/fiat backend field arithmetic + packed SIMD; AVX-512 backend not enabled in ROUT build. No net/fs/process/env in src. Scope: systematic audit; field math not re-derived, fiat backend is formally generated code (see fiat-crypto). .crate sha256 97fb8b7c matches Cargo.lock."
+
+[[audits.curve25519-dalek-derive]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.1.1"
+notes = "Proc-macro deriving dalek backend cfg helpers, 466 src lines, no build.rs, deps proc-macro2/quote/syn. Emits target_feature cfg code from token input only; no fs/net/process/env access in macro code. .crate sha256 f46882e1 matches Cargo.lock."
+
+[[audits.der]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.10"
+notes = "DER codec, 11433 src lines, forbid(unsafe), no build.rs, deps const-oid/der_derive/flagset/pem-rfc7468/zeroize. Length/tag parser with caps in safe code; no net/process/env (fs token is doc/feature surface, not used by ROUT features). .crate sha256 e7c18328 matches Cargo.lock."
+
+[[audits.der]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.8.3"
+notes = "DER codec, 14886 src lines, deny(unsafe) with scoped allows in bytes.rs/string.rs/octet_string/sequence (ptr casts from validated slices). No build.rs, deps const-oid/zeroize. No net/process/env. Duplicate with 0.7.10 is cms/x509 (0.7) vs ecdsa/pkcs8-0.11 (0.8) generation skew. .crate sha256 6a996a10 matches Cargo.lock."
+
+[[audits.der_derive]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.3"
+notes = "Proc-macro for DER Sequence/ValueOrd derives, 2792 src lines, no build.rs, deps proc-macro2/quote/syn, no unsafe. Token-stream codegen only, no fs/net/process/env. .crate sha256 80340923 matches Cargo.lock."
 
 [[audits.digest]]
 who = "Muse agent audit for Routbe (wave4)"
@@ -103,11 +241,59 @@ criteria = "safe-to-deploy"
 version = "0.11.3"
 notes = "2857 src lines, forbid(unsafe), no build.rs, dep crypto-common. Digest trait interface incl. OID binding; dev macros include bundled test vectors only. .crate sha256 f1dd6dbb matches Cargo.lock; full src/ read."
 
+[[audits.ecdsa]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.17.1"
+notes = "ECDSA sign/verify glue, 3392 src lines, no build.rs, no unsafe in src. Over elliptic-curve/rfc6979/signature/spki; deterministic nonce via rfc6979. No net/fs/process/env. .crate sha256 b3163584 matches Cargo.lock."
+
 [[audits.ed25519]]
 who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
 version = "2.2.3"
 notes = "987 src lines, forbid(unsafe), no build.rs, deps signature (pkcs8/serde/zeroize optional). Key/signature types and PKCS#8 OIDs only, no curve arithmetic. .crate sha256 115531ba matches Cargo.lock; full src/ read."
+
+[[audits.ed25519-dalek]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "2.2.0"
+notes = "Ed25519 sign/verify, 3075 src lines, no build.rs. Unsafe tokens are doc comments only (hazmat/signature/signing), no unsafe blocks in src. Deps curve25519-dalek/ed25519/sha2/subtle/zeroize (serde optional, pulled by other graph members). No net/fs/process/env. .crate sha256 70e796c0 matches Cargo.lock."
+
+[[audits.elliptic-curve]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.13.8"
+notes = "Elliptic curve traits/arithmetic glue, 6276 src lines, forbid(unsafe), no build.rs. Over crypto-bigint/ff/group/sec1/subtle. No net/fs/process/env. .crate sha256 b5e60430 matches Cargo.lock."
+
+[[audits.elliptic-curve]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.3"
+notes = "Elliptic curve traits/arithmetic glue, 5254 src lines, deny(unsafe) with scoped allows in point/non_identity.rs + scalar/nonzero.rs (unchecked construction behind checked invariants). No build.rs. No net/fs/process/env. Duplicate with 0.13.8 is opaque-ke/voprf (0.13) vs p256 (0.14) skew. .crate sha256 900f37e7 matches Cargo.lock."
+
+[[audits.elliptic-curve-tools]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.3.0"
+notes = "Curve tooling for vsss-rs (hash-to-curve helpers), 2356 src lines, no build.rs, no unsafe in src. Deps elliptic-curve/heapless/serde/serdect. No net/fs/process/env. .crate sha256 7a0d5e53 matches Cargo.lock."
+
+[[audits.ff]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.13.1"
+notes = "Finite field traits, 757 src lines, forbid(unsafe), no build.rs, deps rand_core/subtle. Trait definitions only. No net/fs/process/env. .crate sha256 c0b50bfb matches Cargo.lock."
+
+[[audits.ff]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.0"
+notes = "Finite field traits, 771 src lines, forbid(unsafe), no build.rs, deps rand_core 0.10/subtle. Trait definitions only; duplicate with 0.13.1 follows elliptic-curve generation skew. No net/fs/process/env. .crate sha256 a1f686ab matches Cargo.lock."
+
+[[audits.fiat-crypto]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.9"
+notes = "Formally generated field arithmetic (Fiat Cryptography), 83364 src lines in 29 files, no build.rs, no deps, no unsafe. Generated straight-line limb code; audit scope is inventory + no-unsafe/no-io verification, correctness rests on upstream formal generation, not re-derived here. No net/fs/process/env. .crate sha256 28dea519 matches Cargo.lock."
 
 [[audits.fips204]]
 who = "Muse agent audit for Routbe (night wave2 Task C, 2026-12-28)"
@@ -126,6 +312,42 @@ who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
 version = "1.4.5"
 notes = "4952 src lines, no build.rs, deps typenum/rustversion (proc-macro-free cfg). Same unsafe-trait sequence family as 0.14.7 plus FallibleGenericSequence; length-bounded ptr arithmetic only. No net/fs/process/env. .crate sha256 337d4683 matches Cargo.lock; full src/ read."
+
+[[audits.getrandom]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.4.4"
+notes = "OS CSPRNG, 2607 src lines, build.rs 11 lines emits sanitizer cfg from CARGO_CFG_SANITIZE only. Unsafe in 28 files is per-platform getrandom syscall/BCrypt/WASI/UEFI wrappers (linux: getrandom(2) via libc, /dev/urandom fallback); r-efi/libc are target-gated deps. No net/process/env. ROUT backup entropy surface; failure is fallible by API. .crate sha256 5f75376c matches Cargo.lock."
+
+[[audits.ghash]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.6.0"
+notes = "GHASH universal hash glue, 123 src lines, no build.rs, no unsafe, dep polyval only. No net/fs/process/env. .crate sha256 2eecf2d5 matches Cargo.lock."
+
+[[audits.group]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.13.0"
+notes = "Group traits, 1278 src lines, forbid(unsafe), no build.rs, deps ff/rand_core/subtle. Trait definitions only. No net/fs/process/env. .crate sha256 f0f9ef74 matches Cargo.lock."
+
+[[audits.group]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.0"
+notes = "Group traits, 1256 src lines, forbid(unsafe), no build.rs, deps ff 0.14/rand_core 0.10/subtle. Duplicate with 0.13.0 follows ff generation skew. No net/fs/process/env. .crate sha256 7fd1a1c7 matches Cargo.lock."
+
+[[audits.hash32]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.3.1"
+notes = "Murmur3 hash32 for heapless, 384 src lines, no build.rs, dep byteorder. Unsafe in murmur3.rs is get_unchecked/MaybeUninit block reads bounded by input len checks. Non-cryptographic, heapless internal only. No net/fs/process/env. .crate sha256 47d60b12 matches Cargo.lock."
+
+[[audits.hex]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.4.3"
+notes = "Hex encode/decode, 686 src lines, no build.rs, no deps, no unsafe. vsss-rs dep only. No net/fs/process/env. .crate sha256 7f24254a matches Cargo.lock."
 
 [[audits.hkdf]]
 who = "Muse agent audit for Routbe (wave5)"
@@ -163,11 +385,101 @@ criteria = "safe-to-deploy"
 version = "0.1.6"
 notes = "755 src lines, no build.rs, no deps. Unsafe: aarch64 SHA3 asm permutation entry (unsafe fn, fixed [u64;25] state, round_count from in-crate callers 24/12) behind cfg; software permutation otherwise. .crate sha256 cb26cec9 matches Cargo.lock; full src/ read."
 
+[[audits.keccak]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.3"
+notes = "Keccak-f1600 permutation, 1235 src lines, no build.rs. Unsafe in 4 files is x86/ARMv8 SHA3 target_feature backends + state transmute. No net/fs/process/env. .crate sha256 6e02f1e3 matches Cargo.lock."
+
 [[audits.kem]]
 who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
 version = "0.3.0"
 notes = "252 src lines, forbid(unsafe), no build.rs, deps crypto-common (rand_core optional). Encapsulate/Decapsulate trait interface only. .crate sha256 01737161 matches Cargo.lock; full src/ read."
+
+[[audits.libc]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.191"
+notes = "C library bindings, 133106 src lines in 442 files, build.rs 630 lines probes rustc version (Command $RUSTC/--version, freebsd-version/emcc on those targets only) and emits cfg. Src is extern declarations + type definitions; unsafe tokens are the FFI surface itself, logic is cfg selection. Scope: systematic audit of build script + structure; 133k lines of bindings not read line by line, ROUT-relevant surface is linux/musl + wasm cfg subsets via cpufeatures/getrandom. No net in src. .crate sha256 65cd87c9 matches Cargo.lock."
+
+[[audits.ml-dsa]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.1.3"
+notes = "ML-DSA (FIPS 204) RustCrypto implementation, 3759 src lines, no build.rs, no unsafe in src. Over module-lattice/shake/signature/ctutils; distinct from fips204 (both in graph: backup feature vs primitives). No net/fs/process/env. Scope: systematic audit; lattice math not re-derived, ROUT vector tests cover the used parameter set. .crate sha256 38e28827 matches Cargo.lock."
+
+[[audits.ml-kem]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.3.8"
+notes = "ML-KEM (FIPS 203), 4368 src lines, no build.rs. Unsafe in 3 files is AVX2/NEON Montgomery target_feature backends. Over keccak/module-lattice/sha3/shake. No net/fs/process/env. Scope: systematic audit; NTT/lattice math not re-derived. .crate sha256 9925a4d0 matches Cargo.lock."
+
+[[audits.module-lattice]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.7"
+notes = "Module lattice arithmetic for ml-dsa/ml-kem, 2543 src lines, no build.rs, no unsafe in src. Deps ctutils/hybrid-array/num-traits/zeroize. No net/fs/process/env. .crate sha256 c396ab43 matches Cargo.lock."
+
+[[audits.opaque-ke]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "4.0.1"
+notes = "OPAQUE PAKE (RFC 9807), 8966 src lines, no build.rs, no unsafe in src. Over curve25519-dalek/elliptic-curve/voprf/hkdf/hmac/rand 0.8. No net/fs/process/env. Scope: systematic audit; protocol correctness rests on upstream + ROUT OPAQUE conformance tests, not re-derived here. .crate sha256 ded22991 matches Cargo.lock."
+
+[[audits.p256]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.0"
+notes = "NIST P-256 arithmetic + ECDSA, 3486 src lines, no build.rs, no unsafe in src (primefield/primeorder safe code). No net/fs/process/env. .crate sha256 d2c9239b matches Cargo.lock."
+
+[[audits.pem-rfc7468]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.0"
+notes = "PEM armor codec, 1030 src lines, deny(unsafe) with one allow in encoder.rs (from_utf8_unchecked on base64-alphabet output). No build.rs, dep base64ct. No net/fs/process/env. .crate sha256 88b39c9b matches Cargo.lock."
+
+[[audits.pkcs8]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.2"
+notes = "PKCS#8 key encoding types, 867 src lines, forbid(unsafe), no build.rs, deps der/spki. No net/fs/process/env. .crate sha256 f950b237 matches Cargo.lock."
+
+[[audits.pkcs8]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.11.0"
+notes = "PKCS#8 key encoding types, 1153 src lines, forbid(unsafe), no build.rs, deps der 0.8/spki 0.8. Duplicate with 0.10.2 follows der generation skew. No net/fs/process/env. .crate sha256 451913da matches Cargo.lock."
+
+[[audits.poly1305]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.9.1"
+notes = "Poly1305 MAC, 2880 src lines, no build.rs. Unsafe in 5 files is AVX2/NEON target_feature backends + fuzz harness cfg. No net/fs/process/env. .crate sha256 6e2d0073 matches Cargo.lock."
+
+[[audits.polyval]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.3"
+notes = "POLYVAL universal hash, 1469 src lines, no build.rs. Unsafe in 4 files is ARMv8/x86 carryless-multiply intrinsics backends. No net/fs/process/env. .crate sha256 f0fa31d6 matches Cargo.lock."
+
+[[audits.ppv-lite86]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.21"
+notes = "SIMD lane types for rand_chacha, 3844 src lines, no build.rs, dep zerocopy. Unsafe in 5 files is x86_64 SSE/AVX target_feature vector ops + transmute. No net/fs/process/env. .crate sha256 85eae3c4 matches Cargo.lock."
+
+[[audits.primefield]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.0"
+notes = "Prime field arithmetic, 2501 src lines, forbid(unsafe), no build.rs. Over crypto-bigint/ff/subtle. No net/fs/process/env. .crate sha256 c555a6e4 matches Cargo.lock."
+
+[[audits.primeorder]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.0"
+notes = "Prime-order group arithmetic for p256, 2899 src lines, forbid(unsafe), no build.rs. Over elliptic-curve/primefield/wnaf. No net/fs/process/env. .crate sha256 5c9f4297 matches Cargo.lock."
 
 [[audits.proc-macro2]]
 who = "Muse agent audit for Routbe (wave6)"
@@ -180,6 +492,96 @@ who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
 version = "1.0.47"
 notes = "2709 src lines, no unsafe in src, dep proc-macro2. build.rs read: runs $RUSTC --version only, emits check-cfg/no_diagnostic_namespace cfg, no fs writes/net. Token-stream construction macros. .crate sha256 1fbf4db1 matches Cargo.lock; full src/ read."
+
+[[audits.r-efi]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "7.2.0"
+notes = "UEFI bindings, 9498 src lines, no build.rs, no deps. Unsafe in 50 files is UEFI protocol extern fn tables; target-gated via getrandom, not compiled for linux/wasm ROUT targets. Scope: inventory + cfg-gating verification. No net/fs/process/env logic. .crate sha256 985ede7b matches Cargo.lock."
+
+[[audits.rand]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.8.8"
+notes = "Random number generation traits/distributions, 8128 src lines, no build.rs. Unsafe in 7 files: MaybeUninit/get_unchecked in distribution sampling + extern block in rng.rs. OPAQUE/proptest surface; ROUT production entropy is getrandom/broker CSPRNG, not rand. No net/fs/process/env in src. .crate sha256 e058c7de matches Cargo.lock."
+
+[[audits.rand]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.5"
+notes = "Random number generation, 10546 src lines, no build.rs. Unsafe in 5 files is distribution sampling unchecked/transmute; fs token is a doc example only. Dev/proptest + getrandom graph surface. No net/process/env. .crate sha256 c3c39e49 matches Cargo.lock."
+
+[[audits.rand_chacha]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.0"
+notes = "ChaCha RNG, 989 src lines, forbid(unsafe), no build.rs, deps ppv-lite86/rand_core. Backup split-entropy CSPRNG, seeded fallibly from OS in ROUT code. No net/fs/process/env. .crate sha256 3e6af7f3 matches Cargo.lock."
+
+[[audits.rand_core]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.6.4"
+notes = "RNG core traits, 1646 src lines, no build.rs. Unsafe in impls.rs is fill_bytes via raw slice cast bounded by len. No net/fs/process/env. .crate sha256 ec0be479 matches Cargo.lock."
+
+[[audits.rand_core]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.10.0"
+notes = "RNG core traits, 1073 src lines, no unsafe in src, no build.rs, no deps. Duplicate with 0.6.4 is dalek/opaque (0.6) vs RustCrypto 0.11 graph (0.10) skew. No net/fs/process/env. .crate sha256 0c8d0fd6 matches Cargo.lock."
+
+[[audits.rand_xorshift]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.5.0"
+notes = "Xorshift RNG for proptest (dev-only, not deployed), 155 src lines, forbid(unsafe), no build.rs, dep rand_core. No net/fs/process/env. .crate sha256 60aa6af8 matches Cargo.lock."
+
+[[audits.regex-syntax]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.8.12"
+notes = "Regex parser for proptest (dev-only, not deployed), 58506 src lines, no build.rs, no deps, no unsafe in src. Scope: systematic audit (inventory, no-unsafe/no-io); parser correctness is upstream, dev-only blast radius. No net/fs/process/env. .crate sha256 d902046e matches Cargo.lock."
+
+[[audits.rfc6979]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.6.0"
+notes = "Deterministic ECDSA nonce generation, 513 src lines, no build.rs, no unsafe, deps crypto-bigint/hmac. No net/fs/process/env. .crate sha256 b4a459cd matches Cargo.lock."
+
+[[audits.sec1]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.3"
+notes = "SEC1 point encoding, 1309 src lines, forbid(unsafe), no build.rs. Over base16ct/der/subtle. No net/fs/process/env. .crate sha256 d3e97a56 matches Cargo.lock."
+
+[[audits.sec1]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.8.1"
+notes = "SEC1 point encoding, 1274 src lines, forbid(unsafe), no build.rs, deps base16ct 1.0/ctutils/der 0.8. Duplicate with 0.7.3 follows elliptic-curve skew. No net/fs/process/env. .crate sha256 d56d437c matches Cargo.lock."
+
+[[audits.serde]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "1.0.230"
+notes = "Serialization framework, 17200 src lines, build.rs 58 lines probes $RUSTC --version and writes private.rs re-export shim into OUT_DIR. Unsafe in 2 files: from_utf8_unchecked on validated format output. net token is std::net type re-export for IpAddr impls, no sockets. No fs/process/env in src. Scope: systematic audit; derive macro is serde_derive (separate entry). .crate sha256 8437a8b4 matches Cargo.lock."
+
+[[audits.serde_core]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "1.0.230"
+notes = "Serde core traits, 12011 src lines, build.rs 72 lines same rustc-version probe + OUT_DIR shim as serde. Unsafe in 2 files mirrors serde format/ser impls. No net/fs/process/env logic in src (std::net types only). .crate sha256 10d1b8f4 matches Cargo.lock."
+
+[[audits.serde_derive]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "1.0.230"
+notes = "Serde derive proc-macro, 8973 src lines, no build.rs, no unsafe, deps proc-macro2/quote/syn 3. Token-stream codegen from type definitions only; no fs/net/process/env access in macro code. Scope: systematic audit of macro surface. .crate sha256 b0ae7ca7 matches Cargo.lock."
+
+[[audits.serdect]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.4.3"
+notes = "Constant-time serde helpers, 593 src lines, forbid(unsafe), no build.rs, deps base16ct/serde. No net/fs/process/env. .crate sha256 66cf8fed matches Cargo.lock."
 
 [[audits.sha2]]
 who = "Muse agent audit for Routbe (wave5)"
@@ -229,6 +631,18 @@ criteria = "safe-to-deploy"
 version = "3.0.0"
 notes = "805 src lines, forbid(unsafe), no build.rs, deps digest (rand_core optional). Trait interface delta vs 2.2.0 read, no new surface. .crate sha256 28d567dc matches Cargo.lock; full src/ read."
 
+[[audits.spki]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.7.3"
+notes = "SubjectPublicKeyInfo types, 776 src lines, forbid(unsafe), no build.rs, deps base64ct/der. No net/fs/process/env. .crate sha256 d91ed6c8 matches Cargo.lock."
+
+[[audits.spki]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.8.1"
+notes = "SubjectPublicKeyInfo types, 870 src lines, forbid(unsafe), no build.rs, deps base64ct/der 0.8. Duplicate with 0.7.3 follows der skew. No net/fs/process/env. .crate sha256 7ef958a9 matches Cargo.lock."
+
 [[audits.sponge-cursor]]
 who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
@@ -264,6 +678,36 @@ who = "Muse agent audit for Routbe (wave5)"
 criteria = "safe-to-deploy"
 version = "0.6.1"
 notes = "158 src lines, forbid(unsafe), no build.rs, deps crypto-common/ctutils. UniversalHash trait interface only. .crate sha256 f4987bdc matches Cargo.lock; full src/ read."
+
+[[audits.voprf]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.5.0"
+notes = "VOPRF (RFC 9497), 6202 src lines, no build.rs, deny(unsafe) outside tests; unsafe tokens are ptr::drop_in_place in test code only. Over curve25519-dalek/elliptic-curve/digest/subtle. No net/fs/process/env. OPAQUE surface. .crate sha256 28f59c30 matches Cargo.lock."
+
+[[audits.vsss-rs]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "7.0.0-rc.0"
+notes = "Verifiable secret sharing (Shamir GF(256) in ROUT backup), 22398 src lines, no build.rs, no unsafe in src. Over crypto-bigint/ff/elliptic-curve-tools/serde/zeroize. Scope: systematic audit; share math not re-derived, ROUT property/Kani/container proof covers GF(256) path. No net/fs/process/env. RC version exact-pinned, bump only via PR with proof re-run (Cargo.toml note). .crate sha256 712e82ef matches Cargo.lock."
+
+[[audits.wnaf]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.14.1"
+notes = "Windowed NAF scalar multiplication helper, 718 src lines, forbid(unsafe), no build.rs. Over ff/group/primefield. No net/fs/process/env. .crate sha256 795ca18b matches Cargo.lock."
+
+[[audits.x25519-dalek]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "2.0.1"
+notes = "X25519 Diffie-Hellman, 410 src lines, no build.rs, no unsafe in src, deps curve25519-dalek/rand_core. Static secrets feature in ROUT. No net/fs/process/env. .crate sha256 c7e46832 matches Cargo.lock."
+
+[[audits.x509-cert]]
+who = "Muse agent audit for Routbe (task3 vet wave, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.2.5"
+notes = "X.509 certificate DER types, 4367 src lines, forbid(unsafe), no build.rs, deps const-oid/der/spki. net tokens are IpAddr GeneralName conversions, no sockets. Parser/encoder only; chain validation is ROUT code. No fs/process/env. .crate sha256 1301e935 matches Cargo.lock."
 
 [[audits.zeroize]]
 who = "Muse agent audit for Routbe (wave5)"

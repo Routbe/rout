@@ -12,6 +12,7 @@ import {
   openWithContext,
   openWithKeyring,
   padmeLength,
+  blindIndexWithKeyring,
   pepperedHashCandidates,
   readKeyring,
   rewrapWithContext,
@@ -260,25 +261,49 @@ describe("keyring kid v1 -> v2", () => {
     expect(await rewrapWithKeyring(wrong, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
   });
 
-  it("pepper candidates: current first, previous still lookup-able", async () => {
-    const ring = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
+  it("pepper candidates: broker op when configured, hard fail without broker gate-on", async () => {
+    // Gate on + env material + no broker: broken activation
+    // shape, throws instead of an env-pepper HMAC in V8.
+    const noBroker = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
+    await expect(pepperedHashCandidates(noBroker, "rout-subscriber-hash", "ann@example.org"))
+      .rejects.toThrow("kr2_pepper_requires_rust_key_broker");
+    await expect(blindIndexWithKeyring(noBroker, "rout-subscriber-blind", "ann@example.org"))
+      .rejects.toThrow("kr2_blind_index_requires_rust_key_broker");
+    // Broker configured: typed ops on the convention slots,
+    // current kid first, previous still lookup-able. The fake
+    // returns canned hashes; byte-identical HMAC vs the legacy
+    // construction is proven against the compiled Rust broker
+    // in kr2-ts-e2e (PR #347).
+    const hashV2 = new Uint8Array(32).fill(0x22);
+    const hashV1 = new Uint8Array(32).fill(0x11);
+    const seen: { opcode: number; fields: string[] }[] = [];
+    const { ring, opcodes } = await brokerRing((opcode, fields) => {
+      seen.push({ opcode, fields: fields.map((f) => new TextDecoder().decode(f)) });
+      if (opcode === 0x16) {
+        return { status: 0, fields: [enc.encode("v2"), hashV2, enc.encode("v1"), hashV1] };
+      }
+      return { status: 0, fields: [enc.encode("v2"), hashV2] };
+    });
     const candidates = await pepperedHashCandidates(ring, "rout-subscriber-hash", "ann@example.org");
     expect(candidates.map((c) => c.kid)).toEqual(["v2", "v1"]);
-    expect(candidates[0]!.hash).not.toBe(candidates[1]!.hash);
-    const key = await crypto.subtle.importKey(
-      "raw", enc.encode(`rout-subscriber-hash-v1:${V1}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-    );
-    const sig = await crypto.subtle.sign("HMAC", key, enc.encode("ann@example.org"));
-    const legacyHash = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-    expect(candidates[1]!.hash).toBe(legacyHash);
-    // Broker-only mode: no pepper op yet, throw instead of [].
+    expect(candidates[0]!.hash).toBe("22".repeat(32));
+    expect(candidates[1]!.hash).toBe("11".repeat(32));
+    const blind = await blindIndexWithKeyring(ring, "rout-subscriber-blind", "ann@example.org");
+    expect(blind).toEqual({ kid: "v2", indexHex: "22".repeat(32) });
+    expect(opcodes).toEqual([0x16, 0x15]);
+    expect(seen[0]!.fields).toEqual(["FOO_KEY_PEPPER", "rout-subscriber-hash", "ann@example.org"]);
+    expect(seen[1]!.fields).toEqual(["FOO_KEY_BLIND", "rout-subscriber-blind", "ann@example.org"]);
+    // Broker-only ring with an unreachable socket: throws, never
+    // falls back to env material or an empty candidate list.
     const brokerOnly = readKeyring("FOO_KEY", {
       ...GATE,
-      ROUT_KEY_BROKER_KR2_SOCKET: "/run/rout-key-broker/kr2.sock",
+      ROUT_KEY_BROKER_KR2_SOCKET: "/nonexistent/kr2.sock",
       ROUT_KEY_BROKER_EPOCH: "1",
     })!;
     await expect(pepperedHashCandidates(brokerOnly, "rout-subscriber-hash", "ann@example.org"))
-      .rejects.toThrow("kr2_pepper_requires_broker_op_not_wired");
+      .rejects.toThrow("kr2_broker_unreachable");
+    await expect(blindIndexWithKeyring(brokerOnly, "rout-subscriber-blind", "ann@example.org"))
+      .rejects.toThrow("kr2_broker_unreachable");
   });
 
   it("gate off is a 100% no-op: legacy seal, v1 hash first, rewrap unchanged", async () => {

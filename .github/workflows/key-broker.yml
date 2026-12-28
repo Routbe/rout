@@ -187,3 +187,38 @@ jobs:
           set -euo pipefail
           cargo +nightly fuzz run fuzz_ipc_frame -- -max_total_time=30 -timeout=10
           cargo +nightly fuzz run fuzz_kr2_frame -- -max_total_time=60 -timeout=10 -max_len=16384
+
+  cold-boot-swtpm:
+    name: cold-boot TPM2 provisioning vs swtpm (flow proof, not hardware trust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain + musl target + swtpm/tpm2-tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools swtpm tpm2-tools python3-cryptography > /dev/null
+          swtpm --version
+          tpm2_startup --version || true
+      - name: Build Rust Key-Broker (musl)
+        run: |
+          export SOURCE_DATE_EPOCH=0
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bin rout-key-broker
+      # swtpm proves the seal -> PCR-check -> unseal -> stdin-fd
+      # flow and wrong-PCR refusal. It does NOT prove hardware
+      # trust: production requires a physical TPM2 (or staging-
+      # proven vTPM) + signed PCR policy + share ceremony.
+      - name: Cold-boot seal/unseal vs swtpm (wrong PCR must refuse)
+        run: |
+          set -euo pipefail
+          python3 ci/cold-boot-swtpm.py \
+            "$PWD/target/x86_64-unknown-linux-musl/release/rout-key-broker" \
+            2>&1 | tee "$RUNNER_TEMP/cold-boot-swtpm.log"
+          grep -q "COLD-BOOT SWTPM ALL PASS" "$RUNNER_TEMP/cold-boot-swtpm.log"

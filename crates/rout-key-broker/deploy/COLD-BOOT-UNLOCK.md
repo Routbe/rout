@@ -1,8 +1,22 @@
 # Cold-boot unlock design: TPM2 + systemd-creds split, 0 naked KEK
 
-Status: **design only. Nothing here is installed, no host was
-touched, no production key exists.** Activation is a host change
-needing its own akkoord + generation, like every broker zone.
+Status: **design + CI flow proof. Nothing here is installed, no
+host was touched, no production key exists.** Activation is a
+host change needing its own akkoord + generation, like every
+broker zone.
+
+CI proof (`ci/cold-boot-swtpm.py`, key-broker workflow job
+`cold-boot-swtpm`): against **swtpm** (software TPM) the full
+flow runs automated -- extend PCR 7+11+14 to an enrolled
+measured state, seal bundle key K to that PCR policy, bundle
+AES-256-GCM under K at rest (no naked KEK), PCR-check, unseal,
+decrypt in RAM, pipe bundle to broker stdin fd, broker READY +
+lockdown + typed pepper RPC serves; then PCR7 tamper and unseal
+refuses with no K material produced. Honest label: swtpm proves
+the flow, **not hardware trust**. Production still requires a
+physical TPM2 (or staging-proven vTPM on the target host class),
+signed PCR policy, the 2-of-3 share ceremony below, and the
+locked-start helper as its own reviewed PR.
 
 ## Problem
 

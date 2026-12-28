@@ -9,6 +9,10 @@
  * Proves: broker-only seal/open (0 raw key bytes in V8, ring
  * carries no material), broker CSPRNG nonces, tamper/swap/
  * allowlist negatives, golden-vector open through the RPC,
+ * blind-index (0x15) + pepper-candidates (0x16) typed ops with
+ * broker-side normalization and byte-identical legacy HMAC,
+ * kind/opcode mismatch + invalid-shape negatives, fail-closed
+ * without broker (no env-pepper fallback),
  * rewrap v1 -> v2, epoch rollback refusal, bulk breaker trip +
  * zone isolation + reset on epoch advance, SO_PEERCRED deny,
  * framing refusals, and throw-without-broker.
@@ -21,7 +25,9 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  blindIndexWithKeyring,
   KR2_S1_REQUIRES_RUST_KEY_BROKER,
+  pepperedHashCandidates,
   openWithContext,
   openWithKeyring,
   readKeyring,
@@ -77,6 +83,15 @@ const slotFree = (name: string, prefix: string) => cat([
   lp(name), lp("rout-subscriber-aes"), new Uint8Array([1, 2]),
   lp(V2), lp(V1), lp(prefix),
 ]);
+const slotPepper = (name: string) => cat([
+  lp(name), lp("rout-subscriber-hash"), new Uint8Array([3, 2]),
+  lp(V2), lp(V1),
+]);
+const slotBlind = (name: string) => cat([
+  lp(name), lp("rout-subscriber-blind"), new Uint8Array([4, 2]),
+  lp(V2), lp(V1), lp("subscribers"), lp("email_hash"),
+  new Uint8Array([1]), // EmailV1 normalization, broker-side
+]);
 const slotCtx = (name: string, padding: number) => {
   const schema = new Uint8Array(4);
   new DataView(schema.buffer).setUint32(0, 1);
@@ -93,6 +108,8 @@ function provisioning(): Uint8Array {
     slotFree("SUBSCRIBER_ENCRYPTION_KEY", "subscriber:"),
     slotCtx("SUBSCRIBER_EMAIL_CTX", 1),
     slotCtx("SUBSCRIBER_EMAIL_CTX_FIXED", 2),
+    slotPepper("SUBSCRIBER_ENCRYPTION_KEY_PEPPER"),
+    slotBlind("SUBSCRIBER_ENCRYPTION_KEY_BLIND"),
   ];
   const body = cat([
     enc.encode("RKB2PROV"), lp(seeds), new Uint8Array([slots.length]), ...slots,
@@ -136,7 +153,7 @@ async function startBroker(extra: string[] = []): Promise<Running> {
       reject(new Error(`broker exited ${code}: ${err}`));
     });
   });
-  check(ready.includes("kr2_slots=3"), `broker READY with 3 kr2 slots (${ready.split(" ").slice(0, 2).join(" ")})`);
+  check(ready.includes("kr2_slots=5"), `broker READY with 5 kr2 slots (${ready.split(" ").slice(0, 2).join(" ")})`);
   // READY is printed BEFORE lockdown() applies Landlock+seccomp;
   // an RPC raced into that window can be reset when lockdown
   // completes/fails. Wait for the lockdown marker (bounded), and
@@ -233,6 +250,16 @@ async function main() {
     () => sealWithKeyring(noBroker, purpose, AAD, "ann@example.org"),
     KR2_S1_REQUIRES_RUST_KEY_BROKER, "seal without broker throws",
   );
+  // Gate on + env material + no broker: pepper/blind throw hard,
+  // never an env-pepper HMAC fallback in V8.
+  await throwsWith(
+    () => pepperedHashCandidates(noBroker, "rout-subscriber-hash", "ann@example.org"),
+    "kr2_pepper_requires_rust_key_broker", "pepper without broker throws (no env fallback)",
+  );
+  await throwsWith(
+    () => blindIndexWithKeyring(noBroker, "rout-subscriber-blind", "ann@example.org"),
+    "kr2_blind_index_requires_rust_key_broker", "blind index without broker throws",
+  );
 
   const running = await startBroker();
   try {
@@ -318,6 +345,62 @@ async function main() {
     const fixedSealed = await sealWithContext(fixedRing, fixedPurpose, ctx, "ann@example.org");
     const fixedBodyLen = atob(fixedSealed!.ciphertext.split(".")[3]!).length;
     check(fixedBodyLen === 256 + 16 + 32, "fixed bucket ciphertext size exact");
+
+
+    // Blind index + pepper candidates via typed RPC (broker-only
+    // ring: 0 raw pepper/key bytes in V8 on this path).
+    const pepper = await pepperedHashCandidates(
+      ring, "rout-subscriber-hash", "ann@example.org");
+    check(pepper.map((c) => c.kid).join(",") === "v2,v1",
+      "pepper candidates current-first via broker");
+    // Byte-identical to the legacy TS construction, computed
+    // independently here from the synthetic fixture material.
+    for (const [kid, material] of [["v2", V2], ["v1", V1]] as const) {
+      const key = await crypto.subtle.importKey(
+        "raw", enc.encode(`rout-subscriber-hash-${kid}:${material}`),
+        { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign(
+        "HMAC", key, enc.encode("ann@example.org"));
+      const legacy = [...new Uint8Array(sig)]
+        .map((b) => b.toString(16).padStart(2, "0")).join("");
+      check(pepper.find((c) => c.kid === kid)?.hash === legacy,
+        `pepper ${kid} byte-identical to legacy TS HMAC`);
+    }
+    const blind = await blindIndexWithKeyring(
+      ring, "rout-subscriber-blind", "ann@example.org");
+    check(blind.kid === "v2" && /^[0-9a-f]{64}$/.test(blind.indexHex),
+      "blind index via broker (kid + 32-byte hex)");
+    const blindNorm = await blindIndexWithKeyring(
+      ring, "rout-subscriber-blind", "  Ann@Example.ORG ");
+    check(blindNorm.indexHex === blind.indexHex,
+      "blind normalization inside broker (trim + ASCII lowercase)");
+    const blindOther = await blindIndexWithKeyring(
+      ring, "rout-subscriber-blind", "bob@example.org");
+    check(blindOther.indexHex !== blind.indexHex,
+      "blind index differs per value");
+    check(blind.indexHex !== pepper[0]!.hash,
+      "blind index is not the pepper hash (domain separation)");
+    // Negatives: wrong purpose, kind/opcode mismatch both ways,
+    // invalid email shape -- all throw, none returns a fallback.
+    await throwsWith(
+      () => pepperedHashCandidates(ring, "other-label", "ann@example.org"),
+      "kr2_broker_index_refused_status_9", "pepper wrong purpose refused (allowlist)");
+    await throwsWith(
+      () => pepperedHashCandidates(
+        ring, "rout-subscriber-aes", "ann@example.org",
+        { brokerSlot: "SUBSCRIBER_ENCRYPTION_KEY" }),
+      "kr2_broker_index_refused_status_9", "seal slot probed as pepper refused (kind mismatch)");
+    await throwsWith(
+      () => blindIndexWithKeyring(
+        ring, "rout-subscriber-hash", "ann@example.org",
+        { brokerSlot: "SUBSCRIBER_ENCRYPTION_KEY_PEPPER" }),
+      "kr2_broker_index_refused_status_9", "pepper slot probed as blind refused (kind mismatch)");
+    await throwsWith(
+      () => blindIndexWithKeyring(ring, "rout-subscriber-blind", "not-an-email"),
+      "kr2_broker_index_refused_status_6", "blind invalid email shape refused");
+    await throwsWith(
+      () => blindIndexWithKeyring(ring, "rout-subscriber-blind", ""),
+      "kr2_broker_value_empty", "blind empty value refused client-side");
 
     // Framing refusals over the raw socket.
     const kr2Sock = join(running.runtime, "kr2.sock");
