@@ -81,7 +81,18 @@ build_one() { # $1=label $2=root $3=tz $4=hostname $5=user $6=jobs $7=umask $8=u
     [ -n "$cc_val" ] && printf 'export %s=%s\n' "$cc_var" "'$cc_val'"
     echo 'id; hostname'
     printf 'cd %s\n' "'$root/src'"
-    printf 'exec %s build --release --locked --offline --target %s --bins\n' "'$TOOLBIN/cargo'" "'$TARGET'"
+    # Each binary builds with exactly its own feature set
+    # (split TCB): rout-fetch=fetch, rout-activate=activate,
+    # rout-manifest-verify=none. Feature unification across
+    # binaries would put rustls/ring in rout-activate's graph.
+    for bin in "${BINS[@]}"; do
+      case "$bin" in
+        rout-fetch) feats="--no-default-features --features fetch" ;;
+        rout-activate) feats="--no-default-features --features activate" ;;
+        *) feats="--no-default-features" ;;
+      esac
+      printf '%s build --release --locked --offline --target %s %s --bin %s\n' "'$TOOLBIN/cargo'" "'$TARGET'" "$feats" "$bin"
+    done
   } > "$runner"
   chmod 755 "$runner"
   echo "REPRO build=$label root=$root tz=$tz host=$host user=$user jobs=$jobs umask=$um uidmode=$uidmode"

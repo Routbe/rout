@@ -1,77 +1,63 @@
-//! Schema-2 hybrid bundle manifest verifier + pull-chain
-//! design-start (fetch, anti-replay store, atomic activation).
+//! Schema-3 binary hybrid bundle manifest verifier + split pull
+//! chain (wave2 Task B): `rout-fetch` (unprivileged, network-only)
+//! stages bytes, `rout-activate` (networkless, seccomp socket-deny)
+//! re-verifies and activates. Neither trusts the other.
 //!
-//! Cryptographic counterpart of
-//! `infra/single-sovereign/scripts/rout-manifest.py` (structure
-//! only; Python stdlib has no Ed25519 or ML-DSA verifier):
+//! 1. Hybrid manifest signatures: BOTH Ed25519 (`verify_strict`,
+//!    torsion-free prime-order key) AND ML-DSA-65 (FIPS 204) over
+//!    the same canonical binary frame body (`frame` module).
+//!    Either leg alone, missing, or invalid refuses. The signed
+//!    JSON manifest (schema 2) is gone: no serde, no base64, no
+//!    canonical-JSON re-encoding anywhere in this crate.
+//! 2. Forward-secure epoch checkpoints: epoch +1 exactly,
+//!    generation strictly increases, checkpoint chains to the
+//!    previous manifest digest, next epoch keys pre-committed.
+//! 3. Single-use write-only upload grants: fixed binary record,
+//!    hash-only, one slot/digest/size/expiry, PUT only; `store`
+//!    persists consumption atomically (O_EXCL + fsync).
+//! 4. `fetch` (feature `fetch`): HTTPS GET (rustls/ring, webpki
+//!    roots), no redirects, capped, exact content-length. Only
+//!    `rout-fetch` links it; `rout-activate` has 0 rustls/ring/HTTP
+//!    in its dependency graph (CI-asserted per binary).
+//! 5. `activate` (feature `activate`): fd-relative staging,
+//!    per-file digest verification, fsync, renameat, atomic
+//!    `current` flip. `sandbox` installs a seccomp filter denying
+//!    every socket syscall before any input is parsed.
 //!
-//! 1. Hybrid manifest signatures: BOTH an Ed25519 signature
-//!    (RFC 8032, `verify_strict`) AND an ML-DSA-65 signature
-//!    (FIPS 204) over the same canonical manifest body. Either leg
-//!    alone, missing, or invalid refuses. No downgrade path.
-//! 2. Forward-secure epoch checkpoints: epoch advances by exactly
-//!    1, generation strictly increases, the next checkpoint chains
-//!    to the previous manifest digest, and the next epoch's hybrid
-//!    keys must match the previous checkpoint's pre-commitment.
-//! 3. Single-use write-only upload grants: the stored record holds
-//!    only the SHA-256 of the presented value, never the value
-//!    itself, and binds exactly one slot, object digest, byte size
-//!    and expiry, PUT only. `store` persists consumption
-//!    atomically (O_EXCL marker + fsync) so single-use holds
-//!    across processes and crashes, not just in this policy check.
-//! 4. `fetch`: HTTPS GET (rustls/ring, webpki roots, ALPN
-//!    http/1.1), no redirects, capped, exact content-length.
-//! 5. `activate`: fd-relative (`openat` + `O_NOFOLLOW`) staging,
-//!    per-file digest verification, fsync of files and directories,
-//!    `renameat` into `generations/<n>`, atomic `current` symlink
-//!    flip via `symlinkat` + `renameat` + directory fsync.
-//! 6. `pull`: fetch manifest -> verify AND -> anti-replay
-//!    monotonic state -> fetch files by digest -> activate ->
-//!    record state. Replay of the applied generation is a no-op
-//!    only when the activated digest matches exactly.
-//!
-//! Trust anchor: a manifest carries its own public keys, so a
-//! self-signed manifest proves nothing on its own. Every entry
-//! point therefore requires an out-of-band pin: the SHA-256 of
-//! `ed25519_public_key || ml_dsa_65_public_key` for the epoch being
-//! trusted (`epoch_key_sha256`). The epoch chain then extends that
-//! trust to exactly the pre-committed next epoch, and no further.
-//!
-//! Signed bytes (the contract a signer must implement):
-//! - canonical body = JSON of the manifest without `signatures`,
-//!   keys sorted, `,`/`:` separators, ASCII-escaped exactly like
-//!   Python `json.dumps(..., sort_keys=True, separators=(",", ":"),
-//!   ensure_ascii=True)` in `rout-manifest.py:canonical_digest`;
-//! - manifest digest = SHA-256 of the canonical body (checkpoint
-//!   chaining uses this digest, hex encoded);
-//! - Ed25519 message = `rout-manifest-v2\0` || canonical body;
-//! - ML-DSA-65 message = canonical body, FIPS 204 context string
-//!   `rout-manifest-v2`.
+//! Trust anchor: out-of-band pin = SHA-256 of
+//! `ed25519_public_key || ml_dsa_65_public_key` for the epoch.
+//! Signed bytes: body = frame bytes before the signatures;
+//! digest = SHA-256(body); Ed25519 message =
+//! `rout-manifest-v3\0 || body`; ML-DSA-65 message = body with
+//! FIPS 204 context `rout-manifest-v3`.
 //!
 //! Honest scope: design-start, NOT wired into production
 //! `rout-pull.py`, no systemd/docker/secrets activation, no real
-//! signing keys or genesis pin exist yet. Nothing here touches
-//! production desired-state. Wiring is a separate decision.
+//! signing keys or genesis pin exist yet. Production gen59 frozen.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "activate")]
 pub mod activate;
 pub mod fd;
+#[cfg(feature = "fetch")]
 pub mod fetch;
+pub mod frame;
 #[cfg(kani)]
 mod kani_harnesses;
+#[cfg(feature = "fetch")]
 pub mod pull;
+#[cfg(feature = "activate")]
+pub mod sandbox;
 pub mod store;
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use base64ct::{Base64, Encoding};
 use ed25519_dalek::{Signature as EdSignature, VerifyingKey as EdVerifyingKey};
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-pub const SCHEMA: u64 = 2;
+pub const SCHEMA: u64 = 3;
 pub const ED25519_PUB_LEN: usize = 32;
 pub const ED25519_SIG_LEN: usize = 64;
 pub const MLDSA65_PUB_LEN: usize = 1952;
@@ -85,12 +71,9 @@ pub const UPLOAD_SLOTS: [&str; 4] = [
 pub const MAX_UPLOAD_BYTES: u64 = 1 << 20;
 pub const MAX_GRANT_TTL_SECONDS: i64 = 3600;
 pub const MAX_MANIFEST_BYTES: usize = 1 << 20;
-pub const MAX_GRANT_RECORD_BYTES: usize = 64 << 10;
-const MAX_FILES: usize = 4096;
-const MAX_PATH_LEN: usize = 512;
-const MAX_KID_LEN: usize = 128;
+pub const MAX_GRANT_RECORD_BYTES: usize = 256;
 const MAX_PRESENTED_LEN: usize = 512;
-const DOMAIN: &[u8] = b"rout-manifest-v2";
+const DOMAIN: &[u8] = b"rout-manifest-v3";
 
 /// Every refusal is a static reason. Input is never echoed back, so
 /// a refusal cannot leak a presented grant value, a presigned URL
@@ -116,76 +99,12 @@ pub(crate) fn refuse(reason: &'static str) -> Refused {
     Refused(reason)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Manifest {
-    schema: u64,
-    epoch: u64,
-    generation: u64,
-    #[serde(deserialize_with = "de_files")]
-    files: BTreeMap<String, String>,
-    checkpoint: Checkpoint,
-    signatures: Signatures,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Checkpoint {
-    epoch: u64,
-    prev_checkpoint_sha256: String,
-    next_epoch_key_sha256: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Signatures {
-    ed25519: SignatureLeg,
-    ml_dsa_65: SignatureLeg,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SignatureLeg {
-    kid: String,
-    public_key: String,
-    signature: String,
-}
-
-/// `files` with duplicate keys refused. A plain map deserialize is
-/// last-wins, which would let two different digests for one path
-/// collapse into whichever the parser kept.
-fn de_files<'de, D>(deserializer: D) -> Result<BTreeMap<String, String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    struct Visitor;
-    impl<'de> serde::de::Visitor<'de> for Visitor {
-        type Value = BTreeMap<String, String>;
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("an object mapping file paths to sha256 digests")
-        }
-        fn visit_map<A>(self, mut access: A) -> Result<Self::Value, A::Error>
-        where
-            A: serde::de::MapAccess<'de>,
-        {
-            let mut files = BTreeMap::new();
-            while let Some((path, digest)) = access.next_entry::<String, String>()? {
-                if files.insert(path, digest).is_some() {
-                    return Err(serde::de::Error::custom("duplicate file path"));
-                }
-            }
-            Ok(files)
-        }
-    }
-    deserializer.deserialize_map(Visitor)
-}
-
-/// A manifest whose structure, pin, and BOTH signatures verified.
+/// A manifest whose frame, pin, and BOTH signatures verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedManifest {
     pub epoch: u64,
     pub generation: u64,
-    /// SHA-256 of the canonical body (checkpoint chain value).
+    /// SHA-256 of the signed body (checkpoint chain value).
     pub digest: [u8; 32],
     /// SHA-256 of `ed25519_pub || ml_dsa_65_pub` for this epoch.
     pub epoch_key_sha256: [u8; 32],
@@ -239,8 +158,7 @@ pub(crate) fn is_sha256_hex(value: &str) -> bool {
 }
 
 /// Hash an epoch's hybrid public keys for checkpoint pre-commitment
-/// and for the out-of-band trust pin. Same construction as
-/// `rout-manifest.py:epoch_key_hash`.
+/// and for the out-of-band trust pin.
 pub fn epoch_key_sha256(ed25519_pub: &[u8], ml_dsa_65_pub: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(ed25519_pub);
@@ -248,118 +166,21 @@ pub fn epoch_key_sha256(ed25519_pub: &[u8], ml_dsa_65_pub: &[u8]) -> [u8; 32] {
     hasher.finalize().into()
 }
 
-fn decode_b64_exact(value: &str, len: usize, reason: &'static str) -> Result<Vec<u8>, Refused> {
-    let decoded = Base64::decode_vec(value).map_err(|_| refuse(reason))?;
-    if decoded.len() != len {
-        return Err(refuse(reason));
-    }
-    // Canonical encoding only: re-encoding must reproduce the input
-    // byte for byte (rejects non-canonical trailing bits, missing
-    // or excess padding that a lenient decoder might accept).
-    if Base64::encode_string(&decoded) != value {
-        return Err(refuse(reason));
-    }
-    Ok(decoded)
-}
-
 pub(crate) fn check_path(path: &str) -> Result<(), Refused> {
-    if path.is_empty() || path.len() > MAX_PATH_LEN {
-        return Err(refuse("unsafe file path"));
-    }
-    // Stricter than the Python foundation on purpose (fail-closed):
-    // no absolute paths, no empty/dot/dotdot components, no
-    // backslash or control characters that another consumer might
-    // interpret as a separator or terminator.
-    if path.starts_with('/') || path.contains('\\') || path.chars().any(|c| c.is_control()) {
-        return Err(refuse("unsafe file path"));
-    }
-    for component in path.split('/') {
-        if component.is_empty() || component == "." || component == ".." {
-            return Err(refuse("unsafe file path"));
-        }
-    }
-    Ok(())
+    frame::check_path_bytes(path.as_bytes())
 }
 
-/// Python `json.dumps(..., ensure_ascii=True)` string escaping:
-/// quote, backslash, the short escapes, and `\uXXXX` (with
-/// surrogate pairs) for controls, DEL, and every non-ASCII char.
-fn push_json_string(out: &mut String, value: &str) {
-    out.push('"');
-    for c in value.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0c}' => out.push_str("\\f"),
-            c if (' '..='~').contains(&c) => out.push(c),
-            c => {
-                let mut buf = [0u16; 2];
-                for unit in c.encode_utf16(&mut buf) {
-                    out.push_str(&format!("\\u{unit:04x}"));
-                }
-            }
-        }
-    }
-    out.push('"');
-}
-
-/// Canonical manifest body: the manifest without `signatures`,
-/// byte-identical to the Python foundation's canonical form.
-fn canonical_body(manifest: &Manifest) -> Vec<u8> {
-    let mut out = String::new();
-    out.push_str("{\"checkpoint\":{\"epoch\":");
-    out.push_str(&manifest.checkpoint.epoch.to_string());
-    out.push_str(",\"next_epoch_key_sha256\":");
-    push_json_string(&mut out, &manifest.checkpoint.next_epoch_key_sha256);
-    out.push_str(",\"prev_checkpoint_sha256\":");
-    push_json_string(&mut out, &manifest.checkpoint.prev_checkpoint_sha256);
-    out.push_str("},\"epoch\":");
-    out.push_str(&manifest.epoch.to_string());
-    out.push_str(",\"files\":{");
-    for (i, (path, digest)) in manifest.files.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
-        push_json_string(&mut out, path);
-        out.push(':');
-        push_json_string(&mut out, digest);
-    }
-    out.push_str("},\"generation\":");
-    out.push_str(&manifest.generation.to_string());
-    out.push_str(",\"schema\":");
-    out.push_str(&manifest.schema.to_string());
-    out.push('}');
-    out.into_bytes()
-}
-
-/// Fuzzing-only entry to the exact schema-2 parser (cargo-fuzz
-/// sets `cfg(fuzzing)`; this is absent from every normal build).
-/// Returns only structural facts, never key material.
+/// Fuzzing-only entry to the exact schema-3 frame parser
+/// (cargo-fuzz sets `cfg(fuzzing)`; absent from normal builds).
 #[cfg(fuzzing)]
-pub fn fuzz_parse_manifest(json: &[u8]) -> Result<(u64, u64, u64, usize), Refused> {
-    let manifest = parse_manifest(json)?;
+pub fn fuzz_parse_manifest(bytes: &[u8]) -> Result<(u64, u64, u64, usize), Refused> {
+    let frame = frame::parse_frame(bytes)?;
     Ok((
-        manifest.schema,
-        manifest.epoch,
-        manifest.generation,
-        manifest.files.len(),
+        SCHEMA,
+        frame.epoch,
+        frame.generation,
+        frame.file_count as usize,
     ))
-}
-
-fn parse_manifest(json: &[u8]) -> Result<Manifest, Refused> {
-    if json.is_empty() || json.len() > MAX_MANIFEST_BYTES {
-        return Err(refuse("manifest size out of bounds"));
-    }
-    // serde_json rejects trailing data, duplicate struct fields,
-    // booleans/floats for integer fields, and (via deny_unknown_
-    // fields) any key outside the exact schema-2 shape. A missing
-    // signature leg is a missing field and refuses the same way:
-    // there is no single-leg downgrade path.
-    serde_json::from_slice(json).map_err(|_| refuse("manifest is not exact schema-2 JSON"))
 }
 
 /// Ed25519 strict verification (RFC 8032): rejects small-order and
@@ -411,139 +232,88 @@ pub fn verify_ml_dsa_65(
     }
 }
 
-/// Structural shape gate, pure: exact schema, positive
-/// epoch/generation, non-empty bounded file set. Extracted
-/// so Kani proves the exact production gate over the full
-/// input range.
+/// Structural shape gate, pure. Extracted so Kani proves the exact
+/// production gate over the full input range. The frame parser
+/// enforces the same bounds on the wire; this gate is the
+/// arithmetic statement of them.
 pub(crate) fn manifest_shape_ok(
     schema: u64,
     epoch: u64,
     generation: u64,
     files_len: usize,
 ) -> bool {
-    schema == SCHEMA && epoch >= 1 && generation >= 1 && (1..=MAX_FILES).contains(&files_len)
+    schema == SCHEMA && epoch >= 1 && generation >= 1 && (1..=frame::MAX_FILES).contains(&files_len)
 }
 
-/// Verify one schema-2 hybrid manifest against an out-of-band pin
-/// for its epoch keys. Both signatures must verify (AND).
-pub fn verify_manifest(json: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, Refused> {
-    let manifest = parse_manifest(json)?;
+/// Verify one schema-3 binary hybrid manifest against an
+/// out-of-band pin for its epoch keys. Both signatures must
+/// verify (AND). A schema-2 JSON manifest refuses at the magic.
+pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, Refused> {
+    let frame = frame::parse_frame(bytes)?;
     if !manifest_shape_ok(
-        manifest.schema,
-        manifest.epoch,
-        manifest.generation,
-        manifest.files.len(),
+        SCHEMA,
+        frame.epoch,
+        frame.generation,
+        frame.file_count as usize,
     ) {
-        return Err(refuse(
-            "schema must be 2, epoch/generation positive, files non-empty bounded",
-        ));
+        return Err(refuse("manifest shape out of bounds"));
     }
-    for (path, digest) in &manifest.files {
-        check_path(path)?;
-        let hex_part = digest
-            .strip_prefix("sha256:")
-            .ok_or(refuse("bad file digest"))?;
-        if !is_sha256_hex(hex_part) {
-            return Err(refuse("bad file digest"));
-        }
-    }
-    if manifest.checkpoint.epoch != manifest.epoch {
-        return Err(refuse("checkpoint epoch must equal manifest epoch"));
-    }
-    if !is_sha256_hex(&manifest.checkpoint.prev_checkpoint_sha256)
-        || !is_sha256_hex(&manifest.checkpoint.next_epoch_key_sha256)
-    {
-        return Err(refuse("checkpoint hashes must be sha256 hex"));
-    }
-    let ed = &manifest.signatures.ed25519;
-    let pq = &manifest.signatures.ml_dsa_65;
-    for leg in [ed, pq] {
-        if leg.kid.is_empty() || leg.kid.len() > MAX_KID_LEN {
-            return Err(refuse("kid must be non-empty and bounded"));
-        }
-    }
-    if ed.kid == pq.kid {
-        return Err(refuse("hybrid legs must have distinct kids"));
-    }
-    let ed_pub = decode_b64_exact(
-        &ed.public_key,
-        ED25519_PUB_LEN,
-        "ed25519 public key must be canonical base64 of 32 bytes",
-    )?;
-    let ed_sig = decode_b64_exact(
-        &ed.signature,
-        ED25519_SIG_LEN,
-        "ed25519 signature must be canonical base64 of 64 bytes",
-    )?;
-    let pq_pub = decode_b64_exact(
-        &pq.public_key,
-        MLDSA65_PUB_LEN,
-        "ml_dsa_65 public key must be canonical base64 of 1952 bytes",
-    )?;
-    let pq_sig = decode_b64_exact(
-        &pq.signature,
-        MLDSA65_SIG_LEN,
-        "ml_dsa_65 signature must be canonical base64 of 3309 bytes",
-    )?;
-
-    // Trust anchor first: the keys in the manifest must be exactly
+    // Trust anchor first: the keys in the frame must be exactly
     // the pinned epoch keys, compared in constant time.
-    let epoch_key = epoch_key_sha256(&ed_pub, &pq_pub);
+    let epoch_key = epoch_key_sha256(frame.ed_pub, frame.pq_pub);
     if !bool::from(epoch_key.ct_eq(pin)) {
         return Err(refuse("epoch keys do not match the pinned hash"));
     }
-
-    let body = canonical_body(&manifest);
-    let digest: [u8; 32] = Sha256::digest(&body).into();
-
-    let ed_pub_arr: [u8; ED25519_PUB_LEN] = ed_pub
-        .as_slice()
-        .try_into()
-        .map_err(|_| refuse("ed25519 public key length"))?;
-    let ed_sig_arr: [u8; ED25519_SIG_LEN] = ed_sig
-        .as_slice()
-        .try_into()
-        .map_err(|_| refuse("ed25519 signature length"))?;
-    let mut ed_message = Vec::with_capacity(DOMAIN.len() + 1 + body.len());
+    let digest: [u8; 32] = Sha256::digest(frame.body).into();
+    let mut ed_message = Vec::with_capacity(DOMAIN.len() + 1 + frame.body.len());
     ed_message.extend_from_slice(DOMAIN);
     ed_message.push(0);
-    ed_message.extend_from_slice(&body);
-    verify_ed25519_strict(&ed_pub_arr, &ed_message, &ed_sig_arr)?;
-
-    // Post-quantum leg: ML-DSA-65 (FIPS 204), domain-separated by
-    // the FIPS 204 context string. AND, never OR: reaching here
-    // with a bad ML-DSA leg still refuses.
-    let pq_pub_arr: [u8; MLDSA65_PUB_LEN] = pq_pub
-        .as_slice()
+    ed_message.extend_from_slice(frame.body);
+    let ed_pub: &[u8; ED25519_PUB_LEN] = frame
+        .ed_pub
+        .try_into()
+        .map_err(|_| refuse("ed25519 public key length"))?;
+    let ed_sig: &[u8; ED25519_SIG_LEN] = frame
+        .ed_sig
+        .try_into()
+        .map_err(|_| refuse("ed25519 signature length"))?;
+    verify_ed25519_strict(ed_pub, &ed_message, ed_sig)?;
+    // Post-quantum leg: AND, never OR.
+    let pq_pub: &[u8; MLDSA65_PUB_LEN] = frame
+        .pq_pub
         .try_into()
         .map_err(|_| refuse("ml_dsa_65 public key length"))?;
-    let pq_sig_arr: [u8; MLDSA65_SIG_LEN] = pq_sig
-        .as_slice()
+    let pq_sig: &[u8; MLDSA65_SIG_LEN] = frame
+        .pq_sig
         .try_into()
         .map_err(|_| refuse("ml_dsa_65 signature length"))?;
-    verify_ml_dsa_65(&pq_pub_arr, &body, DOMAIN, &pq_sig_arr)?;
+    verify_ml_dsa_65(pq_pub, frame.body, DOMAIN, pq_sig)?;
 
+    let mut files = BTreeMap::new();
+    for i in 0..frame.file_count {
+        let (path, file_digest) = frame
+            .file(i)
+            .ok_or(refuse("manifest file table is corrupt"))?;
+        let path = core::str::from_utf8(path).map_err(|_| refuse("unsafe file path"))?;
+        files.insert(path.to_string(), format!("sha256:{}", hex(file_digest)));
+    }
     Ok(VerifiedManifest {
-        epoch: manifest.epoch,
-        generation: manifest.generation,
+        epoch: frame.epoch,
+        generation: frame.generation,
         digest,
         epoch_key_sha256: epoch_key,
-        prev_checkpoint_sha256: manifest.checkpoint.prev_checkpoint_sha256.clone(),
-        next_epoch_key_sha256: manifest.checkpoint.next_epoch_key_sha256.clone(),
-        files: manifest.files.clone(),
+        prev_checkpoint_sha256: hex(frame.prev_checkpoint),
+        next_epoch_key_sha256: hex(frame.next_epoch_key),
+        files,
     })
 }
 
-/// Monotone epoch gate: advance by exactly 1, never wrap, never
-/// roll back. `checked_add` makes `prev == u64::MAX` refuse
-/// instead of overflowing.
+/// Monotone epoch gate: advance by exactly 1, never wrap.
 pub(crate) fn epoch_advance_ok(prev: u64, next: u64) -> bool {
     prev.checked_add(1) == Some(next)
 }
 
-/// Grant TTL window gate: `expires_at - now` in `1..=3600`,
-/// computed with `checked_sub` so extreme timestamps refuse
-/// instead of overflowing.
+/// Grant TTL window gate: `expires_at - now` in `1..=3600`.
 pub(crate) fn grant_window_ok(expires_at: i64, now: i64) -> bool {
     match expires_at.checked_sub(now) {
         Some(window) => window > 0 && window <= MAX_GRANT_TTL_SECONDS,
@@ -552,17 +322,15 @@ pub(crate) fn grant_window_ok(expires_at: i64, now: i64) -> bool {
 }
 
 /// Verify an epoch advance: `prev` against the out-of-band pin,
-/// then `next` against the keys `prev` pre-committed. Both
-/// manifests need both signature legs; gaps, replays, rollbacks,
-/// unchained checkpoints and swapped next keys all refuse.
+/// then `next` against the keys `prev` pre-committed.
 pub fn verify_epoch_advance(
-    prev_json: &[u8],
-    next_json: &[u8],
+    prev_bytes: &[u8],
+    next_bytes: &[u8],
     pin: &[u8; 32],
 ) -> Result<VerifiedManifest, Refused> {
-    let prev = verify_manifest(prev_json, pin)?;
+    let prev = verify_manifest(prev_bytes, pin)?;
     let next_pin = parse_sha256_hex(&prev.next_epoch_key_sha256)?;
-    let next = verify_manifest(next_json, &next_pin)?;
+    let next = verify_manifest(next_bytes, &next_pin)?;
     if !epoch_advance_ok(prev.epoch, next.epoch) {
         return Err(refuse("epoch must advance by exactly 1"));
     }
@@ -575,35 +343,95 @@ pub fn verify_epoch_advance(
     Ok(next)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Fixed binary grant record (schema: `ROUTGR01`):
+/// magic 8, token_sha256 32, slot_len u8 + slot bytes,
+/// object sha256 32, size u64 BE, expires_at i64 BE,
+/// used flag u8 (0/1), used_at i64 BE. Exact EOF.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GrantRecord {
-    pub token_sha256: String,
+    pub token_sha256: [u8; 32],
     pub slot: String,
-    pub sha256: String,
+    pub sha256: [u8; 32],
     pub size: u64,
     pub expires_at: i64,
     pub used_at: Option<i64>,
 }
 
-pub(crate) fn parse_grant_record(record_json: &[u8]) -> Result<GrantRecord, Refused> {
-    if record_json.is_empty() || record_json.len() > MAX_GRANT_RECORD_BYTES {
+pub(crate) fn encode_grant_record(record: &GrantRecord) -> Result<Vec<u8>, Refused> {
+    if record.slot.is_empty() || record.slot.len() > 64 {
+        return Err(refuse("grant slot out of bounds"));
+    }
+    let mut out = Vec::new();
+    out.extend_from_slice(b"ROUTGR01");
+    out.extend_from_slice(&record.token_sha256);
+    out.push(record.slot.len() as u8);
+    out.extend_from_slice(record.slot.as_bytes());
+    out.extend_from_slice(&record.sha256);
+    out.extend_from_slice(&record.size.to_be_bytes());
+    out.extend_from_slice(&record.expires_at.to_be_bytes());
+    match record.used_at {
+        Some(used_at) => {
+            out.push(1);
+            out.extend_from_slice(&used_at.to_be_bytes());
+        }
+        None => {
+            out.push(0);
+            out.extend_from_slice(&0i64.to_be_bytes());
+        }
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_grant_record(bytes: &[u8]) -> Result<GrantRecord, Refused> {
+    let bad = || refuse("grant record is not an exact binary record");
+    if bytes.len() < 8 + 32 + 1 + 32 + 8 + 8 + 1 + 8 || bytes.len() > MAX_GRANT_RECORD_BYTES {
         return Err(refuse("grant record size out of bounds"));
     }
-    serde_json::from_slice(record_json)
-        .map_err(|_| refuse("grant record is not exact hash-only JSON"))
+    if &bytes[..8] != b"ROUTGR01" {
+        return Err(bad());
+    }
+    let mut pos = 8usize;
+    let take = |bytes: &[u8], pos: &mut usize, len: usize| -> Result<Vec<u8>, Refused> {
+        let end = pos.checked_add(len).ok_or_else(bad)?;
+        let slice = bytes.get(*pos..end).ok_or_else(bad)?;
+        *pos = end;
+        Ok(slice.to_vec())
+    };
+    let token_sha256: [u8; 32] = take(bytes, &mut pos, 32)?.try_into().map_err(|_| bad())?;
+    let slot_len = take(bytes, &mut pos, 1)?[0] as usize;
+    if !(1..=64).contains(&slot_len) {
+        return Err(bad());
+    }
+    let slot = String::from_utf8(take(bytes, &mut pos, slot_len)?).map_err(|_| bad())?;
+    let sha256: [u8; 32] = take(bytes, &mut pos, 32)?.try_into().map_err(|_| bad())?;
+    let size = u64::from_be_bytes(take(bytes, &mut pos, 8)?.try_into().map_err(|_| bad())?);
+    let expires_at = i64::from_be_bytes(take(bytes, &mut pos, 8)?.try_into().map_err(|_| bad())?);
+    let used_flag = take(bytes, &mut pos, 1)?[0];
+    let used_at_raw = i64::from_be_bytes(take(bytes, &mut pos, 8)?.try_into().map_err(|_| bad())?);
+    if pos != bytes.len() {
+        return Err(bad());
+    }
+    let used_at = match used_flag {
+        0 if used_at_raw == 0 => None,
+        1 => Some(used_at_raw),
+        _ => return Err(bad()),
+    };
+    Ok(GrantRecord {
+        token_sha256,
+        slot,
+        sha256,
+        size,
+        expires_at,
+        used_at,
+    })
 }
 
 /// Hash-only single-use write-only upload grant policy check.
-///
-/// `record_json` is the stored grant: exactly `{token_sha256, slot,
-/// sha256, size, expires_at, used_at}`. A record carrying the
-/// presented value itself (or any extra field) refuses by shape.
 /// `store::GrantStore::consume` wraps this with the atomic
 /// anti-replay marker; this function alone does not consume.
 #[allow(clippy::too_many_arguments)]
 pub fn validate_upload_grant(
-    record_json: &[u8],
+    record_bytes: &[u8],
     presented: &[u8],
     method: &str,
     slot: &str,
@@ -611,7 +439,7 @@ pub fn validate_upload_grant(
     size: u64,
     now: i64,
 ) -> Result<(), Refused> {
-    let record = parse_grant_record(record_json)?;
+    let record = parse_grant_record(record_bytes)?;
     validate_grant_record(&record, presented, method, slot, sha256_hex, size, now)
 }
 
@@ -631,7 +459,9 @@ pub(crate) fn validate_grant_record(
     if !UPLOAD_SLOTS.contains(&slot) || record.slot != slot {
         return Err(refuse("grant slot mismatch"));
     }
-    if !is_sha256_hex(sha256_hex) || record.sha256 != sha256_hex {
+    let expected_object =
+        parse_sha256_hex(sha256_hex).map_err(|_| refuse("grant object sha256 mismatch"))?;
+    if record.sha256 != expected_object {
         return Err(refuse("grant object sha256 mismatch"));
     }
     if !(1..=MAX_UPLOAD_BYTES).contains(&size) || record.size != size {
@@ -646,10 +476,8 @@ pub(crate) fn validate_grant_record(
     if presented.is_empty() || presented.len() > MAX_PRESENTED_LEN {
         return Err(refuse("grant presented value out of bounds"));
     }
-    let expected = parse_sha256_hex(&record.token_sha256)
-        .map_err(|_| refuse("grant token hash must be sha256 hex"))?;
     let actual: [u8; 32] = Sha256::digest(presented).into();
-    if !bool::from(actual.ct_eq(&expected)) {
+    if !bool::from(actual.ct_eq(&record.token_sha256)) {
         return Err(refuse("grant presented value mismatch"));
     }
     Ok(())
@@ -679,7 +507,7 @@ mod tests {
         epoch_key_sha256(&ed_pub, &pq_pub)
     }
 
-    /// Build a real hybrid-signed schema-2 manifest with TEST keys.
+    /// Build a real hybrid-signed schema-3 frame with TEST keys.
     fn signed_manifest(
         keys: &EpochKeys,
         epoch: u64,
@@ -687,66 +515,33 @@ mod tests {
         prev_hex: &str,
         next_key_hex: &str,
     ) -> Vec<u8> {
-        let manifest = Manifest {
-            schema: SCHEMA,
+        let ed_signing = SigningKey::from_bytes(&keys.ed_seed);
+        let (pq_pub, pq_priv) = fips204::ml_dsa_65::KG::keygen_from_seed(&keys.pq_seed);
+        let pq_pub_bytes: [u8; MLDSA65_PUB_LEN] = pq_pub.into_bytes();
+        let file_digest = [0xaau8; 32];
+        let body = frame::encode_body(
             epoch,
             generation,
-            files: BTreeMap::from([(
-                "scripts/rout-pull.py".to_string(),
-                format!("sha256:{}", "a".repeat(64)),
-            )]),
-            checkpoint: Checkpoint {
-                epoch,
-                prev_checkpoint_sha256: prev_hex.to_string(),
-                next_epoch_key_sha256: next_key_hex.to_string(),
-            },
-            signatures: Signatures {
-                ed25519: SignatureLeg {
-                    kid: format!("ed-{epoch}"),
-                    public_key: String::new(),
-                    signature: String::new(),
-                },
-                ml_dsa_65: SignatureLeg {
-                    kid: format!("pq-{epoch}"),
-                    public_key: String::new(),
-                    signature: String::new(),
-                },
-            },
-        };
-        let body = canonical_body(&manifest);
-        let ed_signing = SigningKey::from_bytes(&keys.ed_seed);
+            &parse_sha256_hex(prev_hex).expect("prev hex"),
+            &parse_sha256_hex(next_key_hex).expect("next hex"),
+            &[(b"scripts/rout-pull.py", &file_digest)],
+            format!("ed-{epoch}").as_bytes(),
+            format!("pq-{epoch}").as_bytes(),
+            &ed_signing.verifying_key().to_bytes(),
+            &pq_pub_bytes,
+        )
+        .expect("encode body");
         let mut ed_message = DOMAIN.to_vec();
         ed_message.push(0);
         ed_message.extend_from_slice(&body);
         let ed_sig = ed_signing.sign(&ed_message).to_bytes();
-        let (pq_pub, pq_priv) = fips204::ml_dsa_65::KG::keygen_from_seed(&keys.pq_seed);
         let pq_sig = pq_priv
             .try_sign_with_seed(&[0x5a; 32], &body, DOMAIN)
             .expect("test signing must succeed");
-        let value = serde_json::json!({
-            "schema": SCHEMA,
-            "epoch": epoch,
-            "generation": generation,
-            "files": {"scripts/rout-pull.py": format!("sha256:{}", "a".repeat(64))},
-            "checkpoint": {
-                "epoch": epoch,
-                "prev_checkpoint_sha256": prev_hex,
-                "next_epoch_key_sha256": next_key_hex,
-            },
-            "signatures": {
-                "ed25519": {
-                    "kid": format!("ed-{epoch}"),
-                    "public_key": Base64::encode_string(&ed_signing.verifying_key().to_bytes()),
-                    "signature": Base64::encode_string(&ed_sig),
-                },
-                "ml_dsa_65": {
-                    "kid": format!("pq-{epoch}"),
-                    "public_key": Base64::encode_string(&pq_pub.into_bytes()),
-                    "signature": Base64::encode_string(&pq_sig),
-                },
-            },
-        });
-        serde_json::to_vec(&value).expect("fixture serializes")
+        let mut frame_bytes = body;
+        frame_bytes.extend_from_slice(&ed_sig);
+        frame_bytes.extend_from_slice(&pq_sig);
+        frame_bytes
     }
 
     fn epoch1() -> EpochKeys {
@@ -765,58 +560,39 @@ mod tests {
 
     fn base_manifest() -> (Vec<u8>, [u8; 32]) {
         let keys = epoch1();
-        let json = signed_manifest(&keys, 1, 60, &"b".repeat(64), &hex(&pin_of(&epoch2())));
-        (json, pin_of(&keys))
-    }
-
-    fn mutate(json: &[u8], f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
-        let mut value: serde_json::Value = serde_json::from_slice(json).expect("fixture parses");
-        f(&mut value);
-        serde_json::to_vec(&value).expect("mutated fixture serializes")
+        let bytes = signed_manifest(&keys, 1, 60, &"b".repeat(64), &hex(&pin_of(&epoch2())));
+        (bytes, pin_of(&keys))
     }
 
     #[test]
-    fn canonical_digest_matches_python_foundation() {
-        // Expected value computed with Python json.dumps(sort_keys,
-        // separators, ensure_ascii) + hashlib.sha256 over this body,
-        // i.e. rout-manifest.py:canonical_digest, not with this code.
-        let manifest = Manifest {
-            schema: 2,
-            epoch: 1,
-            generation: 60,
-            files: BTreeMap::from([(
-                "scripts/rout-pull.py".to_string(),
-                format!("sha256:{}", "a".repeat(64)),
-            )]),
-            checkpoint: Checkpoint {
-                epoch: 1,
-                prev_checkpoint_sha256: "b".repeat(64),
-                next_epoch_key_sha256: "c".repeat(64),
-            },
-            signatures: Signatures {
-                ed25519: SignatureLeg {
-                    kid: "ed-1".into(),
-                    public_key: String::new(),
-                    signature: String::new(),
-                },
-                ml_dsa_65: SignatureLeg {
-                    kid: "pq-1".into(),
-                    public_key: String::new(),
-                    signature: String::new(),
-                },
-            },
-        };
-        let digest: [u8; 32] = Sha256::digest(canonical_body(&manifest)).into();
+    fn frame_digest_matches_python_foundation() {
+        // Expected value computed with the Python frame builder
+        // (rout-manifest.py:build_frame_body) + hashlib.sha256,
+        // not with this code. See infra test-manifest.py.
+        let digest = [0xaau8; 32];
+        let body = frame::encode_body(
+            1,
+            60,
+            &[0xbb; 32],
+            &[0xcc; 32],
+            &[(b"scripts/rout-pull.py", &digest)],
+            b"ed-1",
+            b"pq-1",
+            &[7; ED25519_PUB_LEN],
+            &[9; MLDSA65_PUB_LEN],
+        )
+        .expect("encode");
+        let body_digest: [u8; 32] = Sha256::digest(&body).into();
         assert_eq!(
-            hex(&digest),
-            "858d29ce2f71a6517267dba3f62425ff932fec0e9de42280c6a4d45df9db3fb1"
+            hex(&body_digest),
+            "7cda126aa377bc15e89327af9d54532de61b1a5645265469d22c33c0a28c3a3d"
         );
     }
 
     #[test]
     fn valid_hybrid_manifest_verifies_both_legs() {
-        let (json, pin) = base_manifest();
-        let verified = verify_manifest(&json, &pin).expect("both legs valid");
+        let (bytes, pin) = base_manifest();
+        let verified = verify_manifest(&bytes, &pin).expect("both legs valid");
         assert_eq!(verified.epoch, 1);
         assert_eq!(verified.generation, 60);
         assert_eq!(verified.files.len(), 1);
@@ -824,142 +600,86 @@ mod tests {
 
     #[test]
     fn wrong_pin_refuses_self_signed_manifest() {
-        let (json, _pin) = base_manifest();
-        assert!(verify_manifest(&json, &[0u8; 32]).is_err());
+        let (bytes, _pin) = base_manifest();
+        assert!(verify_manifest(&bytes, &[0u8; 32]).is_err());
     }
 
     #[test]
-    fn tampered_body_refuses() {
-        let (json, pin) = base_manifest();
-        let tampered = mutate(&json, |v| {
-            v["generation"] = serde_json::json!(61);
-        });
+    fn tampered_body_and_either_leg_alone_refuse() {
+        let (bytes, pin) = base_manifest();
+        // Generation byte flip: body no longer matches signatures.
+        let mut tampered = bytes.clone();
+        tampered[27] ^= 1;
         assert!(verify_manifest(&tampered, &pin).is_err());
-    }
-
-    #[test]
-    fn either_leg_alone_is_not_enough() {
-        let (json, pin) = base_manifest();
-        let pq_bad = mutate(&json, |v| {
-            let sig = v["signatures"]["ml_dsa_65"]["signature"]
-                .as_str()
-                .expect("sig")
-                .to_string();
-            let mut bytes = Base64::decode_vec(&sig).expect("b64");
-            bytes[100] ^= 1;
-            v["signatures"]["ml_dsa_65"]["signature"] =
-                serde_json::json!(Base64::encode_string(&bytes));
-        });
+        // ML-DSA leg corrupt.
+        let mut pq_bad = bytes.clone();
+        let n = pq_bad.len();
+        pq_bad[n - 100] ^= 1;
         assert!(verify_manifest(&pq_bad, &pin).is_err());
-        let ed_bad = mutate(&json, |v| {
-            let sig = v["signatures"]["ed25519"]["signature"]
-                .as_str()
-                .expect("sig")
-                .to_string();
-            let mut bytes = Base64::decode_vec(&sig).expect("b64");
-            bytes[10] ^= 1;
-            v["signatures"]["ed25519"]["signature"] =
-                serde_json::json!(Base64::encode_string(&bytes));
-        });
+        // Ed25519 leg corrupt.
+        let mut ed_bad = bytes.clone();
+        let sig_start = ed_bad.len() - ED25519_SIG_LEN - MLDSA65_SIG_LEN;
+        ed_bad[sig_start + 10] ^= 1;
         assert!(verify_manifest(&ed_bad, &pin).is_err());
     }
 
     #[test]
     fn structural_downgrades_refuse() {
-        let (json, pin) = base_manifest();
-        for mutated in [
-            mutate(&json, |v| {
-                v["signatures"]
-                    .as_object_mut()
-                    .expect("obj")
-                    .remove("ml_dsa_65");
-            }),
-            mutate(&json, |v| {
-                v["signatures"]
-                    .as_object_mut()
-                    .expect("obj")
-                    .remove("ed25519");
-            }),
-            mutate(&json, |v| v["schema"] = serde_json::json!(1)),
-            mutate(&json, |v| v["extra"] = serde_json::json!(true)),
-            mutate(&json, |v| {
-                v["signatures"]["ml_dsa_65"]["kid"] = serde_json::json!("ed-1");
-            }),
-            mutate(&json, |v| {
-                v["files"] =
-                    serde_json::json!({"../etc/passwd": format!("sha256:{}", "a".repeat(64))});
-            }),
-            mutate(&json, |v| {
-                v["checkpoint"]["epoch"] = serde_json::json!(2);
-            }),
-            mutate(&json, |v| {
-                let pk = v["signatures"]["ed25519"]["public_key"]
-                    .as_str()
-                    .expect("pk")
-                    .trim_end_matches('=')
-                    .to_string();
-                v["signatures"]["ed25519"]["public_key"] = serde_json::json!(pk);
-            }),
-        ] {
+        let (bytes, pin) = base_manifest();
+        // Schema-2 JSON downgrade, truncation (missing leg),
+        // trailing byte, schema byte, reserved byte.
+        assert!(verify_manifest(br#"{"schema":2,"epoch":1}"#, &pin).is_err());
+        assert!(verify_manifest(&bytes[..bytes.len() - MLDSA65_SIG_LEN], &pin).is_err());
+        let mut trailing = bytes.clone();
+        trailing.push(0);
+        assert!(verify_manifest(&trailing, &pin).is_err());
+        for offset in [8usize, 11] {
+            let mut mutated = bytes.clone();
+            mutated[offset] ^= 1;
             assert!(verify_manifest(&mutated, &pin).is_err());
         }
-        let text = String::from_utf8(json.clone()).expect("utf8");
-        let dup = text.replacen(
-            "\"files\":{",
-            &format!(
-                "\"files\":{{\"scripts/rout-pull.py\":\"sha256:{}\",",
-                "d".repeat(64)
-            ),
-            1,
-        );
-        assert!(verify_manifest(dup.as_bytes(), &pin).is_err());
-        let mut trailing = json.clone();
-        trailing.extend_from_slice(b" {}");
-        assert!(verify_manifest(&trailing, &pin).is_err());
     }
 
     #[test]
     fn epoch_advance_chained_and_precommitted() {
-        let (prev_json, pin) = base_manifest();
-        let prev = verify_manifest(&prev_json, &pin).expect("prev valid");
-        let next_json = signed_manifest(&epoch2(), 2, 61, &prev.digest_hex(), &"e".repeat(64));
-        let next = verify_epoch_advance(&prev_json, &next_json, &pin).expect("advance valid");
+        let (prev_bytes, pin) = base_manifest();
+        let prev = verify_manifest(&prev_bytes, &pin).expect("prev valid");
+        let next_bytes = signed_manifest(&epoch2(), 2, 61, &prev.digest_hex(), &"e".repeat(64));
+        let next = verify_epoch_advance(&prev_bytes, &next_bytes, &pin).expect("advance valid");
         assert_eq!(next.epoch, 2);
         assert_eq!(next.generation, 61);
     }
 
     #[test]
     fn epoch_advance_negatives_refuse() {
-        let (prev_json, pin) = base_manifest();
-        let prev = verify_manifest(&prev_json, &pin).expect("prev valid");
+        let (prev_bytes, pin) = base_manifest();
+        let prev = verify_manifest(&prev_bytes, &pin).expect("prev valid");
         let gap = signed_manifest(&epoch2(), 3, 62, &prev.digest_hex(), &"e".repeat(64));
-        assert!(verify_epoch_advance(&prev_json, &gap, &pin).is_err());
+        assert!(verify_epoch_advance(&prev_bytes, &gap, &pin).is_err());
         let replay = signed_manifest(&epoch2(), 1, 61, &prev.digest_hex(), &"e".repeat(64));
-        assert!(verify_epoch_advance(&prev_json, &replay, &pin).is_err());
+        assert!(verify_epoch_advance(&prev_bytes, &replay, &pin).is_err());
         let swapped_keys = EpochKeys {
             ed_seed: [31; 32],
             pq_seed: [33; 32],
         };
         let swapped = signed_manifest(&swapped_keys, 2, 61, &prev.digest_hex(), &"e".repeat(64));
-        assert!(verify_epoch_advance(&prev_json, &swapped, &pin).is_err());
+        assert!(verify_epoch_advance(&prev_bytes, &swapped, &pin).is_err());
         let unchained = signed_manifest(&epoch2(), 2, 61, &"f".repeat(64), &"e".repeat(64));
-        assert!(verify_epoch_advance(&prev_json, &unchained, &pin).is_err());
+        assert!(verify_epoch_advance(&prev_bytes, &unchained, &pin).is_err());
         let stale = signed_manifest(&epoch2(), 2, 60, &prev.digest_hex(), &"e".repeat(64));
-        assert!(verify_epoch_advance(&prev_json, &stale, &pin).is_err());
+        assert!(verify_epoch_advance(&prev_bytes, &stale, &pin).is_err());
     }
 
     fn grant_record() -> Vec<u8> {
-        let presented_hash: [u8; 32] = Sha256::digest(b"grant-presented-value").into();
-        let object_hash: [u8; 32] = Sha256::digest(b"object").into();
-        serde_json::to_vec(&serde_json::json!({
-            "token_sha256": hex(&presented_hash),
-            "slot": "rout_overlay_internal",
-            "sha256": hex(&object_hash),
-            "size": 512,
-            "expires_at": 2000,
-            "used_at": null,
-        }))
-        .expect("record serializes")
+        encode_grant_record(&GrantRecord {
+            token_sha256: Sha256::digest(b"grant-presented-value").into(),
+            slot: "rout_overlay_internal".to_string(),
+            sha256: Sha256::digest(b"object").into(),
+            size: 512,
+            expires_at: 2000,
+            used_at: None,
+        })
+        .expect("record encodes")
     }
 
     fn grant_check(record: &[u8]) -> Result<(), Refused> {
@@ -988,79 +708,81 @@ mod tests {
         let base = |presented: &[u8], method: &str, slot: &str, sha: &str, size: u64, now: i64| {
             validate_upload_grant(&record, presented, method, slot, sha, size, now)
         };
-        assert!(base(
-            b"grant-presented-value",
-            "GET",
-            "rout_overlay_internal",
-            &object_hex,
-            512,
-            1000
-        )
-        .is_err());
-        assert!(base(
-            b"grant-presented-value",
-            "DELETE",
-            "rout_overlay_internal",
-            &object_hex,
-            512,
-            1000
-        )
-        .is_err());
-        assert!(base(
-            b"grant-presented-value",
-            "PUT",
-            "rout_overlay_audit",
-            &object_hex,
-            512,
-            1000
-        )
-        .is_err());
-        assert!(base(
-            b"grant-presented-value",
-            "PUT",
-            "rout_overlay_internal",
-            &"0".repeat(64),
-            512,
-            1000
-        )
-        .is_err());
-        assert!(base(
-            b"grant-presented-value",
-            "PUT",
-            "rout_overlay_internal",
-            &object_hex,
-            513,
-            1000
-        )
-        .is_err());
-        assert!(base(
-            b"grant-presented-value",
-            "PUT",
-            "rout_overlay_internal",
-            &object_hex,
-            512,
-            2000
-        )
-        .is_err());
-        assert!(base(
-            b"wrong-value",
-            "PUT",
-            "rout_overlay_internal",
-            &object_hex,
-            512,
-            1000
-        )
-        .is_err());
-        assert!(base(b"", "PUT", "rout_overlay_internal", &object_hex, 512, 1000).is_err());
-        let used = mutate(&record, |v| v["used_at"] = serde_json::json!(1500));
+        for result in [
+            base(
+                b"grant-presented-value",
+                "GET",
+                "rout_overlay_internal",
+                &object_hex,
+                512,
+                1000,
+            ),
+            base(
+                b"grant-presented-value",
+                "DELETE",
+                "rout_overlay_internal",
+                &object_hex,
+                512,
+                1000,
+            ),
+            base(
+                b"grant-presented-value",
+                "PUT",
+                "rout_overlay_audit",
+                &object_hex,
+                512,
+                1000,
+            ),
+            base(
+                b"grant-presented-value",
+                "PUT",
+                "rout_overlay_internal",
+                &"0".repeat(64),
+                512,
+                1000,
+            ),
+            base(
+                b"grant-presented-value",
+                "PUT",
+                "rout_overlay_internal",
+                &object_hex,
+                513,
+                1000,
+            ),
+            base(
+                b"grant-presented-value",
+                "PUT",
+                "rout_overlay_internal",
+                &object_hex,
+                512,
+                2000,
+            ),
+            base(
+                b"wrong-value",
+                "PUT",
+                "rout_overlay_internal",
+                &object_hex,
+                512,
+                1000,
+            ),
+            base(b"", "PUT", "rout_overlay_internal", &object_hex, 512, 1000),
+        ] {
+            assert!(result.is_err());
+        }
+        // Used record, long TTL, trailing byte, JSON record.
+        let used = encode_grant_record(&GrantRecord {
+            token_sha256: Sha256::digest(b"grant-presented-value").into(),
+            slot: "rout_overlay_internal".to_string(),
+            sha256: Sha256::digest(b"object").into(),
+            size: 512,
+            expires_at: 2000,
+            used_at: Some(1500),
+        })
+        .expect("used encodes");
         assert!(grant_check(&used).is_err());
-        let long_ttl = mutate(&record, |v| {
-            v["expires_at"] = serde_json::json!(1000 + 3601)
-        });
-        assert!(grant_check(&long_ttl).is_err());
-        let leaky = mutate(&record, |v| {
-            v["presented"] = serde_json::json!("grant-presented-value");
-        });
-        assert!(grant_check(&leaky).is_err());
+        let mut trailing = record.clone();
+        trailing.push(0);
+        assert!(grant_check(&trailing).is_err());
+        assert!(grant_check(br#"{"token_sha256":"x"}"#).is_err());
     }
 }

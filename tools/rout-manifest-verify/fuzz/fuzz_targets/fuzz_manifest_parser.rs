@@ -1,9 +1,9 @@
-//! Invariant fuzz: schema-2 manifest parser + verifier entry.
+//! Invariant fuzz: schema-3 binary frame parser + verifier entry.
 //! Arbitrary bytes must never panic; anything that parses has
-//! the exact schema-2 shape, and anything that verifies
+//! the exact schema-3 shape, and anything that verifies
 //! satisfies every structural invariant the verifier claims
 //! (positive epoch/generation, bounded non-empty files,
-//! checkpoint chaining fields are sha256 hex). The pin is
+//! checkpoint fields are raw sha256). The pin is
 //! derived from the input so the pin-mismatch refusal does not
 //! mask deeper paths: the first 32 bytes double as the pin.
 #![no_main]

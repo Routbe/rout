@@ -1,111 +1,56 @@
-//! Pull orchestration: fetch -> verify (AND) -> anti-replay check
-//! -> fetch files by digest -> atomic activation -> record state.
+//! Fetch-side staging (feature `fetch`, `rout-fetch` only):
+//! fetch manifest frame -> verify BOTH legs against the pin ->
+//! fetch each file by digest -> write staging dir. Nothing here
+//! activates, flips `current`, or touches anti-replay state:
+//! a compromised `rout-fetch` can only stage bytes that
+//! `rout-activate` will independently re-verify and refuse.
 //!
-//! Ordering invariants:
-//! - Nothing is fetched for files before the manifest's BOTH
-//!   signatures verify against the out-of-band pin.
-//! - The monotonic state check runs before file fetches, so a
-//!   rollback/replay manifest costs one manifest fetch only.
-//! - State is recorded after activation. A crash between the
-//!   `current` flip and the state record is recovered on the next
-//!   pull: the same generation+digest is an exact replay no-op
-//!   (confirmed against the activated tree's digest marker), and
-//!   the state record is then completed. A same-generation
-//!   different-digest manifest always refuses.
-//! - File URLs are `base + "/" + path` with the manifest path
-//!   re-validated; the fetcher's host allowlist applies to the
-//!   base host, redirects refuse, and every file's SHA-256 must
-//!   match the manifest before activation begins.
+//! Staging layout (written fd-relative, O_EXCL, fsynced):
+//! ```text
+//! <staging>/manifest.bin
+//! <staging>/files/<manifest paths...>
+//! ```
+//! The staging dir must be empty of these names; a second stage
+//! into the same dir refuses instead of overwriting.
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
 use std::os::fd::OwnedFd;
 
-use crate::activate::{self, MAX_FILE_BYTES};
+use crate::fd;
 use crate::fetch::Fetcher;
-use crate::store::{AppliedState, CheckOutcome, StateStore};
 use crate::{refuse, verify_manifest, Refused, MAX_MANIFEST_BYTES};
 
+pub const MAX_FILE_BYTES: u64 = 64 << 20;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PullOutcome {
-    Applied {
-        epoch: u64,
-        generation: u64,
-        digest: String,
-    },
-    AlreadyApplied {
-        epoch: u64,
-        generation: u64,
-        digest: String,
-    },
+pub struct Staged {
+    pub epoch: u64,
+    pub generation: u64,
+    pub digest: String,
+    pub files: usize,
 }
 
-pub struct Puller<'a> {
+pub struct Stager<'a> {
     pub fetcher: &'a Fetcher,
     pub pin: [u8; 32],
 }
 
-impl Puller<'_> {
-    /// Pull `manifest_url`, fetching files relative to `base_url`
-    /// (no trailing slash), activating under `root`.
-    pub fn pull(
+impl Stager<'_> {
+    pub fn stage(
         &self,
-        root: &OwnedFd,
+        staging: &OwnedFd,
         manifest_url: &str,
         base_url: &str,
-    ) -> Result<PullOutcome, Refused> {
+    ) -> Result<Staged, Refused> {
         if base_url.ends_with('/') {
             return Err(refuse("base url must not end with slash"));
         }
-        // Validate base URL shape up front (host allowlist is
-        // enforced per fetch).
         crate::fetch::parse_url(&format!("{base_url}/x"), self.fetcher.allow_loopback_http)?;
         let manifest_bytes = self.fetcher.get(manifest_url, MAX_MANIFEST_BYTES)?;
+        // Verify before fetching any file: an unsigned or
+        // wrong-pin frame costs one fetch and stages nothing.
         let manifest = verify_manifest(&manifest_bytes, &self.pin)?;
-        let next_state = AppliedState {
-            epoch: manifest.epoch,
-            generation: manifest.generation,
-            digest: manifest.digest_hex(),
-        };
-        let state = StateStore::open(root)?;
-        match state.check(&next_state)? {
-            CheckOutcome::Replay => {
-                // Exact replay: confirm the activated tree really
-                // is this generation+digest before calling it a
-                // no-op (state alone could be ahead of a crash).
-                match activate::current(root)? {
-                    Some((generation, digest))
-                        if generation == manifest.generation && digest == manifest.digest_hex() =>
-                    {
-                        return Ok(PullOutcome::AlreadyApplied {
-                            epoch: manifest.epoch,
-                            generation: manifest.generation,
-                            digest: manifest.digest_hex(),
-                        });
-                    }
-                    _ => return Err(refuse("state replay without activated generation")),
-                }
-            }
-            CheckOutcome::Fresh => {}
-        }
-        // Crash recovery: activated but state not yet recorded.
-        if let Some((generation, digest)) = activate::current(root)? {
-            if generation == manifest.generation {
-                if digest != manifest.digest_hex() {
-                    return Err(refuse("same generation with different manifest refused"));
-                }
-                state.record(&next_state)?;
-                return Ok(PullOutcome::AlreadyApplied {
-                    epoch: manifest.epoch,
-                    generation: manifest.generation,
-                    digest: manifest.digest_hex(),
-                });
-            }
-            if manifest.generation < generation {
-                return Err(refuse("generation rollback refused"));
-            }
-        }
-        let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let files_dir = fd::ensure_dir(staging, "files")?;
         for (path, digest) in &manifest.files {
             crate::check_path(path)?;
             let url = format!("{base_url}/{path}");
@@ -113,17 +58,28 @@ impl Puller<'_> {
             let expected = digest
                 .strip_prefix("sha256:")
                 .ok_or(refuse("bad file digest"))?;
-            if crate::fd::sha256_hex(&data) != expected {
+            if fd::sha256_hex(&data) != expected {
                 return Err(refuse("fetched file digest mismatch"));
             }
-            files.insert(path.clone(), data);
+            let (parent_rel, name) = match path.rsplit_once('/') {
+                Some((parent, name)) => (Some(parent), name),
+                None => (None, path.as_str()),
+            };
+            let parent = match parent_rel {
+                Some(rel) => fd::ensure_dir_path(&files_dir, rel)?,
+                None => fd::dup_fd(&files_dir)?,
+            };
+            fd::create_file_excl(&parent, name, &data, 0o644)?;
+            fd::fsync_dir(&parent)?;
         }
-        activate::activate_bytes(root, &manifest, &files)?;
-        state.record(&next_state)?;
-        Ok(PullOutcome::Applied {
+        // Manifest last: its presence marks a complete stage.
+        fd::create_file_excl(staging, "manifest.bin", &manifest_bytes, 0o644)?;
+        fd::fsync_dir(staging)?;
+        Ok(Staged {
             epoch: manifest.epoch,
             generation: manifest.generation,
             digest: manifest.digest_hex(),
+            files: manifest.files.len(),
         })
     }
 }

@@ -1,7 +1,7 @@
 //! Anti-replay stores, persisted fd-relative with fsync.
 //!
 //! Grant store: one record file per grant, named by the SHA-256 of
-//! the presented value (`<token_sha256>.json`, hash-only: the
+//! the presented value (`<token_sha256>.bin`, hash-only: the
 //! presented value itself is never stored). Consumption is the
 //! atomic creation of `<token_sha256>.used` with `O_EXCL` +
 //! fsync(file) + fsync(dir) *before* success is returned, so:
@@ -11,7 +11,7 @@
 //! - a pre-existing marker, record symlink, or corrupt record
 //!   refuses; nothing is ever reset or overwritten.
 //!
-//! Manifest state store: `{epoch, generation, digest}` of the last
+//! Manifest state store: fixed binary `{epoch, generation, digest}` of the last
 //! applied manifest, read-check-written under an exclusive flock
 //! with atomic rename + fsync. Generation must strictly increase
 //! (same generation only as an exact-digest replay no-op, decided
@@ -22,13 +22,13 @@
 
 use std::os::fd::OwnedFd;
 
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::fd;
 use crate::{
-    hex, is_sha256_hex, parse_grant_record, refuse, validate_grant_record, Refused,
-    MAX_GRANT_RECORD_BYTES, MAX_UPLOAD_BYTES, UPLOAD_SLOTS,
+    encode_grant_record, hex, is_sha256_hex, parse_grant_record, parse_sha256_hex, refuse,
+    validate_grant_record, GrantRecord, Refused, MAX_GRANT_RECORD_BYTES, MAX_UPLOAD_BYTES,
+    UPLOAD_SLOTS,
 };
 
 pub struct GrantStore {
@@ -73,23 +73,23 @@ impl GrantStore {
         if window <= 0 || window > crate::MAX_GRANT_TTL_SECONDS {
             return Err(refuse("grant expired or ttl too long"));
         }
-        let token_sha256 = hex(&Sha256::digest(presented));
-        let record = serde_json::json!({
-            "token_sha256": token_sha256,
-            "slot": slot,
-            "sha256": sha256_hex,
-            "size": size,
-            "expires_at": expires_at,
-            "used_at": null,
-        });
-        let bytes = serde_json::to_vec(&record).map_err(|_| refuse("grant record encode"))?;
+        let token_hash: [u8; 32] = Sha256::digest(presented).into();
+        let token_sha256 = hex(&token_hash);
+        let bytes = encode_grant_record(&GrantRecord {
+            token_sha256: token_hash,
+            slot: slot.to_string(),
+            sha256: parse_sha256_hex(sha256_hex)?,
+            size,
+            expires_at,
+            used_at: None,
+        })?;
         // O_EXCL: re-creating the same grant refuses, and a
         // leftover .used marker from a previous life also refuses
         // (checked explicitly, since the record name differs).
         if fd::exists(&self.dir, &format!("{token_sha256}.used"))? {
             return Err(refuse("grant already consumed"));
         }
-        fd::create_file_excl(&self.dir, &format!("{token_sha256}.json"), &bytes, 0o600)?;
+        fd::create_file_excl(&self.dir, &format!("{token_sha256}.bin"), &bytes, 0o600)?;
         Ok(token_sha256)
     }
 
@@ -112,12 +112,12 @@ impl GrantStore {
         let token_sha256 = hex(&Sha256::digest(presented));
         let record_bytes = fd::read_file_capped(
             &self.dir,
-            &format!("{token_sha256}.json"),
+            &format!("{token_sha256}.bin"),
             MAX_GRANT_RECORD_BYTES,
         )
         .map_err(|_| refuse("grant not found"))?;
         let record = parse_grant_record(&record_bytes)?;
-        if record.token_sha256 != token_sha256 {
+        if hex(&record.token_sha256) != token_sha256 {
             return Err(refuse("grant record name mismatch"));
         }
         validate_grant_record(&record, presented, method, slot, sha256_hex, size, now)?;
@@ -135,13 +135,41 @@ impl GrantStore {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppliedState {
     pub epoch: u64,
     pub generation: u64,
     /// Manifest digest hex of the applied generation.
     pub digest: String,
+}
+
+/// Applied-state frame: magic `ROUTST01`, epoch u64 BE,
+/// generation u64 BE, digest 32 raw. Exact 56 bytes, no JSON.
+fn encode_applied_state(state: &AppliedState) -> Result<Vec<u8>, Refused> {
+    let mut out = Vec::with_capacity(56);
+    out.extend_from_slice(b"ROUTST01");
+    out.extend_from_slice(&state.epoch.to_be_bytes());
+    out.extend_from_slice(&state.generation.to_be_bytes());
+    out.extend_from_slice(&parse_sha256_hex(&state.digest)?);
+    Ok(out)
+}
+
+fn decode_applied_state(bytes: &[u8]) -> Result<AppliedState, Refused> {
+    let bad = || refuse("applied state is corrupt");
+    if bytes.len() != 56 || &bytes[..8] != b"ROUTST01" {
+        return Err(bad());
+    }
+    let epoch = u64::from_be_bytes(bytes[8..16].try_into().map_err(|_| bad())?);
+    let generation = u64::from_be_bytes(bytes[16..24].try_into().map_err(|_| bad())?);
+    let digest: [u8; 32] = bytes[24..56].try_into().map_err(|_| bad())?;
+    if epoch < 1 || generation < 1 {
+        return Err(bad());
+    }
+    Ok(AppliedState {
+        epoch,
+        generation,
+        digest: hex(&digest),
+    })
 }
 
 pub struct StateStore {
@@ -156,16 +184,11 @@ impl StateStore {
     }
 
     pub fn read(&self) -> Result<Option<AppliedState>, Refused> {
-        if !fd::exists(&self.dir, "applied.json")? {
+        if !fd::exists(&self.dir, "applied.bin")? {
             return Ok(None);
         }
-        let bytes = fd::read_file_capped(&self.dir, "applied.json", 64 << 10)?;
-        let state: AppliedState =
-            serde_json::from_slice(&bytes).map_err(|_| refuse("applied state is corrupt"))?;
-        if state.epoch < 1 || state.generation < 1 || !is_sha256_hex(&state.digest) {
-            return Err(refuse("applied state is corrupt"));
-        }
-        Ok(Some(state))
+        let bytes = fd::read_file_capped(&self.dir, "applied.bin", 256)?;
+        decode_applied_state(&bytes).map(Some)
     }
 
     /// Record a newly applied manifest under flock. Refuses
@@ -189,8 +212,8 @@ impl StateStore {
                 return Err(refuse("epoch rollback refused"));
             }
         }
-        let bytes = serde_json::to_vec(next).map_err(|_| refuse("applied state encode"))?;
-        fd::write_atomic(&self.dir, "applied.json", &bytes, &fd::nonce())?;
+        let bytes = encode_applied_state(next)?;
+        fd::write_atomic(&self.dir, "applied.bin", &bytes, &fd::nonce())?;
         Ok(true)
     }
 
@@ -386,7 +409,7 @@ mod tests {
         };
         assert!(store.record(&back).is_err());
         // Corrupt state refuses instead of resetting.
-        std::fs::write(dir.join("state/applied.json"), b"not json").expect("corrupt");
+        std::fs::write(dir.join("state/applied.bin"), b"not a frame").expect("corrupt");
         assert!(store.read().is_err());
         assert!(store.check(&epoch2).is_err());
         let _ = std::fs::remove_dir_all(&dir);

@@ -223,11 +223,13 @@ rout-pull does not consult it, desired-state stays gen59
 no Ed25519/ML-DSA verifier; a pinned library or the Rust core is the
 activation gate, on its own GO).
 
-- Schema-2 manifest: exact keys, file digests, and BOTH signature
-  legs mandatory — Ed25519 (32-byte key, 64-byte signature) and
-  ML-DSA-65 (1952-byte key, 3309-byte signature, FIPS 204) with
-  distinct kids over one canonical digest. Either leg alone is a
-  downgrade and refuses.
+- Schema-3 binary manifest (wave2 Task B; signed JSON schema 2
+  removed): one canonical fixed-order frame (`ROUTMF03`, raw
+  digests/keys/signatures, strictly ascending paths, exact EOF),
+  BOTH signature legs mandatory — Ed25519 (32-byte key, 64-byte
+  signature) and ML-DSA-65 (1952-byte key, 3309-byte signature,
+  FIPS 204) with distinct kids over the frame body. Either leg
+  alone, a JSON manifest, or one trailing byte refuses.
 - Forward-secure epoch checkpoints: epoch advances by exactly 1,
   each checkpoint hash-chains to the previous manifest digest and
   pre-commits the next epoch's hybrid public-key hash, so a
@@ -238,19 +240,22 @@ activation gate, on its own GO).
   second use / GET / DELETE / wrong object all refuse. The store
   must persist consumption atomically (CAS); the module is policy.
 
-Rust pull-chain design-start (`tools/rout-manifest-verify`, same
-Draft PR, still inert): the `rout-manifest-verify` binary performs
-the real hybrid verification (Ed25519 `verify_strict` +
-torsion-free key check AND ML-DSA-65 FIPS 204 via fips204, the
-same exact pin as `crates/rout-crypto-core`, ACVP/Wycheproof KAT
-subsets in its tests), and the `rout-pull` binary adds the pull
-core as a static musl PIE (`#![forbid(unsafe_code)]` own code):
-HTTPS fetch (rustls/ring, webpki roots, host allowlist, no
-redirects, exact content-length), anti-replay grant store
-(hash-only records, atomic `O_EXCL` consume marker + fsync) and
-manifest state (flock, monotonic generation, atomic rename),
-and fd-relative atomic activation (`openat`/`O_NOFOLLOW`,
-per-file digest, fsync, `renameat(RENAME_NOREPLACE)` into
-`generations/<n>`, `current` symlink flip). It is not wired into
-`rout-pull.py`, has no systemd/docker/secrets steps, and no real
-signing keys or genesis pin exist yet; wiring is its own GO.
+Rust split pull-chain design-start (`tools/rout-manifest-verify`,
+same Draft PR, still inert): `rout-manifest-verify` performs the
+real hybrid verification (Ed25519 `verify_strict` + torsion-free
+key check AND ML-DSA-65 FIPS 204 via fips204, ACVP/Wycheproof
+KAT subsets) and owns the anti-replay grant store. The pull core
+is split (wave2 Task B) into `rout-fetch` — unprivileged,
+network-only HTTPS staging (rustls/ring, webpki roots, host
+allowlist, no redirects, exact content-length), never activates —
+and `rout-activate` — networkless activation (<600 LOC bin +
+activate module, `#![forbid(unsafe_code)]`, 0 rustls/ring/HTTP in
+its graph, seccomp socket-deny installed before parsing,
+fd-relative atomic activation with per-file digest, fsync,
+`renameat(RENAME_NOREPLACE)`, `current` symlink flip, monotonic
+binary state). Neither half trusts the other; activate
+re-verifies the staged frame. Static musl PIE, reproducible
+offline-vendor builds, and a Debian-vs-Alpine 0-byte-diff build
+of `rout-activate` run in CI. Not wired into `rout-pull.py`, no
+systemd/docker/secrets steps, no real signing keys or genesis
+pin yet; wiring is its own GO.

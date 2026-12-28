@@ -1,5 +1,7 @@
-# rout-pull: reproducible + offline-vendor proof and Tier 0
-# cargo-vet gate (night wave1 Block C). Builds rout-pull rout-manifest-verify twice from
+# Split pull chain: reproducible + offline-vendor proof, Tier 0
+# cargo-vet gate, and cross-distro (Debian vs Alpine) 0-byte-diff
+# build of rout-activate (wave2 Task B). Builds rout-fetch,
+# rout-activate and rout-manifest-verify twice from
 # vendored sources in differing environments (path depth, TZ,
 # hostname via UTS namespace, USER, locale, umask, mtimes,
 # parallelism 1 vs 8, uid runner vs nobody), inside a network
@@ -33,7 +35,7 @@ concurrency:
 
 jobs:
   reproducible:
-    name: rout-pull reproducible offline-vendor + Tier0 vet
+    name: split pull reproducible offline-vendor + Tier0 vet
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -78,4 +80,49 @@ jobs:
         run: |
           set -euo pipefail
           export REPRO_WORK="/tmp/rout-repro-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          bash ci/reproducible-build.sh rout-pull rout-manifest-verify
+          bash ci/reproducible-build.sh rout-fetch rout-activate rout-manifest-verify
+
+  cross-distro:
+    name: rout-activate cross-distro reproducible (Debian vs Alpine)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Distro bases are the digest-pinned images already in
+      # infra/supply-chain/pins.json (postgres:18.1 is Debian,
+      # postgres:18.1-alpine is Alpine); used only as build
+      # containers, no postgres runs. Separate source copies and
+      # fresh container filesystems per distro: no shared target
+      # dir or cargo cache can fake the 0-byte diff.
+      - name: Build rout-activate in Debian and Alpine, cmp 0-byte
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/cross-out
+          for distro in debian alpine; do
+            rm -rf "/tmp/cross-$distro"
+            cp -a "$GITHUB_WORKSPACE" "/tmp/cross-$distro"
+            rm -rf "/tmp/cross-$distro/tools/rout-manifest-verify/target"
+          done
+          docker run --rm -v /tmp/cross-debian:/build -v /tmp/cross-out:/out \
+            postgres:18.1@sha256:2ccc3d98b960df5ed1ee2d32d3d5338a3c688cf899c0e951ce6d45fb07395abc \
+            sh /build/tools/rout-manifest-verify/ci/cross-distro-build.sh /out/rout-activate-debian
+          docker run --rm -v /tmp/cross-alpine:/build -v /tmp/cross-out:/out \
+            postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462 \
+            sh /build/tools/rout-manifest-verify/ci/cross-distro-build.sh /out/rout-activate-alpine
+          sha256sum /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine
+          if cmp -s /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine; then
+            echo "CROSS_DISTRO_PASS diff_bytes=0"
+          else
+            echo "CROSS_DISTRO_FAIL binaries differ" >&2
+            cmp /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine | head -5 >&2 || true
+            exit 1
+          fi
+          # Negative gate: 1-byte corruption must be caught.
+          cp /tmp/cross-out/rout-activate-debian /tmp/cross-out/corrupt
+          printf '\xff' | dd of=/tmp/cross-out/corrupt bs=1 seek=100 conv=notrunc status=none
+          if cmp -s /tmp/cross-out/rout-activate-debian /tmp/cross-out/corrupt; then
+            echo "CROSS_DISTRO_FAIL negative gate missed corruption" >&2; exit 1
+          fi
+          echo "CROSS_DISTRO negative_gate=PASS"

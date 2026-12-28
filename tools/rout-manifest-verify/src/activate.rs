@@ -31,7 +31,10 @@ use std::collections::BTreeMap;
 use std::os::fd::OwnedFd;
 
 use crate::fd;
-use crate::{check_path, hex, refuse, Refused, VerifiedManifest};
+use crate::store::{AppliedState, CheckOutcome, StateStore};
+use crate::{
+    check_path, hex, refuse, verify_manifest, Refused, VerifiedManifest, MAX_MANIFEST_BYTES,
+};
 
 pub const MAX_FILE_BYTES: u64 = 64 << 20;
 pub const DIGEST_FILE: &str = ".rout-manifest-digest";
@@ -216,6 +219,79 @@ fn finish_staging(
         &format!("generations/{}", manifest.generation),
         &fd::nonce(),
     )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActivateOutcome {
+    Applied {
+        epoch: u64,
+        generation: u64,
+        digest: String,
+    },
+    AlreadyApplied {
+        epoch: u64,
+        generation: u64,
+        digest: String,
+    },
+}
+
+/// Activate one staged frame (`<staging>/manifest.bin` +
+/// `<staging>/files/...` as written by `rout-fetch`), trusting
+/// nothing about how it got there: re-verify BOTH signature legs
+/// against the pin, anti-replay state check, per-file digest
+/// verification inside `activate_dir`, then record state.
+/// Exact replay is a no-op only when the activated tree's digest
+/// marker matches; same generation with a different digest and
+/// any rollback refuse. A crash between the `current` flip and
+/// the state record is recovered as that same exact replay.
+pub fn activate_staged(
+    root: &OwnedFd,
+    staging: &OwnedFd,
+    pin: &[u8; 32],
+) -> Result<ActivateOutcome, Refused> {
+    let manifest_bytes = fd::read_file_capped(staging, "manifest.bin", MAX_MANIFEST_BYTES)?;
+    let manifest = verify_manifest(&manifest_bytes, pin)?;
+    let next_state = AppliedState {
+        epoch: manifest.epoch,
+        generation: manifest.generation,
+        digest: manifest.digest_hex(),
+    };
+    let state = StateStore::open(root)?;
+    let already = |manifest: &VerifiedManifest| ActivateOutcome::AlreadyApplied {
+        epoch: manifest.epoch,
+        generation: manifest.generation,
+        digest: manifest.digest_hex(),
+    };
+    if state.check(&next_state)? == CheckOutcome::Replay {
+        return match current(root)? {
+            Some((generation, digest))
+                if generation == manifest.generation && digest == manifest.digest_hex() =>
+            {
+                Ok(already(&manifest))
+            }
+            _ => Err(refuse("state replay without activated generation")),
+        };
+    }
+    if let Some((generation, digest)) = current(root)? {
+        if generation == manifest.generation {
+            if digest != manifest.digest_hex() {
+                return Err(refuse("same generation with different manifest refused"));
+            }
+            state.record(&next_state)?;
+            return Ok(already(&manifest));
+        }
+        if manifest.generation < generation {
+            return Err(refuse("generation rollback refused"));
+        }
+    }
+    let source = fd::open_dir(staging, "files")?;
+    activate_dir(root, &manifest, &source)?;
+    state.record(&next_state)?;
+    Ok(ActivateOutcome::Applied {
+        epoch: manifest.epoch,
+        generation: manifest.generation,
+        digest: manifest.digest_hex(),
+    })
 }
 
 #[cfg(test)]

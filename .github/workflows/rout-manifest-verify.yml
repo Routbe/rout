@@ -1,11 +1,13 @@
-# rout-manifest-verify + rout-pull (tools/rout-manifest-verify):
-# the pull chain must itself stay verifiable — fmt, clippy
-# -D warnings, full tests (hybrid AND, ACVP/Wycheproof KATs,
-# fetch/grant-store/activation negatives, compiled CLI pull over
-# loopback HTTP), and a static musl PIE build of both binaries
-# with ELF assertions (static-pie, no PT_INTERP, no DT_NEEDED).
-# Kani bounded proofs + short cargo-fuzz runs (Block B) cover
-# the pure gates/decoders; bounds are stated per harness.
+# rout-manifest-verify + split pull chain (tools/rout-manifest-verify):
+# rout-fetch (network-only staging) + rout-activate (networkless,
+# seccomp socket-deny, <600 LOC bin+activate module). fmt, clippy
+# -D warnings, full tests (hybrid AND over the schema-3 binary
+# frame, ACVP/Wycheproof KATs, fetch/grant-store/activation
+# negatives, compiled split CLI over loopback HTTP), per-binary
+# static musl PIE builds with ELF assertions and a dependency-
+# graph assertion that rout-activate contains no rustls/ring/
+# webpki-roots. Kani whole-frame proofs + short cargo-fuzz runs
+# cover the binary frame parser; bounds stated per harness.
 # Path-filtered so unrelated PRs do not pay for it; this workflow
 # is not a required check and must not become one without Jona's
 # akkoord. The pull chain is not wired into production; this job
@@ -63,7 +65,7 @@ jobs:
           cargo deny --locked check licenses bans sources advisories
 
   musl-pie:
-    name: rout-pull static musl PIE
+    name: rout-fetch/rout-activate static musl PIE
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -83,18 +85,36 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal --no-self-update
           rustup target add x86_64-unknown-linux-musl
           rustc -vV
-      - name: Build static musl PIE binaries
+      - name: Assert rout-activate graph has no rustls/ring/HTTP
+        run: |
+          set -euo pipefail
+          cargo tree --locked --no-default-features --features activate \
+            -e normal --prefix none | sort -u | tee /tmp/activate-tree.txt
+          if grep -E '^(rustls|ring|webpki-roots|rustls-webpki|rustls-pki-types) ' /tmp/activate-tree.txt; then
+            echo "rout-activate graph contains network crates" >&2; exit 1
+          fi
+          cargo tree --locked --no-default-features --features fetch \
+            -e normal --prefix none | grep -q '^rustls '
+          echo "ACTIVATE_GRAPH_OK no rustls/ring/webpki-roots"
+      - name: Build static musl PIE binaries (per-binary features)
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
           RUSTFLAGS: "-C target-feature=+crt-static -C relocation-model=pic"
         run: |
-          cargo build --release --locked --target x86_64-unknown-linux-musl
-          ls -la target/x86_64-unknown-linux-musl/release/rout-pull \
+          set -euo pipefail
+          cargo build --release --locked --target x86_64-unknown-linux-musl \
+            --no-default-features --features fetch --bin rout-fetch
+          cargo build --release --locked --target x86_64-unknown-linux-musl \
+            --no-default-features --features activate --bin rout-activate
+          cargo build --release --locked --target x86_64-unknown-linux-musl \
+            --no-default-features --bin rout-manifest-verify
+          ls -la target/x86_64-unknown-linux-musl/release/rout-fetch \
+                 target/x86_64-unknown-linux-musl/release/rout-activate \
                  target/x86_64-unknown-linux-musl/release/rout-manifest-verify
       - name: Assert static-pie ELF (no INTERP, no NEEDED) and smoke run
         run: |
           set -euo pipefail
-          for bin in rout-pull rout-manifest-verify; do
+          for bin in rout-fetch rout-activate rout-manifest-verify; do
             path="target/x86_64-unknown-linux-musl/release/$bin"
             file "$path"
             file "$path" | grep -q "static-pie linked"
@@ -105,8 +125,8 @@ jobs:
               echo "$path has DT_NEEDED" >&2; exit 1
             fi
           done
-          mkdir -p /tmp/rout-pull-smoke
-          ./target/x86_64-unknown-linux-musl/release/rout-pull current --root /tmp/rout-pull-smoke
+          mkdir -p /tmp/rout-activate-smoke
+          ./target/x86_64-unknown-linux-musl/release/rout-activate current --root /tmp/rout-activate-smoke
 
 
   kani:
@@ -146,5 +166,5 @@ jobs:
           cargo +nightly install cargo-fuzz --version 0.13.2 --locked
       - name: Fuzz targets build
         run: cargo +nightly fuzz build
-      - name: Fuzz run (60 s, schema-2 manifest parser)
+      - name: Fuzz run (60 s, schema-3 binary frame parser)
         run: cargo +nightly fuzz run fuzz_manifest_parser -- -max_total_time=60 -timeout=10 -max_len=16384

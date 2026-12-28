@@ -1,11 +1,12 @@
-//! End-to-end CLI proof: real hybrid-signed manifest (TEST keys)
-//! verified by the compiled verifier, then pulled over real
-//! loopback HTTP by the compiled `rout-pull` (fetch -> AND verify
-//! -> anti-replay -> atomic activation), replay as exact no-op,
-//! tampered file refused, grant create/consume single-use through
-//! the CLI. Loopback http is the explicit CI-fixture mode; the
-//! production https path shares the same response parser and is
-//! covered by URL-policy unit tests (no external network in CI).
+//! End-to-end split-CLI proof: real hybrid-signed schema-3 frame
+//! (TEST keys) verified by the compiled verifier, staged over
+//! real loopback HTTP by compiled `rout-fetch`, activated by
+//! compiled `rout-activate` (seccomp socket-deny installed),
+//! replay as exact no-op, tampered staged file refused by
+//! activate even though fetch staged it, grant create/consume
+//! single-use through the verifier CLI. Loopback http is the
+//! explicit CI-fixture mode; the production https path shares
+//! the same response parser (no external network in CI).
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -14,7 +15,6 @@ use std::net::TcpListener;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
-use base64ct::{Base64, Encoding};
 use ed25519_dalek::{Signer, SigningKey};
 use fips204::traits::{KeyGen, SerDes, Signer as PqSigner};
 use sha2::{Digest, Sha256};
@@ -24,65 +24,44 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn signed_manifest(generation: u64, files: &BTreeMap<String, Vec<u8>>) -> (Vec<u8>, String) {
-    let file_digests: BTreeMap<String, String> = files
+    let digests: Vec<(&[u8], [u8; 32])> = files
         .iter()
-        .map(|(path, data)| {
-            (
-                path.clone(),
-                format!("sha256:{}", hex(&Sha256::digest(data))),
-            )
-        })
+        .map(|(path, data)| (path.as_bytes(), Sha256::digest(data).into()))
         .collect();
-    let files_json = file_digests
+    let digest_refs: Vec<(&[u8], &[u8; 32])> = digests
         .iter()
-        .map(|(path, digest)| format!("\"{path}\":\"{digest}\""))
-        .collect::<Vec<_>>()
-        .join(",");
-    let body = format!(
-        "{{\"checkpoint\":{{\"epoch\":1,\"next_epoch_key_sha256\":\"{}\",\
-         \"prev_checkpoint_sha256\":\"{}\"}},\"epoch\":1,\
-         \"files\":{{{files_json}}},\"generation\":{generation},\"schema\":2}}",
-        "c".repeat(64),
-        "b".repeat(64)
-    );
+        .map(|(path, digest)| (*path, digest))
+        .collect();
     let ed_signing = SigningKey::from_bytes(&[11; 32]);
-    let mut ed_message = b"rout-manifest-v2".to_vec();
-    ed_message.push(0);
-    ed_message.extend_from_slice(body.as_bytes());
-    let ed_sig = ed_signing.sign(&ed_message).to_bytes();
     let (pq_pub, pq_priv) = fips204::ml_dsa_65::KG::keygen_from_seed(&[13; 32]);
+    let pq_pub_bytes: [u8; 1952] = pq_pub.into_bytes();
+    let body = rout_manifest_verify::frame::encode_body(
+        1,
+        generation,
+        &[0xbb; 32],
+        &[0xcc; 32],
+        &digest_refs,
+        b"ed-1",
+        b"pq-1",
+        &ed_signing.verifying_key().to_bytes(),
+        &pq_pub_bytes,
+    )
+    .expect("encode body");
+    let mut ed_message = b"rout-manifest-v3".to_vec();
+    ed_message.push(0);
+    ed_message.extend_from_slice(&body);
+    let ed_sig = ed_signing.sign(&ed_message).to_bytes();
     let pq_sig = pq_priv
-        .try_sign_with_seed(&[0x5a; 32], body.as_bytes(), b"rout-manifest-v2")
+        .try_sign_with_seed(&[0x5a; 32], &body, b"rout-manifest-v3")
         .expect("test signing");
     let mut pin_hasher = Sha256::new();
     pin_hasher.update(ed_signing.verifying_key().to_bytes());
-    let pq_pub_bytes = pq_pub.into_bytes();
     pin_hasher.update(pq_pub_bytes);
     let pin = hex(&pin_hasher.finalize());
-    let value = serde_json::json!({
-        "schema": 2,
-        "epoch": 1,
-        "generation": generation,
-        "files": file_digests,
-        "checkpoint": {
-            "epoch": 1,
-            "prev_checkpoint_sha256": "b".repeat(64),
-            "next_epoch_key_sha256": "c".repeat(64),
-        },
-        "signatures": {
-            "ed25519": {
-                "kid": "ed-1",
-                "public_key": Base64::encode_string(&ed_signing.verifying_key().to_bytes()),
-                "signature": Base64::encode_string(&ed_sig),
-            },
-            "ml_dsa_65": {
-                "kid": "pq-1",
-                "public_key": Base64::encode_string(&pq_pub_bytes),
-                "signature": Base64::encode_string(&pq_sig),
-            },
-        },
-    });
-    (serde_json::to_vec(&value).expect("fixture"), pin)
+    let mut frame_bytes = body;
+    frame_bytes.extend_from_slice(&ed_sig);
+    frame_bytes.extend_from_slice(&pq_sig);
+    (frame_bytes, pin)
 }
 
 /// Tiny loopback HTTP server: exact content-length responses from
@@ -183,7 +162,7 @@ fn cli_pull_grant_and_replay_end_to_end() {
     let (manifest, pin) = signed_manifest(60, &files);
 
     // Verifier CLI first (read-only).
-    let manifest_path = dir.join("manifest.json");
+    let manifest_path = dir.join("manifest.bin");
     std::fs::write(&manifest_path, &manifest).expect("write manifest");
     let (ok, stdout, _) = run(
         env!("CARGO_BIN_EXE_rout-manifest-verify"),
@@ -211,19 +190,23 @@ fn cli_pull_grant_and_replay_end_to_end() {
     );
     assert!(!ok, "wrong pin must refuse");
 
-    // Pull over loopback HTTP.
+    // Stage over loopback HTTP with rout-fetch, then activate
+    // with rout-activate. Fetch alone must not create `current`.
     let mut routes: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    routes.insert("/manifest.json".to_string(), manifest.clone());
+    routes.insert("/manifest.bin".to_string(), manifest.clone());
     for (path, data) in &files {
         routes.insert(format!("/{path}"), data.clone());
     }
     let base = serve(routes);
-    let pull_args = [
-        "pull",
-        "--root",
-        root_arg,
+    let staging = dir.join("staging60");
+    std::fs::create_dir_all(&staging).expect("staging");
+    let staging_arg = staging.to_str().expect("utf8");
+    let stage_args = [
+        "stage",
+        "--staging",
+        staging_arg,
         "--manifest-url",
-        &format!("{base}/manifest.json"),
+        &format!("{base}/manifest.bin"),
         "--base-url",
         &base,
         "--pin",
@@ -232,10 +215,26 @@ fn cli_pull_grant_and_replay_end_to_end() {
         "127.0.0.1",
         "--allow-loopback-http",
     ];
-    let (ok, stdout, stderr) = run(env!("CARGO_BIN_EXE_rout-pull"), &pull_args, b"");
-    assert!(ok, "pull must apply: {stdout} {stderr}");
+    let (ok, stdout, stderr) = run(env!("CARGO_BIN_EXE_rout-fetch"), &stage_args, b"");
+    assert!(ok, "stage must succeed: {stdout} {stderr}");
     assert!(
-        stdout.starts_with("pull_ok applied epoch=1 generation=60"),
+        stdout.starts_with("stage_ok epoch=1 generation=60"),
+        "{stdout}"
+    );
+    assert!(!root.join("current").exists(), "fetch must never activate");
+    let activate_args = [
+        "activate",
+        "--root",
+        root_arg,
+        "--staging",
+        staging_arg,
+        "--pin",
+        &pin,
+    ];
+    let (ok, stdout, stderr) = run(env!("CARGO_BIN_EXE_rout-activate"), &activate_args, b"");
+    assert!(ok, "activate must apply: {stdout} {stderr}");
+    assert!(
+        stdout.starts_with("activate_ok applied epoch=1 generation=60"),
         "{stdout}"
     );
     assert_eq!(
@@ -244,28 +243,36 @@ fn cli_pull_grant_and_replay_end_to_end() {
     );
 
     // Exact replay is a no-op, not a re-activation.
-    let (ok, stdout, stderr) = run(env!("CARGO_BIN_EXE_rout-pull"), &pull_args, b"");
+    let (ok, stdout, stderr) = run(env!("CARGO_BIN_EXE_rout-activate"), &activate_args, b"");
     assert!(ok, "replay must be no-op ok: {stdout} {stderr}");
-    assert!(stdout.starts_with("pull_ok already_applied"), "{stdout}");
+    assert!(
+        stdout.starts_with("activate_ok already_applied"),
+        "{stdout}"
+    );
 
-    // Tampered file bytes for a newer generation refuse and
+    // Tampered staged file for a newer generation: fetch stages
+    // only digest-matching bytes, so tamper after staging --
+    // activate must refuse on its own re-verification and
     // current stays at generation 60.
     let files2: BTreeMap<String, Vec<u8>> =
         BTreeMap::from([("Caddyfile".to_string(), b"caddy-v2".to_vec())]);
     let (manifest2, pin2) = signed_manifest(61, &files2);
     assert_eq!(pin, pin2);
     let mut routes2: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    routes2.insert("/manifest.json".to_string(), manifest2);
-    routes2.insert("/Caddyfile".to_string(), b"tampered".to_vec());
+    routes2.insert("/manifest.bin".to_string(), manifest2);
+    routes2.insert("/Caddyfile".to_string(), b"caddy-v2".to_vec());
     let base2 = serve(routes2);
-    let (ok, _, _) = run(
-        env!("CARGO_BIN_EXE_rout-pull"),
+    let staging2 = dir.join("staging61");
+    std::fs::create_dir_all(&staging2).expect("staging2");
+    let staging2_arg = staging2.to_str().expect("utf8");
+    let (ok, stdout, stderr) = run(
+        env!("CARGO_BIN_EXE_rout-fetch"),
         &[
-            "pull",
-            "--root",
-            root_arg,
+            "stage",
+            "--staging",
+            staging2_arg,
             "--manifest-url",
-            &format!("{base2}/manifest.json"),
+            &format!("{base2}/manifest.bin"),
             "--base-url",
             &base2,
             "--pin",
@@ -276,9 +283,24 @@ fn cli_pull_grant_and_replay_end_to_end() {
         ],
         b"",
     );
-    assert!(!ok, "tampered file must refuse");
+    assert!(ok, "stage 61: {stdout} {stderr}");
+    std::fs::write(staging2.join("files/Caddyfile"), b"tampered").expect("tamper staged");
+    let (ok, _, _) = run(
+        env!("CARGO_BIN_EXE_rout-activate"),
+        &[
+            "activate",
+            "--root",
+            root_arg,
+            "--staging",
+            staging2_arg,
+            "--pin",
+            &pin,
+        ],
+        b"",
+    );
+    assert!(!ok, "tampered staged file must refuse at activate");
     let (ok, stdout, _) = run(
-        env!("CARGO_BIN_EXE_rout-pull"),
+        env!("CARGO_BIN_EXE_rout-activate"),
         &["current", "--root", root_arg],
         b"",
     );
@@ -290,7 +312,7 @@ fn cli_pull_grant_and_replay_end_to_end() {
     // Grant create/consume through the CLI: exactly once.
     let object = hex(&Sha256::digest(b"object"));
     let (ok, stdout, stderr) = run(
-        env!("CARGO_BIN_EXE_rout-pull"),
+        env!("CARGO_BIN_EXE_rout-manifest-verify"),
         &[
             "grant-create",
             "--root",
@@ -326,13 +348,13 @@ fn cli_pull_grant_and_replay_end_to_end() {
         "1000",
     ];
     let (ok, stdout, _) = run(
-        env!("CARGO_BIN_EXE_rout-pull"),
+        env!("CARGO_BIN_EXE_rout-manifest-verify"),
         &consume_args,
         b"grant-presented-value\n",
     );
     assert!(ok && stdout.starts_with("grant_consume_ok"), "{stdout}");
     let (ok, _, _) = run(
-        env!("CARGO_BIN_EXE_rout-pull"),
+        env!("CARGO_BIN_EXE_rout-manifest-verify"),
         &consume_args,
         b"grant-presented-value\n",
     );

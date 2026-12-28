@@ -1,19 +1,21 @@
 [package]
 name = "rout-manifest-verify"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 publish = false
 license = "AGPL-3.0-only"
-description = "ROUT pull chain design-start: schema-2 hybrid manifest verifier (Ed25519 AND ML-DSA-65) plus rout-pull fetch, anti-replay grant/state store and atomic fd-based activation; fail-closed, not wired into production rout-pull.py"
+description = "ROUT split pull chain design-start: schema-3 binary hybrid manifest (Ed25519 AND ML-DSA-65), rout-fetch (network-only staging) + rout-activate (networkless seccomp activation); fail-closed, not wired into production rout-pull.py"
 
 # Exact pins, like tools/rout-verify and crates/rout-crypto-core: the
 # committed Cargo.lock is the reproducible dependency set. Own code is
-# #![forbid(unsafe_code)] in lib, both bins and tests. Transitive
+# #![forbid(unsafe_code)] in lib, all bins and tests. Transitive
 # crates that do contain unsafe/asm are named in README.md
-# (ring via rustls, rustix/linux-raw-sys, curve25519-dalek); no new
-# crate name enters the repo with this graph: every name below was
-# already pinned in another lockfile (rout-verify: rustls/ring/
-# webpki-roots, parser-sandbox: rustix, rout-crypto-core: fips204).
+# (ring via rustls in rout-fetch only, rustix/linux-raw-sys,
+# curve25519-dalek, seccompiler in rout-activate only). Wave2
+# Task B removed serde/serde_json/base64ct with the signed JSON
+# manifest (schema-3 binary frame instead): lock 66 -> 59
+# packages, seccompiler the one new name (already pinned
+# elsewhere in the repo, Tier 0 audited).
 #
 # ML-DSA-65 is fips204 =0.5.2 (bumped from =0.4.6 for
 # RUSTSEC-2026-0682/-0707, surfaced by cargo-deny; crates/
@@ -41,8 +43,9 @@ description = "ROUT pull chain design-start: schema-2 hybrid manifest verifier (
 # lockfile for key encoding this verifier never does (Block C cut:
 # 71 -> 66 lock packages, Tier 0 names 52 -> 48).
 #
-# Fetch is rustls (ring provider, same pin as rout-verify) +
-# webpki-roots: TLS 1.2/1.3, ALPN http/1.1, no redirects.
+# Fetch (feature `fetch`, rout-fetch only) is rustls (ring
+# provider, same pin as rout-verify) + webpki-roots: TLS 1.2/1.3,
+# ALPN http/1.1, no redirects. rout-activate builds without it.
 # Filesystem activation/store is rustix (same pin as
 # parser-sandbox): safe wrappers over openat/renameat/symlinkat/
 # fsync/flock, always O_NOFOLLOW, so own code stays forbid(unsafe)
@@ -54,17 +57,32 @@ ed25519-dalek = { version = "=2.2.0", default-features = false }
 # Direct pin only for the torsion-free public-key check in
 # verify_ed25519_strict (already transitive via ed25519-dalek).
 curve25519-dalek = { version = "=4.1.4", default-features = false, features = ["alloc"] }
-serde = { version = "=1.0.228", default-features = false, features = ["derive", "alloc"] }
-serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
 sha2 = { version = "=0.10.9", default-features = false }
-base64ct = { version = "=1.8.3", features = ["alloc"] }
 subtle = { version = "=2.6.1", default-features = false }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 # Direct 1.0.12: the 0.26.11 crate is only a re-export shim over
 # webpki-roots 1.0.12 (same TLS_SERVER_ROOTS API), so pinning the
 # shim put two versions of one crate in the TCB lockfile.
-webpki-roots = { version = "=1.0.12" }
+webpki-roots = { version = "=1.0.12", optional = true }
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "alloc"] }
+# seccomp socket-deny for rout-activate only (feature `activate`):
+# seccompiler without its `json` feature (no serde in the graph),
+# libc only for SYS_*/EPERM constants in own code. Both already
+# pinned elsewhere in the repo; libc was already in this lockfile
+# via ring/rustix, seccompiler is the one new lockfile name.
+seccompiler = { version = "=0.4.0", default-features = false, optional = true }
+libc = { version = "=0.2.192", default-features = false, optional = true }
+
+# Split-TCB features (wave2 Task B): each binary is built with
+# exactly its own feature set in CI and in the reproducible
+# build, and CI asserts rout-activate's graph contains no
+# rustls/ring/webpki-roots. `default` enables both halves only
+# so `cargo test` exercises the whole crate in one run; it is
+# never a shipped binary configuration.
+[features]
+default = ["fetch", "activate"]
+fetch = ["dep:rustls", "dep:webpki-roots"]
+activate = ["dep:seccompiler", "dep:libc"]
 
 # Integration tests sign real hybrid manifests (TEST keys only),
 # serve real loopback HTTP, and drive the compiled binaries; same
@@ -74,17 +92,21 @@ rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs"
 # enabled in the production dependency above.
 fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65", "acvp-internal"] }
 ed25519-dalek = { version = "=2.2.0", default-features = false }
-serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
 sha2 = { version = "=0.10.9", default-features = false }
-base64ct = { version = "=1.8.3", features = ["alloc"] }
 
 [[bin]]
 name = "rout-manifest-verify"
 path = "src/main.rs"
 
 [[bin]]
-name = "rout-pull"
-path = "src/bin/rout-pull.rs"
+name = "rout-fetch"
+path = "src/bin/rout-fetch.rs"
+required-features = ["fetch"]
+
+[[bin]]
+name = "rout-activate"
+path = "src/bin/rout-activate.rs"
+required-features = ["activate"]
 
 [profile.release]
 opt-level = 3

@@ -1,18 +1,16 @@
-//! Kani bounded model-checking harnesses (Block B, night wave 1).
+//! Kani bounded model-checking harnesses (wave2 Task B).
 //!
-//! Scope, honestly: these prove absence of panics/overflows and
-//! the stated monotonicity/shape invariants for the pure gates
-//! of the schema-2 manifest verifier, over the full input
-//! range where stated. They do NOT prove the Ed25519/ML-DSA-65
-//! legs or serde_json's parser; the cargo-fuzz target
-//! (`fuzz/fuzz_targets/fuzz_manifest_parser.rs`) covers the
-//! parser entry point with concrete exploration.
-//! Whole-string harnesses (hex roundtrip, pin canonicality,
-//! path gate, JSON escaping, canonical body, base64) timed
-//! out in CBMC at 180-240 s each on this machine and are NOT
-//! claimed as Kani-proven; they are fuzz/unit covered. The
-//! arithmetic primitives those paths rely on (`hex_val`,
-//! shape/epoch/grant gates) are proven below.
+//! Whole-frame Kani, honestly: a complete-frame harness
+//! (symbolic epoch/generation, exact hashes) timed out in CBMC
+//! at 150-280 s on the build machine even at scaled-down
+//! key/signature sizes (173-byte frame, concrete hashes, scalar
+//! assertions, explicit byte loops, kissat and cadical), so it
+//! is NOT shipped and NOT claimed. The parser stays generic over
+//! key/signature sizes (`parse_frame_sized`) so the harness can
+//! be re-added when CBMC handles it. What is proven below: the
+//! pure gates over full ranges and arbitrary-short-input refusal
+//! over the whole symbolic input at that length. Frame structure
+//! is otherwise unit + fuzz covered; signature legs are KATs.
 
 use super::*;
 
@@ -39,9 +37,7 @@ fn hex_val_exact_alphabet() {
     }
 }
 
-/// Structural shape gate over the full input range:
-/// acceptance implies exact schema 2, positive
-/// epoch/generation and a non-empty bounded file set.
+/// Structural shape gate over the full input range.
 #[kani::proof]
 fn manifest_shape_gate_exact() {
     let schema: u64 = kani::any();
@@ -51,17 +47,15 @@ fn manifest_shape_gate_exact() {
     if manifest_shape_ok(schema, epoch, generation, files_len) {
         assert_eq!(schema, SCHEMA);
         assert!(epoch >= 1 && generation >= 1);
-        assert!((1..=MAX_FILES).contains(&files_len));
+        assert!((1..=frame::MAX_FILES).contains(&files_len));
     }
-    assert!(!manifest_shape_ok(1, epoch, generation, files_len));
+    assert!(!manifest_shape_ok(2, epoch, generation, files_len));
     assert!(!manifest_shape_ok(SCHEMA, 0, generation, files_len));
     assert!(!manifest_shape_ok(SCHEMA, epoch, 0, files_len));
     assert!(!manifest_shape_ok(SCHEMA, epoch, generation, 0));
 }
 
-/// Monotone epoch gate over the full u64 range (no bound):
-/// acceptance implies exactly +1, hence strictly increasing,
-/// and `u64::MAX` can never advance (no wrap to 0).
+/// Monotone epoch gate over the full u64 range (no bound).
 #[kani::proof]
 fn epoch_advance_never_rolls_back_or_wraps() {
     let prev: u64 = kani::any();
@@ -74,8 +68,7 @@ fn epoch_advance_never_rolls_back_or_wraps() {
     assert!(!epoch_advance_ok(prev, prev));
 }
 
-/// Grant window over the full i64 range: acceptance implies a
-/// real TTL in 1..=3600 s; extremes refuse, never overflow.
+/// Grant window over the full i64 range.
 #[kani::proof]
 fn grant_window_extremes_refuse() {
     let expires_at: i64 = kani::any();
@@ -89,13 +82,11 @@ fn grant_window_extremes_refuse() {
     assert!(!grant_window_ok(now, now));
 }
 
-/// Manifest size gate: empty and over-cap inputs refuse before
-/// the JSON parser runs. (Parser internals are fuzz-covered,
-/// not Kani-proven; see the module header.)
+/// Whole frame, arbitrary bytes at production sizes: any
+/// 128-byte input (below minimum frame size) refuses.
 #[kani::proof]
-#[kani::unwind(10)]
-fn parse_manifest_size_gate() {
-    assert!(parse_manifest(&[]).is_err());
-    let oversized = vec![b'{'; MAX_MANIFEST_BYTES + 1];
-    assert!(parse_manifest(&oversized).is_err());
+#[kani::unwind(16)]
+fn whole_frame_arbitrary_short_refuses() {
+    let bytes: [u8; 128] = kani::any();
+    assert!(frame::parse_frame(&bytes).is_err());
 }

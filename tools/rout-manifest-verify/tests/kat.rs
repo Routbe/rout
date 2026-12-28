@@ -38,32 +38,37 @@ fn hex(bytes: &[u8]) -> String {
 #[test]
 fn acvp_fips204_ml_dsa_65_kat() {
     use fips204::traits::{KeyGen, SerDes};
-    let vectors: serde_json::Value =
-        serde_json::from_str(include_str!("vectors/acvp-ml-dsa-65.json")).expect("vectors parse");
+    // No JSON parser in this crate's graph at all (wave2 Task B):
+    // the vector file is a fixed fixture, fields are extracted by
+    // exact key search and every value is length-checked below.
+    let vectors = include_str!("vectors/acvp-ml-dsa-65.json");
+    let field = |key: &str, from: usize| -> &str {
+        let needle = format!("\"{key}\": \"");
+        let start = vectors[from..]
+            .find(&needle)
+            .map(|i| from + i + needle.len())
+            .expect("vector field present");
+        let end = vectors[start..]
+            .find('"')
+            .map(|i| start + i)
+            .expect("field end");
+        &vectors[start..end]
+    };
 
     // keyGen: seed -> exact pk/sk (compared by hash so the vector
     // file stays small; hashes computed from the ACVP pk/sk).
-    let seed: [u8; 32] = unhex(vectors["keygen"]["seed"].as_str().expect("seed"))
-        .try_into()
-        .expect("seed len");
+    let seed: [u8; 32] = unhex(field("seed", 0)).try_into().expect("seed len");
     let (pk, sk) = fips204::ml_dsa_65::KG::keygen_from_seed(&seed);
-    assert_eq!(
-        hex(&Sha256::digest(pk.into_bytes())),
-        vectors["keygen"]["pk_sha256"].as_str().expect("pk hash")
-    );
-    assert_eq!(
-        hex(&Sha256::digest(sk.into_bytes())),
-        vectors["keygen"]["sk_sha256"].as_str().expect("sk hash")
-    );
+    assert_eq!(hex(&Sha256::digest(pk.into_bytes())), field("pk_sha256", 0));
+    assert_eq!(hex(&Sha256::digest(sk.into_bytes())), field("sk_sha256", 0));
 
     // sigVer internal interface.
-    let pk_bytes: [u8; 1952] = unhex(vectors["sigver"]["pk"].as_str().expect("pk"))
-        .try_into()
-        .expect("pk len");
+    let sigver_at = vectors.find("\"sigver\"").expect("sigver section");
+    let pk_bytes: [u8; 1952] = unhex(field("pk", sigver_at)).try_into().expect("pk len");
     let pk = fips204::ml_dsa_65::PublicKey::try_from_bytes(pk_bytes).expect("pk parses");
-    let valid = &vectors["sigver"]["valid"];
-    let message = unhex(valid["message"].as_str().expect("message"));
-    let signature: [u8; 3309] = unhex(valid["signature"].as_str().expect("signature"))
+    let valid_at = vectors.find("\"valid\"").expect("valid section");
+    let message = unhex(field("message", valid_at));
+    let signature: [u8; 3309] = unhex(field("signature", valid_at))
         .try_into()
         .expect("sig len");
     #[allow(deprecated)]
@@ -72,25 +77,33 @@ fn acvp_fips204_ml_dsa_65_kat() {
             pk.verify_internal(&message, &signature),
             "ACVP valid sigVer must verify"
         );
-        for invalid in vectors["sigver"]["invalid"]
-            .as_array()
-            .expect("invalid list")
-        {
-            let message = unhex(invalid["message"].as_str().expect("message"));
-            let signature: [u8; 3309] = unhex(invalid["signature"].as_str().expect("signature"))
+        // Invalid cases follow the valid one in file order
+        // (tcIds 16, 17, 18 per the provenance note).
+        let mut cursor = vectors.find("\"invalid\"").expect("invalid section");
+        for tc_id in [16, 17, 18] {
+            let message = unhex(field("message", cursor));
+            let signature: [u8; 3309] = unhex(field("signature", cursor))
                 .try_into()
                 .expect("sig len");
             assert!(
                 !pk.verify_internal(&message, &signature),
-                "ACVP invalid sigVer tcId {} must refuse",
-                invalid["tcId"]
+                "ACVP invalid sigVer tcId {tc_id} must refuse"
             );
+            cursor = vectors[cursor..]
+                .find("\"signature\"")
+                .map(|i| cursor + i + 1)
+                .expect("advance cursor");
+            // Move past this case's signature value.
+            cursor = vectors[cursor..]
+                .find("\"tcId\"")
+                .map(|i| cursor + i)
+                .unwrap_or(vectors.len());
         }
     }
     // Domain separation: the internal-interface signature must not
     // verify through the production external path (context-bound)
     // over the same bytes.
-    assert!(verify_ml_dsa_65(&pk_bytes, &message, b"rout-manifest-v2", &signature).is_err());
+    assert!(verify_ml_dsa_65(&pk_bytes, &message, b"rout-manifest-v3", &signature).is_err());
     assert!(verify_ml_dsa_65(&pk_bytes, &message, &[], &signature).is_err());
     // Oversized context refuses before verification.
     assert!(verify_ml_dsa_65(&pk_bytes, &message, &[0u8; 256], &signature).is_err());

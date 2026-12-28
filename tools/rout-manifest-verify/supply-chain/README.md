@@ -17,6 +17,8 @@ Audit notes are scoped as written: several platform crates
 (windows-*, wasi, mach2) are audited as cfg'd out of the
 x86_64-unknown-linux-musl build. A target or feature change
 reopens those audits. An audit is not a formal proof; the
-largest named TCB items remain ring (C/asm), rustls/webpki,
-serde_json/zmij (parser), curve25519-dalek, and the syscall
-wrapper crates (rustix / nix / landlock / seccompiler / region).
+largest named TCB items remain ring (C/asm, rout-fetch only),
+rustls/webpki, curve25519-dalek, and the syscall wrapper crates
+(rustix, seccompiler in rout-activate only). The JSON parser
+(serde_json/zmij) left the graph with the schema-3 binary frame
+(wave2 Task B); its audits were removed with it.
