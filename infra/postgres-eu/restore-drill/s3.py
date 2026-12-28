@@ -42,6 +42,10 @@ def request(method, path, query="", body=b"", headers=None):
     }
     if headers:
         hdrs.update(headers)
+    if query:
+        pairs = urllib.parse.parse_qsl(query, keep_blank_values=True)
+        query = urllib.parse.urlencode(
+            sorted(pairs), quote_via=urllib.parse.quote, safe="-_.~")
     signed = ";".join(sorted(hdrs))
     canonical_headers = "".join(f"{k}:{hdrs[k].strip()}\n" for k in sorted(hdrs))
     canonical = "\n".join(
