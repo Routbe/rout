@@ -437,6 +437,7 @@ impl Broker {
             }
             OP_SIGN if zone != Zone::Kr2 => self.sign_typed(zone, p),
             OP_KR2_SEAL_FREE | OP_KR2_OPEN_FREE | OP_KR2_SEAL_CONTEXT | OP_KR2_OPEN_CONTEXT
+                | OP_KR2_BLIND_INDEX
                 if zone == Zone::Kr2 =>
             {
                 self.kr2_typed(opcode, p)
@@ -454,6 +455,7 @@ impl Broker {
         let context_op = matches!(opcode, OP_KR2_SEAL_CONTEXT | OP_KR2_OPEN_CONTEXT);
         let seal_op = matches!(opcode, OP_KR2_SEAL_FREE | OP_KR2_SEAL_CONTEXT);
         let caps: &[usize] = match opcode {
+            OP_KR2_BLIND_INDEX => &[128, 256, 256, 4096],
             OP_KR2_SEAL_FREE => &[128, 256, 1024, 65_536],
             OP_KR2_OPEN_FREE => &[128, 256, 1024, 98_304, 64],
             OP_KR2_SEAL_CONTEXT => &[128, 256, 1, 4, 256, 256, 256, 256, 65_536],
@@ -474,6 +476,9 @@ impl Broker {
         else {
             return (STATUS_ALLOWLIST, vec![]);
         };
+        if opcode == OP_KR2_BLIND_INDEX {
+            return self.kr2_blind_index(slot_idx, purpose, fields);
+        }
         // Validate the typed binding against the slot template.
         let mut aad = "";
         let mut ctx_fields: Option<(Padding, Kr2Context)> = None;
@@ -608,6 +613,60 @@ impl Broker {
                 ]),
             ),
             Err(_) => (STATUS_CRYPTO_MISMATCH, vec![]),
+        }
+    }
+
+    /// Blind-index dual-lookup: current + previous pepper
+    /// candidates in one typed op, material never leaves the
+    /// broker. The (purpose, hash_label) pair must be on the
+    /// compile-time allowlist below -- a caller cannot turn this
+    /// into a generic HMAC oracle for arbitrary labels, and the
+    /// legacy label is reproduced byte-identically (kr2.rs) so
+    /// pre-rotation rows stay findable. Schema/allowlist refusals
+    /// do not spend breaker budget; every allowlisted attempt
+    /// does (this is a dictionary-attack surface if the app is
+    /// compromised, bounded by the shared kr2 breaker).
+    fn kr2_blind_index(
+        &mut self,
+        slot_idx: usize,
+        purpose: &str,
+        fields: &[&[u8]],
+    ) -> (u8, Vec<u8>) {
+        const PAIRS: &[(&str, &str)] = &[("rout-subscriber-aes", "rout-subscriber-hash")];
+        let (Ok(hash_label), Ok(preimage)) = (text_field(fields[2]), text_field(fields[3])) else {
+            return (STATUS_INVALID, vec![]);
+        };
+        if !PAIRS.contains(&(purpose, hash_label)) {
+            return (STATUS_ALLOWLIST, vec![]);
+        }
+        if let Err(code) = self.breakers.get_mut("kr2").unwrap().charge() {
+            return (code, vec![]);
+        }
+        let slot = &self.slots[slot_idx];
+        let current = kr2::blind_index_hex(
+            self.keys.material(slot.current),
+            slot.current_kid,
+            hash_label,
+            preimage,
+        );
+        let previous = match slot.previous {
+            Some(at) => {
+                kr2::blind_index_hex(self.keys.material(at), Kid::V1, hash_label, preimage)
+                    .map(Some)
+            }
+            None => Ok(None),
+        };
+        match (current, previous) {
+            (Ok(cur), Ok(prev)) => (
+                STATUS_OK,
+                encode_fields(&[
+                    slot.current_kid.as_str().as_bytes(),
+                    cur.as_bytes(),
+                    prev.as_ref().map(|_| "v1").unwrap_or("").as_bytes(),
+                    prev.as_deref().unwrap_or("").as_bytes(),
+                ]),
+            ),
+            _ => (STATUS_INTERNAL, vec![]),
         }
     }
 

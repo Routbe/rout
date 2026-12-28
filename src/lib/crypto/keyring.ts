@@ -113,6 +113,7 @@ import { gcmsiv } from "@noble/ciphers/aes.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
+  kr2BrokerBlindIndex,
   kr2BrokerOpenContext,
   kr2BrokerOpenFreeForm,
   kr2BrokerSealContext,
@@ -484,13 +485,25 @@ export async function pepperedHashCandidates(
   ring: Keyring,
   label: string,
   preimage: string,
+  purposeLabel?: string,
 ): Promise<{ kid: Kid; hash: string }[]> {
   if (!ring.materials["v1"] && !ring.materials["v2"]) {
-    // Broker-only mode: the pepper HMAC has no broker op yet
-    // (named gap, blocks removing env material for slots whose
-    // dedup hash shares the keyring material). Throw instead of
-    // returning an empty candidate list a caller could store.
-    throw new Error("kr2_pepper_requires_broker_op_not_wired");
+    // Broker-only mode: candidates come from the Rust broker
+    // blind-index op (material never leaves the broker, legacy
+    // hash form reproduced byte-identically). The broker
+    // allowlists the (purpose, label) pair, so the purpose is
+    // required here; without it or without a broker, throw
+    // instead of returning a list a caller could store.
+    if (!ring.broker) throw new Error("kr2_pepper_requires_broker_op_not_wired");
+    if (!purposeLabel) throw new Error("kr2_pepper_broker_requires_purpose_label");
+    const candidates = await kr2BrokerBlindIndex(
+      ring.broker, ring.name, purposeLabel, label, preimage,
+    );
+    const writeKid: Kid = ring.sealingEnabled
+      ? candidates[0]!.kid
+      : "v1";
+    return candidates.sort((a, b) =>
+      a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0);
   }
   const out: { kid: Kid; hash: string }[] = [];
   for (const kid of ["v2", "v1"] as Kid[]) {

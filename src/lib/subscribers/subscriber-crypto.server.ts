@@ -90,13 +90,13 @@ export async function rewrapSubscriberEmail(
 
 /** Current-kid dedup hash (the only hash new writes may store). */
 export async function subscriberEmailHash(email: string): Promise<string> {
-  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase());
+  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase(), AES_PURPOSE.label);
   return candidates[0]!.hash;
 }
 
 /** [current, previous?] dedup hashes for dual-lookup in the window. */
 export async function subscriberEmailHashes(email: string): Promise<string[]> {
-  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase());
+  const candidates = await pepperedHashCandidates(ring(), HASH_LABEL, email.trim().toLowerCase(), AES_PURPOSE.label);
   return candidates.map((c) => c.hash);
 }
 

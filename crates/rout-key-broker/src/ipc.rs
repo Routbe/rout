@@ -36,6 +36,10 @@ pub const OP_KR2_SEAL_FREE: u8 = 0x11;
 pub const OP_KR2_OPEN_FREE: u8 = 0x12;
 pub const OP_KR2_SEAL_CONTEXT: u8 = 0x13;
 pub const OP_KR2_OPEN_CONTEXT: u8 = 0x14;
+/// Blind-index (pepper dual-lookup): slot, purpose, hash label,
+/// preimage -> current + previous candidate hashes. Material
+/// never leaves the broker; see main.rs pair allowlist.
+pub const OP_KR2_BLIND_INDEX: u8 = 0x15;
 pub const OP_STATUS: u8 = 0x7f;
 
 pub const STATUS_OK: u8 = 0;

@@ -61,15 +61,17 @@ jobs:
       # Budget raised 2000 -> 2600 in the kr2-RPC block: frame v2
       # IPC (src/ipc.rs) + kr2 zone dispatch + provisioning parser
       # are broker surface that must stay counted, not hidden.
+      # Raised 2700 -> 2800 for the blind-index op (0x15) + pair
+      # allowlist: broker surface, counted not hidden.
       # Raised 2600 -> 2700 in Block B: pure gate extractions
       # (breaker core, epoch/expiry/unpad/frame gates) that Kani
       # proves; harness files themselves are not counted here.
-      - name: LOC budget (<2700) + forbid unsafe in every target
+      - name: LOC budget (<2800) + forbid unsafe in every target
         run: |
           set -euo pipefail
           loc=$(cat src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs | wc -l)
           echo "rust LOC: $loc"
-          test "$loc" -lt 2700
+          test "$loc" -lt 2800
           for f in src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs; do
             grep -q '#!\[forbid(unsafe_code)\]' "$f"
           done

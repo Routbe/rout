@@ -68,6 +68,7 @@ const OP_SEAL_FREE = 0x11;
 const OP_OPEN_FREE = 0x12;
 const OP_SEAL_CONTEXT = 0x13;
 const OP_OPEN_CONTEXT = 0x14;
+const OP_BLIND_INDEX = 0x15;
 
 /** Broker status codes (see crates/rout-key-broker/src/main.rs). */
 export const KR2_BROKER_STATUS = {
@@ -437,4 +438,54 @@ export function kr2BrokerOpenContext(
     ciphertextField(ciphertext),
     ivField(iv),
   ]);
+}
+
+export interface Kr2BrokerBlindCandidate {
+  kid: Kr2Kid;
+  hash: string;
+}
+
+/**
+ * Blind-index dual-lookup candidates ([current, previous?]) from
+ * the broker: the pepper HMAC runs inside the Rust broker over
+ * slot material that never leaves it, byte-identical to the
+ * legacy TS pepper form so pre-rotation rows stay findable. The
+ * broker allowlists the (purpose, hashLabel) pair compile-time;
+ * any other pair is refused (allowlist status), never a generic
+ * HMAC oracle. Fail closed on every non-ok status.
+ */
+export async function kr2BrokerBlindIndex(
+  config: Kr2BrokerConfig,
+  slot: string,
+  purpose: string,
+  hashLabel: string,
+  preimage: string,
+): Promise<Kr2BrokerBlindCandidate[]> {
+  const { status, payload } = await callBroker(config, OP_BLIND_INDEX, [
+    slotField(slot),
+    purposeField(purpose),
+    textField(hashLabel, 256, "hash_label"),
+    textField(preimage, 4096, "preimage"),
+  ]);
+  if (status !== KR2_BROKER_STATUS.ok) {
+    throw new Kr2BrokerError(`kr2_broker_blind_index_refused_status_${status}`, status);
+  }
+  const [kidBytes, hashBytes, prevKidBytes, prevHashBytes] = decodeFields(
+    payload, [2, 64, 2, 64],
+  ) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
+  const kid = strictDec.decode(kidBytes);
+  const hash = strictDec.decode(hashBytes);
+  const prevKid = strictDec.decode(prevKidBytes);
+  const prevHash = strictDec.decode(prevHashBytes);
+  if ((kid !== "v1" && kid !== "v2") || !/^[0-9a-f]{64}$/.test(hash)) {
+    throw new Kr2BrokerError("kr2_broker_response_blind_index_invalid");
+  }
+  const out: Kr2BrokerBlindCandidate[] = [{ kid, hash }];
+  if (prevKid !== "" || prevHash !== "") {
+    if (prevKid !== "v1" || prevKid === kid || !/^[0-9a-f]{64}$/.test(prevHash)) {
+      throw new Kr2BrokerError("kr2_broker_response_blind_index_invalid");
+    }
+    out.push({ kid: prevKid, hash: prevHash });
+  }
+  return out;
 }
