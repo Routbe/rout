@@ -90,25 +90,60 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   subsets, and compiled split-CLI end to end (fetch stages over
   loopback HTTP and must not create `current`; activate applies,
   replay no-ops, post-stage tamper refuses at activate).
-- Kani (`src/kani_harnesses.rs`, CI `--jobs 2`, one heavy harness): pure gates
-  over full ranges, helper lemmas at bounded lengths, and
-  the real `verify_manifest` security core (parser, shape,
-  pin, hybrid AND; presentation map/hex split out,
-  unit-tested) at scaled sizes with a fully symbolic
-  <= 160-byte frame and at production sizes (exact
-  5500-byte frame, symbolic control region, concrete
-  opaque tail), both with compositionally stubbed
-  byte-loop helpers + pin comparison and hash/legs as
-  argument-asserting closures (legs KAT-tested, SHA-256
-  pinned `sha2`). Real-helper whole-frame proof does not
-  finish on standard CI (measured, BLOCKED on CBMC cost);
-  exact bounds and the not-proven remainder are stated in
-  the harness module docs. The parser is a sequential
-  `split_at_checked` cursor, two passes (structure to
-  exact EOF, then content), with no slice indexing.
-- cargo-fuzz: schema-3 frame parser target with binary corpus
-  seeds (valid, truncated, trailing, unsorted, duplicate,
-  traversal, huge count, JSON downgrade).
+- Kani (`src/kani_harnesses.rs`, CI `--jobs 2`, one heavy
+  harness): 10/10 PASS. Pure gates over full ranges, helper
+  lemmas at bounded lengths, and the real `verify_manifest`
+  security core (parser, shape, pin, hybrid AND;
+  presentation map/hex split out, unit-tested) at scaled
+  sizes (2/3/2/3) with a fully symbolic <= 160-byte frame,
+  compositionally stubbed byte-loop helpers + pin
+  comparison, hash/legs as argument-asserting closures
+  (legs ACVP/Wycheproof KAT-tested, SHA-256 pinned `sha2`;
+  neither re-proven by Kani). Accept implies canonical
+  frame, pin gate, and both legs exact. The parser is a
+  bare remaining-slice cursor advanced only by
+  `split_at_checked` / `split_first_chunk` / `split_first`,
+  two passes (structure to exact EOF, then content), zero
+  slice indexing and no position arithmetic (one
+  suffix-length subtraction for the body split, itself
+  checked).
+- **5500-byte whole-frame Kani: BLOCKED, not PASS**
+  (formally closed 2026-12-28, Golf 5 Block 3). A
+  production-size harness (32/1952/64/3309, exact
+  5500-byte frame, 175-byte symbolic control region,
+  concrete opaque tail) was measured and removed:
+  unfinished after >20 min alone / 26 min sequential, OOM
+  in parallel; real-helper whole-frame likewise unfinished
+  at 32/19/19 min across three suite shapes. No
+  counterexample was found in any run. Root-cause check
+  (same date): the timeout is **not** an avoidable byte
+  copy or loop over the opaque fields -- `ed_pub` /
+  `pq_pub` / `ed_sig` / `pq_sig` are only ever
+  `Cursor::take` fixed-length `split_at_checked` skips
+  (`src/frame.rs`), never copied, compared, or iterated in
+  the parser or the sized verify core (`src/lib.rs`
+  passes borrowed slices to the hash/leg closures), the
+  removed harness already had the opaque tail concrete,
+  and pin/helpers/hash/legs were already stubbed. The
+  remaining cost is structural CBMC symbolic-execution /
+  bit-blast cost at production frame size with symbolic
+  control lengths and file-table loops. No production code
+  or proof was weakened to force this green, and no extra
+  toolchain was added. Production-size assurance therefore
+  rests on the <= 160-byte fully symbolic proof + fuzz
+  (below) + KAT/Wycheproof, exactly as stated; only a
+  demonstrable new measurement may reopen this boundary.
+- cargo-fuzz: schema-3 frame parser target with binary
+  corpus seeds (valid, truncated, trailing, unsorted,
+  duplicate, traversal, huge count, JSON downgrade, plus
+  deterministic large seeds `seed-valid-large` and
+  `seed-mutated-large-duplicate`, 20,771 bytes each:
+  300 ascending `dir/file-%04d.dat` entries, dummy opaque
+  tail; the mutated seed duplicates the last path and must
+  refuse). Corpus max is therefore 20,771 bytes (>= 16
+  KiB); CI fuzzes 60 s at `-max_len=32768` so large frames
+  are mutated, not truncated, and a unit test parses /
+  refuses the same large shape deterministically.
 - Static musl PIE per binary (own feature set each), ELF
   assertions, activate-graph assertion.
 - Reproducible offline-vendor double build (differing envs,

@@ -49,6 +49,29 @@
 //!    standard-CI bounds; scaled is the highest proven
 //!    frame bound. One heavy harness, CI `--jobs 2`.
 //!
+//! Golf 5 Block 3 root-cause check + formal closure
+//! (2026-12-28): the 5500-byte timeout is NOT an avoidable
+//! byte copy/loop over the opaque fields. In `frame.rs`
+//! the four opaque fields are only `Cursor::take`
+//! fixed-length `split_at_checked` skips (never copied,
+//! compared, or iterated); in `lib.rs`
+//! `verify_manifest_sized` passes the borrowed slices
+//! straight to the hash/leg closures (the owned message
+//! copy in the real Ed25519 leg is production-only and
+//! never entered the harness); the removed production
+//! harness already had a concrete opaque tail with only
+//! the 175-byte control region symbolic, and pin, helpers,
+//! hash, and legs were already stubbed. What remains is
+//! structural CBMC symbolic-execution / bit-blast cost at
+//! production frame size (symbolic control lengths,
+//! file-table loops, slice-pointer arithmetic). The
+//! 5500-byte whole-frame proof is therefore formally
+//! BLOCKED -- not PASS, no counterexample found, nothing
+//! weakened -- and production-size assurance rests on the
+//! <= 160-byte fully symbolic proof below + cargo-fuzz
+//! (corpus max 20,771 bytes) + ACVP/Wycheproof KATs. Only
+//! a demonstrable new measurement may reopen this.
+//!
 //! NOT proven, honestly: real-helper whole-frame proof
 //! (cancelled unfinished at 32/19/19 min across three
 //! suite shapes -- BLOCKED on CBMC symbolic-execution

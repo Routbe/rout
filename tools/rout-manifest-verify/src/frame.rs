@@ -595,4 +595,46 @@ mod tests {
         let max_kid2 = [b'j'; MAX_KID_LEN];
         assert!(parse_frame(&build(&[(&max_path, d)], &max_kid, &max_kid2)).is_ok());
     }
+
+    #[test]
+    fn large_frame_over_16kib_parses_and_duplicate_refuses() {
+        // Same deterministic shape as the fuzz corpus seeds
+        // seed-valid-large / seed-mutated-large-duplicate:
+        // 300 ascending files, 20,771-byte frame (>= 16 KiB).
+        // Production-size parser behaviour is proven here +
+        // fuzz, not by whole-frame Kani (BLOCKED, see
+        // kani_harnesses module docs).
+        let digest = [0xaa; 32];
+        let paths: Vec<Vec<u8>> = (0..300)
+            .map(|i| format!("dir/file-{i:04}.dat").into_bytes())
+            .collect();
+        let files: Vec<(&[u8], &[u8; 32])> = paths
+            .iter()
+            .map(|path| (path.as_slice(), &digest))
+            .collect();
+        let mut frame = encode_body(
+            1,
+            60,
+            &[0xbb; 32],
+            &[0xcc; 32],
+            &files,
+            b"ed-1",
+            b"pq-1",
+            &[7; ED25519_PUB_LEN],
+            &[9; MLDSA65_PUB_LEN],
+        )
+        .expect("encode large");
+        frame.extend_from_slice(&[3; ED25519_SIG_LEN]);
+        frame.extend_from_slice(&[5; MLDSA65_SIG_LEN]);
+        assert_eq!(frame.len(), 20_771);
+        let parsed = parse_frame(&frame).expect("large frame parses");
+        assert_eq!(parsed.file_count, 300);
+        assert_eq!(parsed.file(299).expect("last").0, b"dir/file-0299.dat");
+        // Mutated twin: last path duplicated (same length),
+        // refuses in pass 2 after walking the whole table.
+        let mut mutated = frame.clone();
+        let last_entry = 104 + 299 * (2 + 17 + 32);
+        mutated[last_entry + 2..last_entry + 2 + 17].copy_from_slice(b"dir/file-0298.dat");
+        assert!(parse_frame(&mutated).is_err());
+    }
 }

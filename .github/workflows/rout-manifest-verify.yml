@@ -169,4 +169,7 @@ jobs:
       - name: Fuzz targets build
         run: cargo +nightly fuzz build
       - name: Fuzz run (60 s, schema-3 binary frame parser)
-        run: cargo +nightly fuzz run fuzz_manifest_parser -- -max_total_time=60 -timeout=10 -max_len=16384
+        # -max_len=32768: corpus max seed is 20,771 bytes
+        # (>= 16 KiB large-frame seeds); the cap must exceed
+        # it or libFuzzer truncates instead of mutating them.
+        run: cargo +nightly fuzz run fuzz_manifest_parser -- -max_total_time=60 -timeout=10 -max_len=32768
