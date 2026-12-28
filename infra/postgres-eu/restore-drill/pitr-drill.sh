@@ -147,13 +147,19 @@ CONF
 psql_src() { docker exec -i "$SRC" psql -U postgres -d rout -p $SRC_PORT -v ON_ERROR_STOP=1 "$@"; }
 
 echo "== source cluster with WAL archiving to locked repo =="
+# Start asleep, write the pgBackRest config first, then launch
+# PostgreSQL through its entrypoint: archiving must never run
+# before the repo config exists (initdb-phase archive failures
+# would poison pg_stat_archiver for the whole drill).
 docker run -d --name "$SRC" --network host \
   -e POSTGRES_PASSWORD="$SRC_PW" -e POSTGRES_DB=rout \
-  "$DRILL_IMAGE" postgres \
+  "$DRILL_IMAGE" sleep infinity >/dev/null
+write_pgbackrest_conf "$SRC" /var/lib/postgresql/18/docker $SRC_PORT
+docker exec -d "$SRC" docker-entrypoint.sh postgres \
   -c port=$SRC_PORT -c listen_addresses=127.0.0.1 \
   -c wal_level=replica -c archive_mode=on \
   -c archive_command='pgbackrest --stanza=rout archive-push %p' \
-  -c archive_timeout=0 -c max_wal_senders=3 >/dev/null
+  -c archive_timeout=0 -c max_wal_senders=3
 for _ in $(seq 1 60); do
   docker exec "$SRC" pg_isready -U postgres -d rout -p $SRC_PORT >/dev/null 2>&1 && break
   sleep 2
@@ -162,7 +168,8 @@ docker exec "$SRC" pg_isready -U postgres -d rout -p $SRC_PORT >/dev/null \
   || { docker logs "$SRC" | tail -n 30; fail "source cluster did not become ready"; }
 SRC_DATA="$(psql_src -qAtc 'SHOW data_directory')"
 echo "source data_directory: $SRC_DATA"
-write_pgbackrest_conf "$SRC" "$SRC_DATA" $SRC_PORT
+[ "$SRC_DATA" = "/var/lib/postgresql/18/docker" ] \
+  || fail "pinned image data_directory moved to $SRC_DATA; update pg1-path"
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout stanza-create
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout check
 pass "stanza-create + check against locked encrypted S3 repo"
