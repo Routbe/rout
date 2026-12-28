@@ -15,10 +15,12 @@ set -eu
 OUT="$1"
 if command -v apt-get >/dev/null 2>&1; then
   apt-get update -qq
-  apt-get install -y -qq curl ca-certificates >/dev/null
+  # gcc only links host build scripts/proc-macros; the target
+  # binary links with rust-lld (see RUSTFLAGS below).
+  apt-get install -y -qq curl ca-certificates gcc >/dev/null
   DISTRO=debian
 elif command -v apk >/dev/null 2>&1; then
-  apk add --no-cache curl ca-certificates >/dev/null
+  apk add --no-cache curl ca-certificates gcc musl-dev >/dev/null
   DISTRO=alpine
 else
   echo "CROSS_DISTRO_FAIL unknown distro" >&2
