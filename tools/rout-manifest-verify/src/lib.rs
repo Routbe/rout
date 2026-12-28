@@ -245,11 +245,97 @@ pub(crate) fn manifest_shape_ok(
     schema == SCHEMA && epoch >= 1 && generation >= 1 && (1..=frame::MAX_FILES).contains(&files_len)
 }
 
+/// SHA-256 of the signed body (checkpoint chain value).
+fn body_digest(body: &[u8]) -> [u8; 32] {
+    Sha256::digest(body).into()
+}
+
+/// Ed25519 leg: message = `domain || 0 || body`, strict
+/// verification. Lengths are re-checked here so the leg is
+/// fail-closed on its own, not only via the parser.
+fn verify_ed_leg(ed_pub: &[u8], domain: &[u8], body: &[u8], ed_sig: &[u8]) -> Result<(), Refused> {
+    let ed_pub: &[u8; ED25519_PUB_LEN] = ed_pub
+        .try_into()
+        .map_err(|_| refuse("ed25519 public key length"))?;
+    let ed_sig: &[u8; ED25519_SIG_LEN] = ed_sig
+        .try_into()
+        .map_err(|_| refuse("ed25519 signature length"))?;
+    let mut ed_message = Vec::with_capacity(domain.len() + 1 + body.len());
+    ed_message.extend_from_slice(domain);
+    ed_message.push(0);
+    ed_message.extend_from_slice(body);
+    verify_ed25519_strict(ed_pub, &ed_message, ed_sig)
+}
+
+/// ML-DSA-65 leg: message = body, FIPS 204 context = domain.
+fn verify_pq_leg(pq_pub: &[u8], domain: &[u8], body: &[u8], pq_sig: &[u8]) -> Result<(), Refused> {
+    let pq_pub: &[u8; MLDSA65_PUB_LEN] = pq_pub
+        .try_into()
+        .map_err(|_| refuse("ml_dsa_65 public key length"))?;
+    let pq_sig: &[u8; MLDSA65_SIG_LEN] = pq_sig
+        .try_into()
+        .map_err(|_| refuse("ml_dsa_65 signature length"))?;
+    verify_ml_dsa_65(pq_pub, body, domain, pq_sig)
+}
+
 /// Verify one schema-3 binary hybrid manifest against an
 /// out-of-band pin for its epoch keys. Both signatures must
 /// verify (AND). A schema-2 JSON manifest refuses at the magic.
 pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, Refused> {
-    let frame = frame::parse_frame(bytes)?;
+    verify_manifest_sized::<
+        ED25519_PUB_LEN,
+        MLDSA65_PUB_LEN,
+        ED25519_SIG_LEN,
+        MLDSA65_SIG_LEN,
+        _,
+        _,
+        _,
+        _,
+    >(
+        bytes,
+        pin,
+        epoch_key_sha256,
+        body_digest,
+        verify_ed_leg,
+        verify_pq_leg,
+    )
+}
+
+/// The `verify_manifest` body, generic over key/signature
+/// sizes and over the two hash functions and two signature
+/// legs, so Kani can prove this exact body (parser, shape
+/// gate, pin comparison, hybrid AND composition, file-table
+/// walk, map construction) with the hashes/legs as
+/// uninterpreted recording closures: the legs themselves are
+/// FIPS 204 ACVP / Wycheproof KAT-tested and SHA-256 is the
+/// pinned `sha2` crate, neither is re-proven here. Production
+/// passes the real functions above; only the four size
+/// constants and the four function arguments differ.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn verify_manifest_sized<
+    const ED_PUB: usize,
+    const PQ_PUB: usize,
+    const ED_SIG: usize,
+    const PQ_SIG: usize,
+    EpochKeyHash,
+    BodyDigest,
+    EdLeg,
+    PqLeg,
+>(
+    bytes: &[u8],
+    pin: &[u8; 32],
+    epoch_key_hash: EpochKeyHash,
+    digest_of: BodyDigest,
+    ed_leg: EdLeg,
+    pq_leg: PqLeg,
+) -> Result<VerifiedManifest, Refused>
+where
+    EpochKeyHash: Fn(&[u8], &[u8]) -> [u8; 32],
+    BodyDigest: Fn(&[u8]) -> [u8; 32],
+    EdLeg: Fn(&[u8], &[u8], &[u8], &[u8]) -> Result<(), Refused>,
+    PqLeg: Fn(&[u8], &[u8], &[u8], &[u8]) -> Result<(), Refused>,
+{
+    let frame = frame::parse_frame_sized::<ED_PUB, PQ_PUB, ED_SIG, PQ_SIG>(bytes)?;
     if !manifest_shape_ok(
         SCHEMA,
         frame.epoch,
@@ -260,42 +346,23 @@ pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest,
     }
     // Trust anchor first: the keys in the frame must be exactly
     // the pinned epoch keys, compared in constant time.
-    let epoch_key = epoch_key_sha256(frame.ed_pub, frame.pq_pub);
+    let epoch_key = epoch_key_hash(frame.ed_pub, frame.pq_pub);
     if !bool::from(epoch_key.ct_eq(pin)) {
         return Err(refuse("epoch keys do not match the pinned hash"));
     }
-    let digest: [u8; 32] = Sha256::digest(frame.body).into();
-    let mut ed_message = Vec::with_capacity(DOMAIN.len() + 1 + frame.body.len());
-    ed_message.extend_from_slice(DOMAIN);
-    ed_message.push(0);
-    ed_message.extend_from_slice(frame.body);
-    let ed_pub: &[u8; ED25519_PUB_LEN] = frame
-        .ed_pub
-        .try_into()
-        .map_err(|_| refuse("ed25519 public key length"))?;
-    let ed_sig: &[u8; ED25519_SIG_LEN] = frame
-        .ed_sig
-        .try_into()
-        .map_err(|_| refuse("ed25519 signature length"))?;
-    verify_ed25519_strict(ed_pub, &ed_message, ed_sig)?;
+    let digest = digest_of(frame.body);
+    ed_leg(frame.ed_pub, DOMAIN, frame.body, frame.ed_sig)?;
     // Post-quantum leg: AND, never OR.
-    let pq_pub: &[u8; MLDSA65_PUB_LEN] = frame
-        .pq_pub
-        .try_into()
-        .map_err(|_| refuse("ml_dsa_65 public key length"))?;
-    let pq_sig: &[u8; MLDSA65_SIG_LEN] = frame
-        .pq_sig
-        .try_into()
-        .map_err(|_| refuse("ml_dsa_65 signature length"))?;
-    verify_ml_dsa_65(pq_pub, frame.body, DOMAIN, pq_sig)?;
+    pq_leg(frame.pq_pub, DOMAIN, frame.body, frame.pq_sig)?;
 
     let mut files = BTreeMap::new();
-    for i in 0..frame.file_count {
-        let (path, file_digest) = frame
-            .file(i)
-            .ok_or(refuse("manifest file table is corrupt"))?;
+    for entry in frame.files() {
+        let (path, file_digest) = entry.ok_or(refuse("manifest file table is corrupt"))?;
         let path = core::str::from_utf8(path).map_err(|_| refuse("unsafe file path"))?;
-        files.insert(path.to_string(), format!("sha256:{}", hex(file_digest)));
+        let mut value = String::with_capacity(7 + 64);
+        value.push_str("sha256:");
+        value.push_str(&hex(file_digest));
+        files.insert(path.to_string(), value);
     }
     Ok(VerifiedManifest {
         epoch: frame.epoch,

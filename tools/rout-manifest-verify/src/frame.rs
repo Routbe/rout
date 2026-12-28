@@ -28,11 +28,22 @@
 //! ML-DSA-65 message = body, context `rout-manifest-v3`.
 //!
 //! The parser is zero-allocation and `core`-only (no_std-style):
-//! it borrows the input, validates the whole frame in one pass,
+//! it borrows the input, validates the whole frame in two passes
+//! (structure to exact EOF, then content),
 //! and hands out borrowed slices. It never allocates, never
 //! recurses, and every length is checked before it is used, so a
 //! hostile frame can only refuse. `encode_body` is the signer-side
 //! counterpart (allocating, never called on the verify path).
+//!
+//! Wave4 rewrite (2026-12-28): the cursor is a bare remaining
+//! slice advanced only by `split_at_checked` /
+//! `split_first_chunk` / `split_first`, and every byte loop
+//! (path, kid, equality, ordering) consumes its input
+//! sequentially through a slice iterator. There is no position
+//! arithmetic and no slice indexing anywhere in the parser, so
+//! there is no symbolic-offset access for CBMC to blow up on
+//! and no index that could go out of bounds: a short input is
+//! `None` from the split, never a panic.
 #![forbid(unsafe_code)]
 
 use crate::{refuse, Refused, ED25519_PUB_LEN, ED25519_SIG_LEN, MLDSA65_PUB_LEN, MLDSA65_SIG_LEN};
@@ -52,7 +63,10 @@ pub struct Frame<'a> {
     pub prev_checkpoint: &'a [u8; 32],
     pub next_epoch_key: &'a [u8; 32],
     pub file_count: u32,
-    files_offset: usize,
+    /// Remaining bytes at the file table (extends past it into
+    /// kids/keys/signatures; readers stop after `file_count`
+    /// entries, which parse-time validation bounded).
+    files_rest: &'a [u8],
     pub ed_kid: &'a [u8],
     pub pq_kid: &'a [u8],
     pub ed_pub: &'a [u8],
@@ -64,45 +78,80 @@ pub struct Frame<'a> {
 }
 
 impl<'a> Frame<'a> {
-    /// Borrowed `(path, digest)` for file `index`, re-walking the
-    /// fixed layout. The frame was validated at parse time, so
-    /// this cannot fail for `index < file_count`.
+    /// Borrowed `(path, digest)` for file `index`, re-walking
+    /// the fixed layout sequentially. The frame was validated
+    /// at parse time, so this cannot fail for
+    /// `index < file_count`.
     pub fn file(&self, index: u32) -> Option<(&'a [u8], &'a [u8; 32])> {
         if index >= self.file_count {
             return None;
         }
-        let mut cur = Cursor {
-            bytes: self.body,
-            pos: self.files_offset,
-        };
+        let mut files = self.files();
         let mut out = None;
         for _ in 0..=index {
-            let path_len = cur.u16()? as usize;
-            let path = cur.take(path_len)?;
-            let digest = cur.array::<32>()?;
-            out = Some((path, digest));
+            out = files.next()?;
         }
         out
     }
+
+    /// Sequential borrowed `(path, digest)` iterator over the
+    /// file table: one forward cursor, no re-walk, no index.
+    pub fn files(&self) -> Files<'a> {
+        Files {
+            cur: Cursor {
+                rest: self.files_rest,
+            },
+            remaining: self.file_count,
+        }
+    }
 }
 
+/// Forward-only file-table iterator (see `Frame::files`).
+pub struct Files<'a> {
+    cur: Cursor<'a>,
+    remaining: u32,
+}
+
+impl<'a> Iterator for Files<'a> {
+    type Item = Option<(&'a [u8], &'a [u8; 32])>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.remaining == 0 {
+            return None;
+        }
+        self.remaining -= 1;
+        let entry = (|| {
+            let path_len = self.cur.u16()? as usize;
+            let path = self.cur.take(path_len)?;
+            let digest = self.cur.array::<32>()?;
+            Some((path, digest))
+        })();
+        Some(entry)
+    }
+}
+
+/// Zero-copy forward cursor: the only state is the remaining
+/// slice. Every step is one checked split; there is no
+/// position to overflow and no index to go out of bounds.
 struct Cursor<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+    rest: &'a [u8],
 }
 
 impl<'a> Cursor<'a> {
     fn take(&mut self, len: usize) -> Option<&'a [u8]> {
-        let end = self.pos.checked_add(len)?;
-        let slice = self.bytes.get(self.pos..end)?;
-        self.pos = end;
-        Some(slice)
+        let (head, tail) = self.rest.split_at_checked(len)?;
+        self.rest = tail;
+        Some(head)
     }
     fn array<const N: usize>(&mut self) -> Option<&'a [u8; N]> {
-        self.take(N)?.try_into().ok()
+        let (head, tail) = self.rest.split_first_chunk::<N>()?;
+        self.rest = tail;
+        Some(head)
     }
     fn u8(&mut self) -> Option<u8> {
-        Some(self.take(1)?[0])
+        let (head, tail) = self.rest.split_first()?;
+        self.rest = tail;
+        Some(*head)
     }
     fn u16(&mut self) -> Option<u16> {
         Some(u16::from_be_bytes(*self.array::<2>()?))
@@ -121,77 +170,82 @@ impl<'a> Cursor<'a> {
 /// bundle paths are ASCII, and a byte gate has no decoder in
 /// the TCB and is Kani-provable over the whole frame.
 pub fn check_path_bytes(path: &[u8]) -> Result<(), Refused> {
-    if path.is_empty() || path.len() > MAX_PATH_LEN || path[0] == b'/' {
+    if path.is_empty() || path.len() > MAX_PATH_LEN {
         return Err(refuse("unsafe file path"));
     }
-    // Explicit index loop (no iterator adapters): the same code
-    // Kani proves over the whole frame, and no decoder in the TCB.
-    let mut component_start = 0usize;
-    let mut i = 0usize;
-    loop {
-        if i == path.len() || path[i] == b'/' {
-            let component = &path[component_start..i];
-            if component.is_empty()
-                || (component.len() == 1 && component[0] == b'.')
-                || (component.len() == 2 && component[0] == b'.' && component[1] == b'.')
-            {
-                return Err(refuse("unsafe file path"));
+    // Sequential state machine over the byte iterator: current
+    // component length + whether it is all dots so far. A
+    // component refuses when it is empty (leading, trailing or
+    // doubled `/`) or exactly `.` / `..`. No indexing.
+    let mut component_len = 0usize;
+    let mut component_all_dots = true;
+    for byte in path {
+        match *byte {
+            b'/' => {
+                if component_len == 0 || (component_all_dots && component_len <= 2) {
+                    return Err(refuse("unsafe file path"));
+                }
+                component_len = 0;
+                component_all_dots = true;
             }
-            if i == path.len() {
-                return Ok(());
+            b'\\' => return Err(refuse("unsafe file path")),
+            0x21..=0x7e => {
+                component_len += 1;
+                if *byte != b'.' {
+                    component_all_dots = false;
+                }
             }
-            component_start = i + 1;
-        } else if path[i] == b'\\' || !(0x21..=0x7e).contains(&path[i]) {
-            return Err(refuse("unsafe file path"));
+            _ => return Err(refuse("unsafe file path")),
         }
-        i += 1;
     }
+    if component_len == 0 || (component_all_dots && component_len <= 2) {
+        return Err(refuse("unsafe file path"));
+    }
+    Ok(())
 }
 
 pub(crate) fn check_kid(kid: &[u8]) -> Result<(), Refused> {
     if kid.is_empty() || kid.len() > MAX_KID_LEN {
         return Err(refuse("kid must be bounded printable ascii"));
     }
-    let mut i = 0usize;
-    while i < kid.len() {
-        if !(0x21..=0x7e).contains(&kid[i]) {
+    for byte in kid {
+        if !(0x21..=0x7e).contains(byte) {
             return Err(refuse("kid must be bounded printable ascii"));
         }
-        i += 1;
     }
     Ok(())
 }
 
-/// Byte equality / ordering with explicit loops (no memcmp or
-/// slice-Ord adapters): the exact code Kani proves whole-frame.
+/// Byte equality / ordering as simultaneous sequential
+/// iterator walks (no memcmp, no slice-Ord adapters, no
+/// indexing): the exact code Kani proves whole-frame.
 pub(crate) fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
-    let mut i = 0usize;
-    while i < a.len() {
-        if a[i] != b[i] {
-            return false;
+    let mut b_iter = b.iter();
+    for a_byte in a {
+        match b_iter.next() {
+            Some(b_byte) if a_byte == b_byte => {}
+            _ => return false,
         }
-        i += 1;
     }
     true
 }
 
 pub(crate) fn bytes_le(a: &[u8], b: &[u8]) -> bool {
-    let mut i = 0usize;
-    loop {
-        if i == a.len() {
-            return true;
+    let mut b_iter = b.iter();
+    for a_byte in a {
+        match b_iter.next() {
+            None => return false,
+            Some(b_byte) => {
+                if a_byte != b_byte {
+                    return a_byte < b_byte;
+                }
+            }
         }
-        if i == b.len() || a[i] > b[i] {
-            return false;
-        }
-        if a[i] < b[i] {
-            return true;
-        }
-        i += 1;
     }
+    true
 }
 
 /// Parse and validate one whole frame. Zero allocation: every
@@ -201,13 +255,11 @@ pub fn parse_frame(bytes: &[u8]) -> Result<Frame<'_>, Refused> {
 }
 
 /// The parser, generic over key/signature sizes so Kani can prove
-/// the whole frame end to end at scaled-down sizes, compositionally
-/// (helper lemmas + nondeterministic stubs assuming only lemma
-/// conclusions; see `kani_harnesses` module docs for the measured
-/// CBMC timeout/OOM profile at production sizes and the exact
-/// bounds proven). The code path is identical, only the four size
-/// constants differ. Production sizes are covered by unit tests
-/// and fuzzing.
+/// the whole frame end to end at scaled sizes and at production
+/// sizes with a symbolic control region (see `kani_harnesses`
+/// module docs for the measured CBMC profile and the exact
+/// bounds proven). The code path is identical, only the four
+/// size constants differ.
 pub(crate) fn parse_frame_sized<
     const ED_PUB: usize,
     const PQ_PUB: usize,
@@ -220,8 +272,8 @@ pub(crate) fn parse_frame_sized<
     if bytes.len() > crate::MAX_MANIFEST_BYTES || bytes.len() < HEADER_LEN + ED_SIG + PQ_SIG {
         return Err(refuse("manifest size out of bounds"));
     }
-    let mut cur = Cursor { bytes, pos: 0 };
-    if !bytes_eq(cur.take(8).ok_or_else(bad)?, MAGIC) {
+    let mut cur = Cursor { rest: bytes };
+    if cur.array::<8>().ok_or_else(bad)? != MAGIC {
         return Err(bad());
     }
     if cur.u16().ok_or_else(bad)? != SCHEMA || cur.u16().ok_or_else(bad)? != 0 {
@@ -241,36 +293,68 @@ pub(crate) fn parse_frame_sized<
     if file_count < 1 || file_count as usize > MAX_FILES {
         return Err(refuse("files non-empty and bounded"));
     }
-    let files_offset = cur.pos;
-    let mut prev_path: &[u8] = &[];
+    let files_rest = cur.rest;
+    // Pass 1, structure only: walk every length field to
+    // exact EOF before any per-byte content check runs.
+    // Oversize path/kid lengths refuse here, before the
+    // bytes are taken. This ordering is a security and a
+    // proof property: content loops in pass 2 only ever
+    // run on a layout already proven to fit the frame
+    // exactly, so their length is bounded by the frame's
+    // slack over the minimum frame, never by a hostile
+    // length field alone.
     for _ in 0..file_count {
         let path_len = cur.u16().ok_or_else(bad)? as usize;
-        let path = cur.take(path_len).ok_or_else(bad)?;
+        if path_len > MAX_PATH_LEN {
+            return Err(refuse("unsafe file path"));
+        }
+        cur.take(path_len).ok_or_else(bad)?;
+        cur.array::<32>().ok_or_else(bad)?;
+    }
+    let ed_kid_len = cur.u8().ok_or_else(bad)? as usize;
+    if ed_kid_len > MAX_KID_LEN {
+        return Err(refuse("kid must be bounded printable ascii"));
+    }
+    let ed_kid = cur.take(ed_kid_len).ok_or_else(bad)?;
+    let pq_kid_len = cur.u8().ok_or_else(bad)? as usize;
+    if pq_kid_len > MAX_KID_LEN {
+        return Err(refuse("kid must be bounded printable ascii"));
+    }
+    let pq_kid = cur.take(pq_kid_len).ok_or_else(bad)?;
+    let ed_pub = cur.take(ED_PUB).ok_or_else(bad)?;
+    let pq_pub = cur.take(PQ_PUB).ok_or_else(bad)?;
+    // Signed body = consumed prefix; `cur.rest` is a suffix of
+    // `bytes`, so the subtraction cannot underflow, and the
+    // split is checked regardless.
+    let body_len = bytes.len() - cur.rest.len();
+    let (body, _) = bytes.split_at_checked(body_len).ok_or_else(bad)?;
+    let ed_sig = cur.take(ED_SIG).ok_or_else(bad)?;
+    let pq_sig = cur.take(PQ_SIG).ok_or_else(bad)?;
+    if !cur.rest.is_empty() {
+        return Err(refuse("trailing bytes after manifest frame"));
+    }
+    // Pass 2, content: canonical paths in strictly ascending
+    // order (duplicates and reordering refuse, so one frame
+    // has exactly one encoding of its file set), bounded
+    // printable kids, distinct hybrid kids. Re-walking the
+    // file table cannot fail after pass 1; every step stays
+    // checked and fail-closed regardless.
+    let mut files = Cursor { rest: files_rest };
+    let mut prev_path: &[u8] = &[];
+    for _ in 0..file_count {
+        let path_len = files.u16().ok_or_else(bad)? as usize;
+        let path = files.take(path_len).ok_or_else(bad)?;
         check_path_bytes(path)?;
-        // Strictly ascending: duplicates and reordering refuse,
-        // so one frame has exactly one encoding of its file set.
         if bytes_le(path, prev_path) {
             return Err(refuse("file paths must be strictly ascending"));
         }
         prev_path = path;
-        cur.array::<32>().ok_or_else(bad)?;
+        files.array::<32>().ok_or_else(bad)?;
     }
-    let ed_kid_len = cur.u8().ok_or_else(bad)? as usize;
-    let ed_kid = cur.take(ed_kid_len).ok_or_else(bad)?;
     check_kid(ed_kid)?;
-    let pq_kid_len = cur.u8().ok_or_else(bad)? as usize;
-    let pq_kid = cur.take(pq_kid_len).ok_or_else(bad)?;
     check_kid(pq_kid)?;
     if bytes_eq(ed_kid, pq_kid) {
         return Err(refuse("hybrid legs must have distinct kids"));
-    }
-    let ed_pub = cur.take(ED_PUB).ok_or_else(bad)?;
-    let pq_pub = cur.take(PQ_PUB).ok_or_else(bad)?;
-    let body_len = cur.pos;
-    let ed_sig = cur.take(ED_SIG).ok_or_else(bad)?;
-    let pq_sig = cur.take(PQ_SIG).ok_or_else(bad)?;
-    if cur.pos != bytes.len() {
-        return Err(refuse("trailing bytes after manifest frame"));
     }
     Ok(Frame {
         epoch,
@@ -278,14 +362,14 @@ pub(crate) fn parse_frame_sized<
         prev_checkpoint,
         next_epoch_key,
         file_count,
-        files_offset,
+        files_rest,
         ed_kid,
         pq_kid,
         ed_pub,
         pq_pub,
         ed_sig,
         pq_sig,
-        body: &bytes[..body_len],
+        body,
     })
 }
 
@@ -415,5 +499,93 @@ mod tests {
             &[9; MLDSA65_PUB_LEN],
         )
         .is_err());
+    }
+
+    #[test]
+    fn path_state_machine_canonicality() {
+        for ok in [
+            &b"a"[..],
+            b".../x",
+            b".a/b",
+            b"a/.b",
+            b"a..b/c",
+            b"a/b-c_d.txt",
+        ] {
+            assert!(check_path_bytes(ok).is_ok(), "{ok:?}");
+        }
+        for bad in [
+            &b""[..],
+            b".",
+            b"..",
+            b"/a",
+            b"a/",
+            b"a//b",
+            b"a/./b",
+            b"a/../b",
+            b"./a",
+            b"../a",
+            b"a/.",
+            b"a/..",
+            b"a\\b",
+            b"a b",
+            b"a\x7fb",
+        ] {
+            assert!(check_path_bytes(bad).is_err(), "{bad:?}");
+        }
+        assert!(check_path_bytes(&[b'a'; MAX_PATH_LEN]).is_ok());
+        assert!(check_path_bytes(&[b'a'; MAX_PATH_LEN + 1]).is_err());
+    }
+
+    #[test]
+    fn hand_built_noncanonical_frames_refuse() {
+        // Build frames the encoder would refuse, byte by byte.
+        fn build(files: &[(&[u8], [u8; 32])], ed_kid: &[u8], pq_kid: &[u8]) -> Vec<u8> {
+            let mut out = Vec::new();
+            out.extend_from_slice(MAGIC);
+            out.extend_from_slice(&SCHEMA.to_be_bytes());
+            out.extend_from_slice(&0u16.to_be_bytes());
+            out.extend_from_slice(&1u64.to_be_bytes());
+            out.extend_from_slice(&60u64.to_be_bytes());
+            out.extend_from_slice(&1u64.to_be_bytes());
+            out.extend_from_slice(&[0xbb; 32]);
+            out.extend_from_slice(&[0xcc; 32]);
+            out.extend_from_slice(&(files.len() as u32).to_be_bytes());
+            for (path, digest) in files {
+                out.extend_from_slice(&(path.len() as u16).to_be_bytes());
+                out.extend_from_slice(path);
+                out.extend_from_slice(digest);
+            }
+            out.push(ed_kid.len() as u8);
+            out.extend_from_slice(ed_kid);
+            out.push(pq_kid.len() as u8);
+            out.extend_from_slice(pq_kid);
+            out.extend_from_slice(&[7; ED25519_PUB_LEN]);
+            out.extend_from_slice(&[9; MLDSA65_PUB_LEN]);
+            out.extend_from_slice(&[3; ED25519_SIG_LEN]);
+            out.extend_from_slice(&[5; MLDSA65_SIG_LEN]);
+            out
+        }
+        let d = [0xaa; 32];
+        assert!(parse_frame(&build(&[(b"a", d)], b"ed", b"pq")).is_ok());
+        // Unsorted, duplicate, traversal, absolute, empty path.
+        assert!(parse_frame(&build(&[(b"b", d), (b"a", d)], b"ed", b"pq")).is_err());
+        assert!(parse_frame(&build(&[(b"a", d), (b"a", d)], b"ed", b"pq")).is_err());
+        assert!(parse_frame(&build(&[(b"../a", d)], b"ed", b"pq")).is_err());
+        assert!(parse_frame(&build(&[(b"/a", d)], b"ed", b"pq")).is_err());
+        assert!(parse_frame(&build(&[(b"", d)], b"ed", b"pq")).is_err());
+        // Same kid, empty kid, non-printable kid.
+        assert!(parse_frame(&build(&[(b"a", d)], b"same", b"same")).is_err());
+        assert!(parse_frame(&build(&[(b"a", d)], b"", b"pq")).is_err());
+        assert!(parse_frame(&build(&[(b"a", d)], b"e d", b"pq")).is_err());
+        // Oversize path (513) and kid (129) refuse structurally.
+        let long_path = [b'a'; MAX_PATH_LEN + 1];
+        assert!(parse_frame(&build(&[(&long_path, d)], b"ed", b"pq")).is_err());
+        let long_kid = [b'k'; MAX_KID_LEN + 1];
+        assert!(parse_frame(&build(&[(b"a", d)], &long_kid, b"pq")).is_err());
+        // Max-size path and kids accept.
+        let max_path = [b'a'; MAX_PATH_LEN];
+        let max_kid = [b'k'; MAX_KID_LEN];
+        let max_kid2 = [b'j'; MAX_KID_LEN];
+        assert!(parse_frame(&build(&[(&max_path, d)], &max_kid, &max_kid2)).is_ok());
     }
 }

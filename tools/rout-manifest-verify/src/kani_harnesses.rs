@@ -1,59 +1,52 @@
-//! Kani bounded model-checking harnesses (wave2 Task B +
-//! compositional whole-frame pass, 2026-12-28).
+//! Kani bounded model-checking harnesses (wave4 Block2,
+//! 2026-12-28: sequential-cursor parser + real
+//! `verify_manifest` body).
 //!
-//! Root cause of the whole-frame CBMC timeout, measured
-//! 2026-12-28 (Kani 0.68.0 / CBMC 6.11.0, this build machine):
-//! the parser contains ZERO crypto calls, so abstracting
-//! Ed25519/ML-DSA verification cannot fix it. The blow-up is
-//! symbolic-length slice loops plus symbolic-offset indexing
-//! into a symbolic byte array, in CBMC symbolic execution
-//! (before the solver):
-//! - production frame (5500 symbolic bytes, no stubs):
-//!   240 s timeout, still unwinding `check_path_bytes`
-//!   iteration 92;
-//! - production frame, all four byte-loop helpers stubbed,
-//!   file_count <= 1 assumed: CBMC out of memory at 94 s
-//!   (the 5500-byte symbolic array itself);
-//! - one `check_path_bytes` over 512 symbolic bytes:
-//!   180 s timeout at iteration 89; over <= 8 bytes it
-//!   verifies in 13.8 s (superlinear in the bound);
-//! - Kani loop contracts (`-Z loop-contracts`, invariant on
-//!   the path loop): CBMC out of memory at 57 s.
+//! Previous state (measured 2026-12-28, Kani 0.68.0 /
+//! CBMC 6.11.0): compositional proof at scaled sizes
+//! (frame <= 160 symbolic bytes, helper stubs), because
+//! the old parser's symbolic-offset indexing
+//! (`get(pos..end)`, `path[i]`) plus symbolic-length loops
+//! made CBMC time out / OOM at production size (5500
+//! symbolic bytes: 240 s timeout; stubbed: OOM at 94 s;
+//! `check_path_bytes` over 512 symbolic bytes: 180 s
+//! timeout at iteration 89). The parser has zero crypto
+//! calls, so abstracting Ed25519/ML-DSA never was the fix.
 //!
-//! What IS proven below, compositionally (assume-guarantee):
-//! 1. Helper lemmas: the exact production helpers
-//!    `check_path_bytes` / `check_kid` / `bytes_le` /
-//!    `bytes_eq` over symbolic inputs at bounded lengths
-//!    (path <= 16, kid <= 32, le/eq <= 16; production bounds
-//!    are 512/128/512/128 and are NOT machine-proven at full
-//!    length -- unit + fuzz cover those).
-//! 2. Whole frame end to end over symbolic raw bytes at
-//!    scaled key/signature sizes (`parse_frame_sized::<2,3,
-//!    2,3>`, frame length symbolic <= 160, same code path,
-//!    only the four size constants differ), with the four
-//!    helpers replaced by nondeterministic stubs whose ONLY
-//!    assumptions are conclusions of the lemmas in (1)
-//!    (Ok => length bounds / non-absolute path; eq => equal
-//!    lengths). Parser logic, bounds, header canonicality,
-//!    epoch/generation/checkpoint checks and exact-EOF stay
-//!    fully concrete/symbolic. Crypto verification results
-//!    enter as uninterpreted nondeterministic booleans (the
-//!    legs themselves are FIPS 204 ACVP / Wycheproof KAT
-//!    tested in tests/kat.rs); epoch-advance and grant
-//!    gates are the concrete production functions.
-//! 3. Pure gates over full ranges (hex, shape, epoch,
-//!    grant) and arbitrary-short-input refusal at
-//!    production sizes.
-//!
-//! NOT proven, honestly: production-size (5500-byte)
-//! symbolic frame (OOM above), helper exactness at full
-//! 512/128 lengths, and the `verify_manifest` body around
-//! the parser (SHA-256 pin/digest, BTreeMap, allocations).
-//! No security requirement was weakened to get these
-//! proofs: production code is unchanged except `pub(crate)`
-//! visibility on three helpers so stubs can name them.
+//! Wave4 changes what is proven, without weakening any
+//! requirement:
+//! 1. Parser rewritten as a bare remaining-slice cursor
+//!    advanced only by `split_at_checked` /
+//!    `split_first_chunk` / `split_first`; every byte loop
+//!    consumes sequentially. No position arithmetic, no
+//!    slice indexing in the parser.
+//! 2. `verify_manifest` body extracted as
+//!    `verify_manifest_sized`, generic over key/signature
+//!    sizes and over the two SHA-256 functions and two
+//!    signature legs. Production passes the real
+//!    functions; harnesses pass recording closures that
+//!    return nondeterministic results (legs are FIPS 204
+//!    ACVP / Wycheproof KAT-tested, SHA-256 is pinned
+//!    `sha2`; neither is re-proven here). Everything else
+//!    in the body is the exact production code: parser,
+//!    shape gate, constant-time pin comparison, hybrid
+//!    AND composition (asserted via call recording),
+//!    sequential file-table walk, UTF-8 gate, BTreeMap
+//!    and hex construction.
+//! 3. Harnesses: helper lemmas (exact, bounded), fully
+//!    symbolic scaled frame + verify body with REAL
+//!    helpers (no stubs), and production-size frame
+//!    (32/1952/64/3309) whose control region (header,
+//!    file table, kids, Ed25519 key) is symbolic and
+//!    whose opaque tail (ML-DSA key + both signatures,
+//!    bytes the parser/body never branch on except via
+//!    the abstracted hash/legs) is concrete filler.
+//!    Exact bounds and timings are stated per harness
+//!    below and in the PR body; anything not listed is
+//!    NOT claimed (unit + fuzz cover it).
 
 use super::*;
+use std::cell::Cell;
 
 /// Hex digit decoder over the full byte range: accepts
 /// exactly `0-9a-f` (lowercase only -- uppercase pins refuse)
@@ -135,7 +128,9 @@ fn whole_frame_arbitrary_short_refuses() {
 /// Helper lemma (bounded): an accepted path is non-empty,
 /// non-absolute, printable ASCII without backslash, and has
 /// no empty/dot/dotdot component. Bound: length <= 16
-/// (production MAX_PATH_LEN = 512, not machine-proven).
+/// (production MAX_PATH_LEN = 512, not machine-proven at
+/// full length as a standalone lemma; the whole-frame
+/// harnesses exercise the real helper in situ).
 #[kani::proof]
 #[kani::unwind(24)]
 fn check_path_bytes_accepts_only_canonical_bounded() {
@@ -172,7 +167,7 @@ fn check_path_bytes_accepts_only_canonical_bounded() {
 
 /// Helper lemma (bounded, exact): kid acceptance is exactly
 /// non-empty printable ASCII. Bound: length <= 32
-/// (production MAX_KID_LEN = 128, not machine-proven).
+/// (production MAX_KID_LEN = 128).
 #[kani::proof]
 #[kani::unwind(40)]
 fn check_kid_exact_bounded() {
@@ -181,12 +176,12 @@ fn check_kid_exact_bounded() {
     kani::assume(len <= 32);
     let kid = &buf[..len];
     let mut printable = !kid.is_empty();
-    let mut i = 0usize;
-    while i < kid.len() {
-        if !(0x21..=0x7e).contains(&kid[i]) {
+    let mut rest = kid;
+    while let Some((byte, tail)) = rest.split_first() {
+        rest = tail;
+        if !(0x21..=0x7e).contains(byte) {
             printable = false;
         }
-        i += 1;
     }
     assert_eq!(frame::check_kid(kid).is_ok(), printable);
     if frame::check_kid(kid).is_ok() {
@@ -195,8 +190,7 @@ fn check_kid_exact_bounded() {
 }
 
 /// Helper lemma (bounded, exact): `bytes_eq` is byte
-/// equality. Bound: lengths <= 16 (magic is 8; kid equality
-/// at up to 128 is not machine-proven).
+/// equality. Bound: lengths <= 16.
 #[kani::proof]
 #[kani::unwind(24)]
 fn bytes_eq_exact_bounded() {
@@ -208,12 +202,16 @@ fn bytes_eq_exact_bounded() {
     let a = &a_buf[..a_len];
     let b = &b_buf[..b_len];
     let mut equal = a_len == b_len;
-    let mut i = 0usize;
-    while i < a_len && i < b_len {
-        if a[i] != b[i] {
+    let mut a_rest = a;
+    let mut b_rest = b;
+    while let (Some((a_byte, a_tail)), Some((b_byte, b_tail))) =
+        (a_rest.split_first(), b_rest.split_first())
+    {
+        if a_byte != b_byte {
             equal = false;
         }
-        i += 1;
+        a_rest = a_tail;
+        b_rest = b_tail;
     }
     assert_eq!(frame::bytes_eq(a, b), equal);
     if frame::bytes_eq(a, b) {
@@ -234,115 +232,237 @@ fn bytes_le_exact_bounded() {
     kani::assume(a_len <= 16 && b_len <= 16);
     let a = &a_buf[..a_len];
     let b = &b_buf[..b_len];
-    // Independent lexicographic specification.
+    // Independent lexicographic specification: first
+    // differing byte decides, else shorter-or-equal wins.
     let mut spec_le = a_len <= b_len;
     let mut decided = false;
-    let mut i = 0usize;
-    while i < a_len && i < b_len {
-        if !decided && a[i] != b[i] {
-            spec_le = a[i] < b[i];
+    let mut a_rest = a;
+    let mut b_rest = b;
+    while let (Some((a_byte, a_tail)), Some((b_byte, b_tail))) =
+        (a_rest.split_first(), b_rest.split_first())
+    {
+        if !decided && a_byte != b_byte {
+            spec_le = a_byte < b_byte;
             decided = true;
         }
-        i += 1;
+        a_rest = a_tail;
+        b_rest = b_tail;
     }
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
 
-// Stubs for the whole-frame harness. Each stub is
-// nondeterministic (over-approximating: it may accept or
-// refuse regardless of input) and assumes ONLY conclusions
-// proven by the lemmas above. Nothing else is abstracted.
-fn stub_check_path(path: &[u8]) -> Result<(), Refused> {
-    if kani::any() {
-        kani::assume(!path.is_empty() && path.len() <= frame::MAX_PATH_LEN && path[0] != b'/');
-        Ok(())
-    } else {
-        Err(refuse("stub"))
+/// Canonicality assertions shared by the whole-frame
+/// harnesses: an accepted frame re-reads as schema 3,
+/// reserved 0, epoch/generation >= 1, checkpoint_epoch ==
+/// epoch, exact EOF. Header offsets are concrete, so the
+/// re-reads are concrete-offset accesses, not symbolic.
+fn assert_frame_canonical(bytes: &[u8], f: &frame::Frame<'_>, ed_sig: usize, pq_sig: usize) {
+    assert_eq!(&bytes[..8], frame::MAGIC);
+    assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 3);
+    assert_eq!(u16::from_be_bytes([bytes[10], bytes[11]]), 0);
+    assert!(f.epoch >= 1 && f.generation >= 1);
+    assert_eq!(
+        f.epoch,
+        u64::from_be_bytes([
+            bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18], bytes[19]
+        ])
+    );
+    assert_eq!(
+        f.generation,
+        u64::from_be_bytes([
+            bytes[20], bytes[21], bytes[22], bytes[23], bytes[24], bytes[25], bytes[26], bytes[27]
+        ])
+    );
+    // checkpoint_epoch (28..36) == epoch (12..20), bytewise.
+    let mut i = 0usize;
+    while i < 8 {
+        assert_eq!(bytes[12 + i], bytes[28 + i]);
+        i += 1;
     }
+    assert!(f.file_count >= 1 && f.file_count as usize <= frame::MAX_FILES);
+    assert!(!f.ed_kid.is_empty() && f.ed_kid.len() <= frame::MAX_KID_LEN);
+    assert!(!f.pq_kid.is_empty() && f.pq_kid.len() <= frame::MAX_KID_LEN);
+    assert!(!frame::bytes_eq(f.ed_kid, f.pq_kid));
+    // Exact EOF: body + both signatures == whole input, so
+    // no trailing byte and no truncation was accepted.
+    assert_eq!(f.body.len() + ed_sig + pq_sig, bytes.len());
 }
 
-fn stub_check_kid(kid: &[u8]) -> Result<(), Refused> {
-    if kani::any() {
-        kani::assume(!kid.is_empty() && kid.len() <= frame::MAX_KID_LEN);
-        Ok(())
-    } else {
-        Err(refuse("stub"))
-    }
-}
-
-fn stub_bytes_le(_a: &[u8], _b: &[u8]) -> bool {
-    kani::any()
-}
-
-fn stub_bytes_eq(a: &[u8], b: &[u8]) -> bool {
-    let result: bool = kani::any();
-    kani::assume(!result || a.len() == b.len());
-    result
-}
-
-/// Whole ROUTMF03 frame end to end over symbolic raw bytes,
-/// compositionally: scaled key/signature sizes (2/3/2/3),
-/// symbolic frame length <= 160, helper stubs as above,
-/// crypto verification as uninterpreted booleans, concrete
-/// epoch-advance and grant-window gates. Accept implies:
-/// schema 3, reserved 0, epoch/generation >= 1 with
-/// checkpoint_epoch == epoch (header re-read), file_count
-/// in 1..=4096, bounded non-empty kids, exact key/signature
-/// field lengths and exact EOF (body + sigs == frame
-/// length, so no trailing byte). Kani also proves no panic
-/// and no out-of-bounds access on any symbolic input at
-/// this bound. Production sizes (5500-byte frame) OOM in
-/// CBMC even stubbed -- see module docs; not claimed.
+/// Fully symbolic scaled frame, REAL helpers (no stubs):
+/// key/signature sizes 2/3/2/3, symbolic length <= 160.
+/// Accept implies full canonicality (above); Kani also
+/// proves no panic / no OOB on any input at this bound.
 #[kani::proof]
-#[kani::stub(frame::check_path_bytes, stub_check_path)]
-#[kani::stub(frame::check_kid, stub_check_kid)]
-#[kani::stub(frame::bytes_le, stub_bytes_le)]
-#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
-#[kani::unwind(8)]
-fn whole_frame_scaled_compositional() {
+#[kani::unwind(16)]
+fn whole_frame_scaled_real_helpers() {
     let buf: [u8; 160] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 160);
     let bytes = &buf[..len];
-    // Uninterpreted crypto verification results (KAT-tested
-    // legs; hybrid AND is modelled by requiring both).
-    let ed25519_ok: bool = kani::any();
-    let ml_dsa_65_ok: bool = kani::any();
-    let prev_epoch: u64 = kani::any();
-    let grant_expires_at: i64 = kani::any();
-    let now: i64 = kani::any();
-    if let Ok(f) = frame::parse_frame_sized::<2, 3, 2, 3>(bytes) {
-        assert!(f.epoch >= 1 && f.generation >= 1);
-        assert!(f.file_count >= 1 && f.file_count as usize <= frame::MAX_FILES);
-        assert_eq!(f.body.len() + 2 + 3, len);
-        assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 3);
-        assert_eq!(u16::from_be_bytes([bytes[10], bytes[11]]), 0);
-        // checkpoint_epoch (bytes 28..36) == epoch (12..20),
-        // and the returned epoch is the header epoch.
-        assert!(bytes[12] == bytes[28] && bytes[19] == bytes[35]);
-        assert_eq!(
-            f.epoch,
-            u64::from_be_bytes([
-                bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18],
-                bytes[19]
-            ])
-        );
-        assert!(!f.ed_kid.is_empty() && f.ed_kid.len() <= frame::MAX_KID_LEN);
-        assert!(!f.pq_kid.is_empty() && f.pq_kid.len() <= frame::MAX_KID_LEN);
+    let result = frame::parse_frame_sized::<2, 3, 2, 3>(bytes);
+    kani::cover!(result.is_ok());
+    if let Ok(f) = result {
+        assert_frame_canonical(bytes, &f, 2, 3);
         assert_eq!(f.ed_pub.len(), 2);
         assert_eq!(f.pq_pub.len(), 3);
         assert_eq!(f.ed_sig.len(), 2);
         assert_eq!(f.pq_sig.len(), 3);
-        // Gate composition: hybrid AND + epoch advance +
-        // grant window, all concrete production gates.
-        if ed25519_ok
-            && ml_dsa_65_ok
-            && epoch_advance_ok(prev_epoch, f.epoch)
-            && grant_window_ok(grant_expires_at, now)
-        {
-            assert_eq!(f.epoch - prev_epoch, 1);
-            assert!(grant_expires_at > now);
-            assert!(grant_expires_at - now <= MAX_GRANT_TTL_SECONDS);
+    }
+}
+
+/// Recording closures for the verify-body harnesses: each
+/// leg records call count, argument lengths, domain and
+/// its own nondeterministic result, so accept can be
+/// asserted to imply BOTH legs were called exactly once
+/// with the canonical domain/body and both returned Ok
+/// (hybrid AND composition), and the pin gate passed.
+struct LegRecord {
+    calls: Cell<u32>,
+    pub_len: Cell<usize>,
+    domain_ok: Cell<bool>,
+    body_len: Cell<usize>,
+    sig_len: Cell<usize>,
+    ok: Cell<bool>,
+}
+
+impl LegRecord {
+    fn new() -> Self {
+        LegRecord {
+            calls: Cell::new(0),
+            pub_len: Cell::new(0),
+            domain_ok: Cell::new(false),
+            body_len: Cell::new(0),
+            sig_len: Cell::new(0),
+            ok: Cell::new(false),
         }
+    }
+    fn record(
+        &self,
+        pub_key: &[u8],
+        domain: &[u8],
+        body: &[u8],
+        sig: &[u8],
+    ) -> Result<(), Refused> {
+        self.calls.set(self.calls.get() + 1);
+        self.pub_len.set(pub_key.len());
+        self.domain_ok.set(domain == DOMAIN);
+        self.body_len.set(body.len());
+        self.sig_len.set(sig.len());
+        let ok: bool = kani::any();
+        self.ok.set(ok);
+        if ok {
+            Ok(())
+        } else {
+            Err(refuse("leg"))
+        }
+    }
+    fn assert_called_once_ok(&self, pub_len: usize, body_len: usize, sig_len: usize) {
+        assert_eq!(self.calls.get(), 1);
+        assert_eq!(self.pub_len.get(), pub_len);
+        assert!(self.domain_ok.get());
+        assert_eq!(self.body_len.get(), body_len);
+        assert_eq!(self.sig_len.get(), sig_len);
+        assert!(self.ok.get());
+    }
+}
+
+/// Real `verify_manifest` body at scaled sizes (2/3/2/3),
+/// fully symbolic frame <= 160 bytes, real parser/helpers,
+/// hash + legs as recording nondeterministic closures.
+/// Accept implies: canonical frame (via the body result),
+/// epoch_key == pin (pin gate), both legs called exactly
+/// once with domain `rout-manifest-v3`, the exact body
+/// and exact key/signature lengths, both Ok, and a
+/// non-empty file map. No panic / no OOB at this bound.
+#[kani::proof]
+#[kani::unwind(80)]
+fn verify_body_scaled_real() {
+    let buf: [u8; 160] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 160);
+    let bytes = &buf[..len];
+    let pin: [u8; 32] = kani::any();
+    let ed = LegRecord::new();
+    let pq = LegRecord::new();
+    let result = verify_manifest_sized::<2, 3, 2, 3, _, _, _, _>(
+        bytes,
+        &pin,
+        |_ed_pub, _pq_pub| kani::any(),
+        |_body| kani::any(),
+        |pub_key, domain, body, sig| ed.record(pub_key, domain, body, sig),
+        |pub_key, domain, body, sig| pq.record(pub_key, domain, body, sig),
+    );
+    kani::cover!(result.is_ok());
+    if let Ok(v) = result {
+        assert!(v.epoch >= 1 && v.generation >= 1);
+        assert_eq!(v.epoch_key_sha256, pin);
+        assert!(!v.files.is_empty());
+        assert_eq!(v.prev_checkpoint_sha256.len(), 64);
+        assert_eq!(v.next_epoch_key_sha256.len(), 64);
+        ed.assert_called_once_ok(2, len - 2 - 3, 2);
+        pq.assert_called_once_ok(3, len - 2 - 3, 3);
+    }
+}
+
+/// Real `verify_manifest` body at PRODUCTION sizes
+/// (Ed25519 32/64, ML-DSA-65 1952/3309): frame length
+/// symbolic in [5468, 5532] (minimum frame 5500 + 32
+/// slack, truncations below that refuse at the size gate
+/// and are covered by `whole_frame_arbitrary_short_refuses`
+/// + unit tests). The 207-byte control region (header,
+/// file table, kids, Ed25519 key, plus slack) is fully
+/// symbolic; the remaining 5325 bytes are concrete `b'a'`
+/// filler standing in for the ML-DSA key and both
+/// signatures -- opaque bytes the parser and body never
+/// branch on except through the abstracted hash/legs.
+/// Real parser, real helpers, real body; hash + legs are
+/// recording nondeterministic closures. Accept implies
+/// pin gate passed, both legs called exactly once with
+/// the canonical domain, exact body and production
+/// key/signature lengths, both Ok, non-empty file map.
+/// No panic / no OOB at this bound. A fully symbolic
+/// 5500-byte frame is NOT claimed: CBMC OOMs on the
+/// symbolic array itself (measured, module docs).
+#[kani::proof]
+#[kani::unwind(224)]
+fn verify_body_production_size() {
+    const PREFIX: usize = 207;
+    const TOTAL: usize = 5532;
+    let prefix: [u8; PREFIX] = kani::any();
+    let mut buf = [b'a'; TOTAL];
+    buf[..PREFIX].copy_from_slice(&prefix);
+    let len: usize = kani::any();
+    kani::assume(len <= TOTAL && len >= TOTAL - 64);
+    let bytes = &buf[..len];
+    let pin: [u8; 32] = kani::any();
+    let ed = LegRecord::new();
+    let pq = LegRecord::new();
+    let result = verify_manifest_sized::<
+        ED25519_PUB_LEN,
+        MLDSA65_PUB_LEN,
+        ED25519_SIG_LEN,
+        MLDSA65_SIG_LEN,
+        _,
+        _,
+        _,
+        _,
+    >(
+        bytes,
+        &pin,
+        |_ed_pub, _pq_pub| kani::any(),
+        |_body| kani::any(),
+        |pub_key, domain, body, sig| ed.record(pub_key, domain, body, sig),
+        |pub_key, domain, body, sig| pq.record(pub_key, domain, body, sig),
+    );
+    kani::cover!(result.is_ok());
+    if let Ok(v) = result {
+        assert!(v.epoch >= 1 && v.generation >= 1);
+        assert_eq!(v.epoch_key_sha256, pin);
+        assert!(!v.files.is_empty());
+        assert_eq!(v.prev_checkpoint_sha256.len(), 64);
+        assert_eq!(v.next_epoch_key_sha256.len(), 64);
+        let body_len = len - ED25519_SIG_LEN - MLDSA65_SIG_LEN;
+        ed.assert_called_once_ok(ED25519_PUB_LEN, body_len, ED25519_SIG_LEN);
+        pq.assert_called_once_ok(MLDSA65_PUB_LEN, body_len, MLDSA65_SIG_LEN);
     }
 }

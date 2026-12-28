@@ -90,11 +90,18 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   subsets, and compiled split-CLI end to end (fetch stages over
   loopback HTTP and must not create `current`; activate applies,
   replay no-ops, post-stage tamper refuses at activate).
-- Kani (`src/kani_harnesses.rs`): pure gates over full ranges
-  plus arbitrary-short-input refusal. A whole-frame harness
-  timed out in CBMC at 150-280 s even at scaled-down sizes, so
-  it is not shipped or claimed (parser stays size-generic for a
-  later retry); frame structure is unit + fuzz covered.
+- Kani (`src/kani_harnesses.rs`): pure gates over full ranges,
+  helper lemmas at bounded lengths, fully symbolic scaled
+  frame + real `verify_manifest` body with real helpers (no
+  stubs), and the real body at production key/signature sizes
+  with a symbolic control region and concrete opaque tail
+  (hash/legs abstracted as recording closures; legs are
+  KAT-tested, SHA-256 is pinned `sha2`). Exact bounds and the
+  honestly-not-proven remainder (fully symbolic 5500-byte
+  frame, helper exactness at full 512/128 lengths) are stated
+  in the harness module docs. The parser is a sequential
+  `split_at_checked` cursor, two passes (structure to exact
+  EOF, then content), with no slice indexing.
 - cargo-fuzz: schema-3 frame parser target with binary corpus
   seeds (valid, truncated, trailing, unsorted, duplicate,
   traversal, huge count, JSON downgrade).
