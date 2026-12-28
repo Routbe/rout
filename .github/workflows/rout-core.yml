@@ -34,6 +34,7 @@ jobs:
       - name: Install the pinned toolchain
         run: |
           rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustup target add wasm32-unknown-unknown --toolchain 1.95.0
           rustc -vV
       - name: Sans-IO gate (no std / IO / clock / RNG in core logic)
         run: |

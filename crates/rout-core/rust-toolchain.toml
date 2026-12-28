@@ -1,0 +1,6 @@
+# Same pinned toolchain as crates/rout-crypto-core and the wasm crates.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
