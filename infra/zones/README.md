@@ -21,7 +21,19 @@ hard-coded in `verify.py`.
 ```sh
 python3 infra/zones/verify.py
 python3 -m unittest infra.tests.test_zones_policy
+sudo infra/zones/netns_test.sh   # runtime packet-drop proof
 ```
+
+`netns_test.sh` builds real Linux network namespaces joined by
+veth pairs, loads each shipped `node.nft` verbatim inside its
+zone namespace, and probes actual packets: allowed inbound and
+egress ports connect; denied ports (SSH 22 everywhere, all core
+egress incl. 443/8443) time out against listeners proven alive
+over loopback; UDP gets no reply on any zone; peer-to-peer
+traffic through the zone drops even with `ip_forward=1`.
+Namespaces are deleted on exit and the host ruleset is never
+touched. An environment that cannot create namespaces exits
+`BLOCKED` (3) with the exact refusal, never a silent pass.
 
 `verify.py` cross-checks artifacts against contract: nftables
 policy/ports/wildcards, 21 systemd hardening directives with
@@ -34,4 +46,5 @@ real hash exists only once an image is built, so the verifier
 reports `TEMPLATE`, not a pinned PASS, and rejects the token
 outside template mode and all-zero hashes. No node image, host
 or firewall is changed by this directory; it is policy + proof
-that a weakened policy fails (15 negative mutation tests).
+that a weakened policy fails (15 negative mutation tests)
+and that the shipped rulesets drop real packets as contracted.

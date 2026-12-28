@@ -1,8 +1,15 @@
 # 3-zone immutable-node policy verifier (infra/zones): deterministic
 # stdlib validator for dm-verity + nftables + systemd hardening per
 # Edge / Connector-Broker / Core zone, with negative mutation tests
-# (a weakened policy must fail). Plus real nftables syntax check.
-# No host, firewall or image is touched. Path-filtered.
+# (a weakened policy must fail), real nftables syntax check, and
+# runtime packet-drop tests in Linux network namespaces (shipped
+# node.nft loaded verbatim per zone; allowed connects, denied --
+# incl. SSH and all core egress -- times out, forward drops even
+# with ip_forward=1). Namespaces are created and deleted on the
+# runner; the runner host ruleset is never touched. If the runner
+# cannot create namespaces the step exits BLOCKED (red), never a
+# silent pass. dm-verity hashes stay PINNED_AT_BUILD templates.
+# Path-filtered.
 name: Zones policy
 
 on:
@@ -39,3 +46,5 @@ jobs:
             sudo nft -c -f "infra/zones/$zone/node.nft"
             echo "nft syntax OK: $zone"
           done
+      - name: Runtime packet-drop tests (real netns + veth, shipped node.nft)
+        run: sudo infra/zones/netns_test.sh
