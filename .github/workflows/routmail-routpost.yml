@@ -1,0 +1,38 @@
+# routmail.eu / routpost.eu blueprints: deterministic fail-closed
+# validators only. No DNS, no network, no live host, no secrets.
+name: Routmail/routpost blueprints
+
+on:
+  pull_request:
+    paths:
+      - "infra/routmail-routpost/**"
+      - ".github/workflows/routmail-routpost.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: routmail-routpost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Blueprint validators + negative mutations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate blueprint (must pass)
+        run: python3 infra/routmail-routpost/validate.py
+      - name: Apply-ready must stay BLOCKED (exit 3)
+        run: |
+          set +e
+          python3 infra/routmail-routpost/validate.py --apply-ready
+          code=$?
+          set -e
+          test "$code" -eq 3
+      - name: Negative mutation tests (49 must fail closed)
+        run: python3 -m unittest discover -s infra/routmail-routpost -p 'test_*.py' -v

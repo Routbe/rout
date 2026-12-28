@@ -1,0 +1,6 @@
+Contact: https://rout.be/.well-known/security.txt
+Expires: 2027-06-30T00:00:00.000Z
+Preferred-Languages: nl, en, fr, de
+Canonical: https://routmail.eu/.well-known/security.txt
+Canonical: https://routpost.eu/.well-known/security.txt
+Policy: https://rout.be/security

@@ -1,0 +1,620 @@
+{
+  "apply_requires": "separate explicit akkoord per phase and per domain; this file changes no DNS and no live host",
+  "domains": [
+    "routmail.eu",
+    "routpost.eu"
+  ],
+  "edge": {
+    "hsts": "max-age=63072000; includeSubDomains; preload",
+    "ip_logging": false,
+    "log": "discard",
+    "phase1_redirect": {
+      "status": 308,
+      "strip": [
+        "path",
+        "query"
+      ],
+      "target": "https://rout.be/"
+    },
+    "protocol_subdomains": [
+      "mta-sts.routmail.eu",
+      "openpgpkey.routmail.eu",
+      "mta-sts.routpost.eu"
+    ],
+    "referrer_policy": "no-referrer",
+    "security_headers": {
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Referrer-Policy": "no-referrer",
+      "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow, noarchive"
+    },
+    "x_robots_tag": "noindex, nofollow, noarchive"
+  },
+  "phase1": {
+    "dnssec": {
+      "algorithm": 13,
+      "cds_cdcskey": true,
+      "ds_at_registrar": "BLOCKED_UNTIL_REGISTRAR_PROOF",
+      "nsec3": {
+        "iterations": 0,
+        "opt_out": false,
+        "salt": "-"
+      }
+    },
+    "posture": "defensive-no-mail",
+    "zones": {
+      "routmail.eu": [
+        {
+          "name": "*._domainkey.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; p="
+        },
+        {
+          "name": "*.routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "*.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "_dmarc.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 iodef \"https://rout.be/.well-known/security.txt\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issue \"letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuemail \";\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuewild \";\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "www.routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "www.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        }
+      ],
+      "routpost.eu": [
+        {
+          "name": "*._domainkey.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; p="
+        },
+        {
+          "name": "*.routpost.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "*.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "_dmarc.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 iodef \"https://rout.be/.well-known/security.txt\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issue \"letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuemail \";\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuewild \";\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "www.routpost.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "www.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        }
+      ]
+    }
+  },
+  "phase2": {
+    "routmail": {
+      "alias": {
+        "catch_all": false,
+        "exact_only": true,
+        "reverse_aliases": true,
+        "tombstone": {
+          "deleted_alias_response": "550 5.1.1 alias retired",
+          "reuse_ever": false,
+          "store": "sha256 hash only, no plaintext localpart"
+        }
+      },
+      "arc": {
+        "cv_validation": "strict",
+        "seal_instance": 1,
+        "seal_on_forward": true
+      },
+      "crlf_anti_smuggling": {
+        "bare_cr": "reject",
+        "bare_lf": "reject",
+        "chunking_bdat": false,
+        "dot_terminator": "CRLF.CRLF only",
+        "pipelining_after_data": false
+      },
+      "dkim": {
+        "algorithms": [
+          "ed25519",
+          "rsa2048"
+        ],
+        "selectors": [
+          "ed25519-2027",
+          "rsa2048-2027"
+        ],
+        "sign_forwarded": false
+      },
+      "forwarding": {
+        "disk_queue": false,
+        "mode": "synchronous-smtp-relay",
+        "on_downstream_failure": "451 temporary failure, sender retries; nothing spooled",
+        "spool": "tmpfs only, size-capped, wiped on restart",
+        "zero_disk": true
+      },
+      "kr2_routing": {
+        "alias_table": "sealed kr2 s1 (AES-256-GCM-SIV + CMT-4 AAD) at rest; opened in RAM only",
+        "destination_in_dns": false,
+        "destination_in_logs": false,
+        "routing_token": "opaque, per-alias, rotatable"
+      },
+      "openpgp": {
+        "encrypt_at_ingest_per_alias_opt_in": true,
+        "header_protection_rfc9788": "preserve protected headers; never strip or re-wrap; outer Subject placeholder only",
+        "key_material": "RAM/tmpfs only, never disk",
+        "openpgpkey_dns": true,
+        "wkd_advanced": true
+      },
+      "srs": {
+        "domain": "srs.routmail.eu",
+        "hash": "HMAC-SHA256 truncated, dual-key rotation window",
+        "max_age_days": 10
+      },
+      "tls": {
+        "dane": "TLSA 3 1 1 on both MX, rollover publish-new-first",
+        "inbound": "STARTTLS required, TLS1.2+ AEAD only, no anonymous DH, downgrade=451",
+        "mta_sts": "enforce, max_age 31536000",
+        "plaintext_fallback_for_dane_or_mta_sts_destinations": false,
+        "submission_and_egress": "TLS1.3 only",
+        "tlsrpt": true
+      },
+      "zone": [
+        {
+          "name": "*._domainkey.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; p="
+        },
+        {
+          "name": "*.routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "*.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "REPLACE_WKD_LOCALPART_HASH._openpgpkey.routmail.eu",
+          "ttl": 3600,
+          "type": "OPENPGPKEY",
+          "value": "REPLACE_OPENPGPKEY_BASE64"
+        },
+        {
+          "name": "_25._tcp.mx1.routmail.eu",
+          "ttl": 3600,
+          "type": "TLSA",
+          "value": "3 1 1 REPLACE_TLSA_MX1_SHA256"
+        },
+        {
+          "name": "_25._tcp.mx2.routmail.eu",
+          "ttl": 3600,
+          "type": "TLSA",
+          "value": "3 1 1 REPLACE_TLSA_MX2_SHA256"
+        },
+        {
+          "name": "_dmarc.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+        },
+        {
+          "name": "_mta-sts.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=STSv1; id=REPLACE_MTA_STS_ID"
+        },
+        {
+          "name": "_smtp._tls.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=TLSRPTv1; rua=mailto:tlsrpt@rout.be"
+        },
+        {
+          "name": "default._bimi.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=BIMI1; l=https://routmail.eu/brand/bimi.svg; a="
+        },
+        {
+          "name": "ed25519-2027._domainkey.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; k=ed25519; p=REPLACE_DKIM_ED25519_PUBLIC_KEY"
+        },
+        {
+          "name": "mta-sts.routmail.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_EDGE_IPV4"
+        },
+        {
+          "name": "mta-sts.routmail.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_EDGE_IPV6"
+        },
+        {
+          "name": "mx1.routmail.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_MX1_IPV4"
+        },
+        {
+          "name": "mx1.routmail.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_MX1_IPV6"
+        },
+        {
+          "name": "mx2.routmail.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_MX2_IPV4"
+        },
+        {
+          "name": "mx2.routmail.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_MX2_IPV6"
+        },
+        {
+          "name": "openpgpkey.routmail.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_EDGE_IPV4"
+        },
+        {
+          "name": "openpgpkey.routmail.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_EDGE_IPV6"
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 iodef \"https://rout.be/.well-known/security.txt\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issue \"letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuemail \";\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuewild \";\""
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "10 mx1.routmail.eu."
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "20 mx2.routmail.eu."
+        },
+        {
+          "name": "routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 mx -all"
+        },
+        {
+          "name": "rsa2048-2027._domainkey.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; k=rsa; p=REPLACE_DKIM_RSA2048_PUBLIC_KEY"
+        },
+        {
+          "name": "srs.routmail.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "srs.routmail.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 mx -all"
+        }
+      ]
+    },
+    "routpost": {
+      "alignment": {
+        "dkim_d": "routpost.eu",
+        "from_domain": "routpost.eu",
+        "return_path_domain": "routpost.eu",
+        "rule": "From, DKIM d= and Return-Path share the same eTLD+1 (routpost.eu); adkim=s aspf=s",
+        "verp": "signed, single-use, expiring"
+      },
+      "anti_tracking": {
+        "cid_inline_images_only": true,
+        "click_rewrite": false,
+        "external_images": false,
+        "open_pixel": false,
+        "strip_utm_parameters": true
+      },
+      "breaker": {
+        "complaint_rate_percent_max_exclusive": 0.08,
+        "hard_bounce_rate_percent_max_exclusive": 2.0,
+        "on_trip": "halt all sending, manual reset only after root-cause record",
+        "window": "rolling 1000 delivered, minimum sample 1000"
+      },
+      "gdpr_proof": {
+        "consent": "double opt-in",
+        "erasure": "suppress + delete proof payload, keep salted hash tombstone",
+        "proof_record": "timestamp, source, form version, IP hash (never raw IP), consent text hash",
+        "retention_days_after_unsubscribe": 30
+      },
+      "rfc8058": {
+        "list_unsubscribe": "https one-click + mailto",
+        "list_unsubscribe_post": "List-Unsubscribe=One-Click",
+        "one_click_endpoint": "POST only, signed token, no login, idempotent"
+      },
+      "sandbox": {
+        "preview_render": "isolated, no network, no script, CSP sandbox",
+        "send_from_preview": false
+      },
+      "tlog": {
+        "append_only": true,
+        "entries": "campaign hash, recipient-count, consent-proof root, breaker state; no recipient addresses",
+        "hash_chain": "sha256 prev-hash chain, externally witnessed before first send"
+      },
+      "zone": [
+        {
+          "name": "*._domainkey.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; p="
+        },
+        {
+          "name": "*.routpost.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "0 ."
+        },
+        {
+          "name": "*.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 -all"
+        },
+        {
+          "name": "_25._tcp.mx1.routpost.eu",
+          "ttl": 3600,
+          "type": "TLSA",
+          "value": "3 1 1 REPLACE_TLSA_MX1_SHA256"
+        },
+        {
+          "name": "_dmarc.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+        },
+        {
+          "name": "_mta-sts.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=STSv1; id=REPLACE_MTA_STS_ID"
+        },
+        {
+          "name": "_smtp._tls.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=TLSRPTv1; rua=mailto:tlsrpt@rout.be"
+        },
+        {
+          "name": "default._bimi.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=BIMI1; l=https://routpost.eu/brand/bimi.svg; a="
+        },
+        {
+          "name": "ed25519-2027._domainkey.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; k=ed25519; p=REPLACE_DKIM_ED25519_PUBLIC_KEY"
+        },
+        {
+          "name": "mta-sts.routpost.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_EDGE_IPV4"
+        },
+        {
+          "name": "mta-sts.routpost.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_EDGE_IPV6"
+        },
+        {
+          "name": "mx1.routpost.eu",
+          "ttl": 3600,
+          "type": "A",
+          "value": "REPLACE_MX1_IPV4"
+        },
+        {
+          "name": "mx1.routpost.eu",
+          "ttl": 3600,
+          "type": "AAAA",
+          "value": "REPLACE_MX1_IPV6"
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 iodef \"https://rout.be/.well-known/security.txt\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issue \"letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuemail \";\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "CAA",
+          "value": "0 issuewild \";\""
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "MX",
+          "value": "10 mx1.routpost.eu."
+        },
+        {
+          "name": "routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=spf1 mx -all"
+        },
+        {
+          "name": "rsa2048-2027._domainkey.routpost.eu",
+          "ttl": 3600,
+          "type": "TXT",
+          "value": "v=DKIM1; k=rsa; p=REPLACE_DKIM_RSA2048_PUBLIC_KEY"
+        }
+      ]
+    }
+  },
+  "schema": "rout.routmail-routpost/v1",
+  "status": "draft-not-live",
+  "validators": {
+    "bimi_svg_tiny_ps": true,
+    "caa_issuemail_rfc9495": "deny (issuemail \";\") in both phases; OpenPGP is not X.509",
+    "deterministic": true,
+    "fail_closed": true,
+    "jsonld_graph": "ROUT + Delplanche organisations only, no Person node, no given/family name",
+    "llms_txt": true,
+    "security_status_json": true,
+    "security_txt_rfc9116": true
+  }
+}

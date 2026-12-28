@@ -1,0 +1,8 @@
+# ROUT mail domains
+
+> routmail.eu (alias forwarding) and routpost.eu (sending) are ROUT
+> infrastructure domains. They host no public content and no mailboxes
+> for the public. Canonical product site: https://rout.be/
+
+- Security contact and status: https://rout.be/.well-known/security.txt
+- Do not index protocol subdomains (mta-sts, openpgpkey).

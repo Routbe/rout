@@ -1,0 +1,4 @@
+version: STSv1
+mode: enforce
+mx: mx1.routpost.eu
+max_age: 31536000

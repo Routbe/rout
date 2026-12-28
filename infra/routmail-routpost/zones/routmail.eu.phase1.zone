@@ -1,0 +1,15 @@
+; routmail.eu phase1 desired state - DRAFT, NOT LIVE, do not apply without separate akkoord
+$ORIGIN routmail.eu.
+$TTL 3600
+*._domainkey 3600 IN TXT "v=DKIM1; p="
+* 3600 IN MX 0 .
+* 3600 IN TXT "v=spf1 -all"
+_dmarc 3600 IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+@ 3600 IN CAA 0 iodef "https://rout.be/.well-known/security.txt"
+@ 3600 IN CAA 0 issue "letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI"
+@ 3600 IN CAA 0 issuemail ";"
+@ 3600 IN CAA 0 issuewild ";"
+@ 3600 IN MX 0 .
+@ 3600 IN TXT "v=spf1 -all"
+www 3600 IN MX 0 .
+www 3600 IN TXT "v=spf1 -all"
