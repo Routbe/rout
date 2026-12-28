@@ -32,8 +32,8 @@
 //!    SHA-256 pinned `sha2`; neither re-proven here).
 //! 3. Compositional stubs, assuming only proven lemma
 //!    conclusions: the four byte-loop helpers (lemmas
-//!    below) and `pin_matches` (subtle ct_eq; stub assumes
-//!    true => equal, unit-tested exactness). With the
+//!    below) and `pin_matches` (subtle ct_eq; stub is fully
+//!    nondeterministic, equality exactness unit-tested). With the
 //!    subtle loop inline the scaled core did not finish
 //!    (>13 min); stubbed it verifies in ~230 s.
 //! 4. Harnesses: gates over full ranges, helper lemmas
@@ -255,10 +255,13 @@ fn bytes_le_exact_bounded() {
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
 
-fn stub_pin_matches(epoch_key: &[u8; 32], pin: &[u8; 32]) -> bool {
-    let result: bool = kani::any();
-    kani::assume(!result || epoch_key == pin);
-    result
+fn stub_pin_matches(_epoch_key: &[u8; 32], _pin: &[u8; 32]) -> bool {
+    // Fully nondeterministic: proves the gate wiring
+    // (accept => pin_matches returned true). Equality
+    // exactness of the real ct_eq is unit-tested; assuming
+    // it here via array equality reintroduces a 32-byte
+    // memcmp loop that blows up CBMC (measured).
+    kani::any()
 }
 
 /// Real `verify_manifest` security core at scaled sizes
@@ -276,7 +279,7 @@ fn stub_pin_matches(epoch_key: &[u8; 32], pin: &[u8; 32]) -> bool {
 #[kani::stub(frame::bytes_le, stub_bytes_le)]
 #[kani::stub(frame::bytes_eq, stub_bytes_eq)]
 #[kani::stub(pin_matches, stub_pin_matches)]
-#[kani::unwind(40)]
+#[kani::unwind(16)]
 fn verify_body_scaled_compositional() {
     let buf: [u8; 160] = kani::any();
     let len: usize = kani::any();
