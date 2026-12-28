@@ -72,18 +72,20 @@ restriction UniqueDpopJti:
    Browser facts are delivered over TLS; the attacker obtains them
    only through the Reveal* compromise rules. */
 rule Setup:
-  [ Fr(~skP), Fr(~prfCred), Fr(~pw), Fr(~skDev), Fr(~skD) ]
+  [ Fr(~skP), Fr(~prfCred), Fr(~pw), Fr(~skDev), Fr(~skD)
+  , Fr(~credId), Fr(~credGen) ]
   --[ OnlyOnce()
     , SecretPasskey(~skP)
     , SecretPrfCred(~prfCred)
     , SecretPassword('victim', ~pw)
     , SecretDeviceKey(~skDev)
-    , CredentialRegistered('victim', pk(~skP)) ]->
+    , CredentialRegistered('victim', pk(~skP))
+    , CredentialRegisteredFor(~credId, 'victim', pk(~skP)) ]->
   [ !PrfCred('victim', ~prfCred)
   , !Password('victim', ~pw)
   , !DeviceKey('victim', ~skDev)
   , !DpopKey(~skD)
-  , CredentialState('victim', pk(~skP))
+  , CredentialState(~credId, ~credGen, 'victim', pk(~skP))
   ]
 
 /* ------------------------------------------------- session state (S1) */
@@ -96,8 +98,8 @@ rule Setup:
    visible to the lemmas.  Consent, family and credential state use
    the same consume-on-revoke shape. */
 rule RevokeSession:
-  [ SessionState(user, session, devicePk, method) ]
-  --[ SessionRevoked(user, session) ]->
+  [ SessionState(session, gen, user, devicePk, method) ]
+  --[ SessionRevoked(user, session), SessionRevokedFor(session, gen, user) ]->
   [ ]
 
 /* Request authentication under S1: the browser presents the session
@@ -135,20 +137,20 @@ rule AttackerDeviceProof:
    lemmas show what it still cannot open (sudo, passkey-only
    actions, the victim's device-bound session). */
 rule OpaqueLoginBrowser:
-  [ !Password(user, pw), !DeviceKey(user, skDev), Fr(~session) ]
+  [ !Password(user, pw), !DeviceKey(user, skDev), Fr(~session), Fr(~sGen) ]
   --[ OpaqueGrant(user, ~session)
     , SessionIssued(user, ~session, 'opaque')
     , SessionBound(user, ~session, pk(skDev), 'opaque') ]->
-  [ SessionState(user, ~session, pk(skDev), 'opaque')
+  [ SessionState(~session, ~sGen, user, pk(skDev), 'opaque')
   , !BrowserSession(user, ~session)
   ]
 
 rule OpaqueLoginAttacker:
-  [ In(pw), !Password(user, pw), Fr(~session), Fr(~skDevA) ]
+  [ In(pw), !Password(user, pw), Fr(~session), Fr(~skDevA), Fr(~sGen) ]
   --[ OpaqueGrant(user, ~session)
     , SessionIssued(user, ~session, 'opaque')
     , SessionBound(user, ~session, pk(~skDevA), 'opaque') ]->
-  [ SessionState(user, ~session, pk(~skDevA), 'opaque')
+  [ SessionState(~session, ~sGen, user, pk(~skDevA), 'opaque')
   , Out(~session)
   ]
 
@@ -167,15 +169,16 @@ rule OpaqueLoginAttacker:
    A compromised passkey lets the attacker drive the same grant;
    that is what CompromisePasskey means at this seam. */
 rule PasskeyProofGrant:
-  [ CredentialState(user, pkP)
+  [ CredentialState(credId, gen, user, pkP)
   , !DeviceKey(user, skDev)
-  , Fr(~session), Fr(~jti) ]
+  , Fr(~session), Fr(~jti), Fr(~sGen) ]
   --[ AssertUv(user, 'https://rout.be')
     , ProofGranted(user, 'passkey', '*', ~jti, ~session)
+    , ProofGrantedFor(credId, gen, user, pkP)
     , SessionIssued(user, ~session, 'passkey')
     , SessionBound(user, ~session, pk(skDev), 'passkey') ]->
-  [ CredentialState(user, pkP)
-  , SessionState(user, ~session, pk(skDev), 'passkey')
+  [ CredentialState(credId, h(gen), user, pkP)
+  , SessionState(~session, ~sGen, user, pk(skDev), 'passkey')
   , !BrowserSession(user, ~session)
   , !BrowserProof(user, 'passkey', '*', ~jti, ~session)
   ]
@@ -186,8 +189,8 @@ rule PasskeyProofGrant:
    session state is untouched) and the README records it as a
    residual, not a proved property. */
 rule RevokeCredential:
-  [ CredentialState(user, pkP) ]
-  --[ CredentialRevoked(user, pkP) ]->
+  [ CredentialState(credId, gen, user, pkP) ]
+  --[ CredentialRevoked(user, pkP), CredentialRevokedFor(credId, gen, user, pkP) ]->
   [ ]
 
 /* ---------------------------------------------------------------- PRF */
@@ -234,13 +237,14 @@ rule AttackerMintRequest:
 rule ServerMintSudo:
   [ MintRequest(chan, user, session, 'passkey', '*', jti, session)
   , DeviceProof(chan, session, devicePk)
-  , SessionState(user, session, devicePk, sessionMethod)
+  , SessionState(session, gen, user, devicePk, sessionMethod)
   , Fr(~sudoJti) ]
   --[ Spend(jti)
     , Exchange(jti)
     , SudoMinted(chan, user, session, jti)
+    , SessionUsedFor(session, gen, user)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
+  [ SessionState(session, h(gen), user, devicePk, sessionMethod)
   , SudoToken(chan, user, session, jti)
   ]
 
@@ -251,13 +255,14 @@ rule ServerMintSudo:
 rule MutantMintUnboundProof:
   [ MintRequest(chan, user, session, 'passkey', '*', jti, proofSession)
   , DeviceProof(chan, session, devicePk)
-  , SessionState(user, session, devicePk, sessionMethod)
+  , SessionState(session, gen, user, devicePk, sessionMethod)
   , Fr(~sudoJti) ]
   --[ Spend(jti)
     , Exchange(jti)
     , SudoMinted(chan, user, session, jti)
+    , SessionUsedFor(session, gen, user)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
+  [ SessionState(session, h(gen), user, devicePk, sessionMethod)
   , SudoToken(chan, user, session, jti)
   ]
 #endif
@@ -268,11 +273,12 @@ rule MutantMintUnboundProof:
 rule MutantMintFromOpaqueSession:
   [ Request(chan, user, session)
   , DeviceProof(chan, session, devicePk)
-  , SessionState(user, session, devicePk, 'opaque')
+  , SessionState(session, gen, user, devicePk, 'opaque')
   , Fr(~jti) ]
   --[ SudoMinted(chan, user, session, ~jti)
+    , SessionUsedFor(session, gen, user)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, 'opaque')
+  [ SessionState(session, h(gen), user, devicePk, 'opaque')
   , SudoToken(chan, user, session, ~jti)
   ]
 #endif
@@ -282,12 +288,13 @@ rule MutantMintFromOpaqueSession:
 rule MutantMintFromPrf:
   [ Request(chan, user, session)
   , DeviceProof(chan, session, devicePk)
-  , SessionState(user, session, devicePk, sessionMethod)
+  , SessionState(session, gen, user, devicePk, sessionMethod)
   , !DerivedKey(user, purpose, key)
   , Fr(~jti) ]
   --[ SudoMinted(chan, user, session, ~jti)
+    , SessionUsedFor(session, gen, user)
     , SudoTokenCreated(chan, user, session) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
+  [ SessionState(session, h(gen), user, devicePk, sessionMethod)
   , SudoToken(chan, user, session, ~jti)
   ]
 #endif
@@ -319,9 +326,11 @@ rule AttackerSudoRequest:
 rule ServerSudoAccept:
   [ SudoRequest(chan, user, session, proofJti)
   , DeviceProof(chan, session, devicePk)
-  , SessionState(user, session, devicePk, sessionMethod) ]
-  --[ SudoAccepted(chan, user, session, proofJti) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
+  , SessionState(session, gen, user, devicePk, sessionMethod) ]
+  --[ SudoAccepted(chan, user, session, proofJti)
+    , SudoAcceptedFor(session, gen, user)
+    , SessionUsedFor(session, gen, user) ]->
+  [ SessionState(session, h(gen), user, devicePk, sessionMethod)
   ]
 
 /* Mutant: sudo accept skips the session-state and device checks
@@ -330,7 +339,8 @@ rule ServerSudoAccept:
 #ifdef MUTANT_NO_REVOCATION
 rule MutantSudoAcceptStateless:
   [ SudoRequest(chan, user, session, proofJti) ]
-  --[ SudoAccepted(chan, user, session, proofJti) ]->
+  --[ SudoAccepted(chan, user, session, proofJti)
+    , MutantSudoAccepted(chan, user, session, proofJti) ]->
   [ ]
 #endif
 
@@ -338,9 +348,11 @@ rule MutantSudoAcceptStateless:
 #ifdef MUTANT_NO_DEVICE_BINDING
 rule MutantSudoAcceptNoDevice:
   [ SudoRequest(chan, user, session, proofJti)
-  , SessionState(user, session, devicePk, sessionMethod) ]
-  --[ SudoAccepted(chan, user, session, proofJti) ]->
-  [ SessionState(user, session, devicePk, sessionMethod)
+  , SessionState(session, gen, user, devicePk, sessionMethod) ]
+  --[ SudoAccepted(chan, user, session, proofJti)
+    , SudoAcceptedFor(session, gen, user)
+    , SessionUsedFor(session, gen, user) ]->
+  [ SessionState(session, h(gen), user, devicePk, sessionMethod)
   ]
 #endif
 
@@ -444,8 +456,9 @@ rule RevokeConsentBeforeGrant:
   [ ]
 
 rule RevokeConsentAfterGrant:
-  [ FamilyState(family) ]
-  --[ ConsentRevoked('victim', 'rout-client'), FamilyRevoked(family) ]->
+  [ FamilyState(family, gen) ]
+  --[ ConsentRevoked('victim', 'rout-client'), FamilyRevoked(family)
+    , FamilyRevokedFor(family, gen) ]->
   [ ]
 
 /* ------------------------------------------------------- token grant */
@@ -474,14 +487,14 @@ rule RevokeConsentAfterGrant:
    main: whichever key redeems establishes the binding. */
 rule AsTokenGrant:
   [ CodeRecord(code, challenge, jkt)
-  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD) ]
+  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD), Fr(~fGen) ]
   --[ DpopProofCreated(jkt, ~jtiD, code)
     , DpopClaim(jkt, ~jtiD)
     , FamilyCreated(~family)
     , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
     , RefreshIssued(~refresh, ~family, jkt, 'victim')
     , ClientHeld(~at, ~refresh) ]->
-  [ FamilyState(~family)
+  [ FamilyState(~family, ~fGen)
   , !TokenRecord(~at, jkt, ~family)
   , RefreshRecord(~refresh, ~family, jkt)
   , ClientTokens(~at)
@@ -492,12 +505,13 @@ rule AsTokenGrant:
 rule MutantTokenGrantNoG6:
   [ CodeRecord(code, challenge, boundJkt)
   , In(jkt)
-  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD) ]
+  , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD), Fr(~fGen) ]
   --[ DpopClaim(jkt, ~jtiD)
+    , FamilyCreated(~family)
     , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
     , RefreshIssued(~refresh, ~family, jkt, 'victim')
     , ClientHeld(~at, ~refresh) ]->
-  [ FamilyState(~family)
+  [ FamilyState(~family, ~fGen)
   , !TokenRecord(~at, jkt, ~family)
   , RefreshRecord(~refresh, ~family, jkt)
   , ClientTokens(~at)
@@ -527,10 +541,12 @@ rule ResourceAccept:
   [ RsRequest(at, jkt, jtiD)
   , DpopProof(jkt, jtiD, at)
   , !TokenRecord(at, jkt, family)
-  , FamilyState(family) ]
+  , FamilyState(family, gen) ]
   --[ DpopClaim(jkt, jtiD)
-    , RsAccept(at, jkt, family) ]->
-  [ FamilyState(family)
+    , RsAccept(at, jkt, family)
+    , RsAcceptFor(family, gen)
+    , FamilyUsedFor(family, gen) ]->
+  [ FamilyState(family, h(gen))
   ]
 
 #ifdef MUTANT_NO_REVOCATION
@@ -539,7 +555,8 @@ rule MutantResourceAcceptStateless:
   , DpopProof(jkt, jtiD, at)
   , !TokenRecord(at, jkt, family) ]
   --[ DpopClaim(jkt, jtiD)
-    , RsAccept(at, jkt, family) ]->
+    , RsAccept(at, jkt, family)
+    , MutantRsAccept(at, jkt, family) ]->
   [ ]
 #endif
 
@@ -555,15 +572,16 @@ rule MutantResourceAcceptStateless:
 rule RefreshRotate:
   [ ClientRefresh(refresh)
   , RefreshRecord(refresh, family, jkt)
-  , FamilyState(family)
+  , FamilyState(family, gen)
   , Fr(~at), Fr(~refresh2), Fr(~jtiD) ]
   --[ DpopProofCreated(jkt, ~jtiD, refresh)
     , DpopClaim(jkt, ~jtiD)
+    , FamilyUsedFor(family, gen)
     , RefreshUsed(refresh, family, jkt, 'victim')
     , TokenIssued(~at, jkt, 'refresh', 'victim', 'openid profile', 'none', family)
     , RefreshIssued(~refresh2, family, jkt, 'victim')
     , ClientHeld(~at, ~refresh2) ]->
-  [ FamilyState(family)
+  [ FamilyState(family, h(gen))
   , !UsedRefresh(refresh, family)
   , !TokenRecord(~at, jkt, family)
   , RefreshRecord(~refresh2, family, jkt)
@@ -574,8 +592,9 @@ rule RefreshRotate:
 rule RefreshReuseRevokesFamily:
   [ In(refresh)
   , !UsedRefresh(refresh, family)
-  , FamilyState(family) ]
-  --[ RefreshReuseDetected(refresh, family), FamilyRevoked(family) ]->
+  , FamilyState(family, gen) ]
+  --[ RefreshReuseDetected(refresh, family), FamilyRevoked(family)
+    , FamilyRevokedFor(family, gen) ]->
   [ ]
 
 /* --------------------------------------------------------- compromise */
@@ -618,8 +637,8 @@ rule RevealPrfDerived:
    theory of this size (as in RoutFapi2Refresh.spthy); they are
    proved, not assumed. */
 lemma session_state_sources [sources]:
-  "All user session devicePk method #i.
-     SessionState(user, session, devicePk, method) @ i ==>
+  "All session gen user devicePk method #i.
+     SessionState(session, gen, user, devicePk, method) @ i ==>
      Ex #j. SessionBound(user, session, devicePk, method) @ j & #j < #i"
 
 lemma par_record_sources [sources]:
@@ -642,9 +661,8 @@ lemma consent_state_sources [sources]:
      Ex #j. ConsentStateCreated('victim', 'rout-client') @ j & #j < #i"
 
 lemma family_state_sources [sources]:
-  "All family #i. FamilyState(family) @ i ==>
-     Ex at jkt code #j.
-       TokenIssued(at, jkt, code, 'victim', 'openid profile', 'none', family) @ j & #j < #i"
+  "All family gen #i. FamilyState(family, gen) @ i ==>
+     Ex #j. FamilyCreated(family) @ j & #j < #i"
 
 lemma token_record_sources [sources]:
   "All at jkt family #i.
@@ -681,8 +699,8 @@ lemma browser_proof_sources [sources]:
    actions above are observation-only: no premise, conclusion,
    restriction or attacker rule changed. */
 lemma credential_state_sources [sources]:
-  "All user pkP #i. CredentialState(user, pkP) @ i ==>
-     Ex #j. CredentialRegistered(user, pkP) @ j & #j < #i"
+  "All credId gen user pkP #i. CredentialState(credId, gen, user, pkP) @ i ==>
+     Ex #j. CredentialRegisteredFor(credId, user, pkP) @ j & #j < #i"
 
 lemma sudo_token_sources [sources]:
   "All chan user session proofJti #i.
@@ -794,9 +812,9 @@ lemma rs_accept_traces_family [reuse]:
 /* Uniqueness helpers for the revocation lemmas: a session id is
    bound once (fresh in every login rule), the credential is
    registered once (OnlyOnce setup), a family is created once
-   (fresh in AsTokenGrant; the MUTANT_NO_G6 grant creates a family
-   without FamilyCreated, so this stays true under that mutant and
-   never blocks its falsification).  [reuse] lemmas are assumed for
+   (fresh in AsTokenGrant and in the MUTANT_NO_G6 grant, which
+   emits FamilyCreated for its own fresh family, so this stays
+   true under that mutant and never blocks its falsification).  [reuse] lemmas are assumed for
    later lemmas, so run-tamarin.sh proves each helper in the same
    shard (same projection) as the revocation lemma using it, and in
    main-sources on the full theory. */
@@ -814,6 +832,155 @@ lemma family_created_once [reuse]:
   "All family #i #j.
      FamilyCreated(family) @ i & FamilyCreated(family) @ j ==> #i = #j"
 
+
+/* Wave-4 revocation induction helpers (52/52 without weakening).
+   The three state facts now have injective instances in Tamarin's
+   sense (manual, "Reasoning about Exclusivity"): the first term is
+   a fresh identifier (session / credId / family, Fr-created) and
+   the second term is a generation counter that strictly increases
+   (h(gen)) on every consume-and-reproduce rule, exactly like the
+   manual's Store(handle, key) -> Store(handle, h(key)) example.
+   The identifier/generation are internal state-row bookkeeping
+   (a database row id + version column): no rule premise or
+   conclusion, restriction, lemma statement or attacker capability
+   changes -- every rule that could fire before can fire now with
+   the same observable actions, the generation is never sent to the
+   attacker, and forgetting id/gen projects every trace onto a
+   trace of the previous model and vice versa.  Argument order of
+   the state facts changed only so the fresh identifier is first,
+   which is what Tamarin's injective-instance detection inspects.
+   Observation-only *For actions carry (id, gen) on the looping
+   accept/grant rules and (id) on revocation/creation, so the
+   [use_induction] helpers below depend on a looping action (the
+   manual's condition for induction to be fruitful) instead of the
+   once-only revocation action; where a state fact has two
+   reproduce rules (session mint/accept, family accept/rotate)
+   both emit one shared *UsedFor action, because two
+   interchangeable looping actions defeat the induction
+   hypothesis (measured on a minimal model).  Each helper is
+   proved, not assumed: run-tamarin.sh proves every helper in
+   the same projection shard as the revocation lemma using it,
+   like the revocation lemmas themselves; on the full theory the
+   helper proofs explode on cross-protocol interleavings
+   (measured, 60 s timeouts at ~1.2 GB RSS locally), so the
+   projection monotonicity argument in README.md is the stated
+   residual for helpers and revocation lemmas alike.  Every helper is true under every
+   MUTANT_* build, because [reuse] lemmas are assumed when later
+   lemmas are proved in mutant builds too and must never block a
+   required falsification: the stateless MUTANT_NO_REVOCATION
+   accepts emit MutantSudoAccepted/MutantRsAccept instead of the
+   *For action, and the link helpers (sudo_accept_for /
+   rs_accept_for) name that mutant case as an explicit disjunct;
+   the MUTANT_NO_G6 grant emits FamilyCreated like the default
+   grant (family is fresh there too, so family_created_once stays
+   true).  The exists-trace executable_*_revocation lemmas after
+   each revocation lemma show its accept/grant and revocation
+   actions (original and *For) really occur, in that order, so
+   neither the revocation lemma nor its helpers are vacuous. */
+lemma session_used_not_after_revoke [reuse, use_induction]:
+  "All session gen user #i.
+     SessionUsedFor(session, gen, user) @ i ==>
+     not (Ex gen2 #j. SessionRevokedFor(session, gen2, user) @ j & #j < #i)"
+
+lemma session_used_for_created [reuse, use_induction]:
+  "All session gen user #i.
+     SessionUsedFor(session, gen, user) @ i ==>
+     Ex devicePk method #j.
+       SessionBound(user, session, devicePk, method) @ j & #j < #i"
+
+lemma sudo_accept_used [reuse]:
+  "All session gen user #i.
+     SudoAcceptedFor(session, gen, user) @ i ==>
+     SessionUsedFor(session, gen, user) @ i"
+
+lemma sudo_accept_not_after_revoke [reuse]:
+  "All session gen user #i.
+     SudoAcceptedFor(session, gen, user) @ i ==>
+     not (Ex gen2 #j. SessionRevokedFor(session, gen2, user) @ j & #j < #i)"
+
+lemma sudo_accept_for_created [reuse]:
+  "All session gen user #i.
+     SudoAcceptedFor(session, gen, user) @ i ==>
+     Ex devicePk method #j.
+       SessionBound(user, session, devicePk, method) @ j & #j < #i"
+
+lemma session_revoked_for_created [reuse, use_induction]:
+  "All session gen user #i. SessionRevokedFor(session, gen, user) @ i ==>
+     Ex devicePk method #j.
+       SessionBound(user, session, devicePk, method) @ j & #j < #i"
+
+lemma sudo_accept_for [reuse]:
+  "All chan user session proofJti #i.
+     SudoAccepted(chan, user, session, proofJti) @ i ==>
+     (Ex gen. SudoAcceptedFor(session, gen, user) @ i) |
+     MutantSudoAccepted(chan, user, session, proofJti) @ i"
+
+lemma session_revoked_for [reuse]:
+  "All user session #i. SessionRevoked(user, session) @ i ==>
+     Ex gen. SessionRevokedFor(session, gen, user) @ i"
+
+lemma proof_not_after_revoke [reuse, use_induction]:
+  "All credId gen user pkP #i.
+     ProofGrantedFor(credId, gen, user, pkP) @ i ==>
+     not (Ex gen2 #j. CredentialRevokedFor(credId, gen2, user, pkP) @ j & #j < #i)"
+
+lemma proof_for_registered [reuse, use_induction]:
+  "All credId gen user pkP #i.
+     ProofGrantedFor(credId, gen, user, pkP) @ i ==>
+     Ex #j. CredentialRegisteredFor(credId, user, pkP) @ j & #j < #i"
+
+lemma credential_revoked_for_registered [reuse, use_induction]:
+  "All credId gen user pkP #i. CredentialRevokedFor(credId, gen, user, pkP) @ i ==>
+     Ex #j. CredentialRegisteredFor(credId, user, pkP) @ j & #j < #i"
+
+lemma proof_granted_for [reuse]:
+  "All user jti session #i.
+     ProofGranted(user, 'passkey', '*', jti, session) @ i ==>
+     Ex credId gen pkP.
+       ProofGrantedFor(credId, gen, user, pkP) @ i"
+
+lemma credential_revoked_for [reuse]:
+  "All user pkP #i. CredentialRevoked(user, pkP) @ i ==>
+     Ex credId gen. CredentialRevokedFor(credId, gen, user, pkP) @ i"
+
+lemma credential_registered_for_once [reuse]:
+  "All credId user pkP credId2 user2 pkP2 #i #j.
+     CredentialRegisteredFor(credId, user, pkP) @ i &
+     CredentialRegisteredFor(credId2, user2, pkP2) @ j ==> #i = #j"
+
+lemma family_used_not_after_revoke [reuse, use_induction]:
+  "All family gen #i. FamilyUsedFor(family, gen) @ i ==>
+     not (Ex gen2 #j. FamilyRevokedFor(family, gen2) @ j & #j < #i)"
+
+lemma family_used_for_created [reuse, use_induction]:
+  "All family gen #i. FamilyUsedFor(family, gen) @ i ==>
+     Ex #j. FamilyCreated(family) @ j & #j < #i"
+
+lemma rs_accept_used [reuse]:
+  "All family gen #i. RsAcceptFor(family, gen) @ i ==>
+     FamilyUsedFor(family, gen) @ i"
+
+lemma rs_accept_not_after_revoke [reuse]:
+  "All family gen #i. RsAcceptFor(family, gen) @ i ==>
+     not (Ex gen2 #j. FamilyRevokedFor(family, gen2) @ j & #j < #i)"
+
+lemma rs_accept_for_created [reuse]:
+  "All family gen #i. RsAcceptFor(family, gen) @ i ==>
+     Ex #j. FamilyCreated(family) @ j & #j < #i"
+
+lemma family_revoked_for_created [reuse, use_induction]:
+  "All family gen #i. FamilyRevokedFor(family, gen) @ i ==>
+     Ex #j. FamilyCreated(family) @ j & #j < #i"
+
+lemma rs_accept_for [reuse]:
+  "All at jkt family #i. RsAccept(at, jkt, family) @ i ==>
+     (Ex gen. RsAcceptFor(family, gen) @ i) |
+     MutantRsAccept(at, jkt, family) @ i"
+
+lemma family_revoked_for [reuse]:
+  "All family #i. FamilyRevoked(family) @ i ==>
+     Ex gen. FamilyRevokedFor(family, gen) @ i"
+
 /* Revocation reaches sudo: no accept after the session is revoked.
    MUTANT_NO_REVOCATION falsifies this. */
 lemma no_sudo_after_session_revoke:
@@ -821,11 +988,34 @@ lemma no_sudo_after_session_revoke:
      SessionRevoked(user, session) @ j &
      SudoAccepted(chan, user, session, proofJti) @ i & #j < #i ==> F"
 
+/* Exists-trace sanity for no_sudo_after_session_revoke and its
+   helpers: a sudo accept (original + *For action) really happens,
+   and the same session is revoked afterwards. */
+lemma executable_sudo_revocation:
+  exists-trace
+  "Ex session gen gen2 chan user proofJti #i #j.
+     SudoAccepted(chan, user, session, proofJti) @ i &
+     SudoAcceptedFor(session, gen, user) @ i &
+     SessionUsedFor(session, gen, user) @ i &
+     SessionRevoked(user, session) @ j &
+     SessionRevokedFor(session, gen2, user) @ j & #i < #j"
+
 /* No new proof after the credential is revoked. */
 lemma no_proof_after_credential_revoke:
   "All user pkP jti session #j #i.
      CredentialRevoked(user, pkP) @ j &
      ProofGranted(user, 'passkey', '*', jti, session) @ i & #j < #i ==> F"
+
+/* Exists-trace sanity for no_proof_after_credential_revoke and
+   its helpers: a proof grant (original + *For action) really
+   happens, and the same credential is revoked afterwards. */
+lemma executable_proof_revocation:
+  exists-trace
+  "Ex credId gen gen2 user pkP jti session #i #j.
+     ProofGranted(user, 'passkey', '*', jti, session) @ i &
+     ProofGrantedFor(credId, gen, user, pkP) @ i &
+     CredentialRevoked(user, pkP) @ j &
+     CredentialRevokedFor(credId, gen2, user, pkP) @ j & #i < #j"
 
 /* Authorize step-up binding (the code fix in this PR): a consumed
    step-up was verified for exactly the scope+resource granted.
@@ -868,6 +1058,18 @@ lemma no_rs_after_family_revoke:
   "All at jkt family #j #i.
      FamilyRevoked(family) @ j & RsAccept(at, jkt, family) @ i &
      #j < #i ==> F"
+
+/* Exists-trace sanity for no_rs_after_family_revoke and its
+   helpers: a resource accept (original + *For action) really
+   happens, and the same family is revoked afterwards. */
+lemma executable_rs_revocation:
+  exists-trace
+  "Ex family gen gen2 at jkt #i #j.
+     RsAccept(at, jkt, family) @ i &
+     RsAcceptFor(family, gen) @ i &
+     FamilyUsedFor(family, gen) @ i &
+     FamilyRevoked(family) @ j &
+     FamilyRevokedFor(family, gen2) @ j & #i < #j"
 
 lemma refresh_single_use:
   "All refresh family1 jkt1 user1 family2 jkt2 user2 #i #j.

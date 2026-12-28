@@ -89,7 +89,18 @@ function score(goal,    node, generated, premise, g) {
                      index(goal, "SessionBound(") || \
                      index(goal, "CredentialRegistered(") || \
                      index(goal, "FamilyCreated(") || \
-                     index(goal, "TokenIssued(")))
+                     index(goal, "TokenIssued(") || \
+                     index(goal, "SudoAcceptedFor(") || \
+                     index(goal, "SessionRevokedFor(") || \
+                     index(goal, "ProofGrantedFor(") || \
+                     index(goal, "CredentialRevokedFor(") || \
+                     index(goal, "CredentialRegisteredFor(") || \
+                     index(goal, "RsAcceptFor(") || \
+                     index(goal, "FamilyRevokedFor(") || \
+                     index(goal, "MutantSudoAccepted(") || \
+                     index(goal, "MutantRsAccept(") || \
+                     index(goal, "SessionUsedFor(") || \
+                     index(goal, "FamilyUsedFor(")))
         return 20
     if (substr(g, 1, 3) == "!KU" || substr(g, 1, 3) == "!KD" || \
         index(goal, "!KU(") || index(goal, "!KD("))
@@ -113,7 +124,32 @@ BEGIN {
                 lemma == "session_bound_once" || \
                 lemma == "credential_registered_once" || \
                 lemma == "rs_accept_traces_family" || \
-                lemma == "family_created_once")
+                lemma == "family_created_once" || \
+                lemma == "sudo_accept_not_after_revoke" || \
+                lemma == "sudo_accept_for_created" || \
+                lemma == "session_revoked_for_created" || \
+                lemma == "sudo_accept_for" || \
+                lemma == "session_revoked_for" || \
+                lemma == "executable_sudo_revocation" || \
+                lemma == "proof_not_after_revoke" || \
+                lemma == "proof_for_registered" || \
+                lemma == "credential_revoked_for_registered" || \
+                lemma == "proof_granted_for" || \
+                lemma == "credential_revoked_for" || \
+                lemma == "credential_registered_for_once" || \
+                lemma == "executable_proof_revocation" || \
+                lemma == "rs_accept_not_after_revoke" || \
+                lemma == "rs_accept_for_created" || \
+                lemma == "family_revoked_for_created" || \
+                lemma == "rs_accept_for" || \
+                lemma == "family_revoked_for" || \
+                lemma == "executable_rs_revocation" || \
+                lemma == "session_used_not_after_revoke" || \
+                lemma == "session_used_for_created" || \
+                lemma == "sudo_accept_used" || \
+                lemma == "family_used_not_after_revoke" || \
+                lemma == "family_used_for_created" || \
+                lemma == "rs_accept_used")
     n = 0
 }
 

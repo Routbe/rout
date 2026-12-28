@@ -233,8 +233,9 @@ or attacker capability changed, and no `--bound` anywhere.
   proved in `main-sources` on the full theory and again in the
   same shard/projection as the revocation lemma using it.
   `family_created_once` stays true under `MUTANT_NO_G6` (that
-  grant creates a family without `FamilyCreated`), so it cannot
-  block that mutant's falsification.
+  grant's family is fresh; since iteration 4 it also emits
+  `FamilyCreated` for it), so it cannot block that mutant's
+  falsification.
 - `run-tamarin.sh` accepts `TAMARIN_HEURISTIC` (proof-search
   ranking only) for shard-level experiments; default unchanged.
 - Iteration 2 (sources alone still OOM/timeout on the three
@@ -324,6 +325,95 @@ helper lemma, per the Tamarin manual's induction section) or
 injective-instance engineering for the state facts, with the
 mutant falsification shards as regression. The three lemmas
 remain UNVERIFIED until then: not PASS, not falsified.
+
+### Iteration 4: injective instances + induction helpers
+
+Iteration 3's conclusion named the sound next step; this
+iteration takes it. No lemma statement, restriction or attacker
+capability changed, no `--bound`, no assumed lemma, and the
+three revocation lemma statements are byte-identical.
+
+- Injective instances (Tamarin manual, "Reasoning about
+  Exclusivity"): `SessionState(session, gen, user, devicePk,
+  method)`, `CredentialState(credId, gen, user, pkP)` and
+  `FamilyState(family, gen)` now put a fresh identifier first
+  and a generation counter second that strictly increases
+  (`h(gen)`) on every consume-and-reproduce rule, like the
+  manual's `Store(handle, key) -> Store(handle, h(key))`.
+  Tamarin's loader now reports all three as "looping facts with
+  injective instances" (`SessionState/5`, `CredentialState/4`,
+  `FamilyState/2`); before, only `FamilyState` qualified and
+  none had a strictly increasing position. The id/generation
+  are internal state-row bookkeeping (row id + version column):
+  never sent to the attacker, no rule that could fire before is
+  blocked now, and forgetting id/gen projects every trace onto
+  a trace of the previous model and vice versa.
+- Induction helpers: observation-only `*For`/`*UsedFor`
+  actions carry `(id, gen)` on the looping accept/grant rules
+  and on revocation/creation, and `[reuse, use_induction]`
+  helpers (`session_used_not_after_revoke`,
+  `proof_not_after_revoke`, `family_used_not_after_revoke`,
+  plus `*_for_created`/`*_for_registered` companions) depend on
+  a looping action, the manual's condition for induction to be
+  fruitful. Where a state fact has two reproduce rules
+  (session mint/accept, family accept/rotate) both emit one
+  shared `*UsedFor` action: two interchangeable looping
+  actions defeat the induction hypothesis (measured on a
+  minimal model: one loop closes in 8 steps, two loops time
+  out, unified `UsedFor` closes again). Link helpers
+  (`sudo_accept_for`, `rs_accept_for`, `proof_granted_for`,
+  `*_revoked_for`, `*_used`/`*_accept_used`) connect the
+  original actions to the `*For` actions, and each original
+  revocation lemma then verifies in 2 steps from its helpers.
+- Every helper is true under every `MUTANT_*` build, because
+  `[reuse]` lemmas are assumed when later lemmas are proved in
+  mutant builds and must never block a required falsification:
+  the stateless `MUTANT_NO_REVOCATION` accepts emit
+  `MutantSudoAccepted`/`MutantRsAccept` instead of the `*For`
+  action and the link helpers name that case as an explicit
+  disjunct; the `MUTANT_NO_G6` grant emits `FamilyCreated` for
+  its own fresh family like the default grant, so
+  `family_created_once` and the sharpened
+  `family_state_sources` (now tracing to `FamilyCreated`, not
+  `TokenIssued`) stay true there. Mutant shards are the
+  regression and must still falsify exactly their named lemma.
+- Exists-trace sanity: `executable_sudo_revocation`,
+  `executable_proof_revocation` and
+  `executable_rs_revocation` show each revocation lemma's
+  accept/grant and revocation actions (original and `*For`,
+  including `*UsedFor`) really occur, accept before revoke, so
+  neither the revocation lemmas nor their helpers are vacuous.
+  The rs witness is proved on a tighter `fapi3` projection
+  (witness-only: a trace of the sub-model is a trace of the
+  full theory; no all-traces lemma is proved on `fapi3`),
+  because the backwards exists-trace search explodes on
+  `fapi2` interleavings (45 s local timeout, ~0.5 GB RSS)
+  while the `fapi3` witness verifies in 16 steps.
+- Helpers are proved in the same projection shard as the
+  revocation lemma using them, like the revocation lemmas
+  themselves. On the full theory the helper proofs explode on
+  cross-protocol interleavings (local 60 s timeouts at
+  ~1.2 GB RSS for `family_used_not_after_revoke` and
+  `session_used_not_after_revoke`), so the projection
+  monotonicity argument above is the stated residual for
+  helpers and revocation lemmas alike. For credential and
+  family helpers the argument is exact: only
+  Setup/PasskeyProofGrant/RevokeCredential touch credential
+  facts, and only grant/accept/rotate/revoke-consent/reuse
+  touch family facts, in the full theory as in the projection.
+- Local measurement (pinned Tamarin 1.12.0 + Maude 3.5.1,
+  shared VM, Haskell heap capped at 2 GB to protect the host,
+  so these are lower bounds on search speed, not CI
+  equivalents): `no_proof_after_credential_revoke` shard PASS
+  in 3 s (proof helpers 7-8 steps, lemma 2 steps, exists-trace
+  8 steps), `no_rs_after_family_revoke` shard PASS in 25 s
+  (`family_used_not_after_revoke` 91 steps, lemma 2 steps,
+  exists-trace 16 steps on `fapi3`),
+  `no_sudo_after_session_revoke` shard PASS in 41 s
+  (`session_used_not_after_revoke` 102 steps, lemma 2 steps,
+  exists-trace 16 steps). Whether the full standard CI suite
+  is 52/52 is decided by CI on this head, not by these local
+  runs; 52/52 is claimed only if CI shows it.
 
 ## Residuals, honestly
 

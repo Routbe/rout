@@ -118,6 +118,10 @@ expect_lemmas() { # shard lemma...
       USE_ORACLE=1
       theory="$OUT/fapi2-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi2 "$HERE/RoutComposition.spthy" "$theory" ;;
+    main-executable_rs_revocation)
+      USE_ORACLE=1
+      theory="$OUT/fapi3-only.spthy"
+      python3 "$HERE/make-subtheory.py" fapi3 "$HERE/RoutComposition.spthy" "$theory" ;;
     main-executable_fapi|main-refresh_single_use)
       theory="$OUT/fapi-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory" ;;
@@ -169,12 +173,27 @@ for lemma in $MAIN_LEMMAS; do
     case "$lemma" in
       no_sudo_after_session_revoke)
         expect_lemmas "main-$lemma" sudo_accept_traces_session \
-          session_bound_once "$lemma" ;;
+          session_bound_once session_used_not_after_revoke \
+          session_used_for_created sudo_accept_used \
+          sudo_accept_not_after_revoke \
+          sudo_accept_for_created session_revoked_for_created \
+          sudo_accept_for session_revoked_for "$lemma" \
+          executable_sudo_revocation ;;
       no_proof_after_credential_revoke)
-        expect_lemmas "main-$lemma" credential_registered_once "$lemma" ;;
+        expect_lemmas "main-$lemma" credential_registered_once \
+          proof_not_after_revoke proof_for_registered \
+          credential_revoked_for_registered proof_granted_for \
+          credential_revoked_for credential_registered_for_once \
+          "$lemma" executable_proof_revocation ;;
       no_rs_after_family_revoke)
         expect_lemmas "main-$lemma" rs_accept_traces_family \
-          family_created_once "$lemma" ;;
+          family_created_once family_used_not_after_revoke \
+          family_used_for_created \
+          rs_accept_used rs_accept_not_after_revoke \
+          rs_accept_for_created family_revoked_for_created \
+          rs_accept_for family_revoked_for "$lemma"
+        expect_lemmas "main-executable_rs_revocation" \
+          executable_rs_revocation ;;
       *)
         expect_lemmas "main-$lemma" "$lemma" ;;
     esac

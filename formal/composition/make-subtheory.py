@@ -35,6 +35,30 @@ def cut_rule(s, name):
     assert out != s, name
     return out
 
+# Wave-4 revocation induction helpers + exists-trace sanity lemmas,
+# grouped by revocation lemma.  A projection keeps exactly the
+# group of the revocation lemma it proves and drops the other
+# groups, so no [reuse] helper is ever assumed in a projection
+# without being proved in that same projection shard.
+SUDO_HELPERS = [
+    "session_used_not_after_revoke", "session_used_for_created",
+    "sudo_accept_used", "sudo_accept_not_after_revoke",
+    "sudo_accept_for_created",
+    "session_revoked_for_created", "sudo_accept_for",
+    "session_revoked_for", "executable_sudo_revocation"]
+PROOF_HELPERS = [
+    "proof_not_after_revoke", "proof_for_registered",
+    "credential_revoked_for_registered", "proof_granted_for",
+    "credential_revoked_for", "credential_registered_for_once",
+    "executable_proof_revocation"]
+RS_HELPERS = [
+    "family_used_not_after_revoke", "family_used_for_created",
+    "rs_accept_used", "rs_accept_not_after_revoke",
+    "rs_accept_for_created",
+    "family_revoked_for_created", "rs_accept_for",
+    "family_revoked_for", "executable_rs_revocation",
+    ]
+
 FAPI_LEMMAS = [
     "stepup_scope_binding", "code_traces_to_stepup", "code_dpop_binding",
     "token_binding", "no_rs_after_family_revoke", "refresh_single_use",
@@ -45,7 +69,7 @@ FAPI_LEMMAS = [
     "token_record_sources", "refresh_record_sources",
     "client_held_sources", "client_refresh_sources",
     "rs_accept_traces_family", "dpop_proof_sources",
-    "rs_request_sources", "family_created_once"]
+    "rs_request_sources", "family_created_once"] + RS_HELPERS
 
 def auth2(s):
     # passkey + sudo + session revocation only (opaque/prf cut too)
@@ -70,7 +94,7 @@ def fapi(s):
         "browser_proof_sources", "sudo_token_sources",
         "mint_request_sources", "sudo_request_sources",
         "device_proof_sources", "request_sources",
-        "session_bound_once"])
+        "session_bound_once"] + SUDO_HELPERS + PROOF_HELPERS)
 
 if mode == "auth":
     s = drop(cut(s, FAPI, COMP), FAPI_LEMMAS)
@@ -91,7 +115,8 @@ elif mode == "auth3":
                  "RevokeCredential", "RevealPassword", "RevealPrfDerived"]:
         s = cut_rule(s, rule)
     s = drop(s, ["request_sources", "no_proof_after_credential_revoke",
-                 "credential_registered_once", "secrecy_password"])
+                 "credential_registered_once", "secrecy_password"]
+             + PROOF_HELPERS)
 elif mode == "cred":
     # no_proof_after_credential_revoke: only Setup,
     # PasskeyProofGrant and RevokeCredential can produce/consume
@@ -110,9 +135,31 @@ elif mode == "cred":
         "sudo_accept_needs_device", "sudo_accept_traces_session",
         "no_sudo_after_session_revoke", "sudo_token_sources",
         "mint_request_sources", "sudo_request_sources",
-        "device_proof_sources", "request_sources", "session_bound_once"])
+        "device_proof_sources", "request_sources", "session_bound_once"]
+        + SUDO_HELPERS)
 elif mode == "fapi":
     s = fapi(s)
+elif mode == "fapi3":
+    # executable_rs_revocation exists-trace witness only.  A trace
+    # of this sub-model is a trace of the full theory (every rule
+    # kept here is a full-theory rule, unchanged), so the witness
+    # proves the sanity lemma for the full model; no all-traces
+    # lemma is ever proved on fapi3.  Cut rules are ones the
+    # witness does not need (attacker requests, session/credential
+    # revocation, refresh rotation/reuse) whose interleavings make
+    # the backwards exists-trace search explode on fapi2, and the
+    # [reuse] helpers are dropped so no assumed constraint poisons
+    # the exists search.
+    s = cut(fapi(s), COMP, SOURCES)
+    s = drop(s, ["secrecy_device_key"])
+    for rule in ["AttackerRequest", "AttackerDeviceProof",
+                 "RevokeSession", "RevokeCredential",
+                 "AttackerRsRequest", "RefreshRotate",
+                 "RefreshReuseRevokesFamily"]:
+        s = cut_rule(s, rule)
+    s = drop(s, ["rs_accept_traces_family", "family_created_once"]
+             + [h for h in RS_HELPERS
+                if h != "executable_rs_revocation"])
 elif mode == "fapi2":
     # no_rs_after_family_revoke: fapi minus compromise reveals.
     # Reveals produce Out/compromised facts whose consumers are
