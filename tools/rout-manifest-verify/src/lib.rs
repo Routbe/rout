@@ -301,6 +301,16 @@ pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest,
     )
 }
 
+/// Constant-time pin comparison. Extracted so Kani can
+/// stub it compositionally (stub assumes only: true =>
+/// equal, which is `subtle` ct_eq exactness, unit-tested):
+/// measured 2026-12-28, the subtle loop in the whole-frame
+/// harness is a CBMC cost driver (parse-only 37 s vs
+/// verify-core >13 min unfinished on standard CI).
+pub(crate) fn pin_matches(epoch_key: &[u8; 32], pin: &[u8; 32]) -> bool {
+    bool::from(epoch_key.ct_eq(pin))
+}
+
 /// A manifest whose frame, pin and BOTH signature legs
 /// verified, before presentation (file map + hex strings)
 /// is built. This is the security decision; everything
@@ -363,7 +373,7 @@ where
     // Trust anchor first: the keys in the frame must be exactly
     // the pinned epoch keys, compared in constant time.
     let epoch_key = epoch_key_hash(frame.ed_pub, frame.pq_pub);
-    if !bool::from(epoch_key.ct_eq(pin)) {
+    if !pin_matches(&epoch_key, pin) {
         return Err(refuse("epoch keys do not match the pinned hash"));
     }
     let digest = digest_of(frame.body);
@@ -912,5 +922,15 @@ mod tests {
         trailing.push(0);
         assert!(grant_check(&trailing).is_err());
         assert!(grant_check(br#"{"token_sha256":"x"}"#).is_err());
+    }
+
+    #[test]
+    fn pin_matches_is_exact_equality() {
+        assert!(pin_matches(&[7; 32], &[7; 32]));
+        for i in 0..32 {
+            let mut other = [7; 32];
+            other[i] ^= 1;
+            assert!(!pin_matches(&[7; 32], &other));
+        }
     }
 }
