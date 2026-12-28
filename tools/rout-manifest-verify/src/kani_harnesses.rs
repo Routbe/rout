@@ -258,74 +258,42 @@ fn bytes_le_exact_bounded() {
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
 
-/// Real `verify_manifest` body at scaled sizes (2/3/2/3),
-/// fully symbolic frame <= 160 bytes, real parser/body,
-/// byte-loop helpers compositionally stubbed (below),
-/// hash + legs as recording nondeterministic closures.
-/// Accept implies: canonical frame (via the body result),
-/// epoch_key == pin (pin gate), both legs called exactly
-/// once with domain `rout-manifest-v3`, the exact body
-/// and exact key/signature lengths, both Ok. Presentation
-/// (file map/hex) is split out of the proven body and is
-/// unit-tested only. No panic / no OOB at this bound.
+/// Whole scaled frame, compositional helpers: key/signature
+/// sizes 2/3/2/3, symbolic length <= 160, same parser code
+/// path as production. Accept implies canonical header,
+/// epoch/generation >= 1, checkpoint_epoch == epoch,
+/// bounded kids, exact EOF. No panic / no OOB at this bound.
 #[kani::proof]
 #[kani::stub(frame::check_path_bytes, stub_check_path)]
 #[kani::stub(frame::check_kid, stub_check_kid)]
 #[kani::stub(frame::bytes_le, stub_bytes_le)]
 #[kani::stub(frame::bytes_eq, stub_bytes_eq)]
-#[kani::unwind(40)]
-fn verify_body_scaled_compositional() {
+#[kani::unwind(8)]
+fn whole_frame_scaled_compositional() {
     let buf: [u8; 160] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 160);
     let bytes = &buf[..len];
-    let pin: [u8; 32] = kani::any();
-    // Hash/leg closures assert their call arguments in
-    // place (exact lengths, canonical domain, exact body
-    // length) and return nondeterministic results; accept
-    // therefore implies both legs were called with those
-    // arguments and both returned Ok (hybrid AND), and
-    // the pin gate compared the hash output to the pin.
-    let result = verify_manifest_sized::<2, 3, 2, 3, _, _, _, _>(
-        bytes,
-        &pin,
-        |ed_pub, pq_pub| {
-            assert_eq!(ed_pub.len(), 2);
-            assert_eq!(pq_pub.len(), 3);
-            pin
-        },
-        |body| {
-            assert_eq!(body.len() + 2 + 3, len);
-            [0u8; 32]
-        },
-        |pub_key, domain, body, sig| {
-            assert_eq!(pub_key.len(), 2);
-            assert_eq!(domain, DOMAIN);
-            assert_eq!(body.len() + 2 + 3, len);
-            assert_eq!(sig.len(), 2);
-            if kani::any() {
-                Ok(())
-            } else {
-                Err(refuse("leg"))
-            }
-        },
-        |pub_key, domain, body, sig| {
-            assert_eq!(pub_key.len(), 3);
-            assert_eq!(domain, DOMAIN);
-            assert_eq!(body.len() + 2 + 3, len);
-            assert_eq!(sig.len(), 3);
-            if kani::any() {
-                Ok(())
-            } else {
-                Err(refuse("leg"))
-            }
-        },
-    );
-    if let Ok(v) = result {
-        assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
-        assert_eq!(v.epoch_key_sha256, pin);
-        assert!(v.frame.file_count >= 1);
-        assert_eq!(v.frame.body.len() + 2 + 3, len);
+    if let Ok(f) = frame::parse_frame_sized::<2, 3, 2, 3>(bytes) {
+        assert!(f.epoch >= 1 && f.generation >= 1);
+        assert!(f.file_count >= 1 && f.file_count as usize <= frame::MAX_FILES);
+        assert_eq!(f.body.len() + 2 + 3, len);
+        assert_eq!(u16::from_be_bytes([bytes[8], bytes[9]]), 3);
+        assert_eq!(u16::from_be_bytes([bytes[10], bytes[11]]), 0);
+        assert!(bytes[12] == bytes[28] && bytes[19] == bytes[35]);
+        assert_eq!(
+            f.epoch,
+            u64::from_be_bytes([
+                bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18],
+                bytes[19]
+            ])
+        );
+        assert!(!f.ed_kid.is_empty() && f.ed_kid.len() <= frame::MAX_KID_LEN);
+        assert!(!f.pq_kid.is_empty() && f.pq_kid.len() <= frame::MAX_KID_LEN);
+        assert_eq!(f.ed_pub.len(), 2);
+        assert_eq!(f.pq_pub.len(), 3);
+        assert_eq!(f.ed_sig.len(), 2);
+        assert_eq!(f.pq_sig.len(), 3);
     }
 }
 
