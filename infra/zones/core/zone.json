@@ -1,0 +1,18 @@
+{
+  "zone": "core",
+  "description": "identity core; inbound from connector-broker only, zero egress",
+  "allowed_inbound_tcp": [
+    8443
+  ],
+  "allowed_egress_tcp": [],
+  "allowed_capabilities": [],
+  "verity": {
+    "required": true,
+    "root_readonly": true,
+    "mode": "restart",
+    "hash_algorithm": "sha256",
+    "root_hash": "PINNED_AT_BUILD",
+    "template": true,
+    "overlay_writable": false
+  }
+}
