@@ -39,9 +39,12 @@ rustc -vV
 SYSROOT="$(rustc --print sysroot)"
 cd /build/tools/rout-manifest-verify
 export SOURCE_DATE_EPOCH=0 ZERO_AR_DATE=1 CARGO_INCREMENTAL=0
-# Same parallelism/locale/timezone in both distros.
+# Same parallelism/locale/timezone in both distros. The
+# discard-comment linker script drops .comment: the gnu-host
+# and musl-host rust-lld builds embed different LLD version
+# strings there (only diff found: section/strings diagnostics).
 export CARGO_BUILD_JOBS=1 LC_ALL=C TZ=UTC
-export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none"
+export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none -C link-arg=--script=/build/tools/rout-manifest-verify/ci/discard-comment.ld"
 cargo build --release --locked --target x86_64-unknown-linux-musl \
   --no-default-features --features activate --bin rout-activate
 mkdir -p "$(dirname "$OUT")"
