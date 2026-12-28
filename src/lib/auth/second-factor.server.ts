@@ -4,7 +4,7 @@
  * `public.users` only where member data (phone, roles) lives.
  */
 import { sql } from "@/lib/neon";
-import { smsSecondFactorAvailable, type SecondFactorFacts } from "./sign-in-policy";
+import { smsSecondFactorAvailable, type SecondFactorFacts } from "@/contracts/sign-in-policy";
 
 type Row = Record<string, unknown>;
 

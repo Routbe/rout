@@ -151,7 +151,7 @@ function gitlabIssuer(): string {
 async function mayReceiveSignInMail(email: string): Promise<boolean> {
   const { isAdminMode } = await import("@/lib/app-mode");
   if (!isAdminMode()) return true;
-  const { canUseAdminEmail } = await import("@/lib/auth/owner-admin.server");
+  const { canUseAdminEmail } = await import("@/contracts/owner-role.server");
   return canUseAdminEmail(email);
 }
 

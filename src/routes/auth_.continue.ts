@@ -6,7 +6,7 @@ import {
   TOUR_DRAFT_COOKIE,
   cleanAuthError,
   safeNextPath,
-} from "@/lib/auth/post-auth";
+} from "@/contracts/post-auth";
 import { appMode } from "@/lib/app-mode";
 
 function readCookie(header: string | null, name: string): string | null {

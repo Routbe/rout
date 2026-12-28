@@ -9,7 +9,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
 import { Button } from "@/components/ui/button";
 import { myAdminPermissions } from "@/lib/admin-access.functions";
-import { adminAccessDecision } from "@/lib/auth/sign-in-policy";
+import { adminAccessDecision } from "@/contracts/sign-in-policy";
 import { authClient } from "@/lib/auth-client";
 
 export const Route = createFileRoute("/_authenticated/admin")({

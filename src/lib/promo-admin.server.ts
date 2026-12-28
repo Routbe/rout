@@ -6,7 +6,7 @@
  */
 import { sql } from "@/lib/neon";
 import { sendMail } from "@/emails/send.server";
-import { asEmailLanguage, type EmailLanguage } from "@/emails/template-ids";
+import { asEmailLanguage, type EmailLanguage } from "@/contracts/email-template-ids";
 import { isPromoAvailable, logPromoEvent, normalizePromoCode } from "./promo.server";
 
 export interface CreatePromoInput {

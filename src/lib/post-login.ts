@@ -2,7 +2,7 @@ import { amIAdmin } from "@/lib/role-probe.functions";
 import { getMyHandle } from "@/lib/claim.functions";
 import { withAuthTimeout } from "@/lib/auth-timeout";
 import { appMode } from "./app-mode";
-import { postAuthDestination, safeNextPath } from "./auth/post-auth";
+import { postAuthDestination, safeNextPath } from "@/contracts/post-auth";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

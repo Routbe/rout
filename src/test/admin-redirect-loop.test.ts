@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { modeDecision } from '../lib/app-mode';
-import { DEFAULT_DESTINATION } from '../lib/auth/post-auth';
+import { DEFAULT_DESTINATION } from "@/contracts/post-auth";
 
 describe('Admin portal redirect logic', () => {
   it('should verify that DEFAULT_DESTINATION triggers a redirect in admin mode', () => {

@@ -2,14 +2,14 @@
  * Centrale, meertalige e-maildienst voor auth-mails (Brevo-templates).
  *
  * - Geen database: template-ID's komen uit een statische tabel in het geheugen,
- *   afgeleid van de geverifieerde Brevo-mapping in `src/emails/template-ids.ts`.
+ *   afgeleid van de geverifieerde Brevo-mapping in `src/contracts/email-template-ids.ts`.
  * - Nooit gooien: een Brevo-storing mag de login nooit breken.
  * - Niet-blokkerend: op Vercel via `waitUntil`, anders begrensd afwachten.
  *
  * Wisselen naar code-templates (React Email) = alleen dit bestand aanpassen
  * (de rest van de app roept enkel `sendLocalizedEmail` aan).
  */
-import { EMAIL_TEMPLATE_IDS, GLOBAL_FALLBACK_TEMPLATE_ID, type EmailCategory } from "@/emails/template-ids";
+import { EMAIL_TEMPLATE_IDS, GLOBAL_FALLBACK_TEMPLATE_ID, type EmailCategory } from "@/contracts/email-template-ids";
 import { registerBackgroundTask } from "./background-task.server";
 
 export const EMAIL_LOCALES = ["nl", "en", "fr", "de", "es", "it", "pt", "pl", "zh"] as const;

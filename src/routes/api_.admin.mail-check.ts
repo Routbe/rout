@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 async function adminDenied(): Promise<Response | null> {
-  const { currentUser } = await import("@/lib/auth/session.server");
+  const { currentUser } = await import("@/contracts/session-read.server");
   const user = await currentUser().catch(() => null);
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   try {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(user.id);
     return null;
   } catch {
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api_/admin/mail-check")({
         // Only a signed-in admin may trigger the test mail.
         const denied = await adminDenied();
         if (denied) return denied;
-        const { configuredOwnerEmails } = await import("@/lib/auth/owner-admin.server");
+        const { configuredOwnerEmails } = await import("@/contracts/owner-role.server");
         const { sendMail } = await import("@/emails/send.server");
         const results: { sent: boolean }[] = [];
         for (const to of configuredOwnerEmails()) {

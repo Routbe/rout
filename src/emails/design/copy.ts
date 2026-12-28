@@ -3,7 +3,7 @@
  * subject, preheader, badge, wording and signature desk. `{name}` and other
  * `{x}` tokens are filled by the builder (Brevo placeholder or escaped value).
  */
-import type { EmailLanguage } from "@/emails/template-ids";
+import type { EmailLanguage } from "@/contracts/email-template-ids";
 
 export interface Desk {
   name: string;

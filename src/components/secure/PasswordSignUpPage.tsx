@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { OpaqueClientError, signUpWithPassword } from "@/lib/auth/opaque-client";
 import { opaqueWorker } from "@/lib/auth/opaque-worker";
-import { POST_AUTH_PATH } from "@/lib/auth/post-auth";
+import { POST_AUTH_PATH } from "@/contracts/post-auth";
 import { useSecureWipe } from "@/hooks/useSecureWipe";
 import { SecureMessage, SecureShell } from "./SecureShell";
 import { ParanoidToggle } from "./ParanoidToggle";

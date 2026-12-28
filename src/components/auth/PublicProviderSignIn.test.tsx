@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AUTH_ERROR_CODES } from "@/lib/auth/post-auth";
+import { AUTH_ERROR_CODES } from "@/contracts/post-auth";
 
 const social = vi.fn(async (_o: unknown) => ({ data: null, error: { message: "x" } }));
 vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: (o: unknown) => social(o) } } }));

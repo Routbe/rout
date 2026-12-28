@@ -18,7 +18,7 @@ export type EnvHealth = {
 export const getEnvHealth = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<EnvHealth> => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { probeServices } = await import("./env-health.server");
     return probeServices();

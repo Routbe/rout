@@ -29,23 +29,24 @@ repository-level end state that ADR-0001's trust zones imply, so that
 coupling decisions made today can be judged against it, and so the split,
 when it happens, is a cut along measured seams rather than a rewrite.
 
-Measured on main `e4f4c7549e90b3401235ecc25a6b4047540c3d47` (2026-12-28)
-by `scripts/check-import-boundaries.mjs` (TypeScript AST, rules v2; see
-"The ratchet" below): 3,172 TypeScript/JavaScript files under `src/` +
-`worker/`, 13,557 static imports, of which 3,743 are cross-zone edges
-between the six zones the checker classifies (admin 135 files, public
-1,120, connectors 60, tcb 470, contract 6, shared 1,381). 136 of the
+Measured on this PR's branch atop main
+`e4f4c7549e90b3401235ecc25a6b4047540c3d47` (2026-12-28) by
+`scripts/check-import-boundaries.mjs` (TypeScript AST, rules v2; see
+"The ratchet" below): 3,178 TypeScript/JavaScript files under `src/` +
+`worker/`, 13,565 static imports, of which 3,777 are cross-zone edges
+between the six zones the checker classifies (admin 136 files, public
+1,118, connectors 60, tcb 464, contract 19, shared 1,381). 139 of the
 cross-zone edges are type-only; there are 0 unresolved internal imports
 and 0 computed dynamic imports. The full matrix:
 
 | from \\ to | admin | public | connectors | tcb | contract | shared |
 |---|---|---|---|---|---|---|
-| admin | — | 184 | 0 | 39 | 8 | 188 |
-| public | 0 | — | 47 | 311 | 8 | 2,081 |
+| admin | — | 181 | 0 | 0 | 60 | 187 |
+| public | 0 | — | 47 | 302 | 26 | 2,081 |
 | connectors | 0 | 2 | — | 15 | 7 | 53 |
-| tcb | 3 | 11 | 1 | — | 1 | 231 |
-| contract | 0 | 0 | 2 | 1 | — | 4 |
-| shared | 12 | 134 | 37 | 350 | 13 | — |
+| tcb | 0 | 10 | 1 | — | 11 | 226 |
+| contract | 0 | 0 | 2 | 9 | — | 11 |
+| shared | 1 | 131 | 37 | 343 | 34 | — |
 
 Rules v1 measured 3,716 cross-zone edges with a lowercase filename
 substring rule that miszoned the capitalised `Admin*.tsx` portal pages
@@ -55,17 +56,21 @@ by explicit path / zone-root rules only, so the honest cross-zone total
 rises to 3,743 while every forbidden direction falls to zero:
 `public -> admin` 42 -> 0, `admin <-> connectors` 9 -> 0 (resolved
 through the neutral contract layer below, not by reclassification),
-and `admin -> tcb` stays at its v1 count of 39 (no +1; the checker
-caps it there). The ratchet baseline is 3,706 edges: cross-zone edges
+`tcb -> admin` 3 -> 0 and `shared -> admin` 12 -> 1 (the assertion
+primitives moved into the contract layer; the one remaining edge is
+the composition root's lazy admin-shell import), and `admin -> tcb`
+39 -> 0 (the portal now reaches middleware, vault, OAuth review,
+quarantine review and session reads only through contract facades).
+The ratchet baseline is 3,639 edges: cross-zone edges
 whose target is not the contract zone, because contract imports are
 the sanctioned direction while contract's own outgoing edges and the
 contract file list remain ratcheted.
 
 Reading the matrix honestly: the monorepo is not separable today.
-`public -> shared` (2,081) and `shared -> tcb` (350) say the shared
-residue is where the product actually lives; `admin -> public` (184,
+`public -> shared` (2,081) and `shared -> tcb` (343) say the shared
+residue is where the product actually lives; `admin -> public` (181,
 mostly shared UI primitives the portal still borrows) and
-`tcb -> admin/public/connectors` (15) are direction violations against
+`tcb -> public/connectors` (11) are direction violations against
 the end state (nothing may import admin; the TCB imports nothing above
 it). The constitution therefore does not order a big-bang split. It
 fixes the target repositories, the dependency direction between them,
@@ -124,6 +129,32 @@ target licence do not move until that is resolved. `rout-tcb` staying
 AGPL is deliberate: the network-copyleft obligation sits on the part an
 operator must not be able to enclose, while `rout-core` MPL lets clients
 and third parties embed the pure logic file-by-file.
+
+### Origin & Auth matrix (definitive, owner decision 2026-12-28)
+
+Three pillars, one identity core. Every origin below is a hard boundary:
+cookies, sessions and tokens never cross origins except through the
+named protocol, and no pillar gains write rights over another pillar's
+data by virtue of sharing an account. Attribution on every public
+surface is ROUT / Delplanche only; no private name appears in public
+metadata.
+
+| Origin | Repository | Role | Auth / session law |
+|---|---|---|---|
+| `id.rout.be` | `rout-os` + `rout-tcb` | Central Account & Security Command Center: passkeys/OPAQUE, hardware keys, PQ Recovery Kit, sessions, Service Launcher | `__Host-` cookies, `SameSite=Strict`; **0 God-Mode write rights on mail/post** |
+| `app.rout.be` | `rout-os` | Identity & Hub Studio: profile hub, anonymous questions, dynamic QR, Sovereign Sign | Session via `id.rout.be`; **no separate micro-domains** (no `routbio.eu`, no `routask.eu` — hub features live here, not on lookalike origins) |
+| `rout.be`, `routmail.eu`, `routpost.eu` (apex) | `rout-web-public` | Public apex sites | 100% static, **0 session cookies, 0 auth tokens** |
+| `app.routmail.eu` | `rout-mail` | Mail control plane, own isolated origin | OIDC + PKCE + DPoP from `id.rout.be`; `__Host-` cookies; Pairwise Pseudonymous ID / BBS+ so mail activity is unlinkable to the hub identity |
+| `app.routpost.eu` | `rout-post` | Post control plane, own isolated origin | OIDC + PKCE + DPoP from `id.rout.be`; `__Host-` cookies; multi-tenant workspaces; post web archives on a separate sandbox eTLD+1, never on this origin |
+| `rout.dlp.li` | `rout-admin` | Internal control plane | Behind mTLS + hardware FIDO2; 0 vault keys; 0 web UI for infrastructure/releases |
+
+Consequences that bind every cut below: `id.rout.be` is the only
+origin that mints sessions; mail and post are relying parties with
+pairwise identifiers, not subdomains sharing a cookie; the apexes can
+be served as static files with no runtime trust; and the admin origin
+stays off the product domains entirely. A feature that needs a new
+origin, a shared cookie, or a God-Mode write path across pillars
+requires a superseding ADR, not a configuration change.
 
 ### Desktop: no Tauri (supersedes DESIGN-NOTES §5.6 on this point)
 
@@ -274,11 +305,21 @@ half of this constitution inside today's monorepo:
   This resolved all 9 `admin <-> connectors` edges without moving
   admin logic into connectors or connector logic into admin: switch
   writing stays admin-only, switch reading is contract, and the admin
-  portal reaches Brevo/bunq only through contract facades.
-- **Exact monotone baseline.** The baseline is the exact set of 3,706
-  ratchet edges (3,743 cross-zone edges minus 37 sanctioned
-  `-> contract` imports; contract's own 7 outgoing edges count, and
-  the 6 contract files are listed in the baseline so a new facade is a
+  portal reaches Brevo/bunq only through contract facades. The same
+  layer now also holds the assertion primitives every zone needs
+  (`admin-assert`, `admin-permission`, `owner-role` — assertions and
+  audit writing, no admin operations; granting and editing stay in
+  the admin zone), the pure sign-in/post-auth policy, the portal-frame
+  injection context and the e-mail template-id table, plus typed
+  facades through which the admin portal reaches auth middleware,
+  developer access, OAuth review, card vault, quarantine review and
+  session reads without importing the TCB. Audit-log search/cursor
+  and the quarantine recovery handlers moved into the admin zone
+  itself, where admin-only code belongs.
+- **Exact monotone baseline.** The baseline is the exact set of 3,639
+  ratchet edges (3,777 cross-zone edges minus 138 sanctioned
+  `-> contract` imports; contract's own 22 outgoing edges count, and
+  the 19 contract files are listed in the baseline so a new facade is a
   reviewed spec decision, not a silent shrink). A new ratchet edge
   fails CI. A removed edge fails as a stale baseline until the baseline
   is shrunk in the same PR, so a removed coupling cannot silently
@@ -286,19 +327,23 @@ half of this constitution inside today's monorepo:
   file, or absorb a direction violation. Unresolved internal imports
   are ratcheted the same way (currently 0).
 - **Direction law above the baseline.** `public -> admin`,
-  `admin -> connectors`, `connectors -> admin`, `contract -> admin`
-  and `contract -> public` must be exactly zero regardless of the
-  baseline, and `admin -> tcb` is capped at 39 (its rules-v1 count, no
-  +1 from rezoning). The workflow runs the checker's planted-coupling
-  self-test first (14 assertions: planted `public -> admin` and
-  `admin -> connectors` edges fail direction law, computed dynamic
+  `tcb -> admin`, `admin -> tcb`, `admin -> connectors`,
+  `connectors -> admin`, `contract -> admin` and `contract -> public`
+  must be exactly zero regardless of the baseline; `shared -> admin`
+  is capped at 1 (the composition root's lazy admin-shell import,
+  stubbed out of public builds — removing it needs separate
+  entrypoints, not a rename) and `admin -> public` at 181, so neither
+  can grow. The workflow runs the checker's planted-coupling
+  self-test first (17 assertions: planted `public -> admin`,
+  `admin -> connectors`, `tcb -> admin` and `admin -> tcb` edges fail
+  direction law, computed dynamic
   import fails, string/comment/template imports are not edges, a new
   contract file fails until reviewed, …), then the real check. A green
   run therefore proves the gate can fail and currently does not.
 
 Direction targets the ratchet serves, in priority order: `* -> admin`
-to zero (admin apart; `shared -> admin` 12 and `tcb -> admin` 3
-remain), `tcb -> *` to zero except spec/core contracts,
+to zero (admin apart; only the composition root's 1 `shared -> admin`
+edge remains), `tcb -> *` to zero except spec/core contracts,
 `public -> tcb` and `public -> connectors` replaced by spec-typed APIs,
 `admin -> public` drained into a shared design system or the admin
 repo's own UI, then draining `shared` into its owning repos. No target
@@ -348,7 +393,7 @@ born after it is born on Forgejo with GitHub as mirror from day one.
   expand–contract discipline is the price, paid deliberately for blast
   radius. Cross-cutting changes become multi-PR trains with a named
   order, never a flag day.
-- `shared` (1,380 files, the largest zone) is the real work: most cuts
+- `shared` (1,381 files, the largest zone) is the real work: most cuts
   are preceded by draining shared code into an owner. The ratchet makes
   that drain visible PR by PR instead of aspirational.
 - Three native client UIs cost more than one webview shell. Accepted
@@ -370,8 +415,8 @@ born after it is born on Forgejo with GitHub as mirror from day one.
 - This PR: checker self-test green (planted negatives fail), real
   check green against the rules-v2 baseline measured on `e4f4c754`
   plus this PR's contract-layer moves, matrix in this ADR equals
-  checker output, forbidden directions at zero and `admin -> tcb`
-  at 39.
+  checker output, forbidden directions at zero, `shared -> admin`
+  capped at 1 and `admin -> public` capped at 181.
 - Before Accepted: owner resolves the proposed licences (the
   13-repository count is decided, see above); ADR-0001/ADR-0002
   sequencing gates reconciled with the cut

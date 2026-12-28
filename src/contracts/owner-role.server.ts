@@ -1,3 +1,8 @@
+/**
+ * Contract layer (ADR-000): owner/bootstrap role resolution as a typed
+ * contract. Identity and shared handlers assert through here; no admin
+ * operations and no server functions of its own.
+ */
 import { sql, withDbContext } from "@/lib/neon";
 
 /**

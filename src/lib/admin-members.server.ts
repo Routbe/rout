@@ -1,5 +1,5 @@
 import { sql } from "@/lib/neon";
-import { writeAudit } from "./admin.server";
+import { writeAudit } from "@/contracts/admin-assert.server";
 import { memberStatus, type SettableStatus } from "./admin-members-rules";
 
 type Row = Record<string, unknown>;

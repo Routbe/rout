@@ -5,7 +5,7 @@
  * boundary test and the bundle leak gate enforce that.
  */
 import { sql } from "@/lib/neon";
-import { writeAudit } from "./admin-assert.server";
+import { writeAudit } from "@/contracts/admin-assert.server";
 
 export {
   assertAdminRole,
@@ -14,7 +14,7 @@ export {
   VIP_CONSOLE_ROLES,
   writeAudit,
   type VipConsoleRole,
-} from "./admin-assert.server";
+} from "@/contracts/admin-assert.server";
 
 type Row = Record<string, unknown>;
 
@@ -324,7 +324,7 @@ export async function fetchAuditLog(
   const to = filters.to ? new Date(filters.to) : null;
   if (to) to.setHours(23, 59, 59, 999);
 
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   const rows = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action,
     from: filters.from ? new Date(filters.from).toISOString() : null,

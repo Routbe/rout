@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "./auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 export const getCommandOverview = createServerFn({ method: "GET" }).middleware([requireAuth]).handler(async ({ context }) => {
   const { assertAdminRole } = await import("./admin.server");

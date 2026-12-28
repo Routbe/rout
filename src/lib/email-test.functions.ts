@@ -75,7 +75,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Production builds refuse before any lookup: the preview page itself is dev-only.
     if (!import.meta.env.DEV) throw Object.assign(new Error("Not Found"), { statusCode: 404 });
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
 
     // Test mails only go to the signed-in admin's own address.

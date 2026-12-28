@@ -37,9 +37,14 @@
  * and unresolved internal imports are ratcheted the same way.
  *
  * Direction law on top of the exact set, independent of the baseline:
- * public->admin, admin->connectors, connectors->admin, contract->admin
- * and contract->public must be exactly zero, and admin->tcb is capped
- * at its v1 count (39, no +1) so rezoning can never grow it.
+ * public->admin, tcb->admin, admin->tcb, admin->connectors,
+ * connectors->admin, contract->admin and contract->public must be
+ * exactly zero (admin->tcb drained 39 -> 0 through the contract layer,
+ * tcb->admin 3 -> 0 by moving the assertion primitives into contract).
+ * shared->admin is capped at 1 (the composition root's lazy admin-shell
+ * import, stubbed out of public builds) and admin->public at 181
+ * (shared UI primitives/layout the portal still borrows; the design
+ * system extraction is its own PR), so neither can grow.
  *
  * Deterministic output (sorted everywhere, no timestamps in the
  * comparison), no network. Exit 0 = pass, 1 = ratchet violation,
@@ -63,14 +68,23 @@ const ZONES = ["admin", "public", "connectors", "tcb", "contract", "shared"];
 // Direction law: these must be zero regardless of the baseline.
 const FORBIDDEN = [
   ["public", "admin"],
+  ["tcb", "admin"],
+  ["admin", "tcb"],
   ["admin", "connectors"],
   ["connectors", "admin"],
   ["contract", "admin"],
   ["contract", "public"],
 ];
-// admin->tcb was 39 under rules v1; rezoning the Admin pages must not
-// grow it (their one audit-views import is admin surface, see below).
-const ADMIN_TCB_BUDGET = 39;
+// Remaining capped directions (no +1): shared->admin is the single
+// composition-root lazy AdminAppShell import in src/routes/__root.tsx
+// (stubbed out of public builds, bundle-leak proven); removing it needs
+// separate entrypoints (APP_MODE design B), not a rename. admin->public
+// is the portal borrowing shared UI primitives/layout until the shared
+// design system extraction lands as its own PR.
+const BUDGETS = [
+  ["shared", "admin", 1],
+  ["admin", "public", 181],
+];
 
 // The capitalised admin portal pages. Explicit list, not a pattern: a
 // new Admin*.tsx page must be added here in the same PR that adds it,
@@ -346,9 +360,11 @@ function directionViolations(result) {
     const n = result.matrix[`${from}->${to}`] ?? 0;
     if (n !== 0) violations.push(`FORBIDDEN ${from}->${to} = ${n}, must be 0`);
   }
-  const adminTcb = result.matrix["admin->tcb"] ?? 0;
-  if (adminTcb > ADMIN_TCB_BUDGET) {
-    violations.push(`admin->tcb = ${adminTcb} exceeds budget ${ADMIN_TCB_BUDGET} (no +1)`);
+  for (const [from, to, budget] of BUDGETS) {
+    const n = result.matrix[`${from}->${to}`] ?? 0;
+    if (n > budget) {
+      violations.push(`${from}->${to} = ${n} exceeds budget ${budget} (no +1)`);
+    }
   }
   for (const c of result.computed) {
     violations.push(`COMPUTED dynamic import hides coupling: ${c}`);
@@ -490,12 +506,11 @@ function selfTest() {
     put("src/contracts/provider-status.ts", 'export { p } from "@/lib/integrations/provider";\n');
     put(
       "src/components/admin/Panel.tsx",
-      'import { k } from "@/lib/crypto/key";\n' +
-        'import { p } from "@/contracts/provider-status";\n' +
+      'import { p } from "@/contracts/provider-status";\n' +
         '// import { p } from "@/lib/integrations/provider";\n' +
         'const s = "import { p } from \'@/lib/integrations/provider\'";\n' +
         "const t = `import { p } from '@/lib/integrations/provider'`;\n" +
-        "export const Panel = () => k + p + s + t;\n",
+        "export const Panel = () => p + s + t;\n",
     );
     put(
       "src/routes/index.tsx",
@@ -555,6 +570,28 @@ function selfTest() {
       writeBaseline(tmp, baselinePath, "self-test", false) === 1,
     );
 
+    // Planted tcb->admin and admin->tcb edges fail direction law: the
+    // TCB imports nothing above it and admin reaches the TCB only
+    // through the contract layer.
+    put("src/components/admin/Panel.tsx", "export const Panel = () => 0;\n");
+    put("src/lib/crypto/key.ts", 'import { Panel } from "@/components/admin/Panel";\nexport const k = Panel;\n');
+    outcome = check(scan(tmp), baseline);
+    expect(
+      "planted tcb->admin edge fails direction law",
+      !outcome.ok && outcome.lines.some((l) => l.includes("FORBIDDEN tcb->admin")),
+    );
+    put("src/lib/crypto/key.ts", "export const k = 1;\n");
+    put(
+      "src/components/admin/Panel.tsx",
+      'import { k } from "@/lib/crypto/key";\nexport const Panel = () => k;\n',
+    );
+    outcome = check(scan(tmp), baseline);
+    expect(
+      "planted admin->tcb edge fails direction law",
+      !outcome.ok && outcome.lines.some((l) => l.includes("FORBIDDEN admin->tcb")),
+    );
+    put("src/components/admin/Panel.tsx", "export const Panel = () => 0;\n");
+
     // Computed dynamic import hides coupling: hard failure.
     put(
       "src/components/admin/Panel.tsx",
@@ -567,7 +604,9 @@ function selfTest() {
     );
 
     // Removed coupling: stale baseline fails until shrunk, then passes.
+    // (Removing the contract facade's connector edge: a ratchet edge.)
     put("src/components/admin/Panel.tsx", "export const Panel = () => 0;\n");
+    put("src/contracts/provider-status.ts", "export const p = 1;\n");
     outcome = check(scan(tmp), baseline);
     expect(
       "removed coupling fails as stale baseline",

@@ -4,7 +4,7 @@
  * probe must not ship in the public bundle.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Compacte bunq API-status voor de admin (SessionServer-check). */
 

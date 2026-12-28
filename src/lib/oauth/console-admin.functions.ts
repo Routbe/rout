@@ -4,7 +4,7 @@
  * these admin handlers must not ship in the public bundle. No admin UI
  * imports them yet; they stay behind the admin boundary until one does.
  */
-import { requireDeveloperAccess } from "@/lib/auth/developer-access";
+import { requireDeveloperAccess } from "@/contracts/developer-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -13,9 +13,9 @@ import { z } from "zod";
 export const listAppVerificationRequests = createServerFn({ method: "GET" })
   .middleware([requireDeveloperAccess])
   .handler(async ({ context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
-    const { listPendingVerifications } = await import("./provider.server");
+    const { listPendingVerifications } = await import("@/contracts/oauth-review.server");
     return listPendingVerifications();
   });
 
@@ -25,9 +25,9 @@ export const reviewAppVerificationRequest = createServerFn({ method: "POST" })
     z.object({ requestId: z.string().uuid(), approve: z.boolean() }).strict().parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
-    const { reviewVerification } = await import("./provider.server");
+    const { reviewVerification } = await import("@/contracts/oauth-review.server");
     const reviewed = await reviewVerification(context.userId, data.requestId, data.approve);
     const { later, recipient, sendSiteMail, siteOrigin } = await import("@/lib/site-mail.server");
     later(async () => {

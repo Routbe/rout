@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { AdminPortalNav } from "./AdminPortalNav";
-import type { PortalFrameProps } from "@/components/layout/PortalContext";
+import type { PortalFrameProps } from "@/contracts/portal-context";
 import { cn } from "@/lib/utils";
 
 export function AdminFrame({ children, heading, width }: PortalFrameProps) {

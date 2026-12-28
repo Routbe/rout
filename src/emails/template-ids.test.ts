@@ -11,7 +11,7 @@ import {
   globalFallbackTemplateId,
   reserveTemplateId,
   type EmailCategory,
-} from "./template-ids";
+} from "@/contracts/email-template-ids";
 import { TEMPLATE_CATALOG } from "./template-catalog";
 
 const CATEGORIES = Object.keys(EMAIL_TEMPLATE_IDS) as EmailCategory[];

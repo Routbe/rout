@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Admin queue for passkey-less (quarantined) accounts asking to get back in. */
 export const listRecoveryRequestsFn = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
-    const { listRecoveryRequests } = await import("./quarantine.server");
+    const { listRecoveryRequests } = await import("@/contracts/quarantine-review.server");
     return listRecoveryRequests(context.userId);
   });
 
@@ -23,10 +23,10 @@ export const approveRecoveryRequestFn = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator(decision)
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     if (!data.note) throw new Error("verification_note_required");
-    const { approveRecoveryRequest } = await import("./quarantine.server");
+    const { approveRecoveryRequest } = await import("@/contracts/quarantine-review.server");
     const token = await approveRecoveryRequest(data.id, context.userId, data.note);
     if (!token) return { ok: false as const };
     const { canonicalAppUrl } = await import("@/lib/app-url");
@@ -37,8 +37,8 @@ export const denyRecoveryRequestFn = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator(decision)
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("@/lib/admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
-    const { denyRecoveryRequest } = await import("./quarantine.server");
+    const { denyRecoveryRequest } = await import("@/contracts/quarantine-review.server");
     return { ok: await denyRecoveryRequest(data.id, context.userId, data.note) };
   });

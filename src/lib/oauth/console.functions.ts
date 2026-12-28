@@ -1,4 +1,4 @@
-import { requireDeveloperAccess } from "@/lib/auth/developer-access";
+import { requireDeveloperAccess } from "@/contracts/developer-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { cleanRedirectUri } from "./redirect-match";

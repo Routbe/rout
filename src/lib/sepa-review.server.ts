@@ -145,7 +145,7 @@ export async function decideSepaReview(
   `;
 
   try {
-    const { writeAudit } = await import("./admin-assert.server");
+    const { writeAudit } = await import("@/contracts/admin-assert.server");
     await writeAudit({ adminId,
       action: decision === "approved" ? "SEPA_REVIEW_APPROVED" : "SEPA_REVIEW_REJECTED",
       targetUserId: review.user_id ?? null, targetLabel: review.reference ?? "unknown",

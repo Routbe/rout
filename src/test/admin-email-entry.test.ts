@@ -11,7 +11,7 @@ vi.mock("@/lib/better-auth.server", () => ({
 }));
 vi.mock("@/lib/altcha.server", () => ({ verifyAltcha: async () => ({ ok: true }), identityNeedsHardChallenge: async () => false, throttleHashForEmail: () => "hash" }));
 vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test", sha256Hex: async (value: string) => `hash:${value}` }));
-import { canUseAdminEmail } from "@/lib/auth/owner-admin.server";
+import { canUseAdminEmail } from "@/contracts/owner-role.server";
 import { handleAuthRequest } from "@/routes/api_.auth.$";
 beforeEach(() => {
   vi.stubEnv("APP_MODE", "admin"); vi.stubEnv("OWNER_EMAILS", "owner@example.com");

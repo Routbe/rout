@@ -158,7 +158,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
       { code: "passkey_email_change_required", message: "Wijzig je primaire e-mailadres via de beveiligde ROUT-accountpagina." },
       { status: 403, headers: { "cache-control": "no-store" } },
     );
-    const { signInPathDecision, METHOD_DISABLED_MESSAGE, FIRST_FACTOR_PATHS } = await import("@/lib/auth/sign-in-policy");
+    const { signInPathDecision, METHOD_DISABLED_MESSAGE, FIRST_FACTOR_PATHS } = await import("@/contracts/sign-in-policy");
     if (!signInPathDecision(relativePath).allow) {
       return json({ code: "method_disabled", message: METHOD_DISABLED_MESSAGE }, 410);
     }
@@ -309,7 +309,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     if (relativePath === "/two-factor/disable" && sessionUserId) {
       const { authUserIsAdmin } = await import("@/lib/auth/second-factor.server");
       if (await authUserIsAdmin(sessionUserId)) {
-        const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/lib/auth/sign-in-policy");
+        const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/contracts/sign-in-policy");
         return json({ code: ADMIN_TWO_FACTOR_REQUIRED, message: "Voor beheerders is tweestapsverificatie verplicht en kan ze niet uit." }, 403);
       }
     }

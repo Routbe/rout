@@ -6,7 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 import { normalizeBadgeWebsite } from "./badge-editor-rules";
 
 /** Super Admin: eigen badges beheren. Elke call controleert de admin-rol server-side. */

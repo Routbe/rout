@@ -7,7 +7,7 @@ import { AUTH_PROVIDERS, FediverseDialog, ProviderMark, type AuthProvider } from
 import { providerAvailable } from "@/lib/auth/provider-availability";
 import type { AuthReadiness } from "@/lib/auth-readiness";
 import { authClient } from "@/lib/auth-client";
-import { POST_AUTH_PATH } from "@/lib/auth/post-auth";
+import { POST_AUTH_PATH } from "@/contracts/post-auth";
 
 export function PublicProviderSignIn({
   configured,

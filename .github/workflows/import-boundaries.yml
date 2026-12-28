@@ -3,8 +3,9 @@
 # Rules v2: TypeScript-AST specifier extraction, explicit path/zone-root
 # classification (no filename heuristic), a neutral contract layer in
 # src/contracts/, and direction law above the exact baseline:
-# public->admin, admin<->connectors and contract->admin/public must be
-# zero, admin->tcb is capped at 39. The baseline is the exact ratchet
+# public->admin, tcb->admin, admin->tcb, admin<->connectors and
+# contract->admin/public must be zero; shared->admin is capped at 1
+# (composition-root admin shell) and admin->public at 181. The baseline is the exact ratchet
 # edge set (cross-zone minus sanctioned ->contract imports); a new edge
 # fails, a removed edge fails as stale until the baseline shrinks in the
 # same PR, so coupling can only ever decrease. The planted-coupling

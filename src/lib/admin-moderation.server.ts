@@ -9,7 +9,7 @@ import type { UserSegment } from "./admin-segments";
  */
 
 import { VIP_HANDLE_GRANT, needsVipGrant, normalizeHandleInput } from "./handle-rules";
-import { writeAudit } from "./admin.server";
+import { writeAudit } from "@/contracts/admin-assert.server";
 import { selectTolerant } from "./optional-columns";
 import { openProfileRows, profileFieldPatch, sealedSelectList } from "./profile-private/sealed-profile.server";
 
@@ -572,7 +572,7 @@ export async function fetchAuditPage(
   const safePerPage = Math.min(100, Math.max(10, perPage));
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   const data = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action, search: filters.search,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,
@@ -589,7 +589,7 @@ export async function fetchAuditPage(
 
 /** Distinct action names, for the audit filter dropdown. */
 export async function listAuditActions(): Promise<string[]> {
-  const { auditActions } = await import("./audit-search.server");
+  const { auditActions } = await import("./admin-audit-search.server");
   return auditActions();
 }
 
@@ -1338,7 +1338,7 @@ export async function fetchVipAuditLog(filters: VipAuditFilters = {}): Promise<V
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
   const handle = filters.handle?.trim().replace(/^@/, "").toLowerCase() || null;
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   return [...await searchAuditLog({
     adminEmail: filters.adminEmail, actions, search: handle,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,

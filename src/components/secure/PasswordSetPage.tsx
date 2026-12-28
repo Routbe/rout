@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/opaque-member.functions";
 import { OpaqueClientError, serverFailure, setMemberPassword } from "@/lib/auth/opaque-client";
 import { opaqueWorker } from "@/lib/auth/opaque-worker";
-import { SIGN_IN_PATH } from "@/lib/auth/post-auth";
+import { SIGN_IN_PATH } from "@/contracts/post-auth";
 import { useSecureWipe } from "@/hooks/useSecureWipe";
 import { SecureMessage, SecureShell } from "./SecureShell";
 import { ParanoidToggle } from "./ParanoidToggle";

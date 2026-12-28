@@ -1,11 +1,9 @@
 /**
- * Shared server-side admin assertions and the audit writer.
- *
- * This is the ONLY admin-adjacent server module public handlers may
- * import: it can refuse a caller and append an audit row, but it
- * contains no admin operations. The operations themselves live in
- * admin.server.ts behind the admin boundary, so they never ship in
- * the public bundle (bundle leak gate).
+ * Contract layer (ADR-000): admin-role assertions and the audit writer
+ * as a typed contract. It can refuse a caller and append an audit row,
+ * but it contains no admin operations. The operations themselves live
+ * in src/lib/admin.server.ts behind the admin boundary, so they never
+ * ship in the public bundle (bundle leak gate).
  */
 import { sql } from "@/lib/neon";
 
@@ -23,7 +21,7 @@ async function hasRole(userId: string, role: string): Promise<boolean> {
 /** Throws unless the caller holds the admin role. */
 export async function assertAdminRole(userId: string) {
   // Public deployment (rout.be) never executes admin server functions.
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/lib/app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
   if (!(await hasRole(userId, "admin"))) throw new Error("Forbidden");
   await assertAdminTwoFactor(userId);
@@ -31,8 +29,8 @@ export async function assertAdminRole(userId: string) {
 
 /** Admin surfaces answer only once the admin has 2FA switched on. */
 async function assertAdminTwoFactor(userId: string) {
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
-  const { adminAccessDecision, ADMIN_TWO_FACTOR_REQUIRED } = await import("./auth/sign-in-policy");
+  const { memberTwoFactorEnabled } = await import("@/lib/auth/second-factor.server");
+  const { adminAccessDecision, ADMIN_TWO_FACTOR_REQUIRED } = await import("@/contracts/sign-in-policy");
   if (adminAccessDecision(true, await memberTwoFactorEnabled(userId)) !== "allow") {
     throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });
   }
@@ -55,7 +53,7 @@ export async function resolveVipConsoleRole(userId: string): Promise<VipConsoleR
 
 /** Hard gate for every VIP panel server function. */
 export async function assertVipConsoleRole(userId: string): Promise<VipConsoleRole> {
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/lib/app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
   const role = await resolveVipConsoleRole(userId);
   if (!role) throw new Error("Forbidden");

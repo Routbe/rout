@@ -14,7 +14,7 @@ import {
   type NotificationKind,
   type NotificationLocale,
 } from "./notification-templates";
-import type { EmailCategory } from "@/emails/template-ids";
+import type { EmailCategory } from "@/contracts/email-template-ids";
 
 function siteOrigin(): string {
   return process.env["PUBLIC_SITE_URL"] ?? "https://rout.be";
@@ -78,7 +78,7 @@ async function resolveRecipient(userId: string): Promise<Recipient> {
  * Sends one transactional e-mail through Brevo.
  *
  * `category` + `language` pick the localized Brevo template (see
- * src/emails/template-ids.ts); `html` stays as the inline last-resort body.
+ * src/contracts/email-template-ids.ts); `html` stays as the inline last-resort body.
  */
 export async function sendTransactionalEmail(opts: {
   notificationUserId?: string;

@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 async function gate(userId: string) {
   const { isPublicMode } = await import("./app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
-  const { assertAdminPermission } = await import("./admin-access.server");
+  const { assertAdminPermission } = await import("@/contracts/admin-permission.server");
   await assertAdminPermission(userId, "manage_integrations");
 }
 

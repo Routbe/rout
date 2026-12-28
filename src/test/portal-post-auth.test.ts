@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postAuthDestination } from "@/lib/auth/post-auth";
+import { postAuthDestination } from "@/contracts/post-auth";
 
 describe("portal-aware login return", () => {
   it("admin login defaults to the portal rather than the member dashboard", () => {

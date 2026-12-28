@@ -55,7 +55,7 @@ export async function fetchAuditCursorPage(opts: {
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
   const anchor = opts.cursor ? decodeCursor(opts.cursor) : null;
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   const data = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action, search: filters.search,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,

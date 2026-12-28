@@ -43,12 +43,12 @@ function kchatWebhook(): string | null {
 }
 
 /**
- * Template routing follows the decimal hierarchy in `src/emails/template-ids.ts`:
+ * Template routing follows the decimal hierarchy in `src/contracts/email-template-ids.ts`:
  * visitor confirmations live in the 20-block (form confirmations, offset =
  * language, 29 = reserve) and the internal admin notification in the 10-block
  * (admin & system, 19 = reserve).
  */
-import { brevoTemplateId } from "@/emails/template-ids";
+import { brevoTemplateId } from "@/contracts/email-template-ids";
 
 export function isBrevoConfigured(): boolean {
   return brevoKey() !== null;

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Creates a promo code and (optionally) mails it to the customer. Admin only. */
 export const createPromoCode = createServerFn({ method: "POST" })
