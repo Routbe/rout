@@ -14,12 +14,14 @@
 #![forbid(unsafe_code)]
 
 use ed25519_dalek::{Signer, SigningKey};
+use rout_key_broker::blind::Norm;
 use rout_key_broker::ipc::*;
 use rout_key_broker::kr2::{Kid, Kr2Context, Padding};
 use rout_key_broker::*;
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -229,6 +231,16 @@ enum SlotKind {
         table: String,
         column: String,
     },
+    /// Legacy pepper dual-lookup; the slot purpose IS the
+    /// allowlisted legacy label, no extra template to mismatch.
+    Pepper,
+    /// Blind index; table/column/normalization are fixed here,
+    /// the caller supplies only the value.
+    Blind {
+        table: String,
+        column: String,
+        norm: Norm,
+    },
 }
 
 /// One allowlisted kr2 slot from the provisioning bundle. The
@@ -288,6 +300,8 @@ impl<'a> Cursor<'a> {
 ///           lp(current_material) lp(previous_material)
 ///           free:    lp(aad_prefix)
 ///           context: u8(padding) u32be(schema_ver) lp(table) lp(column)
+///           pepper:  (purpose is the allowlisted legacy label)
+///           blind:   lp(table) lp(column) u8(normalization)
 /// ```
 ///
 /// Exact consumption plus EOF, caps on every field, duplicate
@@ -381,6 +395,12 @@ fn parse_provisioning(body: &[u8]) -> Result<(Vec<u8>, Vec<Slot>), String> {
                     column: cur.text(256)?,
                 }
             }
+            3 => SlotKind::Pepper,
+            4 => SlotKind::Blind {
+                table: cur.text(256)?,
+                column: cur.text(256)?,
+                norm: Norm::from_byte(cur.u8()?).map_err(|e| e.to_string())?,
+            },
             _ => return Err(format!("kr2 slot {name}: unknown kind")),
         };
         slots.push(Slot {
@@ -440,6 +460,9 @@ impl Broker {
                 if zone == Zone::Kr2 =>
             {
                 self.kr2_typed(opcode, p)
+            }
+            OP_BLIND_INDEX | OP_PEPPER_CANDIDATES if zone == Zone::Kr2 => {
+                self.index_typed(opcode, p)
             }
             _ => (STATUS_UNKNOWN_OP, vec![]), // no other operation exists
         }
@@ -611,6 +634,95 @@ impl Broker {
         }
     }
 
+    /// Typed blind-index / pepper-candidates. Same order as kr2:
+    /// schema, allowlist, breaker, crypto. The dedicated "index"
+    /// breaker (600/min default) is tighter than seal/open
+    /// because a deterministic index over low-entropy values is
+    /// a dictionary oracle; spending seal budget must not buy
+    /// index guesses and vice versa. Response fields:
+    /// blind = [kid, index32]; pepper = [kid, hash32] pairs,
+    /// current first (one field pair per candidate).
+    fn index_typed(&mut self, opcode: u8, p: &[u8]) -> (u8, Vec<u8>) {
+        // [slot, purpose, value] for both ops. There is no field
+        // for label/table/column/norm/material: the slot fixes
+        // them, so nothing caller-supplied can rebind the oracle.
+        let fields = match parse_fields(p, &[128, 256, 1024]) {
+            Ok(f) => f,
+            Err(code) => return (code, vec![]),
+        };
+        let (Ok(slot_name), Ok(purpose), Ok(value)) = (
+            text_field(fields[0]),
+            text_field(fields[1]),
+            text_field(fields[2]),
+        ) else {
+            return (STATUS_INVALID, vec![]);
+        };
+        let Some(slot_idx) = self
+            .slots
+            .iter()
+            .position(|s| s.name == slot_name && s.purpose == purpose)
+        else {
+            return (STATUS_ALLOWLIST, vec![]);
+        };
+        // Kind must match the opcode exactly: a seal slot cannot
+        // be probed as an index oracle with the same material.
+        let kind_ok = matches!(
+            (opcode, &self.slots[slot_idx].kind),
+            (OP_BLIND_INDEX, SlotKind::Blind { .. }) | (OP_PEPPER_CANDIDATES, SlotKind::Pepper)
+        );
+        if !kind_ok {
+            return (STATUS_ALLOWLIST, vec![]);
+        }
+        if let Err(code) = self.breakers.get_mut("index").unwrap().charge() {
+            return (code, vec![]);
+        }
+        let slot = &self.slots[slot_idx];
+        let result: Result<Vec<Vec<u8>>, &'static str> = match &slot.kind {
+            SlotKind::Blind {
+                table,
+                column,
+                norm,
+            } => rout_key_broker::blind::blind_index(
+                self.keys.material(slot.current),
+                slot.current_kid,
+                purpose,
+                table,
+                column,
+                *norm,
+                value,
+            )
+            .map(|index| {
+                vec![
+                    slot.current_kid.as_str().as_bytes().to_vec(),
+                    index.to_vec(),
+                ]
+            }),
+            SlotKind::Pepper => rout_key_broker::blind::pepper_candidates(
+                self.keys.material(slot.current),
+                slot.current_kid,
+                slot.previous.map(|at| self.keys.material(at)),
+                purpose,
+                value,
+            )
+            .map(|cands| {
+                cands
+                    .iter()
+                    .flat_map(|(kid, hash)| [kid.as_str().as_bytes().to_vec(), hash.to_vec()])
+                    .collect()
+            }),
+            _ => unreachable!("kind checked above"),
+        };
+        match result {
+            Ok(fields) => {
+                let refs: Vec<&[u8]> = fields.iter().map(|f| f.as_slice()).collect();
+                (STATUS_OK, encode_fields(&refs))
+            }
+            // Shape errors in the value are invalid, never a
+            // crypto oracle distinguishing material states.
+            Err(_) => (STATUS_INVALID, vec![]),
+        }
+    }
+
     fn sign_typed(&mut self, zone: Zone, p: &[u8]) -> (u8, Vec<u8>) {
         let msg = match (zone, p.len()) {
             (Zone::Identity, 57) => {
@@ -693,29 +805,242 @@ impl Broker {
     }
 }
 
-fn handle(broker: &mut Broker, zone: Zone, allowed_uid: u32, mut stream: UnixStream) {
-    let peer = nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials);
-    match peer {
-        Ok(cred) if cred.uid() == allowed_uid => {}
-        other => {
-            eprintln!(
-                "peer denied on {} socket: {:?} (allowed uid {})",
-                zone.name(),
-                other.map(|c| c.uid()),
-                allowed_uid
-            );
-            write_response(&mut stream, STATUS_PEER_DENIED, &[]);
-            return;
+/// One bounded nonblocking connection. State machine:
+/// Reading -> Writing -> Draining -> closed. Every state has an
+/// absolute deadline; Reading/Draining also die on idle. A
+/// stalled or drip-feeding peer therefore holds only its own
+/// slot (counted against global/per-zone/per-peer caps) and can
+/// never block another zone, another peer, or the accept loop:
+/// the previous blocking handle() let one slowloris peer freeze
+/// every zone for the full read timeout, repeatedly.
+struct Conn {
+    zone: Zone,
+    peer_uid: u32,
+    stream: UnixStream,
+    assembler: FrameAssembler,
+    out: Vec<u8>,
+    out_pos: usize,
+    state: ConnState,
+    /// Monotonic ms at accept / at state entry for Writing.
+    start_ms: u64,
+    last_progress_ms: u64,
+    drained: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ConnState {
+    Reading,
+    Writing,
+    Draining,
+}
+
+fn now_ms(start: Instant) -> u64 {
+    start.elapsed().as_millis() as u64
+}
+
+impl Conn {
+    fn queue_response(&mut self, status: u8, payload: &[u8], now: u64) {
+        self.out = encode_response(status, payload);
+        self.out_pos = 0;
+        self.state = ConnState::Writing;
+        self.start_ms = now;
+        self.last_progress_ms = now;
+    }
+    fn expired(&self, now: u64) -> bool {
+        let absolute = match self.state {
+            ConnState::Reading => READ_DEADLINE_MS,
+            ConnState::Writing => WRITE_DEADLINE_MS,
+            ConnState::Draining => DRAIN_DEADLINE_MS,
+        };
+        // Writing has no idle bound beyond its absolute bound:
+        // a peer reading slowly but steadily is legitimate, a
+        // peer not reading at all dies at WRITE_DEADLINE_MS.
+        if self.state == ConnState::Writing {
+            return now
+                .checked_sub(self.start_ms)
+                .map(|age| age >= absolute)
+                .unwrap_or(false);
+        }
+        deadline_expired(now, self.start_ms, self.last_progress_ms, absolute)
+    }
+}
+
+/// Accept one connection if the bounded table has room.
+/// Returns true when a connection was accepted (served or
+/// refused), false on WouldBlock. Over-limit and wrong-uid
+/// peers are closed/refused immediately: queueing an answer for
+/// an over-limit peer would itself consume the slot the limit
+/// exists to bound.
+fn accept_one(
+    broker_start: Instant,
+    zone: Zone,
+    listener: &UnixListener,
+    allowed_uid: u32,
+    conns: &mut Vec<Conn>,
+) -> bool {
+    let (stream, _) = match listener.accept() {
+        Ok(pair) => pair,
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return false,
+        Err(e) => {
+            eprintln!("accept {}: {e}", zone.name());
+            return false;
+        }
+    };
+    let peer_uid =
+        match nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials) {
+            Ok(cred) => cred.uid(),
+            Err(_) => return true, // cannot identify peer: close, fail-closed
+        };
+    let zone_count = conns.iter().filter(|c| c.zone == zone).count();
+    let peer_count = conns.iter().filter(|c| c.peer_uid == peer_uid).count();
+    if conns.len() >= MAX_CONNS
+        || zone_count >= MAX_CONNS_PER_ZONE
+        || peer_count >= MAX_CONNS_PER_PEER
+    {
+        eprintln!(
+            "conn limit: {} zone={} peer_uid={} global={} zone_n={} peer_n={} (closed, status {})",
+            zone.name(),
+            zone.name(),
+            peer_uid,
+            conns.len(),
+            zone_count,
+            peer_count,
+            STATUS_BUSY
+        );
+        return true; // stream dropped: closed without dispatch
+    }
+    // O_NONBLOCK via fcntl (seccomp-allowlisted), NOT std
+    // set_nonblocking: std uses ioctl FIONBIO, which the
+    // allowlist deliberately does not carry. If this ever
+    // fails the connection would block the loop, so refuse it.
+    let fd = stream.as_raw_fd();
+    let nonblocking = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_GETFL).and_then(|flags| {
+        let flags = nix::fcntl::OFlag::from_bits_truncate(flags) | nix::fcntl::OFlag::O_NONBLOCK;
+        nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_SETFL(flags))
+    });
+    if let Err(e) = nonblocking {
+        eprintln!("O_NONBLOCK failed on {}: {e}; closing", zone.name());
+        return true;
+    }
+    let now = now_ms(broker_start);
+    let mut conn = Conn {
+        zone,
+        peer_uid,
+        stream,
+        assembler: FrameAssembler::new(),
+        out: Vec::new(),
+        out_pos: 0,
+        state: ConnState::Reading,
+        start_ms: now,
+        last_progress_ms: now,
+        drained: 0,
+    };
+    if peer_uid != allowed_uid {
+        eprintln!(
+            "peer denied on {} socket: uid {} (allowed uid {})",
+            zone.name(),
+            peer_uid,
+            allowed_uid
+        );
+        conn.queue_response(STATUS_PEER_DENIED, &[], now);
+    }
+    conns.push(conn);
+    true
+}
+
+/// Advance every connection by at most one bounded read or
+/// write. Returns true when any progress was made (the caller
+/// sleeps only when a full pass made none, so stalled peers
+/// cost one 1 ms poll pass, never a busy spin and never a block).
+fn service_conns(broker: &mut Broker, conns: &mut Vec<Conn>, start: Instant) -> bool {
+    let mut progress = false;
+    let mut i = 0;
+    while i < conns.len() {
+        let now = now_ms(start);
+        if conns[i].expired(now) {
+            conns.remove(i);
+            progress = true;
+            continue;
+        }
+        let mut close = false;
+        match conns[i].state {
+            ConnState::Reading => {
+                // Read at most the wanted bytes plus one probe
+                // byte: trailing bytes already queued behind a
+                // complete frame refuse framing, exactly as the
+                // blocking peek did, without waiting for them.
+                let want = conns[i]
+                    .assembler
+                    .wanted()
+                    .saturating_add(1)
+                    .min(READ_PER_PASS);
+                let mut buf = vec![0u8; want];
+                match conns[i].stream.read(&mut buf) {
+                    Ok(0) => close = true, // peer vanished mid-frame
+                    Ok(n) => {
+                        progress = true;
+                        conns[i].last_progress_ms = now;
+                        match conns[i].assembler.feed(&buf[..n]) {
+                            Ok(Some(req)) => {
+                                let zone = conns[i].zone;
+                                let (status, payload) =
+                                    broker.dispatch(zone, req.opcode, req.epoch, &req.payload);
+                                conns[i].queue_response(status, &payload, now);
+                            }
+                            Ok(None) => {}
+                            Err(status) => conns[i].queue_response(status, &[], now),
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(_) => close = true,
+                }
+            }
+            ConnState::Writing => {
+                let conn = &mut conns[i];
+                match conn.stream.write(&conn.out[conn.out_pos..]) {
+                    Ok(0) => close = true,
+                    Ok(n) => {
+                        progress = true;
+                        conn.out_pos += n;
+                        conn.last_progress_ms = now;
+                        if conn.out_pos >= conn.out.len() {
+                            // Half-close, then drain: closing with
+                            // unread request bytes sends RST and
+                            // can clobber the response.
+                            let _ = conn.stream.shutdown(std::net::Shutdown::Write);
+                            conn.state = ConnState::Draining;
+                            conn.start_ms = now;
+                            conn.last_progress_ms = now;
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(_) => close = true,
+                }
+            }
+            ConnState::Draining => {
+                let mut sink = [0u8; 4096];
+                match conns[i].stream.read(&mut sink) {
+                    Ok(0) => close = true,
+                    Ok(n) => {
+                        progress = true;
+                        conns[i].drained += n;
+                        if conns[i].drained > MAX_FRAME {
+                            close = true;
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(_) => close = true,
+                }
+            }
+        }
+        if close {
+            conns.remove(i);
+            progress = true;
+        } else {
+            i += 1;
         }
     }
-    match read_request(&mut stream) {
-        Ok(req) => {
-            let (status, payload) = broker.dispatch(zone, req.opcode, req.epoch, &req.payload);
-            write_response(&mut stream, status, &payload);
-        }
-        Err(Some(status)) => write_response(&mut stream, status, &[]),
-        Err(None) => {} // peer vanished; nothing to answer
-    }
+    progress
 }
 
 fn lockdown(runtime_dir: &std::path::Path) -> Result<(), String> {
@@ -880,10 +1205,14 @@ fn run() -> Result<(), String> {
         // Kr2 seal/open oracle budget: initial cap, needs a real
         // traffic number before activation like identity's.
         ("kr2", 3000),
+        // Blind/pepper dictionary-oracle budget, deliberately
+        // tighter than seal/open; needs a real lookup rate
+        // before activation like the other caps.
+        ("index", 600),
     ]
     .into_iter()
     .collect();
-    let breakers = Zone::ALL
+    let mut breakers: BTreeMap<&'static str, Breaker> = Zone::ALL
         .iter()
         .map(|z| {
             (
@@ -892,6 +1221,10 @@ fn run() -> Result<(), String> {
             )
         })
         .collect();
+    breakers.insert(
+        "index",
+        Breaker::new(cfg.breaker_max.unwrap_or(limits["index"])),
+    );
     let mut broker = Broker {
         keys,
         slots,
@@ -931,25 +1264,33 @@ fn run() -> Result<(), String> {
 
     lockdown(&cfg.runtime_dir)?;
 
+    // Nonblocking bounded serve loop: accept at most
+    // ACCEPT_PER_PASS per listener per pass (accept flood cannot
+    // starve established conns), service each conn once per
+    // pass, sleep 1 ms only when a full pass made no progress.
+    let broker_start = Instant::now();
+    let mut conns: Vec<Conn> = Vec::new();
     loop {
-        let mut served = false;
+        let mut progress = false;
         for (zone, listener) in &listeners {
-            match listener.accept() {
-                Ok((stream, _)) => {
-                    served = true;
-                    let allowed = cfg
-                        .peer_uid
-                        .get(zone.name())
-                        .copied()
-                        .unwrap_or(cfg.expect_uid);
-                    handle(&mut broker, *zone, allowed, stream);
+            let allowed = cfg
+                .peer_uid
+                .get(zone.name())
+                .copied()
+                .unwrap_or(cfg.expect_uid);
+            for _ in 0..ACCEPT_PER_PASS {
+                if accept_one(broker_start, *zone, listener, allowed, &mut conns) {
+                    progress = true;
+                } else {
+                    break;
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
-                Err(e) => eprintln!("accept {}: {e}", zone.name()),
             }
         }
-        if !served {
-            std::thread::sleep(Duration::from_millis(5));
+        if service_conns(&mut broker, &mut conns, broker_start) {
+            progress = true;
+        }
+        if !progress {
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
 }

@@ -58,19 +58,20 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target x86_64-unknown-linux-musl --no-self-update
           rustc -vV
           sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
-      # Budget raised 2000 -> 2600 in the kr2-RPC block: frame v2
-      # IPC (src/ipc.rs) + kr2 zone dispatch + provisioning parser
-      # are broker surface that must stay counted, not hidden.
-      # Raised 2600 -> 2700 in Block B: pure gate extractions
-      # (breaker core, epoch/expiry/unpad/frame gates) that Kani
-      # proves; harness files themselves are not counted here.
-      - name: LOC budget (<2700) + forbid unsafe in every target
+      # Budget raised 2000 -> 2600 in the kr2-RPC block, 2600 ->
+      # 2700 in Block B (Kani gate extractions), 2700 -> 3550 in
+      # night wave2 Task C: blind/pepper typed ops (src/blind.rs,
+      # now counted), the nonblocking bounded connection state
+      # machine replacing the blocking handle() (slowloris), and
+      # the frame assembler/deadline arithmetic. Counted, not
+      # hidden: every src file except Kani harnesses is in.
+      - name: LOC budget (<3550) + forbid unsafe in every target
         run: |
           set -euo pipefail
-          loc=$(cat src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs | wc -l)
+          loc=$(cat src/lib.rs src/kr2.rs src/ipc.rs src/blind.rs src/main.rs src/bin/release-gate.rs | wc -l)
           echo "rust LOC: $loc"
-          test "$loc" -lt 2700
-          for f in src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs; do
+          test "$loc" -lt 3550
+          for f in src/lib.rs src/kr2.rs src/ipc.rs src/blind.rs src/main.rs src/bin/release-gate.rs examples/dudect_kr2.rs; do
             grep -q '#!\[forbid(unsafe_code)\]' "$f"
           done
           if grep -rn 'unsafe' src/ | grep -v 'forbid(unsafe_code)'; then
@@ -83,6 +84,16 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
       - name: Unit tests (inclusion proofs, gate negatives, kr2 s1 golden vectors + hardware-AES gate, IPC schema exactness)
         run: cargo test --locked
+      - name: dudect kr2 tag/kid/unpad (|t| < 4.5, leaky canary must go red)
+        run: |
+          set -euo pipefail
+          cargo run --release --locked --features dudect --example dudect_kr2
+          set +e
+          cargo run --release --locked --features dudect --example dudect_kr2 -- --leaky-canary
+          canary_exit=$?
+          set -e
+          echo "leaky canary exit: $canary_exit (2 = leak detected, gate can fail)"
+          test "$canary_exit" -eq 2
       - name: cargo-deny (Tier 1 norm - licenses/bans/sources/advisories)
         run: |
           set -euo pipefail

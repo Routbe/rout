@@ -108,12 +108,20 @@ def slot_free(name, purpose, prefix):
 def slot_ctx(name, purpose, padding, schema, table, column):
     return (lp(name) + lp(purpose) + bytes([2, 2]) + lp(V2) + lp(V1)
             + bytes([padding]) + struct.pack(">I", schema) + lp(table) + lp(column))
+def slot_pepper(name, label):
+    return lp(name) + lp(label) + bytes([3, 2]) + lp(V2) + lp(V1)
+def slot_blind(name, purpose, table, column, norm):
+    return (lp(name) + lp(purpose) + bytes([4, 2]) + lp(V2) + lp(V1)
+            + lp(table) + lp(column) + bytes([norm]))
 def provisioning(seeds=None, slots=None):
     if seeds is None: seeds = os.urandom(128)
     if slots is None:
         slots = [slot_free("SUBSCRIBER_ENCRYPTION_KEY", "rout-subscriber-aes", "subscriber:"),
                  slot_ctx("SUBSCRIBER_EMAIL_CTX", "rout-subscriber-aes", 1, 1, "subscribers", "email_enc"),
-                 slot_ctx("SUBSCRIBER_EMAIL_CTX_FIXED", "rout-subscriber-aes", 2, 1, "subscribers", "email_enc")]
+                 slot_ctx("SUBSCRIBER_EMAIL_CTX_FIXED", "rout-subscriber-aes", 2, 1, "subscribers", "email_enc"),
+                 slot_pepper("SUBSCRIBER_PEPPER", "rout-subscriber-hash"),
+                 slot_blind("SUBSCRIBER_EMAIL_BLIND", "rout-subscriber-hash",
+                            "subscribers", "email_hash", 1)]
     body = b"RKB2PROV" + lp(seeds) + bytes([len(slots)]) + b"".join(slots)
     return struct.pack(">I", len(body)) + body
 
@@ -126,7 +134,7 @@ def start_broker(runtime, extra, breaker="5"):
     ready = proc.stdout.readline().decode().strip()
     assert ready.startswith("READY epoch=1 "), ready
     kv = dict(part.split("=", 1) for part in ready.split()[2:])
-    assert kv.pop("kr2_slots") == "3", ready
+    assert kv.pop("kr2_slots") == "5", ready
     return proc, {k: bytes.fromhex(v) for k, v in kv.items()}
 
 def check(cond, label):
@@ -255,6 +263,48 @@ try:
         swapped = list(ctx_f[:-1]); swapped[4] = "members"
         check(call(kr2, 0x14, 1, fields_payload(swapped + [cct, civ]))[0] == 9,
               "kr2 context table outside template refused (allowlist)")
+
+        # Typed blind index + legacy pepper candidates.
+        import hmac as _hmac
+        blind_f = ["SUBSCRIBER_EMAIL_BLIND", "rout-subscriber-hash", "ann@example.org"]
+        st, body = call(kr2, 0x15, 1, fields_payload(blind_f))
+        bkid, bindex = parse_fields(body)
+        check(st == 0 and bkid == b"v2" and len(bindex) == 32,
+              "blind index via broker (kid + 32B)")
+        st, body = call(kr2, 0x15, 1, fields_payload(
+            [blind_f[0], blind_f[1], "  Ann@Example.ORG "]))
+        check(st == 0 and parse_fields(body)[1] == bindex,
+              "blind index normalization inside broker (case/space fold)")
+        st, body = call(kr2, 0x15, 1, fields_payload(
+            [blind_f[0], blind_f[1], "bob@example.org"]))
+        check(st == 0 and parse_fields(body)[1] != bindex,
+              "blind index separates values")
+        check(call(kr2, 0x15, 1, fields_payload(
+            [blind_f[0], "other-purpose", blind_f[2]]))[0] == 9,
+              "blind index non-allowlisted purpose refused")
+        check(call(kr2, 0x15, 1, fields_payload(
+            ["SUBSCRIBER_ENCRYPTION_KEY", "rout-subscriber-aes", blind_f[2]]))[0] == 9,
+              "seal slot cannot be probed as blind oracle (kind mismatch)")
+        check(call(kr2, 0x15, 1, fields_payload(
+            [blind_f[0], blind_f[1], "not-an-email"]))[0] == 6,
+              "blind index invalid email shape refused")
+        check(call(ident_kr2, 0x15, 1, fields_payload(blind_f))[0] == 3,
+              "blind opcode on identity socket refused")
+        pepper_f = ["SUBSCRIBER_PEPPER", "rout-subscriber-hash", "ann@example.org"]
+        st, body = call(kr2, 0x16, 1, fields_payload(pepper_f))
+        pf = parse_fields(body)
+        want_v2 = _hmac.new(b"rout-subscriber-hash-v2:" + V2,
+                            b"ann@example.org", hashlib.sha256).digest()
+        want_v1 = _hmac.new(b"rout-subscriber-hash-v1:" + V1,
+                            b"ann@example.org", hashlib.sha256).digest()
+        check(st == 0 and pf == [b"v2", want_v2, b"v1", want_v1],
+              "pepper candidates byte-identical to legacy TS HMAC, current first")
+        check(bindex != want_v2, "blind index domain-separated from pepper hash")
+        check(call(kr2, 0x16, 1, fields_payload(
+            [pepper_f[0], "rout-other-hash", pepper_f[2]]))[0] == 9,
+              "pepper non-allowlisted label refused")
+        check(call(kr2, 0x16, 1, fields_payload(pepper_f + ["extra"]))[0] == 6,
+              "pepper extra field refused by schema")
         # Framing negatives: oversize prefix refused without a body,
         # trailing byte, bad magic.
         check(raw_call(kr2, struct.pack(">I", 131073))[0] == 1,
@@ -266,6 +316,93 @@ try:
         check(call(kr2, 0x7f, 1, b"")[0] == 0, "kr2 status after framing negatives")
     finally:
         proc_kr2.terminate(); proc_kr2.stderr.read()
+
+
+    # --- IPC slowloris / burst stress on its own instance ---
+    # One stalled or drip-feeding peer must never block other
+    # zones or peers (the old blocking handle() froze all zones
+    # for the full read timeout per slowloris connection).
+    runtime_stress = os.path.join(tmp, "run-stress")
+    proc_stress, _ = start_broker(runtime_stress, [], breaker="10000")
+    try:
+        s_kr2 = os.path.join(runtime_stress, "kr2.sock")
+        s_ident = os.path.join(runtime_stress, "identity.sock")
+        # Burst: 32 concurrent status calls across two zones
+        # (16/zone = exactly the per-zone conn limit).
+        import threading
+        burst_results = []
+        def burst_one(n):
+            try:
+                st, _ = call(s_kr2 if n % 2 else s_ident, 0x7f, 1, b"")
+                burst_results.append(st)
+            except Exception as e:  # noqa: BLE001 - recorded, asserted below
+                burst_results.append(repr(e))
+        t0 = time.time()
+        threads = [threading.Thread(target=burst_one, args=(n,)) for n in range(32)]
+        for t in threads: t.start()
+        for t in threads: t.join(timeout=10)
+        burst_s = time.time() - t0
+        check(burst_results == [0] * 32 and burst_s < 5,
+              f"burst 32 concurrent status ok in {burst_s:.2f}s {burst_results}")
+        # Stalled: fill the kr2 per-zone table (16) with partial
+        # frames; identity and a 17th kr2 peer prove the bound.
+        stalled = []
+        for _ in range(16):
+            c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            c.settimeout(5); c.connect(s_kr2); c.sendall(b"\x00\x00")
+            stalled.append(c)
+        t0 = time.time()
+        st, _ = call(s_ident, 0x7f, 1, b"")
+        legit_s = time.time() - t0
+        check(st == 0 and legit_s < 1,
+              f"identity served in {legit_s:.3f}s with 16 stalled kr2 peers")
+        over = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        over.settimeout(5); over.connect(s_kr2)
+        over.sendall(frame(0x7f, 1, b""))
+        try:
+            over_got = over.recv(64)
+        except ConnectionResetError:
+            over_got = b""
+        check(over_got == b"", "17th kr2 connection over per-zone limit closed, no dispatch")
+        over.close()
+        # Idle deadline frees stalled slots (~500 ms).
+        stalled[0].settimeout(3)
+        try:
+            eof = stalled[0].recv(64)
+        except ConnectionResetError:
+            eof = b""
+        check(eof == b"", "stalled peer closed by idle deadline")
+        for c in stalled: c.close()
+        st, _ = call(s_kr2, 0x7f, 1, b"")
+        check(st == 0, "kr2 serves again after stalled slots freed")
+        # Drip-feed: 1 byte / 150 ms resets idle but the 2 s
+        # absolute deadline still kills it; legit traffic flows.
+        drip = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        drip.settimeout(5); drip.connect(s_kr2)
+        drip_frame = frame(0x7f, 1, b"")
+        t0 = time.time(); sent = 0; drip_closed = False
+        while time.time() - t0 < 4:
+            try:
+                drip.sendall(drip_frame[sent:sent + 1]); sent += 1
+            except (BrokenPipeError, ConnectionResetError):
+                drip_closed = True; break
+            if sent == 3:
+                st, _ = call(s_ident, 0x7f, 1, b"")
+                check(st == 0, "identity served during drip-feed")
+            drip.settimeout(0.15)
+            try:
+                if drip.recv(64) == b"":
+                    drip_closed = True; break
+            except socket.timeout:
+                pass
+            except ConnectionResetError:
+                drip_closed = True; break
+        drip_s = time.time() - t0
+        check(drip_closed and 1.5 < drip_s < 3.5,
+              f"drip-feed killed by absolute deadline at {drip_s:.2f}s")
+        drip.close()
+    finally:
+        proc_stress.terminate(); proc_stress.stderr.read()
 
     # Provisioning refusals: duplicate slot, trailing bytes,
     # kid/material shape mismatch all refuse startup.

@@ -109,6 +109,12 @@ criteria = "safe-to-deploy"
 version = "2.2.3"
 notes = "987 src lines, forbid(unsafe), no build.rs, deps signature (pkcs8/serde/zeroize optional). Key/signature types and PKCS#8 OIDs only, no curve arithmetic. .crate sha256 115531ba matches Cargo.lock; full src/ read."
 
+[[audits.fips204]]
+who = "Muse agent audit for Routbe (night wave2 Task C, 2026-12-28)"
+criteria = "safe-to-deploy"
+version = "0.5.2"
+notes = "ML-DSA (FIPS 204), 4592 src lines, deny(unsafe_code), no build.rs, deps rand_core 0.6.4/sha3 0.10.9/zeroize only, no net/fs/process/env in src. Upgraded from 0.4.6: that version carried RUSTSEC-2026-0682 (inverse-NTT 32-bit overflow on crafted verify inputs, fixed 0.5.1 by partial_reduce32 on inv_ntt input with const bound assert) and RUSTSEC-2026-0707 (compiler branches on secret coefficients on some targets, fixed 0.5.2 via black_box sign masks + no abs in bit packing; black_box is a hint, not a guarantee, upstream states no branches remain on listed targets at opt 3/s/z with rustc 1.85/1.100). ROUT surface is ml-dsa-65 only, default-features off (no default-rng): keygen_from_seed, try_sign_with_seed, PublicKey::try_from_bytes + verify, empty context; noble ML-DSA-65 vector test passes unchanged on 0.5.2, results byte-identical. Scope limit, stated plainly: systematic audit (full src inventory, unsafe/build/io grep, 0.4.6->0.5.2 diff, advisory fixes read in ntt.rs/helpers.rs/high_low.rs, API surface) -- not a line-by-line re-derivation of the lattice math and not a constant-time proof; rejection-sampling iteration count is inherent FIPS 204 behaviour. Checksum 686fa714 matches Cargo.lock in crypto-core, fuzz and wasm/rout-crypto locks."
+
 [[audits.generic-array]]
 who = "Muse agent audit for Routbe (wave4)"
 criteria = "safe-to-deploy"
