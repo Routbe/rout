@@ -17,11 +17,11 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get update -qq
   # gcc only links host build scripts/proc-macros; the target
   # binary links with rust-lld (see RUSTFLAGS below).
-  apt-get install -y -qq curl ca-certificates gcc >/dev/null
+  apt-get install -y -qq curl ca-certificates gcc binutils >/dev/null
   export CC=gcc
   DISTRO=debian
 elif command -v apk >/dev/null 2>&1; then
-  apk add --no-cache curl ca-certificates gcc musl-dev >/dev/null
+  apk add --no-cache curl ca-certificates gcc musl-dev binutils >/dev/null
   export CC=gcc
   DISTRO=alpine
 else
@@ -40,13 +40,15 @@ SYSROOT="$(rustc --print sysroot)"
 cd /build/tools/rout-manifest-verify
 export SOURCE_DATE_EPOCH=0 ZERO_AR_DATE=1 CARGO_INCREMENTAL=0
 # Same parallelism/locale/timezone in both distros. The
-# discard-comment linker script drops .comment: the gnu-host
-# and musl-host rust-lld builds embed different LLD version
-# strings there (only diff found: section/strings diagnostics).
+# .comment is removed after the build (below): gnu-host and
+# musl-host rust-lld embed different LLD version strings there
+# (only content diff found by section/strings diagnostics).
 export CARGO_BUILD_JOBS=1 LC_ALL=C TZ=UTC
-export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none -C link-arg=--script=/build/tools/rout-manifest-verify/ci/discard-comment.ld"
+export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none"
 cargo build --release --locked --target x86_64-unknown-linux-musl \
   --no-default-features --features activate --bin rout-activate
 mkdir -p "$(dirname "$OUT")"
 cp target/x86_64-unknown-linux-musl/release/rout-activate "$OUT"
+objcopy --remove-section .comment "$OUT" "$OUT.tmp"
+mv "$OUT.tmp" "$OUT"
 echo "CROSS_DISTRO distro=$DISTRO sha256=$(sha256sum "$OUT" | cut -d' ' -f1) size=$(stat -c%s "$OUT" 2>/dev/null || stat -f%z "$OUT")"
