@@ -19,7 +19,10 @@ if command -v apt-get >/dev/null 2>&1; then
   # binary links with rust-lld (see RUSTFLAGS below).
   apt-get install -y -qq curl ca-certificates musl musl-tools binutils >/dev/null
   export CC=musl-gcc
+  mkdir -p /usr/lib/x86_64-linux-musl
   cp /out/libgcc_s.so.1 /usr/lib/libgcc_s.so.1
+  cp /out/libgcc_s.so.1 /usr/lib/x86_64-linux-musl/libgcc_s.so.1
+  export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-musl:/usr/lib
   DISTRO=debian
 elif command -v apk >/dev/null 2>&1; then
   apk add --no-cache curl ca-certificates gcc musl-dev binutils >/dev/null
