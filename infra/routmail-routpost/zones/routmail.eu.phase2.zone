@@ -1,0 +1,32 @@
+; routmail.eu phase2 desired state - DRAFT, NOT LIVE, do not apply without separate akkoord
+$ORIGIN routmail.eu.
+$TTL 3600
+*._domainkey 3600 IN TXT "v=DKIM1; p="
+* 3600 IN MX 0 .
+* 3600 IN TXT "v=spf1 -all"
+REPLACE_WKD_LOCALPART_HASH._openpgpkey 3600 IN OPENPGPKEY REPLACE_OPENPGPKEY_BASE64
+_25._tcp.mx1 3600 IN TLSA 3 1 1 REPLACE_TLSA_MX1_SHA256
+_25._tcp.mx2 3600 IN TLSA 3 1 1 REPLACE_TLSA_MX2_SHA256
+_dmarc 3600 IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; fo=1; rua=mailto:dmarc@rout.be; ruf=mailto:dmarc@rout.be"
+_mta-sts 3600 IN TXT "v=STSv1; id=REPLACE_MTA_STS_ID"
+_smtp._tls 3600 IN TXT "v=TLSRPTv1; rua=mailto:tlsrpt@rout.be"
+default._bimi 3600 IN TXT "v=BIMI1; l=https://routmail.eu/brand/bimi.svg; a="
+ed25519-2027._domainkey 3600 IN TXT "v=DKIM1; k=ed25519; p=REPLACE_DKIM_ED25519_PUBLIC_KEY"
+mta-sts 3600 IN A REPLACE_EDGE_IPV4
+mta-sts 3600 IN AAAA REPLACE_EDGE_IPV6
+mx1 3600 IN A REPLACE_MX1_IPV4
+mx1 3600 IN AAAA REPLACE_MX1_IPV6
+mx2 3600 IN A REPLACE_MX2_IPV4
+mx2 3600 IN AAAA REPLACE_MX2_IPV6
+openpgpkey 3600 IN A REPLACE_EDGE_IPV4
+openpgpkey 3600 IN AAAA REPLACE_EDGE_IPV6
+@ 3600 IN CAA 0 iodef "https://rout.be/.well-known/security.txt"
+@ 3600 IN CAA 0 issue "letsencrypt.org; validationmethods=dns-01; accounturi=REPLACE_LE_ACCOUNT_URI"
+@ 3600 IN CAA 0 issuemail ";"
+@ 3600 IN CAA 0 issuewild ";"
+@ 3600 IN MX 10 mx1.routmail.eu.
+@ 3600 IN MX 20 mx2.routmail.eu.
+@ 3600 IN TXT "v=spf1 mx -all"
+rsa2048-2027._domainkey 3600 IN TXT "v=DKIM1; k=rsa; p=REPLACE_DKIM_RSA2048_PUBLIC_KEY"
+srs 3600 IN MX 0 .
+srs 3600 IN TXT "v=spf1 mx -all"

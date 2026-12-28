@@ -1,0 +1,15 @@
+{
+  "domains": {
+    "routmail.eu": {
+      "mail": "phase1-defensive-null-mx",
+      "phase": "1"
+    },
+    "routpost.eu": {
+      "mail": "phase1-defensive-null-mx",
+      "phase": "1"
+    }
+  },
+  "generated": "static-blueprint",
+  "schema": "rout.security-status/v1",
+  "status": "draft-not-live"
+}

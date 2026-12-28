@@ -1,0 +1,54 @@
+# Phase 1 defensive edge for routmail.eu + routpost.eu - DRAFT, NOT DEPLOYED.
+# 0 IP logging: access log discarded.
+
+routmail.eu, www.routmail.eu {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+	log {
+		output discard
+	}
+	@wellknown path /.well-known/security.txt /llms.txt /.well-known/security-status.json /brand/bimi.svg /robots.txt
+	handle @wellknown {
+		root * /srv/routmail-routpost/well-known
+		rewrite /.well-known/security.txt /security.txt
+		rewrite /.well-known/security-status.json /security-status.json
+		file_server
+	}
+	handle {
+		# 308 strip: path and query dropped, never reflected.
+		redir https://rout.be/ 308
+	}
+}
+
+routpost.eu, www.routpost.eu {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+	log {
+		output discard
+	}
+	@wellknown path /.well-known/security.txt /llms.txt /.well-known/security-status.json /brand/bimi.svg /robots.txt
+	handle @wellknown {
+		root * /srv/routmail-routpost/well-known
+		rewrite /.well-known/security.txt /security.txt
+		rewrite /.well-known/security-status.json /security-status.json
+		file_server
+	}
+	handle {
+		# 308 strip: path and query dropped, never reflected.
+		redir https://rout.be/ 308
+	}
+}

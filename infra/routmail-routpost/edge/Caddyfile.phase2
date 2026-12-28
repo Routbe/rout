@@ -1,0 +1,52 @@
+# Phase 2 protocol subdomains - DRAFT, NOT DEPLOYED. noindex on every response.
+
+mta-sts.routmail.eu {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+	log {
+		output discard
+	}
+	root * /srv/routmail-routpost/mta-sts/routmail.eu
+	file_server
+}
+
+mta-sts.routpost.eu {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+	log {
+		output discard
+	}
+	root * /srv/routmail-routpost/mta-sts/routpost.eu
+	file_server
+}
+
+openpgpkey.routmail.eu {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+	log {
+		output discard
+	}
+	root * /srv/routmail-routpost/wkd
+	file_server
+}
