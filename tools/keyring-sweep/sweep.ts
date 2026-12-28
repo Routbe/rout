@@ -3,8 +3,12 @@
  * CAS + journal batch migration of subscriber rows from legacy /
  * kr2.v1 ciphertext to kr2.v2.s1, with blind-index (pepper hash)
  * migration to the current kid, dual-lookup verification per row,
- * and all seal/open/blind-index crypto inside the Rust Key-Broker
- * (broker-only ring: 0 raw key bytes in this process).
+ * and s1 seal/open + blind-index inside the Rust Key-Broker.
+ * Legacy untagged rows can only open with the window ring
+ * (current+previous env material present, gate on, broker
+ * configured): that material presence is the named rotation
+ * window state, removed after the sweep and dual-lookup close.
+ * S1 sealing never uses it (broker-only path in keyring.ts).
  *
  * Crash contract (chaos-proven in ci chaos harness, SIGKILL at
  * every transaction boundary against real PostgreSQL 18):
@@ -64,11 +68,13 @@ if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
 }
 
 const ring = readKeyring(SLOT, process.env);
-if (!ring || !ring.broker || Object.keys(ring.materials).length !== 0) {
-  // Broker-only ring or nothing: this runner must never hold
-  // material, and a material ring would silently bypass the
-  // broker blind-index/seal path this sweep exists to prove.
-  throw new Error("broker-only keyring required (gate on, broker socket+epoch, no env material)");
+if (!ring || !ring.broker || !ring.materials["v1"] || !ring.materials["v2"]) {
+  // Window ring or nothing: legacy rows need v1 material to
+  // open, s1 reseal goes through the broker, blind-index
+  // candidates come from the broker op. A broker-only ring
+  // cannot open the legacy population this sweep migrates;
+  // refusing upfront beats aborting on the first row.
+  throw new Error("window keyring required (gate on, broker socket+epoch, current+previous material)");
 }
 
 const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });

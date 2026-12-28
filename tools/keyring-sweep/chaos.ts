@@ -187,6 +187,8 @@ function runSweep(running: Running, sweepId: string, extra: Record<string, strin
       ROUT_KEYRING_KR2_SEALING: "1",
       ROUT_KEY_BROKER_KR2_SOCKET: join(running.runtime, "kr2.sock"),
       ROUT_KEY_BROKER_EPOCH: "1",
+      SUBSCRIBER_ENCRYPTION_KEY: V2,
+      SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS: V1,
       KEYRING_SWEEP_CONFIRM: "fixture-or-approved-sweep",
       KEYRING_SWEEP_ID: sweepId,
       KEYRING_SWEEP_BATCH: "8",

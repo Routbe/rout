@@ -36,8 +36,10 @@ layer.
   `duplicate_hash`, and the verify gate refuses to close the
   window. A row that does not open, or whose stored hash is not
   a dual-lookup candidate for the opened plaintext, aborts the
-  run untouched. Broker-only ring required; counts only on
-  stdout.
+  run untouched. Window ring required (legacy rows need v1
+  material to open; s1 seal + blind-index via broker; env
+  material removed after sweep + dual-lookup close);
+  counts only on stdout.
 - **Dual-lookup join draft** (`schema.sql`):
   `join_dual_lookup` finds a person by any candidate hash and
   inserts only with the current hash — the shape

@@ -489,6 +489,21 @@ export async function pepperedHashCandidates(
   preimage: string,
   purposeLabel?: string,
 ): Promise<{ kid: Kid; hash: string }[]> {
+  if (ring.broker && purposeLabel) {
+    // Broker configured: candidates from the broker op even in
+    // the window ring (env material present for legacy opens),
+    // so the blind-index path proven in production is the
+    // broker path, not an in-process HMAC that disappears when
+    // env material is removed.
+    const candidates = await kr2BrokerBlindIndex(
+      ring.broker, ring.name, purposeLabel, label, preimage,
+    );
+    const writeKid: Kid = ring.sealingEnabled
+      ? candidates[0]!.kid
+      : "v1";
+    return candidates.sort((a, b) =>
+      a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0);
+  }
   if (!ring.materials["v1"] && !ring.materials["v2"]) {
     // Broker-only mode: candidates come from the Rust broker
     // blind-index op (material never leaves the broker, legacy
