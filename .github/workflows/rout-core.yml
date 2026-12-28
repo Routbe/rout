@@ -1,0 +1,56 @@
+# rout-core skeleton (crates/rout-core, ADR-000 MPL-2.0 Sans-IO):
+# fmt, clippy -D warnings, KR2-S1 golden-vector parity (5/5 shared
+# vectors), inclusion-proof tests, Sans-IO grep gate and the
+# wasm32 build as the no-OS-surface proof. Path-filtered; not a
+# required check.
+name: rout-core
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-core/**"
+      - ".github/workflows/rout-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-core vectors + Sans-IO proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/rout-core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+      - name: Sans-IO gate (no std / IO / clock / RNG in core logic)
+        run: |
+          if grep -rnE 'std::|std::fs|std::net|TcpStream|UdpSocket|File::|SystemTime|Instant::|getrandom|rand::|env::|process::' src/; then
+            echo "Sans-IO violation in crates/rout-core/src" >&2
+            exit 1
+          fi
+          grep -qx '#!\[no_std\]' src/lib.rs
+          grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs
+          echo "Sans-IO gate PASS: no_std, forbid(unsafe), 0 IO references"
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (KR2-S1 golden vectors 5/5 + inclusion proofs)
+        run: cargo test --locked
+      - name: WASM build (no OS surface proof)
+        run: |
+          cargo build --release --locked --target wasm32-unknown-unknown
+          ls -la target/wasm32-unknown-unknown/release/librout_core.rlib
