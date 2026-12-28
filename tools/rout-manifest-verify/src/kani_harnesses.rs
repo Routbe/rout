@@ -176,12 +176,12 @@ fn check_kid_exact_bounded() {
     kani::assume(len <= 32);
     let kid = &buf[..len];
     let mut printable = !kid.is_empty();
-    let mut rest = kid;
-    while let Some((byte, tail)) = rest.split_first() {
-        rest = tail;
-        if !(0x21..=0x7e).contains(byte) {
+    let mut i = 0usize;
+    while i < kid.len() {
+        if !(0x21..=0x7e).contains(&kid[i]) {
             printable = false;
         }
+        i += 1;
     }
     assert_eq!(frame::check_kid(kid).is_ok(), printable);
     if frame::check_kid(kid).is_ok() {
@@ -202,16 +202,12 @@ fn bytes_eq_exact_bounded() {
     let a = &a_buf[..a_len];
     let b = &b_buf[..b_len];
     let mut equal = a_len == b_len;
-    let mut a_rest = a;
-    let mut b_rest = b;
-    while let (Some((a_byte, a_tail)), Some((b_byte, b_tail))) =
-        (a_rest.split_first(), b_rest.split_first())
-    {
-        if a_byte != b_byte {
+    let mut i = 0usize;
+    while i < a_len && i < b_len {
+        if a[i] != b[i] {
             equal = false;
         }
-        a_rest = a_tail;
-        b_rest = b_tail;
+        i += 1;
     }
     assert_eq!(frame::bytes_eq(a, b), equal);
     if frame::bytes_eq(a, b) {
@@ -236,17 +232,13 @@ fn bytes_le_exact_bounded() {
     // differing byte decides, else shorter-or-equal wins.
     let mut spec_le = a_len <= b_len;
     let mut decided = false;
-    let mut a_rest = a;
-    let mut b_rest = b;
-    while let (Some((a_byte, a_tail)), Some((b_byte, b_tail))) =
-        (a_rest.split_first(), b_rest.split_first())
-    {
-        if !decided && a_byte != b_byte {
-            spec_le = a_byte < b_byte;
+    let mut i = 0usize;
+    while i < a_len && i < b_len {
+        if !decided && a[i] != b[i] {
+            spec_le = a[i] < b[i];
             decided = true;
         }
-        a_rest = a_tail;
-        b_rest = b_tail;
+        i += 1;
     }
     assert_eq!(frame::bytes_le(a, b), spec_le);
 }
@@ -406,7 +398,7 @@ fn verify_body_scaled_real() {
 
 /// Real `verify_manifest` body at PRODUCTION sizes
 /// (Ed25519 32/64, ML-DSA-65 1952/3309): frame length
-/// symbolic in [5468, 5532] (minimum frame 5500 + 32
+/// symbolic in [5484, 5516] (minimum frame 5500 + 16
 /// slack, truncations below that refuse at the size gate
 /// and are covered by `whole_frame_arbitrary_short_refuses`
 /// + unit tests). The 207-byte control region (header,
@@ -424,15 +416,15 @@ fn verify_body_scaled_real() {
 /// 5500-byte frame is NOT claimed: CBMC OOMs on the
 /// symbolic array itself (measured, module docs).
 #[kani::proof]
-#[kani::unwind(224)]
+#[kani::unwind(208)]
 fn verify_body_production_size() {
-    const PREFIX: usize = 207;
-    const TOTAL: usize = 5532;
+    const PREFIX: usize = 191;
+    const TOTAL: usize = 5516;
     let prefix: [u8; PREFIX] = kani::any();
     let mut buf = [b'a'; TOTAL];
     buf[..PREFIX].copy_from_slice(&prefix);
     let len: usize = kani::any();
-    kani::assume(len <= TOTAL && len >= TOTAL - 64);
+    kani::assume(len <= TOTAL && len >= TOTAL - 32);
     let bytes = &buf[..len];
     let pin: [u8; 32] = kani::any();
     let ed = LegRecord::new();

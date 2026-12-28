@@ -217,35 +217,42 @@ pub(crate) fn check_kid(kid: &[u8]) -> Result<(), Refused> {
 }
 
 /// Byte equality / ordering as simultaneous sequential
-/// iterator walks (no memcmp, no slice-Ord adapters, no
+/// `split_first` walks (no memcmp, no slice-Ord adapters, no
 /// indexing): the exact code Kani proves whole-frame.
 pub(crate) fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
-    let mut b_iter = b.iter();
-    for a_byte in a {
-        match b_iter.next() {
-            Some(b_byte) if a_byte == b_byte => {}
-            _ => return false,
+    let mut a_rest = a;
+    let mut b_rest = b;
+    while let (Some((a_byte, a_tail)), Some((b_byte, b_tail))) =
+        (a_rest.split_first(), b_rest.split_first())
+    {
+        if a_byte != b_byte {
+            return false;
         }
+        a_rest = a_tail;
+        b_rest = b_tail;
     }
     true
 }
 
 pub(crate) fn bytes_le(a: &[u8], b: &[u8]) -> bool {
-    let mut b_iter = b.iter();
-    for a_byte in a {
-        match b_iter.next() {
-            None => return false,
-            Some(b_byte) => {
+    let mut a_rest = a;
+    let mut b_rest = b;
+    loop {
+        match (a_rest.split_first(), b_rest.split_first()) {
+            (None, _) => return true,
+            (Some(_), None) => return false,
+            (Some((a_byte, a_tail)), Some((b_byte, b_tail))) => {
                 if a_byte != b_byte {
                     return a_byte < b_byte;
                 }
+                a_rest = a_tail;
+                b_rest = b_tail;
             }
         }
     }
-    true
 }
 
 /// Parse and validate one whole frame. Zero allocation: every
