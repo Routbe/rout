@@ -92,8 +92,10 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   replay no-ops, post-stage tamper refuses at activate).
 - Kani (`src/kani_harnesses.rs`): pure gates over full ranges,
   helper lemmas at bounded lengths, fully symbolic scaled
-  real `verify_manifest` body (parser included) with real
-  helpers (no stubs), and the real body at production sizes
+  real `verify_manifest` body (parser included), and the
+  real body at production sizes, both with compositionally
+  stubbed byte-loop helpers (real-helper whole-frame does
+  not finish on standard CI, measured)
   with a symbolic control region, concrete opaque tail and
   compositionally stubbed byte-loop helpers (hash/legs
   abstracted as recording closures; legs are

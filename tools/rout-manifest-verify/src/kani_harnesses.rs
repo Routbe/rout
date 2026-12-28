@@ -34,20 +34,26 @@
 //!    sequential file-table walk, UTF-8 gate, BTreeMap
 //!    and hex construction.
 //! 3. Harnesses: helper lemmas (exact, bounded), fully
-//!    symbolic scaled verify body (parser included) with
-//!    REAL helpers (no stubs), and production-size frame
+//!    symbolic scaled verify body (parser included), and
+//!    production-size frame
 //!    (32/1952/64/3309) whose control region (header,
 //!    file table, kids, Ed25519 key) is symbolic and
 //!    whose opaque tail (ML-DSA key + both signatures,
 //!    bytes the parser/body never branch on except via
 //!    the abstracted hash/legs) is concrete filler, with
-//!    the four byte-loop helpers compositionally stubbed
+//!    In both whole-frame harnesses the four byte-loop
+//!    helpers are compositionally stubbed
 //!    (nondeterministic, assuming only lemma conclusions
-//!    from (1)): measured 2026-12-28, the real-helper
-//!    production harness plus the real-helper scaled
-//!    harness together exceed the standard-CI 30-minute
-//!    Kani job (cancelled at 19-32 min unfinished), so
-//!    this is the highest bound that fits standard CI.
+//!    from (1)): measured 2026-12-28 on standard CI,
+//!    real-helper whole-frame harnesses do not finish
+//!    (12-harness suite cancelled at 32 min, 11-harness
+//!    real+real cancelled at 19 min, real-scaled +
+//!    compositional-production cancelled at 19 min, all
+//!    unfinished; local VM is slower still), so
+//!    compositional helpers + real parser/body is the
+//!    highest bound that fits standard CI. Real-helper
+//!    whole-frame proof is BLOCKED on CBMC symbolic
+//!    execution cost, not on a counterexample.
 //!    Exact bounds are stated per harness below and in
 //!    the PR body; anything not listed is NOT claimed
 //!    (unit + fuzz cover it).
@@ -307,7 +313,8 @@ impl LegRecord {
 }
 
 /// Real `verify_manifest` body at scaled sizes (2/3/2/3),
-/// fully symbolic frame <= 160 bytes, real parser/helpers,
+/// fully symbolic frame <= 160 bytes, real parser/body,
+/// byte-loop helpers compositionally stubbed (below),
 /// hash + legs as recording nondeterministic closures.
 /// Accept implies: canonical frame (via the body result),
 /// epoch_key == pin (pin gate), both legs called exactly
@@ -315,8 +322,12 @@ impl LegRecord {
 /// and exact key/signature lengths, both Ok, and a
 /// non-empty file map. No panic / no OOB at this bound.
 #[kani::proof]
+#[kani::stub(frame::check_path_bytes, stub_check_path)]
+#[kani::stub(frame::check_kid, stub_check_kid)]
+#[kani::stub(frame::bytes_le, stub_bytes_le)]
+#[kani::stub(frame::bytes_eq, stub_bytes_eq)]
 #[kani::unwind(80)]
-fn verify_body_scaled_real() {
+fn verify_body_scaled_compositional() {
     let buf: [u8; 160] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 160);
@@ -344,7 +355,7 @@ fn verify_body_scaled_real() {
     }
 }
 
-// Compositional stubs for the production-size harness:
+// Compositional stubs for the whole-frame harnesses:
 // nondeterministic (over-approximating) and assuming ONLY
 // conclusions proven by the helper lemmas above.
 fn stub_check_path(path: &[u8]) -> Result<(), Refused> {
