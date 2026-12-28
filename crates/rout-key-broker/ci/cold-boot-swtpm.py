@@ -150,6 +150,11 @@ def main():
             "-u", "seal.pub", "-r", "seal.priv", "-L", "policy.digest",
             "-i", "k.bin")
         os.remove(os.path.join(tmp, "k.bin"))
+        # swtpm object-context memory is small (CI: TPM_RC_OBJECT_
+        # MEMORY 0x902 on load): flush transient objects/sessions;
+        # primary.ctx context reloads the parent on load.
+        tpm("tpm2_flushcontext", "--transient-object")
+        tpm("tpm2_flushcontext", "--loaded-session")
         tpm("tpm2_load", "-C", "primary.ctx", "-u", "seal.pub",
             "-r", "seal.priv", "-c", "seal.ctx")
         check(True, "bundle key sealed to PCR 7+11+14 policy, K file removed")
