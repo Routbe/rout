@@ -5,9 +5,10 @@ Exemptions in supply-chain/config.toml may only shrink from
 the wave6 baseline (97; wave5 was 101, wave4 121, wave3 138),
 ratcheted to 96 in night wave2 Task C (fips204 0.5.2 audited,
 exemption removed), then to 22 on 2026-12-28 (task3 vet wave:
-all 74 Tier 0 exemptions in rout-crypto-core audited, 0 Tier 0
-unaudited remain; the 22 left are Tier 1), audits in
-audits.toml may only grow from 120 (46 before task3; wave6 was
+all 74 Tier 0 exemptions audited), then to 0 on 2026-12-28
+(wave4 block3: all 22 Tier 1 exemptions audited, 0 exemptions
+Tier 0+Tier 1), audits in
+audits.toml may only grow from 142 (120 before block3; wave6 was
 45, wave5 was 41), and no audited (crate, version) may simultaneously be
 exempted. `cargo vet check --locked` itself runs in the
 wave2 supply job; this is the anti-backslide guard.
@@ -19,8 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MAX_EXEMPTIONS = 22
-MIN_AUDITS = 120
+MAX_EXEMPTIONS = 0
+MIN_AUDITS = 142
 
 
 def parse(text, section):
