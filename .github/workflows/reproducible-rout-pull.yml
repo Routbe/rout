@@ -112,6 +112,12 @@ jobs:
             postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462 \
             sh /build/tools/rout-manifest-verify/ci/cross-distro-build.sh /out/rout-activate-alpine
           sha256sum /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine
+          ls -la /tmp/cross-out/
+          file /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine
+          readelf -h /tmp/cross-out/rout-activate-debian | grep -E 'Entry|Machine|Type'
+          readelf -h /tmp/cross-out/rout-activate-alpine | grep -E 'Entry|Machine|Type'
+          cmp -l /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine | head -20 || true
+          cmp -l /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine | wc -l || true
           if cmp -s /tmp/cross-out/rout-activate-debian /tmp/cross-out/rout-activate-alpine; then
             echo "CROSS_DISTRO_PASS diff_bytes=0"
           else
