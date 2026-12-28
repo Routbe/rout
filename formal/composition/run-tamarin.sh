@@ -33,6 +33,26 @@ run() { # logfile args...
   if [ -n "${TAMARIN_HEURISTIC:-}" ]; then
     heur+=("--heuristic=$TAMARIN_HEURISTIC")
   fi
+  # Proof oracle for the three revocation shards only (set by
+  # expect_lemmas below; TAMARIN_ORACLE=0 disables for A/B runs).
+  # The oracle (RoutComposition.oracle, awk) only orders the open
+  # proof goals Tamarin presents -- original lemma nodes first,
+  # generated state-reproduction premises last -- and returns every
+  # goal index, so it prunes no branch and is soundness-identical
+  # to the default heuristic: no rule, restriction, lemma statement
+  # or attacker capability changes, and Tamarin still checks every
+  # proof step.  Mutant falsification shards never use it.
+  if [ "${USE_ORACLE:-0}" = 1 ] && [ "${TAMARIN_ORACLE:-1}" != 0 ]; then
+    heur=("--heuristic=o" "--oraclename=$HERE/RoutComposition.oracle")
+    # Tamarin 1.12.0 echoes every oracle call (input goals +
+    # output ranking) to stdout and --quiet does not suppress it;
+    # unfiltered that is ~100 KB/s of log.  Drop the oracle-call
+    # blocks, keep everything else (summary lines included).
+    timeout "${TAMARIN_TIMEOUT:-1800}" "$TAMARIN" "${heur[@]}" "$@" 2>&1 \
+      | awk '/^>>>>+ START INPUT/ {skip=1} !skip {print} \
+             /^>>>>+ END Oracle call/ {skip=0}' > "$log" || true
+    return
+  fi
   timeout "${TAMARIN_TIMEOUT:-1800}" "$TAMARIN" "${heur[@]}" "$@" > "$log" 2>&1 || true
 }
 
@@ -56,6 +76,7 @@ expect_all_verified() { # name theory
 expect_falsified() { # name lemma define
   local name="$1" lemma="$2" define="$3"
   local log="$OUT/$name.log" theory="$HERE/RoutComposition.spthy"
+  USE_ORACLE=0  # mutants keep the default heuristic, always
   if [ "$name" = mutant-no-revocation-rs ]; then
     theory="$OUT/fapi-only.spthy"
     python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory"
@@ -83,14 +104,18 @@ expect_lemmas() { # shard lemma...
   # on a subsystem projection of the same theory (full-theory
   # saturation OOMs the CI runner); see make-subtheory.py and
   # README.md.  Lemma statements are unchanged.
+  USE_ORACLE=0
   case "$shard" in
     main-no_sudo_after_session_revoke)
+      USE_ORACLE=1
       theory="$OUT/auth3-only.spthy"
       python3 "$HERE/make-subtheory.py" auth3 "$HERE/RoutComposition.spthy" "$theory" ;;
     main-no_proof_after_credential_revoke)
+      USE_ORACLE=1
       theory="$OUT/cred-only.spthy"
       python3 "$HERE/make-subtheory.py" cred "$HERE/RoutComposition.spthy" "$theory" ;;
     main-no_rs_after_family_revoke)
+      USE_ORACLE=1
       theory="$OUT/fapi2-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi2 "$HERE/RoutComposition.spthy" "$theory" ;;
     main-executable_fapi|main-refresh_single_use)

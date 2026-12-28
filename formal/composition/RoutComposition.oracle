@@ -1,0 +1,140 @@
+#!/usr/bin/awk -f
+# Proof-search oracle for the three revocation lemmas of
+# RoutComposition.spthy (no_sudo_after_session_revoke,
+# no_proof_after_credential_revoke, no_rs_after_family_revoke).
+# Written in awk, not Python: Tamarin spawns the oracle once per
+# proof-search node, and a Python interpreter start (~30 ms CPU
+# measured) would dominate the 1800 s shard budget on any large
+# search tree; awk starts in ~2 ms.  POSIX awk only (mawk on
+# ubuntu-latest): no gawk extensions.
+#
+# Soundness: an oracle only *orders* the open proof goals Tamarin
+# presents; it cannot add, remove or change a rule, restriction,
+# lemma statement or attacker capability, and Tamarin still checks
+# every proof step itself.  Returning a permutation of the given
+# goal indices is therefore 100% soundness-identical to the default
+# heuristic -- it can only change how fast (or whether) the search
+# terminates, never what is proved.  No --bound, no restriction, no
+# assumed lemma is involved anywhere in this file.  Every goal
+# index is always returned: goals are delayed, never dropped, so
+# no branch is pruned.
+#
+# Why these lemmas need ordering help: each one says a revocation
+# action precedes an accept/grant action for the same linear state
+# fact (SessionState / CredentialState / FamilyState) and derives
+# F.  Backwards search must unfold the state-reproduction chain
+# (accept/mint/grant consumes and reproduces the state fact),
+# which is an induction-shaped search: at every level the state
+# premise can come from the creating rule (chain ends) or from one
+# more reproducing rule (chain continues).  The default 's'
+# ranking solves the newest state premise first, so it descends
+# the reproduction chain before both original lemma premises are
+# even in the constraint system, and the interleavings of the two
+# chains (revocation side and accept side) explode
+# combinatorially -- observed in CI as OOM (~9-10 min, 16 GB
+# runner) for no_sudo_after_session_revoke and 1800 s timeouts
+# for the other two, with no falsification.
+#
+# Ranking (lower score = solved first), targeted at that shape:
+#   0  chain constraints (~~>): merge/instantiate, close cheaply
+#  10  equation splits (splitEqs)
+#  20  revocation/accept action goals of the lemma itself
+#  30  persistent-fact premises (!Fact): single-source, cheap
+#  40  state premise at an original lemma node (#i / #j): get
+#      both sides of the revocation/accept pair into the system
+#      before unfolding anything, so unique consumption of the
+#      linear state fact can contradict early
+#  45  other premises at original lemma nodes
+#  50  anything else
+#  60  generated non-state premises
+#  70  attacker-knowledge goals (!KU / !KD): needed to close
+#      attacker branches, explosive if solved eagerly
+#  90  generated state premises (SessionState / CredentialState /
+#      FamilyState at generated #vr.* nodes) LAST: this is the
+#      reproduction-chain unfolding; delaying it maximally is
+#      the whole point
+# Equal scores keep input order (consecutive ranking = age), so
+# the oldest goal of a class is solved first ('i'-style fairness
+# for stateful protocols, restricted to the classes above).
+#
+# For any other lemma the oracle returns the input order
+# unchanged; run-tamarin.sh only enables it for the three
+# revocation shards anyway, so mutant falsification shards keep
+# the default heuristic untouched.
+#
+# Protocol (Tamarin manual, "Heuristics"): argv[1] is the lemma
+# name, stdin is the numbered goal list "%i:goal" in consecutive
+# ranking, stdout is the goal indices in priority order, one per
+# line.  Premise goals look like "Fact( ... ) <triangle> #node"
+# (the triangle is U+25B6 plus a subscript digit); action goals
+# look like "Action( ... ) @ #node".
+
+function score(goal,    node, generated, premise, g) {
+    if (index(goal, "~~>")) return 0
+    if (index(goal, "splitEqs")) return 10
+    g = goal
+    sub(/^ +/, "", g)
+    premise = index(goal, "▶") > 0
+    # Node variable is the trailing #name of the goal.
+    node = ""
+    if (match(goal, /#[A-Za-z][A-Za-z0-9_.]*[ ]*$/))
+        node = substr(goal, RSTART + 1, RLENGTH - 1)
+    generated = (substr(node, 1, 2) == "vr")
+    if (!premise && (index(goal, "SessionRevoked(") || \
+                     index(goal, "SudoAccepted(") || \
+                     index(goal, "CredentialRevoked(") || \
+                     index(goal, "ProofGranted(") || \
+                     index(goal, "FamilyRevoked(") || \
+                     index(goal, "RsAccept(") || \
+                     index(goal, "SessionBound(") || \
+                     index(goal, "CredentialRegistered(") || \
+                     index(goal, "FamilyCreated(") || \
+                     index(goal, "TokenIssued(")))
+        return 20
+    if (substr(g, 1, 3) == "!KU" || substr(g, 1, 3) == "!KD" || \
+        index(goal, "!KU(") || index(goal, "!KD("))
+        return 70
+    if (premise && substr(g, 1, 1) == "!") return 30
+    if (premise && (index(goal, "SessionState(") || \
+                    index(goal, "CredentialState(") || \
+                    index(goal, "FamilyState(")))
+        return generated ? 90 : 40
+    if (premise) return generated ? 60 : 45
+    return 50
+}
+
+BEGIN {
+    lemma = ARGV[1]
+    ARGV[1] = ""   # lemma name is not an input file; read stdin
+    targeted = (lemma == "no_sudo_after_session_revoke" || \
+                lemma == "no_proof_after_credential_revoke" || \
+                lemma == "no_rs_after_family_revoke" || \
+                lemma == "sudo_accept_traces_session" || \
+                lemma == "session_bound_once" || \
+                lemma == "credential_registered_once" || \
+                lemma == "rs_accept_traces_family" || \
+                lemma == "family_created_once")
+    n = 0
+}
+
+{
+    colon = index($0, ":")
+    if (colon == 0) next
+    n++
+    idx[n] = substr($0, 1, colon - 1)
+    goal = substr($0, colon + 1)
+    sc[n] = targeted ? score(goal) : 0
+}
+
+END {
+    # Stable insertion sort by score (goal lists are small);
+    # equal scores keep consecutive/age order.
+    for (i = 2; i <= n; i++) {
+        ti = idx[i]; ts = sc[i]; j = i - 1
+        while (j >= 1 && sc[j] > ts) {
+            idx[j + 1] = idx[j]; sc[j + 1] = sc[j]; j--
+        }
+        idx[j + 1] = ti; sc[j + 1] = ts
+    }
+    for (i = 1; i <= n; i++) print idx[i]
+}

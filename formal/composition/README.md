@@ -263,6 +263,68 @@ the apply. 52/52 is only claimed when CI on this head shows it;
 until then the three revocation lemmas are UNVERIFIED, not
 PASS and not falsified.
 
+### Iteration 3: proof oracle (goal ordering only)
+
+`RoutComposition.oracle` (POSIX awk; Tamarin spawns the oracle
+once per proof-search node, and a Python start measured ~30 ms
+CPU per call against ~1.5 ms for awk) is wired in
+`run-tamarin.sh` for exactly the three revocation shards
+(`--heuristic=o --oraclename=...`; `TAMARIN_ORACLE=0` disables
+for A/B runs). Mutant falsification shards and every other shard
+keep the default heuristic untouched.
+
+Soundness is identical by construction: an oracle only orders
+the open proof goals Tamarin presents and must return a
+permutation of their indices. It cannot add, remove or change a
+rule, restriction, lemma statement or attacker capability, no
+branch is pruned (every index is always returned), and Tamarin
+still checks every proof step itself. There is no `--bound`, no
+new restriction and no assumed lemma anywhere in this iteration.
+
+Ranking, targeted at the observed search shape (goal logs from a
+logging oracle on the auth3/cred/fapi2 projections): chain
+constraints and equation splits first, then the
+revocation/accept action goals, persistent-fact premises, and
+premises at the original lemma nodes (`#i`/`#j`) -- both sides of
+the revocation/accept pair enter the constraint system before
+anything unfolds -- then attacker-knowledge goals (`!KU`/`!KD`),
+and generated state premises (`SessionState`/`CredentialState`/
+`FamilyState` at generated `#vr.*` nodes) last. That last class
+is the state-reproduction-chain unfolding (accept/mint/grant
+consumes and reproduces the state fact); delaying it maximally,
+with age order inside each class, is the whole intervention.
+
+Local measurement (pinned Tamarin 1.12.0 + Maude 3.5.1, shared
+VM, Haskell heap capped at 800 MB to protect the host, so these
+are lower bounds on search speed, not CI equivalents): with the
+oracle each revocation lemma still timed out at 120 s --
+`no_proof_after_credential_revoke` (cred projection, 3 rules)
+peak RSS 685 MB, `no_rs_after_family_revoke` (fapi2) 700 MB,
+`no_sudo_after_session_revoke` (auth3) 732 MB. For comparison,
+every built-in heuristic (`s`, `i`, `I`, `S`, `c`, `C`) also
+timed out on the cred projection at 45 s (peak RSS 211-369 MB),
+and a consecutive-order logging oracle on auth3 reached 805 MB
+in 45 s, so the oracle does slow memory growth on auth3
+(~6 MB/s against ~18 MB/s) without closing the proof. The
+cred goal log shows why ordering alone may not suffice: after
+the first steps the only open goals are `CredentialState`
+premises, each branching into "from Setup" (chain ends) or
+"from one more PasskeyProofGrant" (chain continues) -- an
+induction-shaped search with an infinite branch that goal
+ordering cannot prune, only reorder. Whether the full
+1800 s / 16 GB standard CI shard closes with the oracle is
+decided by CI on this head, not by the local runs; 52/52 is
+claimed only if CI shows it. If CI still OOMs/times out, more
+RAM alone (the Swiss 8-core/32 GB ephemeral runner) would only
+delay the same growth unless the search tree is finite, and the
+sound next step to evaluate -- under its own akkoord, since it
+changes lemma attributes rather than goal order -- is an
+induction-shaped helper (`[use_induction]` on a looping-action
+helper lemma, per the Tamarin manual's induction section) or
+injective-instance engineering for the state facts, with the
+mutant falsification shards as regression. The three lemmas
+remain UNVERIFIED until then: not PASS, not falsified.
+
 ## Residuals, honestly
 
 - **Credential deletion does not revoke existing sessions** in current
