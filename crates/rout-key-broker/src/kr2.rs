@@ -202,14 +202,28 @@ pub fn frame_plaintext(plaintext: &str, padding: Padding) -> Result<Vec<u8>, &'s
     Ok(framed)
 }
 
+/// Pure canonical-unpad gate (frame len + length prefix ->
+/// plaintext len), extracted for Kani; zero-pad/UTF-8 checks
+/// stay in `unframe_plaintext`, fuzz-covered.
+fn unframe_gate(framed_len: usize, len_prefix: u32, padding: Padding) -> Option<usize> {
+    if framed_len < 4 {
+        return None;
+    }
+    let len = len_prefix as usize;
+    let total = 4usize.checked_add(len)?;
+    if len > framed_len - 4 || padded_length(total, padding) != Some(framed_len) {
+        return None;
+    }
+    Some(len)
+}
+
 fn unframe_plaintext(framed: &[u8], padding: Padding) -> Result<String, &'static str> {
     if framed.len() < 4 {
         return Err("frame too short");
     }
-    let len = u32::from_be_bytes(framed[..4].try_into().unwrap()) as usize;
-    if len > framed.len() - 4 || padded_length(4 + len, padding) != Some(framed.len()) {
-        return Err("non-canonical frame bucket");
-    }
+    let len_prefix = u32::from_be_bytes(framed[..4].try_into().unwrap());
+    let len =
+        unframe_gate(framed.len(), len_prefix, padding).ok_or("non-canonical frame bucket")?;
     if framed[4 + len..].iter().any(|b| *b != 0) {
         return Err("non-zero padding");
     }
@@ -874,3 +888,12 @@ mod tests {
         assert_eq!(open(&s2.ciphertext, &s2.iv).unwrap(), "ann@example.org");
     }
 }
+
+/// Fuzzing-only unframe entry (absent from normal builds).
+#[cfg(fuzzing)]
+pub fn fuzz_unframe(framed: &[u8], padding: Padding) -> Result<String, &'static str> {
+    unframe_plaintext(framed, padding)
+}
+
+#[cfg(kani)]
+mod kani_harnesses;

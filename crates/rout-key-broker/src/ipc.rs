@@ -64,7 +64,7 @@ pub fn read_request(stream: &mut UnixStream) -> Result<Request, Option<u8>> {
     let mut prefix = [0u8; 4];
     stream.read_exact(&mut prefix).map_err(|_| None)?;
     let frame_len = u32::from_be_bytes(prefix) as usize;
-    if !(14..=MAX_FRAME).contains(&frame_len) {
+    if !frame_len_ok(frame_len) {
         // Refuse from the prefix alone: never read or allocate a
         // body the cap already rejected.
         return Err(Some(STATUS_FRAMING));
@@ -86,8 +86,22 @@ pub fn read_request(stream: &mut UnixStream) -> Result<Request, Option<u8>> {
         Err(_) => {}
         Ok(_) => return Err(Some(STATUS_FRAMING)),
     }
+    decode_frame(&frame).map_err(Some)
+}
+
+/// Frame-length gate: 14-byte header minimum, cap maximum.
+pub fn frame_len_ok(frame_len: usize) -> bool {
+    (14..=MAX_FRAME).contains(&frame_len)
+}
+
+/// Pure frame decoder (magic/version/opcode/epoch/payload),
+/// extracted so Kani/fuzz prove the production decoder.
+pub fn decode_frame(frame: &[u8]) -> Result<Request, u8> {
+    if frame.len() < 14 || frame.len() > MAX_FRAME {
+        return Err(STATUS_FRAMING);
+    }
     if &frame[..4] != MAGIC || frame[4] != VERSION {
-        return Err(Some(STATUS_FRAMING));
+        return Err(STATUS_FRAMING);
     }
     Ok(Request {
         opcode: frame[5],
@@ -203,3 +217,6 @@ mod tests {
         assert_eq!(text_field(&[0xff, 0xfe]), Err(STATUS_INVALID));
     }
 }
+
+#[cfg(kani)]
+mod kani_harnesses;

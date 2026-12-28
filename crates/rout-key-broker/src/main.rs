@@ -25,41 +25,91 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroize;
 
-struct Breaker {
+/// Pure breaker state machine (no clock/I/O) so Kani proves
+/// the exact production transitions; wrapper adds the clock.
+struct BreakerCore {
     limit: u32,
-    window_start: Instant,
     count: u32,
     tripped: bool,
+}
+
+impl BreakerCore {
+    /// Fixed-window cap; tripping locks until epoch advance
+    /// or restart, never auto-resets.
+    fn charge(&mut self, window_expired: bool) -> Result<(), u8> {
+        if self.tripped {
+            return Err(STATUS_BREAKER);
+        }
+        if window_expired {
+            self.count = 0;
+        }
+        // Checked: wrapping at limit=u32::MAX would never
+        // trip (Kani-proven); overflow trips instead.
+        match self.count.checked_add(1) {
+            Some(count) => self.count = count,
+            None => {
+                self.tripped = true;
+                return Err(STATUS_BREAKER);
+            }
+        }
+        if self.count > self.limit {
+            self.tripped = true;
+            return Err(STATUS_BREAKER);
+        }
+        Ok(())
+    }
+}
+
+struct Breaker {
+    core: BreakerCore,
+    window_start: Instant,
 }
 
 impl Breaker {
     fn new(limit: u32) -> Self {
         Self {
-            limit,
+            core: BreakerCore {
+                limit,
+                count: 0,
+                tripped: false,
+            },
             window_start: Instant::now(),
-            count: 0,
-            tripped: false,
         }
     }
-    /// Bulk-exfil breaker: fixed window cap per zone. Tripping
-    /// locks the zone until an admin epoch advance (operator
-    /// intervention) or restart; it never auto-resets.
     fn charge(&mut self) -> Result<(), u8> {
-        if self.tripped {
-            return Err(STATUS_BREAKER);
-        }
-        if self.window_start.elapsed() > Duration::from_secs(60) {
+        let expired = self.window_start.elapsed() > Duration::from_secs(60);
+        if expired && !self.core.tripped {
             self.window_start = Instant::now();
-            self.count = 0;
         }
-        self.count += 1;
-        if self.count > self.limit {
-            self.tripped = true;
+        let was_tripped = self.core.tripped;
+        let result = self.core.charge(expired);
+        if !was_tripped && self.core.tripped {
             eprintln!("breaker tripped: zone locked until epoch advance");
-            return Err(STATUS_BREAKER);
         }
-        Ok(())
+        result
     }
+}
+
+/// Epoch advance: forward 1..=1_000_000, never wraps.
+fn epoch_advance_ok(epoch: u64, new: u64) -> bool {
+    match new.checked_sub(epoch) {
+        Some(step) => (1..=1_000_000).contains(&step),
+        None => false,
+    }
+}
+
+/// Expiry window [now-300, now+86400], checked (payload
+/// expiry near u64::MAX refuses, never overflow-panics).
+fn identity_expiry_ok(expiry: u64, now: u64) -> bool {
+    let not_stale = expiry
+        .checked_add(300)
+        .map(|deadline| deadline >= now)
+        .unwrap_or(false);
+    let not_far = now
+        .checked_add(86_400)
+        .map(|deadline| expiry <= deadline)
+        .unwrap_or(false);
+    not_stale && not_far
 }
 
 struct Config {
@@ -375,8 +425,8 @@ impl Broker {
             OP_STATUS if p.is_empty() => {
                 let b = &self.breakers[zone.name()];
                 let mut out = self.epoch.to_be_bytes().to_vec();
-                out.push(b.tripped as u8);
-                out.extend_from_slice(&b.count.to_be_bytes());
+                out.push(b.core.tripped as u8);
+                out.extend_from_slice(&b.core.count.to_be_bytes());
                 out.extend_from_slice(
                     &zone
                         .key_index()
@@ -570,7 +620,7 @@ impl Broker {
                     .duration_since(UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                if !(1..=4).contains(&audience) || expiry + 300 < now || expiry > now + 86_400 {
+                if !(1..=4).contains(&audience) || !identity_expiry_ok(expiry, now) {
                     return (STATUS_INVALID, vec![]);
                 }
                 canon_identity(
@@ -615,7 +665,7 @@ impl Broker {
                 // Admin zone holds no key; its only op advances the
                 // monotone epoch (and thereby resets breakers).
                 let new = u64::from_be_bytes(p.try_into().unwrap());
-                if new <= self.epoch || new > self.epoch + 1_000_000 {
+                if !epoch_advance_ok(self.epoch, new) {
                     return (STATUS_EPOCH_ADVANCE, vec![]);
                 }
                 if let Err(code) = self.breakers.get_mut("admin").unwrap().charge() {
@@ -627,8 +677,8 @@ impl Broker {
                     std::process::exit(3);
                 }
                 for b in self.breakers.values_mut() {
-                    b.tripped = false;
-                    b.count = 0;
+                    b.core.tripped = false;
+                    b.core.count = 0;
                     b.window_start = Instant::now();
                 }
                 return (STATUS_OK, self.epoch.to_be_bytes().to_vec());
@@ -903,3 +953,6 @@ fn run() -> Result<(), String> {
         }
     }
 }
+
+#[cfg(kani)]
+mod kani_main_harnesses;

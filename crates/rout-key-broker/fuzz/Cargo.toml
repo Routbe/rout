@@ -1,0 +1,29 @@
+[package]
+name = "rout-key-broker-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+rout-key-broker = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "fuzz_ipc_frame"
+path = "fuzz_targets/fuzz_ipc_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_kr2_frame"
+path = "fuzz_targets/fuzz_kr2_frame.rs"
+test = false
+doc = false
+bench = false
