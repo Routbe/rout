@@ -302,8 +302,8 @@ pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest,
 }
 
 /// Constant-time pin comparison. Extracted so Kani can
-/// stub it compositionally (stub assumes only: true =>
-/// equal, which is `subtle` ct_eq exactness, unit-tested):
+/// stub it compositionally (fully nondeterministic stub;
+/// `subtle` ct_eq exactness is unit-tested):
 /// measured 2026-12-28, the subtle loop in the whole-frame
 /// harness is a CBMC cost driver (parse-only 37 s vs
 /// verify-core >13 min unfinished on standard CI).
@@ -326,7 +326,7 @@ pub(crate) struct VerifiedCore<'a> {
 /// two signature legs, so Kani can prove this exact body
 /// (parser, shape gate, pin comparison, hybrid AND
 /// composition) with the hashes/legs as uninterpreted
-/// recording closures: the legs themselves are FIPS 204
+/// argument-asserting closures: the legs are FIPS 204
 /// ACVP / Wycheproof KAT-tested and SHA-256 is the pinned
 /// `sha2` crate, neither is re-proven here. Production
 /// passes the real functions above; only the four size

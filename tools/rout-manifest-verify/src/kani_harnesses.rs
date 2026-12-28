@@ -35,7 +35,7 @@
 //!    below) and `pin_matches` (subtle ct_eq; stub is fully
 //!    nondeterministic, equality exactness unit-tested). With the
 //!    subtle loop inline the scaled core did not finish
-//!    (>13 min); stubbed it verifies in ~230 s.
+//!    (>13 min); stubbed it verifies in 245 s (10/10 harnesses, job 4m42s).
 //! 4. Harnesses: gates over full ranges, helper lemmas
 //!    (path <= 16, kid <= 32, eq/le <= 16), and scaled
 //!    core (2/3/2/3, fully symbolic frame <= 160). A
@@ -47,7 +47,7 @@
 //!    parallel it OOMs the runner (~7 min shutdown).
 //!    Production-size proof is BLOCKED on CBMC cost at
 //!    standard-CI bounds; scaled is the highest proven
-//!    frame bound. CI runs `--jobs 1` for memory.
+//!    frame bound. One heavy harness, CI `--jobs 2`.
 //!
 //! NOT proven, honestly: real-helper whole-frame proof
 //! (cancelled unfinished at 32/19/19 min across three

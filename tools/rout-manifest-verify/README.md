@@ -90,7 +90,7 @@ applied state are likewise fixed binary frames (`ROUTGR01`,
   subsets, and compiled split-CLI end to end (fetch stages over
   loopback HTTP and must not create `current`; activate applies,
   replay no-ops, post-stage tamper refuses at activate).
-- Kani (`src/kani_harnesses.rs`, CI `--jobs 1`): pure gates
+- Kani (`src/kani_harnesses.rs`, CI `--jobs 2`, one heavy harness): pure gates
   over full ranges, helper lemmas at bounded lengths, and
   the real `verify_manifest` security core (parser, shape,
   pin, hybrid AND; presentation map/hex split out,
