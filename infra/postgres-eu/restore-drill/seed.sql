@@ -47,6 +47,9 @@ CREATE TABLE public.schema_migrations (
 );
 INSERT INTO public.schema_migrations VALUES ('0338_synthetic.sql', 'synthetic-checksum');
 
+-- roles.sql grants rout_owner CREATE on public but not USAGE;
+-- the owner needs USAGE to reach its own tables under FORCE RLS.
+GRANT USAGE ON SCHEMA public TO rout_owner;
 ALTER TABLE public.users_synth OWNER TO rout_owner;
 ALTER TABLE public.security_audit_logs OWNER TO rout_owner;
 ALTER TABLE public.schema_migrations OWNER TO rout_owner;
