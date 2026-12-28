@@ -319,8 +319,9 @@ impl LegRecord {
 /// Accept implies: canonical frame (via the body result),
 /// epoch_key == pin (pin gate), both legs called exactly
 /// once with domain `rout-manifest-v3`, the exact body
-/// and exact key/signature lengths, both Ok, and a
-/// non-empty file map. No panic / no OOB at this bound.
+/// and exact key/signature lengths, both Ok. Presentation
+/// (file map/hex) is split out of the proven body and is
+/// unit-tested only. No panic / no OOB at this bound.
 #[kani::proof]
 #[kani::stub(frame::check_path_bytes, stub_check_path)]
 #[kani::stub(frame::check_kid, stub_check_kid)]
@@ -345,11 +346,10 @@ fn verify_body_scaled_compositional() {
     );
     kani::cover!(result.is_ok());
     if let Ok(v) = result {
-        assert!(v.epoch >= 1 && v.generation >= 1);
+        assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
         assert_eq!(v.epoch_key_sha256, pin);
-        assert!(!v.files.is_empty());
-        assert_eq!(v.prev_checkpoint_sha256.len(), 64);
-        assert_eq!(v.next_epoch_key_sha256.len(), 64);
+        assert!(v.frame.file_count >= 1);
+        assert_eq!(v.frame.body.len() + 2 + 3, len);
         ed.assert_called_once_ok(2, len - 2 - 3, 2);
         pq.assert_called_once_ok(3, len - 2 - 3, 3);
     }
@@ -402,7 +402,7 @@ fn stub_bytes_eq(a: &[u8], b: &[u8]) -> bool {
 /// recording nondeterministic closures. Accept implies
 /// pin gate passed, both legs called exactly once with
 /// the canonical domain, exact body and production
-/// key/signature lengths, both Ok, non-empty file map.
+/// key/signature lengths, both Ok.
 /// No panic / no OOB at this bound. A fully symbolic
 /// 5500-byte frame is NOT claimed: CBMC OOMs on the
 /// symbolic array itself (measured, module docs).
@@ -442,12 +442,11 @@ fn verify_body_production_size() {
     );
     kani::cover!(result.is_ok());
     if let Ok(v) = result {
-        assert!(v.epoch >= 1 && v.generation >= 1);
+        assert!(v.frame.epoch >= 1 && v.frame.generation >= 1);
         assert_eq!(v.epoch_key_sha256, pin);
-        assert!(!v.files.is_empty());
-        assert_eq!(v.prev_checkpoint_sha256.len(), 64);
-        assert_eq!(v.next_epoch_key_sha256.len(), 64);
+        assert!(v.frame.file_count >= 1);
         let body_len = len - ED25519_SIG_LEN - MLDSA65_SIG_LEN;
+        assert_eq!(v.frame.body.len(), body_len);
         ed.assert_called_once_ok(ED25519_PUB_LEN, body_len, ED25519_SIG_LEN);
         pq.assert_called_once_ok(MLDSA65_PUB_LEN, body_len, MLDSA65_SIG_LEN);
     }

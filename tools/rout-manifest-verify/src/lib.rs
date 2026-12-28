@@ -282,7 +282,7 @@ fn verify_pq_leg(pq_pub: &[u8], domain: &[u8], body: &[u8], pq_sig: &[u8]) -> Re
 /// out-of-band pin for its epoch keys. Both signatures must
 /// verify (AND). A schema-2 JSON manifest refuses at the magic.
 pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest, Refused> {
-    verify_manifest_sized::<
+    present_manifest_sized::<
         ED25519_PUB_LEN,
         MLDSA65_PUB_LEN,
         ED25519_SIG_LEN,
@@ -301,18 +301,34 @@ pub fn verify_manifest(bytes: &[u8], pin: &[u8; 32]) -> Result<VerifiedManifest,
     )
 }
 
-/// The `verify_manifest` body, generic over key/signature
-/// sizes and over the two hash functions and two signature
-/// legs, so Kani can prove this exact body (parser, shape
-/// gate, pin comparison, hybrid AND composition, file-table
-/// walk, map construction) with the hashes/legs as
-/// uninterpreted recording closures: the legs themselves are
-/// FIPS 204 ACVP / Wycheproof KAT-tested and SHA-256 is the
-/// pinned `sha2` crate, neither is re-proven here. Production
+/// A manifest whose frame, pin and BOTH signature legs
+/// verified, before presentation (file map + hex strings)
+/// is built. This is the security decision; everything
+/// after it is formatting of already-validated fields.
+pub(crate) struct VerifiedCore<'a> {
+    pub frame: frame::Frame<'a>,
+    pub digest: [u8; 32],
+    pub epoch_key_sha256: [u8; 32],
+}
+
+/// The `verify_manifest` security body, generic over
+/// key/signature sizes and over the two hash functions and
+/// two signature legs, so Kani can prove this exact body
+/// (parser, shape gate, pin comparison, hybrid AND
+/// composition) with the hashes/legs as uninterpreted
+/// recording closures: the legs themselves are FIPS 204
+/// ACVP / Wycheproof KAT-tested and SHA-256 is the pinned
+/// `sha2` crate, neither is re-proven here. Production
 /// passes the real functions above; only the four size
 /// constants and the four function arguments differ.
+/// Presentation (BTreeMap/hex/UTF-8) is split out below:
+/// measured 2026-12-28, including it makes both Kani
+/// whole-frame harnesses exceed standard CI (>20 min,
+/// runner OOM shutdown), while the security body is the
+/// part whose correctness is load-bearing.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn verify_manifest_sized<
+    'a,
     const ED_PUB: usize,
     const PQ_PUB: usize,
     const ED_SIG: usize,
@@ -322,13 +338,13 @@ pub(crate) fn verify_manifest_sized<
     EdLeg,
     PqLeg,
 >(
-    bytes: &[u8],
+    bytes: &'a [u8],
     pin: &[u8; 32],
     epoch_key_hash: EpochKeyHash,
     digest_of: BodyDigest,
     ed_leg: EdLeg,
     pq_leg: PqLeg,
-) -> Result<VerifiedManifest, Refused>
+) -> Result<VerifiedCore<'a>, Refused>
 where
     EpochKeyHash: Fn(&[u8], &[u8]) -> [u8; 32],
     BodyDigest: Fn(&[u8]) -> [u8; 32],
@@ -354,7 +370,52 @@ where
     ed_leg(frame.ed_pub, DOMAIN, frame.body, frame.ed_sig)?;
     // Post-quantum leg: AND, never OR.
     pq_leg(frame.pq_pub, DOMAIN, frame.body, frame.pq_sig)?;
+    Ok(VerifiedCore {
+        frame,
+        digest,
+        epoch_key_sha256: epoch_key,
+    })
+}
 
+/// Presentation wrapper: build the owned `VerifiedManifest`
+/// (file map, hex strings) from a verified core. Every
+/// field was validated by `verify_manifest_sized`; the
+/// only refusals left are file-table corruption / non-UTF-8
+/// paths, which the parser already excluded (fail-closed
+/// regardless, unit-tested, not Kani-proven).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn present_manifest_sized<
+    const ED_PUB: usize,
+    const PQ_PUB: usize,
+    const ED_SIG: usize,
+    const PQ_SIG: usize,
+    EpochKeyHash,
+    BodyDigest,
+    EdLeg,
+    PqLeg,
+>(
+    bytes: &[u8],
+    pin: &[u8; 32],
+    epoch_key_hash: EpochKeyHash,
+    digest_of: BodyDigest,
+    ed_leg: EdLeg,
+    pq_leg: PqLeg,
+) -> Result<VerifiedManifest, Refused>
+where
+    EpochKeyHash: Fn(&[u8], &[u8]) -> [u8; 32],
+    BodyDigest: Fn(&[u8]) -> [u8; 32],
+    EdLeg: Fn(&[u8], &[u8], &[u8], &[u8]) -> Result<(), Refused>,
+    PqLeg: Fn(&[u8], &[u8], &[u8], &[u8]) -> Result<(), Refused>,
+{
+    let core = verify_manifest_sized::<ED_PUB, PQ_PUB, ED_SIG, PQ_SIG, _, _, _, _>(
+        bytes,
+        pin,
+        epoch_key_hash,
+        digest_of,
+        ed_leg,
+        pq_leg,
+    )?;
+    let frame = core.frame;
     let mut files = BTreeMap::new();
     for entry in frame.files() {
         let (path, file_digest) = entry.ok_or(refuse("manifest file table is corrupt"))?;
@@ -367,8 +428,8 @@ where
     Ok(VerifiedManifest {
         epoch: frame.epoch,
         generation: frame.generation,
-        digest,
-        epoch_key_sha256: epoch_key,
+        digest: core.digest,
+        epoch_key_sha256: core.epoch_key_sha256,
         prev_checkpoint_sha256: hex(frame.prev_checkpoint),
         next_epoch_key_sha256: hex(frame.next_epoch_key),
         files,
