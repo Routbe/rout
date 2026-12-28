@@ -27,7 +27,13 @@ fail=0
 
 run() { # logfile args...
   local log="$1"; shift
-  timeout "${TAMARIN_TIMEOUT:-1800}" "$TAMARIN" "$@" > "$log" 2>&1 || true
+  # Optional proof-search heuristic (ranking only; never a bound,
+  # restriction or model change).  Unset = Tamarin default 's'.
+  local heur=()
+  if [ -n "${TAMARIN_HEURISTIC:-}" ]; then
+    heur+=("--heuristic=$TAMARIN_HEURISTIC")
+  fi
+  timeout "${TAMARIN_TIMEOUT:-1800}" "$TAMARIN" "${heur[@]}" "$@" > "$log" 2>&1 || true
 }
 
 expect_all_verified() { # name theory
@@ -115,7 +121,11 @@ if want main-sources; then
   expect_lemmas main-sources session_state_sources par_record_sources \
     stepup_verified_sources code_record_sources consent_state_sources \
     family_state_sources token_record_sources refresh_record_sources \
-    client_held_sources client_refresh_sources browser_proof_sources
+    client_held_sources client_refresh_sources browser_proof_sources \
+    credential_state_sources sudo_token_sources mint_request_sources \
+    sudo_request_sources device_proof_sources request_sources \
+    dpop_proof_sources rs_request_sources \
+    session_bound_once credential_registered_once family_created_once
 fi
 for lemma in $MAIN_LEMMAS; do
   case "$lemma" in *_sources) continue;; esac
@@ -127,9 +137,13 @@ for lemma in $MAIN_LEMMAS; do
     # otherwise it would be assumed without ever being proved.
     case "$lemma" in
       no_sudo_after_session_revoke)
-        expect_lemmas "main-$lemma" sudo_accept_traces_session "$lemma" ;;
+        expect_lemmas "main-$lemma" sudo_accept_traces_session \
+          session_bound_once "$lemma" ;;
+      no_proof_after_credential_revoke)
+        expect_lemmas "main-$lemma" credential_registered_once "$lemma" ;;
       no_rs_after_family_revoke)
-        expect_lemmas "main-$lemma" rs_accept_traces_family "$lemma" ;;
+        expect_lemmas "main-$lemma" rs_accept_traces_family \
+          family_created_once "$lemma" ;;
       *)
         expect_lemmas "main-$lemma" "$lemma" ;;
     esac

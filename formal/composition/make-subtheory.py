@@ -31,7 +31,8 @@ if mode == "auth":
         "consent_state_sources", "family_state_sources",
         "token_record_sources", "refresh_record_sources",
         "client_held_sources", "client_refresh_sources",
-        "rs_accept_traces_family"])
+        "rs_accept_traces_family", "dpop_proof_sources",
+        "rs_request_sources", "family_created_once"])
 elif mode == "auth2":
     # passkey + sudo + session revocation only (opaque/prf cut too)
     s = drop(cut(s, FAPI, COMP), [
@@ -43,7 +44,8 @@ elif mode == "auth2":
         "consent_state_sources", "family_state_sources",
         "token_record_sources", "refresh_record_sources",
         "client_held_sources", "client_refresh_sources",
-        "rs_accept_traces_family"])
+        "rs_accept_traces_family", "dpop_proof_sources",
+        "rs_request_sources", "family_created_once"])
     s = cut(s, "/* ------------------------------------------------------------- OPAQUE */",
             "/* ------------------------------------------- passkey proof + session */")
     s = cut(s, "/* ---------------------------------------------------------------- PRF */",
@@ -60,7 +62,10 @@ elif mode == "fapi":
         "sudo_accept_needs_device", "no_sudo_after_session_revoke",
         "prf_purpose_separation", "opaque_session_method", "executable_auth",
         "executable_opaque_and_refresh", "sudo_accept_traces_session",
-        "browser_proof_sources"])
+        "browser_proof_sources", "sudo_token_sources",
+        "mint_request_sources", "sudo_request_sources",
+        "device_proof_sources", "request_sources",
+        "session_bound_once"])
 else:
     raise SystemExit(f"unknown mode {mode}")
 dst.write_text(s)

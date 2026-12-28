@@ -206,6 +206,51 @@ provisioned for this organization (jobs queued indefinitely on
 larger runner (more RAM) would remove the need for the
 projection.
 
+## Wave-2: 49/52 to 52/52 without weakening (draft stacked on #104)
+
+At #104 head `fb537adb` CI is 49/52: the three failures are
+exactly the revocation shards above
+(`no_sudo_after_session_revoke` OOM-killed at ~9 min,
+`no_proof_after_credential_revoke` and
+`no_rs_after_family_revoke` hitting the 1800 s Tamarin timeout),
+not falsifications. This draft attacks proof search, not the
+model: no rule premise/conclusion, restriction, lemma statement
+or attacker capability changed, and no `--bound` anywhere.
+
+- Observation-only creation actions (`MintRequestMade`,
+  `SudoRequestMade`, `DeviceProofMade`, `RsRequestMade`,
+  `FamilyCreated`) on the producing rules.
+- Eight new proved `[sources]` lemmas so every remaining linear
+  fact (`CredentialState`, `SudoToken`, `MintRequest`,
+  `SudoRequest`, `DeviceProof`, `Request`, `DpopProof`,
+  `RsRequest`) guides precomputation saturation. Each is true
+  under every `MUTANT_*` build (mutant rules emit the same
+  creation actions), because `[sources]` lemmas are assumed
+  during precomputation for mutant shards too, and each is
+  proved in the `main-sources` shard.
+- Three `[reuse]` uniqueness helpers (`session_bound_once`,
+  `credential_registered_once`, `family_created_once`), each
+  proved in `main-sources` on the full theory and again in the
+  same shard/projection as the revocation lemma using it.
+  `family_created_once` stays true under `MUTANT_NO_G6` (that
+  grant creates a family without `FamilyCreated`), so it cannot
+  block that mutant's falsification.
+- `run-tamarin.sh` accepts `TAMARIN_HEURISTIC` (proof-search
+  ranking only) for shard-level experiments; default unchanged.
+
+Runner limits, honestly: standard `ubuntu-latest` for this
+public repo is 4 vCPU / 16 GB; larger GitHub runners are not
+provisioned for the org and a paid Team plan was rejected
+(Jona, 2026-12-15). The temporary Swiss 8-core/32 GB ephemeral
+runner kit on main (`infra/golf7/tamarin104`, a8-ram32, 90 min
+deadman, ~EUR 0.19) remains the exception path if CI search
+guidance is not enough: it is a temporary proof runner, never a
+continuous production node, so the <=8 GB production-node rule
+does not apply to it, and using it needs its own akkoord for
+the apply. 52/52 is only claimed when CI on this head shows it;
+until then the three revocation lemmas are UNVERIFIED, not
+PASS and not falsified.
+
 ## Residuals, honestly
 
 - **Credential deletion does not revoke existing sessions** in current

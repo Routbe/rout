@@ -108,7 +108,8 @@ rule RevokeSession:
    that verification (the pre-S1 bearer cookie). */
 rule BrowserRequest:
   [ !BrowserSession(user, session), !DeviceKey(user, skDev) ]
-  --[ RequestMade('browser', user, session) ]->
+  --[ RequestMade('browser', user, session)
+    , DeviceProofMade('browser', session, pk(skDev)) ]->
   [ Request('browser', user, session)
   , DeviceProof('browser', session, pk(skDev)) ]
 
@@ -121,7 +122,7 @@ rule AttackerRequest:
    for sessions bound to that key. */
 rule AttackerDeviceProof:
   [ !CompromisedDeviceKey(user, skDev), In(session) ]
-  -->
+  --[ DeviceProofMade('browser', session, pk(skDev)) ]->
   [ DeviceProof('browser', session, pk(skDev)) ]
 
 /* ------------------------------------------------------------- OPAQUE */
@@ -219,14 +220,15 @@ rule BrowserMintRequest:
   [ !BrowserSession(user, session)
   , !BrowserProof(user, method, scope, jti, proofSession)
   , !DeviceKey(user, skDev) ]
-  -->
+  --[ MintRequestMade('browser', user, session, method, scope, jti, proofSession)
+    , DeviceProofMade('browser', session, pk(skDev)) ]->
   [ MintRequest('browser', user, session, method, scope, jti, proofSession)
   , DeviceProof('browser', session, pk(skDev)) ]
 
 rule AttackerMintRequest:
   [ In(session)
   , !CompromisedProof(user, jti, proofSession) ]
-  -->
+  --[ MintRequestMade('attacker', user, session, 'passkey', '*', jti, proofSession) ]->
   [ MintRequest('attacker', user, session, 'passkey', '*', jti, proofSession) ]
 
 rule ServerMintSudo:
@@ -304,13 +306,14 @@ rule SudoTokenAttacker:
 rule BrowserSudoRequest:
   [ !BrowserSession(user, session), !BrowserSudo(user, session, proofJti)
   , !DeviceKey(user, skDev) ]
-  -->
+  --[ SudoRequestMade('browser', user, session, proofJti)
+    , DeviceProofMade('browser', session, pk(skDev)) ]->
   [ SudoRequest('browser', user, session, proofJti)
   , DeviceProof('browser', session, pk(skDev)) ]
 
 rule AttackerSudoRequest:
   [ !CompromisedSudo(user, session, proofJti) ]
-  -->
+  --[ SudoRequestMade('attacker', user, session, proofJti) ]->
   [ SudoRequest('attacker', user, session, proofJti) ]
 
 rule ServerSudoAccept:
@@ -474,6 +477,7 @@ rule AsTokenGrant:
   , Fr(~at), Fr(~refresh), Fr(~family), Fr(~jtiD) ]
   --[ DpopProofCreated(jkt, ~jtiD, code)
     , DpopClaim(jkt, ~jtiD)
+    , FamilyCreated(~family)
     , TokenIssued(~at, jkt, code, 'victim', 'openid profile', 'none', ~family)
     , RefreshIssued(~refresh, ~family, jkt, 'victim')
     , ClientHeld(~at, ~refresh) ]->
@@ -504,14 +508,15 @@ rule MutantTokenGrantNoG6:
 /* ---------------------------------------------------- resource server */
 rule ClientCallResource:
   [ ClientTokens(at), Fr(~jtiD), !DpopKey(skD) ]
-  --[ DpopProofCreated(h(pk(skD)), ~jtiD, at) ]->
+  --[ DpopProofCreated(h(pk(skD)), ~jtiD, at)
+    , RsRequestMade(at, h(pk(skD)), ~jtiD) ]->
   [ DpopProof(h(pk(skD)), ~jtiD, at)
   , RsRequest(at, h(pk(skD)), ~jtiD)
   ]
 
 rule AttackerRsRequest:
   [ In(<at, jkt, jtiD>) ]
-  -->
+  --[ RsRequestMade(at, jkt, jtiD) ]->
   [ RsRequest(at, jkt, jtiD) ]
 
 /* Accept requires a proof from the bound DPoP key for this token, a
@@ -665,6 +670,52 @@ lemma browser_proof_sources [sources]:
      BrowserProof(user, method, scope, jti, proofSession) @ i ==>
      Ex #j. ProofGranted(user, method, scope, jti, proofSession) @ j & #j < #i"
 
+/* Wave-2 sources completion (49/52 -> 52/52 without weakening):
+   every remaining linear fact gets a proved [sources] lemma so
+   precomputation saturation is guided instead of exploding on the
+   three revocation lemmas.  Each statement is true in the default
+   build AND under every MUTANT_* build (mutant rules emit the same
+   creation actions), because [sources] lemmas are assumed during
+   precomputation for the mutant shards too; run-tamarin.sh proves
+   each one in the main-sources shard.  The *Made/FamilyCreated
+   actions above are observation-only: no premise, conclusion,
+   restriction or attacker rule changed. */
+lemma credential_state_sources [sources]:
+  "All user pkP #i. CredentialState(user, pkP) @ i ==>
+     Ex #j. CredentialRegistered(user, pkP) @ j & #j < #i"
+
+lemma sudo_token_sources [sources]:
+  "All chan user session proofJti #i.
+     SudoToken(chan, user, session, proofJti) @ i ==>
+     Ex #j. SudoTokenCreated(chan, user, session) @ j & #j < #i"
+
+lemma mint_request_sources [sources]:
+  "All chan user session method scope jti proofSession #i.
+     MintRequest(chan, user, session, method, scope, jti, proofSession) @ i ==>
+     Ex #j. MintRequestMade(chan, user, session, method, scope, jti, proofSession) @ j & #j < #i"
+
+lemma sudo_request_sources [sources]:
+  "All chan user session proofJti #i.
+     SudoRequest(chan, user, session, proofJti) @ i ==>
+     Ex #j. SudoRequestMade(chan, user, session, proofJti) @ j & #j < #i"
+
+lemma device_proof_sources [sources]:
+  "All chan session devicePk #i.
+     DeviceProof(chan, session, devicePk) @ i ==>
+     Ex #j. DeviceProofMade(chan, session, devicePk) @ j & #j < #i"
+
+lemma request_sources [sources]:
+  "All chan user session #i. Request(chan, user, session) @ i ==>
+     Ex #j. RequestMade(chan, user, session) @ j & #j < #i"
+
+lemma dpop_proof_sources [sources]:
+  "All jkt jtiD at #i. DpopProof(jkt, jtiD, at) @ i ==>
+     Ex #j. DpopProofCreated(jkt, jtiD, at) @ j & #j < #i"
+
+lemma rs_request_sources [sources]:
+  "All at jkt jtiD #i. RsRequest(at, jkt, jtiD) @ i ==>
+     Ex #j. RsRequestMade(at, jkt, jtiD) @ j & #j < #i"
+
 /* ================================================================ lemmas */
 
 lemma executable_auth:
@@ -739,6 +790,29 @@ lemma rs_accept_traces_family [reuse]:
   "All at jkt family #i. RsAccept(at, jkt, family) @ i ==>
      Ex code user scope resource #j.
        TokenIssued(at, jkt, code, user, scope, resource, family) @ j & #j < #i"
+
+/* Uniqueness helpers for the revocation lemmas: a session id is
+   bound once (fresh in every login rule), the credential is
+   registered once (OnlyOnce setup), a family is created once
+   (fresh in AsTokenGrant; the MUTANT_NO_G6 grant creates a family
+   without FamilyCreated, so this stays true under that mutant and
+   never blocks its falsification).  [reuse] lemmas are assumed for
+   later lemmas, so run-tamarin.sh proves each helper in the same
+   shard (same projection) as the revocation lemma using it, and in
+   main-sources on the full theory. */
+lemma session_bound_once [reuse]:
+  "All user session devicePk method user2 devicePk2 method2 #i #j.
+     SessionBound(user, session, devicePk, method) @ i &
+     SessionBound(user2, session, devicePk2, method2) @ j ==> #i = #j"
+
+lemma credential_registered_once [reuse]:
+  "All user pkP user2 pkP2 #i #j.
+     CredentialRegistered(user, pkP) @ i &
+     CredentialRegistered(user2, pkP2) @ j ==> #i = #j"
+
+lemma family_created_once [reuse]:
+  "All family #i #j.
+     FamilyCreated(family) @ i & FamilyCreated(family) @ j ==> #i = #j"
 
 /* Revocation reaches sudo: no accept after the session is revoked.
    MUTANT_NO_REVOCATION falsifies this. */
