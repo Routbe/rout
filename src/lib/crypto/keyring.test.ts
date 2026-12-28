@@ -261,12 +261,20 @@ describe("keyring kid v1 -> v2", () => {
     expect(await rewrapWithKeyring(wrong, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
   });
 
-  it("pepper candidates: broker op when configured, hard fail without broker gate-on", async () => {
+  it("pepper candidates: broker op when configured, hard fail without broker in any gate state", async () => {
     // Gate on + env material + no broker: broken activation
     // shape, throws instead of an env-pepper HMAC in V8.
     const noBroker = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1, ...GATE })!;
     await expect(pepperedHashCandidates(noBroker, "rout-subscriber-hash", "ann@example.org"))
       .rejects.toThrow("kr2_pepper_requires_rust_key_broker");
+    // Gate OFF + env material + no broker: still throws. There is
+    // no runtime env-HMAC rollback path; rollback is deploy-level
+    // (previous generation), never a gate flip.
+    const gateOff = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: V1 })!;
+    await expect(pepperedHashCandidates(gateOff, "rout-subscriber-hash", "ann@example.org"))
+      .rejects.toThrow("kr2_pepper_requires_rust_key_broker");
+    await expect(blindIndexWithKeyring(gateOff, "rout-subscriber-blind", "ann@example.org"))
+      .rejects.toThrow("kr2_blind_index_requires_rust_key_broker");
     await expect(blindIndexWithKeyring(noBroker, "rout-subscriber-blind", "ann@example.org"))
       .rejects.toThrow("kr2_blind_index_requires_rust_key_broker");
     // Broker configured: typed ops on the convention slots,
@@ -306,7 +314,7 @@ describe("keyring kid v1 -> v2", () => {
       .rejects.toThrow("kr2_broker_unreachable");
   });
 
-  it("gate off is a 100% no-op: legacy seal, v1 hash first, rewrap unchanged", async () => {
+  it("gate off: legacy seal + rewrap unchanged; pepper still broker-only (no env-HMAC rollback)", async () => {
     expect(keyringSealingEnabled({})).toBe(false);
     expect(keyringSealingEnabled({ ROUT_KEYRING_KR2_SEALING: "true" })).toBe(false);
     expect(keyringSealingEnabled({ ROUT_KEYRING_KR2_SEALING: "1" })).toBe(true);
@@ -323,8 +331,10 @@ describe("keyring kid v1 -> v2", () => {
       .toEqual({ ciphertext: legacy.ciphertext, iv: legacy.iv, kid: "v1" });
     const wrong = readKeyring("FOO_KEY", { FOO_KEY: V2, FOO_KEY_PREVIOUS: "w".repeat(48) })!;
     expect(await rewrapWithKeyring(wrong, purpose, AAD, legacy.ciphertext, legacy.iv)).toBeNull();
-    const candidates = await pepperedHashCandidates(ring, "rout-subscriber-hash", "ann@example.org");
-    expect(candidates.map((c) => c.kid)).toEqual(["v1", "v2"]);
+    // Pepper has no gate-off legacy path: env material present,
+    // gate off, no broker -> hard throw, never a v1 env hash.
+    await expect(pepperedHashCandidates(ring, "rout-subscriber-hash", "ann@example.org"))
+      .rejects.toThrow("kr2_pepper_requires_rust_key_broker");
   });
 });
 

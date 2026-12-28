@@ -135,8 +135,10 @@ pub fn blind_index(
     Ok(*hmac_sha256(&*key, &[&msg]))
 }
 
-/// Legacy pepper hash for one kid, byte-identical to TS
-/// `hmacHex("{label}-{kid}", material, preimage)`. Material must
+/// Legacy pepper hash for one kid, byte-identical to the former
+/// TS env-HMAC construction `HMAC("{label}-{kid}:{material}",
+/// preimage)` (removed from TS in wave4 block3; this broker op
+/// is now its only implementation). Material must
 /// be UTF-8 because the legacy key is a string concatenation;
 /// non-UTF-8 material refuses instead of inventing an encoding
 /// that would silently orphan stored hashes.

@@ -161,7 +161,7 @@ label, table, column or normalization to rebind.
   value; response `[kid, index32]`, current kid only.
 - **Pepper candidates (0x16, legacy dual-lookup)**: slot
   purpose is the allowlisted legacy label. Byte-identical to
-  TS `pepperedHashCandidates`
+  the former TS env-HMAC construction
   (`HMAC-SHA256("{label}-{kid}:{material}", preimage)`),
   current kid first, previous second, one RPC for the pair —
   existing stored hashes keep matching when env material is
@@ -178,11 +178,11 @@ label, table, column or normalization to rebind.
   plus `blindIndexWithKeyring` / broker-mode
   `pepperedHashCandidates` (`src/lib/crypto/keyring.ts`, slot
   convention `<name>_BLIND` / `<name>_PEPPER`, override via
-  options). Fail-closed: blind always requires the broker;
-  pepper with a broker configured never falls back to the env
-  HMAC, gate-on without a broker throws, only the gate-off
-  legacy path keeps the byte-identical env hash (rollback
-  no-op). 0 raw pepper/key bytes in V8 on the broker path.
+  options). Fail-closed: blind and pepper always require the
+  broker, in every gate state -- there is no runtime env-HMAC
+  rollback path in TS at all (the byte-identical legacy HMAC
+  lives only inside this broker); rollback is deploy-level
+  (previous generation). 0 raw pepper/key bytes in V8.
   Live proof: `ci/kr2-ts-e2e.ts` against the compiled broker
   (pepper byte-identical to legacy TS HMAC, broker-side
   normalization, kind-mismatch/allowlist/shape negatives).
@@ -218,6 +218,25 @@ for the full read timeout, repeatedly.
   kid selection measured — `examples/dudect_kr2.rs` dudect
   gate (|t| < 4.5, first-vs-last mismatch classes, leaky
   canary must go red) runs in CI.
+- Assembly audit (wave4 block3, rustc 1.95.0 release + debuginfo,
+  objdump -d -l on the compiled broker/dudect binaries): the
+  MAC/pepper path has no secret-dependent branch.
+  `hmac_sha256` (516-727 disassembly lines incl. inlined SHA-256)
+  has 12-13 conditional jumps, every one mapped by line info to
+  public-length logic (key-length > 64 shape, block-buffer
+  fill/flush, iterator exhaustion, alloc capacity); 0 div, and
+  the SHA-256 compression itself is straight-line.
+  `<[u8] as ConstantTimeEq>::ct_eq` for the 32-byte committing
+  tag: 0 conditional jumps, 32 `sete`, fully unrolled per byte.
+  `pepper_hash`/`blind_index` memchr branches are on
+  caller-supplied label/preimage/value shape (`contains('\0')`,
+  email split), never on material; the one material-touching
+  scan is `from_utf8` validation, full-length for the valid
+  provisioned material. Conclusion: dudect excursions near the
+  |t| = 4.5 line (locally unpad t = -3.07, tag t = -0.81, kid
+  t = -0.66, all pass) are runner/scheduler noise on ~2-3 us
+  means, not an LLVM-introduced branch; no code change made on
+  that basis. Statistical gate stays as the regression tripwire.
 
 ## Cold-boot unlock (design + swtpm CI flow proof)
 

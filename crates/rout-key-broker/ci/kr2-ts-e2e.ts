@@ -260,6 +260,17 @@ async function main() {
     () => blindIndexWithKeyring(noBroker, "rout-subscriber-blind", "ann@example.org"),
     "kr2_blind_index_requires_rust_key_broker", "blind index without broker throws",
   );
+  // Gate OFF + env material + no broker: pepper still throws.
+  // No runtime env-HMAC rollback path exists; rollback is
+  // deploy-level (previous generation).
+  const gateOff = readKeyring("SUBSCRIBER_ENCRYPTION_KEY", {
+    SUBSCRIBER_ENCRYPTION_KEY: V2,
+    SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS: V1,
+  })!;
+  await throwsWith(
+    () => pepperedHashCandidates(gateOff, "rout-subscriber-hash", "ann@example.org"),
+    "kr2_pepper_requires_rust_key_broker", "pepper gate-off without broker throws (no env-HMAC rollback)",
+  );
 
   const running = await startBroker();
   try {

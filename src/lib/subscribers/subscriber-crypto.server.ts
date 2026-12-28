@@ -9,9 +9,13 @@
  *   row copied to another profile does not decrypt.
  * - De-duplication uses a keyed HMAC, never a plain hash of the address.
  * - Rotation is kid v1 -> v2 via the keyring (src/lib/crypto/keyring.ts),
- *   env-gated: until ROUT_KEYRING_KR2_SEALING is exactly "1" sealing and
- *   the dedup write-hash stay byte-identical to the pre-keyring code
- *   (100% no-op, rollback-safe). Activation sets the gate together with
+ *   env-gated for sealing: until ROUT_KEYRING_KR2_SEALING is exactly "1"
+ *   seals stay byte-identical to the pre-keyring code. The dedup
+ *   pepper hash is broker-only in every gate state (no runtime
+ *   env-HMAC rollback path; rollback is deploy-level, previous
+ *   generation), so this code must ship with the broker pepper
+ *   slot provisioned or subscriberEmailHash(es) fail closed.
+ *   Activation sets the gate together with
  *   SUBSCRIBER_ENCRYPTION_KEY=<new> + SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS=
  *   <old>; legacy untagged rows and pre-s1 kr2 rows keep opening.
  *   Activation additionally requires the Rust Key-Broker kr2 RPC
