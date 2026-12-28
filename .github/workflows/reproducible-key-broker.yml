@@ -106,13 +106,14 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
           rustc -vV
-          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
-          musl-gcc --version | head -1
       - name: Build static musl PIE (same flags as key-broker.yml)
         run: |
           set -euo pipefail
           export SOURCE_DATE_EPOCH=0
-          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-static-pie"
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
           cargo build --release --locked --target x86_64-unknown-linux-musl --bins
       - name: Emit digests
         id: digest
@@ -140,13 +141,14 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
           rustc -vV
-          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
-          musl-gcc --version | head -1
       - name: Build static musl PIE (same flags as key-broker.yml)
         run: |
           set -euo pipefail
           export SOURCE_DATE_EPOCH=0
-          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-static-pie"
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
           cargo build --release --locked --target x86_64-unknown-linux-musl --bins
       - name: Emit digests
         id: digest

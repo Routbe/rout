@@ -104,7 +104,10 @@ jobs:
         run: |
           set -euo pipefail
           export SOURCE_DATE_EPOCH=0
-          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-static-pie"
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
           for d in a b; do
             CARGO_TARGET_DIR="$RUNNER_TEMP/target-$d" cargo build --release --locked \
               --target x86_64-unknown-linux-musl --bins
