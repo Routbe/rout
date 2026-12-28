@@ -1,0 +1,50 @@
+# 3-zone immutable-node policy verifier (infra/zones): deterministic
+# stdlib validator for dm-verity + nftables + systemd hardening per
+# Edge / Connector-Broker / Core zone, with negative mutation tests
+# (a weakened policy must fail), real nftables syntax check, and
+# runtime packet-drop tests in Linux network namespaces (shipped
+# node.nft loaded verbatim per zone; allowed connects, denied --
+# incl. SSH and all core egress -- times out, forward drops even
+# with ip_forward=1). Namespaces are created and deleted on the
+# runner; the runner host ruleset is never touched. If the runner
+# cannot create namespaces the step exits BLOCKED (red), never a
+# silent pass. dm-verity hashes stay PINNED_AT_BUILD templates.
+# Path-filtered.
+name: Zones policy
+
+on:
+  pull_request:
+    paths:
+      - "infra/zones/**"
+      - "infra/tests/test_zones_policy.py"
+      - ".github/workflows/zones-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zones-policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 3-zone policy verifier + mutation negatives
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Policy verifier (shipped zones)
+        run: python3 infra/zones/verify.py
+      - name: Mutation tests (weakened policy must fail)
+        run: python3 -m unittest infra.tests.test_zones_policy -v
+      - name: nftables syntax (real nft parser)
+        run: |
+          for zone in edge connector-broker core; do
+            sudo nft -c -f "infra/zones/$zone/node.nft"
+            echo "nft syntax OK: $zone"
+          done
+      - name: Runtime packet-drop tests (real netns + veth, shipped node.nft)
+        run: sudo infra/zones/netns_test.sh

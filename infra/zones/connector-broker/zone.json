@@ -1,0 +1,21 @@
+{
+  "zone": "connector-broker",
+  "description": "connector broker; inbound from edge only, egress to core:8443 and provider APIs:443",
+  "allowed_inbound_tcp": [
+    8443
+  ],
+  "allowed_egress_tcp": [
+    443,
+    8443
+  ],
+  "allowed_capabilities": [],
+  "verity": {
+    "required": true,
+    "root_readonly": true,
+    "mode": "restart",
+    "hash_algorithm": "sha256",
+    "root_hash": "PINNED_AT_BUILD",
+    "template": true,
+    "overlay_writable": false
+  }
+}

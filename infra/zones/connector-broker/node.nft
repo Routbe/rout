@@ -1,0 +1,24 @@
+#!/usr/sbin/nft -f
+# connector-broker zone node firewall (ADR-000 3-zone: Edge / Connector-Broker / Core).
+# Default-drop everywhere; accepts are exactly zone.json's allowlist.
+flush ruleset
+table inet rout_connector_broker {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    tcp dport 8443 accept
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oifname "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    tcp dport 443 accept
+    tcp dport 8443 accept
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+  }
+}
