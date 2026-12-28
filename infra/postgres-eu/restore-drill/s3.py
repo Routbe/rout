@@ -108,10 +108,10 @@ def main(argv):
             "<Rule><DefaultRetention><Mode>COMPLIANCE</Mode>"
             f"<Days>{days}</Days></DefaultRetention></Rule></ObjectLockConfiguration>"
         ).encode()
-        status, _, data = request("PUT", b, "object-lock", body)
+        status, _, data = request("PUT", b, "object-lock=", body)
         return emit(status, data)
     if cmd == "get-lock-config":
-        status, _, data = request("GET", b, "object-lock")
+        status, _, data = request("GET", b, "object-lock=")
         sys.stdout.write(data.decode(errors="ignore") + "\n")
         return emit(status, data)
     if cmd == "put":

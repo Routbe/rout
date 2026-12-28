@@ -25,9 +25,8 @@ set -euo pipefail
 PG_IMAGE="postgres:18.1-alpine@sha256:d326bec58d3de8d239df60475941522342723934a2598ae59a0281f077681462"
 # SeaweedFS: MinIO community images are no longer anonymously
 # pullable (Docker Hub repo removed, quay.io 401), so the local
-# Object Lock store is SeaweedFS. Tag-pinned here; the drill
-# prints the resolved digest and the pin is tightened to it.
-S3_IMAGE="chrislusf/seaweedfs:4.55"
+# Object Lock store is SeaweedFS, digest-pinned.
+S3_IMAGE="chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9"
 DRILL_IMAGE="rout-pg-pitr:ci"
 SRC="rout-pitr-src"; DST="rout-pitr-dst"; S3C="rout-pitr-s3"
 SRC_PORT=54341; DST_PORT=54342; S3_PORT=8333; TLS_PORT=18443
@@ -70,9 +69,12 @@ docker run -d --name "$S3C" --network host \
   -ip=127.0.0.1 -ip.bind=0.0.0.0 -dir=/data \
   -master.volumeSizeLimitMB=1024 -volume.max=8 >/dev/null
 for _ in $(seq 1 60); do
-  curl -sf "http://127.0.0.1:$S3_PORT/" >/dev/null 2>&1 && break
+  # Any HTTP answer (403 unsigned is expected) means S3 is up.
+  CODE="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$S3_PORT/" || true)"
+  [ "$CODE" != "000" ] && break
   sleep 2
 done
+[ "${CODE:-000}" != "000" ] || { docker logs "$S3C" | tail -n 30; fail "S3 store did not come up"; }
 s3 create-bucket-lock
 pass "bucket created with Object Lock enabled at creation"
 s3 put-lock-config 1
