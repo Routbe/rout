@@ -173,6 +173,10 @@ echo "source data_directory: $SRC_DATA"
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout stanza-create
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout check
 pass "stanza-create + check against locked encrypted S3 repo"
+# Archive attempts before the stanza existed necessarily failed;
+# reset the counters so the drill asserts zero failures for the
+# backup + WAL + PITR window that follows.
+psql_src -qc "SELECT pg_stat_archiver_reset()" >/dev/null
 
 psql_src >/dev/null <<'SQL'
 CREATE TABLE public.pitr_probe (id int PRIMARY KEY, note text NOT NULL);
