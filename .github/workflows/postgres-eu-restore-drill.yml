@@ -1,0 +1,40 @@
+# WORM restore drill in CI (prep for #325): real PostgreSQL 18
+# containers, pg_dump -> age (ephemeral CI key) -> write-once store
+# -> age-decrypt -> restore into fresh PG18 -> FORCE RLS +
+# INSERT-only audit negative probes -> teardown. Synthetic data
+# only; no production database, secret or network target. This
+# proves the logical-backup + age custody path, not pgBackRest
+# PITR or Object Lock (WORM-PROOF.md canary stays the gate there).
+name: PostgreSQL EU restore drill
+
+on:
+  pull_request:
+    paths:
+      - "infra/postgres-eu/restore-drill/**"
+      - "infra/postgres-eu/postgres/roles.sql"
+      - ".github/workflows/postgres-eu-restore-drill.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pg-eu-restore-drill-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    name: age restore drill on PostgreSQL 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install age (ephemeral-key tooling)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age
+          age --version
+      - name: Run restore drill (real containers, negative probes)
+        run: infra/postgres-eu/restore-drill/drill.sh
