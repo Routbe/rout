@@ -134,8 +134,8 @@ FROM pg_class
 WHERE relname IN ('users_synth', 'security_audit_logs');
 SQL
 pass "FORCE RLS present on restored users + audit tables"
-[ "$(psql_dst -Atc "SELECT count(*) FROM public.users_synth")" = "2" ]
-[ "$(psql_dst -Atc "SELECT current_hash FROM public.security_audit_logs WHERE id = 1")" = "head-hash-synthetic" ]
+[ "$(psql_dst -qAtc "SELECT count(*) FROM public.users_synth")" = "2" ]
+[ "$(psql_dst -qAtc "SELECT current_hash FROM public.security_audit_logs WHERE id = 1")" = "head-hash-synthetic" ]
 pass "restored row counts + audit head exact"
 
 # CI-only login fixtures (production roles stay cert-only).
@@ -184,7 +184,7 @@ probe_eq rout_runtime_app "$APP_PW" "f" \
   "negative: grant-self attempt leaves app without audit UPDATE" \
   "BEGIN; SET ROLE rout_app; GRANT UPDATE ON public.security_audit_logs TO rout_app; SELECT has_table_privilege('rout_app', 'public.security_audit_logs', 'UPDATE'); ROLLBACK"
 # FORCE binds the owner: rout_owner has no users policy, sees none.
-[ "$(psql_dst -Atc "SET ROLE rout_owner; SELECT count(*) FROM public.users_synth")" = "0" ]
+[ "$(psql_dst -qAtc "SET ROLE rout_owner; SELECT count(*) FROM public.users_synth")" = "0" ]
 pass "FORCE RLS binds table owner rout_owner (0 rows, no owner policy)"
 
 echo "RESTORE DRILL PASS: $CHECKS checks (incl. negatives), teardown via trap"
