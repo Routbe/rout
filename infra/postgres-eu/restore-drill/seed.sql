@@ -4,13 +4,11 @@
 --   users_synth:        FORCE RLS, per-subject policy (GUC-bound)
 --   security_audit_logs: INSERT-only for the app capability,
 --                        admin read-only (roles.sql audit contract)
--- Run after roles.sql on a fresh cluster; objects are owned by
--- rout_owner (via rout_migrator SET ROLE) so FORCE RLS binds the
--- owner too. roles.sql is re-run after this file so its audit
+-- Run after roles.sql on a fresh cluster; ownership is handed to
+-- rout_owner so FORCE RLS binds the owner too. roles.sql is
+-- re-run after this file so its audit
 -- block (revoke UPDATE/DELETE/TRUNCATE, admin read policy) applies.
 \set ON_ERROR_STOP on
-
-SET ROLE rout_owner;
 
 CREATE TABLE public.users_synth (
   id uuid PRIMARY KEY,
@@ -49,4 +47,6 @@ CREATE TABLE public.schema_migrations (
 );
 INSERT INTO public.schema_migrations VALUES ('0338_synthetic.sql', 'synthetic-checksum');
 
-RESET ROLE;
+ALTER TABLE public.users_synth OWNER TO rout_owner;
+ALTER TABLE public.security_audit_logs OWNER TO rout_owner;
+ALTER TABLE public.schema_migrations OWNER TO rout_owner;
