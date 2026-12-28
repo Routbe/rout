@@ -44,7 +44,7 @@ export SOURCE_DATE_EPOCH=0 ZERO_AR_DATE=1 CARGO_INCREMENTAL=0
 # musl-host rust-lld embed different LLD version strings there
 # (only content diff found by section/strings diagnostics).
 export CARGO_BUILD_JOBS=1 LC_ALL=C TZ=UTC
-export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none"
+export RUSTFLAGS="--remap-path-prefix=/build=. --remap-path-prefix=/tmp/cargo=.cargo-home --remap-path-prefix=/tmp/rustup=.rustup --remap-path-prefix=$SYSROOT=.sysroot -C target-feature=+crt-static -C relocation-model=pic -C target-cpu=generic -C linker=rust-lld -C linker-flavor=ld.lld -C link-arg=--build-id=none -C link-arg=--sort-section=name"
 cargo build --release --locked --target x86_64-unknown-linux-musl \
   --no-default-features --features activate --bin rout-activate
 mkdir -p "$(dirname "$OUT")"
