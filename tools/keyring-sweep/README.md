@@ -1,4 +1,4 @@
-# Keyring sweep runner + blind-index dual-lookup (draft)
+# Keyring sweep runner + pepper dual-lookup (draft)
 
 Follow-up to #340 (keyring kid v1→v2 dual-open/rewrap, merged
 env-gated) and #347 (Rust Key-Broker kr2 zone, draft stacked
@@ -9,24 +9,26 @@ layer.
 
 ## What is wired
 
-- **Broker blind-index op `0x15`** (`crates/rout-key-broker`):
-  slot + purpose + hash label + preimage → current + previous
-  pepper candidates in one typed RPC. Material never leaves the
-  broker. The `(purpose, hash_label)` pair must be on the
-  compile-time allowlist (today only
-  `rout-subscriber-aes`/`rout-subscriber-hash`); anything else is
-  refused before the breaker, so this is not a generic HMAC
-  oracle. The legacy TS hash form
+- **Broker pepper-candidates op `0x16`** (`crates/rout-key-broker`,
+  #347): typed RPC on an allowlisted pepper slot (kind 3,
+  purpose = legacy hash label, here
+  `SUBSCRIBER_ENCRYPTION_KEY_PEPPER` / `rout-subscriber-hash`)
+  returning current + previous candidates in one call. Material
+  never leaves the broker; there is no label/table/normalization
+  field to rebind, kind must match opcode, and attempts spend
+  the dedicated index breaker (600/min), tighter than seal/open:
+  a compromised app gets a bounded dictionary-attack surface,
+  named here, not hidden. The legacy TS hash form
   `HMAC-SHA256(key="{label}-{kid}:{material}")` is reproduced
-  byte-identically (unit vectors in `kr2.rs`), or dual-lookup
-  would miss every pre-rotation row. Allowlisted attempts spend
-  the shared kr2 breaker budget: a compromised app gets a
-  bounded dictionary-attack surface, named here, not hidden.
-- **TS client + keyring**: `kr2BrokerBlindIndex` in
-  `keyring-broker.server.ts`; `pepperedHashCandidates` in
-  broker-only mode now calls it (purpose label required,
-  fail-closed without broker/purpose). Subscriber hash callers
-  pass the AES purpose label. Material-mode behaviour unchanged.
+  byte-identically, or dual-lookup would miss every pre-rotation
+  row. (Restacked 2026-12-28 onto #347's blind 0x15 / pepper
+  0x16 split; this PR's earlier own 0x15 pair-allowlist op is
+  superseded and removed in the merge resolution.)
+- **TS client + keyring**: `kr2BrokerPepperCandidates` in
+  `keyring-broker.server.ts`; `pepperedHashCandidates` routes
+  through it whenever a broker is configured (slot convention
+  `<name>_PEPPER`), fail-closed with no env-pepper fallback;
+  gate-on without a broker throws, gate-off legacy unchanged.
 - **Sweep runner** (`sweep.ts`): claim+journal transaction →
   broker open / dual-lookup hash check / rewrap seal / verify
   (no DB transaction held across broker calls) → CAS update +
@@ -37,7 +39,7 @@ layer.
   window. A row that does not open, or whose stored hash is not
   a dual-lookup candidate for the opened plaintext, aborts the
   run untouched. Window ring required (legacy rows need v1
-  material to open; s1 seal + blind-index via broker; env
+  material to open; s1 seal + pepper candidates via broker; env
   material removed after sweep + dual-lookup close);
   counts only on stdout.
 - **Dual-lookup join draft** (`schema.sql`):
@@ -67,13 +69,12 @@ dual-lookup join cases. Ephemeral synthetic material only.
   reviewed migration + generation + akkoord. The runner refuses
   without `KEYRING_SWEEP_CONFIRM`.
 - Subscriber purpose only. Other never-blind-16 purposes adopt
-  by adding their `(purpose, hash_label)` pair to the broker
-  allowlist in a reviewed change — deliberately not runtime
-  configurable.
+  by provisioning their own pepper/blind slots in a reviewed
+  change — deliberately not runtime configurable.
 - No caller is migrated to broker-only mode by this PR; gate,
   provisioning slot and epoch wiring stay per-key GO decisions.
-- Breaker budget (3000/min shared kr2) needs a real sweep-size
-  number before activation; a large sweep must pace or raise it
+- Index breaker budget (600/min) needs a real sweep-size number
+  before activation; a large sweep must pace or raise it
   deliberately, never silently.
 - Draft only: no merge, no deploy, no production key/database,
   gen59 frozen.

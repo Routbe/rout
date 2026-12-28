@@ -8,7 +8,7 @@
  * verify, rerun again (must migrate 0). Invariants asserted from
  * the database + broker, not from runner self-report alone:
  * row count unchanged, every non-empty row opens via the broker
- * as kr2.v2.s1, stored hash equals the current blind-index
+ * as kr2.v2.s1, stored hash equals the current pepper
  * candidate, journal has a done row per migrated row, no row
  * lost or corrupted. Plus deterministic CAS-miss (concurrent
  * change never overwritten), duplicate-hash (unique constraint
@@ -72,7 +72,15 @@ function provisioning(): Uint8Array {
     lp("SUBSCRIBER_ENCRYPTION_KEY"), lp(PURPOSE.label), new Uint8Array([1, 2]),
     lp(V2), lp(V1), lp("subscriber:"),
   ]);
-  const body = cat([enc.encode("RKB2PROV"), lp(seeds), new Uint8Array([1]), slot]);
+  // Pepper slot kind 3: purpose is the legacy hash label, same
+  // material pair; dual-lookup candidates via typed op 0x16.
+  const pepperSlot = cat([
+    lp("SUBSCRIBER_ENCRYPTION_KEY_PEPPER"), lp(HASH_LABEL),
+    new Uint8Array([3, 2]), lp(V2), lp(V1),
+  ]);
+  const body = cat([
+    enc.encode("RKB2PROV"), lp(seeds), new Uint8Array([2]), slot, pepperSlot,
+  ]);
   const out = new Uint8Array(4 + body.length);
   new DataView(out.buffer).setUint32(0, body.length);
   out.set(body, 4);
@@ -124,11 +132,15 @@ const legacyRing = (): Keyring => {
   if (!ring) throw new Error("legacy ring null");
   return ring;
 };
-const windowRing = (): Keyring => {
+const windowRing = (r: Running): Keyring => {
+  // Gate on + window material + broker: pepper candidates route
+  // through the broker op, never an env-pepper fallback.
   const ring = readKeyring("SUBSCRIBER_ENCRYPTION_KEY", {
     ROUT_KEYRING_KR2_SEALING: "1",
     SUBSCRIBER_ENCRYPTION_KEY: V2,
     SUBSCRIBER_ENCRYPTION_KEY_PREVIOUS: V1,
+    ROUT_KEY_BROKER_KR2_SOCKET: join(r.runtime, "kr2.sock"),
+    ROUT_KEY_BROKER_EPOCH: "1",
   });
   if (!ring) throw new Error("window ring null");
   return ring;
@@ -148,7 +160,7 @@ async function resetAndSeed(running: Running) {
     const sealed = await sealWithKeyring(
       legacy, PURPOSE, `subscriber:${OWNER}:root`, email,
     );
-    const [hash] = await pepperedHashCandidates(legacy, HASH_LABEL, email, PURPOSE.label);
+    const [hash] = await pepperedHashCandidates(legacy, HASH_LABEL, email);
     await sql`
       insert into keyring_sweep_fixture.sweep_rows
         (id, owner_user_id, space, email_hash, email_ciphertext, email_iv)
@@ -161,7 +173,7 @@ async function resetAndSeed(running: Running) {
     ring, PURPOSE, `subscriber:${OWNER}:root`, "current@example.test",
   );
   const [currentHash] = await pepperedHashCandidates(
-    ring, HASH_LABEL, "current@example.test", PURPOSE.label,
+    ring, HASH_LABEL, "current@example.test",
   );
   await sql`
     insert into keyring_sweep_fixture.sweep_rows
@@ -169,7 +181,7 @@ async function resetAndSeed(running: Running) {
     values (${rowId(100)}, ${OWNER}, 'root', ${currentHash!.hash},
             ${current.ciphertext}, ${current.iv})`;
   const [emptyHash] = await pepperedHashCandidates(
-    legacy, HASH_LABEL, "gone@example.test", PURPOSE.label,
+    legacy, HASH_LABEL, "gone@example.test",
   );
   await sql`
     insert into keyring_sweep_fixture.sweep_rows
@@ -216,7 +228,7 @@ async function assertConverged(running: Running, label: string) {
     );
     check(pt !== null, `${label}: row ${row.id.slice(-4)} opens via broker`);
     const candidates = await pepperedHashCandidates(
-      ring, HASH_LABEL, pt!.plaintext, PURPOSE.label,
+      ring, HASH_LABEL, pt!.plaintext,
     );
     check(row.email_hash === candidates[0]!.hash && candidates.length === 2,
       `${label}: row ${row.id.slice(-4)} hash is current dual-lookup candidate`);
@@ -271,7 +283,7 @@ for (const killPoint of KILL_POINTS) {
   try {
     await resetAndSeed(running);
     const candidates = await pepperedHashCandidates(
-      windowRing(), HASH_LABEL, "user0@example.test", PURPOSE.label,
+      windowRing(running), HASH_LABEL, "user0@example.test",
     );
     check(candidates.length === 2 && candidates[0]!.kid === "v2",
       "dual-lookup: candidates [v2, v1] in window");
@@ -283,7 +295,7 @@ for (const killPoint of KILL_POINTS) {
     check(existing!.outcome === "existing",
       "dual-lookup: v1-hash person found, no second identity");
     const fresh = await pepperedHashCandidates(
-      windowRing(), HASH_LABEL, "fresh@example.test", PURPOSE.label,
+      windowRing(running), HASH_LABEL, "fresh@example.test",
     );
     const [inserted] = await sql<{ outcome: string }[]>`
       select keyring_sweep_fixture.join_dual_lookup(
@@ -331,7 +343,7 @@ for (const killPoint of KILL_POINTS) {
     const legacy = legacyRing();
     const email = "user1@example.test";
     const sealed = await sealWithKeyring(legacy, PURPOSE, `subscriber:${OWNER}:root`, email);
-    const candidates = await pepperedHashCandidates(windowRing(), HASH_LABEL, email, PURPOSE.label);
+    const candidates = await pepperedHashCandidates(windowRing(running), HASH_LABEL, email);
     await sql`
       insert into keyring_sweep_fixture.sweep_rows
         (id, owner_user_id, space, email_hash, email_ciphertext, email_iv)

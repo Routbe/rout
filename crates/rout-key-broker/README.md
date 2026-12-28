@@ -15,7 +15,7 @@ unwrap operation to abuse, so bulk exfiltration of key material is
 impossible by construction and signature-oracle abuse is bounded
 per zone by the breaker.
 
-## Broker (`rout-key-broker`, Rust, <2600 LOC incl. gate + tests)
+## Broker (`rout-key-broker`, Rust, <3550 LOC incl. gate + tests)
 
 - `#![forbid(unsafe_code)]` in every target (CI greps for stray
   `unsafe`); syscall wrappers are pinned safe-API crates
@@ -142,7 +142,96 @@ at all: 0 raw key bytes in V8 on the s1 path.
   and the matching provisioning slot. Env material may remain
   during the migration window for legacy/pre-s1 open and the
   pepper hash; removing it is gated on a completed rewrap batch
-  plus a broker pepper op (not in this PR, named gap).
+  (broker pepper op + TS wiring done, below).
+
+## Blind index + pepper candidates (kr2 zone, opcodes 0x15/0x16)
+
+Typed deterministic-index ops, **not** generic HMAC oracles.
+Provisioning slot kinds 3 (pepper) and 4 (blind) allowlist the
+exact binding before any value is seen; the caller supplies
+only `[slot, purpose, value]` — there is no field for material,
+label, table, column or normalization to rebind.
+
+- **Blind index (0x15, new writes)**: slot fixes
+  (purpose, table, column, normalization). Normalization is a
+  closed enum applied inside the broker (`EmailV1`: trim +
+  ASCII-lowercase + strict shape, non-ASCII refuses;
+  `ExactV1`: exact UTF-8). HKDF-SHA256 domain-separated
+  derivation (`rout-blind-index-v1`) + HMAC over the normalized
+  value; response `[kid, index32]`, current kid only.
+- **Pepper candidates (0x16, legacy dual-lookup)**: slot
+  purpose is the allowlisted legacy label. Byte-identical to
+  TS `pepperedHashCandidates`
+  (`HMAC-SHA256("{label}-{kid}:{material}", preimage)`),
+  current kid first, previous second, one RPC for the pair —
+  existing stored hashes keep matching when env material is
+  removed. New code stores blind indexes, not pepper hashes.
+- A seal/open slot cannot be probed as an index oracle (kind
+  must match opcode exactly, allowlist status), and both ops
+  share a dedicated **index breaker (600/min default)**,
+  tighter than seal/open: a deterministic index over
+  low-entropy values is a dictionary oracle by construction.
+- TS wiring done: `kr2BrokerBlindIndex` /
+  `kr2BrokerPepperCandidates` typed client
+  (`src/lib/crypto/keyring-broker.server.ts`, strict response
+  shape: pepper is exactly `[v1]` or `[v2, v1]`, 32-byte hashes)
+  plus `blindIndexWithKeyring` / broker-mode
+  `pepperedHashCandidates` (`src/lib/crypto/keyring.ts`, slot
+  convention `<name>_BLIND` / `<name>_PEPPER`, override via
+  options). Fail-closed: blind always requires the broker;
+  pepper with a broker configured never falls back to the env
+  HMAC, gate-on without a broker throws, only the gate-off
+  legacy path keeps the byte-identical env hash (rollback
+  no-op). 0 raw pepper/key bytes in V8 on the broker path.
+  Live proof: `ci/kr2-ts-e2e.ts` against the compiled broker
+  (pepper byte-identical to legacy TS HMAC, broker-side
+  normalization, kind-mismatch/allowlist/shape negatives).
+
+## IPC slowloris boundary (nonblocking bounded connections)
+
+The serve loop is a nonblocking per-connection state machine
+(Reading -> Writing -> Draining), never a blocking handle:
+one stalled or drip-feeding peer previously froze every zone
+for the full read timeout, repeatedly.
+
+- Bounded table: 64 connections global, 16 per zone, 32 per
+  peer uid; over-limit connections close without dispatch
+  (answering would consume the slot the limit bounds).
+  Worst-case buffered bytes are a fixed ~16 MiB ceiling.
+- Deadlines (monotonic, pure arithmetic in `src/ipc.rs`):
+  frame complete within 2 s absolute from accept, 500 ms
+  no-progress idle, response written within 2 s, post-response
+  drain 100 ms / 128 KiB. Drip-feeding resets idle, never the
+  absolute bound.
+- Fairness: at most 8 accepts per listener and 16 KiB read
+  per connection per pass; the loop sleeps 1 ms only when a
+  full pass made no progress.
+- `O_NONBLOCK` via fcntl (seccomp-allowlisted), not std
+  `set_nonblocking` (ioctl FIONBIO, deliberately not in the
+  allowlist); failure to set it closes the connection.
+- E2E stress proof: 32-concurrent burst, 16 stalled kr2 peers
+  with identity served <1 s, 17th over-limit closed, idle
+  deadline frees slots, drip-feed killed at the 2 s absolute
+  deadline with legit traffic flowing throughout.
+- Constant-time: committing-tag compare (`subtle`), unpad pad
+  scan is a fold over every pad byte (was `any()` early-exit),
+  kid selection measured — `examples/dudect_kr2.rs` dudect
+  gate (|t| < 4.5, first-vs-last mismatch classes, leaky
+  canary must go red) runs in CI.
+
+## Cold-boot unlock (design + swtpm CI flow proof)
+
+`deploy/COLD-BOOT-UNLOCK.md`: 2-of-3 Shamir split of the
+bundle key — TPM2-sealed share (systemd-creds, PCR 7+11+14
+signed policy), host-credential share, operator age-PQ share —
+so no single on-disk artifact is a naked KEK. Unattended
+A+B reboot and operator cold-boot modes with honest limits
+(hypervisor RAM/vTPM snapshot is out of scope; vTPM on v9 is
+UNVERIFIED until staging-proven). Nothing installed.
+`ci/cold-boot-swtpm.py` proves the seal -> PCR-check -> unseal
+-> stdin-fd flow plus wrong-PCR refusal against swtpm in CI;
+swtpm is a software TPM and proves flow, not hardware trust --
+production requires a physical TPM2 or staging-proven vTPM.
 
 ## Release gate (`rout-release-gate verify`)
 
@@ -166,7 +255,7 @@ on the token, never in this binary.
 fmt, clippy `-D warnings`, unit tests (inclusion proofs for every
 tree size 1..17 and index, every gate negative, kr2 s1 golden
 vectors byte-exact + hardware-AES gate + kr2 negatives incl.
-strict unpad, IPC schema exactness), LOC (<2600 incl.
+strict unpad, IPC schema exactness), LOC (<3550 incl.
 `src/kr2.rs` + `src/ipc.rs`; budget raised from 2000 for this
 block, counted not hidden) + unsafe gates, reproducible
 static-PIE double build, then `ci/e2e.py` against the real musl
@@ -216,7 +305,8 @@ bulk breaker, peer deny, throw-without-broker.
   no caller config is set. Activation (gate + socket/epoch env +
   provisioning slot + app-uid peer access) needs its own GO;
   removing env material additionally needs the rewrap batch done
-  and a broker pepper op.
+  (broker pepper op + TS wiring done; provisioning the pepper
+  slot is part of activation).
 
 ### Hard wiring requirement: TS-open is Rust-only (done in this stack)
 
@@ -227,8 +317,9 @@ the pure-JS decrypt path, and the TS s1 open APIs throw without
 a broker like the seal APIs. Rollback readability of s1 rows is
 preserved through the broker open op, never by keeping a
 pure-JS AES fallback alive. The remaining custody gap is
-env-held material for legacy/pre-s1 open + pepper during the
-migration window, named above.
+env-held material for legacy/pre-s1 open during the migration
+window, named above (pepper routes through the broker once
+configured).
 
 ### Tiered cargo-vet norm (2026-12-27)
 
@@ -255,6 +346,22 @@ This lockfile: 72 crate names = 54 Tier 0 + 17 Tier 1 + 1
 first-party (`rout-key-broker`). Registration makes the debt
 visible and ratcheted; it does not audit it away.
 
+`crates/rout-crypto-core` Tier 0 debt closed 2026-12-28: the 74
+unaudited Tier 0 exemptions (aes/argon2/blake3/curve25519-dalek/
+der/elliptic-curve/getrandom/libc/ml-dsa/ml-kem/opaque-ke/p256/
+serde/voprf/vsss-rs/x25519-dalek/x509-cert and their generation-
+skew duplicates) each got a first-party audit in that crate's
+`supply-chain/audits.toml` (what was reviewed, unsafe/build/io
+surface, scope limits for large/generated crates stated in the
+note; blake3 note names the cc-assembled SIMD FFI plainly).
+Result: 107/107 Tier 0 package versions audited, 0 Tier 0
+exemptions, 22 Tier 1 exemptions remain ratcheted
+(`cargo vet check`: 120 fully audited, 22 exempted). Duplicate
+versions (der 0.7/0.8, elliptic-curve 0.13/0.14, rand_core
+0.6/0.10, ...) are upstream generation skew between the
+opaque-ke/dalek graph and the RustCrypto 0.11 graph; removing
+them needs upstream bumps, not a feature toggle found here.
+
 ## Honest gaps (before any merge/deploy akkoord)
 
 - **Hardware key is simulated in CI** (ephemeral software key).
@@ -271,16 +378,18 @@ visible and ratcheted; it does not audit it away.
   in-process; the TS kr2 client is wired and e2e-proven but no
   production env config or slot exists. Wiring each zone is its
   own generation + GO, identity last. The kr2 breaker cap
-  (3000/min) and single-threaded loop need a real traffic number
+  (3000/min), index cap (600/min) and the loop need real traffic numbers
   before activation; epoch config distribution to app processes
   is part of that generation.
 - Epoch persistence is single-file pwrite+fsync (checksummed,
   fail-closed on corruption); a torn write bricks startup until
   operator repair — deliberate, but the runbook for that repair
   (and breaker-trip alerting to rout-alert) is not written.
-- Single-threaded accept loop, one request per connection: fine
-  for signing rates, not load-tested; identity 3000/min cap needs
-  a real traffic number before production.
+- Single-threaded nonblocking loop, one request per connection,
+  bounded connection table + deadlines (above): burst/stalled/
+  drip stress is e2e-proven, sustained production load is not;
+  identity 3000/min and index 600/min caps need real traffic
+  numbers before production.
 - Landlock ABI v3 + seccomp are x86_64/Linux-only; the broker is
   not portable to the app containers as-is and needs its own
   systemd unit/UID on v9 (example in `deploy/`), which is a host

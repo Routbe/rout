@@ -15,7 +15,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   KR2_BROKER_MAX_FRAME,
   Kr2BrokerError,
+  kr2BrokerBlindIndex,
   kr2BrokerOpenFreeForm,
+  kr2BrokerPepperCandidates,
   kr2BrokerSealContext,
   kr2BrokerSealFreeForm,
   readKr2BrokerConfig,
@@ -227,5 +229,63 @@ describe("kr2 broker client (test double; real proof in #347 e2e)", () => {
     expect(() => readKr2BrokerConfig({
       ROUT_KEY_BROKER_KR2_SOCKET: "/run/x.sock", ROUT_KEY_BROKER_EPOCH: "0",
     })).toThrow(Kr2BrokerError);
+  });
+
+  it("blind index + pepper candidates: exact frames, strict response shape", async () => {
+    const hashV2 = new Uint8Array(32).fill(0xab);
+    const hashV1 = new Uint8Array(32).fill(0xcd);
+    const { config, requests } = await fakeBroker((req) =>
+      req.opcode === 0x15
+        ? responseFrame(0, [enc.encode("v2"), hashV2])
+        : responseFrame(0, [enc.encode("v2"), hashV2, enc.encode("v1"), hashV1]),
+    );
+    const blind = await kr2BrokerBlindIndex(
+      config, "FOO_KEY_BLIND", "rout-subscriber-blind", "ann@example.org",
+    );
+    expect(blind).toEqual({ kid: "v2", indexHex: "ab".repeat(32) });
+    const pepper = await kr2BrokerPepperCandidates(
+      config, "FOO_KEY_PEPPER", "rout-subscriber-hash", "ann@example.org",
+    );
+    expect(pepper).toEqual([
+      { kid: "v2", hashHex: "ab".repeat(32) },
+      { kid: "v1", hashHex: "cd".repeat(32) },
+    ]);
+    // Schema is [slot, purpose, value] for both ops: no material,
+    // label, table/column or normalization field exists to send.
+    expect(requests.map((r) => r.opcode)).toEqual([0x15, 0x16]);
+    for (const req of requests) {
+      expect(req.fields.length).toBe(3);
+      expect(new TextDecoder().decode(req.fields[2]!)).toBe("ann@example.org");
+    }
+  });
+
+  it("index ops throw on every refusal and malformed candidate shape", async () => {
+    const hash = new Uint8Array(32).fill(1);
+    const cases: { fields: Uint8Array[]; status?: number; needle: string }[] = [
+      { fields: [], status: 9, needle: "kr2_broker_index_refused_status_9" },
+      { fields: [], status: 6, needle: "kr2_broker_index_refused_status_6" },
+      { fields: [], status: 4, needle: "kr2_broker_index_refused_status_4" },
+      // Reversed kid order, duplicate hashes, short hash, lone v2:
+      // version skew must throw, never return a storeable list.
+      { fields: [enc.encode("v1"), hash, enc.encode("v2"), new Uint8Array(32).fill(2)], needle: "kid_shape" },
+      { fields: [enc.encode("v2"), hash, enc.encode("v1"), hash], needle: "duplicate" },
+      { fields: [enc.encode("v1"), new Uint8Array(31)], needle: "pepper_hash_invalid" },
+      { fields: [enc.encode("v2"), hash], needle: "kid_shape" },
+      { fields: [enc.encode("v1"), hash, enc.encode("v1")], needle: "pepper_shape" },
+    ];
+    for (const c of cases) {
+      const { config } = await fakeBroker(() => responseFrame(c.status ?? 0, c.fields));
+      await expect(kr2BrokerPepperCandidates(config, "S_PEPPER", "p", "x"))
+        .rejects.toThrow(c.needle);
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = null;
+    }
+    const { config } = await fakeBroker(() =>
+      responseFrame(0, [enc.encode("v2"), new Uint8Array(31)]));
+    await expect(kr2BrokerBlindIndex(config, "S_BLIND", "p", "x"))
+      .rejects.toThrow("blind_index_invalid");
+    await expect(kr2BrokerBlindIndex(
+      { socketPath: "/nonexistent/kr2.sock", epoch: 1 }, "S_BLIND", "p", "x",
+    )).rejects.toThrow("kr2_broker_unreachable");
   });
 });

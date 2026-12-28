@@ -79,3 +79,97 @@ jobs:
           set -euo pipefail
           export REPRO_WORK="/tmp/rout-repro-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           bash ci/reproducible-build.sh rout-key-broker rout-release-gate
+
+  # Cross-distro reproducibility (night wave2 Task C): the same
+  # pinned toolchain + musl static-PIE flags on two distro
+  # releases must produce byte-identical binaries. The linker
+  # driver (musl-gcc) and libc headers differ between 22.04 and
+  # 24.04; if that ever leaks into the artifact the compare job
+  # goes red instead of the claim quietly shrinking to one
+  # distro. Two explicit jobs, not a matrix: matrix job outputs
+  # overwrite each other and cannot carry both digests.
+
+  cross-distro-2204:
+    name: cross-distro reproducible (ubuntu-22.04)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    outputs:
+      digests: ${{ steps.digest.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain + musl target
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+          rustc -vV
+      - name: Build static musl PIE (same flags as key-broker.yml)
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=0
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bins
+      - name: Emit digests
+        id: digest
+        run: |
+          set -euo pipefail
+          bin=target/x86_64-unknown-linux-musl/release
+          d="$(sha256sum "$bin/rout-key-broker" | cut -d' ' -f1) $(sha256sum "$bin/rout-release-gate" | cut -d' ' -f1)"
+          echo "ubuntu-22.04 digests: $d"
+          echo "digests=$d" >> "$GITHUB_OUTPUT"
+
+  cross-distro-2404:
+    name: cross-distro reproducible (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    outputs:
+      digests: ${{ steps.digest.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain + musl target
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+          rustc -vV
+      - name: Build static musl PIE (same flags as key-broker.yml)
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=0
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bins
+      - name: Emit digests
+        id: digest
+        run: |
+          set -euo pipefail
+          bin=target/x86_64-unknown-linux-musl/release
+          d="$(sha256sum "$bin/rout-key-broker" | cut -d' ' -f1) $(sha256sum "$bin/rout-release-gate" | cut -d' ' -f1)"
+          echo "ubuntu-24.04 digests: $d"
+          echo "digests=$d" >> "$GITHUB_OUTPUT"
+
+  cross-distro-compare:
+    name: cross-distro digests identical
+    runs-on: ubuntu-24.04
+    needs: [cross-distro-2204, cross-distro-2404]
+    timeout-minutes: 5
+    steps:
+      - name: Compare ubuntu-22.04 vs ubuntu-24.04 digests
+        run: |
+          set -euo pipefail
+          echo "ubuntu-22.04: ${{ needs.cross-distro-2204.outputs.digests }}"
+          echo "ubuntu-24.04: ${{ needs.cross-distro-2404.outputs.digests }}"
+          test -n "${{ needs.cross-distro-2204.outputs.digests }}"
+          test "${{ needs.cross-distro-2204.outputs.digests }}" = "${{ needs.cross-distro-2404.outputs.digests }}"
+          echo "cross-distro reproducible: identical digests"

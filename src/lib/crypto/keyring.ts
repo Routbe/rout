@@ -64,14 +64,17 @@
  * allowlisted per (slot, purpose, context template / AAD prefix),
  * and 0 raw key bytes enter V8 on the s1 path. Env material may
  * still be present during the migration window for the legacy /
- * pre-s1 open-only paths and the pepper hash; removing it (and
- * with it those paths) is the activation end state, gated on a
- * completed rewrap batch. The broker blind-index op (0x15)
- * covers the pepper hash in broker-only mode for allowlisted
- * (purpose, hash-label) pairs. While env material is present
- * the s1 path
- * ignores it, but the bytes are in the process -- do not claim
- * the end state before the env slots are actually removed.
+ * pre-s1 open-only paths; removing it (and with it those paths)
+ * is the activation end state, gated on a completed rewrap
+ * batch. The pepper hash no longer needs env material once a
+ * broker is configured: pepperedHashCandidates routes through
+ * the typed broker pepper op (slot `<name>_PEPPER`, purpose =
+ * hash label) and blindIndexWithKeyring through the typed blind
+ * op (slot `<name>_BLIND`), both fail-closed with no env-pepper
+ * fallback, so 0 raw pepper bytes are used in V8 on that path.
+ * While env material is present the s1 and index paths ignore
+ * it, but the bytes are in the process -- do not claim the end
+ * state before the env slots are actually removed.
  *
  * The pre-s1 kr2 format (`kr2.<kid>.` + base64 AES-256-GCM ct,
  * SHA-256 derivation, colon-joined AAD) is open-only: it still
@@ -118,6 +121,7 @@ import {
   kr2BrokerBlindIndex,
   kr2BrokerOpenContext,
   kr2BrokerOpenFreeForm,
+  kr2BrokerPepperCandidates,
   kr2BrokerSealContext,
   kr2BrokerSealFreeForm,
   readKr2BrokerConfig,
@@ -483,44 +487,66 @@ async function hmacHex(label: string, material: string, preimage: string): Promi
  * v2 candidate remains lookup-able for rows written while the gate
  * was on.
  */
+export interface BrokerIndexOptions {
+  /**
+   * Provisioning slot name override. Default is the convention
+   * `<ring.name>_PEPPER` / `<ring.name>_BLIND`: index slots are
+   * distinct provisioning slots from the seal slot (the broker
+   * refuses duplicate slot names and kind/opcode mismatch), with
+   * the same material pair provisioned into them.
+   */
+  brokerSlot?: string;
+}
+
+/**
+ * Typed blind index via the Rust broker (new writes). Broker-only
+ * by construction: there is no env-material blind index, because
+ * a V8-computed index would put raw key bytes back in the app
+ * process. Without a broker this throws hard; the slot's
+ * provisioning fixes table/column/normalization, so `purpose`
+ * must match the allowlisted blind slot exactly.
+ */
+export async function blindIndexWithKeyring(
+  ring: Keyring,
+  purpose: string,
+  value: string,
+  options: BrokerIndexOptions = {},
+): Promise<{ kid: Kid; indexHex: string }> {
+  if (!ring.broker) {
+    throw new Error("kr2_blind_index_requires_rust_key_broker");
+  }
+  return kr2BrokerBlindIndex(
+    ring.broker, options.brokerSlot ?? `${ring.name}_BLIND`, purpose, value,
+  );
+}
+
 export async function pepperedHashCandidates(
   ring: Keyring,
   label: string,
   preimage: string,
-  purposeLabel?: string,
+  options: BrokerIndexOptions = {},
 ): Promise<{ kid: Kid; hash: string }[]> {
-  if (ring.broker && purposeLabel) {
-    // Broker configured: candidates from the broker op even in
-    // the window ring (env material present for legacy opens),
-    // so the blind-index path proven in production is the
-    // broker path, not an in-process HMAC that disappears when
-    // env material is removed.
-    const candidates = await kr2BrokerBlindIndex(
-      ring.broker, ring.name, purposeLabel, label, preimage,
+  if (ring.broker) {
+    // Broker configured (gate on): the typed pepper op is the
+    // only path, even while env material is still present for
+    // legacy opens. Falling back to the env HMAC on a broker
+    // refusal would silently reintroduce raw pepper bytes in V8
+    // and mask a broken provisioning slot, so every refusal
+    // throws. Candidates are current-kid first by broker shape.
+    const candidates = await kr2BrokerPepperCandidates(
+      ring.broker, options.brokerSlot ?? `${ring.name}_PEPPER`, label, preimage,
     );
-    const writeKid: Kid = ring.sealingEnabled
-      ? candidates[0]!.kid
-      : "v1";
-    return candidates.sort((a, b) =>
-      a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0);
+    return candidates.map((c) => ({ kid: c.kid, hash: c.hashHex }));
   }
-  if (!ring.materials["v1"] && !ring.materials["v2"]) {
-    // Broker-only mode: candidates come from the Rust broker
-    // blind-index op (material never leaves the broker, legacy
-    // hash form reproduced byte-identically). The broker
-    // allowlists the (purpose, label) pair, so the purpose is
-    // required here; without it or without a broker, throw
-    // instead of returning a list a caller could store.
-    if (!ring.broker) throw new Error("kr2_pepper_requires_broker_op_not_wired");
-    if (!purposeLabel) throw new Error("kr2_pepper_broker_requires_purpose_label");
-    const candidates = await kr2BrokerBlindIndex(
-      ring.broker, ring.name, purposeLabel, label, preimage,
-    );
-    const writeKid: Kid = ring.sealingEnabled
-      ? candidates[0]!.kid
-      : "v1";
-    return candidates.sort((a, b) =>
-      a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0);
+  if (ring.sealingEnabled || (!ring.materials["v1"] && !ring.materials["v2"])) {
+    // Gate on without a broker is a broken activation shape
+    // (s1 seal already throws there): pepper throws too instead
+    // of quietly using env material in V8. No broker and no
+    // material is likewise a hard error, never an empty
+    // candidate list a caller could store as the dedup hash.
+    // The env HMAC below is only the gate-off legacy path,
+    // byte-identical to pre-keyring behaviour (rollback-safe).
+    throw new Error("kr2_pepper_requires_rust_key_broker");
   }
   const out: { kid: Kid; hash: string }[] = [];
   for (const kid of ["v2", "v1"] as Kid[]) {

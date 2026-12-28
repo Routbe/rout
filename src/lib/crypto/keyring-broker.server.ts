@@ -28,6 +28,14 @@
  *   client only names a slot and typed fields. A compromised app
  *   process gets a breaker-limited, epoch-gated seal/open oracle
  *   for allowlisted columns, never key bytes.
+ * - Blind index (0x15) and legacy pepper candidates (0x16) are
+ *   typed ops on their own allowlisted slots: the caller names
+ *   slot + purpose + value only. There is no field for material,
+ *   a hash label, a table/column or a normalization override --
+ *   the provisioning bundle fixes those per slot, normalization
+ *   runs inside the broker, and 0 raw pepper/key bytes enter V8.
+ *   Neither op has an in-process fallback: without a broker they
+ *   throw, never an env-pepper HMAC.
  * - Fail closed: no broker config, partial config, unreachable
  *   socket, framing violation, epoch mismatch or breaker trip all
  *   throw. Only an authenticated-open mismatch (tamper / swap /
@@ -69,6 +77,7 @@ const OP_OPEN_FREE = 0x12;
 const OP_SEAL_CONTEXT = 0x13;
 const OP_OPEN_CONTEXT = 0x14;
 const OP_BLIND_INDEX = 0x15;
+const OP_PEPPER_CANDIDATES = 0x16;
 
 /** Broker status codes (see crates/rout-key-broker/src/main.rs). */
 export const KR2_BROKER_STATUS = {
@@ -83,6 +92,7 @@ export const KR2_BROKER_STATUS = {
   cryptoMismatch: 8,
   allowlist: 9,
   internal: 10,
+  busy: 11,
 } as const;
 
 export class Kr2BrokerError extends Error {
@@ -440,52 +450,131 @@ export function kr2BrokerOpenContext(
   ]);
 }
 
-export interface Kr2BrokerBlindCandidate {
+export interface Kr2BrokerBlindIndex {
   kid: Kr2Kid;
-  hash: string;
+  /** 32-byte deterministic index, lowercase hex. */
+  indexHex: string;
+}
+
+export interface Kr2BrokerPepperCandidate {
+  kid: Kr2Kid;
+  /** 32-byte legacy pepper hash, lowercase hex. */
+  hashHex: string;
+}
+
+const hex32 = (bytes: Uint8Array, what: string): string => {
+  if (bytes.length !== 32) {
+    throw new Kr2BrokerError(`kr2_broker_response_${what}_invalid`);
+  }
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+const parseKid = (bytes: Uint8Array): Kr2Kid => {
+  const kid = strictDec.decode(bytes);
+  if (kid !== "v1" && kid !== "v2") {
+    throw new Kr2BrokerError("kr2_broker_response_kid_invalid");
+  }
+  return kid;
+};
+
+async function indexOp(
+  config: Kr2BrokerConfig,
+  opcode: number,
+  slot: string,
+  purpose: string,
+  value: string,
+): Promise<Uint8Array> {
+  const { status, payload } = await callBroker(config, opcode, [
+    slotField(slot),
+    purposeField(purpose),
+    textField(value, 1024, "value"),
+  ]);
+  if (status !== KR2_BROKER_STATUS.ok) {
+    // Every refusal throws, including allowlist (9) and invalid
+    // value shape (6): unlike open, there is no "does not verify"
+    // null here -- a caller must never store a fallback hash or
+    // an empty candidate list because the broker refused.
+    throw new Kr2BrokerError(
+      `kr2_broker_index_refused_status_${status}`, status,
+    );
+  }
+  return payload;
 }
 
 /**
- * Blind-index dual-lookup candidates ([current, previous?]) from
- * the broker: the pepper HMAC runs inside the Rust broker over
- * slot material that never leaves it, byte-identical to the
- * legacy TS pepper form so pre-rotation rows stay findable. The
- * broker allowlists the (purpose, hashLabel) pair compile-time;
- * any other pair is refused (allowlist status), never a generic
- * HMAC oracle. Fail closed on every non-ok status.
+ * Typed blind index for one allowlisted blind slot. The slot's
+ * provisioning fixes (purpose, table, column, normalization);
+ * `purpose` must match it exactly and `value` is normalized
+ * inside the broker. Returns the current-kid index only: blind
+ * indexes are new-write values, dual-lookup during a rotation
+ * window is the pepper op's job (or a second blind slot).
  */
 export async function kr2BrokerBlindIndex(
   config: Kr2BrokerConfig,
   slot: string,
   purpose: string,
-  hashLabel: string,
+  value: string,
+): Promise<Kr2BrokerBlindIndex> {
+  const payload = await indexOp(config, OP_BLIND_INDEX, slot, purpose, value);
+  const [kidBytes, indexBytes] = decodeFields(payload, [2, 32]) as [
+    Uint8Array, Uint8Array,
+  ];
+  return { kid: parseKid(kidBytes), indexHex: hex32(indexBytes, "blind_index") };
+}
+
+/**
+ * Legacy pepper dual-lookup candidates for one allowlisted
+ * pepper slot, current kid first. The slot purpose IS the legacy
+ * hash label; the broker reproduces the pre-broker TS HMAC
+ * byte-identically so stored hashes keep matching. Response
+ * shape is exact: [v1] alone, or [v2, v1] -- anything else is a
+ * broker/client version skew and throws instead of returning a
+ * candidate list a caller could store or look up wrongly.
+ */
+export async function kr2BrokerPepperCandidates(
+  config: Kr2BrokerConfig,
+  slot: string,
+  purpose: string,
   preimage: string,
-): Promise<Kr2BrokerBlindCandidate[]> {
-  const { status, payload } = await callBroker(config, OP_BLIND_INDEX, [
-    slotField(slot),
-    purposeField(purpose),
-    textField(hashLabel, 256, "hash_label"),
-    textField(preimage, 4096, "preimage"),
-  ]);
-  if (status !== KR2_BROKER_STATUS.ok) {
-    throw new Kr2BrokerError(`kr2_broker_blind_index_refused_status_${status}`, status);
-  }
-  const [kidBytes, hashBytes, prevKidBytes, prevHashBytes] = decodeFields(
-    payload, [2, 64, 2, 64],
-  ) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
-  const kid = strictDec.decode(kidBytes);
-  const hash = strictDec.decode(hashBytes);
-  const prevKid = strictDec.decode(prevKidBytes);
-  const prevHash = strictDec.decode(prevHashBytes);
-  if ((kid !== "v1" && kid !== "v2") || !/^[0-9a-f]{64}$/.test(hash)) {
-    throw new Kr2BrokerError("kr2_broker_response_blind_index_invalid");
-  }
-  const out: Kr2BrokerBlindCandidate[] = [{ kid, hash }];
-  if (prevKid !== "" || prevHash !== "") {
-    if (prevKid !== "v1" || prevKid === kid || !/^[0-9a-f]{64}$/.test(prevHash)) {
-      throw new Kr2BrokerError("kr2_broker_response_blind_index_invalid");
+): Promise<Kr2BrokerPepperCandidate[]> {
+  const payload = await indexOp(
+    config, OP_PEPPER_CANDIDATES, slot, purpose, preimage,
+  );
+  // Field count is variable (1 or 2 candidate pairs), so decode
+  // with the maximal schema only after counting: decodeFields is
+  // exact-count, therefore try the pair shape by payload walk.
+  const fields: Uint8Array[] = [];
+  let offset = 0;
+  while (offset < payload.length) {
+    if (fields.length >= 4 || offset + 4 > payload.length) {
+      throw new Kr2BrokerError("kr2_broker_response_pepper_shape_invalid");
     }
-    out.push({ kid: prevKid, hash: prevHash });
+    const len = new DataView(
+      payload.buffer, payload.byteOffset + offset,
+    ).getUint32(0);
+    const cap = fields.length % 2 === 0 ? 2 : 32;
+    if (len > cap || offset + 4 + len > payload.length) {
+      throw new Kr2BrokerError("kr2_broker_response_pepper_shape_invalid");
+    }
+    fields.push(payload.subarray(offset + 4, offset + 4 + len));
+    offset += 4 + len;
   }
-  return out;
+  if (fields.length !== 2 && fields.length !== 4) {
+    throw new Kr2BrokerError("kr2_broker_response_pepper_shape_invalid");
+  }
+  const candidates: Kr2BrokerPepperCandidate[] = [];
+  for (let i = 0; i < fields.length; i += 2) {
+    candidates.push({
+      kid: parseKid(fields[i]!),
+      hashHex: hex32(fields[i + 1]!, "pepper_hash"),
+    });
+  }
+  const shape = candidates.map((c) => c.kid).join(",");
+  if (shape !== "v1" && shape !== "v2,v1") {
+    throw new Kr2BrokerError("kr2_broker_response_pepper_kid_shape_invalid");
+  }
+  if (candidates.length === 2 && candidates[0]!.hashHex === candidates[1]!.hashHex) {
+    throw new Kr2BrokerError("kr2_broker_response_pepper_duplicate_invalid");
+  }
+  return candidates;
 }

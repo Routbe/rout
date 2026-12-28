@@ -1,9 +1,10 @@
 /**
  * Keyring rewrap sweep runner (never-blind-16, #340 follow-up):
  * CAS + journal batch migration of subscriber rows from legacy /
- * kr2.v1 ciphertext to kr2.v2.s1, with blind-index (pepper hash)
- * migration to the current kid, dual-lookup verification per row,
- * and s1 seal/open + blind-index inside the Rust Key-Broker.
+ * kr2.v1 ciphertext to kr2.v2.s1, with pepper-hash migration to
+ * the current kid, dual-lookup verification per row, and s1
+ * seal/open + pepper candidates (typed op 0x16, slot
+ * SUBSCRIBER_ENCRYPTION_KEY_PEPPER) inside the Rust Key-Broker.
  * Legacy untagged rows can only open with the window ring
  * (current+previous env material present, gate on, broker
  * configured): that material presence is the named rotation
@@ -12,7 +13,7 @@
  *
  * Crash contract (chaos-proven in ci chaos harness, SIGKILL at
  * every transaction boundary against real PostgreSQL 18):
- *   Tx A claim+journal commit -> broker open/verify/blind-index/
+ *   Tx A claim+journal commit -> broker open/verify/pepper-candidates/
  *   seal/verify (no DB tx held) -> Tx B CAS update + journal
  *   state commit atomically. A kill anywhere leaves each row
  *   either fully old (journal claimed/cas_miss, re-driven next
@@ -70,8 +71,8 @@ if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
 const ring = readKeyring(SLOT, process.env);
 if (!ring || !ring.broker || !ring.materials["v1"] || !ring.materials["v2"]) {
   // Window ring or nothing: legacy rows need v1 material to
-  // open, s1 reseal goes through the broker, blind-index
-  // candidates come from the broker op. A broker-only ring
+  // open, s1 reseal goes through the broker, pepper candidates
+  // come from the broker op (no env-pepper fallback). A broker-only ring
   // cannot open the legacy population this sweep migrates;
   // refusing upfront beats aborting on the first row.
   throw new Error("window keyring required (gate on, broker socket+epoch, current+previous material)");
@@ -175,7 +176,7 @@ async function sweepRow(claimed: Row): Promise<void> {
   }
   killAt("after_broker_open");
   const candidates = await pepperedHashCandidates(
-    ring, HASH_LABEL, opened.plaintext.trim().toLowerCase(), PURPOSE.label,
+    ring, HASH_LABEL, opened.plaintext.trim().toLowerCase(),
   );
   if (!candidates.some((c) => c.hash === row.email_hash)) {
     console.log(JSON.stringify({ abort: "hash_not_in_dual_lookup_candidates", row_id: row.id, ...counts }));
@@ -266,7 +267,7 @@ async function verifyAll(): Promise<number> {
     );
     if (!opened || !row.email_ciphertext.startsWith("kr2.v2.s1.")) { bad += 1; continue; }
     const candidates = await pepperedHashCandidates(
-      ring, HASH_LABEL, opened.plaintext.trim().toLowerCase(), PURPOSE.label,
+      ring, HASH_LABEL, opened.plaintext.trim().toLowerCase(),
     );
     if (row.email_hash === candidates[0]!.hash) counts.verified += 1;
     else if (candidates.some((c) => c.hash === row.email_hash)) counts.hash_blocked += 1;

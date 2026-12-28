@@ -58,21 +58,20 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target x86_64-unknown-linux-musl --no-self-update
           rustc -vV
           sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools > /dev/null
-      # Budget raised 2000 -> 2600 in the kr2-RPC block: frame v2
-      # IPC (src/ipc.rs) + kr2 zone dispatch + provisioning parser
-      # are broker surface that must stay counted, not hidden.
-      # Raised 2700 -> 2800 for the blind-index op (0x15) + pair
-      # allowlist: broker surface, counted not hidden.
-      # Raised 2600 -> 2700 in Block B: pure gate extractions
-      # (breaker core, epoch/expiry/unpad/frame gates) that Kani
-      # proves; harness files themselves are not counted here.
-      - name: LOC budget (<2800) + forbid unsafe in every target
+      # Budget raised 2000 -> 2600 in the kr2-RPC block, 2600 ->
+      # 2700 in Block B (Kani gate extractions), 2700 -> 3550 in
+      # night wave2 Task C: blind/pepper typed ops (src/blind.rs,
+      # now counted), the nonblocking bounded connection state
+      # machine replacing the blocking handle() (slowloris), and
+      # the frame assembler/deadline arithmetic. Counted, not
+      # hidden: every src file except Kani harnesses is in.
+      - name: LOC budget (<3550) + forbid unsafe in every target
         run: |
           set -euo pipefail
-          loc=$(cat src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs | wc -l)
+          loc=$(cat src/lib.rs src/kr2.rs src/ipc.rs src/blind.rs src/main.rs src/bin/release-gate.rs | wc -l)
           echo "rust LOC: $loc"
-          test "$loc" -lt 2800
-          for f in src/lib.rs src/kr2.rs src/ipc.rs src/main.rs src/bin/release-gate.rs; do
+          test "$loc" -lt 3550
+          for f in src/lib.rs src/kr2.rs src/ipc.rs src/blind.rs src/main.rs src/bin/release-gate.rs examples/dudect_kr2.rs; do
             grep -q '#!\[forbid(unsafe_code)\]' "$f"
           done
           if grep -rn 'unsafe' src/ | grep -v 'forbid(unsafe_code)'; then
@@ -85,6 +84,16 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
       - name: Unit tests (inclusion proofs, gate negatives, kr2 s1 golden vectors + hardware-AES gate, IPC schema exactness)
         run: cargo test --locked
+      - name: dudect kr2 tag/kid/unpad (|t| < 4.5, leaky canary must go red)
+        run: |
+          set -euo pipefail
+          cargo run --release --locked --features dudect --example dudect_kr2
+          set +e
+          cargo run --release --locked --features dudect --example dudect_kr2 -- --leaky-canary
+          canary_exit=$?
+          set -e
+          echo "leaky canary exit: $canary_exit (2 = leak detected, gate can fail)"
+          test "$canary_exit" -eq 2
       - name: cargo-deny (Tier 1 norm - licenses/bans/sources/advisories)
         run: |
           set -euo pipefail
@@ -95,7 +104,10 @@ jobs:
         run: |
           set -euo pipefail
           export SOURCE_DATE_EPOCH=0
-          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-static-pie"
+          # rust-lld + self-contained crt from the pinned toolchain:
+          # the distro musl-gcc linker made digests differ between
+          # ubuntu-22.04 and 24.04 (cross-distro job caught it).
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
           for d in a b; do
             CARGO_TARGET_DIR="$RUNNER_TEMP/target-$d" cargo build --release --locked \
               --target x86_64-unknown-linux-musl --bins
@@ -175,3 +187,38 @@ jobs:
           set -euo pipefail
           cargo +nightly fuzz run fuzz_ipc_frame -- -max_total_time=30 -timeout=10
           cargo +nightly fuzz run fuzz_kr2_frame -- -max_total_time=60 -timeout=10 -max_len=16384
+
+  cold-boot-swtpm:
+    name: cold-boot TPM2 provisioning vs swtpm (flow proof, not hardware trust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates/rout-key-broker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain + musl target + swtpm/tpm2-tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools swtpm tpm2-tools libtss2-tcti-swtpm0t64 python3-cryptography > /dev/null
+          swtpm --version
+          tpm2_startup --version || true
+      - name: Build Rust Key-Broker (musl)
+        run: |
+          export SOURCE_DATE_EPOCH=0
+          export RUSTFLAGS="--remap-path-prefix=$PWD=. -C target-feature=+crt-static -C relocation-model=pic -C link-arg=-pie -C link-arg=--no-dynamic-linker -C link-arg=--build-id=none -C linker=rust-lld -C link-self-contained=yes"
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bin rout-key-broker
+      # swtpm proves the seal -> PCR-check -> unseal -> stdin-fd
+      # flow and wrong-PCR refusal. It does NOT prove hardware
+      # trust: production requires a physical TPM2 (or staging-
+      # proven vTPM) + signed PCR policy + share ceremony.
+      - name: Cold-boot seal/unseal vs swtpm (wrong PCR must refuse)
+        run: |
+          set -euo pipefail
+          python3 ci/cold-boot-swtpm.py \
+            "$PWD/target/x86_64-unknown-linux-musl/release/rout-key-broker" \
+            2>&1 | tee "$RUNNER_TEMP/cold-boot-swtpm.log"
+          grep -q "COLD-BOOT SWTPM ALL PASS" "$RUNNER_TEMP/cold-boot-swtpm.log"

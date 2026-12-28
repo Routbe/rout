@@ -11,8 +11,8 @@ description = "ROUT key broker + release gate: typed domain RPC only over per-zo
 # #![forbid(unsafe_code)] in every target; syscall wrappers
 # (nix/landlock/seccompiler/region) contain unsafe internally,
 # which is exactly why they are pinned and the broker surface
-# stays under 2600 LOC incl. ipc.rs (enforced in CI; budget
-# raised from 2000 for the kr2 RPC block, counted not hidden).
+# stays under 3550 LOC incl. ipc.rs/blind.rs (enforced in CI;
+# budget raised in counted steps per block, never hidden).
 [dependencies]
 # No "std" feature: it dragged pkcs8/der/const-oid/spki/base64ct
 # into the lockfile (Block C cut). getrandom below stays: kr2
@@ -35,10 +35,13 @@ aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 # in the lockfile transitively (rand_core via ed25519-dalek, Tier 0
 # registered); the direct pin adds no new crate to the ratchet.
 getrandom = { version = "=0.2.17", default-features = false, features = ["std"] }
-# "process" only for nix::sys::prctl (set_dumpable/no_new_privs);
+# "process" for nix::sys::prctl (set_dumpable/no_new_privs),
+# "fs" for nix::fcntl F_GETFL/F_SETFL O_NONBLOCK on accepted
+# sockets (std set_nonblocking uses ioctl FIONBIO, which the
+# seccomp allowlist deliberately does not carry);
 # that replaces the prctl crate, which also dragged a second nix
 # (0.30.1) into the lockfile. One nix, one prctl surface.
-nix = { version = "=0.29.0", default-features = false, features = ["user", "socket", "process"] }
+nix = { version = "=0.29.0", default-features = false, features = ["user", "socket", "process", "fs"] }
 landlock = { version = "=0.4.4", default-features = false }
 # default-features off: the optional "json" feature (serde +
 # serde_json) must never enter the broker graph by default.
@@ -66,6 +69,15 @@ panic = "abort"
 debug = false
 strip = true
 incremental = false
+
+[features]
+# Timing-harness only: exposes kr2::fuzz_unframe to
+# examples/dudect_kr2.rs. Never enable in a shipped binary.
+dudect = []
+
+[[example]]
+name = "dudect_kr2"
+required-features = ["dudect"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(fuzzing)'] }

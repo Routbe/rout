@@ -10,6 +10,7 @@
 //! canonical length-prefixed frame v2 every zone speaks.
 #![forbid(unsafe_code)]
 
+pub mod blind;
 pub mod ipc;
 pub mod kr2;
 
@@ -136,6 +137,27 @@ pub fn release_statement(epoch: u64, artifact_digest: &[u8; 32], git_sha: &[u8; 
         epoch,
         &[artifact_digest, git_sha],
     )
+}
+
+/// HMAC-SHA256 (RFC 2104), shared by kr2 HKDF and blind/pepper.
+/// Key block is zeroized; callers zeroize derived keys.
+pub fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> zeroize::Zeroizing<[u8; 32]> {
+    let mut block = zeroize::Zeroizing::new([0u8; 64]);
+    if key.len() > 64 {
+        block[..32].copy_from_slice(&sha256(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let mut inner = Sha256::new();
+    inner.update(block.iter().map(|b| b ^ 0x36).collect::<Vec<_>>());
+    for part in parts {
+        inner.update(part);
+    }
+    let inner_hash = inner.finalize();
+    let mut outer = Sha256::new();
+    outer.update(block.iter().map(|b| b ^ 0x5c).collect::<Vec<_>>());
+    outer.update(inner_hash);
+    zeroize::Zeroizing::new(outer.finalize().into())
 }
 
 pub fn sha256(data: &[u8]) -> [u8; 32] {

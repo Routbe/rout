@@ -46,3 +46,34 @@ fn decode_frame_symbolic() {
         Err(code) => assert_eq!(code, STATUS_FRAMING),
     }
 }
+
+/// Deadline arithmetic over the full u64 range: a connection
+/// younger than both bounds never expires, one at/past the
+/// absolute bound always does (drip-feed cannot extend it),
+/// and a backwards clock step never expires early or wraps.
+#[kani::proof]
+fn deadline_never_wraps_or_extends() {
+    let start: u64 = kani::any();
+    let age: u64 = kani::any();
+    kani::assume(age < IDLE_DEADLINE_MS);
+    kani::assume(start.checked_add(age).is_some());
+    assert!(!deadline_expired(
+        start + age,
+        start,
+        start,
+        READ_DEADLINE_MS
+    ));
+    let old: u64 = kani::any();
+    kani::assume(old >= READ_DEADLINE_MS);
+    kani::assume(start.checked_add(old).is_some());
+    // Progress just now (idle fresh) cannot save it.
+    assert!(deadline_expired(
+        start + old,
+        start,
+        start + old,
+        READ_DEADLINE_MS
+    ));
+    // Backwards step: now < start never expires.
+    kani::assume(start > 0);
+    assert!(!deadline_expired(start - 1, start, start, READ_DEADLINE_MS));
+}

@@ -28,6 +28,7 @@
 //! the app process environment once a kr2 zone is wired.
 #![forbid(unsafe_code)]
 
+use crate::hmac_sha256;
 use aes_gcm_siv::aead::{Aead, KeyInit, Payload};
 use aes_gcm_siv::{Aes256GcmSiv, Nonce};
 use sha2::{Digest, Sha256};
@@ -224,51 +225,18 @@ fn unframe_plaintext(framed: &[u8], padding: Padding) -> Result<String, &'static
     let len_prefix = u32::from_be_bytes(framed[..4].try_into().unwrap());
     let len =
         unframe_gate(framed.len(), len_prefix, padding).ok_or("non-canonical frame bucket")?;
-    if framed[4 + len..].iter().any(|b| *b != 0) {
+    // Constant-time pad scan: every pad byte is folded, never
+    // early-exit. Pad position/content is plaintext-derived; an
+    // `any()` scan would leak the first non-zero pad offset to a
+    // timing observer (dudect_kr2 unpad classes prove the fold).
+    let mut pad_acc = 0u8;
+    for b in &framed[4 + len..] {
+        pad_acc |= *b;
+    }
+    if subtle::ConstantTimeEq::ct_eq(&pad_acc, &0u8).unwrap_u8() != 1 {
         return Err("non-zero padding");
     }
     String::from_utf8(framed[4..4 + len].to_vec()).map_err(|_| "invalid utf-8")
-}
-
-fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> Zeroizing<[u8; 32]> {
-    let mut block = Zeroizing::new([0u8; 64]);
-    if key.len() > 64 {
-        block[..32].copy_from_slice(&Sha256::digest(key));
-    } else {
-        block[..key.len()].copy_from_slice(key);
-    }
-    let mut inner = Sha256::new();
-    inner.update(block.iter().map(|b| b ^ 0x36).collect::<Vec<_>>());
-    for part in parts {
-        inner.update(part);
-    }
-    let inner_hash = inner.finalize();
-    let mut outer = Sha256::new();
-    outer.update(block.iter().map(|b| b ^ 0x5c).collect::<Vec<_>>());
-    outer.update(inner_hash);
-    Zeroizing::new(outer.finalize().into())
-}
-
-/// Blind-index candidate, byte-identical to the TypeScript pepper
-/// path (`hmacHex` in src/lib/crypto/keyring.ts): HMAC-SHA256 with
-/// key bytes `"{hash_label}-{kid}:{material}"` over the preimage,
-/// lowercase hex. Legacy stored hashes use exactly this form, so
-/// the broker must reproduce it, not invent a new label, or
-/// dual-lookup misses every pre-rotation row. Material that is
-/// not UTF-8 has no legacy TS hash and refuses.
-pub fn blind_index_hex(
-    material: &[u8],
-    kid: Kid,
-    hash_label: &str,
-    preimage: &str,
-) -> Result<String, &'static str> {
-    if material.len() < 32 || !valid_field(hash_label) || preimage.is_empty() {
-        return Err("blind-index material/label/preimage invalid");
-    }
-    let material = std::str::from_utf8(material).map_err(|_| "blind-index material not utf-8")?;
-    let key = format!("{hash_label}-{}:{material}", kid.as_str());
-    let mac = hmac_sha256(key.as_bytes(), &[preimage.as_bytes()]);
-    Ok(mac.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// K = HKDF-SHA256(ikm=material, salt="rout-kr2-s1",
@@ -565,6 +533,15 @@ pub fn open_context(
         iv,
     )?;
     unframe_plaintext(&framed, padding)
+}
+
+/// Fuzz/dudect-only unframe entry (absent from normal builds:
+/// the `dudect` feature exists solely so examples/dudect_kr2.rs
+/// can time first-vs-last non-zero pad refusals against the
+/// production unpad; it is never enabled in the broker binary).
+#[cfg(any(fuzzing, feature = "dudect"))]
+pub fn fuzz_unframe(framed: &[u8], padding: Padding) -> Result<String, &'static str> {
+    unframe_plaintext(framed, padding)
 }
 
 #[cfg(test)]
@@ -909,39 +886,6 @@ mod tests {
         assert_eq!(open(&s1.ciphertext, &s1.iv).unwrap(), "ann@example.org");
         assert_eq!(open(&s2.ciphertext, &s2.iv).unwrap(), "ann@example.org");
     }
-
-    #[test]
-    fn blind_index_matches_ts_pepper_vectors() {
-        // Independently computed HMAC-SHA256(key="{label}-{kid}:{material}").
-        assert_eq!(
-            blind_index_hex(
-                &[b'2'; 48],
-                Kid::V2,
-                "rout-subscriber-hash",
-                "alice@example.test"
-            )
-            .unwrap(),
-            "6cca00d18f96abfb8721bbf3a8988070022eaf0b09cadb37c89c43a2c19cca9f"
-        );
-        assert_eq!(
-            blind_index_hex(
-                &[b'1'; 48],
-                Kid::V1,
-                "rout-subscriber-hash",
-                "alice@example.test"
-            )
-            .unwrap(),
-            "a97c839f1b2d59a170a6616b6db0298aba5977c99557182356ef0811518083a7"
-        );
-        assert!(blind_index_hex(&[0xff; 48], Kid::V1, "rout-subscriber-hash", "x").is_err());
-        assert!(blind_index_hex(&[b'1'; 48], Kid::V1, "rout-subscriber-hash", "").is_err());
-    }
-}
-
-/// Fuzzing-only unframe entry (absent from normal builds).
-#[cfg(fuzzing)]
-pub fn fuzz_unframe(framed: &[u8], padding: Padding) -> Result<String, &'static str> {
-    unframe_plaintext(framed, padding)
 }
 
 #[cfg(kani)]
