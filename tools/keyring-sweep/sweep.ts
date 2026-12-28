@@ -91,6 +91,7 @@ function killAt(point: string) {
 }
 
 interface Row {
+  journal_old_ct_sha256?: string;
   id: string;
   owner_user_id: string;
   space: string;
@@ -116,15 +117,24 @@ async function claimBatch(): Promise<Row[]> {
        limit ${batchSize}
          for update skip locked`;
     for (const row of claimed) {
-      await tx`
+      // A claimed journal row keeps its ORIGINAL old_ct hash on
+      // re-drive: refreshing it here would erase the evidence
+      // that the row changed under the sweep (CAS-miss). Only a
+      // cas_miss journal re-claims against the current value.
+      const [journal] = await tx<{ old_ct_sha256: string }[]>`
         insert into ${tx(SCHEMA)}.keyring_sweep_journal
           (sweep_id, row_id, old_ct_sha256, state)
         values (${sweepId}, ${row.id}, ${sha256(row.email_ciphertext)}, 'claimed')
         on conflict (sweep_id, row_id) do update
-          set old_ct_sha256 = excluded.old_ct_sha256,
+          set old_ct_sha256 = case
+                when ${tx(SCHEMA)}.keyring_sweep_journal.state = 'cas_miss'
+                then excluded.old_ct_sha256
+                else ${tx(SCHEMA)}.keyring_sweep_journal.old_ct_sha256 end,
               state = 'claimed', new_ct_sha256 = null,
               hash_migrated = false, updated_at = now()
-          where ${tx(SCHEMA)}.keyring_sweep_journal.state in ('claimed', 'cas_miss')`;
+          where ${tx(SCHEMA)}.keyring_sweep_journal.state in ('claimed', 'cas_miss')
+        returning old_ct_sha256`;
+      row.journal_old_ct_sha256 = journal?.old_ct_sha256;
     }
     return claimed;
   });
@@ -145,7 +155,8 @@ async function sweepRow(claimed: Row): Promise<void> {
     select id, owner_user_id, space, email_hash, email_ciphertext, email_iv, status
       from ${sql(SCHEMA)}.sweep_rows where id = ${claimed.id}`;
   if (!row) { counts.cas_miss += 1; await markJournal(claimed.id, "cas_miss"); return; }
-  if (sha256(row.email_ciphertext) !== sha256(claimed.email_ciphertext)) {
+  if (sha256(row.email_ciphertext) !==
+      (claimed.journal_old_ct_sha256 ?? sha256(claimed.email_ciphertext))) {
     // Changed under the sweep since claim: never overwrite.
     counts.cas_miss += 1;
     await markJournal(row.id, "cas_miss");
