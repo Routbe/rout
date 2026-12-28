@@ -203,7 +203,7 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal --target x86_64-unknown-linux-musl --no-self-update
           sudo apt-get update -qq
-          sudo apt-get install -y -qq musl-tools swtpm tpm2-tools python3-cryptography > /dev/null
+          sudo apt-get install -y -qq musl-tools swtpm tpm2-tools libtss2-tcti-swtpm0t64 python3-cryptography > /dev/null
           swtpm --version
           tpm2_startup --version || true
       - name: Build Rust Key-Broker (musl)

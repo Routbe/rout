@@ -68,7 +68,10 @@ def provisioning_bundle():
 def main():
     tmp = tempfile.mkdtemp(prefix="rout-cold-boot-swtpm-")
     env = dict(os.environ)
-    env["TPM2TOOLS_TCTI"] = "mssim:host=127.0.0.1,port=23211"
+    # swtpm TCTI, not mssim: mssim speaks the IBM/MS simulator
+    # platform protocol to port+1, which is swtpm's ctrl channel
+    # and refuses MS_SIM_NV_ON (CI-proven failure).
+    env["TPM2TOOLS_TCTI"] = "swtpm:host=127.0.0.1,port=23211"
     swtpm = None
     broker = None
     try:
