@@ -148,7 +148,7 @@ pub fn check_path_bytes(path: &[u8]) -> Result<(), Refused> {
     }
 }
 
-fn check_kid(kid: &[u8]) -> Result<(), Refused> {
+pub(crate) fn check_kid(kid: &[u8]) -> Result<(), Refused> {
     if kid.is_empty() || kid.len() > MAX_KID_LEN {
         return Err(refuse("kid must be bounded printable ascii"));
     }
@@ -164,7 +164,7 @@ fn check_kid(kid: &[u8]) -> Result<(), Refused> {
 
 /// Byte equality / ordering with explicit loops (no memcmp or
 /// slice-Ord adapters): the exact code Kani proves whole-frame.
-fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
@@ -178,7 +178,7 @@ fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     true
 }
 
-fn bytes_le(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn bytes_le(a: &[u8], b: &[u8]) -> bool {
     let mut i = 0usize;
     loop {
         if i == a.len() {
@@ -201,10 +201,13 @@ pub fn parse_frame(bytes: &[u8]) -> Result<Frame<'_>, Refused> {
 }
 
 /// The parser, generic over key/signature sizes so Kani can prove
-/// the whole frame end to end at scaled-down sizes (the production
-/// 5506-byte frame timed out in CBMC at 240 s; the code path is
-/// identical, only the four size constants differ). Production
-/// sizes are covered by unit tests and fuzzing.
+/// the whole frame end to end at scaled-down sizes, compositionally
+/// (helper lemmas + nondeterministic stubs assuming only lemma
+/// conclusions; see `kani_harnesses` module docs for the measured
+/// CBMC timeout/OOM profile at production sizes and the exact
+/// bounds proven). The code path is identical, only the four size
+/// constants differ. Production sizes are covered by unit tests
+/// and fuzzing.
 pub(crate) fn parse_frame_sized<
     const ED_PUB: usize,
     const PQ_PUB: usize,
