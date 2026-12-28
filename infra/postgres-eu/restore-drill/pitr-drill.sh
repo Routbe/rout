@@ -174,9 +174,10 @@ docker exec -u postgres "$SRC" pgbackrest --stanza=rout stanza-create
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout check
 pass "stanza-create + check against locked encrypted S3 repo"
 # Archive attempts before the stanza existed necessarily failed;
-# reset the counters so the drill asserts zero failures for the
-# backup + WAL + PITR window that follows.
-psql_src -qc "SELECT pg_stat_archiver_reset()" >/dev/null
+# baseline the counter so the drill asserts zero NEW failures
+# for the backup + WAL + PITR window that follows.
+FAILED_BASELINE="$(psql_src -qAtc 'SELECT failed_count FROM pg_stat_archiver')"
+echo "archiver failures before stanza-create (baseline): $FAILED_BASELINE"
 
 psql_src >/dev/null <<'SQL'
 CREATE TABLE public.pitr_probe (id int PRIMARY KEY, note text NOT NULL);
@@ -195,16 +196,16 @@ psql_src -qc "SELECT pg_switch_wal()" >/dev/null
 for _ in $(seq 1 30); do
   read -r ARCHIVED FAILED < <(psql_src -qAtc \
     "SELECT archived_count || ' ' || failed_count FROM pg_stat_archiver")
-  [ "$FAILED" = "0" ] || { docker logs "$SRC" | tail -n 30; fail "WAL archiver failures: $FAILED"; }
+  [ "$FAILED" = "$FAILED_BASELINE" ] || { docker logs "$SRC" | tail -n 30; fail "new WAL archiver failures: baseline $FAILED_BASELINE now $FAILED"; }
   PENDING="$(psql_src -qAtc "SELECT count(*) FROM pg_stat_archiver WHERE last_archived_wal IS NULL")"
   # archive-push is synchronous; a switched segment archives in seconds.
   sleep 2
   NEW_ARCHIVED="$(psql_src -qAtc 'SELECT archived_count FROM pg_stat_archiver')"
   [ "$NEW_ARCHIVED" = "$ARCHIVED" ] && [ "$ARCHIVED" -gt 0 ] && break
 done
-echo "archived WAL segments: $ARCHIVED, failures: $FAILED"
+echo "archived WAL segments: $ARCHIVED, failures: $FAILED (baseline $FAILED_BASELINE)"
 [ "$ARCHIVED" -gt 0 ] || fail "no WAL segment was archived"
-pass "WAL archived to locked repo, archiver failures 0"
+pass "WAL archived to locked repo, zero new archiver failures"
 docker exec -u postgres "$SRC" pgbackrest --stanza=rout info
 
 echo "== PITR restore into fresh cluster at target time =="
