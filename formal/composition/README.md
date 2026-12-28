@@ -237,6 +237,18 @@ or attacker capability changed, and no `--bound` anywhere.
   block that mutant's falsification.
 - `run-tamarin.sh` accepts `TAMARIN_HEURISTIC` (proof-search
   ranking only) for shard-level experiments; default unchanged.
+- Iteration 2 (sources alone still OOM/timeout on the three
+  revocation shards in CI): tighter projections `auth3`
+  (no_sudo), `cred` (no_proof: only Setup/PasskeyProofGrant/
+  RevokeCredential remain) and `fapi2` (no_rs) in
+  `make-subtheory.py`. Monotonicity, per cut rule: it cannot
+  produce the target lemma's state/accept/revoke facts, or it
+  only consumes state (removing it adds traces), or it reveals
+  values with no consumer in the projection. Relevant attacker
+  reveals (session/proof/sudo/device) stay in `auth3`; mutant
+  shards are unchanged (full theory / `fapi`), so falsification
+  witnesses are not projected away. Same residual class as the
+  existing projection, stated here, not hidden.
 
 Runner limits, honestly: standard `ubuntu-latest` for this
 public repo is 4 vCPU / 16 GB; larger GitHub runners are not

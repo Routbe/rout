@@ -84,10 +84,16 @@ expect_lemmas() { # shard lemma...
   # saturation OOMs the CI runner); see make-subtheory.py and
   # README.md.  Lemma statements are unchanged.
   case "$shard" in
-    main-no_sudo_after_session_revoke|main-no_proof_after_credential_revoke)
-      theory="$OUT/auth2-only.spthy"
-      python3 "$HERE/make-subtheory.py" auth2 "$HERE/RoutComposition.spthy" "$theory" ;;
-    main-no_rs_after_family_revoke|main-executable_fapi|main-refresh_single_use)
+    main-no_sudo_after_session_revoke)
+      theory="$OUT/auth3-only.spthy"
+      python3 "$HERE/make-subtheory.py" auth3 "$HERE/RoutComposition.spthy" "$theory" ;;
+    main-no_proof_after_credential_revoke)
+      theory="$OUT/cred-only.spthy"
+      python3 "$HERE/make-subtheory.py" cred "$HERE/RoutComposition.spthy" "$theory" ;;
+    main-no_rs_after_family_revoke)
+      theory="$OUT/fapi2-only.spthy"
+      python3 "$HERE/make-subtheory.py" fapi2 "$HERE/RoutComposition.spthy" "$theory" ;;
+    main-executable_fapi|main-refresh_single_use)
       theory="$OUT/fapi-only.spthy"
       python3 "$HERE/make-subtheory.py" fapi "$HERE/RoutComposition.spthy" "$theory" ;;
   esac
