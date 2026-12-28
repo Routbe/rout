@@ -280,6 +280,12 @@ fn parse_time(bytes: &[u8], node: &DerNode) -> Result<i64, PadesError> {
         code: "bad-cert",
         message: "time is not ASCII".to_string(),
     })?;
+    // Valid UTF-8 is not enough: multibyte characters make the
+    // fixed-offset slicing below panic on a non-char-boundary
+    // (fuzz_x509_chain_crl crash, 2026-12-28). Times are ASCII.
+    if !text.is_ascii() {
+        return fail("bad-cert", "time is not ASCII");
+    }
     let digits = |s: &str| -> Result<i64, PadesError> {
         s.parse().map_err(|_| PadesError {
             code: "bad-cert",
@@ -1903,4 +1909,39 @@ pub fn verify_hybrid_pades_cms_with_chain(
         verified.push(VerifiedPadesSignerWithChain { signer, chain });
     }
     Ok(verified)
+}
+
+#[cfg(test)]
+mod parse_time_tests {
+    use super::*;
+
+    fn mk(tag: u8, content: &[u8]) -> (Vec<u8>, DerNode) {
+        let mut bytes = alloc::vec![tag, content.len() as u8];
+        bytes.extend_from_slice(content);
+        let node = DerNode {
+            tag,
+            start: 0,
+            header_len: 2,
+            len: content.len(),
+        };
+        (bytes, node)
+    }
+
+    #[test]
+    fn non_ascii_time_refused_not_panic() {
+        // 13 bytes, ends in Z, but a 2-byte char straddles the
+        // [2..4] slice: previously panicked (fuzz crash).
+        let (bytes, node) = mk(0x17, "2\u{e9}010100000Z".as_bytes());
+        assert_eq!(bytes.len(), 2 + 13);
+        let err = parse_time(&bytes, &node).unwrap_err();
+        assert_eq!(err.code, "bad-cert");
+        let (bytes, node) = mk(0x18, "202\u{e9}010100000Z".as_bytes());
+        assert!(parse_time(&bytes, &node).is_err());
+    }
+
+    #[test]
+    fn ascii_time_still_parses() {
+        let (bytes, node) = mk(0x17, b"260101000000Z");
+        assert_eq!(parse_time(&bytes, &node).unwrap(), 1_767_225_600);
+    }
 }

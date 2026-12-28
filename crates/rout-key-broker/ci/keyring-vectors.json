@@ -1,0 +1,109 @@
+{
+  "spec": "rout-kr2-s1",
+  "version": 1,
+  "note": "Synthetic test material only. All hex lowercase. lp(x)=u32be(len(x))||x. See docs/security/KR2-S1-WIRE-FORMAT.md.",
+  "vectors": [
+    {
+      "name": "free-form-v2",
+      "kind": "free-form",
+      "material": "222222222222222222222222222222222222222222222222",
+      "kid": "v2",
+      "purpose_label": "rout-subscriber-aes",
+      "aad": "subscriber:owner-a:root",
+      "nonce_hex": "000102030405060708090a0b",
+      "plaintext_utf8": "ann@example.org",
+      "aad_hex": "726f75742d6b72322d73312d61616400000002763200000013726f75742d737562736372696265722d61657300000017737562736372696265723a6f776e65722d613a726f6f74",
+      "base_ciphertext_hex": "c02cf63ac00fca1d004457791c4da07eb5242301d23ac6fcead94d6e351751",
+      "commitment_hex": "099c67816bfefce7aa0677fcab919ee533b0b50c97bf78095304f39d3f778382",
+      "ciphertext": "kr2.v2.s1.wCz2OsAPyh0ARFd5HE2gfrUkIwHSOsb86tlNbjUXUQmcZ4Fr/vznqgZ3/KuRnuUzsLUMl794CVME850/d4OC",
+      "iv": "AAECAwQFBgcICQoL"
+    },
+    {
+      "name": "free-form-v1-empty",
+      "kind": "free-form",
+      "material": "111111111111111111111111111111111111111111111111",
+      "kid": "v1",
+      "purpose_label": "rout-subscriber-aes",
+      "aad": "subscriber:owner-ü:root",
+      "nonce_hex": "ffffffffffffffffffffffff",
+      "plaintext_utf8": "",
+      "aad_hex": "726f75742d6b72322d73312d61616400000002763100000013726f75742d737562736372696265722d61657300000018737562736372696265723a6f776e65722dc3bc3a726f6f74",
+      "base_ciphertext_hex": "d4d25ceea0aa7036586f8bb945589fd6",
+      "commitment_hex": "1a41c998873052e97f04a73be79c5452e7f311167db8a735f6a048b8daa82b92",
+      "ciphertext": "kr2.v1.s1.1NJc7qCqcDZYb4u5RVif1hpByZiHMFLpfwSnO+ecVFLn8xEWfbinNfagSLjaqCuS",
+      "iv": "////////////////"
+    },
+    {
+      "name": "context-padme-v2",
+      "kind": "context",
+      "material": "222222222222222222222222222222222222222222222222",
+      "kid": "v2",
+      "purpose_label": "rout-subscriber-aes",
+      "padding": "padme",
+      "context": {
+        "schemaVer": 1,
+        "table": "subscribers",
+        "column": "email_enc",
+        "rowId": "row-1",
+        "subjectId": "owner-a",
+        "purpose": "rout-subscriber-aes"
+      },
+      "nonce_hex": "0c0d0e0f1011121314151617",
+      "plaintext_utf8": "ann@example.org",
+      "framed_plaintext_hex": "0000000f616e6e406578616d706c652e6f7267000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "aad_hex": "726f75742d6b72322d6374782d763200000002763200000002733100000013726f75742d737562736372696265722d616573000000057061646d6500000001310000000b737562736372696265727300000009656d61696c5f656e6300000005726f772d31000000076f776e65722d61",
+      "base_ciphertext_hex": "d3e1299ea8c67a9ebdf3b722e59578770bb5b1442ffef285bef963c65faf6472ec2dcf4a728d5d352578354a1f83cfeb4c9deec6a2bc70cdff135aa72e08e951c80066de3402f82b8f99b649bf5551cc",
+      "commitment_hex": "fa00ab0aa19213385ccf16eb2db353906c88b2b91145be8cc5857386b6a74c80",
+      "ciphertext": "kr2.v2.s1.0+EpnqjGep6987ci5ZV4dwu1sUQv/vKFvvljxl+vZHLsLc9Kco1dNSV4NUofg8/rTJ3uxqK8cM3/E1qnLgjpUcgAZt40Avgrj5m2Sb9VUcz6AKsKoZITOFzPFusts1OQbIiyuRFFvozFhXOGtqdMgA==",
+      "iv": "DA0ODxAREhMUFRYX"
+    },
+    {
+      "name": "context-fixed-v2",
+      "kind": "context",
+      "material": "222222222222222222222222222222222222222222222222",
+      "kid": "v2",
+      "purpose_label": "rout-subscriber-aes",
+      "padding": "fixed",
+      "context": {
+        "schemaVer": 1,
+        "table": "subscribers",
+        "column": "email_enc",
+        "rowId": "row-1",
+        "subjectId": "owner-a",
+        "purpose": "rout-subscriber-aes"
+      },
+      "nonce_hex": "18191a1b1c1d1e1f20212223",
+      "plaintext_utf8": "ann@example.org",
+      "framed_plaintext_hex": "0000000f616e6e406578616d706c652e6f7267000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "aad_hex": "726f75742d6b72322d6374782d763200000002763200000002733100000013726f75742d737562736372696265722d61657300000005666978656400000001310000000b737562736372696265727300000009656d61696c5f656e6300000005726f772d31000000076f776e65722d61",
+      "base_ciphertext_hex": "612c8ce592b21a0a6b00223c26656fd2d0f668d8c3a36f8f6c588084fb3b3c4109f13b7f2c7c0d91561ccdcbc55f8a2172a6fb837389964499dc849f96a75f7d54fe9958ffd35f9f15afc4d74b0ed40a731c87bfff68b31937fefd0427de9d99a3170c5f09941dc0fde2a0d2efbdfefa2086ac9a53e3db0506f9896d68ab8d0ca5e315037168a16aa314a87b7c754943de4dbedf8b720b648443593133d8e8d253e522e122997304df790ee854ddaaa8aa95192b63f2be3a37b618806ab50d8f265f2a6fc20069c3f372213022734619a5127c60ea638da62629dc2a1cfdd54aa0b62b9a2e5ac0801b474da05dbed4c924150882d7446d36bf34d18aae6db7cc26c9dbb7de1c5d580c61edf8be0b33af",
+      "commitment_hex": "5e55477b8c3c9b8e0fff2f552919432b8afd11a9a1720a73f3a291c5dec1ddb8",
+      "ciphertext": "kr2.v2.s1.YSyM5ZKyGgprACI8JmVv0tD2aNjDo2+PbFiAhPs7PEEJ8Tt/LHwNkVYczcvFX4ohcqb7g3OJlkSZ3ISflqdffVT+mVj/01+fFa/E10sO1ApzHIe//2izGTf+/QQn3p2ZoxcMXwmUHcD94qDS773++iCGrJpT49sFBvmJbWirjQyl4xUDcWihaqMUqHt8dUlD3k2+34tyC2SEQ1kxM9jo0lPlIuEimXME33kO6FTdqqiqlRkrY/K+Oje2GIBqtQ2PJl8qb8IAacPzciEwInNGGaUSfGDqY42mJincKhz91UqgtiuaLlrAgBtHTaBdvtTJJBUIgtdEbTa/NNGKrm23zCbJ27feHF1YDGHt+L4LM69eVUd7jDybjg//L1UpGUMriv0RqaFyCnPzopHF3sHduA==",
+      "iv": "GBkaGxwdHh8gISIj"
+    },
+    {
+      "name": "context-padme-v1-unicode",
+      "kind": "context",
+      "material": "111111111111111111111111111111111111111111111111",
+      "kid": "v1",
+      "purpose_label": "rout-subscriber-aes",
+      "padding": "padme",
+      "context": {
+        "schemaVer": 1,
+        "table": "subscribers",
+        "column": "email_enc",
+        "rowId": "row-1",
+        "subjectId": "owner-a",
+        "purpose": "rout-subscriber-aes"
+      },
+      "nonce_hex": "070707070707070707070707",
+      "plaintext_utf8": "jona@exämple.brussels ✓",
+      "framed_plaintext_hex": "0000001a6a6f6e61406578c3a46d706c652e6272757373656c7320e29c9300000000000000000000000000000000000000000000000000000000000000000000",
+      "aad_hex": "726f75742d6b72322d6374782d763200000002763100000002733100000013726f75742d737562736372696265722d616573000000057061646d6500000001310000000b737562736372696265727300000009656d61696c5f656e6300000005726f772d31000000076f776e65722d61",
+      "base_ciphertext_hex": "6d71f78b42123b47db744a6a4979971ff0a6ba0afbc82645943b2939d7bfe37fc75f65d0535ac43d6b5abe82a876338734d1749dfa7c4a08354854875c2ea26370156fb6ef35b242f901c6b0b18b2f6a",
+      "commitment_hex": "fd88d6099162524601e81d1baf740b31000332cfd9400afcacc57b20d0367b41",
+      "ciphertext": "kr2.v1.s1.bXH3i0ISO0fbdEpqSXmXH/Cmugr7yCZFlDspOde/43/HX2XQU1rEPWtavoKodjOHNNF0nfp8Sgg1SFSHXC6iY3AVb7bvNbJC+QHGsLGLL2r9iNYJkWJSRgHoHRuvdAsxAAMyz9lACvysxXsg0DZ7QQ==",
+      "iv": "BwcHBwcHBwcHBwcH"
+    }
+  ]
+}

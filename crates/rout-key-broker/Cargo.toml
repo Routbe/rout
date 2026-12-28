@@ -1,0 +1,83 @@
+[package]
+name = "rout-key-broker"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT key broker + release gate: typed domain RPC only over per-zone Unix sockets (SO_PEERCRED, binary canonical length-prefixed frame v2, no JSON), kr2 s1 seal/open zone with allowlisted slots and broker-drawn CSPRNG nonces, monotone epoch, bulk-exfil breaker, seccomp/Landlock/dumpable-0/mlock hardening; release gate requires hardware signature over reproducible digest plus transparency inclusion proof. Draft, not deployed; CI uses ephemeral keys only."
+
+# Exact pins, like the other ROUT Rust crates: the committed
+# Cargo.lock is the reproducible dependency set. Own code is
+# #![forbid(unsafe_code)] in every target; syscall wrappers
+# (nix/landlock/seccompiler/region) contain unsafe internally,
+# which is exactly why they are pinned and the broker surface
+# stays under 3550 LOC incl. ipc.rs/blind.rs (enforced in CI;
+# budget raised in counted steps per block, never hidden).
+[dependencies]
+# No "std" feature: it dragged pkcs8/der/const-oid/spki/base64ct
+# into the lockfile (Block C cut). getrandom below stays: kr2
+# nonces are drawn inside the broker.
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.10.9", default-features = false }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+subtle = { version = "=2.6.1", default-features = false }
+# kr2 s1 (src/kr2.rs): same exact pins as crates/rout-crypto-core
+# (zeroize 1.9.2 as in crates/rout-privacy-pass; aes 0.9.4's
+# zeroize feature requires ^1.9, so the broker pin moves with it).
+# aes-gcm-siv with the `aes` backend (AES-NI/VAES or ARMv8 AES,
+# runtime-detected; kr2 refuses the software fallback) and
+# `zeroize` so intermediate subkeys are wiped; direct `aes` pin
+# with `zeroize` so the expanded key schedule wipes on drop and
+# `aes::hardware_accelerated()` gates every seal/open.
+aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["alloc", "aes", "zeroize"] }
+aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
+# OS CSPRNG for kr2 nonces, drawn only inside the broker. Already
+# in the lockfile transitively (rand_core via ed25519-dalek, Tier 0
+# registered); the direct pin adds no new crate to the ratchet.
+getrandom = { version = "=0.2.17", default-features = false, features = ["std"] }
+# "process" for nix::sys::prctl (set_dumpable/no_new_privs),
+# "fs" for nix::fcntl F_GETFL/F_SETFL O_NONBLOCK on accepted
+# sockets (std set_nonblocking uses ioctl FIONBIO, which the
+# seccomp allowlist deliberately does not carry);
+# that replaces the prctl crate, which also dragged a second nix
+# (0.30.1) into the lockfile. One nix, one prctl surface.
+nix = { version = "=0.29.0", default-features = false, features = ["user", "socket", "process", "fs"] }
+landlock = { version = "=0.4.4", default-features = false }
+# default-features off: the optional "json" feature (serde +
+# serde_json) must never enter the broker graph by default.
+seccompiler = { version = "=0.4.0", default-features = false }
+# Safe mlock wrapper (nix marks mlock/madvise unsafe; region::lock is
+# the safe API). MADV_DONTDUMP has no safe wrapper in any maintained
+# crate, so the broker writes coredump_filter=0 instead, which
+# excludes every mapping from core dumps -- a superset.
+region = "=3.0.2"
+libc = "=0.2.177"
+
+[[bin]]
+name = "rout-key-broker"
+path = "src/main.rs"
+
+[[bin]]
+name = "rout-release-gate"
+path = "src/bin/release-gate.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[features]
+# Timing-harness only: exposes kr2::fuzz_unframe to
+# examples/dudect_kr2.rs. Never enable in a shipped binary.
+dudect = []
+
+[[example]]
+name = "dudect_kr2"
+required-features = ["dudect"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(fuzzing)'] }

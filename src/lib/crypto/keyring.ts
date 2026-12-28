@@ -64,12 +64,17 @@
  * allowlisted per (slot, purpose, context template / AAD prefix),
  * and 0 raw key bytes enter V8 on the s1 path. Env material may
  * still be present during the migration window for the legacy /
- * pre-s1 open-only paths and the pepper hash; removing it (and
- * with it those paths) is the activation end state, gated on a
- * completed rewrap batch plus a broker pepper op (not in this
- * PR, named gap). While env material is present the s1 path
- * ignores it, but the bytes are in the process -- do not claim
- * the end state before the env slots are actually removed.
+ * pre-s1 open-only paths; removing it (and with it those paths)
+ * is the activation end state, gated on a completed rewrap
+ * batch. The pepper hash never uses env material:
+ * pepperedHashCandidates routes only through the typed broker
+ * pepper op (slot `<name>_PEPPER`, purpose = hash label) and
+ * blindIndexWithKeyring through the typed blind op (slot
+ * `<name>_BLIND`), both fail-closed with no env-pepper fallback
+ * in any gate state, so 0 raw pepper bytes are used in V8.
+ * While env material is present the s1 and index paths ignore
+ * it, but the bytes are in the process -- do not claim the end
+ * state before the env slots are actually removed.
  *
  * The pre-s1 kr2 format (`kr2.<kid>.` + base64 AES-256-GCM ct,
  * SHA-256 derivation, colon-joined AAD) is open-only: it still
@@ -90,17 +95,23 @@
  * This module never reads a real secret by itself: callers pass the
  * env map, tests pass synthetic material.
  *
- * Env gate (100% no-op until activation): kr2 sealing starts only
- * when ROUT_KEYRING_KR2_SEALING is exactly "1" in the same env map.
- * With the gate unset or any other value the write path is frozen at
- * the pre-keyring behaviour: seals are legacy untagged ciphertext
- * under the v1 material (the _PREVIOUS slot when present, else the
- * current slot) with the legacy derivation and original AAD, the
- * first pepper candidate is the legacy v1 hash, and rewrap returns
- * the row unchanged. A generation carrying only this code therefore
- * writes nothing a rollback to pre-keyring code cannot open. The
- * read path is never gated: dual-open and dual-lookup stay active
- * so turning the gate back off after activation still opens kr2
+ * Env gate: kr2 sealing starts only when
+ * ROUT_KEYRING_KR2_SEALING is exactly "1" in the same env map.
+ * With the gate unset or any other value, seals are legacy
+ * untagged ciphertext under the v1 material (the _PREVIOUS slot
+ * when present, else the current slot) with the legacy
+ * derivation and original AAD, and rewrap returns the row
+ * unchanged. The pepper/blind index paths are NOT gate-off
+ * no-ops: there is no runtime env-HMAC rollback path at all --
+ * pepperedHashCandidates and blindIndexWithKeyring require the
+ * broker in every gate state and throw without one. Rollback
+ * is deploy-level only (redeploy the previous generation,
+ * e.g. gen59), never a runtime gate flip that reintroduces
+ * raw pepper material into V8. A generation carrying this code
+ * must therefore ship together with the broker provisioning
+ * for every pepper/blind caller, or those callers fail closed.
+ * The read path is never gated: dual-open stays active so
+ * turning the gate back off after activation still opens kr2
  * rows. Activation is one deliberate generation: gate "1" together
  * with current=<new> and _PREVIOUS=<old>, per key, on its own GO,
  * together with the broker socket/epoch config and the matching
@@ -113,8 +124,10 @@ import { gcmsiv } from "@noble/ciphers/aes.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
+  kr2BrokerBlindIndex,
   kr2BrokerOpenContext,
   kr2BrokerOpenFreeForm,
+  kr2BrokerPepperCandidates,
   kr2BrokerSealContext,
   kr2BrokerSealFreeForm,
   readKr2BrokerConfig,
@@ -463,44 +476,69 @@ export async function rewrapWithKeyring(
 
 /* ---------- Pepper / hash dual-verify (class C: cannot rewrap) ---------- */
 
-async function hmacHex(label: string, material: string, preimage: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw", enc.encode(`${label}:${material}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(preimage));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 /**
  * Hash candidates for dual-lookup during a pepper window:
  * [current-kid hash, previous-kid hash?]. New writes store only the
  * first; lookups must check both until the window closes, or one
- * person becomes two identities mid-rotation. Gate off, the first
- * candidate stays the legacy v1 hash (write path frozen) while the
- * v2 candidate remains lookup-able for rows written while the gate
- * was on.
+ * person becomes two identities mid-rotation. Broker-only in
+ * every gate state: the legacy env-HMAC construction survives
+ * only inside the Rust broker (byte-identical, so stored hashes
+ * keep matching); this module contains no env-material HMAC at
+ * all, and without a broker the call throws -- rollback is
+ * deploy-level (previous generation), never a runtime fallback.
  */
+export interface BrokerIndexOptions {
+  /**
+   * Provisioning slot name override. Default is the convention
+   * `<ring.name>_PEPPER` / `<ring.name>_BLIND`: index slots are
+   * distinct provisioning slots from the seal slot (the broker
+   * refuses duplicate slot names and kind/opcode mismatch), with
+   * the same material pair provisioned into them.
+   */
+  brokerSlot?: string;
+}
+
+/**
+ * Typed blind index via the Rust broker (new writes). Broker-only
+ * by construction: there is no env-material blind index, because
+ * a V8-computed index would put raw key bytes back in the app
+ * process. Without a broker this throws hard; the slot's
+ * provisioning fixes table/column/normalization, so `purpose`
+ * must match the allowlisted blind slot exactly.
+ */
+export async function blindIndexWithKeyring(
+  ring: Keyring,
+  purpose: string,
+  value: string,
+  options: BrokerIndexOptions = {},
+): Promise<{ kid: Kid; indexHex: string }> {
+  if (!ring.broker) {
+    throw new Error("kr2_blind_index_requires_rust_key_broker");
+  }
+  return kr2BrokerBlindIndex(
+    ring.broker, options.brokerSlot ?? `${ring.name}_BLIND`, purpose, value,
+  );
+}
+
 export async function pepperedHashCandidates(
   ring: Keyring,
   label: string,
   preimage: string,
+  options: BrokerIndexOptions = {},
 ): Promise<{ kid: Kid; hash: string }[]> {
-  if (!ring.materials["v1"] && !ring.materials["v2"]) {
-    // Broker-only mode: the pepper HMAC has no broker op yet
-    // (named gap, blocks removing env material for slots whose
-    // dedup hash shares the keyring material). Throw instead of
-    // returning an empty candidate list a caller could store.
-    throw new Error("kr2_pepper_requires_broker_op_not_wired");
+  // Broker-only, unconditionally. Gate state and env material
+  // are irrelevant here by design: falling back to an env HMAC
+  // (gate-off legacy or broker-refusal) would put raw pepper
+  // bytes back in V8 and mask a broken provisioning slot, so
+  // every no-broker/refusal path throws. Candidates are
+  // current-kid first by broker shape ([v1] or [v2, v1]).
+  if (!ring.broker) {
+    throw new Error("kr2_pepper_requires_rust_key_broker");
   }
-  const out: { kid: Kid; hash: string }[] = [];
-  for (const kid of ["v2", "v1"] as Kid[]) {
-    const material = ring.materials[kid];
-    if (material) out.push({ kid, hash: await hmacHex(`${label}-${kid}`, material, preimage) });
-  }
-  // Write kid first: current kid when sealing is enabled, legacy v1
-  // while the gate is off.
-  const writeKid: Kid = ring.sealingEnabled && ring.currentKid ? ring.currentKid : "v1";
-  return out.sort((a, b) => (a.kid === writeKid ? -1 : b.kid === writeKid ? 1 : 0));
+  const candidates = await kr2BrokerPepperCandidates(
+    ring.broker, options.brokerSlot ?? `${ring.name}_PEPPER`, label, preimage,
+  );
+  return candidates.map((c) => ({ kid: c.kid, hash: c.hashHex }));
 }
 
 /* ---------- kr2 wire format: mandatory context AAD + padding ----------
