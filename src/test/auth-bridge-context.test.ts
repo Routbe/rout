@@ -25,7 +25,7 @@ vi.mock("@/lib/neon", () => {
     },
   };
 });
-vi.mock("@/lib/auth/owner-admin.server", () => ({ ensureOwnerAdmin: async () => undefined }));
+vi.mock("@/contracts/owner-role.server", () => ({ ensureOwnerAdmin: async () => undefined }));
 
 const AUTH_ID = "11111111-1111-4111-8111-111111111111";
 

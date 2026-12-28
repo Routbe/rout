@@ -8,7 +8,7 @@ import { z } from "zod";
  */
 export const getBootstrapState = createServerFn({ method: "GET" }).handler(async () => {
   try {
-    const { hasBootstrapAdmin } = await import("./auth/owner-admin.server");
+    const { hasBootstrapAdmin } = await import("@/contracts/owner-role.server");
     const hasAdmin = await hasBootstrapAdmin();
     return { needsFirstAdmin: !hasAdmin };
   } catch {

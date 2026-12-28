@@ -5,7 +5,7 @@ import { FeedbackPanel } from "@/components/studio/FeedbackPanel";
 import { FediverseProfileField } from "@/components/dashboard/FediverseProfileField";
 import { EventsPanel } from "@/components/studio/EventsPanel";
 import { isProfileSectionKind, PROFILE_SECTION_LABELS } from "@/lib/profile-section-blocks";
-import { integrationById } from "@/lib/integrations-catalog";
+import { integrationById } from "@/contracts/integrations-catalog";
 import { ProfileWidgetsAccordion } from "@/components/studio/ProfileWidgetsAccordion";
 import { ensureStudioWidget } from "@/lib/studio-widget-rules";
 import { QaPageDesign } from "@/components/studio/QaPageDesign";

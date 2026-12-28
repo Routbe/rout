@@ -1,5 +1,5 @@
 /** Browser-safe validation + routing rules for the Connections Hub. */
-import { integrationById } from "./integrations-catalog";
+import { integrationById } from "@/contracts/integrations-catalog";
 import { DUOLINGO_USER } from "./duolingo-rules";
 import { normalizeFeed, normalizeMastodon } from "./open-web-rules";
 

@@ -5,7 +5,7 @@
 import type { DbClient } from "@/lib/db/builder";
 
 export async function readMyHandle(userId: string) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data } = await dbAdmin
     .from("profiles")
     .select("username, display_name")
@@ -33,7 +33,7 @@ export async function readMyHandle(userId: string) {
 type Profile = { verified: boolean | null; status: string | null; display_name: string | null };
 
 async function loadProfile(userId: string): Promise<Profile> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data } = await dbAdmin
     .from("profiles")
     .select("verified, status, display_name")
@@ -58,7 +58,7 @@ function isVerifiedActive(profile: Profile): boolean {
 async function checkAvailabilityBatch(
   candidates: string[],
 ): Promise<Map<string, "available" | "taken" | "reserved">> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const result = new Map<string, "available" | "taken" | "reserved">();
   if (candidates.length === 0) return result;
 
@@ -218,7 +218,7 @@ export async function claimHandleFor(
 
   // 2) Fall back to the service-role client when RLS or grants blocked step 1.
   try {
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
     const { error } = await dbAdmin.from("profiles").upsert(row, { onConflict: "id" });
     if (!error) return { ok: true as const, handle: normalized };
     return {

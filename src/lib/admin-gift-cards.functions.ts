@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 import { giftIssueSchema } from "./gift-issue-rules";
 
 /** Adminlijst met fysieke cadeaubon-zendingen (België). */

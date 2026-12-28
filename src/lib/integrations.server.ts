@@ -4,7 +4,7 @@ import { isLiveActive } from "./live-presence-rules";
  * `verified` is derived here from real sign-in identities or a server-side bio-check — never from input.
  */
 import { sql } from "@/lib/neon";
-import { integrationById } from "./integrations-catalog";
+import { integrationById } from "@/contracts/integrations-catalog";
 import { normalizeIntegrationValue, visibleForMode, type Audience } from "./integrations-rules";
 
 type Row = Record<string, unknown>;
@@ -462,8 +462,8 @@ export async function saveMine(
   const item = integrationById(input.provider);
   if (!item || item.mode === "soon" || item.mode === "oauth") throw new Error("unsupported_provider");
   {
-    const { readSwitches } = await import("./integration-switches.server");
-    const { mayLink } = await import("./integration-switches");
+    const { readSwitches } = await import("@/contracts/integration-switches-read.server");
+    const { mayLink } = await import("@/contracts/integration-switches");
     if (!mayLink(await readSwitches(), input.provider)) throw new Error("integration_disabled");
   }
   const sso = item.sso || input.provider === "wsocial" ? await ssoHandles(userId) : {};
@@ -513,8 +513,8 @@ export async function publicIntegrations(handle: string, mode: "pro" | "social" 
        and case when lower(a.handle) = lower(${handle}) then i.show_on_alias else i.show_on_verified end
      order by i.created_at
      limit 40`) as Row[];
-  const { readSwitches } = await import("./integration-switches.server");
-  const { isShownPublicly, mayFetchLive } = await import("./integration-switches");
+  const { readSwitches } = await import("@/contracts/integration-switches-read.server");
+  const { isShownPublicly, mayFetchLive } = await import("@/contracts/integration-switches");
   const switches = await readSwitches();
   const shown = visibleForMode(rows.map((r) => ({ ...toMine(r), row: r })), mode).filter((m) =>
     isShownPublicly(switches, m.provider),

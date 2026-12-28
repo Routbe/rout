@@ -14,7 +14,7 @@ import {
   EMAIL_TEMPLATE_IDS,
   GLOBAL_FALLBACK_TEMPLATE_ID,
   type EmailCategory,
-} from "./template-ids";
+} from "@/contracts/email-template-ids";
 
 const KIND_FOR: Partial<Record<EmailCategory, BrevoKind>> = {
   login: "auth",

@@ -15,7 +15,7 @@ export const listSepaReviewQueue = createServerFn({ method: "POST" })
       .parse(data ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { listSepaReviews, countSepaReviews } = await import("./sepa-review.server");
     const [rows, counts] = await Promise.all([
@@ -42,7 +42,7 @@ export const decideSepaReviewRow = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { decideSepaReview } = await import("./sepa-review.server");
     return decideSepaReview(data.id, data.decision, context.userId, data.notes ?? null);

@@ -74,7 +74,7 @@ export const adminListBusinessRequests = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => statusInput.parse(data ?? {}))
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { listBusinessRequests } = await import("./verification-requests.server");
     return listBusinessRequests(data.status ?? "pending");
@@ -84,7 +84,7 @@ export const adminListInfluencerRequests = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => statusInput.parse(data ?? {}))
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { listInfluencerRequests } = await import("./verification-requests.server");
     return listInfluencerRequests(data.status ?? "pending");
@@ -113,7 +113,7 @@ export const adminReviewBusinessRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => reviewInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { approveBusinessRequest, rejectBusinessRequest } = await import(
       "./verification-requests.server"
@@ -142,7 +142,7 @@ export const adminReviewInfluencerRequest = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => reviewInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { approveInfluencerRequest, rejectInfluencerRequest } = await import(
       "./verification-requests.server"
@@ -179,7 +179,7 @@ export const adminApproveWithWhitelist = createServerFn({ method: "POST" })
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { approveWithWhitelist } = await import("./approved-handles.server");
     return approveWithWhitelist(data.kind, data.requestId, context.userId, data.handles);
@@ -204,7 +204,7 @@ export const adminFindAccount = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ query: z.string().trim().min(2).max(160) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { assertAdminRole } = await import("./admin.server");
+    const { assertAdminRole } = await import("@/contracts/admin-assert.server");
     await assertAdminRole(context.userId);
     const { findAccount } = await import("./approved-handles.server");
     return findAccount(data.query);

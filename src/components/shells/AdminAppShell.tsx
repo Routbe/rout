@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
-import { PortalContext } from "@/components/layout/PortalContext";
+import { PortalContext } from "@/contracts/portal-context";
 import { AdminFrame } from "@/components/admin/AdminFrame";
 import { useRouterState } from "@tanstack/react-router";
 import { isAdminPath } from "@/lib/app-mode";

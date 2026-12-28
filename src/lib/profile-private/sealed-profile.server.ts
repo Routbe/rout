@@ -99,7 +99,7 @@ export async function readProfileFieldsByIds<F extends PrivateProfileField>(
   fields: readonly F[],
 ): Promise<Record<string, Partial<Record<F, string | null>>>> {
   if (!ids.length || !fields.length) return {};
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const live = await profileSealingLive();
   const cols = ["id", ...(live ? fields.map((f) => sealedColumn(f)) : fields)].join(", ");
   const { data, error } = await dbAdmin.from("profiles").select(cols).in("id", [...ids]);

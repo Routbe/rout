@@ -118,7 +118,7 @@ export const startBunqVerification = createServerFn({ method: "POST" })
 export const resumeBunqPayment = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
     const { data: row } = await dbAdmin
       .from("verification_payments")
       .select("id, status, provider, provider_ref, reference_code, amount_cents, donation_cents")

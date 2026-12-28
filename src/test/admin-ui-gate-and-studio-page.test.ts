@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminAccessDecision } from "@/lib/auth/sign-in-policy";
+import { adminAccessDecision } from "@/contracts/sign-in-policy";
 import { studioPageParam } from "@/lib/studio-page-param";
 
 describe("admin UI gate", () => {

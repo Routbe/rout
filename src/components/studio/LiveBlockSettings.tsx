@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getMyIntegrations, removeIntegration, saveIntegration } from "@/lib/integrations.functions";
-import { integrationById, LIVE_STAT_LABELS, liveStatOptions, shownLiveStats } from "@/lib/integrations-catalog";
+import { integrationById, LIVE_STAT_LABELS, liveStatOptions, shownLiveStats } from "@/contracts/integrations-catalog";
 import { OfficialVerifyButton, hasOfficialVerify } from "@/components/studio/OfficialVerifyButton";
 import type { BioProvider } from "@/lib/open-web-rules";
 import { VerifyOwnership } from "@/components/studio/VerifyOwnership";

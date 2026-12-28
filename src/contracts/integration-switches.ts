@@ -1,4 +1,9 @@
-/** Pure rules for platform integration killswitches (shared client/server). */
+/**
+ * Contract layer (ADR-000): pure integration-killswitch rules shared by
+ * the admin portal, the connector surface and public profiles. This is
+ * the in-monorepo seed of a rout-spec typed contract: no I/O, no admin
+ * or connector imports, every zone may depend on it.
+ */
 export type SwitchMode = "on" | "paused" | "off";
 export type SwitchMap = Record<string, SwitchMode>;
 

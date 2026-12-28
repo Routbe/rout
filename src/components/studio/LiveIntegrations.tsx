@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { BadgeCheck, ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { BrandIcon } from "@/components/integrations/BrandIcon";
-import { integrationById } from "@/lib/integrations-catalog";
+import { integrationById } from "@/contracts/integrations-catalog";
 import { LIVE_CAPABLE_PROVIDERS, liveConnectionCount } from "@/lib/live-presence-rules";
 import { getMyIntegrations, removeIntegration, saveIntegration } from "@/lib/integrations.functions";
 import { disconnectSpotifyPresence, getMyPresence, setSpotifyPresenceScope, testSpotifyPresence } from "@/lib/presence.functions";

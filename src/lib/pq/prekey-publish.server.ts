@@ -116,7 +116,7 @@ export async function productionPublishDeps(): Promise<PrekeyPublishDeps> {
 }
 
 export async function productionReadDeps(): Promise<PrekeyReadDeps> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { getObject } = await import("@/lib/storage/s3.server");
   return {
     userIdOf: async (handle) => {

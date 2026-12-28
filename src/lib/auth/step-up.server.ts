@@ -80,7 +80,7 @@ export async function enrolledFactors(userId: string): Promise<EnrolledFactors &
   let sms = false;
   try {
     const { phoneStatus } = await import("@/lib/phone/phone-otp.server");
-    const { smsSecondFactorAvailable } = await import("./sign-in-policy");
+    const { smsSecondFactorAvailable } = await import("@/contracts/sign-in-policy");
     const phone = await phoneStatus(userId);
     sms = smsSecondFactorAvailable(phone.verified, phone.configured);
   } catch {

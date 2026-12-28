@@ -9,7 +9,7 @@
    "rotation": "generate-new-at-cutover",
    "inCode": true,
    "codeFiles": [
-    "src/lib/auth/owner-admin.server.ts"
+    "src/contracts/owner-role.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [
@@ -28,7 +28,7 @@
    "codeFiles": [
     "scripts/owner-passkey-link.ts",
     "src/emails/send.server.ts",
-    "src/lib/auth/owner-admin.server.ts"
+    "src/contracts/owner-role.server.ts"
    ],
    "inEnvironmentMd": true,
    "vercelRoutTargets": [
@@ -2906,7 +2906,7 @@
    "inCode": true,
    "codeFiles": [
     "scripts/owner-passkey-link.ts",
-    "src/lib/auth/owner-admin.server.ts",
+    "src/contracts/owner-role.server.ts",
     "src/routes/api_.admin.mail-check.ts"
    ],
    "inEnvironmentMd": true,

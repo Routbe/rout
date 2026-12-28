@@ -52,7 +52,7 @@ const DRAFT_COOKIE_MAX_AGE_S = 7 * 24 * 60 * 60;
 const DRAFT_TOKEN_RE = /^[0-9a-f]{64}$/;
 
 async function draftCookie() {
-  const { TOUR_DRAFT_COOKIE } = await import("@/lib/auth/post-auth");
+  const { TOUR_DRAFT_COOKIE } = await import("@/contracts/post-auth");
   const { readRequestCookie, writeResponseCookie, clearResponseCookie } = await import("@/lib/request-context");
   const opts = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: DRAFT_COOKIE_MAX_AGE_S };
   return {
@@ -124,7 +124,7 @@ export const beginAuthIntent = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const { writeResponseCookie } = await import("@/lib/request-context");
-    const { NEXT_COOKIE, safeNextPath } = await import("@/lib/auth/post-auth");
+    const { NEXT_COOKIE, safeNextPath } = await import("@/contracts/post-auth");
     const opts = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: 60 * 60 };
     // The draft token is never taken from the client: only an existing,
     // server-issued cookie token is kept (and refreshed) for /auth/continue.

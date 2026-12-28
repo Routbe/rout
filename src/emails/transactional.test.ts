@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSyncPlan } from "./brevo-sync-plan";
 import { BREVO_KINDS, brevoTemplate, renderAuthMail } from "./design/mails";
-import { EMAIL_LANGUAGES } from "./template-ids";
+import { EMAIL_LANGUAGES } from "@/contracts/email-template-ids";
 import { transactionalTags } from "./send.server";
 
 const UNSUB = /unsubscribe|\[UNSUBSCRIBE\]|\{\{\s*unsubscribe|mirror|afmelden/i;

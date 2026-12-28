@@ -1,6 +1,6 @@
 /** Claim-a-Stamp: claim links that grant a custom badge. Admin checks happen in the callers. */
 import { sql } from "@/lib/neon";
-import { writeAudit } from "./admin-assert.server";
+import { writeAudit } from "@/contracts/admin-assert.server";
 import { claimState } from "./stamp-rules";
 
 type Row = Record<string, unknown>;

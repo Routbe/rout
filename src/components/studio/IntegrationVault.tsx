@@ -13,7 +13,7 @@ import {
   isLive,
   type Integration,
   type IntegrationFilter,
-} from "@/lib/integrations-catalog";
+} from "@/contracts/integrations-catalog";
 import { normalizeIntegrationValue, type Audience } from "@/lib/integrations-rules";
 import { disconnectSpotifyPresence, setSpotifyPresenceScope, getMyPresence, setSpotifyPresenceVisible, testSpotifyPresence } from "@/lib/presence.functions";
 import { SnapchatPanel } from "@/components/studio/SnapchatPanel";

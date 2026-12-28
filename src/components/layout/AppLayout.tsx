@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { useMatches, useRouterState } from "@tanstack/react-router";
 import { tourForPath } from "@/lib/tour/definitions";
 import { startTour } from "@/lib/tour/progress";
-import { usePortalFrame } from "./PortalContext";
+import { usePortalFrame } from "@/contracts/portal-context";
 import { useHeaderReveal } from "@/hooks/useHeaderReveal";
 import { useReveal } from "@/hooks/useReveal";
 import { HeaderControls } from "./HeaderControls";

@@ -6,7 +6,7 @@
  */
 import { shell, type Accent } from "@/emails/design/layout";
 import { copyFor, type CopyPack } from "@/emails/design/copy";
-import { EMAIL_LANGUAGES } from "@/emails/template-ids";
+import { EMAIL_LANGUAGES } from "@/contracts/email-template-ids";
 
 type DeskKey = keyof CopyPack["desks"];
 

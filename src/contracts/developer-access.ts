@@ -1,5 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { requireAuth } from "./middleware";
+import { requireAuth } from "./auth-middleware";
 
 /**
  * Developer Console / API & Webhooks guard: signed in, and in the active

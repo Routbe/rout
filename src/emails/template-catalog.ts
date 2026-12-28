@@ -7,7 +7,7 @@
  * catalogue, so documentation can never silently drift from the code.
  */
 
-import type { EmailCategory } from "./template-ids";
+import type { EmailCategory } from "@/contracts/email-template-ids";
 
 export interface CatalogEntry {
   category: EmailCategory;

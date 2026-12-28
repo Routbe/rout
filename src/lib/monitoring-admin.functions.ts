@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Admin-only: recent Stripe/SEPA webhook deliveries with payload and errors. */
 export const listWebhookEvents = createServerFn({ method: "POST" })

@@ -26,7 +26,6 @@ import { describe, expect, it } from "vitest";
 
 /** Admin-only by path, plus admin-only handler files without "admin" in the name. */
 const ADMIN_ONLY_FILES = new Set([
-  "src/lib/auth/quarantine.functions.ts",
   "src/lib/email-test.functions.ts",
   "src/lib/env-health.functions.ts",
   "src/lib/integration-switches.functions.ts",
@@ -46,8 +45,6 @@ function isAdminOnly(file: string): boolean {
     /^src\/routes\/_authenticated\/admin(\.|$)/.test(file) ||
     /^src\/routes\/api_?\.admin(\.|$)/.test(file) ||
     /^src\/lib\/(admin[-.]|.*-admin[-.])/.test(file) ||
-    file === "src/lib/auth/owner-admin.server.ts" ||
-    file === "src/lib/db/admin.server.ts" ||
     file === "src/lib/wallet/card-admin.functions.ts" ||
     file === "src/lib/oauth/console-admin.functions.ts" ||
     file === "src/types/admin.ts"
@@ -68,10 +65,10 @@ function isPublicPage(file: string): boolean {
  * growing the bundle-gate marker exceptions.
  */
 const SHARED_SERVER_MODULES = new Set([
-  "src/lib/admin-assert.server.ts", // assertAdminRole/assertVipConsoleRole + audit writer
-  "src/lib/admin-access.server.ts", // delegated-permission assertions, feature blocks
-  "src/lib/auth/owner-admin.server.ts", // owner/bootstrap role resolution
-  "src/lib/db/admin.server.ts", // service-role DB client used by member handlers
+  "src/contracts/admin-assert.server.ts", // assertAdminRole/assertVipConsoleRole + audit writer (contract layer)
+  "src/contracts/admin-permission.server.ts", // delegated-permission assertions, feature blocks (contract layer)
+  "src/contracts/owner-role.server.ts", // owner/bootstrap role resolution (contract layer)
+  "src/contracts/db-privileged.server.ts", // privileged DB client (contract layer) used by member handlers
 ]);
 
 const ALLOWED_EDGES = new Set([

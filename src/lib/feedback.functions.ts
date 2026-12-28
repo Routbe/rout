@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { requireDeveloperAccess } from "./auth/developer-access";
+import { requireDeveloperAccess } from "@/contracts/developer-access";
 import { feedbackFormSchema, feedbackResponseSchema } from "./feedback";
 
 export const getMyFeedback = createServerFn({ method: "GET" }).middleware([requireDeveloperAccess]).handler(async ({ context }) => {

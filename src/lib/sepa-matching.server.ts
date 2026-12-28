@@ -309,7 +309,7 @@ export async function settleSepaPayment(
 /** The display name we compare an inbound payer name against. */
 async function accountHolderName(userId: string): Promise<string | null> {
   try {
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
     const { data } = await dbAdmin
       .from("profiles")
       .select("verified_legal_name, display_name, full_name" as "*")
@@ -359,7 +359,7 @@ async function activate(
   amountCents: number | null,
   payerName?: string | null,
 ) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   // Atomic claim (0229): a second notification for the same transfer stops here.
   const { claimPaid } = await import("./payments/verification-payment-store.server");

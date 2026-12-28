@@ -166,7 +166,7 @@ async function bridgeAs(
     row = inserted[0] ?? null;
     if (!row) throw new Error(IDENTITY_EMAIL_CONFLICT);
     if (row && identity.emailVerified) {
-      const { ensureOwnerAdmin } = await import("@/lib/auth/owner-admin.server");
+      const { ensureOwnerAdmin } = await import("@/contracts/owner-role.server");
       await ensureOwnerAdmin(row["id"] as string, email);
     }
   }

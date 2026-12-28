@@ -14,7 +14,7 @@ import {
   type NotificationKind,
   type NotificationLocale,
 } from "./notification-templates";
-import type { EmailCategory } from "@/emails/template-ids";
+import type { EmailCategory } from "@/contracts/email-template-ids";
 
 function siteOrigin(): string {
   return process.env["PUBLIC_SITE_URL"] ?? "https://rout.be";
@@ -36,7 +36,7 @@ interface Recipient {
  * zonder accountadres gaat er geen mail uit, alleen de in-app melding.
  */
 async function resolveRecipient(userId: string): Promise<Recipient> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   let email: string | null = null;
   let locale: NotificationLocale = "nl";
@@ -78,7 +78,7 @@ async function resolveRecipient(userId: string): Promise<Recipient> {
  * Sends one transactional e-mail through Brevo.
  *
  * `category` + `language` pick the localized Brevo template (see
- * src/emails/template-ids.ts); `html` stays as the inline last-resort body.
+ * src/contracts/email-template-ids.ts); `html` stays as the inline last-resort body.
  */
 export async function sendTransactionalEmail(opts: {
   notificationUserId?: string;
@@ -166,7 +166,7 @@ export async function notifyUser(
     const copy = notificationCopy(kind, locale);
     const category = NOTIFICATION_EMAIL_CATEGORY[kind];
     const dashboardUrl = `${siteOrigin().replace(/\/$/, "")}/dashboard`;
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
     const { error } = await dbAdmin.from("notifications" as "profiles").insert({
       user_id: userId,

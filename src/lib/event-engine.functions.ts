@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireDeveloperAccess } from "./auth/developer-access";
+import { requireDeveloperAccess } from "@/contracts/developer-access";
 import { eventInputSchema } from "./event-engine";
 
 export const getMyEvents = createServerFn({ method: "GET" }).middleware([requireDeveloperAccess]).handler(async ({ context }) => {

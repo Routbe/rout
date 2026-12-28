@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ permission: vi.fn() }));
-vi.mock("@/lib/admin-access.server", () => ({ assertAdminPermission: mocks.permission }));
+vi.mock("@/contracts/admin-permission.server", () => ({ assertAdminPermission: mocks.permission }));
 import { analyzeContactForSupport } from "@/lib/contact-triage.server";
 import { contactTriageInput, prepareContactMessage, triageContact } from "@/lib/contact-triage";
 

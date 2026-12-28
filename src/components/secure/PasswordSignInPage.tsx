@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { opaqueWorker } from "@/lib/auth/opaque-worker";
 import { OpaqueClientError, signInWithPassword } from "@/lib/auth/opaque-client";
-import { POST_AUTH_PATH, SIGN_IN_PATH } from "@/lib/auth/post-auth";
+import { POST_AUTH_PATH, SIGN_IN_PATH } from "@/contracts/post-auth";
 import { useSecureWipe } from "@/hooks/useSecureWipe";
 import { SecureMessage, SecureShell } from "./SecureShell";
 import { ParanoidToggle } from "./ParanoidToggle";

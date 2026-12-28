@@ -5,7 +5,7 @@
  *
  * Format: `su.<b64url(json)>.<b64url(hmac)>`, valid 10 minutes.
  */
-import { SIGNUP_CONTEXT_PREFIX } from "./sign-in-policy";
+import { SIGNUP_CONTEXT_PREFIX } from "@/contracts/sign-in-policy";
 import { ageFloorFromBirthDate, isAgeFloor } from "@/lib/age/age-floor";
 
 const enc = new TextEncoder();

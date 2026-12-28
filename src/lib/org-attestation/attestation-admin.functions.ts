@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth, requireSudo } from "@/lib/auth/middleware";
+import { requireAuth, requireSudo } from "@/contracts/auth-middleware";
 
 /** Admin queue; the database returns null unless the caller is a full admin with 2FA. */
 export const adminListTrustReviews = createServerFn({ method: "POST" })

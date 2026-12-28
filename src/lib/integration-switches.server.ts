@@ -1,19 +1,14 @@
+/**
+ * Admin-only integration-killswitch management (ADR-000 admin zone).
+ * The neutral read path for connector/public code is
+ * src/contracts/integration-switches-read.server.ts; listing, setting
+ * and cache-flushing switches requires the manage_integrations admin
+ * permission, re-checked in the database (db/0240).
+ */
 import { sql } from "@/lib/neon";
-import type { SwitchMap, SwitchMode } from "./integration-switches";
+import type { SwitchMode } from "@/contracts/integration-switches";
 
 type Row = Record<string, unknown>;
-
-/** Reads all switches; fails open (everything on) on db errors. */
-export async function readSwitches(): Promise<SwitchMap> {
-  try {
-    const rows = (await sql`select provider, mode from public.platform_integration_switches`) as Row[];
-    const map: SwitchMap = {};
-    for (const r of rows) map[String(r["provider"])] = String(r["mode"]) as SwitchMode;
-    return map;
-  } catch {
-    return {};
-  }
-}
 
 export async function listSwitches() {
   // Admin-only in the database as well (manage_integrations, db/0240).
@@ -35,7 +30,7 @@ export async function listSwitches() {
 export async function setSwitch(opts: { adminId: string; provider: string; mode: SwitchMode; note: string | null }) {
   // The database records the signed-in admin as author and re-checks the permission (db/0240).
   await sql`select public.rout_integration_switch_set(${opts.provider}, ${opts.mode}, ${opts.note})`;
-  const { writeAudit } = await import("./admin-assert.server");
+  const { writeAudit } = await import("@/contracts/admin-assert.server");
   await writeAudit({ adminId: opts.adminId, action: "integration_switch", targetLabel: `${opts.provider}=${opts.mode}`, notes: opts.note });
 }
 
@@ -45,6 +40,6 @@ export async function flushCache(opts: { adminId: string; provider: string }) {
   if (opts.provider === "spotify") {
     await sql`delete from public.user_music_status`.catch(() => undefined);
   }
-  const { writeAudit } = await import("./admin-assert.server");
+  const { writeAudit } = await import("@/contracts/admin-assert.server");
   await writeAudit({ adminId: opts.adminId, action: "integration_cache_flush", targetLabel: opts.provider });
 }

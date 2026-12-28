@@ -26,7 +26,7 @@ import { buildBrevoPayload, sendViaBrevo } from "./brevo-driver";
 import { brevoKeyStatus } from "@/lib/brevo-key";
 import { resolveMailTransport } from "./transport";
 import { encryptMailEntity, fetchWkdKey, PGP_OUTER_SUBJECT, type PgpOptions } from "./pgp";
-import type { EmailCategory } from "./template-ids";
+import type { EmailCategory } from "@/contracts/email-template-ids";
 
 export const AUTH_SENDER = "ROUT Authentication <auth@rout.be>";
 export const SYSTEM_SENDER = "ROUT System <system@rout.be>";

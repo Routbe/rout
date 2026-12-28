@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Payments awaiting a manual SEPA/card match. */
 export const listPendingVerifications = createServerFn({ method: "GET" })
@@ -635,7 +635,7 @@ export const listAuditLogCursor = createServerFn({ method: "POST" })
     const { enforceRateLimit, shouldSample } = await import("./rate-limit.server");
     enforceRateLimit(`audit-cursor:${context.userId}`, 120, 60_000);
 
-    const { fetchAuditCursorPage } = await import("./audit-cursor.server");
+    const { fetchAuditCursorPage } = await import("./admin-audit-cursor.server");
     const { listAuditActions } = await import("./admin-moderation.server");
     const filters = {
       adminEmail: data.adminEmail || undefined,

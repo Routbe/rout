@@ -7,7 +7,7 @@ import {
   renderAuthEmail,
   type AuthEmailAction,
 } from "@/lib/auth-email-templates";
-import type { EmailCategory } from "@/emails/template-ids";
+import type { EmailCategory } from "@/contracts/email-template-ids";
 
 import { toSessionUser, type SessionUser } from "./session.server";
 
@@ -86,7 +86,7 @@ export async function createUser(input: {
     returning ${sql.unsafe(USER_COLUMNS)}
   `) as Row[];
   const created = toSessionUser(rows[0]!);
-  const { ensureOwnerAdmin } = await import("./owner-admin.server");
+  const { ensureOwnerAdmin } = await import("@/contracts/owner-role.server");
   await ensureOwnerAdmin(created.id, email);
   return created;
 }
@@ -164,7 +164,7 @@ async function mailAuthAction(
               ? "reauthentication"
               : "login";
   const html = renderAuthEmail(copy, url, opts.code ?? null);
-  const { asEmailLanguage, brevoTemplateId } = await import("@/emails/template-ids");
+  const { asEmailLanguage, brevoTemplateId } = await import("@/contracts/email-template-ids");
   // De taal van de gebruiker bepaalt de Brevo-template (auth-reeks: nl #93,
   // en #13, fr #14, de #15, es #16, it #17, pt #18, pl #19, zh #20, fallback #21).
   const language = asEmailLanguage(opts.locale ?? locale);

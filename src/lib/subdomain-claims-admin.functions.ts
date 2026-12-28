@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/contracts/auth-middleware";
 
 /** Volledige audit-log van root-subdomein claims (alleen beheerders). */
 export const adminListRootClaims = createServerFn({ method: "GET" })

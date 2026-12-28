@@ -6,7 +6,7 @@ import { Fingerprint, KeyRound, Loader2, MessageSquareText, Smartphone } from "l
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { authClient } from "@/lib/auth-client";
-import type { SecondFactorMethod } from "@/lib/auth/sign-in-policy";
+import type { SecondFactorMethod } from "@/contracts/sign-in-policy";
 
 type Options = { pending: boolean; methods: SecondFactorMethod[]; smsTo: string | null };
 type Code = Exclude<SecondFactorMethod, "passkey">;

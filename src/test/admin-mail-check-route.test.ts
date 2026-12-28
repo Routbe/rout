@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
   hasDatabase: vi.fn(() => false),
   sql: vi.fn(),
 }));
-vi.mock("@/lib/auth/session.server", () => ({ currentUser: mocks.currentUser }));
-vi.mock("@/lib/admin.server", () => ({ assertAdminRole: mocks.assertAdminRole }));
+vi.mock("@/contracts/session-read.server", () => ({ currentUser: mocks.currentUser }));
+vi.mock("@/contracts/admin-assert.server", () => ({ assertAdminRole: mocks.assertAdminRole }));
 vi.mock("@/lib/neon", () => ({ hasDatabase: mocks.hasDatabase, sql: mocks.sql }));
 vi.mock("@/emails/send.server", () => ({ isMailConfigured: () => true, sendMail: vi.fn() }));
 vi.mock("@/lib/app-mode", () => ({ appMode: () => "test" }));

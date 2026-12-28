@@ -1,12 +1,18 @@
 /**
+ * Contract layer (ADR-000): the privileged, server-only database client
+ * as a neutral contract. It was src/lib/db/admin.server.ts, which
+ * collided in name with the admin-portal module src/lib/admin.server.ts
+ * and made every member/connector handler look like an admin importer.
+ * It is not admin surface: callers authorise the operation themselves,
+ * statements run straight on Neon with no policy layer.
  * Privileged, server-only database client.
  *
  * Same shape as the client-side `db`, but statements run straight on Neon with
  * no policy layer — the caller is responsible for authorising the operation.
  * Also carries the small auth/storage helpers the old admin client provided.
  */
-import { createDbClient } from "./builder";
-import { executeDescriptor, executeRpc } from "./execute.server";
+import { createDbClient } from "@/lib/db/builder";
+import { executeDescriptor, executeRpc } from "@/lib/db/execute.server";
 import { sql } from "@/lib/neon";
 
 const base = createDbClient(

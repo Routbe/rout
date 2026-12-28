@@ -9,7 +9,7 @@ import type { UserSegment } from "./admin-segments";
  */
 
 import { VIP_HANDLE_GRANT, needsVipGrant, normalizeHandleInput } from "./handle-rules";
-import { writeAudit } from "./admin.server";
+import { writeAudit } from "@/contracts/admin-assert.server";
 import { selectTolerant } from "./optional-columns";
 import { openProfileRows, profileFieldPatch, sealedSelectList } from "./profile-private/sealed-profile.server";
 
@@ -117,7 +117,7 @@ async function readAliasHandles(
 }
 
 async function emailFor(userId: string): Promise<string | null> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data } = await dbAdmin.auth.admin.getUserById(userId);
   return data?.user?.email ?? null;
 }
@@ -136,7 +136,7 @@ export async function listUsersPage(opts: {
   segment?: UserSegment;
   memberStatus?: "active" | "frozen" | "shadowbanned";
 }): Promise<Page<ModeratedUser>> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const page = Math.max(1, opts.page ?? 1);
   const perPage = Math.min(100, Math.max(5, opts.perPage ?? 20));
   const from = (page - 1) * perPage;
@@ -258,7 +258,7 @@ export async function setSuspension(opts: {
   reason?: string | null;
   adminId: string;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { error } = await dbAdmin
     .from("profiles")
     .update({
@@ -298,7 +298,7 @@ export async function setBan(opts: {
   reason?: string | null;
   adminId: string;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
 
   const { error: authError } = await dbAdmin.auth.admin.updateUserById(opts.userId, {
     ban_duration: opts.banned ? PERMANENT_BAN : "none",
@@ -345,7 +345,7 @@ export async function changeHandle(opts: {
   /** Free-text justification, stored verbatim in the audit trail. */
   reason?: string | null;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const handle = normalizeHandleInput(opts.handle);
   if (!handle) return { ok: false as const, reason: "Handle cannot be empty." };
 
@@ -494,7 +494,7 @@ export async function cleanseContent(opts: {
   removeBlockIndexes?: number[];
   adminId: string;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data: profile } = await dbAdmin
     .from("profiles")
     .select("blocks")
@@ -572,7 +572,7 @@ export async function fetchAuditPage(
   const safePerPage = Math.min(100, Math.max(10, perPage));
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   const data = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action, search: filters.search,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,
@@ -589,7 +589,7 @@ export async function fetchAuditPage(
 
 /** Distinct action names, for the audit filter dropdown. */
 export async function listAuditActions(): Promise<string[]> {
-  const { auditActions } = await import("./audit-search.server");
+  const { auditActions } = await import("./admin-audit-search.server");
   return auditActions();
 }
 
@@ -609,7 +609,7 @@ export type AliasRow = {
 
 /** Alias monitoring: local alias state joined with the provider health probe. */
 export async function fetchNetworkOverview(page = 1, perPage = 20) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { aliasHealth } = await import("./alias.server");
   const { drainAliasSyncQueue, aliasQueueSummary } = await import("./alias-sync.server");
   const safePage = Math.max(1, page);
@@ -656,7 +656,7 @@ export async function controlAlias(opts: {
   action: "pause" | "resume" | "delete";
   adminId: string;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { enqueueAliasJob, drainAliasSyncQueue } = await import("./alias-sync.server");
 
   let payload: Record<string, unknown> = {};
@@ -694,7 +694,7 @@ export async function markUserPaid(opts: {
   adminId: string;
   note?: string | null;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { error } = await dbAdmin
     .from("profiles")
     .update({
@@ -803,7 +803,7 @@ export async function fetchTransactionsPage(opts: {
   page?: number;
   perPage?: number;
 }): Promise<Page<TransactionRow>> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const page = Math.max(1, opts.page ?? 1);
   const perPage = Math.min(200, Math.max(10, opts.perPage ?? 20));
   const from = (page - 1) * perPage;
@@ -901,7 +901,7 @@ export type InboundPaymentRow = {
  * up again against current accounts and activates it when it now resolves.
  */
 export async function reprocessInboundPayment(eventId: string, adminId: string) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const reference = eventId.replace(/^inbound:/, "").toUpperCase();
 
   const { data: payment } = await dbAdmin
@@ -981,7 +981,7 @@ export async function fetchInboundPayments(
   page = 1,
   perPage = 20,
 ): Promise<Page<InboundPaymentRow>> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const safePage = Math.max(1, page);
   const safePerPage = Math.min(100, Math.max(10, perPage));
   const from = (safePage - 1) * safePerPage;
@@ -1040,7 +1040,7 @@ export async function exportInboundPayments(
     status?: "paid" | "pending" | "failed";
   } = {},
 ) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { INBOUND_CSV_COLUMNS, inboundCsvRows } = await import("./payments");
   const { toCsv } = await import("./csv");
 
@@ -1126,7 +1126,7 @@ function normalizeSyncStatus(value: unknown): "synced" | "pending" | "failed" {
 
 /** Every profile currently holding a VIP short-handle grant. */
 export async function listVipGrants(): Promise<VipGrantRow[]> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data } = await dbAdmin
     .from("profiles")
     .select(
@@ -1155,7 +1155,7 @@ export async function revokeVipGrant(opts: {
   adminId: string;
   reason?: string | null;
 }) {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data: profile } = await dbAdmin
     .from("profiles")
     .select("username, handle_grant")
@@ -1338,7 +1338,7 @@ export async function fetchVipAuditLog(filters: VipAuditFilters = {}): Promise<V
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
   const handle = filters.handle?.trim().replace(/^@/, "").toLowerCase() || null;
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("./admin-audit-search.server");
   return [...await searchAuditLog({
     adminEmail: filters.adminEmail, actions, search: handle,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,
@@ -1363,7 +1363,7 @@ export async function bulkGrantVip(opts: {
   adminId: string;
   reason?: string | null;
 }): Promise<{ ok: true; succeeded: number; failed: number; results: BulkVipResult[] }> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const ids = [...new Set(opts.userIds)].slice(0, 200);
   const results: BulkVipResult[] = [];
 
@@ -1459,7 +1459,7 @@ export type AdminKpis = {
  * portal's other tabs already read from — no new schema, just counts.
  */
 export async function getAdminKpis(): Promise<AdminKpis> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { aliasConfigured } = await import("./alias.server");
   const { sql } = await import("@/lib/neon");
 
@@ -1606,7 +1606,7 @@ export async function matchPaymentByReference(text: string): Promise<ReferenceMa
     };
   }
 
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const { dbAdmin } = await import("@/contracts/db-privileged.server");
   const { data: payment } = await dbAdmin
     .from("verification_payments")
     .select("id, user_id, status, reference_code")

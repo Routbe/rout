@@ -58,7 +58,7 @@ export async function fetchStripePayerName(reference: string | null): Promise<St
 
 async function accountHolderName(userId: string): Promise<string | null> {
   try {
-    const { dbAdmin } = await import("@/lib/db/admin.server");
+    const { dbAdmin } = await import("@/contracts/db-privileged.server");
     const { data } = await dbAdmin
       .from("profiles")
       .select("verified_legal_name, display_name, full_name" as "*")

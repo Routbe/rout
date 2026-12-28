@@ -57,7 +57,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ContactSubmitResult> => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("contact_form");
     const [{ dbAdmin }, server] = await Promise.all([
-      import("@/lib/db/admin.server"),
+      import("@/contracts/db-privileged.server"),
       import("@/lib/contact.server"),
     ]);
 

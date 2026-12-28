@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminAccessDecision, secondFactorMethods, signInPathDecision, smsSecondFactorAvailable } from "./sign-in-policy";
+import { adminAccessDecision, secondFactorMethods, signInPathDecision, smsSecondFactorAvailable } from "@/contracts/sign-in-policy";
 import { signSignupTicket, verifySignupTicket, SIGNUP_TICKET_TTL_S } from "./signup-ticket";
 
 describe("sign-in gateway policy", () => {

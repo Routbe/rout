@@ -5,7 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { approveRecoveryRequestFn, denyRecoveryRequestFn, listRecoveryRequestsFn } from "@/lib/auth/quarantine.functions";
+import { approveRecoveryRequestFn, denyRecoveryRequestFn, listRecoveryRequestsFn } from "@/lib/quarantine-admin.functions";
 
 type Row = Awaited<ReturnType<typeof listRecoveryRequestsFn>>[number];
 
