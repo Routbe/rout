@@ -89,7 +89,7 @@ pass "age-encrypted backup stored write-once with SHA-256 manifest"
 
 # Negative: tampered ciphertext must not decrypt.
 cp "$WORK/store/backup.dump.age" "$WORK/tampered.age" && chmod +w "$WORK/tampered.age"
-printf 'X' | dd of="$WORK/tampered.age" bs=1 seek=64 conv=notrunc 2>/dev/null
+python3 -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[-10]^=0xFF; open(p,"wb").write(b)' "$WORK/tampered.age"
 if age -d -i "$WORK/identity.txt" -o "$WORK/tampered.dump" "$WORK/tampered.age" 2>/dev/null; then
   echo "FAIL: tampered ciphertext decrypted" >&2; exit 1
 fi
@@ -102,7 +102,7 @@ fi
 pass "negative: wrong age identity refused"
 # Negative: manifest mismatch must be caught before restore.
 cp "$WORK/store/backup.dump.age" "$WORK/mutated.age" && chmod +w "$WORK/mutated.age"
-printf 'Y' | dd of="$WORK/mutated.age" bs=1 seek=128 conv=notrunc 2>/dev/null
+python3 -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[-20]^=0xFF; open(p,"wb").write(b)' "$WORK/mutated.age"
 if (cd "$WORK" && echo "$(cut -d' ' -f1 store/manifest.sha256)  mutated.age" | sha256sum -c - >/dev/null 2>&1); then
   echo "FAIL: mutated object matched the manifest" >&2; exit 1
 fi
