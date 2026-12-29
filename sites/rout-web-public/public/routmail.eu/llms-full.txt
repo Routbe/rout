@@ -1,0 +1,399 @@
+# ROUT // MAIL (routmail.eu) — full text
+
+Hard non-claims:
+- Not live: routmail.eu accepts no mail today (null MX).
+- No signup, no mailbox and no alias can be claimed yet.
+- No launch date is promised.
+- This is a design description, not a product offer.
+
+## [en] ROUT // MAIL — sovereign alias mail, by design
+URL: https://routmail.eu/
+
+routmail.eu is designed as claimable sovereign alias mail: one stable handle that forwards to a destination only you control, without becoming another mailbox to feed.
+
+### An alias, not a mailbox
+The design has no inbox, no folders and no stored mail. An alias is a routing rule with a public name and a private destination. Mail is relayed in the same SMTP session it arrives in, so there is no archive to breach, subpoena or leak.
+
+### Sovereign by construction
+Routing destinations are designed to exist only inside a sealed routing table opened in RAM. They appear in neither logs nor DNS. The public side is a handle; the private side never becomes public metadata.
+
+### Honest status
+None of this is live. Today routmail.eu is a defensive domain that accepts no mail at all. This site documents the design and the gates that must pass before any alias can be claimed.
+
+## [en] How ROUT // MAIL is designed to work
+URL: https://routmail.eu/how-it-works/
+
+Forwarding happens inside one SMTP session: if the destination refuses, the sender gets the refusal and retries. Nothing waits on a disk in between.
+
+### Exact aliases only
+There is no catch-all. An address either matches a claimed alias exactly or it is rejected. Catch-all forwarding turns typos and dictionary attacks into delivered mail; exact matching turns them into a clean refusal.
+
+### Zero-disk relay
+The relay is synchronous. A downstream failure returns 451 and the sending server keeps responsibility for retrying. Scratch space is tmpfs only, size-capped and wiped on restart, so a seized or copied disk holds no mail.
+
+### Replies without exposure
+Reverse aliases let you reply through the handle without revealing the destination. SRS rewrites the envelope sender and an ARC seal preserves authentication results, so DMARC can survive forwarding without weakening the original domain policy.
+
+## [en] ROUT // MAIL security design
+URL: https://routmail.eu/security/
+
+Mail security is a chain of small, checkable mechanisms. The design names each one and the failure it removes, instead of claiming a single shield.
+
+### Transport without silent downgrade
+Submission and egress are designed for TLS 1.3 only. Inbound STARTTLS is required with a TLS 1.2 AEAD floor, because a stricter inbound floor would silently lose mail from older senders. DANE TLSA and MTA-STS in enforce mode remove the plaintext fallback for destinations that publish them.
+
+### Authentication that survives forwarding
+Dual DKIM selectors (Ed25519 and RSA-2048) sign outbound and forwarded mail, the wildcard DKIM record stays revoked so no selector can be spoofed into existence, and DMARC runs strict alignment with p=reject.
+
+### Parser and key hygiene
+Bare CR and bare LF are rejected, BDAT chunking is disabled and there is no pipelining after DATA, which closes SMTP smuggling shapes. Optional OpenPGP encryption at ingest keeps key material in RAM only and preserves protected headers instead of stripping them.
+
+## [en] ROUT // MAIL privacy design
+URL: https://routmail.eu/privacy/
+
+The strongest privacy property is data that never exists: no stored mail, no destination in logs, no destination in DNS.
+
+### What is not collected
+The design stores no message bodies, keeps destinations out of logs and DNS, and retains deleted aliases only as hash-only tombstones. There is no profile to build because there is no mailbox behaviour to observe.
+
+### What email still reveals
+Email is not an anonymous medium. Sending servers see the handle, timing and size of messages, and the destination provider sees the delivered mail. This design reduces exposure; it does not make email metadata disappear, and it will not claim otherwise.
+
+### Encryption boundary
+Optional OpenPGP at ingest can protect content after arrival, but transport metadata and the sender side remain outside that boundary. The status page states which parts are designed, gated or live, so claims stay checkable.
+
+## [en] Handles and eternal tombstones — ROUT // MAIL
+URL: https://routmail.eu/handles/
+
+A handle is an identity claim. If a deleted handle could be claimed again, yesterday's trust would point at tomorrow's stranger.
+
+### No recycling, ever
+Deleted aliases become tombstones that answer 550 permanently. The localpart is not retained in plaintext; only a hash proves the name was taken and retired. A handle that once meant you can never later mean someone else.
+
+### Impersonation resistance
+Exact matching, no catch-all and permanent tombstones remove the three easiest impersonation paths: near-miss addresses, wildcard capture and re-registration of a retired name.
+
+### Claiming is not open
+No handle can be claimed today. Claiming opens only after the phase gates on the status page pass, including abuse handling and the tombstone register being externally witnessed.
+
+## [en] ROUT // MAIL status: defensive, not live
+URL: https://routmail.eu/status/
+
+Phase 1 is defensive: the domain is configured so that nobody can send or receive mail as routmail.eu, including us.
+
+### Phase 1 today
+Null MX at apex, www and wildcard; SPF v=spf1 -all; DMARC p=reject with strict alignment; wildcard DKIM revoked; DNSSEC and pinned CAA. Any mail claiming to be from routmail.eu today is forged by definition.
+
+### Phase 2 gates
+Before alias forwarding may start, the design requires staging proof of the zero-disk relay, SRS and ARC validation, DANE and MTA-STS publication, abuse handling, and a witnessed tombstone register. Each gate needs its own explicit approval.
+
+### Machine-readable status
+The same status is published as JSON for machines, generated from the same source as this page, so the human and machine versions cannot drift apart.
+
+## [en] ROUT // MAIL FAQ
+URL: https://routmail.eu/faq/
+
+Short answers, including the ones that are simply no.
+
+### Is this a mailbox?
+No. The design is alias forwarding to a destination you already control. There is no inbox, no storage and no webmail in this design.
+
+### Can I claim a handle now?
+No. Claiming is closed, there is no waiting list on this site, and no launch date is promised. The status page is the only authoritative signal.
+
+### Why no catch-all?
+Catch-all accepts mail for names nobody claimed, which rewards dictionary attacks and hides typos. Exact aliases fail closed: unknown names are refused, not collected.
+
+## [nl] ROUT // MAIL — soevereine aliasmail, als ontwerp
+URL: https://routmail.eu/nl/
+
+routmail.eu is ontworpen als claimbare soevereine aliasmail: één stabiele handle die doorstuurt naar een bestemming die alleen jij beheert, zonder er nog een mailbox bij te voeden.
+
+### Een alias, geen mailbox
+Het ontwerp heeft geen inbox, geen mappen en geen opgeslagen mail. Een alias is een routeringsregel met een publieke naam en een private bestemming. Mail wordt doorgestuurd in dezelfde SMTP-sessie waarin ze aankomt, dus er is geen archief om te breken, op te vragen of te lekken.
+
+### Soeverein door constructie
+Bestemmingen bestaan in het ontwerp alleen in een verzegelde routeringstabel die in RAM wordt geopend. Ze verschijnen niet in logs en niet in DNS. De publieke kant is een handle; de private kant wordt nooit publieke metadata.
+
+### Eerlijke status
+Niets hiervan is live. Vandaag is routmail.eu een defensief domein dat helemaal geen mail aanvaardt. Deze site documenteert het ontwerp en de poorten die moeten passeren voor er een alias geclaimd kan worden.
+
+## [nl] Hoe ROUT // MAIL ontworpen is om te werken
+URL: https://routmail.eu/nl/how-it-works/
+
+Forwarding gebeurt in één SMTP-sessie: weigert de bestemming, dan krijgt de afzender de weigering en probeert opnieuw. Er wacht niets op een schijf ertussen.
+
+### Alleen exacte aliassen
+Er is geen catch-all. Een adres matcht exact een geclaimde alias of het wordt geweigerd. Catch-all maakt van typefouten en dictionary-aanvallen bezorgde mail; exact matchen maakt er een schone weigering van.
+
+### Relay zonder schijf
+De relay is synchroon. Een downstream-fout geeft 451 terug en de verzendende server houdt de verantwoordelijkheid om opnieuw te proberen. Scratchruimte is alleen tmpfs, begrensd en gewist bij herstart, dus een in beslag genomen of gekopieerde schijf bevat geen mail.
+
+### Antwoorden zonder blootstelling
+Reverse aliassen laten je antwoorden via de handle zonder de bestemming te onthullen. SRS herschrijft de envelope-afzender en een ARC-zegel bewaart authenticatieresultaten, zodat DMARC forwarding kan overleven zonder het beleid van het oorspronkelijke domein te verzwakken.
+
+## [nl] Beveiligingsontwerp van ROUT // MAIL
+URL: https://routmail.eu/nl/security/
+
+Mailbeveiliging is een keten van kleine, controleerbare mechanismen. Het ontwerp benoemt elk mechanisme en de fout die het wegneemt, in plaats van één schild te claimen.
+
+### Transport zonder stille downgrade
+Submission en egress zijn ontworpen voor alleen TLS 1.3. Inkomende STARTTLS is verplicht met een TLS 1.2-AEAD-vloer, omdat een strengere inkomende vloer stil mail van oudere afzenders zou verliezen. DANE TLSA en MTA-STS in enforce-modus nemen de plaintext-fallback weg voor bestemmingen die ze publiceren.
+
+### Authenticatie die forwarding overleeft
+Dubbele DKIM-selectors (Ed25519 en RSA-2048) ondertekenen uitgaande en doorgestuurde mail, het wildcard-DKIM-record blijft ingetrokken zodat geen selector in bestaan gespoofd kan worden, en DMARC draait strikte alignment met p=reject.
+
+### Parser- en sleutelhygiëne
+Kale CR en kale LF worden geweigerd, BDAT-chunking is uitgeschakeld en er is geen pipelining na DATA, wat SMTP-smuggling-vormen sluit. Optionele OpenPGP-encryptie bij ingest houdt sleutelmateriaal alleen in RAM en bewaart protected headers in plaats van ze te strippen.
+
+## [nl] Privacyontwerp van ROUT // MAIL
+URL: https://routmail.eu/nl/privacy/
+
+De sterkste privacy-eigenschap is data die nooit bestaat: geen opgeslagen mail, geen bestemming in logs, geen bestemming in DNS.
+
+### Wat niet verzameld wordt
+Het ontwerp slaat geen berichtinhoud op, houdt bestemmingen buiten logs en DNS, en bewaart verwijderde aliassen alleen als tombstones met een hash. Er is geen profiel te bouwen omdat er geen mailboxgedrag te observeren valt.
+
+### Wat e-mail toch onthult
+E-mail is geen anoniem medium. Verzendende servers zien de handle, timing en grootte van berichten, en de bestemmingsprovider ziet de bezorgde mail. Dit ontwerp vermindert blootstelling; het laat e-mailmetadata niet verdwijnen en zal dat ook niet claimen.
+
+### Encryptiegrens
+Optionele OpenPGP bij ingest kan inhoud na aankomst beschermen, maar transportmetadata en de afzenderkant blijven buiten die grens. De statuspagina zegt welke delen ontworpen, gepoort of live zijn, zodat claims controleerbaar blijven.
+
+## [nl] Handles en eeuwige tombstones — ROUT // MAIL
+URL: https://routmail.eu/nl/handles/
+
+Een handle is een identiteitsclaim. Als een verwijderde handle opnieuw geclaimd kon worden, zou het vertrouwen van gisteren naar de vreemde van morgen wijzen.
+
+### Nooit hergebruik
+Verwijderde aliassen worden tombstones die permanent 550 antwoorden. Het localpart wordt niet in plaintext bewaard; alleen een hash bewijst dat de naam genomen en gepensioneerd is. Een handle die ooit jou betekende, kan later nooit iemand anders betekenen.
+
+### Weerstand tegen impersonatie
+Exact matchen, geen catch-all en permanente tombstones nemen de drie makkelijkste impersonatieroutes weg: bijna-adressen, wildcard-vangst en herregistratie van een gepensioneerde naam.
+
+### Claimen is niet open
+Vandaag kan geen handle geclaimd worden. Claimen opent pas nadat de fasepoorten op de statuspagina passeren, inclusief misbruikafhandeling en een extern gewitnessed tombstone-register.
+
+## [nl] Status van ROUT // MAIL: defensief, niet live
+URL: https://routmail.eu/nl/status/
+
+Fase 1 is defensief: het domein is zo geconfigureerd dat niemand mail kan versturen of ontvangen als routmail.eu, wij ook niet.
+
+### Fase 1 vandaag
+Null MX op apex, www en wildcard; SPF v=spf1 -all; DMARC p=reject met strikte alignment; wildcard-DKIM ingetrokken; DNSSEC en gepinde CAA. Elke mail die vandaag beweert van routmail.eu te komen, is per definitie vervalst.
+
+### Fase-2-poorten
+Voor alias-forwarding mag starten, eist het ontwerp stagingbewijs van de relay zonder schijf, SRS- en ARC-validatie, DANE- en MTA-STS-publicatie, misbruikafhandeling en een gewitnessed tombstone-register. Elke poort vraagt een eigen expliciete goedkeuring.
+
+### Machineleesbare status
+Dezelfde status wordt als JSON gepubliceerd voor machines, gegenereerd uit dezelfde bron als deze pagina, zodat de menselijke en machineversie niet uit elkaar kunnen driften.
+
+## [nl] FAQ van ROUT // MAIL
+URL: https://routmail.eu/nl/faq/
+
+Korte antwoorden, inclusief degene die gewoon nee zijn.
+
+### Is dit een mailbox?
+Nee. Het ontwerp is alias-forwarding naar een bestemming die je al beheert. Er is geen inbox, geen opslag en geen webmail in dit ontwerp.
+
+### Kan ik nu een handle claimen?
+Nee. Claimen is gesloten, er is geen wachtlijst op deze site en er wordt geen lanceringsdatum beloofd. De statuspagina is het enige gezaghebbende signaal.
+
+### Waarom geen catch-all?
+Catch-all aanvaardt mail voor namen die niemand claimde, wat dictionary-aanvallen beloont en typefouten verbergt. Exacte aliassen falen gesloten: onbekende namen worden geweigerd, niet verzameld.
+
+## [fr] ROUT // MAIL — alias souverain, en conception
+URL: https://routmail.eu/fr/
+
+routmail.eu est conçu comme un alias de courriel souverain à réclamer : un identifiant stable qui transfère vers une destination que vous seul contrôlez, sans devenir une boîte aux lettres de plus à nourrir.
+
+### Un alias, pas une boîte aux lettres
+La conception n'a ni boîte de réception, ni dossiers, ni courriel stocké. Un alias est une règle de routage avec un nom public et une destination privée. Le courriel est relayé dans la même session SMTP que son arrivée : aucune archive à percer, requérir ou fuiter.
+
+### Souverain par construction
+Les destinations n'existent, dans la conception, que dans une table de routage scellée ouverte en RAM. Elles n'apparaissent ni dans les journaux ni dans le DNS. Le côté public est un identifiant ; le côté privé ne devient jamais une métadonnée publique.
+
+### État honnête
+Rien de tout cela n'est en ligne. Aujourd'hui, routmail.eu est un domaine défensif qui n'accepte aucun courriel. Ce site documente la conception et les portes à franchir avant qu'un alias puisse être réclamé.
+
+## [fr] Fonctionnement conçu de ROUT // MAIL
+URL: https://routmail.eu/fr/how-it-works/
+
+Le transfert se fait dans une seule session SMTP : si la destination refuse, l'expéditeur reçoit le refus et réessaie. Rien n'attend sur un disque entre les deux.
+
+### Alias exacts uniquement
+Il n'y a pas de catch-all. Une adresse correspond exactement à un alias réclamé ou elle est rejetée. Le catch-all transforme fautes de frappe et attaques par dictionnaire en courriel livré ; la correspondance exacte en fait un refus propre.
+
+### Relais sans disque
+Le relais est synchrone. Un échec en aval renvoie 451 et le serveur expéditeur garde la responsabilité de réessayer. L'espace temporaire est en tmpfs uniquement, plafonné et effacé au redémarrage : un disque saisi ou copié ne contient aucun courriel.
+
+### Répondre sans s'exposer
+Les alias inverses permettent de répondre via l'identifiant sans révéler la destination. SRS réécrit l'expéditeur d'enveloppe et un sceau ARC préserve les résultats d'authentification, pour que DMARC survive au transfert sans affaiblir la politique du domaine d'origine.
+
+## [fr] Conception de sécurité de ROUT // MAIL
+URL: https://routmail.eu/fr/security/
+
+La sécurité du courriel est une chaîne de petits mécanismes vérifiables. La conception nomme chacun et l'échec qu'il supprime, au lieu de revendiquer un bouclier unique.
+
+### Transport sans rétrogradation silencieuse
+La soumission et la sortie sont conçues pour TLS 1.3 uniquement. STARTTLS entrant est exigé avec un plancher TLS 1.2 AEAD, car un plancher entrant plus strict perdrait silencieusement le courriel d'expéditeurs anciens. DANE TLSA et MTA-STS en mode enforce suppriment le repli en clair pour les destinations qui les publient.
+
+### Authentification qui survit au transfert
+Des sélecteurs DKIM doubles (Ed25519 et RSA-2048) signent le courriel sortant et transféré, l'enregistrement DKIM wildcard reste révoqué pour qu'aucun sélecteur ne puisse être usurpé, et DMARC fonctionne en alignement strict avec p=reject.
+
+### Hygiène d'analyse et de clés
+CR et LF nus sont rejetés, le découpage BDAT est désactivé et il n'y a pas de pipelining après DATA, ce qui ferme les formes de contrebande SMTP. Le chiffrement OpenPGP optionnel à l'ingestion garde les clés en RAM uniquement et préserve les en-têtes protégés au lieu de les retirer.
+
+## [fr] Conception vie privée de ROUT // MAIL
+URL: https://routmail.eu/fr/privacy/
+
+La propriété de vie privée la plus forte est la donnée qui n'existe jamais : aucun courriel stocké, aucune destination dans les journaux, aucune dans le DNS.
+
+### Ce qui n'est pas collecté
+La conception ne stocke aucun corps de message, garde les destinations hors journaux et DNS, et ne conserve les alias supprimés que comme tombstones par hash. Aucun profil à construire, car aucun comportement de boîte aux lettres à observer.
+
+### Ce que le courriel révèle quand même
+Le courriel n'est pas un médium anonyme. Les serveurs expéditeurs voient l'identifiant, l'heure et la taille, et le fournisseur de destination voit le courriel livré. Cette conception réduit l'exposition ; elle ne fait pas disparaître les métadonnées et ne le revendiquera pas.
+
+### Frontière de chiffrement
+OpenPGP optionnel à l'ingestion peut protéger le contenu après arrivée, mais les métadonnées de transport et le côté expéditeur restent hors de cette frontière. La page d'état dit quelles parties sont conçues, en porte ou en ligne, pour que les affirmations restent vérifiables.
+
+## [fr] Identifiants et tombstones éternelles — ROUT // MAIL
+URL: https://routmail.eu/fr/handles/
+
+Un identifiant est une revendication d'identité. Si un identifiant supprimé pouvait être réclamé à nouveau, la confiance d'hier pointerait vers l'étranger de demain.
+
+### Jamais de recyclage
+Les alias supprimés deviennent des tombstones répondant 550 en permanence. La partie locale n'est pas conservée en clair ; seul un hash prouve que le nom a été pris et retiré. Un identifiant qui vous désignait ne pourra jamais désigner quelqu'un d'autre.
+
+### Résistance à l'usurpation
+Correspondance exacte, aucun catch-all et tombstones permanentes suppriment les trois voies d'usurpation les plus faciles : adresses presque identiques, capture wildcard et réenregistrement d'un nom retiré.
+
+### Les réclamations sont fermées
+Aucun identifiant ne peut être réclamé aujourd'hui. Elles n'ouvriront qu'après les portes de phase de la page d'état, y compris la gestion des abus et un registre de tombstones témoigné de l'extérieur.
+
+## [fr] État de ROUT // MAIL : défensif, pas en ligne
+URL: https://routmail.eu/fr/status/
+
+La phase 1 est défensive : le domaine est configuré pour que personne ne puisse envoyer ni recevoir de courriel comme routmail.eu, nous non plus.
+
+### Phase 1 aujourd'hui
+Null MX sur apex, www et wildcard ; SPF v=spf1 -all ; DMARC p=reject en alignement strict ; DKIM wildcard révoqué ; DNSSEC et CAA épinglé. Tout courriel prétendant venir de routmail.eu aujourd'hui est faux par définition.
+
+### Portes de phase 2
+Avant tout transfert d'alias, la conception exige la preuve en staging du relais sans disque, la validation SRS et ARC, la publication DANE et MTA-STS, la gestion des abus et un registre de tombstones témoigné. Chaque porte demande sa propre approbation explicite.
+
+### État lisible par machine
+Le même état est publié en JSON pour les machines, généré depuis la même source que cette page, pour que les versions humaine et machine ne puissent pas diverger.
+
+## [fr] FAQ de ROUT // MAIL
+URL: https://routmail.eu/fr/faq/
+
+Des réponses courtes, y compris celles qui sont simplement non.
+
+### Est-ce une boîte aux lettres ?
+Non. La conception est un transfert d'alias vers une destination que vous contrôlez déjà. Aucune boîte de réception, aucun stockage, aucun webmail dans cette conception.
+
+### Puis-je réclamer un identifiant maintenant ?
+Non. Les réclamations sont fermées, il n'y a pas de liste d'attente sur ce site et aucune date de lancement n'est promise. La page d'état est le seul signal faisant foi.
+
+### Pourquoi aucun catch-all ?
+Le catch-all accepte le courriel pour des noms que personne n'a réclamés, ce qui récompense les attaques par dictionnaire et cache les fautes de frappe. Les alias exacts échouent fermés : les noms inconnus sont refusés, pas collectés.
+
+## [de] ROUT // MAIL — souveräner Alias, als Entwurf
+URL: https://routmail.eu/de/
+
+routmail.eu ist als beanspruchbare souveräne Alias-Mail entworfen: ein stabiler Handle, der an ein Ziel weiterleitet, das nur Sie kontrollieren, ohne ein weiteres Postfach zu werden, das gefüttert werden will.
+
+### Ein Alias, kein Postfach
+Der Entwurf hat keinen Posteingang, keine Ordner und keine gespeicherte Mail. Ein Alias ist eine Routingregel mit öffentlichem Namen und privatem Ziel. Mail wird in derselben SMTP-Sitzung weitergeleitet, in der sie ankommt, also gibt es kein Archiv zu brechen, anzufordern oder zu lecken.
+
+### Souverän durch Konstruktion
+Ziele existieren im Entwurf nur in einer versiegelten Routingtabelle, die im RAM geöffnet wird. Sie erscheinen weder in Logs noch im DNS. Die öffentliche Seite ist ein Handle; die private Seite wird nie zu öffentlichen Metadaten.
+
+### Ehrlicher Status
+Nichts davon ist live. Heute ist routmail.eu eine defensive Domain, die überhaupt keine Mail annimmt. Diese Website dokumentiert den Entwurf und die Tore, die passieren müssen, bevor ein Alias beansprucht werden kann.
+
+## [de] So ist ROUT // MAIL entworfen
+URL: https://routmail.eu/de/how-it-works/
+
+Weiterleitung geschieht in einer SMTP-Sitzung: Lehnt das Ziel ab, erhält der Absender die Ablehnung und versucht es erneut. Nichts wartet dazwischen auf einer Disk.
+
+### Nur exakte Aliase
+Es gibt kein Catch-all. Eine Adresse entspricht exakt einem beanspruchten Alias oder sie wird abgelehnt. Catch-all macht aus Tippfehlern und Wörterbuchangriffen zugestellte Mail; exaktes Matching macht daraus eine saubere Ablehnung.
+
+### Relay ohne Disk
+Das Relay ist synchron. Ein Downstream-Fehler gibt 451 zurück und der sendende Server behält die Verantwortung für den erneuten Versuch. Scratch-Speicher ist nur tmpfs, begrenzt und beim Neustart gewischt, also enthält eine beschlagnahmte oder kopierte Disk keine Mail.
+
+### Antworten ohne Offenlegung
+Reverse-Aliase lassen Sie über den Handle antworten, ohne das Ziel zu offenbaren. SRS schreibt den Envelope-Absender um und ein ARC-Siegel bewahrt Authentifizierungsergebnisse, damit DMARC Weiterleitung überleben kann, ohne die Policy der Ursprungsdomain zu schwächen.
+
+## [de] Sicherheitsentwurf von ROUT // MAIL
+URL: https://routmail.eu/de/security/
+
+Mail-Sicherheit ist eine Kette kleiner, prüfbarer Mechanismen. Der Entwurf benennt jeden und den Fehler, den er entfernt, statt einen einzigen Schild zu behaupten.
+
+### Transport ohne stille Herabstufung
+Submission und Egress sind nur für TLS 1.3 entworfen. Eingehendes STARTTLS ist mit einer TLS-1.2-AEAD-Untergrenze Pflicht, weil eine strengere eingehende Untergrenze still Mail älterer Absender verlieren würde. DANE TLSA und MTA-STS im Enforce-Modus entfernen den Klartext-Fallback für Ziele, die sie veröffentlichen.
+
+### Authentifizierung, die Weiterleitung überlebt
+Doppelte DKIM-Selektoren (Ed25519 und RSA-2048) signieren ausgehende und weitergeleitete Mail, der Wildcard-DKIM-Eintrag bleibt widerrufen, damit kein Selektor in Existenz gespooft werden kann, und DMARC läuft mit strikter Ausrichtung und p=reject.
+
+### Parser- und Schlüsselhygiene
+Nacktes CR und nacktes LF werden abgelehnt, BDAT-Chunking ist deaktiviert und es gibt kein Pipelining nach DATA, was SMTP-Smuggling-Formen schließt. Optionale OpenPGP-Verschlüsselung bei Ingest hält Schlüsselmaterial nur im RAM und bewahrt geschützte Header, statt sie zu entfernen.
+
+## [de] Datenschutzentwurf von ROUT // MAIL
+URL: https://routmail.eu/de/privacy/
+
+Die stärkste Datenschutzeigenschaft sind Daten, die nie existieren: keine gespeicherte Mail, kein Ziel in Logs, kein Ziel im DNS.
+
+### Was nicht gesammelt wird
+Der Entwurf speichert keine Nachrichtenkörper, hält Ziele außerhalb von Logs und DNS und bewahrt gelöschte Aliase nur als Tombstones mit Hash. Es gibt kein Profil zu bauen, weil es kein Postfachverhalten zu beobachten gibt.
+
+### Was E-Mail trotzdem offenbart
+E-Mail ist kein anonymes Medium. Sendende Server sehen Handle, Zeitpunkt und Größe, und der Zielanbieter sieht die zugestellte Mail. Dieser Entwurf reduziert Offenlegung; er lässt E-Mail-Metadaten nicht verschwinden und wird das auch nicht behaupten.
+
+### Verschlüsselungsgrenze
+Optionales OpenPGP bei Ingest kann Inhalt nach Ankunft schützen, aber Transportmetadaten und die Absenderseite bleiben außerhalb dieser Grenze. Die Statusseite sagt, welche Teile entworfen, getort oder live sind, damit Behauptungen prüfbar bleiben.
+
+## [de] Handles und ewige Tombstones — ROUT // MAIL
+URL: https://routmail.eu/de/handles/
+
+Ein Handle ist ein Identitätsanspruch. Könnte ein gelöschter Handle erneut beansprucht werden, würde das Vertrauen von gestern auf den Fremden von morgen zeigen.
+
+### Nie Wiederverwendung
+Gelöschte Aliase werden Tombstones, die dauerhaft 550 antworten. Der Localpart wird nicht im Klartext bewahrt; nur ein Hash beweist, dass der Name genommen und pensioniert wurde. Ein Handle, der einst Sie bedeutete, kann später nie jemand anderen bedeuten.
+
+### Widerstand gegen Impersonation
+Exaktes Matching, kein Catch-all und dauerhafte Tombstones entfernen die drei leichtesten Impersonationswege: Beinahe-Adressen, Wildcard-Fang und erneute Registrierung eines pensionierten Namens.
+
+### Beanspruchen ist nicht offen
+Heute kann kein Handle beansprucht werden. Beanspruchen öffnet erst, nachdem die Phasentore auf der Statusseite passiert sind, einschließlich Missbrauchsbehandlung und einem extern bezeugten Tombstone-Register.
+
+## [de] Status von ROUT // MAIL: defensiv, nicht live
+URL: https://routmail.eu/de/status/
+
+Phase 1 ist defensiv: Die Domain ist so konfiguriert, dass niemand als routmail.eu Mail senden oder empfangen kann, wir auch nicht.
+
+### Phase 1 heute
+Null MX auf Apex, www und Wildcard; SPF v=spf1 -all; DMARC p=reject mit strikter Ausrichtung; Wildcard-DKIM widerrufen; DNSSEC und gepinntes CAA. Jede Mail, die heute behauptet, von routmail.eu zu kommen, ist per Definition gefälscht.
+
+### Phase-2-Tore
+Bevor Alias-Weiterleitung starten darf, verlangt der Entwurf Staging-Beweis des Relays ohne Disk, SRS- und ARC-Validierung, DANE- und MTA-STS-Veröffentlichung, Missbrauchsbehandlung und ein bezeugtes Tombstone-Register. Jedes Tor braucht eine eigene ausdrückliche Genehmigung.
+
+### Maschinenlesbarer Status
+Derselbe Status wird als JSON für Maschinen veröffentlicht, generiert aus derselben Quelle wie diese Seite, damit menschliche und Maschinenversion nicht auseinanderdriften können.
+
+## [de] FAQ von ROUT // MAIL
+URL: https://routmail.eu/de/faq/
+
+Kurze Antworten, einschließlich derer, die einfach Nein sind.
+
+### Ist dies ein Postfach?
+Nein. Der Entwurf ist Alias-Weiterleitung an ein Ziel, das Sie bereits kontrollieren. Es gibt keinen Posteingang, keine Speicherung und kein Webmail in diesem Entwurf.
+
+### Kann ich jetzt einen Handle beanspruchen?
+Nein. Beanspruchen ist geschlossen, es gibt keine Warteliste auf dieser Website und kein Starttermin wird versprochen. Die Statusseite ist das einzige maßgebliche Signal.
+
+### Warum kein Catch-all?
+Catch-all nimmt Mail für Namen an, die niemand beansprucht hat, was Wörterbuchangriffe belohnt und Tippfehler verbirgt. Exakte Aliase fallen geschlossen aus: unbekannte Namen werden abgelehnt, nicht gesammelt.

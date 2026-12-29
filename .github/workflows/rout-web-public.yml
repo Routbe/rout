@@ -1,0 +1,38 @@
+# rout-web-public static apex sites: deterministic build + seven
+# fail-closed validators. No DNS, no network, no live host, no secrets.
+name: Rout web public
+
+on:
+  pull_request:
+    paths:
+      - "sites/rout-web-public/**"
+      - ".github/workflows/rout-web-public.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-web-public-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Static sites validators + negative mutations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Seven fail-closed validators (must pass)
+        run: python3 sites/rout-web-public/tools/validate.py
+      - name: Negative mutation tests (each validator must fail closed)
+        run: python3 -m unittest discover -s sites/rout-web-public/tools -p 'test_*.py' -v
+      - name: Double build is bit-identical and matches committed public/
+        run: |
+          python3 sites/rout-web-public/tools/build.py --out /tmp/rwp-a
+          python3 sites/rout-web-public/tools/build.py --out /tmp/rwp-b
+          diff -r /tmp/rwp-a /tmp/rwp-b
+          diff -r /tmp/rwp-a sites/rout-web-public/public
+          cd sites/rout-web-public/public && sha256sum -c MANIFEST.sha256

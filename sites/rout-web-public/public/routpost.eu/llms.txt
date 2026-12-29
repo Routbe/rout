@@ -1,0 +1,20 @@
+# ROUT // POST (routpost.eu)
+
+> Design description only. Hard non-claims:
+> - Not live: routpost.eu sends no mail today.
+> - No signup, no workspace and no newsletter can be created yet.
+> - No launch date is promised.
+> - This is a design description, not a product offer.
+
+Canonical product site: https://rout.be/
+Machine-readable status: https://routpost.eu/.well-known/security-status.json
+Full text: https://routpost.eu/llms-full.txt
+
+## Pages (English; nl/fr/de translations at /nl/ /fr/ /de/)
+
+- [ROUT // POST — newsletters without tracking, by design](https://routpost.eu/): Design for creator and workspace newsletters on routpost.eu: no pixels, no click rewriting, signed consent proof. Not live yet.
+- [How ROUT // POST is designed to work](https://routpost.eu/how-it-works/): Workspaces, deterministic compilation, sandbox preview that cannot send, signed VERP bounce sink and separate IP pools. Design, not live.
+- [Anti-tracking by construction — ROUT // POST](https://routpost.eu/anti-tracking/): CID inline images only, zero open pixels, zero click rewriting, utm stripping: the routpost.eu compiler removes tracking instead of promising restraint.
+- [Consent proof and one-click exit — ROUT // POST](https://routpost.eu/consent/): Signed double opt-in proof, hashed IP, erasure tombstones and RFC 8058 one-click unsubscribe without login in the routpost.eu design.
+- [Transparency log and circuit breaker — ROUT // POST](https://routpost.eu/transparency/): Append-only hash chain over campaign hashes and consent roots, complaint breaker at 0.08 percent, manual reset only. Design description.
+- [ROUT // POST status: defensive, not live](https://routpost.eu/status/): routpost.eu is in phase 1: no sending, null MX posture, strict DMARC. Phase 2 gates include witnessed transparency log before first send.

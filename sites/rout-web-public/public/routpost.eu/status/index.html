@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROUT // POST status: defensive, not live</title>
+<meta name="description" content="routpost.eu is in phase 1: no sending, null MX posture, strict DMARC. Phase 2 gates include witnessed transparency log before first send.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://routpost.eu/status/">
+<link rel="alternate" hreflang="en" href="https://routpost.eu/status/">
+<link rel="alternate" hreflang="nl" href="https://routpost.eu/nl/status/">
+<link rel="alternate" hreflang="fr" href="https://routpost.eu/fr/status/">
+<link rel="alternate" hreflang="de" href="https://routpost.eu/de/status/">
+<link rel="alternate" hreflang="x-default" href="https://routpost.eu/status/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // POST">
+<meta property="og:title" content="ROUT // POST status: defensive, not live">
+<meta property="og:description" content="routpost.eu is in phase 1: no sending, null MX posture, strict DMARC. Phase 2 gates include witnessed transparency log before first send.">
+<meta property="og:url" content="https://routpost.eu/status/">
+<meta property="og:locale" content="en">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@id": "https://rout.be/#organization",
+   "@type": "Organization",
+   "name": "ROUT",
+   "parentOrganization": {
+    "@id": "https://rout.be/#delplanche"
+   },
+   "url": "https://rout.be/"
+  },
+  {
+   "@id": "https://rout.be/#delplanche",
+   "@type": "Organization",
+   "name": "Delplanche"
+  },
+  {
+   "@id": "https://routpost.eu/#website",
+   "@type": "WebSite",
+   "inLanguage": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+   ],
+   "name": "ROUT // POST",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/"
+  },
+  {
+   "@id": "https://routpost.eu/status/#webpage",
+   "@type": "WebPage",
+   "about": {
+    "@id": "https://rout.be/#organization"
+   },
+   "dateModified": "2026-12-29",
+   "description": "routpost.eu is in phase 1: no sending, null MX posture, strict DMARC. Phase 2 gates include witnessed transparency log before first send.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://routpost.eu/#website"
+   },
+   "name": "ROUT // POST status: defensive, not live",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/status/"
+  },
+  {
+   "@id": "https://routpost.eu/status/#breadcrumb",
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/",
+     "name": "ROUT // POST",
+     "position": 1
+    },
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/status/",
+     "name": "ROUT // POST status: defensive, not live",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="banner">Draft — not live. This site describes a design. Nothing here can be used yet.</div>
+<div class="wrap">
+<header class="site">
+<a class="lockup" href="/"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" fill="currentColor"/><g fill="var(--paper)"><rect x="64" y="48" width="32" height="160"/><rect x="64" y="48" width="96" height="32"/><rect x="128" y="48" width="32" height="80"/><rect x="64" y="96" width="96" height="32"/><polygon points="112,128 144,128 192,208 152,208"/></g></svg><span class="word">ROUT // POST</span></a>
+<nav class="pages" aria-label="ROUT // POST"><a href="/">Home</a><a href="/how-it-works/">How it works</a><a href="/anti-tracking/">Anti-tracking</a><a href="/consent/">Consent</a><a href="/transparency/">Transparency</a><a href="/status/" aria-current="page">Status</a></nav>
+<div class="langs" aria-label="Language"><a href="/status/" hreflang="en" lang="en" aria-current="true">English</a><a href="/nl/status/" hreflang="nl" lang="nl">Nederlands</a><a href="/fr/status/" hreflang="fr" lang="fr">Français</a><a href="/de/status/" hreflang="de" lang="de">Deutsch</a></div>
+</header>
+<main id="main">
+<span class="kicker">routpost.eu / Status</span>
+<h1>ROUT // POST status: defensive, not live</h1>
+<p class="lede">Phase 1 is defensive: routpost.eu sends nothing, accepts no mailboxes and cannot be used to impersonate a sender.</p>
+<figure class="diagram"><svg viewBox="0 0 960 160" role="img" aria-label="Diagram: Phase 1 defensive → No sending → Phase 2 gates → Witnessed first send"><rect x="0" y="32" width="204" height="96" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="4"/><text x="102" y="75" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">Phase 1</text><text x="102" y="101" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">defensive</text><line x1="210" y1="80" x2="240" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="240,68 256,80 240,92" fill="#0a0a0a"/><rect x="252" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="354" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">No sending</text><line x1="462" y1="80" x2="492" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="492,68 508,80 492,92" fill="#0a0a0a"/><rect x="504" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="606" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Phase 2 gates</text><line x1="714" y1="80" x2="744" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="744,68 760,80 744,92" fill="#0a0a0a"/><rect x="756" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="858" y="75" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Witnessed first</text><text x="858" y="101" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">send</text></svg><figcaption>Diagram — Phase 1 defensive → No sending → Phase 2 gates → Witnessed first send</figcaption></figure>
+<section class="block"><h2>Phase 1 today</h2><p>Null MX posture with SPF -all and DMARC p=reject under strict alignment, wildcard DKIM revoked, DNSSEC and pinned CAA. Any mail claiming to be from routpost.eu today is forged by definition.</p></section>
+<section class="block"><h2>Phase 2 gates</h2><p>Before any send, the design requires the anti-tracking compiler proof, consent and unsubscribe protocol tests, the externally witnessed transparency log, breaker drills and separate IP pool warm-up under its own approval.</p></section>
+<section class="block"><h2>Machine-readable status</h2><p>The same status is published as JSON for machines, generated from the same source as this page, so the human and machine versions cannot drift apart.</p></section>
+<aside class="nonclaims"><h2>What this is not</h2><ul><li>Not live: routpost.eu sends no mail today.</li><li>No signup, no workspace and no newsletter can be created yet.</li><li>No launch date is promised.</li><li>This is a design description, not a product offer.</li></ul></aside>
+</main>
+<footer class="site">
+<p>ROUT / Delplanche — ROUT // POST — routpost.eu</p>
+<p>Static site: 0 cookies, 0 JavaScript, 0 trackers, 0 external requests.</p>
+<p>Canonical product site: <a href="https://rout.be/">rout.be</a> · <a href="https://routmail.eu/">ROUT // MAIL</a> · <a href="/.well-known/security-status.json">Machine-readable status</a> · <a href="/llms.txt">llms.txt</a></p>
+<p>Content updated: 2026-12-29</p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@id": "https://rout.be/#organization",
+      "@type": "Organization",
+      "name": "ROUT",
+      "parentOrganization": {
+        "@id": "https://rout.be/#delplanche"
+      },
+      "url": "https://rout.be/"
+    },
+    {
+      "@id": "https://rout.be/#delplanche",
+      "@type": "Organization",
+      "name": "Delplanche"
+    },
+    {
+      "@id": "https://routpost.eu/#website",
+      "@type": "WebSite",
+      "inLanguage": [
+        "en",
+        "nl",
+        "fr",
+        "de"
+      ],
+      "name": "ROUT // POST",
+      "publisher": {
+        "@id": "https://rout.be/#organization"
+      },
+      "url": "https://routpost.eu/"
+    }
+  ]
+}

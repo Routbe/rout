@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How ROUT // MAIL is designed to work</title>
+<meta name="description" content="Exact aliases, synchronous zero-disk forwarding, reverse aliases, SRS and ARC so DMARC survives forwarding. Design description, not live.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://routmail.eu/how-it-works/">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/how-it-works/">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/how-it-works/">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/how-it-works/">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/how-it-works/">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/how-it-works/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="How ROUT // MAIL is designed to work">
+<meta property="og:description" content="Exact aliases, synchronous zero-disk forwarding, reverse aliases, SRS and ARC so DMARC survives forwarding. Design description, not live.">
+<meta property="og:url" content="https://routmail.eu/how-it-works/">
+<meta property="og:locale" content="en">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@id": "https://rout.be/#organization",
+   "@type": "Organization",
+   "name": "ROUT",
+   "parentOrganization": {
+    "@id": "https://rout.be/#delplanche"
+   },
+   "url": "https://rout.be/"
+  },
+  {
+   "@id": "https://rout.be/#delplanche",
+   "@type": "Organization",
+   "name": "Delplanche"
+  },
+  {
+   "@id": "https://routmail.eu/#website",
+   "@type": "WebSite",
+   "inLanguage": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+   ],
+   "name": "ROUT // MAIL",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routmail.eu/"
+  },
+  {
+   "@id": "https://routmail.eu/how-it-works/#webpage",
+   "@type": "WebPage",
+   "about": {
+    "@id": "https://rout.be/#organization"
+   },
+   "dateModified": "2026-12-29",
+   "description": "Exact aliases, synchronous zero-disk forwarding, reverse aliases, SRS and ARC so DMARC survives forwarding. Design description, not live.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://routmail.eu/#website"
+   },
+   "name": "How ROUT // MAIL is designed to work",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routmail.eu/how-it-works/"
+  },
+  {
+   "@id": "https://routmail.eu/how-it-works/#breadcrumb",
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "item": "https://routmail.eu/",
+     "name": "ROUT // MAIL",
+     "position": 1
+    },
+    {
+     "@type": "ListItem",
+     "item": "https://routmail.eu/how-it-works/",
+     "name": "How ROUT // MAIL is designed to work",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="banner">Draft — not live. This site describes a design. Nothing here can be used yet.</div>
+<div class="wrap">
+<header class="site">
+<a class="lockup" href="/"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" fill="currentColor"/><g fill="var(--paper)"><rect x="64" y="48" width="32" height="160"/><rect x="64" y="48" width="96" height="32"/><rect x="128" y="48" width="32" height="80"/><rect x="64" y="96" width="96" height="32"/><polygon points="112,128 144,128 192,208 152,208"/></g></svg><span class="word">ROUT // MAIL</span></a>
+<nav class="pages" aria-label="ROUT // MAIL"><a href="/">Home</a><a href="/how-it-works/" aria-current="page">How it works</a><a href="/security/">Security</a><a href="/privacy/">Privacy</a><a href="/handles/">Handles</a><a href="/status/">Status</a><a href="/faq/">FAQ</a></nav>
+<div class="langs" aria-label="Language"><a href="/how-it-works/" hreflang="en" lang="en" aria-current="true">English</a><a href="/nl/how-it-works/" hreflang="nl" lang="nl">Nederlands</a><a href="/fr/how-it-works/" hreflang="fr" lang="fr">Français</a><a href="/de/how-it-works/" hreflang="de" lang="de">Deutsch</a></div>
+</header>
+<main id="main">
+<span class="kicker">routmail.eu / How it works</span>
+<h1>How ROUT // MAIL is designed to work</h1>
+<p class="lede">Forwarding happens inside one SMTP session: if the destination refuses, the sender gets the refusal and retries. Nothing waits on a disk in between.</p>
+<figure class="diagram"><svg viewBox="0 0 960 160" role="img" aria-label="Diagram: Inbound SMTP → Alias lookup in RAM → Relay or 451 → Sender retries"><rect x="0" y="32" width="204" height="96" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="4"/><text x="102" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">Inbound SMTP</text><line x1="210" y1="80" x2="240" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="240,68 256,80 240,92" fill="#0a0a0a"/><rect x="252" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="354" y="75" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Alias lookup in</text><text x="354" y="101" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">RAM</text><line x1="462" y1="80" x2="492" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="492,68 508,80 492,92" fill="#0a0a0a"/><rect x="504" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="606" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Relay or 451</text><line x1="714" y1="80" x2="744" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="744,68 760,80 744,92" fill="#0a0a0a"/><rect x="756" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="858" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Sender retries</text></svg><figcaption>Diagram — Inbound SMTP → Alias lookup in RAM → Relay or 451 → Sender retries</figcaption></figure>
+<section class="block"><h2>Exact aliases only</h2><p>There is no catch-all. An address either matches a claimed alias exactly or it is rejected. Catch-all forwarding turns typos and dictionary attacks into delivered mail; exact matching turns them into a clean refusal.</p></section>
+<section class="block"><h2>Zero-disk relay</h2><p>The relay is synchronous. A downstream failure returns 451 and the sending server keeps responsibility for retrying. Scratch space is tmpfs only, size-capped and wiped on restart, so a seized or copied disk holds no mail.</p></section>
+<section class="block"><h2>Replies without exposure</h2><p>Reverse aliases let you reply through the handle without revealing the destination. SRS rewrites the envelope sender and an ARC seal preserves authentication results, so DMARC can survive forwarding without weakening the original domain policy.</p></section>
+<aside class="nonclaims"><h2>What this is not</h2><ul><li>Not live: routmail.eu accepts no mail today (null MX).</li><li>No signup, no mailbox and no alias can be claimed yet.</li><li>No launch date is promised.</li><li>This is a design description, not a product offer.</li></ul></aside>
+</main>
+<footer class="site">
+<p>ROUT / Delplanche — ROUT // MAIL — routmail.eu</p>
+<p>Static site: 0 cookies, 0 JavaScript, 0 trackers, 0 external requests.</p>
+<p>Canonical product site: <a href="https://rout.be/">rout.be</a> · <a href="https://routpost.eu/">ROUT // POST</a> · <a href="/.well-known/security-status.json">Machine-readable status</a> · <a href="/llms.txt">llms.txt</a></p>
+<p>Content updated: 2026-12-29</p>
+</footer>
+</div>
+</body>
+</html>

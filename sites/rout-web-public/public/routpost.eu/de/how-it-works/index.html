@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So ist ROUT // POST entworfen</title>
+<meta name="description" content="Workspaces, deterministische Kompilierung, Sandbox-Vorschau, die nicht senden kann, signierte VERP-Bounce-Senke und getrennte IP-Pools. Entwurf, nicht live.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://routpost.eu/de/how-it-works/">
+<link rel="alternate" hreflang="en" href="https://routpost.eu/how-it-works/">
+<link rel="alternate" hreflang="nl" href="https://routpost.eu/nl/how-it-works/">
+<link rel="alternate" hreflang="fr" href="https://routpost.eu/fr/how-it-works/">
+<link rel="alternate" hreflang="de" href="https://routpost.eu/de/how-it-works/">
+<link rel="alternate" hreflang="x-default" href="https://routpost.eu/how-it-works/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // POST">
+<meta property="og:title" content="So ist ROUT // POST entworfen">
+<meta property="og:description" content="Workspaces, deterministische Kompilierung, Sandbox-Vorschau, die nicht senden kann, signierte VERP-Bounce-Senke und getrennte IP-Pools. Entwurf, nicht live.">
+<meta property="og:url" content="https://routpost.eu/de/how-it-works/">
+<meta property="og:locale" content="de">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@id": "https://rout.be/#organization",
+   "@type": "Organization",
+   "name": "ROUT",
+   "parentOrganization": {
+    "@id": "https://rout.be/#delplanche"
+   },
+   "url": "https://rout.be/"
+  },
+  {
+   "@id": "https://rout.be/#delplanche",
+   "@type": "Organization",
+   "name": "Delplanche"
+  },
+  {
+   "@id": "https://routpost.eu/#website",
+   "@type": "WebSite",
+   "inLanguage": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+   ],
+   "name": "ROUT // POST",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/"
+  },
+  {
+   "@id": "https://routpost.eu/de/how-it-works/#webpage",
+   "@type": "WebPage",
+   "about": {
+    "@id": "https://rout.be/#organization"
+   },
+   "dateModified": "2026-12-29",
+   "description": "Workspaces, deterministische Kompilierung, Sandbox-Vorschau, die nicht senden kann, signierte VERP-Bounce-Senke und getrennte IP-Pools. Entwurf, nicht live.",
+   "inLanguage": "de",
+   "isPartOf": {
+    "@id": "https://routpost.eu/#website"
+   },
+   "name": "So ist ROUT // POST entworfen",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/de/how-it-works/"
+  },
+  {
+   "@id": "https://routpost.eu/de/how-it-works/#breadcrumb",
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/de/",
+     "name": "ROUT // POST",
+     "position": 1
+    },
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/de/how-it-works/",
+     "name": "So ist ROUT // POST entworfen",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt</a>
+<div class="banner">Entwurf — nicht live. Diese Website beschreibt einen Entwurf. Nichts hier ist bereits nutzbar.</div>
+<div class="wrap">
+<header class="site">
+<a class="lockup" href="/de/"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" fill="currentColor"/><g fill="var(--paper)"><rect x="64" y="48" width="32" height="160"/><rect x="64" y="48" width="96" height="32"/><rect x="128" y="48" width="32" height="80"/><rect x="64" y="96" width="96" height="32"/><polygon points="112,128 144,128 192,208 152,208"/></g></svg><span class="word">ROUT // POST</span></a>
+<nav class="pages" aria-label="ROUT // POST"><a href="/de/">Start</a><a href="/de/how-it-works/" aria-current="page">Funktionsweise</a><a href="/de/anti-tracking/">Anti-Tracking</a><a href="/de/consent/">Einwilligung</a><a href="/de/transparency/">Transparenz</a><a href="/de/status/">Status</a></nav>
+<div class="langs" aria-label="Sprache"><a href="/how-it-works/" hreflang="en" lang="en">English</a><a href="/nl/how-it-works/" hreflang="nl" lang="nl">Nederlands</a><a href="/fr/how-it-works/" hreflang="fr" lang="fr">Français</a><a href="/de/how-it-works/" hreflang="de" lang="de" aria-current="true">Deutsch</a></div>
+</header>
+<main id="main">
+<span class="kicker">routpost.eu / Funktionsweise</span>
+<h1>So ist ROUT // POST entworfen</h1>
+<p class="lede">Eine Ausgabe wird deterministisch kompiliert, in einer Sandbox vorgeschaut, die nicht senden kann, und erst dann über ausgerichtete Versandinfrastruktur freigegeben.</p>
+<figure class="diagram"><svg viewBox="0 0 960 160" role="img" aria-label="Diagramm: Schreiben → Kompilieren → Sandbox-Vorschau → Ausgerichteter Versand"><rect x="0" y="32" width="204" height="96" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="4"/><text x="102" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">Schreiben</text><line x1="210" y1="80" x2="240" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="240,68 256,80 240,92" fill="#0a0a0a"/><rect x="252" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="354" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Kompilieren</text><line x1="462" y1="80" x2="492" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="492,68 508,80 492,92" fill="#0a0a0a"/><rect x="504" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="606" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Sandbox-Vorschau</text><line x1="714" y1="80" x2="744" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="744,68 760,80 744,92" fill="#0a0a0a"/><rect x="756" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="858" y="75" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Ausgerichteter</text><text x="858" y="101" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Versand</text></svg><figcaption>Diagramm — Schreiben → Kompilieren → Sandbox-Vorschau → Ausgerichteter Versand</figcaption></figure>
+<section class="block"><h2>Strikte Ausrichtung</h2><p>From, DKIM d= und Return-Path sind alle exakt routpost.eu, damit strikte DMARC-Ausrichtung durch Konstruktion gilt. Ein Bounce-Subdomain-Return-Path würde strikte SPF-Ausrichtung brechen, also lehnt der Entwurf ihn ab.</p></section>
+<section class="block"><h2>Vorschau, die nicht senden kann</h2><p>Vorschau-Rendering ist isoliert: kein Netzwerk, kein Skript, und Senden aus der Vorschau ist unmöglich statt nur abgeraten. Was Sie vorschauen, ist byteidentisch zu dem, was der Compiler emittiert.</p></section>
+<section class="block"><h2>Bounces ohne Postfächer</h2><p>Eine signierte VERP-Bounce-Senke auf dem Apex-MX empfängt Zustellfehler; Nicht-VERP eingehende Mail wird abgelehnt. Es gibt keine Postfächer auf der Versanddomain, und getrennte IP-Pools halten die Reputation eines Workspace von einem anderen fern.</p></section>
+<aside class="nonclaims"><h2>Was dies nicht ist</h2><ul><li>Nicht live: routpost.eu versendet heute keine E-Mail.</li><li>Keine Registrierung, kein Workspace und noch kein Newsletter zu erstellen.</li><li>Es wird kein Starttermin versprochen.</li><li>Dies ist eine Entwurfsbeschreibung, kein Produktangebot.</li></ul></aside>
+</main>
+<footer class="site">
+<p>ROUT / Delplanche — ROUT // POST — routpost.eu</p>
+<p>Statische Website: 0 Cookies, 0 JavaScript, 0 Tracker, 0 externe Anfragen.</p>
+<p>Kanonische Produktwebsite: <a href="https://rout.be/">rout.be</a> · <a href="https://routmail.eu/">ROUT // MAIL</a> · <a href="/.well-known/security-status.json">Maschinenlesbarer Status</a> · <a href="/llms.txt">llms.txt</a></p>
+<p>Inhalt aktualisiert: 2026-12-29</p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# ROUT // MAIL (routmail.eu)
+
+> Design description only. Hard non-claims:
+> - Not live: routmail.eu accepts no mail today (null MX).
+> - No signup, no mailbox and no alias can be claimed yet.
+> - No launch date is promised.
+> - This is a design description, not a product offer.
+
+Canonical product site: https://rout.be/
+Machine-readable status: https://routmail.eu/.well-known/security-status.json
+Full text: https://routmail.eu/llms-full.txt
+
+## Pages (English; nl/fr/de translations at /nl/ /fr/ /de/)
+
+- [ROUT // MAIL — sovereign alias mail, by design](https://routmail.eu/): Design for claimable sovereign alias mail on routmail.eu: exact aliases, zero-disk forwarding, eternal handle tombstones. Not live yet.
+- [How ROUT // MAIL is designed to work](https://routmail.eu/how-it-works/): Exact aliases, synchronous zero-disk forwarding, reverse aliases, SRS and ARC so DMARC survives forwarding. Design description, not live.
+- [ROUT // MAIL security design](https://routmail.eu/security/): DANE, MTA-STS, dual DKIM, strict DMARC, CRLF anti-smuggling and RAM-only OpenPGP in the routmail.eu design. Not live yet.
+- [ROUT // MAIL privacy design](https://routmail.eu/privacy/): Data minimisation for alias mail: destinations out of logs and DNS, hash-only tombstones, and the honest limits of email metadata.
+- [Handles and eternal tombstones — ROUT // MAIL](https://routmail.eu/handles/): Claimable handles on routmail.eu are designed never to be recycled: deleted handles become hash-only tombstones that answer 550 forever.
+- [ROUT // MAIL status: defensive, not live](https://routmail.eu/status/): routmail.eu is in phase 1: null MX, SPF -all, strict DMARC, no mail accepted. Phase 2 gates are listed and none has passed yet.
+- [ROUT // MAIL FAQ](https://routmail.eu/faq/): Is routmail.eu a mailbox? Can I sign up? Is there a catch-all? Short honest answers about the alias mail design and its current status.
