@@ -1,0 +1,36 @@
+[package]
+name = "rout-post-engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MPL-2.0"
+description = "ROUT POST anti-tracking edition compiler: CID-only HTML/CSS, RFC 6962 transparency log, GDPR double opt-in receipts, RFC 8058 one-click unsubscribe, spam/bounce circuit breaker, RSS/Atom/ActivityPub outbox. Zero dependencies, zero external requests."
+publish = false
+
+# Detached from any parent workspace on purpose: this crate is an isolated
+# Draft track. It must build and test standalone (`cargo test` in this
+# directory) without touching the repository root manifest or CI wiring.
+# Wiring it into a workspace is a separate, explicitly approved step.
+[workspace]
+
+[dependencies]
+# Intentionally empty. SHA-256, base64, URL/CSS/HTML parsing, Merkle proofs
+# and JSON/XML escaping are implemented in-crate against published test
+# vectors so the supply-chain surface of this engine is exactly this folder.
+# Signature *verification* (Ed25519 / ML-DSA-65) is injected through the
+# `consent::Verifier` trait by the host binary; this crate defines the
+# canonical signing bytes and envelope validation and never fakes crypto.
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+
+[profile.release]
+# Determinism over micro-optimisation: no target-cpu=native, no LTO variance
+# across builders for the edition hasher path.
+debug = false
