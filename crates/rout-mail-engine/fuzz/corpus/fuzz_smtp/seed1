@@ -1,0 +1,8 @@
+EHLO x.example
+MAIL FROM:<a@x.example>
+RCPT TO:<b@routmail.eu>
+DATA
+Subject: hi
+
+body
+.
