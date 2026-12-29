@@ -1,0 +1,46 @@
+# Track 4 adversarial redteam corpus (security/redteam/). Stdlib-only
+# Python; no secrets, no network beyond checkout, no production code.
+name: Security redteam corpus
+
+on:
+  pull_request:
+    paths:
+      - "security/redteam/**"
+      - ".github/workflows/security-redteam.yml"
+  push:
+    branches: [main]
+    paths:
+      - "security/redteam/**"
+      - ".github/workflows/security-redteam.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-redteam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  corpus:
+    name: Redteam corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Corpus runner (counts + verdicts + reasons)
+        run: python3 security/redteam/run.py
+      - name: Unit tests (incl. mutation negatives)
+        run: python3 -m unittest discover -s security/redteam -v
+      - name: Planted-tracker negative (gate must reject)
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "security/redteam")
+          from validators import validate_html
+          ok, reasons = validate_html('<img src="https://tracker.example/p.gif">')
+          assert not ok and reasons, "planted tracker was accepted"
+          print("planted tracker rejected:", reasons)
+          PY
