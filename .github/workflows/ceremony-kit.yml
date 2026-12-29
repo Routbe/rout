@@ -1,0 +1,59 @@
+# Fase 0 air-gap PQ ceremony kit: offline zero-dependency preflight guard,
+# pinned ceremony steps, 2-of-3 split RAM roundtrip and public-only export
+# scanner. Fake vectors only; no live mutation, gen59 frozen.
+name: ceremony-kit
+
+on:
+  pull_request:
+    paths:
+      - "ops/ceremony-kit/**"
+      - ".github/workflows/ceremony-kit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ops/ceremony-kit/**"
+      - ".github/workflows/ceremony-kit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ceremony-kit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ceremony-kit:
+    name: ceremony kit (preflight/split/export-scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit tests (fake vectors only)
+        working-directory: ops/ceremony-kit
+        run: python3 -m unittest discover -s tests -v
+      - name: CLI smoke (steps pin + fake split roundtrip)
+        working-directory: ops/ceremony-kit
+        run: |
+          python3 ceremony.py steps
+          python3 ceremony.py hardware-checklist
+          python3 ceremony.py split-fake-test
+      - name: Simulated good preflight passes, bad preflight fails closed
+        working-directory: ops/ceremony-kit
+        run: |
+          cat > /tmp/sim-good.json <<'JSON'
+          {"mounts":[{"source":"overlay","target":"/","fstype":"overlay","options":"rw"}],
+           "swaps":[],"interfaces":[{"name":"lo","state":"unknown"}],
+           "rfkill":[{"type":"wlan","state":0}],"default_route":false}
+          JSON
+          python3 ceremony.py preflight --simulate /tmp/sim-good.json
+          cat > /tmp/sim-bad.json <<'JSON'
+          {"mounts":[{"source":"/dev/nvme0n1p2","target":"/mnt","fstype":"ext4","options":"rw"}],
+           "swaps":["/dev/sda3"],"interfaces":[{"name":"wlan0","state":"up"}],
+           "rfkill":[{"type":"bluetooth","state":1}],"default_route":true}
+          JSON
+          if python3 ceremony.py preflight --simulate /tmp/sim-bad.json; then
+            echo "bad preflight unexpectedly passed" >&2; exit 1
+          fi
