@@ -1,0 +1,23 @@
+[package]
+name = "rout-post-engine-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rout-post-engine = { path = ".." }
+
+[[bin]]
+name = "compile_html"
+path = "fuzz_targets/compile_html.rs"
+
+[[bin]]
+name = "sanitize_link"
+path = "fuzz_targets/sanitize_link.rs"
+
+# Detached workspace: fuzzing never affects the parent crate build.
+[workspace]
