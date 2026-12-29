@@ -1,0 +1,36 @@
+[package]
+name = "rout-mail-engine-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+rout-mail-engine = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "fuzz_smtp"
+path = "fuzz_targets/fuzz_smtp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_mime"
+path = "fuzz_targets/fuzz_mime.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_reverse_alias"
+path = "fuzz_targets/fuzz_reverse_alias.rs"
+test = false
+doc = false
+bench = false

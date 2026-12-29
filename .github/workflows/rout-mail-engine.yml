@@ -1,0 +1,91 @@
+# rout-mail-engine (crates/rout-mail-engine): the ROUT MAIL
+# zero-disk engine must itself stay verifiable — fmt, clippy
+# -D warnings, unit + e2e tests, dudect-style timing gate, Kani
+# bounded proofs and short cargo-fuzz runs. Path-filtered so
+# unrelated PRs do not pay for it; not a required check.
+name: rout-mail-engine
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-mail-engine/**"
+      - ".github/workflows/rout-mail-engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-mail-engine/**"
+      - ".github/workflows/rout-mail-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-mail-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-mail-engine tests + dudect gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-mail-engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (unit + e2e)
+        run: cargo test --locked
+      - name: dudect-style constant-time lookup gate
+        run: cargo test --release --locked --lib dudect_ct_lookup -- --ignored --exact firewall::tests::dudect_ct_lookup
+      - name: Release build
+        run: cargo build --release --locked
+
+  kani:
+    name: rout-mail-engine Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: crates/rout-mail-engine
+          args: --lib
+
+  fuzz:
+    name: rout-mail-engine cargo-fuzz (short runs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/rout-mail-engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nightly + cargo-fuzz (pinned)
+        run: |
+          rustup toolchain install nightly --profile minimal --no-self-update
+          rustup run nightly rustc -vV
+          cargo +nightly install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz targets build
+        run: cargo +nightly fuzz build
+      - name: Fuzz runs (30 s per target)
+        run: |
+          set -euo pipefail
+          for target in fuzz_smtp fuzz_mime fuzz_reverse_alias; do
+            echo "== $target =="
+            cargo +nightly fuzz run "$target" -- -max_total_time=30 -timeout=10
+          done
