@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoe ROUT // POST ontworpen is om te werken</title>
+<meta name="description" content="Workspaces, deterministische compilatie, sandbox-preview die niet kan versturen, ondertekende VERP-bounce-sink en aparte IP-pools. Ontwerp, niet live.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://routpost.eu/nl/how-it-works/">
+<link rel="alternate" hreflang="en" href="https://routpost.eu/how-it-works/">
+<link rel="alternate" hreflang="nl" href="https://routpost.eu/nl/how-it-works/">
+<link rel="alternate" hreflang="fr" href="https://routpost.eu/fr/how-it-works/">
+<link rel="alternate" hreflang="de" href="https://routpost.eu/de/how-it-works/">
+<link rel="alternate" hreflang="x-default" href="https://routpost.eu/how-it-works/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // POST">
+<meta property="og:title" content="Hoe ROUT // POST ontworpen is om te werken">
+<meta property="og:description" content="Workspaces, deterministische compilatie, sandbox-preview die niet kan versturen, ondertekende VERP-bounce-sink en aparte IP-pools. Ontwerp, niet live.">
+<meta property="og:url" content="https://routpost.eu/nl/how-it-works/">
+<meta property="og:locale" content="nl">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@id": "https://rout.be/#organization",
+   "@type": "Organization",
+   "name": "ROUT",
+   "parentOrganization": {
+    "@id": "https://rout.be/#delplanche"
+   },
+   "url": "https://rout.be/"
+  },
+  {
+   "@id": "https://rout.be/#delplanche",
+   "@type": "Organization",
+   "name": "Delplanche"
+  },
+  {
+   "@id": "https://routpost.eu/#website",
+   "@type": "WebSite",
+   "inLanguage": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+   ],
+   "name": "ROUT // POST",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/"
+  },
+  {
+   "@id": "https://routpost.eu/nl/how-it-works/#webpage",
+   "@type": "WebPage",
+   "about": {
+    "@id": "https://rout.be/#organization"
+   },
+   "dateModified": "2026-12-29",
+   "description": "Workspaces, deterministische compilatie, sandbox-preview die niet kan versturen, ondertekende VERP-bounce-sink en aparte IP-pools. Ontwerp, niet live.",
+   "inLanguage": "nl",
+   "isPartOf": {
+    "@id": "https://routpost.eu/#website"
+   },
+   "name": "Hoe ROUT // POST ontworpen is om te werken",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routpost.eu/nl/how-it-works/"
+  },
+  {
+   "@id": "https://routpost.eu/nl/how-it-works/#breadcrumb",
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/nl/",
+     "name": "ROUT // POST",
+     "position": 1
+    },
+    {
+     "@type": "ListItem",
+     "item": "https://routpost.eu/nl/how-it-works/",
+     "name": "Hoe ROUT // POST ontworpen is om te werken",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<div class="banner">Ontwerp — niet live. Deze site beschrijft een ontwerp. Niets hier is al bruikbaar.</div>
+<div class="wrap">
+<header class="site">
+<a class="lockup" href="/nl/"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" fill="currentColor"/><g fill="var(--paper)"><rect x="64" y="48" width="32" height="160"/><rect x="64" y="48" width="96" height="32"/><rect x="128" y="48" width="32" height="80"/><rect x="64" y="96" width="96" height="32"/><polygon points="112,128 144,128 192,208 152,208"/></g></svg><span class="word">ROUT // POST</span></a>
+<nav class="pages" aria-label="ROUT // POST"><a href="/nl/">Home</a><a href="/nl/how-it-works/" aria-current="page">Hoe het werkt</a><a href="/nl/anti-tracking/">Anti-tracking</a><a href="/nl/consent/">Toestemming</a><a href="/nl/transparency/">Transparantie</a><a href="/nl/status/">Status</a></nav>
+<div class="langs" aria-label="Taal"><a href="/how-it-works/" hreflang="en" lang="en">English</a><a href="/nl/how-it-works/" hreflang="nl" lang="nl" aria-current="true">Nederlands</a><a href="/fr/how-it-works/" hreflang="fr" lang="fr">Français</a><a href="/de/how-it-works/" hreflang="de" lang="de">Deutsch</a></div>
+</header>
+<main id="main">
+<span class="kicker">routpost.eu / Hoe het werkt</span>
+<h1>Hoe ROUT // POST ontworpen is om te werken</h1>
+<p class="lede">Een editie wordt deterministisch gecompileerd, in een sandbox die niet kan versturen gepreviewd, en pas dan vrijgegeven via gealigneerde verzendinfrastructuur.</p>
+<figure class="diagram"><svg viewBox="0 0 960 160" role="img" aria-label="Diagram: Schrijven → Compileren → Sandbox-preview → Gealigneerd versturen"><rect x="0" y="32" width="204" height="96" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="4"/><text x="102" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">Schrijven</text><line x1="210" y1="80" x2="240" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="240,68 256,80 240,92" fill="#0a0a0a"/><rect x="252" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="354" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Compileren</text><line x1="462" y1="80" x2="492" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="492,68 508,80 492,92" fill="#0a0a0a"/><rect x="504" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="606" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Sandbox-preview</text><line x1="714" y1="80" x2="744" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="744,68 760,80 744,92" fill="#0a0a0a"/><rect x="756" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="858" y="75" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Gealigneerd</text><text x="858" y="101" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">versturen</text></svg><figcaption>Diagram — Schrijven → Compileren → Sandbox-preview → Gealigneerd versturen</figcaption></figure>
+<section class="block"><h2>Strikte alignment</h2><p>From, DKIM d= en Return-Path zijn allemaal exact routpost.eu, zodat strikte DMARC-alignment door constructie geldt. Een bounce-subdomein als Return-Path zou strikte SPF-alignment breken, dus het ontwerp weigert dat.</p></section>
+<section class="block"><h2>Preview die niet kan versturen</h2><p>Preview-rendering is geïsoleerd: geen netwerk, geen script, en versturen vanuit preview is onmogelijk in plaats van alleen afgeraden. Wat je previewt is byte-identiek aan wat de compiler emitteert.</p></section>
+<section class="block"><h2>Bounces zonder mailboxen</h2><p>Een ondertekende VERP-bounce-sink op de apex-MX ontvangt bezorgfouten; niet-VERP inkomende mail wordt geweigerd. Er zijn geen mailboxen op het verzenddomein, en aparte IP-pools houden de reputatie van de ene workspace weg van de andere.</p></section>
+<aside class="nonclaims"><h2>Wat dit niet is</h2><ul><li>Niet live: routpost.eu verstuurt vandaag geen mail.</li><li>Geen registratie, geen workspace en nog geen nieuwsbrief te maken.</li><li>Er wordt geen lanceringsdatum beloofd.</li><li>Dit is een ontwerpbeschrijving, geen productaanbod.</li></ul></aside>
+</main>
+<footer class="site">
+<p>ROUT / Delplanche — ROUT // POST — routpost.eu</p>
+<p>Statische site: 0 cookies, 0 JavaScript, 0 trackers, 0 externe verzoeken.</p>
+<p>Canonieke productsite: <a href="https://rout.be/">rout.be</a> · <a href="https://routmail.eu/">ROUT // MAIL</a> · <a href="/.well-known/security-status.json">Machineleesbare status</a> · <a href="/llms.txt">llms.txt</a></p>
+<p>Inhoud bijgewerkt: 2026-12-29</p>
+</footer>
+</div>
+</body>
+</html>

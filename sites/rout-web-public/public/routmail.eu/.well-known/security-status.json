@@ -1,0 +1,17 @@
+{
+  "canonical": "https://rout.be/",
+  "cookies": false,
+  "domain": "routmail.eu",
+  "externalRequests": false,
+  "generated": "static-generated",
+  "javascript": false,
+  "mail": "phase1-defensive-null-mx",
+  "organization": "ROUT",
+  "phase": "1",
+  "publisher": "Delplanche",
+  "schema": "rout.security-status/v1",
+  "signup": false,
+  "status": "draft-not-live",
+  "trackers": false,
+  "updated": "2026-12-29"
+}

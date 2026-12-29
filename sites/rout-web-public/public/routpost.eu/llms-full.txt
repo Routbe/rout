@@ -1,0 +1,343 @@
+# ROUT // POST (routpost.eu) — full text
+
+Hard non-claims:
+- Not live: routpost.eu sends no mail today.
+- No signup, no workspace and no newsletter can be created yet.
+- No launch date is promised.
+- This is a design description, not a product offer.
+
+## [en] ROUT // POST — newsletters without tracking, by design
+URL: https://routpost.eu/
+
+routpost.eu is designed for creator and workspace newsletters where the sending infrastructure cannot spy on readers, because the tracking parts are never built.
+
+### Sending without surveillance
+The compiler design emits CID inline images only, no open pixel, no click rewriting and no utm parameters. A newsletter that cannot measure its readers also cannot leak their behaviour.
+
+### Consent as proof, not a checkbox memory
+Double opt-in produces a signed proof record: timestamp, source, form version and consent-text hash, with a hashed rather than raw IP. Erasure deletes the payload and keeps a salted-hash tombstone.
+
+### Honest status
+None of this is live. Today routpost.eu sends no mail at all and is configured defensively. This site documents the design and the gates before any first send.
+
+## [en] How ROUT // POST is designed to work
+URL: https://routpost.eu/how-it-works/
+
+An edition is compiled deterministically, previewed in a sandbox that cannot send, and only then released through aligned sending infrastructure.
+
+### Strict alignment
+From, DKIM d= and Return-Path are all exactly routpost.eu, so strict DMARC alignment holds by construction. A bounce subdomain Return-Path would break strict SPF alignment, so the design rejects it.
+
+### Preview that cannot send
+Preview rendering is isolated: no network, no script, and sending from preview is impossible rather than merely discouraged. What you preview is byte-identical to what the compiler emits.
+
+### Bounces without mailboxes
+A signed VERP bounce sink on the apex MX receives delivery failures; non-VERP inbound mail is rejected. There are no mailboxes on the sending domain, and separate IP pools keep one workspace reputation from contaminating another.
+
+## [en] Anti-tracking by construction — ROUT // POST
+URL: https://routpost.eu/anti-tracking/
+
+Promises not to track depend on continued restraint. A compiler that cannot emit tracking does not.
+
+### What the compiler removes
+External images become CID inline parts or are dropped, open pixels are never emitted, links are never rewritten through a redirector, and utm parameters are stripped. The output is deterministic, so the same edition always compiles to the same bytes.
+
+### What readers gain
+Opening a newsletter makes no request to the sender. Reading time, location and device stay with the reader. Links go where they say they go, which also removes a phishing-shaped habit from legitimate mail.
+
+### What senders give up
+Open rates and click maps do not exist in this design. Senders get delivery, bounce and complaint signals, plus replies. That trade is explicit: audience trust instead of audience telemetry.
+
+## [en] Consent proof and one-click exit — ROUT // POST
+URL: https://routpost.eu/consent/
+
+Consent should be provable to a regulator and exit should be easier than entry. The design treats both as protocol properties.
+
+### Double opt-in with a proof record
+Confirmation creates a signed record holding timestamp, source, form version and the hash of the exact consent text shown. The IP is stored hashed, never raw, so the proof does not become a tracking database.
+
+### Erasure that keeps the proof honest
+Erasure deletes the personal payload and retains a salted-hash tombstone, so a deleted subscriber cannot be silently re-added and the absence itself remains auditable.
+
+### RFC 8058 one-click unsubscribe
+List-Unsubscribe with List-Unsubscribe-Post One-Click: POST-only, signed, idempotent and without login. Unsubscribing never requires a password, a survey or a retention flow.
+
+## [en] Transparency log and circuit breaker — ROUT // POST
+URL: https://routpost.eu/transparency/
+
+A sending platform should be able to prove what it sent and stop itself when recipients object. Both are designed as mechanisms, not policies.
+
+### Edition transparency log
+An append-only SHA-256 hash chain records campaign hash, recipient count, consent-proof root and breaker state, never recipient addresses. The log is externally witnessed before the first send, so history cannot be quietly rewritten afterwards.
+
+### Circuit breaker
+A complaint rate at or above 0.08 percent over a rolling thousand delivered, or hard bounces at or above 2 percent, halts all sending. Reset is manual and only after a root-cause record exists.
+
+### Why thresholds are public
+Publishing the breaker threshold before launch lets mailbox providers and readers judge the platform by a number it cannot silently move later.
+
+## [en] ROUT // POST status: defensive, not live
+URL: https://routpost.eu/status/
+
+Phase 1 is defensive: routpost.eu sends nothing, accepts no mailboxes and cannot be used to impersonate a sender.
+
+### Phase 1 today
+Null MX posture with SPF -all and DMARC p=reject under strict alignment, wildcard DKIM revoked, DNSSEC and pinned CAA. Any mail claiming to be from routpost.eu today is forged by definition.
+
+### Phase 2 gates
+Before any send, the design requires the anti-tracking compiler proof, consent and unsubscribe protocol tests, the externally witnessed transparency log, breaker drills and separate IP pool warm-up under its own approval.
+
+### Machine-readable status
+The same status is published as JSON for machines, generated from the same source as this page, so the human and machine versions cannot drift apart.
+
+## [nl] ROUT // POST — nieuwsbrieven zonder tracking, als ontwerp
+URL: https://routpost.eu/nl/
+
+routpost.eu is ontworpen voor creator- en workspace-nieuwsbrieven waarbij de verzendinfrastructuur lezers niet kan bespioneren, omdat de trackingonderdelen nooit gebouwd worden.
+
+### Versturen zonder surveillance
+Het compilerontwerp emitteert alleen CID-inline-afbeeldingen, geen open-pixel, geen click-rewriting en geen utm-parameters. Een nieuwsbrief die zijn lezers niet kan meten, kan hun gedrag ook niet lekken.
+
+### Toestemming als bewijs, geen checkbox-herinnering
+Double opt-in produceert een ondertekend bewijsrecord: tijdstip, bron, formulierversie en hash van de toestemmingstekst, met een gehashte in plaats van ruwe IP. Wissing verwijdert de payload en bewaart een tombstone met gezouten hash.
+
+### Eerlijke status
+Niets hiervan is live. Vandaag verstuurt routpost.eu helemaal geen mail en is het defensief geconfigureerd. Deze site documenteert het ontwerp en de poorten voor elke eerste verzending.
+
+## [nl] Hoe ROUT // POST ontworpen is om te werken
+URL: https://routpost.eu/nl/how-it-works/
+
+Een editie wordt deterministisch gecompileerd, in een sandbox die niet kan versturen gepreviewd, en pas dan vrijgegeven via gealigneerde verzendinfrastructuur.
+
+### Strikte alignment
+From, DKIM d= en Return-Path zijn allemaal exact routpost.eu, zodat strikte DMARC-alignment door constructie geldt. Een bounce-subdomein als Return-Path zou strikte SPF-alignment breken, dus het ontwerp weigert dat.
+
+### Preview die niet kan versturen
+Preview-rendering is geïsoleerd: geen netwerk, geen script, en versturen vanuit preview is onmogelijk in plaats van alleen afgeraden. Wat je previewt is byte-identiek aan wat de compiler emitteert.
+
+### Bounces zonder mailboxen
+Een ondertekende VERP-bounce-sink op de apex-MX ontvangt bezorgfouten; niet-VERP inkomende mail wordt geweigerd. Er zijn geen mailboxen op het verzenddomein, en aparte IP-pools houden de reputatie van de ene workspace weg van de andere.
+
+## [nl] Anti-tracking door constructie — ROUT // POST
+URL: https://routpost.eu/nl/anti-tracking/
+
+Beloftes om niet te tracken hangen af van blijvende terughoudendheid. Een compiler die geen tracking kan emitteren, niet.
+
+### Wat de compiler verwijdert
+Externe afbeeldingen worden CID-inline-delen of vallen weg, open-pixels worden nooit geëmitteerd, links worden nooit herschreven via een redirector en utm-parameters worden gestript. De output is deterministisch, dus dezelfde editie compileert altijd naar dezelfde bytes.
+
+### Wat lezers winnen
+Een nieuwsbrief openen doet geen verzoek aan de afzender. Leestijd, locatie en toestel blijven bij de lezer. Links gaan waar ze zeggen te gaan, wat ook een phishing-vormige gewoonte uit legitieme mail haalt.
+
+### Wat afzenders opgeven
+Open-rates en click-maps bestaan niet in dit ontwerp. Afzenders krijgen bezorg-, bounce- en klachtsignalen, plus antwoorden. Die ruil is expliciet: vertrouwen van het publiek in plaats van telemetrie van het publiek.
+
+## [nl] Toestemmingsbewijs en one-click-exit — ROUT // POST
+URL: https://routpost.eu/nl/consent/
+
+Toestemming moet bewijsbaar zijn voor een regulator en uitstappen moet makkelijker zijn dan instappen. Het ontwerp behandelt beide als protocoleigenschappen.
+
+### Double opt-in met bewijsrecord
+Bevestiging creëert een ondertekend record met tijdstip, bron, formulierversie en de hash van de exact getoonde toestemmingstekst. De IP wordt gehasht opgeslagen, nooit ruw, zodat het bewijs geen trackingdatabase wordt.
+
+### Wissing die het bewijs eerlijk houdt
+Wissing verwijdert de persoonlijke payload en bewaart een tombstone met gezouten hash, zodat een verwijderde abonnee niet stil opnieuw toegevoegd kan worden en de afwezigheid zelf auditeerbaar blijft.
+
+### RFC 8058 one-click uitschrijven
+List-Unsubscribe met List-Unsubscribe-Post One-Click: alleen POST, ondertekend, idempotent en zonder login. Uitschrijven vraagt nooit een wachtwoord, een enquête of een retentieflow.
+
+## [nl] Transparantielog en circuit breaker — ROUT // POST
+URL: https://routpost.eu/nl/transparency/
+
+Een verzendplatform moet kunnen bewijzen wat het verstuurde en zichzelf stoppen wanneer ontvangers bezwaar maken. Beide zijn ontworpen als mechanismen, geen beleidsregels.
+
+### Editie-transparantielog
+Een append-only SHA-256-hashketen registreert campagnehash, aantal ontvangers, toestemmingsbewijs-root en breakerstatus, nooit ontvangeradressen. De log wordt extern gewitnessed voor de eerste verzending, zodat geschiedenis achteraf niet stil herschreven kan worden.
+
+### Circuit breaker
+Een klachtratio van 0,08 procent of meer over een rollende duizend bezorgd, of harde bounces van 2 procent of meer, stopt alle verzending. Reset is manueel en alleen nadat een root-cause-record bestaat.
+
+### Waarom drempels publiek zijn
+De breakerdrempel voor de lancering publiceren laat mailboxproviders en lezers het platform beoordelen op een getal dat het later niet stil kan verplaatsen.
+
+## [nl] Status van ROUT // POST: defensief, niet live
+URL: https://routpost.eu/nl/status/
+
+Fase 1 is defensief: routpost.eu verstuurt niets, aanvaardt geen mailboxen en kan niet gebruikt worden om een afzender te imiteren.
+
+### Fase 1 vandaag
+Null-MX-houding met SPF -all en DMARC p=reject onder strikte alignment, wildcard-DKIM ingetrokken, DNSSEC en gepinde CAA. Elke mail die vandaag beweert van routpost.eu te komen, is per definitie vervalst.
+
+### Fase-2-poorten
+Voor elke verzending eist het ontwerp het anti-trackingcompilerbewijs, protocoltests voor toestemming en uitschrijven, de extern gewitnessed transparantielog, breakeroefeningen en opwarming van aparte IP-pools onder een eigen goedkeuring.
+
+### Machineleesbare status
+Dezelfde status wordt als JSON gepubliceerd voor machines, gegenereerd uit dezelfde bron als deze pagina, zodat de menselijke en machineversie niet uit elkaar kunnen driften.
+
+## [fr] ROUT // POST — lettres sans tracking, en conception
+URL: https://routpost.eu/fr/
+
+routpost.eu est conçu pour des lettres d'information de créateurs et de workspaces où l'infrastructure d'envoi ne peut pas espionner les lecteurs, car les pièces de tracking ne sont jamais construites.
+
+### Envoyer sans surveillance
+Le compilateur conçu n'émet que des images CID inline, aucun pixel d'ouverture, aucune réécriture de clic et aucun paramètre utm. Une lettre qui ne peut pas mesurer ses lecteurs ne peut pas non plus fuiter leur comportement.
+
+### Le consentement comme preuve
+Le double opt-in produit un enregistrement de preuve signé : horodatage, source, version du formulaire et hash du texte de consentement, avec une IP hashée plutôt que brute. L'effacement supprime la charge et garde une tombstone à hash salé.
+
+### État honnête
+Rien de tout cela n'est en ligne. Aujourd'hui, routpost.eu n'envoie aucun courriel et est configuré défensivement. Ce site documente la conception et les portes avant tout premier envoi.
+
+## [fr] Fonctionnement conçu de ROUT // POST
+URL: https://routpost.eu/fr/how-it-works/
+
+Une édition est compilée de façon déterministe, prévisualisée dans une sandbox qui ne peut pas envoyer, puis seulement libérée via une infrastructure d'envoi alignée.
+
+### Alignement strict
+From, DKIM d= et Return-Path sont tous exactement routpost.eu, donc l'alignement DMARC strict tient par construction. Un Return-Path en sous-domaine bounce briserait l'alignement SPF strict, la conception le rejette donc.
+
+### Aperçu qui ne peut pas envoyer
+Le rendu d'aperçu est isolé : aucun réseau, aucun script, et envoyer depuis l'aperçu est impossible plutôt que simplement déconseillé. Ce que vous prévisualisez est identique octet pour octet à ce que le compilateur émet.
+
+### Rebonds sans boîtes aux lettres
+Un sink de rebond VERP signé sur le MX apex reçoit les échecs de livraison ; le courriel entrant non-VERP est rejeté. Aucune boîte aux lettres sur le domaine d'envoi, et des pools IP séparés empêchent la réputation d'un workspace de contaminer un autre.
+
+## [fr] Anti-tracking par construction — ROUT // POST
+URL: https://routpost.eu/fr/anti-tracking/
+
+Les promesses de ne pas tracker dépendent d'une retenue continue. Un compilateur incapable d'émettre du tracking, non.
+
+### Ce que le compilateur retire
+Les images externes deviennent des parties CID inline ou sont abandonnées, les pixels d'ouverture ne sont jamais émis, les liens ne sont jamais réécrits via un redirecteur et les paramètres utm sont supprimés. La sortie est déterministe : la même édition compile toujours vers les mêmes octets.
+
+### Ce que gagnent les lecteurs
+Ouvrir une lettre ne fait aucune requête vers l'expéditeur. Temps de lecture, lieu et appareil restent chez le lecteur. Les liens vont où ils disent aller, ce qui retire aussi une habitude en forme d'hameçonnage du courriel légitime.
+
+### Ce que les expéditeurs abandonnent
+Taux d'ouverture et cartes de clics n'existent pas dans cette conception. Les expéditeurs reçoivent livraison, rebonds et plaintes, plus les réponses. L'échange est explicite : la confiance du public plutôt que sa télémétrie.
+
+## [fr] Preuve de consentement et sortie en un clic — ROUT // POST
+URL: https://routpost.eu/fr/consent/
+
+Le consentement doit être prouvable devant un régulateur et la sortie plus facile que l'entrée. La conception traite les deux comme des propriétés de protocole.
+
+### Double opt-in avec enregistrement de preuve
+La confirmation crée un enregistrement signé avec horodatage, source, version du formulaire et hash du texte de consentement exact affiché. L'IP est stockée hashée, jamais brute, pour que la preuve ne devienne pas une base de tracking.
+
+### Effacement qui garde la preuve honnête
+L'effacement supprime la charge personnelle et conserve une tombstone à hash salé, pour qu'un abonné supprimé ne puisse pas être rajouté en silence et que l'absence même reste auditable.
+
+### Désinscription RFC 8058 en un clic
+List-Unsubscribe avec List-Unsubscribe-Post One-Click : POST uniquement, signé, idempotent et sans connexion. Se désinscrire n'exige jamais mot de passe, enquête ou parcours de rétention.
+
+## [fr] Journal de transparence et disjoncteur — ROUT // POST
+URL: https://routpost.eu/fr/transparency/
+
+Une plateforme d'envoi doit pouvoir prouver ce qu'elle a envoyé et s'arrêter quand les destinataires objectent. Les deux sont conçus comme mécanismes, pas comme politiques.
+
+### Journal de transparence des éditions
+Une chaîne SHA-256 append-only enregistre hash de campagne, nombre de destinataires, racine de preuve de consentement et état du disjoncteur, jamais les adresses. Le journal est témoigné de l'extérieur avant le premier envoi, pour que l'historique ne puisse pas être réécrit en silence ensuite.
+
+### Disjoncteur
+Un taux de plaintes de 0,08 pour cent ou plus sur mille livrés glissants, ou des rebonds durs de 2 pour cent ou plus, arrête tout envoi. Le reset est manuel et seulement après un enregistrement de cause racine.
+
+### Pourquoi les seuils sont publics
+Publier le seuil du disjoncteur avant le lancement permet aux fournisseurs et lecteurs de juger la plateforme sur un nombre qu'elle ne pourra pas déplacer en silence plus tard.
+
+## [fr] État de ROUT // POST : défensif, pas en ligne
+URL: https://routpost.eu/fr/status/
+
+La phase 1 est défensive : routpost.eu n'envoie rien, n'accepte aucune boîte aux lettres et ne peut pas servir à usurper un expéditeur.
+
+### Phase 1 aujourd'hui
+Posture null MX avec SPF -all et DMARC p=reject en alignement strict, DKIM wildcard révoqué, DNSSEC et CAA épinglé. Tout courriel prétendant venir de routpost.eu aujourd'hui est faux par définition.
+
+### Portes de phase 2
+Avant tout envoi, la conception exige la preuve du compilateur anti-tracking, les tests de protocole consentement et désinscription, le journal de transparence témoigné de l'extérieur, des exercices de disjoncteur et le réchauffement de pools IP séparés sous sa propre approbation.
+
+### État lisible par machine
+Le même état est publié en JSON pour les machines, généré depuis la même source que cette page, pour que les versions humaine et machine ne puissent pas diverger.
+
+## [de] ROUT // POST — Newsletter ohne Tracking, als Entwurf
+URL: https://routpost.eu/de/
+
+routpost.eu ist für Creator- und Workspace-Newsletter entworfen, bei denen die Versandinfrastruktur Leser nicht ausspionieren kann, weil die Tracking-Teile nie gebaut werden.
+
+### Versenden ohne Überwachung
+Der Compiler-Entwurf emittiert nur CID-Inline-Bilder, kein Öffnungspixel, keine Klick-Umschreibung und keine utm-Parameter. Ein Newsletter, der seine Leser nicht messen kann, kann ihr Verhalten auch nicht lecken.
+
+### Einwilligung als Beweis
+Double Opt-in erzeugt einen signierten Beweisdatensatz: Zeitstempel, Quelle, Formularversion und Hash des Einwilligungstexts, mit gehashter statt roher IP. Löschung entfernt die Nutzlast und bewahrt eine Tombstone mit gesalzenem Hash.
+
+### Ehrlicher Status
+Nichts davon ist live. Heute versendet routpost.eu überhaupt keine Mail und ist defensiv konfiguriert. Diese Website dokumentiert den Entwurf und die Tore vor jedem ersten Versand.
+
+## [de] So ist ROUT // POST entworfen
+URL: https://routpost.eu/de/how-it-works/
+
+Eine Ausgabe wird deterministisch kompiliert, in einer Sandbox vorgeschaut, die nicht senden kann, und erst dann über ausgerichtete Versandinfrastruktur freigegeben.
+
+### Strikte Ausrichtung
+From, DKIM d= und Return-Path sind alle exakt routpost.eu, damit strikte DMARC-Ausrichtung durch Konstruktion gilt. Ein Bounce-Subdomain-Return-Path würde strikte SPF-Ausrichtung brechen, also lehnt der Entwurf ihn ab.
+
+### Vorschau, die nicht senden kann
+Vorschau-Rendering ist isoliert: kein Netzwerk, kein Skript, und Senden aus der Vorschau ist unmöglich statt nur abgeraten. Was Sie vorschauen, ist byteidentisch zu dem, was der Compiler emittiert.
+
+### Bounces ohne Postfächer
+Eine signierte VERP-Bounce-Senke auf dem Apex-MX empfängt Zustellfehler; Nicht-VERP eingehende Mail wird abgelehnt. Es gibt keine Postfächer auf der Versanddomain, und getrennte IP-Pools halten die Reputation eines Workspace von einem anderen fern.
+
+## [de] Anti-Tracking durch Konstruktion — ROUT // POST
+URL: https://routpost.eu/de/anti-tracking/
+
+Versprechen, nicht zu tracken, hängen von anhaltender Zurückhaltung ab. Ein Compiler, der kein Tracking emittieren kann, nicht.
+
+### Was der Compiler entfernt
+Externe Bilder werden CID-Inline-Teile oder fallen weg, Öffnungspixel werden nie emittiert, Links werden nie über einen Redirector umgeschrieben und utm-Parameter werden entfernt. Die Ausgabe ist deterministisch, also kompiliert dieselbe Ausgabe immer zu denselben Bytes.
+
+### Was Leser gewinnen
+Einen Newsletter zu öffnen, stellt keine Anfrage an den Absender. Lesezeit, Ort und Gerät bleiben beim Leser. Links gehen dorthin, wohin sie sagen, was auch eine phishingförmige Gewohnheit aus legitimer Mail entfernt.
+
+### Was Absender aufgeben
+Öffnungsraten und Klickkarten existieren in diesem Entwurf nicht. Absender erhalten Zustell-, Bounce- und Beschwerdesignale plus Antworten. Der Tausch ist ausdrücklich: Vertrauen des Publikums statt Telemetrie des Publikums.
+
+## [de] Einwilligungsbeweis und Ein-Klick-Ausstieg — ROUT // POST
+URL: https://routpost.eu/de/consent/
+
+Einwilligung sollte gegenüber einer Aufsichtsbehörde beweisbar sein und Ausstieg leichter als Einstieg. Der Entwurf behandelt beides als Protokolleigenschaften.
+
+### Double Opt-in mit Beweisdatensatz
+Bestätigung erzeugt einen signierten Datensatz mit Zeitstempel, Quelle, Formularversion und Hash des exakt gezeigten Einwilligungstexts. Die IP wird gehasht gespeichert, nie roh, damit der Beweis keine Tracking-Datenbank wird.
+
+### Löschung, die den Beweis ehrlich hält
+Löschung entfernt die persönliche Nutzlast und bewahrt eine Tombstone mit gesalzenem Hash, damit ein gelöschter Abonnent nicht still erneut hinzugefügt werden kann und die Abwesenheit selbst auditierbar bleibt.
+
+### RFC-8058-Ein-Klick-Abmeldung
+List-Unsubscribe mit List-Unsubscribe-Post One-Click: nur POST, signiert, idempotent und ohne Login. Abmelden verlangt nie Passwort, Umfrage oder Retention-Flow.
+
+## [de] Transparenzlog und Circuit Breaker — ROUT // POST
+URL: https://routpost.eu/de/transparency/
+
+Eine Versandplattform sollte beweisen können, was sie gesendet hat, und sich selbst stoppen, wenn Empfänger widersprechen. Beides ist als Mechanismus entworfen, nicht als Policy.
+
+### Ausgaben-Transparenzlog
+Eine append-only SHA-256-Hashkette zeichnet Kampagnen-Hash, Empfängerzahl, Einwilligungsbeweis-Wurzel und Breaker-Status auf, nie Empfängeradressen. Das Log wird vor dem ersten Versand extern bezeugt, damit Geschichte danach nicht still umgeschrieben werden kann.
+
+### Circuit Breaker
+Eine Beschwerderate von 0,08 Prozent oder mehr über rollende tausend Zugestellte oder harte Bounces von 2 Prozent oder mehr stoppt allen Versand. Reset ist manuell und nur, nachdem ein Root-Cause-Datensatz existiert.
+
+### Warum Schwellen öffentlich sind
+Die Breaker-Schwelle vor dem Start zu veröffentlichen, lässt Postfachanbieter und Leser die Plattform an einer Zahl beurteilen, die sie später nicht still verschieben kann.
+
+## [de] Status von ROUT // POST: defensiv, nicht live
+URL: https://routpost.eu/de/status/
+
+Phase 1 ist defensiv: routpost.eu versendet nichts, nimmt keine Postfächer an und kann nicht genutzt werden, einen Absender zu imitieren.
+
+### Phase 1 heute
+Null-MX-Haltung mit SPF -all und DMARC p=reject unter strikter Ausrichtung, Wildcard-DKIM widerrufen, DNSSEC und gepinntes CAA. Jede Mail, die heute behauptet, von routpost.eu zu kommen, ist per Definition gefälscht.
+
+### Phase-2-Tore
+Vor jedem Versand verlangt der Entwurf den Anti-Tracking-Compiler-Beweis, Protokolltests für Einwilligung und Abmeldung, das extern bezeugte Transparenzlog, Breaker-Übungen und Aufwärmung getrennter IP-Pools unter eigener Genehmigung.
+
+### Maschinenlesbarer Status
+Derselbe Status wird als JSON für Maschinen veröffentlicht, generiert aus derselben Quelle wie diese Seite, damit menschliche und Maschinenversion nicht auseinanderdriften können.

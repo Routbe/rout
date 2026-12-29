@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beveiligingsontwerp van ROUT // MAIL</title>
+<meta name="description" content="DANE, MTA-STS, dubbele DKIM, strikte DMARC, CRLF-anti-smuggling en OpenPGP alleen in RAM in het routmail.eu-ontwerp. Nog niet live.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://routmail.eu/nl/security/">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/security/">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/security/">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/security/">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/security/">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/security/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="Beveiligingsontwerp van ROUT // MAIL">
+<meta property="og:description" content="DANE, MTA-STS, dubbele DKIM, strikte DMARC, CRLF-anti-smuggling en OpenPGP alleen in RAM in het routmail.eu-ontwerp. Nog niet live.">
+<meta property="og:url" content="https://routmail.eu/nl/security/">
+<meta property="og:locale" content="nl">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@id": "https://rout.be/#organization",
+   "@type": "Organization",
+   "name": "ROUT",
+   "parentOrganization": {
+    "@id": "https://rout.be/#delplanche"
+   },
+   "url": "https://rout.be/"
+  },
+  {
+   "@id": "https://rout.be/#delplanche",
+   "@type": "Organization",
+   "name": "Delplanche"
+  },
+  {
+   "@id": "https://routmail.eu/#website",
+   "@type": "WebSite",
+   "inLanguage": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+   ],
+   "name": "ROUT // MAIL",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routmail.eu/"
+  },
+  {
+   "@id": "https://routmail.eu/nl/security/#webpage",
+   "@type": "WebPage",
+   "about": {
+    "@id": "https://rout.be/#organization"
+   },
+   "dateModified": "2026-12-29",
+   "description": "DANE, MTA-STS, dubbele DKIM, strikte DMARC, CRLF-anti-smuggling en OpenPGP alleen in RAM in het routmail.eu-ontwerp. Nog niet live.",
+   "inLanguage": "nl",
+   "isPartOf": {
+    "@id": "https://routmail.eu/#website"
+   },
+   "name": "Beveiligingsontwerp van ROUT // MAIL",
+   "publisher": {
+    "@id": "https://rout.be/#organization"
+   },
+   "url": "https://routmail.eu/nl/security/"
+  },
+  {
+   "@id": "https://routmail.eu/nl/security/#breadcrumb",
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "item": "https://routmail.eu/nl/",
+     "name": "ROUT // MAIL",
+     "position": 1
+    },
+    {
+     "@type": "ListItem",
+     "item": "https://routmail.eu/nl/security/",
+     "name": "Beveiligingsontwerp van ROUT // MAIL",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<div class="banner">Ontwerp — niet live. Deze site beschrijft een ontwerp. Niets hier is al bruikbaar.</div>
+<div class="wrap">
+<header class="site">
+<a class="lockup" href="/nl/"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" fill="currentColor"/><g fill="var(--paper)"><rect x="64" y="48" width="32" height="160"/><rect x="64" y="48" width="96" height="32"/><rect x="128" y="48" width="32" height="80"/><rect x="64" y="96" width="96" height="32"/><polygon points="112,128 144,128 192,208 152,208"/></g></svg><span class="word">ROUT // MAIL</span></a>
+<nav class="pages" aria-label="ROUT // MAIL"><a href="/nl/">Home</a><a href="/nl/how-it-works/">Hoe het werkt</a><a href="/nl/security/" aria-current="page">Beveiliging</a><a href="/nl/privacy/">Privacy</a><a href="/nl/handles/">Handles</a><a href="/nl/status/">Status</a><a href="/nl/faq/">FAQ</a></nav>
+<div class="langs" aria-label="Taal"><a href="/security/" hreflang="en" lang="en">English</a><a href="/nl/security/" hreflang="nl" lang="nl" aria-current="true">Nederlands</a><a href="/fr/security/" hreflang="fr" lang="fr">Français</a><a href="/de/security/" hreflang="de" lang="de">Deutsch</a></div>
+</header>
+<main id="main">
+<span class="kicker">routmail.eu / Beveiliging</span>
+<h1>Beveiligingsontwerp van ROUT // MAIL</h1>
+<p class="lede">Mailbeveiliging is een keten van kleine, controleerbare mechanismen. Het ontwerp benoemt elk mechanisme en de fout die het wegneemt, in plaats van één schild te claimen.</p>
+<figure class="diagram"><svg viewBox="0 0 960 160" role="img" aria-label="Diagram: TLS 1.3 → DANE + MTA-STS → Dubbele DKIM → Strikte DMARC"><rect x="0" y="32" width="204" height="96" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="4"/><text x="102" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#f4f4f4">TLS 1.3</text><line x1="210" y1="80" x2="240" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="240,68 256,80 240,92" fill="#0a0a0a"/><rect x="252" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="354" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">DANE + MTA-STS</text><line x1="462" y1="80" x2="492" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="492,68 508,80 492,92" fill="#0a0a0a"/><rect x="504" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="606" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Dubbele DKIM</text><line x1="714" y1="80" x2="744" y2="80" stroke="#0a0a0a" stroke-width="4"/><polygon points="744,68 760,80 744,92" fill="#0a0a0a"/><rect x="756" y="32" width="204" height="96" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/><text x="858" y="88" text-anchor="middle" font-family="monospace" font-size="21" fill="#0a0a0a">Strikte DMARC</text></svg><figcaption>Diagram — TLS 1.3 → DANE + MTA-STS → Dubbele DKIM → Strikte DMARC</figcaption></figure>
+<section class="block"><h2>Transport zonder stille downgrade</h2><p>Submission en egress zijn ontworpen voor alleen TLS 1.3. Inkomende STARTTLS is verplicht met een TLS 1.2-AEAD-vloer, omdat een strengere inkomende vloer stil mail van oudere afzenders zou verliezen. DANE TLSA en MTA-STS in enforce-modus nemen de plaintext-fallback weg voor bestemmingen die ze publiceren.</p></section>
+<section class="block"><h2>Authenticatie die forwarding overleeft</h2><p>Dubbele DKIM-selectors (Ed25519 en RSA-2048) ondertekenen uitgaande en doorgestuurde mail, het wildcard-DKIM-record blijft ingetrokken zodat geen selector in bestaan gespoofd kan worden, en DMARC draait strikte alignment met p=reject.</p></section>
+<section class="block"><h2>Parser- en sleutelhygiëne</h2><p>Kale CR en kale LF worden geweigerd, BDAT-chunking is uitgeschakeld en er is geen pipelining na DATA, wat SMTP-smuggling-vormen sluit. Optionele OpenPGP-encryptie bij ingest houdt sleutelmateriaal alleen in RAM en bewaart protected headers in plaats van ze te strippen.</p></section>
+<aside class="nonclaims"><h2>Wat dit niet is</h2><ul><li>Niet live: routmail.eu aanvaardt vandaag geen mail (null MX).</li><li>Geen registratie, geen mailbox en nog geen alias te claimen.</li><li>Er wordt geen lanceringsdatum beloofd.</li><li>Dit is een ontwerpbeschrijving, geen productaanbod.</li></ul></aside>
+</main>
+<footer class="site">
+<p>ROUT / Delplanche — ROUT // MAIL — routmail.eu</p>
+<p>Statische site: 0 cookies, 0 JavaScript, 0 trackers, 0 externe verzoeken.</p>
+<p>Canonieke productsite: <a href="https://rout.be/">rout.be</a> · <a href="https://routpost.eu/">ROUT // POST</a> · <a href="/.well-known/security-status.json">Machineleesbare status</a> · <a href="/llms.txt">llms.txt</a></p>
+<p>Inhoud bijgewerkt: 2026-12-29</p>
+</footer>
+</div>
+</body>
+</html>
