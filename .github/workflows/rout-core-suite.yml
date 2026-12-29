@@ -1,0 +1,129 @@
+# rout-core-suite (crates/rout-core-suite): MPL-2.0 Sans-IO core
+# suite — Shamir recovery, ZK E2EE delivery ledger, PDF ByteRange
+# anti-shadow verifier, blind-token quota. fmt, clippy -D warnings,
+# tests (all features), wasm32 no_std build (primitives), Kani
+# bounded proofs, short cargo-fuzz runs and the dudect timing gate
+# with a leaky canary that must go red. Path-filtered so unrelated
+# PRs do not pay for it; not a required check.
+name: rout-core-suite
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-core-suite/**"
+      - ".github/workflows/rout-core-suite.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/rout-core-suite/**"
+      - ".github/workflows/rout-core-suite.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rout-core-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: rout-core-suite tests + native/WASM builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-core-suite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - name: Tests (default pure core)
+        run: cargo test --locked
+      - name: Tests (all features incl. Argon2id/hybrid/blind-RSA)
+        run: cargo test --all-features --locked
+      - name: WASM release build (no_std proof, primitives)
+        run: |
+          cargo build --release --features primitives --locked --target wasm32-unknown-unknown
+          ls -la target/wasm32-unknown-unknown/release/librout_core_suite.rlib
+
+  kani:
+    name: rout-core-suite Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: crates/rout-core-suite
+          args: --lib
+
+  fuzz:
+    name: rout-core-suite cargo-fuzz (short runs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/rout-core-suite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-fuzz/libFuzzer needs nightly for sanitizer
+      # instrumentation; the crate itself stays on pinned stable.
+      - name: Install nightly + cargo-fuzz (pinned)
+        run: |
+          rustup toolchain install nightly --profile minimal --no-self-update
+          rustup run nightly rustc -vV
+          cargo +nightly install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz targets build
+        run: cargo +nightly fuzz build
+      - name: Fuzz runs (60 s per target)
+        run: |
+          set -euo pipefail
+          for target in fuzz_pdf_sign fuzz_share_decode fuzz_ledger_framing fuzz_quota_token; do
+            echo "== $target =="
+            cargo +nightly fuzz run "$target" -- -max_total_time=60 -timeout=10
+          done
+
+  dudect:
+    name: rout-core-suite dudect timing-leak gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/rout-core-suite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustc -vV
+      # Statistical gate (Welch t, |t| < 4.5): the leaky canary
+      # MUST go red (exit 2), then the real constant-time paths
+      # must show no leak. A green canary or a red real run both
+      # fail this job.
+      - name: dudect leaky canary (must go red) + constant-time paths
+        run: |
+          set -uo pipefail
+          set +e
+          cargo run --release --locked --example dudect_shamir -- --leaky-canary
+          canary_exit=$?
+          set -e
+          if [ "$canary_exit" -ne 2 ]; then
+            echo "FAIL: leaky canary must exit 2 (red, leak detected), got $canary_exit"
+            exit 1
+          fi
+          cargo run --release --locked --example dudect_shamir

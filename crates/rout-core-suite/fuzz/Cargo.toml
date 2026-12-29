@@ -1,0 +1,42 @@
+[package]
+name = "rout-core-suite-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+rout-core-suite = { path = ".." }
+
+[[bin]]
+name = "fuzz_pdf_sign"
+path = "fuzz_targets/fuzz_pdf_sign.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_share_decode"
+path = "fuzz_targets/fuzz_share_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_ledger_framing"
+path = "fuzz_targets/fuzz_ledger_framing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_quota_token"
+path = "fuzz_targets/fuzz_quota_token.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
