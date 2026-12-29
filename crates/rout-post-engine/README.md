@@ -35,7 +35,7 @@ not templated, and tracking is a compile error.
 ## Verify
 
 ```sh
-cargo test                 # 28 tests incl. adversarial corpus + 2,000-round mutation property test
+cargo test                 # 30 tests incl. adversarial corpus + 2,000-round mutation property test
 cargo clippy --all-targets -- -D warnings
 cargo kani                 # breaker threshold + origin proofs (needs cargo-kani)
 cargo +nightly fuzz run compile_html   # optional, in fuzz/

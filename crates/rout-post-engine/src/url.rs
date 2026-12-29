@@ -541,7 +541,31 @@ pub fn sanitize_link(raw: &str) -> Option<(String, LinkReport)> {
         }
     }
     match url.scheme.as_str() {
-        "https" | "http" => {}
+        "https" | "http" => {
+            // Newsletter links must be fully-qualified: single-label hosts
+            // (localhost, intranet names, bare numbers like the fuzz-found
+            // `//0////javascript:...`) are never legitimate destinations.
+            if !url.host.starts_with('[') && !url.host.contains('.') {
+                return None;
+            }
+            // Scheme-like substrings in path/query are dropped as defence
+            // in depth against downstream parsers re-interpreting them.
+            let tail = format!(
+                "{}?{}#{}",
+                url.path.to_ascii_lowercase(),
+                url.query.clone().unwrap_or_default().to_ascii_lowercase(),
+                url.fragment
+                    .clone()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase()
+            );
+            if tail.contains("javascript:")
+                || tail.contains("vbscript:")
+                || tail.contains("data:text")
+            {
+                return None;
+            }
+        }
         "mailto" => {
             // Opaque part must be a plausible single address, no headers
             // smuggled through ?subject= etc. (header injection / tracking).

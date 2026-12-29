@@ -424,7 +424,10 @@ pub fn sanitize_stylesheet(css: &str) -> (String, CssReport) {
 fn decoded_url_count(s: &str) -> usize {
     // Count url( only up to the end of this at-rule, approximately: up to
     // the first ';' or balanced block end. Used for reporting, not safety.
-    let end = s.find(';').unwrap_or(s.len().min(512));
+    let mut end = s.find(';').unwrap_or(s.len().min(512));
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
     s[..end].to_ascii_lowercase().matches("url(").count()
 }
 

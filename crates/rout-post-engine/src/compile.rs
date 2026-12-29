@@ -384,7 +384,11 @@ impl Compiler<'_> {
         }
         // Downlevel-revealed conditional markers and other <!...> / <?...>
         if rest.starts_with("<!") || rest.starts_with("<?") {
-            let lower = rest[..rest.len().min(64)].to_ascii_lowercase();
+            let mut prefix_end = rest.len().min(64);
+            while !rest.is_char_boundary(prefix_end) {
+                prefix_end -= 1;
+            }
+            let lower = rest[..prefix_end].to_ascii_lowercase();
             if lower.contains("[if") || lower.contains("endif") {
                 self.report.mso_conditionals += 1;
             } else {

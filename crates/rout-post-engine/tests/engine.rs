@@ -283,6 +283,20 @@ fn dangerous_schemes_and_credentials_dropped() {
 }
 
 #[test]
+fn fuzz_found_link_cases_rejected() {
+    // libFuzzer crash artifact: protocol-relative single-label host with
+    // a smuggled scheme in the path.
+    assert!(sanitize_link("//0////javascript:v0,").is_none());
+    assert!(sanitize_link("https://localhost/admin").is_none());
+    assert!(sanitize_link("https://intranet/page").is_none());
+    assert!(sanitize_link("https://example.com/javascript:alert(1)").is_none());
+    assert!(sanitize_link("https://example.com/page?next=vbscript:x").is_none());
+    // FQDN and IP-literal destinations still work.
+    assert!(sanitize_link("https://example.com/page").is_some());
+    assert!(sanitize_link("https://[2001:db8::1]/page").is_some());
+}
+
+#[test]
 fn links_get_fixed_rel_and_mailto_rules() {
     let ed = compile_ok(
         r##"<a href="https://example.com" rel="opener">x</a>
@@ -338,6 +352,25 @@ fn malformed_html_never_panics_and_output_well_nested() {
         // No raw script/comment leakage.
         assert!(!ed.html.contains("<script"), "{html:?} -> {}", ed.html);
     }
+}
+
+#[test]
+fn fuzz_found_multibyte_boundary_never_panics() {
+    // libFuzzer crash: multibyte char straddling the 64-byte prefix
+    // slice in <!...> handling (and the 512-byte slice in CSS at-rules).
+    let mut html = String::from("<!");
+    html.push_str(&"x".repeat(61));
+    html.push('\u{76f}'); // 2-byte char at bytes 63..65
+    html.push_str("><p>ok</p>");
+    let ed = compile_ok(&html);
+    assert!(ed.html.contains("ok"));
+    let mut css = String::from("<style>@import ");
+    css.push_str(&"x".repeat(500));
+    css.push('\u{76f}');
+    css.push_str(";</style><p>ok</p>");
+    let ed = compile_ok(&css);
+    assert!(ed.html.contains("ok"));
+    assert!(!ed.html.contains("@import"));
 }
 
 #[test]
