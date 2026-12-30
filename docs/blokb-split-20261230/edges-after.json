@@ -1,0 +1,261 @@
+{
+ "clone": "/home/hatch/workspace/blokb-split-20261230/repo",
+ "cross_target_edges": {
+  "rout-connectors -> rout-os": 462,
+  "rout-admin -> rout-os": 428,
+  "delete-review -> rout-os": 299,
+  "rout-os -> rout-connectors": 294,
+  "rout-web-public -> rout-os": 282,
+  "rout-os -> rout-tcb": 209,
+  "rout-os -> rout-ops": 138,
+  "rout-os -> rout-web-public": 125,
+  "delete-review -> rout-web-public": 119,
+  "rout-os -> rout-mail": 85,
+  "rout-tcb -> rout-os": 77,
+  "rout-mail -> rout-os": 67,
+  "delete-review -> rout-connectors": 55,
+  "rout-os -> rout-admin": 29,
+  "delete-review -> rout-admin": 26,
+  "rout-ops -> rout-os": 24,
+  "rout-admin -> rout-mail": 22,
+  "rout-post -> rout-os": 22,
+  "rout-admin -> rout-connectors": 14,
+  "rout-ops -> rout-tcb": 12,
+  "rout-connectors -> rout-tcb": 11,
+  "rout-connectors -> rout-admin": 6,
+  "rout-os -> rout-post": 5,
+  "rout-connectors -> rout-mail": 4,
+  "rout-connectors -> rout-web-public": 4,
+  "rout-ops -> rout-mail": 3,
+  "rout-mail -> rout-connectors": 3,
+  "rout-post -> rout-connectors": 3,
+  "rout-os -> delete-review": 3,
+  "rout-admin -> rout-web-public": 2,
+  "rout-post -> rout-tcb": 2,
+  "rout-post -> rout-mail": 2,
+  "delete-review -> rout-post": 2,
+  "rout-web-public -> rout-connectors": 2,
+  "rout-ops -> rout-web-public": 1,
+  "rout-admin -> rout-post": 1,
+  "rout-connectors -> rout-post": 1,
+  "rout-mail -> rout-web-public": 1,
+  "rout-post -> rout-admin": 1,
+  "rout-mail -> rout-admin": 1,
+  "rout-web-public -> rout-mail": 1
+ },
+ "key": {
+  "admin->os+web-public": 430,
+  "os+web-public->admin": 29,
+  "os->admin": 29,
+  "web-public->admin": 0,
+  "admin->tcb": 0,
+  "tcb->admin": 0
+ },
+ "detail_admin_os_top_targets": [
+  [
+   "src/components/ui/button.tsx",
+   45
+  ],
+  [
+   "src/components/ui/input.tsx",
+   32
+  ],
+  [
+   "src/lib/i18n.tsx",
+   23
+  ],
+  [
+   "src/components/layout/AppLayout.tsx",
+   22
+  ],
+  [
+   "src/lib/neon.ts",
+   21
+  ],
+  [
+   "src/components/ui/label.tsx",
+   20
+  ],
+  [
+   "src/lib/db/admin.server.ts",
+   20
+  ],
+  [
+   "src/lib/auth/middleware.ts",
+   19
+  ],
+  [
+   "src/lib/notify.ts",
+   17
+  ],
+  [
+   "src/components/ui/dialog.tsx",
+   12
+  ],
+  [
+   "src/components/ui/textarea.tsx",
+   12
+  ],
+  [
+   "src/lib/rate-limit.server.ts",
+   11
+  ],
+  [
+   "src/lib/utils.ts",
+   8
+  ],
+  [
+   "src/lib/custom-badges.server.ts",
+   8
+  ],
+  [
+   "src/components/ui/switch.tsx",
+   7
+  ],
+  [
+   "src/lib/profile.ts",
+   6
+  ],
+  [
+   "src/lib/app-mode.ts",
+   6
+  ],
+  [
+   "src/hooks/useAuth.tsx",
+   5
+  ],
+  [
+   "src/lib/csv.ts",
+   5
+  ],
+  [
+   "src/components/ui/badge.tsx",
+   4
+  ],
+  [
+   "src/lib/gift-issue-rules.ts",
+   4
+  ],
+  [
+   "src/lib/format.ts",
+   4
+  ],
+  [
+   "src/lib/security-events.server.ts",
+   4
+  ],
+  [
+   "src/lib/audit-search.server.ts",
+   4
+  ],
+  [
+   "src/lib/verified-handle.ts",
+   3
+  ],
+  [
+   "src/lib/reference-parser.ts",
+   3
+  ],
+  [
+   "src/lib/handle-rules.ts",
+   3
+  ],
+  [
+   "src/lib/handle-validation.ts",
+   3
+  ],
+  [
+   "src/lib/role-probe.functions.ts",
+   3
+  ],
+  [
+   "src/lib/auth/second-factor.server.ts",
+   3
+  ],
+  [
+   "src/lib/auth/sign-in-policy.ts",
+   3
+  ],
+  [
+   "src/lib/profile-private.server.ts",
+   3
+  ],
+  [
+   "src/lib/promo.server.ts",
+   3
+  ],
+  [
+   "src/lib/db/search-term.ts",
+   3
+  ],
+  [
+   "src/lib/subdomain-claims.server.ts",
+   3
+  ],
+  [
+   "src/lib/export-retention.ts",
+   2
+  ],
+  [
+   "src/components/ui/checkbox.tsx",
+   2
+  ],
+  [
+   "src/lib/contact-triage.ts",
+   2
+  ],
+  [
+   "src/lib/optional-columns.ts",
+   2
+  ],
+  [
+   "src/lib/router-compat.tsx",
+   2
+  ]
+ ],
+ "detail_os_admin": [
+  "src/lib/auth/quarantine.functions.ts:8 -> src/lib/admin.server.ts",
+  "src/lib/auth/quarantine.functions.ts:26 -> src/lib/admin.server.ts",
+  "src/lib/auth/quarantine.functions.ts:40 -> src/lib/admin.server.ts",
+  "src/lib/contact-triage.server.ts:6 -> src/lib/admin-access.server.ts",
+  "src/lib/env-health.functions.ts:21 -> src/lib/admin.server.ts",
+  "src/lib/oauth/console-admin.functions.ts:16 -> src/lib/admin.server.ts",
+  "src/lib/oauth/console-admin.functions.ts:28 -> src/lib/admin.server.ts",
+  "src/lib/platform-features.server.ts:62 -> src/lib/admin-assert.server.ts",
+  "src/lib/studio-profile.server.ts:183 -> src/lib/admin-access.server.ts",
+  "src/lib/verification-requests.functions.ts:77 -> src/lib/admin.server.ts",
+  "src/lib/verification-requests.functions.ts:87 -> src/lib/admin.server.ts",
+  "src/lib/verification-requests.functions.ts:116 -> src/lib/admin.server.ts",
+  "src/lib/verification-requests.functions.ts:145 -> src/lib/admin.server.ts",
+  "src/lib/verification-requests.functions.ts:182 -> src/lib/admin.server.ts",
+  "src/lib/verification-requests.functions.ts:207 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:13 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:23 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:38 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:58 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:68 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:82 -> src/lib/admin.server.ts",
+  "src/lib/wallet/card-admin.functions.ts:102 -> src/lib/admin.server.ts",
+  "src/routes/__root.tsx:53 -> src/components/shells/AdminAppShell.tsx",
+  "src/test/admin-control-access.test.ts:5 -> src/lib/admin-control-access.ts",
+  "src/test/admin-control-rules.test.ts:2 -> src/lib/admin-control-rules.ts",
+  "src/test/admin-mail-check-route.test.ts:15 -> src/routes/api_.admin.mail-check.ts",
+  "src/test/admin-permission-isolation.test.ts:6 -> src/lib/admin-access.server.ts",
+  "src/test/admin-permission-isolation.test.ts:7 -> src/lib/admin-assert.server.ts",
+  "src/test/admin-two-factor.test.ts:26 -> src/lib/admin-assert.server.ts"
+ ],
+ "detail_admin_web": [
+  "src/components/admin/ShowcaseAdminPanel.tsx:8 -> src/components/home/PhoneShowcase.tsx",
+  "src/lib/admin-access.server.ts:7 -> src/lib/legal-name.ts"
+ ],
+ "unresolved_internal": {
+  "@/assets/rout-logo.svg?raw": 2,
+  "@/content/seo/robots.txt?raw": 2,
+  "@/lib/qr.worker.ts?worker&url": 1,
+  "./crypto.worker.ts?worker&url": 1,
+  "./physics.worker.ts?worker&url": 1,
+  "../styles.css?url": 1,
+  "@/content/seo/llms-full.txt?raw": 1,
+  "@/content/seo/llms.txt?raw": 1
+ }
+}
