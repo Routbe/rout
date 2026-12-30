@@ -1,0 +1,16 @@
+[package]
+name = "routpost-inspector"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT // POST CID anti-tracking compiler kernel (ROUT / Delplanche)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
