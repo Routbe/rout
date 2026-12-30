@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ envelope v1 — ROUT docs</title>
+<meta name="description" content="Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes.">
+<link rel="canonical" href="https://docs.rout.be/fr/pq-envelope.html">
+<link rel="alternate" hreflang="en" href="https://docs.rout.be/pq-envelope.html">
+<link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/pq-envelope.html">
+<link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/pq-envelope.html">
+<link rel="alternate" hreflang="de" href="https://docs.rout.be/de/pq-envelope.html">
+<link rel="alternate" hreflang="x-default" href="https://docs.rout.be/pq-envelope.html">
+<link rel="alternate" type="text/markdown" href="../fr/pq-envelope.md" title="Jumeau Markdown">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="PQ envelope v1 — ROUT docs">
+<meta property="og:description" content="Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes.">
+<meta property="og:url" content="https://docs.rout.be/fr/pq-envelope.html">
+<meta property="og:image" content="https://docs.rout.be/assets/og-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121314">
+<link rel="icon" href="../assets/rout-logo.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.webmanifest">
+<script>try{var rt=localStorage.getItem("rout-theme");if(rt==="dark"||rt==="light")document.documentElement.dataset.theme=rt;}catch(e){}</script>
+<link rel="preload" href="../assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.85b455991e1f.css" integrity="sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT","alternateName":"ROUT / Delplanche","url":"https://rout.be/","sameAs":["https://routmail.eu/","https://routpost.eu/"]},{"@type":"WebSite","@id":"https://docs.rout.be/#website","url":"https://docs.rout.be/","name":"ROUT documentation","publisher":{"@id":"https://rout.be/#org"},"inLanguage":["en","nl","fr","de"]},{"@type":"WebPage","@id":"https://docs.rout.be/fr/pq-envelope.html#webpage","url":"https://docs.rout.be/fr/pq-envelope.html","name":"PQ envelope v1 — ROUT docs","description":"Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes.","isPartOf":{"@id":"https://docs.rout.be/#website"},"about":{"@id":"https://rout.be/#org"},"inLanguage":"fr","publisher":{"@id":"https://rout.be/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"docs.rout.be","item":"https://docs.rout.be/"},{"@type":"ListItem","position":2,"name":"PQ envelope v1 — ROUT docs","item":"https://docs.rout.be/fr/pq-envelope.html"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="wordmark" href="../fr/index.html">rout<span class="seal">mail</span><span class="eu">.eu</span></a>
+<nav aria-label="Primary"><a href="../fr/index.html">Documentation</a><a href="../fr/pq-envelope.html" aria-current="page">PQ envelope</a><a href="../fr/security-txt.html">security.txt</a><a href="../fr/publishing.html">Publishing</a></nav>
+<div class="langs" aria-label="Language"><a href="../pq-envelope.html" hreflang="en">en</a><a href="../nl/pq-envelope.html" hreflang="nl">nl</a><a href="../fr/pq-envelope.html" hreflang="fr" aria-current="true">fr</a><a href="../de/pq-envelope.html" hreflang="de">de</a></div>
+<span class="theme"><input type="checkbox" id="theme-toggle" data-theme-toggle><label class="track" for="theme-toggle" aria-hidden="true"></label><label for="theme-toggle">Sombre</label></span>
+</div></header>
+<main class="wrap">
+<p class="kicker">00// ROUT // MAIL · docs.rout.be</p>
+<h1>PQ envelope v1</h1>
+<p class="lead">The envelope the routmail.eu Inspector runs, specified so anyone can reimplement and cross-check it byte-for-byte.</p>
+<section><h2><span class="idx">01//</span>Wire format</h2><p>magic 8 B &#x27;ROUTPQ1\0&#x27; · version 1 B · ephemeral X25519 public key 32 B · ML-KEM-768 ciphertext 1088 B · XChaCha nonce 24 B · padded_len u32 LE · ciphertext padded_len + 16 B tag. Header total 1157 B. Public bundle: X25519 public key 32 B + ML-KEM-768 encapsulation key 1184 B = 1216 B. Secret bundle (demo only): X25519 secret 32 B + ML-KEM seed 64 B = 96 B.</p></section><section><h2><span class="idx">02//</span>Key derivation</h2><p>HKDF-SHA256, IKM = X25519 shared secret || ML-KEM shared secret (hybrid AND: both required), salt = SHA-256(ephemeral public || recipient X25519 public || ML-KEM ciphertext || recipient encapsulation key), info = &#x27;ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305&#x27;. AEAD associated data is the full 1157 B header. Plaintext framing inside the AEAD: u32 LE original length || plaintext || zero padding to the PADME bucket.</p></section><section><h2><span class="idx">03//</span>PADME and limits</h2><p>PADME bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, round up to a multiple of 2^z. Examples: 100→104, 1025→1088, 16388→17408. Plaintext cap 16 KiB in the demo kernel. Note: the earlier #370 Inspector printed PADME(100)=112 with a coarser bucket; Tier-SSS uses the standard PADME formula and says so.</p><p>Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, trailing bytes, all-zero X25519 shared secret, AEAD failure, inconsistent inner length or non-zero padding. Error codes: -1 length, -2 magic, -3 PADME, -4 AEAD, -5 non-contributory, -6 key, -7 too large.</p></section><section><h2><span class="idx">04//</span>Randomness boundary</h2><p>The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+&#x27;Meet at the archive at nine.&#x27; → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.</p></section>
+
+<p class="status">Statut : pré-lancement. Non déployé. Les adresses ne sont pas encore ouvertes à l&#x27;inscription. <a href="https://rout.be/auth/sign-in">Se connecter ou s&#x27;inscrire sur rout.be</a> · <a href="../fr/pq-envelope.md">Jumeau Markdown</a></p>
+</main>
+<footer><div class="wrap">ROUT / Delplanche · 0 cookie · 0 requête externe · fonctionne sans JavaScript (la démo Inspecteur et la mémoire du thème sont en amélioration progressive)<br>
+<a href="https://docs.rout.be/">docs.rout.be</a> · <a href="../.well-known/security.txt">security.txt</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">sitemap.xml</a>
+</div></footer>
+<script src="../assets/theme.da6b023f3641.js" integrity="sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7" defer></script>
+</body>
+</html>

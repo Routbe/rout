@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+ <url>
+  <loc>https://docs.rout.be/</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/nl/</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/fr/</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/de/</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/pq-envelope.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/pq-envelope.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/nl/pq-envelope.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/pq-envelope.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/fr/pq-envelope.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/pq-envelope.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/de/pq-envelope.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/pq-envelope.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/pq-envelope.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/security-txt.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/security-txt.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/nl/security-txt.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/security-txt.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/fr/security-txt.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/security-txt.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/de/security-txt.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/security-txt.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/security-txt.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/publishing.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/publishing.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/nl/publishing.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/publishing.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/fr/publishing.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/publishing.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+ <url>
+  <loc>https://docs.rout.be/de/publishing.html</loc>
+  <xhtml:link rel="alternate" hreflang="en" href="https://docs.rout.be/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="nl" href="https://docs.rout.be/nl/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="fr" href="https://docs.rout.be/fr/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="de" href="https://docs.rout.be/de/publishing.html"/>
+  <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.rout.be/publishing.html"/>
+  <lastmod>2026-12-30</lastmod>
+ </url>
+</urlset>

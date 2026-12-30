@@ -1,0 +1,34 @@
+# ROUT // MAIL Tier-SSS static edge fragment (NOT deployed).
+# CSP: default-src 'none'; only same-origin style/script/font/img,
+# wasm-unsafe-eval for WebAssembly compilation, one hashed inline
+# theme-bootstrap script, connect-src 'self' for the lazy kernel fetch.
+# Regenerate the hash if THEME_BOOT changes (tools/build.py prints it).
+(rout_static) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-CsMK+9LHkr1Nzo6AJvMBRrkaHH7xfRdDkUatOlf+aSo='; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Resource-Policy "same-origin"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+	@immutable path /assets/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	@html path *.html / */ 
+	header @html Cache-Control "no-cache"
+	encode zstd gzip
+	file_server {
+		precompressed br gzip
+	}
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		rewrite @404 /404.html
+		rewrite /50x.html
+		file_server
+	}
+}
+# routmail.eu { root * /srv/routmail-eu; import rout_static }
+# docs.rout.be { root * /srv/docs-rout-be; import rout_static }

@@ -1,0 +1,15 @@
+{
+ "name": "ROUT // MAIL",
+ "short_name": "ROUT MAIL",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#F2EFE9",
+ "theme_color": "#121314",
+ "icons": [
+  {
+   "src": "/assets/rout-logo.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}

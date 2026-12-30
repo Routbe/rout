@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architectuur — ROUT // MAIL</title>
+<meta name="description" content="Zero-Disk Rust SMTP, vier adres-tiers, rolverdeling over drie origins en het berichtpad. Pre-launch ontwerp, geen live dienst.">
+<link rel="canonical" href="https://routmail.eu/nl/architecture.html">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/architecture.html">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/architecture.html">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/architecture.html">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/architecture.html">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/architecture.html">
+<link rel="alternate" type="text/markdown" href="../nl/architecture.md" title="Markdown-twin">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="Architectuur — ROUT // MAIL">
+<meta property="og:description" content="Zero-Disk Rust SMTP, vier adres-tiers, rolverdeling over drie origins en het berichtpad. Pre-launch ontwerp, geen live dienst.">
+<meta property="og:url" content="https://routmail.eu/nl/architecture.html">
+<meta property="og:image" content="https://routmail.eu/assets/og-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121314">
+<link rel="icon" href="../assets/rout-logo.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.webmanifest">
+<script>try{var rt=localStorage.getItem("rout-theme");if(rt==="dark"||rt==="light")document.documentElement.dataset.theme=rt;}catch(e){}</script>
+<link rel="preload" href="../assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.85b455991e1f.css" integrity="sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT","alternateName":"ROUT / Delplanche","url":"https://rout.be/","sameAs":["https://routmail.eu/","https://routpost.eu/"]},{"@type":"WebSite","@id":"https://routmail.eu/#website","url":"https://routmail.eu/","name":"ROUT // MAIL","publisher":{"@id":"https://rout.be/#org"},"inLanguage":["en","nl","fr","de"]},{"@type":"WebPage","@id":"https://routmail.eu/nl/architecture.html#webpage","url":"https://routmail.eu/nl/architecture.html","name":"Architectuur — ROUT // MAIL","description":"Zero-Disk Rust SMTP, vier adres-tiers, rolverdeling over drie origins en het berichtpad. Pre-launch ontwerp, geen live dienst.","isPartOf":{"@id":"https://routmail.eu/#website"},"about":{"@id":"https://rout.be/#org"},"inLanguage":"nl","publisher":{"@id":"https://rout.be/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"routmail.eu","item":"https://routmail.eu/"},{"@type":"ListItem","position":2,"name":"Architectuur — ROUT // MAIL","item":"https://routmail.eu/nl/architecture.html"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="wordmark" href="../nl/index.html">rout<span class="seal">mail</span><span class="eu">.eu</span></a>
+<nav aria-label="Primary"><a href="../nl/index.html">Home</a><a href="../nl/architecture.html" aria-current="page">Architectuur</a><a href="../nl/security.html">Beveiliging</a><a href="../nl/compare.html">Vergelijk</a><a href="../nl/inspector.html">Inspector</a><a href="../nl/legal.html">Juridisch</a><a href="../nl/privacy.html">Privacy</a></nav>
+<div class="langs" aria-label="Language"><a href="../architecture.html" hreflang="en">en</a><a href="../nl/architecture.html" hreflang="nl" aria-current="true">nl</a><a href="../fr/architecture.html" hreflang="fr">fr</a><a href="../de/architecture.html" hreflang="de">de</a></div>
+<span class="theme"><input type="checkbox" id="theme-toggle" data-theme-toggle><label class="track" for="theme-toggle" aria-hidden="true"></label><label for="theme-toggle">Donker</label></span>
+</div></header>
+<main class="wrap">
+<p class="kicker">00// ROUT // MAIL · routmail.eu</p>
+<h1>Architectuur — zero-disk per ontwerp</h1>
+<p class="lead">Hoe ROUT // MAIL ontworpen is. Dit is een pre-launch ontwerpdocument, geen live dienst: niets is gedeployed en geen adres kan vandaag geopend worden.</p>
+<section><h2><span class="idx">01//</span>Zero-Disk Rust SMTP</h2><p>The SMTP edge is a memory-safe Rust daemon with one hard rule: plaintext never touches disk. An incoming message is held only in RAM while policy runs, optionally encrypted in RAM, and forwarded to your own inbox. No mailbox, no mail body on disk, no spool to leak, seize, or back up; only a compact locally encrypted delivery receipt (PADME-padded, no mail content) may optionally be kept in the E2EE Delivery Ledger.</p><p>The trade-off is honest and deliberate: RAM is finite, so message size and rate limits fail closed with a temporary SMTP error, and a crash before acceptance means the sending server retries — standard SMTP semantics — instead of a silent loss from a half-written spool file.</p></section><section><h2><span class="idx">02//</span>The four tiers</h2><p>One handle, four kinds of address, four different promises. The tier is part of the address itself, so a correspondent can see what kind of record they are writing to.</p><div class="tablewrap"><table><thead><tr><th>Tier</th><th>Example</th><th>Promise</th></tr></thead><tbody><tr><td>1</td><td>alex.vermeer@routmail.eu</td><td>Verified handle bound to a ROUT identity record</td></tr><tr><td>2</td><td>kestrel4827@u.routmail.eu</td><td>Pseudonymous, unlinkable to Tier 1 by design</td></tr><tr><td>3</td><td>reverse-alias (HMAC-derived)</td><td>Per-correspondent, revocable without changing the handle</td></tr><tr><td>4</td><td>tombstoned</td><td>Released and retired; never reissued to anyone</td></tr></tbody></table></div></section><section><h2><span class="idx">03//</span>Role split: three origins, three jobs</h2><p>Each origin holds only what its job requires. A compromise of the public site yields no keys; a compromise of the account origin yields no mail.</p><div class="tablewrap"><table><thead><tr><th>Origin</th><th>Job</th><th>Holds</th></tr></thead><tbody><tr><td>routmail.eu</td><td>Public archive site (this site)</td><td>Static pages, 0 cookies, no keys, no mail</td></tr><tr><td>app.routmail.eu</td><td>Account and settings, isolated origin</td><td>OIDC + PKCE + DPoP session; no mail keys</td></tr><tr><td>rout.be</td><td>Identity: passkeys and handle registry</td><td>The handle record every tier binds to</td></tr></tbody></table></div></section><section><h2><span class="idx">04//</span>Message path</h2><p>SMTP session opens; sender policy runs before DATA (pinning, default-deny, DMARC). Raw bytes are checked for smuggling shapes — bare LF, obs-fold, control bytes — and rejected, not repaired. Accepted mail exists only in RAM, is optionally encrypted in RAM, and is forwarded to your own inbox. No mail body reaches disk. Only an optional PADME-padded encrypted delivery receipt may be stored.</p></section><section><h2><span class="idx">05//</span>Honest status</h2><p>Pre-launch. This site is built and verified locally and is not deployed; addresses are not open; artifact signing is pre-Fase-0 (unsigned). The Inspector page runs the policy model and a real post-quantum envelope locally in your browser so the design can be checked, not just read.</p></section>
+
+<p class="status">Status: pre-launch. Niet gedeployed. Adressen zijn nog niet open voor registratie. <a href="https://rout.be/auth/sign-in">Inloggen of registreren op rout.be</a> · <a href="../nl/architecture.md">Markdown-twin</a></p>
+</main>
+<footer><div class="wrap">ROUT / Delplanche · 0 cookies · 0 externe verzoeken · werkt met JavaScript uit (Inspector-demo en thema-geheugen zijn progressive enhancement)<br>
+<a href="https://docs.rout.be/">docs.rout.be</a> · <a href="../.well-known/security.txt">security.txt</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">sitemap.xml</a>
+</div></footer>
+<script src="../assets/theme.da6b023f3641.js" integrity="sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7" defer></script>
+</body>
+</html>

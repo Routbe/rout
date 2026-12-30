@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparer — ROUT // MAIL</title>
+<meta name="description" content="Objectifs de conception ROUT // MAIL face aux archétypes webmail classique, boîte E2EE et auto-hébergée. Aucune affirmation non vérifiée sur des entreprises nommées.">
+<link rel="canonical" href="https://routmail.eu/fr/compare.html">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/compare.html">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/compare.html">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/compare.html">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/compare.html">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/compare.html">
+<link rel="alternate" type="text/markdown" href="../fr/compare.md" title="Jumeau Markdown">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="Comparer — ROUT // MAIL">
+<meta property="og:description" content="Objectifs de conception ROUT // MAIL face aux archétypes webmail classique, boîte E2EE et auto-hébergée. Aucune affirmation non vérifiée sur des entreprises nommées.">
+<meta property="og:url" content="https://routmail.eu/fr/compare.html">
+<meta property="og:image" content="https://routmail.eu/assets/og-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121314">
+<link rel="icon" href="../assets/rout-logo.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.webmanifest">
+<script>try{var rt=localStorage.getItem("rout-theme");if(rt==="dark"||rt==="light")document.documentElement.dataset.theme=rt;}catch(e){}</script>
+<link rel="preload" href="../assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.85b455991e1f.css" integrity="sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT","alternateName":"ROUT / Delplanche","url":"https://rout.be/","sameAs":["https://routmail.eu/","https://routpost.eu/"]},{"@type":"WebSite","@id":"https://routmail.eu/#website","url":"https://routmail.eu/","name":"ROUT // MAIL","publisher":{"@id":"https://rout.be/#org"},"inLanguage":["en","nl","fr","de"]},{"@type":"WebPage","@id":"https://routmail.eu/fr/compare.html#webpage","url":"https://routmail.eu/fr/compare.html","name":"Comparer — ROUT // MAIL","description":"Objectifs de conception ROUT // MAIL face aux archétypes webmail classique, boîte E2EE et auto-hébergée. Aucune affirmation non vérifiée sur des entreprises nommées.","isPartOf":{"@id":"https://routmail.eu/#website"},"about":{"@id":"https://rout.be/#org"},"inLanguage":"fr","publisher":{"@id":"https://rout.be/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"routmail.eu","item":"https://routmail.eu/"},{"@type":"ListItem","position":2,"name":"Comparer — ROUT // MAIL","item":"https://routmail.eu/fr/compare.html"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="wordmark" href="../fr/index.html">rout<span class="seal">mail</span><span class="eu">.eu</span></a>
+<nav aria-label="Primary"><a href="../fr/index.html">Accueil</a><a href="../fr/architecture.html">Architecture</a><a href="../fr/security.html">Sécurité</a><a href="../fr/compare.html" aria-current="page">Comparer</a><a href="../fr/inspector.html">Inspecteur</a><a href="../fr/legal.html">Mentions</a><a href="../fr/privacy.html">Confidentialité</a></nav>
+<div class="langs" aria-label="Language"><a href="../compare.html" hreflang="en">en</a><a href="../nl/compare.html" hreflang="nl">nl</a><a href="../fr/compare.html" hreflang="fr" aria-current="true">fr</a><a href="../de/compare.html" hreflang="de">de</a></div>
+<span class="theme"><input type="checkbox" id="theme-toggle" data-theme-toggle><label class="track" for="theme-toggle" aria-hidden="true"></label><label for="theme-toggle">Sombre</label></span>
+</div></header>
+<main class="wrap">
+<p class="kicker">00// ROUT // MAIL · routmail.eu</p>
+<h1>Comparer — des archétypes, pas des publicités d&#x27;attaque</h1>
+<p class="lead">Une matrice de comparaison n&#x27;est honnête que si chaque cellule est vérifiable. Celle-ci compare des archétypes, pas des concurrents nommés, et la colonne ROUT // MAIL est étiquetée objectif de conception jusqu&#x27;à la vérification de lancement. Là où ROUT perd aujourd&#x27;hui — pré-lancement — la matrice le dit.</p>
+<section><h2><span class="idx">01//</span>Matrix</h2><div class="tablewrap"><table><thead><tr><th>Critère</th><th>ROUT // MAIL (objectif)</th><th>Webmail classique</th><th>Boîte E2EE</th><th>Auto-hébergé</th></tr></thead><tbody><tr><td>Mail bodies stored on provider disk</td><td>○ 0 by design</td><td>● yes</td><td>◐ encrypted at rest</td><td>◐ your server</td></tr><tr><td>Handle/address ever reissued to someone else</td><td>○ tombstoned forever</td><td>● recycled after inactivity (typical)</td><td>● recycled (typical)</td><td>◐ your choice</td></tr><tr><td>Password phishing surface</td><td>○ passkeys only</td><td>● password (+2FA)</td><td>◐ password (+2FA)</td><td>◐ varies</td></tr><tr><td>Browser holds decryption keys</td><td>○ native-only lock</td><td>● webmail holds session</td><td>● webmail decrypts in browser</td><td>◐ varies</td></tr><tr><td>Sender policy before message body (DATA)</td><td>● pinning + default-deny + DMARC</td><td>○ accept, then filter</td><td>○ accept, then filter</td><td>◐ configurable</td></tr><tr><td>Post-quantum hybrid envelope (demo, verifiable)</td><td>● X25519+ML-KEM-768 in Inspector</td><td>○</td><td>◐ varies by provider</td><td>○</td></tr><tr><td>Length hiding (PADME padding)</td><td>● receipts + envelope demo</td><td>○</td><td>○</td><td>○</td></tr><tr><td>Public static site: cookies / trackers</td><td>○ 0 / 0</td><td>● typically present</td><td>◐ typically minimal</td><td>◐ your choice</td></tr><tr><td>Live service you can sign up for today</td><td>○ pre-launch, honestly</td><td>● yes</td><td>● yes</td><td>● self-host today</td></tr><tr><td>Operational burden on you</td><td>○ none (managed, at launch)</td><td>○ none</td><td>○ none</td><td>● full stack is yours</td></tr></tbody></table></div></section><section><h2><span class="idx">02//</span>Lire la matrice</h2><p>● = oui · ◐ = partiel / variable · ○ = non. « Typique » décrit l&#x27;archétype, pas un fournisseur précis.</p><p>La différence structurelle n&#x27;est pas un nombre de fonctions. Une boîte stocke le courrier et loue une adresse ; ROUT // MAIL ne stocke aucun corps et lie l&#x27;adresse à un enregistrement tombstoné, jamais réémis.</p></section>
+
+<p class="status">Statut : pré-lancement. Non déployé. Les adresses ne sont pas encore ouvertes à l&#x27;inscription. <a href="https://rout.be/auth/sign-in">Se connecter ou s&#x27;inscrire sur rout.be</a> · <a href="../fr/compare.md">Jumeau Markdown</a></p>
+</main>
+<footer><div class="wrap">ROUT / Delplanche · 0 cookie · 0 requête externe · fonctionne sans JavaScript (la démo Inspecteur et la mémoire du thème sont en amélioration progressive)<br>
+<a href="https://docs.rout.be/">docs.rout.be</a> · <a href="../.well-known/security.txt">security.txt</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">sitemap.xml</a>
+</div></footer>
+<script src="../assets/theme.da6b023f3641.js" integrity="sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7" defer></script>
+</body>
+</html>

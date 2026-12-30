@@ -1,0 +1,24 @@
+[package]
+name = "routmail-pq-wasm"
+version = "1.0.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT // MAIL Tier-SSS PQ envelope demo kernel: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Zero imports; randomness is supplied explicitly by the host CSPRNG."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ml-kem = { version = "0.3.8", default-features = false, features = ["zeroize"] }
+x25519-dalek = { version = "2.0.1", default-features = false, features = ["static_secrets", "zeroize"] }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+hkdf = { version = "0.12.4", default-features = false }
+sha2 = { version = "0.10.9", default-features = false }
+zeroize = "1.8"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

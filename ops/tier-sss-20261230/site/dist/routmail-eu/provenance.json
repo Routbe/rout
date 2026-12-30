@@ -1,0 +1,29 @@
+{
+ "assets": {
+  "inspector.js": {
+   "file": "assets/inspector.3d5982ac2b94.js",
+   "sri": "sha384-mGSEnr56U1rkiP1Rhz/384mRJfVdDGA5YMCwzhjpqC+rO0QpgFdw9Lw2c/jmYTjq"
+  },
+  "site.css": {
+   "file": "assets/site.85b455991e1f.css",
+   "sri": "sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P"
+  },
+  "theme.js": {
+   "file": "assets/theme.da6b023f3641.js",
+   "sri": "sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7"
+  }
+ },
+ "csp_theme_boot_hash": "'sha256-CsMK+9LHkr1Nzo6AJvMBRrkaHH7xfRdDkUatOlf+aSo='",
+ "lastmod": "2026-12-30",
+ "lastmod_source": "git:content/content.py",
+ "org_id": "https://rout.be/#org",
+ "origin": "routmail.eu",
+ "source_pr": "Routbe/rout#370 draft/launch-gate-routmail-eu-v2 b11d7edfc65c50a516a0a464e070a18c89147275",
+ "status": "pre-launch-not-deployed",
+ "wasm": {
+  "bytes": 94504,
+  "file": "assets/pq.31c0a625e1cd.wasm",
+  "imports": 0,
+  "sha256": "31c0a625e1cd047e9d2123c3ff6130e93f6052df2a27a2211467b2f3d42c59d3"
+ }
+}

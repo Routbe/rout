@@ -1,0 +1,70 @@
+/* ROUT // MAIL Tier-SSS — archive paper, CLS-0 by construction.
+   font-display:optional + metric fallbacks, reserved boxes, no late layout. */
+@font-face{font-family:"Noto Serif";src:url("fonts/noto-serif-400.woff2")format("woff2");font-weight:400;font-display:optional}
+@font-face{font-family:"Noto Serif";src:url("fonts/noto-serif-600.woff2")format("woff2");font-weight:600;font-display:optional}
+@font-face{font-family:"Noto Serif";src:url("fonts/noto-serif-italic-400.woff2")format("woff2");font-weight:400;font-style:italic;font-display:optional}
+@font-face{font-family:"Noto Sans";src:url("fonts/noto-sans-400.woff2")format("woff2");font-weight:400;font-display:optional}
+@font-face{font-family:"Noto Sans";src:url("fonts/noto-sans-700.woff2")format("woff2");font-weight:700;font-display:optional}
+@font-face{font-family:"DejaVu Sans Mono";src:url("fonts/dejavu-mono-400.woff2")format("woff2");font-weight:400;font-display:optional}
+@font-face{font-family:"DejaVu Sans Mono";src:url("fonts/dejavu-mono-700.woff2")format("woff2");font-weight:700;font-display:optional}
+:root{--paper:#F2EFE9;--ink:#121314;--muted:#5E5B54;--line:#D8D3C8;--card:#FAF8F2;--seal:#B3261E;--blue:#1B365D;--link:#1B365D;--code:#ECE8DD;color-scheme:light}
+html[data-theme="dark"],html:has(#theme-toggle:checked){--paper:#101114;--ink:#F2EFE9;--muted:#A8A49A;--line:#23262A;--card:#17181C;--seal:#E04F45;--blue:#8FB0E8;--link:#8FB0E8;--code:#1C1E23;color-scheme:dark}
+*{box-sizing:border-box}
+html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans",system-ui,sans-serif;font-size:17px;line-height:1.55}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);min-height:64px}
+.bar{display:flex;align-items:center;gap:18px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.wordmark{font-family:"DejaVu Sans Mono",monospace;font-weight:700;letter-spacing:.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.wordmark .seal{color:var(--seal)} .wordmark .eu{color:var(--muted)}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto}
+nav a{color:var(--ink);text-decoration:none;font-size:15px;padding:6px 2px}
+nav a[aria-current="page"]{border-bottom:3px solid var(--seal)}
+.langs{display:flex;gap:8px;font-family:"DejaVu Sans Mono",monospace;font-size:13px}
+.langs a{color:var(--muted);text-decoration:none;text-transform:uppercase}
+.langs a[aria-current="true"]{color:var(--ink);font-weight:700;border-bottom:2px solid var(--seal)}
+/* custom theme toggle: a real switch, not a naked checkbox */
+.theme{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:32px;position:relative}
+.theme label{cursor:pointer}
+.theme input{position:absolute;opacity:0;width:44px;height:24px;margin:0;cursor:pointer}
+.theme .track{width:44px;height:24px;flex:0 0 44px;border:1px solid var(--ink);border-radius:999px;background:var(--card);position:relative}
+.theme .track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--ink)}
+.theme input:checked + .track{background:var(--ink)}
+.theme input:checked + .track::after{transform:translateX(20px);background:var(--paper)}
+.theme input:focus-visible + .track{outline:3px solid var(--seal);outline-offset:2px}
+main{padding:40px 0 56px}
+.kicker{font-family:"DejaVu Sans Mono",monospace;font-size:13px;color:var(--seal);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px}
+h1{font-family:"Noto Serif",Georgia,serif;font-weight:600;font-size:clamp(32px,5.2vw,54px);line-height:1.06;letter-spacing:-.025em;margin:0 0 16px;max-width:18ch}
+.lead{font-size:20px;line-height:1.5;max-width:68ch;margin:0 0 28px}
+section{border-top:1px solid var(--line);padding:24px 0;contain:layout style}
+h2{font-family:"Noto Serif",Georgia,serif;font-size:26px;line-height:1.15;margin:0 0 12px}
+h2 .idx{font-family:"DejaVu Sans Mono",monospace;font-size:14px;color:var(--seal);margin-right:10px}
+p{max-width:72ch;margin:0 0 14px}
+.mono,code{font-family:"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums slashed-zero}
+code{background:var(--code);padding:1px 5px;font-size:.92em;overflow-wrap:anywhere}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:640px}
+th,td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{font-family:"DejaVu Sans Mono",monospace;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{border:1px solid var(--line);background:var(--card);padding:20px;min-height:150px}
+.card .addr{font-family:"DejaVu Sans Mono",monospace;font-size:16px;overflow-wrap:anywhere}
+.stamp{display:inline-block;border:2px solid var(--blue);color:var(--blue);border-radius:50%;padding:14px 10px;font-family:"DejaVu Sans Mono",monospace;font-size:11px;text-align:center;transform:rotate(-6deg);width:104px;height:104px}
+.status{border:1px solid var(--seal);padding:14px 16px;margin:28px 0;font-size:15px}
+footer{border-top:1px solid var(--line);padding:22px 0 34px;color:var(--muted);font-size:14px}
+/* Inspector demo: every dynamic region pre-sized => CLS 0 */
+.demo{border:1px solid var(--line);background:var(--card);padding:20px}
+.demo label{display:block;font-weight:700;margin:0 0 8px}
+.demo textarea{width:100%;min-height:88px;max-height:88px;resize:none;font:inherit;padding:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.demo .row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;min-height:44px}
+button{font:inherit;font-weight:700;min-height:44px;padding:10px 16px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer;border-radius:0}
+button.secondary{background:var(--card);color:var(--ink)}
+button[disabled]{opacity:.45;cursor:not-allowed}
+.out{font-family:"DejaVu Sans Mono",monospace;font-size:13px;line-height:1.5;background:var(--code);border:1px solid var(--line);padding:12px;min-height:132px;max-height:132px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.meta{font-family:"DejaVu Sans Mono",monospace;font-size:13px;color:var(--muted);min-height:42px;margin:10px 0 0}
+@media (max-width:720px){.cards{grid-template-columns:1fr}nav{margin-left:0;order:3;width:100%}.lead{font-size:18px}main{padding:28px 0 44px}table{min-width:560px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (forced-colors:active){.theme .track,.card,.demo,.tablewrap{border:1px solid CanvasText}button{forced-color-adjust:none}}
+@media print{header .theme,header nav,.langs,.demo .row{display:none}body{background:#fff;color:#000}section{break-inside:avoid}}

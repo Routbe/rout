@@ -1,0 +1,32 @@
+name: tier-sss-site
+# Isolated Draft CI for the Tier-SSS routmail site. No deploy step, ever,
+# in this workflow: launch is an owner GO outside CI.
+on:
+  pull_request:
+    paths: ["ops/tier-sss-20261230/site/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Install brotli (python)
+        run: python3 -m pip install --quiet brotli pillow
+      - name: Build + validate + wasm smoke (double-build reproducible)
+        working-directory: ops/tier-sss-20261230/site
+        run: |
+          ./tools/build.sh
+          find dist -type f -exec sha256sum {} + | sort -k2 > /tmp/first.sha256
+          ./tools/build.sh
+          find dist -type f -exec sha256sum {} + | sort -k2 > /tmp/second.sha256
+          diff /tmp/first.sha256 /tmp/second.sha256
+          echo "reproducible double-build identical"
+      - name: CLS-0 gate (headless Chromium, desktop+mobile, light+dark)
+        working-directory: ops/tier-sss-20261230/site
+        run: node tools/screenshots.mjs --gate
