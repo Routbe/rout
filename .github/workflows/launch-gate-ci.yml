@@ -2,9 +2,11 @@
 # Declarative validation only: no job applies tofu, touches DNS,
 # deploys, or holds cloud credentials. Paths are bundle-relative
 # (edge/, site/, redteam-fix/ at repo root of the Draft push).
-# Action versions are TAGS (inherited from edge/ci/edge-ci.yml and
-# site/.github/workflows/wasm.yml, which carry no SHAs); pinning every
-# action to a full commit SHA is a hard gate before this leaves Draft.
+# Every action is pinned to a full commit SHA (2026-12-30, Track 1):
+# checkout/upload/download reuse the SHAs already pinned repo-wide;
+# setup-node/setup-opentofu SHAs resolved from their upstream
+# v4/v1 refs via the GitHub API. Rust uses the repo-pinned rustup
+# 1.95.0 install (no dtolnay action: it has no vX.Y.Z release).
 name: launch-gate-ci
 on:
   pull_request:
@@ -16,8 +18,8 @@ jobs:
   tofu:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1.0.8
         with: { tofu_version: "1.9.0" }
       - name: tofu fmt + validate (no backend, no apply)
         working-directory: ops/launch-gate/routmail-eu/edge/tofu
@@ -28,7 +30,7 @@ jobs:
   dns:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: named-checkzone Profile A
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq bind9-utils
@@ -36,7 +38,7 @@ jobs:
   caddy:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: caddy validate (needs Go>=1.24 build for x25519mlkem768)
         run: |
           curl -fsSL "https://caddyserver.com/api/download?os=linux&arch=amd64" -o /tmp/caddy
@@ -46,7 +48,7 @@ jobs:
   gitleaks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       # ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key.pem is a labelled throwaway
       # test fixture (see redteam-fix/README.md "Fake material"); it is
@@ -67,10 +69,12 @@ jobs:
   cargo:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain 1.95.0 (wasm32 target)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
       - name: edge rust tests (Landlock+seccomp negative probes)
         working-directory: ops/launch-gate/routmail-eu/edge/rust
         run: cargo test --locked --features https
@@ -98,7 +102,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: verify MANIFEST + regenerate sorted manifest
         shell: sh
         run: |
@@ -110,7 +114,7 @@ jobs:
             echo "BLOCKED sha256sum absent in ${{ matrix.image }}"; exit 1
           fi
           cat /tmp/manifest.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manifest-${{ strategy.job-index }}
           path: /tmp/manifest.txt
@@ -118,15 +122,15 @@ jobs:
     needs: reproducible
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: /tmp/manifests }
       - name: debian vs alpine manifest diff must be empty
         run: diff -u /tmp/manifests/manifest-0/manifest.txt /tmp/manifests/manifest-1/manifest.txt
   playwright:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: "22" }
       - name: brotli + SRI + CSP + overflow + CLS on local dist
         run: |
@@ -180,8 +184,8 @@ jobs:
   lighthouse:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: "22" }
       - name: lighthouse on local dist (thresholds 0.90, honest fail)
         run: |

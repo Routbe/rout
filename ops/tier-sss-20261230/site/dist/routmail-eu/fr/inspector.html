@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspecteur — enveloppe post-quantique, localement — ROUT // MAIL</title>
+<meta name="description" content="Exécutez une vraie enveloppe X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME dans votre navigateur via Rust/WebAssembly chargé paresseusement. Rien n&#x27;est envoyé.">
+<link rel="canonical" href="https://routmail.eu/fr/inspector.html">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/inspector.html">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/inspector.html">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/inspector.html">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/inspector.html">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/inspector.html">
+<link rel="alternate" type="text/markdown" href="../fr/inspector.md" title="Jumeau Markdown">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="Inspecteur — enveloppe post-quantique, localement — ROUT // MAIL">
+<meta property="og:description" content="Exécutez une vraie enveloppe X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME dans votre navigateur via Rust/WebAssembly chargé paresseusement. Rien n&#x27;est envoyé.">
+<meta property="og:url" content="https://routmail.eu/fr/inspector.html">
+<meta property="og:image" content="https://routmail.eu/assets/preview/fr-inspector-og-3101aa13f8.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://routmail.eu/assets/preview/fr-inspector-og-3101aa13f8.png">
+<meta name="twitter:label1" content="Product"><meta name="twitter:data1" content="routmail.eu">
+<meta name="twitter:label2" content="Tracking"><meta name="twitter:data2" content="none">
+<meta name="fediverse:creator" content="@rout@rout.be">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F2EB">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0C0D">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="me" href="https://rout.be/">
+<link rel="alternate" type="application/json+oembed" href="../oembed/fr-inspector.json" title="oEmbed">
+
+<link rel="manifest" href="../manifest.webmanifest">
+<script>try{var rt=localStorage.getItem("rout-theme");if(rt==="dark"||rt==="light")document.documentElement.dataset.theme=rt;}catch(e){}</script>
+<link rel="preload" href="../assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.85b455991e1f.css" integrity="sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P">
+<link rel="stylesheet" href="../assets/chrome.46346f39209a.css" integrity="sha384-hUNwf5OADodkCyaCr5yuibSKR0wes0XUTOGEgkFBzWnBhm44YB4GFfUVZLAypFLD">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT","alternateName":"ROUT / Delplanche","url":"https://rout.be/","sameAs":["https://routmail.eu/","https://routpost.eu/"]},{"@type":"WebSite","@id":"https://routmail.eu/#website","url":"https://routmail.eu/","name":"ROUT // MAIL","publisher":{"@id":"https://rout.be/#org"},"inLanguage":["en","nl","fr","de"]},{"@type":"WebPage","@id":"https://routmail.eu/fr/inspector.html#webpage","url":"https://routmail.eu/fr/inspector.html","name":"Inspecteur — enveloppe post-quantique, localement — ROUT // MAIL","description":"Exécutez une vraie enveloppe X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME dans votre navigateur via Rust/WebAssembly chargé paresseusement. Rien n'est envoyé.","isPartOf":{"@id":"https://routmail.eu/#website"},"about":{"@id":"https://rout.be/#org"},"inLanguage":"fr","publisher":{"@id":"https://rout.be/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"routmail.eu","item":"https://routmail.eu/"},{"@type":"ListItem","position":2,"name":"Inspecteur — enveloppe post-quantique, localement — ROUT // MAIL","item":"https://routmail.eu/fr/inspector.html"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="wordmark" href="../fr/index.html">rout<span class="seal">mail</span><span class="eu">.eu</span></a>
+<nav aria-label="Principal"><a href="../fr/index.html">Accueil</a><a href="../fr/architecture.html">Architecture</a><a href="../fr/security.html">Sécurité</a><a href="../fr/compare.html">Comparer</a><a href="../fr/inspector.html" aria-current="page">Inspecteur</a><a href="../fr/legal.html">Mentions</a><a href="../fr/privacy.html">Confidentialité</a></nav>
+<div class="langs" aria-label="Langue"><a href="../inspector.html" hreflang="en">en</a><a href="../nl/inspector.html" hreflang="nl">nl</a><a href="../fr/inspector.html" hreflang="fr" aria-current="true">fr</a><a href="../de/inspector.html" hreflang="de">de</a></div>
+<span class="theme"><input type="checkbox" id="theme-toggle" data-theme-toggle><label class="track" for="theme-toggle" aria-hidden="true"></label><label for="theme-toggle">Sombre</label></span>
+</div></header>
+<main class="wrap">
+<p class="kicker">00// ROUT // MAIL · routmail.eu</p>
+<h1>Inspecteur — enveloppe post-quantique, localement</h1>
+<p class="lead">Une vraie enveloppe hybride post-quantique, calculée sur cet appareil : X25519 + ML-KEM-768, HKDF-SHA256, XChaCha20-Poly1305 AEAD, bourrage PADME qui masque la longueur. Le noyau Rust/WebAssembly se charge paresseusement au premier usage, a 0 import et n&#x27;envoie rien. Les clés de démo sont éphémères et ne quittent jamais la page ; les clés de production sont native-only.</p>
+<section><h2><span class="idx">01//</span>Comment le vérifier</h2><p>Générez une paire de clés destinataire éphémère, chiffrez un message, puis déchiffrez-le. Modifiez un octet de l&#x27;enveloppe et le déchiffrement doit échouer en mode fermé. Deux textes clairs dans le même bucket PADME produisent des enveloppes de longueur identique, de sorte que la taille ne révèle que le bucket.</p><p>Sans JavaScript/WebAssembly, cette page reste entièrement lisible ; le format de l&#x27;enveloppe, les tailles et les codes d&#x27;erreur sont documentés sur docs.rout.be. Le noyau est déterministe à partir de l&#x27;aléa hôte de crypto.getRandomValues, ce qui est dit franchement parce qu&#x27;une démo ne doit pas prétendre être un client mail.</p></section>
+<section><h2><span class="idx">02//</span>Démo d&#x27;enveloppe PQ</h2>
+<div class="demo" data-pq-demo data-wasm="../assets/pq.31c0a625e1cd.wasm">
+<label for="pq-input">Message</label>
+<textarea id="pq-input" data-input maxlength="4000">Rendez-vous aux archives à neuf heures. Apportez la carte de handle signée.</textarea>
+<div class="row"><button type="button" data-btn="keygen">1 · Générer une paire éphémère</button>
+<button type="button" data-btn="encrypt" disabled>2 · Chiffrer (enveloppe PQ)</button>
+<button type="button" data-btn="decrypt" disabled>3 · Déchiffrer</button>
+<button type="button" class="secondary" data-btn="tamper" disabled>Test d&#x27;altération</button></div>
+<pre class="out" data-out aria-live="polite">Noyau pas encore chargé — chargement paresseux au premier usage. Rien n&#x27;est envoyé.</pre>
+<p class="meta" data-meta>X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME · header 1157 B · public bundle 1216 B</p>
+</div></section>
+<script type="application/json" id="pq-labels">{"loaded": "chargé paresseusement au premier usage", "rejected": "noyau rejeté : code", "keygen": "paire de clés destinataire éphémère générée dans la page\npaquet public {pub} B (X25519 32 + ML-KEM-768 ek 1184)\npréfixe sha256 public {sha}…\nle secret reste en mémoire de page ; les clés de production sont native-only", "envelope": "enveloppe {n} B = en-tête 1157 + bucket PADME {bucket} + étiquette 16\ntexte clair {pt} B → le bucket masque la longueur exacte\nmagic {magic} · premiers octets {hex}…", "decrypted": "déchiffré ✓", "decrypt_fail": "déchiffrement échoué en mode fermé : ", "tamper_ok": "INATTENDU : enveloppe altérée acceptée — c'est un bug, signalez-le", "tamper": "test d'altération ✓ un octet d'étiquette inversé → rejeté (code {code}, AEAD)\naucun texte clair libéré ; fail closed", "error": "erreur : "}</script>
+<script src="../assets/inspector.bc2fcfc4b269.js" integrity="sha384-BuOuPszmxIHVnj2U4mIV7QyGbM3nWtp/qv2quKFKdoJKlheazPHyYBJbiMqWZ4vf" defer></script>
+<p class="status">Statut : pré-lancement. Non déployé. Les adresses ne sont pas encore ouvertes à l&#x27;inscription. <a href="https://rout.be/auth/sign-in">Se connecter ou s&#x27;inscrire sur rout.be</a> · <a href="../fr/inspector.md">Jumeau Markdown</a></p>
+</main>
+<footer><div class="wrap">ROUT / Delplanche · 0 cookie · 0 requête externe · fonctionne sans JavaScript (la démo Inspecteur et la mémoire du thème sont en amélioration progressive)<br>
+<a href="https://docs.rout.be/">docs.rout.be</a> · <a href="../.well-known/security.txt">security.txt</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">sitemap.xml</a>
+</div></footer>
+<script src="../assets/theme.da6b023f3641.js" integrity="sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7" defer></script>
+</body>
+</html>

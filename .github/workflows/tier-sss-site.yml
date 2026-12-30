@@ -1,0 +1,78 @@
+name: tier-sss-site
+# Isolated Draft CI for the Tier-SSS routmail site. No deploy step, ever,
+# in this workflow: launch is an owner GO outside CI.
+on:
+  pull_request:
+    paths: ["ops/tier-sss-20261230/site/**", ".github/workflows/tier-sss-site.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain 1.95.0 (wasm32 target)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "24" }
+      - name: Install brotli (python)
+        run: python3 -m pip install --quiet brotli pillow
+      - name: Build + validate + wasm smoke (double-build reproducible)
+        working-directory: ops/tier-sss-20261230/site
+        run: |
+          ./tools/build.sh
+          find dist -type f -exec sha256sum {} + | sort -k2 > /tmp/first.sha256
+          ./tools/build.sh
+          find dist -type f -exec sha256sum {} + | sort -k2 > /tmp/second.sha256
+          diff /tmp/first.sha256 /tmp/second.sha256
+          echo "reproducible double-build identical"
+      - name: CLS-0 gate (headless Chromium, desktop+mobile, light+dark)
+        working-directory: ops/tier-sss-20261230/site
+        run: |
+          export CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
+          echo "CHROME=$CHROME"; test -n "$CHROME"
+          node tools/screenshots.mjs --gate
+
+  caddy-validate:
+    name: caddy validate (integrated routmail + docs, md-negotiation/CORP)
+    runs-on: ubuntu-24.04
+    env:
+      CADDY_VERSION: 2.11.9
+      # SHA-256 of caddy_2.11.9_linux_amd64.tar.gz from the official
+      # caddyserver/caddy v2.11.9 release asset digest.
+      CADDY_SHA256: 5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install caddy (checksum-pinned)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/caddy.tgz "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          echo "${CADDY_SHA256}  /tmp/caddy.tgz" | sha256sum --check --strict -
+          tar -xzf /tmp/caddy.tgz -C /tmp caddy
+          /tmp/caddy version
+      - name: Validate integrated Caddyfile (fragment + both site blocks)
+        run: |
+          set -euo pipefail
+          cat ops/tier-sss-20261230/site/Caddyfile.fragment > /tmp/Caddyfile.integrated
+          cat >> /tmp/Caddyfile.integrated <<'EOF'
+          routmail.eu {
+              root * /srv/routmail-eu
+              import rout_discovery
+              import rout_static
+          }
+          docs.rout.be {
+              root * /srv/docs-rout-be
+              import rout_discovery
+              import rout_static
+          }
+          EOF
+          /tmp/caddy validate --config /tmp/Caddyfile.integrated --adapter caddyfile
+          /tmp/caddy adapt --config /tmp/Caddyfile.integrated --adapter caddyfile --pretty > /tmp/caddy.json
+          grep -q 'text/markdown' /tmp/caddy.json
+          grep -q 'Cross-Origin-Resource-Policy' /tmp/caddy.json
+          grep -q 'cross-origin' /tmp/caddy.json
+          echo "caddy validate PASS: integrated routmail.eu + docs.rout.be, md-negotiation + preview CORP present in adapted config"

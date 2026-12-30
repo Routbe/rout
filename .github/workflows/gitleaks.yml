@@ -79,8 +79,20 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          ./gitleaks git --no-banner --redact --exit-code 1 \
-            --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+          # Report carries only file/rule/line/commit/fingerprint into
+          # the log (never the matched value: --redact plus an explicit
+          # field allowlist), so a finding is triageable from CI alone.
+          if ! ./gitleaks git --no-banner --redact --exit-code 1 \
+            --report-format json --report-path /tmp/gitleaks-report.json \
+            --log-opts="${BASE_SHA}..${HEAD_SHA}" .; then
+            python3 - <<'PY'
+          import json
+          for f in json.load(open("/tmp/gitleaks-report.json")):
+              print("GITLEAKS-FINDING", f.get("Commit"), f.get("File"),
+                    f.get("RuleID"), f.get("StartLine"), f.get("Fingerprint"))
+          PY
+            exit 1
+          fi
       - name: Scan full history
         if: github.event_name != 'pull_request'
         run: |

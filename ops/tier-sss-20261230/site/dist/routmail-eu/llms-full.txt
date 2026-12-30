@@ -1,0 +1,1141 @@
+# routmail.eu — full text (pre-launch)
+
+---
+title: "Mail with a handle that stays yours — ROUT // MAIL"
+description: "ROUT // MAIL is a Zero-Disk Rust SMTP privacy router bound to your ROUT handle: 0 mail bodies on disk, tombstoned handles, passkey sign-in. Pre-launch."
+canonical: https://routmail.eu/
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Mail with a handle that stays yours
+
+ROUT // MAIL is a Zero-Disk Rust SMTP privacy router bound to your ROUT handle — not a mailbox: 0 mail bodies on disk. The address is an identity record, not a rental.
+
+## Tier 1 · verified handle
+
+alex.vermeer@routmail.eu — bound to a ROUT identity record. The stamp is the record, not a badge you can buy. ROUT·EU VERIFIED
+
+## Tier 2 · pseudonymous
+
+kestrel4827@u.routmail.eu — unlinkable by design. No name, no handle, no cross-reference to Tier 1.
+
+Tier 3 is a revocable reverse-alias derived per correspondent. Tier 4 is tombstoned: released, retired, never reissued. A released handle is tombstoned forever and never given to someone else.
+
+## Passkeys, no shared cookie
+
+Passkey sign-in through ROUT. No password to phish, no shared cookie with other products.
+
+Honest status: this static site is built and verified locally; it is not deployed yet, and addresses are not open for signup. Read the architecture, the security model, the comparison matrix, or run the post-quantum envelope demo in the Inspector — locally, in your browser.
+
+Markdown twin of https://routmail.eu/ · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Mail met een handle die van jou blijft — ROUT // MAIL"
+description: "ROUT // MAIL is een Zero-Disk Rust SMTP-privacyrouter gebonden aan je ROUT-handle: 0 maillichamen op schijf, getombstonede handles, passkey-login. Pre-launch."
+canonical: https://routmail.eu/nl/
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Mail met een handle die van jou blijft
+
+ROUT // MAIL is een Zero-Disk Rust SMTP-privacyrouter gebonden aan je ROUT-handle — geen mailbox: 0 maillichamen op schijf. Het adres is een identiteitsrecord, geen huurcontract.
+
+## Tier 1 · geverifieerde handle
+
+alex.vermeer@routmail.eu — gebonden aan een ROUT-identiteitsrecord. De stempel is het record, geen badge die je kunt kopen. ROUT·EU GEVERIFIEERD
+
+## Tier 2 · pseudoniem
+
+kestrel4827@u.routmail.eu — per ontwerp onkoppelbaar. Geen naam, geen handle, geen kruisverwijzing naar Tier 1.
+
+Tier 3 is een herroepbaar reverse-alias per correspondent. Tier 4 is getombstoned: vrijgegeven, gepensioneerd, nooit opnieuw uitgegeven. Een vrijgegeven handle blijft voor altijd getombstoned.
+
+## Passkeys, geen gedeelde cookie
+
+Passkey-login via ROUT. Geen wachtwoord om te phishen, geen gedeelde cookie met andere producten.
+
+Eerlijke status: deze statische site is lokaal gebouwd en geverifieerd; hij is nog niet gedeployed en adressen zijn nog niet open. Lees de architectuur, het beveiligingsmodel, de vergelijkingsmatrix, of draai de post-quantum envelope-demo in de Inspector — lokaal, in je browser.
+
+Markdown-twin van https://routmail.eu/nl/ · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Un e-mail avec un handle qui reste le vôtre — ROUT // MAIL"
+description: "ROUT // MAIL est un routeur SMTP Rust Zero-Disk lié à votre handle ROUT : 0 corps de message sur disque, handles tombstonés, passkeys. Pré-lancement."
+canonical: https://routmail.eu/fr/
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Un e-mail avec un handle qui reste le vôtre
+
+ROUT // MAIL est un routeur de confidentialité SMTP Rust Zero-Disk lié à votre handle ROUT — pas une boîte aux lettres : 0 corps de message sur disque. L'adresse est un enregistrement d'identité, pas une location.
+
+## Tier 1 · handle vérifié
+
+alex.vermeer@routmail.eu — lié à un enregistrement d'identité ROUT. Le tampon est l'enregistrement, pas un badge à acheter. ROUT·EU VÉRIFIÉ
+
+## Tier 2 · pseudonyme
+
+kestrel4827@u.routmail.eu — non liable par conception. Aucun nom, aucun handle, aucune référence croisée au Tier 1.
+
+Le Tier 3 est un alias inverse révocable par correspondant. Le Tier 4 est tombstoné : libéré, retiré, jamais réémis.
+
+## Passkeys, aucun cookie partagé
+
+Connexion par passkey via ROUT. Aucun mot de passe à hameçonner, aucun cookie partagé avec d'autres produits.
+
+Statut honnête : ce site statique est construit et vérifié localement ; il n'est pas encore déployé et les adresses ne sont pas ouvertes. Lisez l'architecture, le modèle de sécurité, la matrice de comparaison, ou lancez la démo d'enveloppe post-quantique dans l'Inspecteur — localement, dans votre navigateur.
+
+Jumeau Markdown de https://routmail.eu/fr/ · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Mail mit einem Handle, der Ihrer bleibt — ROUT // MAIL"
+description: "ROUT // MAIL ist ein Zero-Disk Rust-SMTP-Privacy-Router an Ihrem ROUT-Handle: 0 Mailkörper auf Disk, tombstoned Handles, Passkey-Login. Pre-Launch."
+canonical: https://routmail.eu/de/
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Mail mit einem Handle, der Ihrer bleibt
+
+ROUT // MAIL ist ein Zero-Disk Rust-SMTP-Privacy-Router, gebunden an Ihren ROUT-Handle — keine Mailbox: 0 Mailkörper auf Disk. Die Adresse ist ein Identitätsdatensatz, kein Mietobjekt.
+
+## Tier 1 · verifizierter Handle
+
+alex.vermeer@routmail.eu — gebunden an einen ROUT-Identitätsdatensatz. Der Stempel ist der Datensatz, kein käufliches Badge. ROUT·EU VERIFIZIERT
+
+## Tier 2 · pseudonym
+
+kestrel4827@u.routmail.eu — per Design nicht verknüpfbar. Kein Name, kein Handle, keine Querverbindung zu Tier 1.
+
+Tier 3 ist ein widerrufbarer Reverse-Alias pro Korrespondent. Tier 4 ist tombstoned: freigegeben, stillgelegt, nie neu vergeben.
+
+## Passkeys, kein geteiltes Cookie
+
+Passkey-Login über ROUT. Kein Passwort zum Phishen, kein geteiltes Cookie mit anderen Produkten.
+
+Ehrlicher Status: Diese statische Site ist lokal gebaut und verifiziert; sie ist noch nicht deployed und Adressen sind noch nicht offen. Lesen Sie Architektur, Sicherheitsmodell und Vergleichsmatrix, oder starten Sie die Post-Quantum-Envelope-Demo im Inspektor — lokal, in Ihrem Browser.
+
+Markdown-Zwilling von https://routmail.eu/de/ · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Architecture — ROUT // MAIL"
+description: "Zero-Disk Rust SMTP, four address tiers, three-origin role split and the message path. Pre-launch design record, not a live service."
+canonical: https://routmail.eu/architecture.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Architecture — zero-disk by design
+
+How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no address can be opened today.
+
+## Zero-Disk Rust SMTP
+
+The SMTP edge is a memory-safe Rust daemon with one hard rule: plaintext never touches disk. An incoming message is held only in RAM while policy runs, optionally encrypted in RAM, and forwarded to your own inbox. No mailbox, no mail body on disk, no spool to leak, seize, or back up; only a compact locally encrypted delivery receipt (PADME-padded, no mail content) may optionally be kept in the E2EE Delivery Ledger.
+
+The trade-off is honest and deliberate: RAM is finite, so message size and rate limits fail closed with a temporary SMTP error, and a crash before acceptance means the sending server retries — standard SMTP semantics — instead of a silent loss from a half-written spool file.
+
+## The four tiers
+
+One handle, four kinds of address, four different promises. The tier is part of the address itself, so a correspondent can see what kind of record they are writing to.
+
+| Tier | Example | Promise |
+|---|---|---|
+| 1 | alex.vermeer@routmail.eu | Verified handle bound to a ROUT identity record |
+| 2 | kestrel4827@u.routmail.eu | Pseudonymous, unlinkable to Tier 1 by design |
+| 3 | reverse-alias (HMAC-derived) | Per-correspondent, revocable without changing the handle |
+| 4 | tombstoned | Released and retired; never reissued to anyone |
+
+## Role split: three origins, three jobs
+
+Each origin holds only what its job requires. A compromise of the public site yields no keys; a compromise of the account origin yields no mail.
+
+| Origin | Job | Holds |
+|---|---|---|
+| routmail.eu | Public archive site (this site) | Static pages, 0 cookies, no keys, no mail |
+| app.routmail.eu | Account and settings, isolated origin | OIDC + PKCE + DPoP session; no mail keys |
+| rout.be | Identity: passkeys and handle registry | The handle record every tier binds to |
+
+## Message path
+
+SMTP session opens; sender policy runs before DATA (pinning, default-deny, DMARC). Raw bytes are checked for smuggling shapes — bare LF, obs-fold, control bytes — and rejected, not repaired. Accepted mail exists only in RAM, is optionally encrypted in RAM, and is forwarded to your own inbox. No mail body reaches disk. Only an optional PADME-padded encrypted delivery receipt may be stored.
+
+## Honest status
+
+Pre-launch. This site is built and verified locally and is not deployed; addresses are not open; artifact signing is pre-Fase-0 (unsigned). The Inspector page runs the policy model and a real post-quantum envelope locally in your browser so the design can be checked, not just read.
+
+Markdown twin of https://routmail.eu/architecture.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Architectuur — ROUT // MAIL"
+description: "Zero-Disk Rust SMTP, vier adres-tiers, rolverdeling over drie origins en het berichtpad. Pre-launch ontwerp, geen live dienst."
+canonical: https://routmail.eu/nl/architecture.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Architectuur — zero-disk per ontwerp
+
+Hoe ROUT // MAIL ontworpen is. Dit is een pre-launch ontwerpdocument, geen live dienst: niets is gedeployed en geen adres kan vandaag geopend worden.
+
+## Zero-Disk Rust SMTP
+
+De SMTP-rand is een geheugenveilige Rust-daemon met één harde regel: platte tekst raakt nooit de schijf. Een inkomend bericht bestaat alleen in RAM terwijl het beleid draait, wordt eventueel in RAM versleuteld en daarna doorgestuurd naar je eigen inbox. Geen mailbox, geen maillichaam op schijf, geen spool die kan lekken, in beslag genomen of geback-upt kan worden; alleen een compact, lokaal versleuteld afleverbewijs (PADME-gevuld, zonder mailinhoud) mag optioneel bewaard blijven in het E2EE Delivery Ledger.
+
+De afweging is eerlijk en bewust: RAM is eindig, dus berichtgrootte en snelheidsgrenzen falen gesloten met een tijdelijke SMTP-fout, en een crash vóór aanvaarding betekent dat de verzendende server het opnieuw probeert — standaard SMTP-semantiek — in plaats van stil verlies uit een half geschreven spoolbestand.
+
+## De vier tiers
+
+Eén handle, vier soorten adres, vier verschillende beloftes. De tier maakt deel uit van het adres zelf, zodat een correspondent ziet naar welk soort record hij schrijft.
+
+| Tier | Voorbeeld | Belofte |
+|---|---|---|
+| 1 | alex.vermeer@routmail.eu | Geverifieerde handle, gebonden aan een ROUT-identiteitsrecord |
+| 2 | kestrel4827@u.routmail.eu | Pseudoniem, per ontwerp onkoppelbaar aan Tier 1 |
+| 3 | reverse-alias (HMAC-afgeleid) | Per correspondent, herroepbaar zonder de handle te wijzigen |
+| 4 | getombstoned | Vrijgegeven en gepensioneerd; nooit opnieuw uitgegeven aan wie dan ook |
+
+## Rolverdeling: drie origins, drie taken
+
+Elke origin bewaart alleen wat haar taak vereist. Een compromittering van de publieke site levert geen sleutels op; een compromittering van de account-origin levert geen mail op.
+
+| Origin | Taak | Bewaar |
+|---|---|---|
+| routmail.eu | Publieke archiefsite (deze site) | Statische pagina's, 0 cookies, geen sleutels, geen mail |
+| app.routmail.eu | Account en instellingen, geïsoleerde origin | OIDC + PKCE + DPoP-sessie; geen mailsleutels |
+| rout.be | Identiteit: passkeys en handle-register | Het handle-record waaraan elke tier bindt |
+
+## Berichtpad
+
+De SMTP-sessie opent; het verzenderbeleid draait vóór DATA (pinning, default-deny, DMARC). Ruwe bytes worden gecontroleerd op smuggling-vormen — kale LF, obs-fold, controlebytes — en geweigerd, niet hersteld. Aanvaarde mail bestaat alleen in RAM, wordt eventueel in RAM versleuteld en doorgestuurd naar je eigen inbox. Geen maillichaam bereikt de schijf. Alleen een optioneel PADME-gevuld, versleuteld afleverbewijs mag bewaard worden.
+
+## Eerlijke status
+
+Pre-launch. Deze site is lokaal gebouwd en geverifieerd en is niet gedeployed; adressen zijn niet open; artefact-ondertekening is pre-Fase-0 (niet ondertekend). De Inspector-pagina draait het beleidsmodel en een echte post-quantum envelope lokaal in je browser, zodat het ontwerp te controleren is en niet alleen te lezen.
+
+Markdown-twin van https://routmail.eu/nl/architecture.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Architecture — ROUT // MAIL"
+description: "SMTP Rust Zero-Disk, quatre tiers d'adresses, répartition sur trois origines et chemin du message. Conception pré-lancement, pas un service en ligne."
+canonical: https://routmail.eu/fr/architecture.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Architecture — zero-disk par conception
+
+Comment ROUT // MAIL est conçu. Ceci est un document de conception pré-lancement, pas un service en ligne : rien n'est déployé et aucune adresse ne peut être ouverte aujourd'hui.
+
+## SMTP Rust Zero-Disk
+
+La bordure SMTP est un démon Rust à sûreté mémoire avec une règle dure : le texte clair ne touche jamais le disque. Un message entrant n'existe qu'en RAM pendant que la politique s'exécute, est éventuellement chiffré en RAM, puis transmis vers votre propre boîte. Aucune boîte aux lettres, aucun corps de message sur disque, aucun spool à fuiter, saisir ou sauvegarder ; seul un reçu de livraison compact, chiffré localement (bourrage PADME, sans contenu de mail), peut éventuellement être conservé dans l'E2EE Delivery Ledger.
+
+Le compromis est honnête et délibéré : la RAM est finie, donc la taille des messages et les limites de débit échouent en mode fermé avec une erreur SMTP temporaire, et un plantage avant acceptation signifie que le serveur émetteur réessaie — sémantique SMTP standard — au lieu d'une perte silencieuse depuis un fichier spool à moitié écrit.
+
+## Les quatre tiers
+
+Un handle, quatre sortes d'adresses, quatre promesses différentes. Le tier fait partie de l'adresse elle-même, pour qu'un correspondant voie à quel type d'enregistrement il écrit.
+
+| Tier | Exemple | Promesse |
+|---|---|---|
+| 1 | alex.vermeer@routmail.eu | Handle vérifié, lié à un enregistrement d'identité ROUT |
+| 2 | kestrel4827@u.routmail.eu | Pseudonyme, non liable au Tier 1 par conception |
+| 3 | alias inverse (dérivé HMAC) | Par correspondant, révocable sans changer le handle |
+| 4 | tombstoné | Libéré et retiré ; jamais réémis à qui que ce soit |
+
+## Répartition des rôles : trois origines, trois tâches
+
+Chaque origine ne conserve que ce que sa tâche exige. Une compromission du site public ne livre aucune clé ; une compromission de l'origine de compte ne livre aucun mail.
+
+| Origine | Tâche | Conserve |
+|---|---|---|
+| routmail.eu | Site d'archive public (ce site) | Pages statiques, 0 cookie, aucune clé, aucun mail |
+| app.routmail.eu | Compte et réglages, origine isolée | Session OIDC + PKCE + DPoP ; aucune clé de mail |
+| rout.be | Identité : passkeys et registre des handles | L'enregistrement du handle auquel chaque tier se lie |
+
+## Chemin du message
+
+La session SMTP s'ouvre ; la politique d'expéditeur s'exécute avant DATA (pinning, default-deny, DMARC). Les octets bruts sont contrôlés pour les formes de smuggling — LF nu, obs-fold, octets de contrôle — et rejetés, pas réparés. Le mail accepté n'existe qu'en RAM, est éventuellement chiffré en RAM, puis transmis vers votre propre boîte. Aucun corps de message n'atteint le disque. Seul un reçu de livraison chiffré, avec bourrage PADME, peut éventuellement être conservé.
+
+## Statut honnête
+
+Pré-lancement. Ce site est construit et vérifié localement et n'est pas déployé ; les adresses ne sont pas ouvertes ; la signature d'artefact est pré-Fase-0 (non signée). La page Inspecteur exécute le modèle de politique et une vraie enveloppe post-quantique localement dans votre navigateur, pour que la conception puisse être vérifiée, pas seulement lue.
+
+Jumeau Markdown de https://routmail.eu/fr/architecture.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Architektur — ROUT // MAIL"
+description: "Zero-Disk Rust-SMTP, vier Adress-Tiers, Rollentrennung über drei Origins und der Nachrichtenpfad. Pre-Launch-Design, kein Live-Dienst."
+canonical: https://routmail.eu/de/architecture.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Architektur — Zero-Disk per Design
+
+Wie ROUT // MAIL entworfen ist. Dies ist ein Pre-Launch-Designdokument, kein Live-Dienst: Nichts ist deployed und keine Adresse kann heute eröffnet werden.
+
+## Zero-Disk Rust-SMTP
+
+Die SMTP-Kante ist ein speichersicherer Rust-Daemon mit einer harten Regel: Klartext berührt nie die Platte. Eine eingehende Nachricht existiert nur im RAM, während die Policy läuft, wird gegebenenfalls im RAM verschlüsselt und dann an Ihr eigenes Postfach weitergeleitet. Keine Mailbox, kein Mailkörper auf Platte, kein Spool, der lecken, beschlagnahmt oder gesichert werden könnte; nur ein kompakter, lokal verschlüsselter Zustellnachweis (PADME-gepolstert, ohne Mailinhalt) darf optional im E2EE Delivery Ledger bleiben.
+
+Der Kompromiss ist ehrlich und bewusst: RAM ist endlich, also schlagen Nachrichtengröße und Ratenlimits mit einem temporären SMTP-Fehler geschlossen fehl, und ein Absturz vor der Annahme bedeutet, dass der sendende Server es erneut versucht — Standard-SMTP-Semantik — statt eines stillen Verlusts aus einer halb geschriebenen Spool-Datei.
+
+## Die vier Tiers
+
+Ein Handle, vier Arten von Adresse, vier verschiedene Versprechen. Der Tier ist Teil der Adresse selbst, damit ein Korrespondent sieht, an welche Art von Datensatz er schreibt.
+
+| Tier | Beispiel | Versprechen |
+|---|---|---|
+| 1 | alex.vermeer@routmail.eu | Verifizierter Handle, gebunden an einen ROUT-Identitätsdatensatz |
+| 2 | kestrel4827@u.routmail.eu | Pseudonym, per Design nicht mit Tier 1 verknüpfbar |
+| 3 | Reverse-Alias (HMAC-abgeleitet) | Pro Korrespondent, widerrufbar ohne den Handle zu ändern |
+| 4 | tombstoned | Freigegeben und stillgelegt; nie an irgendwen neu vergeben |
+
+## Rollentrennung: drei Origins, drei Aufgaben
+
+Jede Origin hält nur, was ihre Aufgabe erfordert. Eine Kompromittierung der öffentlichen Site liefert keine Schlüssel; eine Kompromittierung der Konto-Origin liefert keine Mail.
+
+| Origin | Aufgabe | Hält |
+|---|---|---|
+| routmail.eu | Öffentliche Archiv-Site (diese Site) | Statische Seiten, 0 Cookies, keine Schlüssel, keine Mail |
+| app.routmail.eu | Konto und Einstellungen, isolierte Origin | OIDC- + PKCE- + DPoP-Sitzung; keine Mail-Schlüssel |
+| rout.be | Identität: Passkeys und Handle-Register | Der Handle-Datensatz, an den jeder Tier bindet |
+
+## Nachrichtenpfad
+
+Die SMTP-Sitzung öffnet; die Absender-Policy läuft vor DATA (Pinning, Default-Deny, DMARC). Rohe Bytes werden auf Smuggling-Formen geprüft — nacktes LF, Obs-Fold, Steuerbytes — und abgelehnt, nicht repariert. Angenommene Mail existiert nur im RAM, wird gegebenenfalls im RAM verschlüsselt und an Ihr eigenes Postfach weitergeleitet. Kein Mailkörper erreicht die Platte. Nur ein optionaler PADME-gepolsterter, verschlüsselter Zustellnachweis darf gespeichert werden.
+
+## Ehrlicher Status
+
+Pre-Launch. Diese Site ist lokal gebaut und verifiziert und ist nicht deployed; Adressen sind nicht offen; die Artefakt-Signatur ist pre-Fase-0 (unsigniert). Die Inspektor-Seite führt das Policy-Modell und eine echte Post-Quantum-Envelope lokal in Ihrem Browser aus, damit das Design geprüft werden kann, nicht nur gelesen.
+
+Markdown-Zwilling von https://routmail.eu/de/architecture.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Security — ROUT // MAIL"
+description: "Fail-closed SMTP policy, Native-Only Lock, an honest threat model and the RFC matrix. Design commitments, not claims about a running service."
+canonical: https://routmail.eu/security.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Security — fail closed, or not at all
+
+The security model as designed, including what it does not protect. Pre-launch: these are design commitments to be verified before the first address, not claims about a running service.
+
+## ROUT-POLICY-V2
+
+One versioned policy decides every SMTP session, in a fixed fail-closed order. If a check cannot run, the answer is no — never a silent pass.
+
+Client-signed policy: every policy change is signed locally with a hybrid Ed25519 AND ML-DSA-65 signature (passkey envelope, monotone epoch, Native-Only Policy Lock) — a compromised web server or database cannot silently add a BCC, swap a key, or roll policy back.
+
+Smuggling shape first: bare LF, bare CR, obs-fold or control bytes → 550 5.5.2, before any trust check. Key pinning second: a sender key that does not match the pinned key → 550, even when DMARC passes. Default-deny third: a sender who is not allowlisted → 550 before DATA. DMARC enforced, not observed: alignment failure under p=reject → 550. No plaintext on disk, ever; handles tombstoned forever, never recycled.
+
+## Native-Only Lock
+
+Policy and decryption keys exist only in native apps, in platform secure storage. The browser never holds a policy or mail key: app.routmail.eu is for account and settings on an isolated origin, and there is no webmail key escrow to phish, leak, or be compelled to hand over.
+
+The cost is convenience, stated plainly: reading mail requires a native client, and losing every device means recovery through the ROUT passkey record — not a password reset link in someone else's inbox. The Inspector's browser demo therefore uses ephemeral demo keys only, generated and destroyed in the page; it is a proof of the envelope, not a mail client.
+
+## Honest threat model
+
+A model that claims everything protects nothing. This is the boundary as designed.
+
+| Protects against | Does not protect against |
+|---|---|
+| Mail at rest: server holds no mail body; at most a PADME-padded encrypted delivery receipt | A compromised endpoint: malware on the device sees plaintext |
+| Handle recycling and impersonation by reissue | The correspondent's copy: their server, their rules |
+| SMTP smuggling and parser differentials (bare LF) | Metadata: timing and correspondents are visible to the network; PADME blurs size only |
+| Phished passwords: passkeys, no shared cookies | Coercion and lawful compulsion directed at the person, not the server |
+
+## RFC matrix
+
+Status is honest: every row is a design target or a locally modelled check until launch verification. Nothing below is claimed live.
+
+| RFC | Area | Status |
+|---|---|---|
+| 5321 | SMTP | Design target |
+| 5322 | Message format, 998-octet lines | Modelled in Inspector |
+| 7208 | SPF | Design target |
+| 6376 | DKIM | Design target |
+| 7489 | DMARC p=reject | Modelled in Inspector |
+| 8461 | MTA-STS | Design target |
+| 8460 | TLS-RPT | Design target |
+| 7672 | DANE for SMTP | Design target |
+| 8617 | ARC | Design target |
+| 6531 | SMTPUTF8 | Design target |
+| 8689 | REQUIRETLS | Design target |
+| 8058 | One-click unsubscribe | Design target |
+
+## Status and contact
+
+Pre-launch, not deployed, artifact signing pre-Fase-0 (unsigned) — see security-status.json. Security contact: hallo@rout.be, also in /.well-known/security.txt. The clearsign procedure for that file is prepared and documented; the signature itself is an owner ceremony step, never fabricated.
+
+Markdown twin of https://routmail.eu/security.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Beveiliging — ROUT // MAIL"
+description: "Fail-closed SMTP-beleid, Native-Only Lock, eerlijk dreigingsmodel en RFC-matrix. Ontwerpverbintenissen, geen claims over een draaiende dienst."
+canonical: https://routmail.eu/nl/security.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Beveiliging — fail closed, of helemaal niet
+
+Het beveiligingsmodel zoals ontworpen, inclusief wat het niet beschermt. Pre-launch: ontwerpverbintenissen die vóór het eerste adres geverifieerd moeten worden, geen claims over een draaiende dienst.
+
+## ROUT-POLICY-V2
+
+Eén geversioneerd beleid beslist over elke SMTP-sessie, in een vaste fail-closed volgorde. Kan een controle niet draaien, dan is het antwoord nee — nooit een stille goedkeuring.
+
+Client-ondertekend beleid: elke beleidswijziging wordt lokaal ondertekend met een hybride Ed25519- EN ML-DSA-65-handtekening (passkey-envelope, monotone epoch, Native-Only Policy Lock) — een gecompromitteerde webserver of database kan niet stilzwijgend een BCC toevoegen, een sleutel wisselen of beleid terugrollen.
+
+Eerst de smuggling-vorm: kale LF, kale CR, obs-fold of controlebytes → 550 5.5.2, vóór elke vertrouwenscontrole. Daarna sleutelpinning: een verzendersleutel die niet overeenkomt met de gepinde sleutel → 550, ook als DMARC slaagt. Ten derde default-deny: een verzender die niet op de allowlist staat → 550 vóór DATA. DMARC afgedwongen, niet alleen geobserveerd: alignment-falen onder p=reject → 550. Nooit platte tekst op schijf; handles voor altijd getombstoned, nooit gerecycleerd.
+
+## Native-Only Lock
+
+Beleids- en ontsleutelingssleutels bestaan alleen in native apps, in platform-eigen beveiligde opslag. De browser houdt nooit een beleids- of mailsleutel vast: app.routmail.eu is voor account en instellingen op een geïsoleerde origin, en er is geen webmail-sleuteldepot om te phishen, te lekken of gedwongen af te geven.
+
+De prijs is gemak, eerlijk benoemd: mail lezen vereist een native client, en alle toestellen verliezen betekent herstel via het ROUT-passkeyrecord — geen wachtwoord-resetlink in andermans inbox. De browserdemo in de Inspector gebruikt daarom alleen efemere demosleutels, gegenereerd en vernietigd in de pagina; het is een bewijs van de envelope, geen mailclient.
+
+## Eerlijk dreigingsmodel
+
+Een model dat alles claimt, beschermt niets. Dit is de grens zoals ontworpen.
+
+| Beschermt tegen | Beschermt niet tegen |
+|---|---|
+| Mail in rust: de server bewaart geen maillichaam; hoogstens een PADME-gevuld, versleuteld afleverbewijs | Een gecompromitteerd eindpunt: malware op het toestel ziet platte tekst |
+| Handle-recycling en impersonatie via heruitgifte | De kopie van de correspondent: zijn server, zijn regels |
+| SMTP-smuggling en parser-differentiëlen (kale LF) | Metadata: timing en correspondenten zijn zichtbaar voor het netwerk; PADME vervaagt alleen de grootte |
+| Gephishte wachtwoorden: passkeys, geen gedeelde cookies | Dwang en wettelijke verplichting gericht op de persoon, niet op de server |
+
+## RFC-matrix
+
+De status is eerlijk: elke rij is een ontwerpdoel of een lokaal gemodelleerde controle tot launch-verificatie. Niets hieronder wordt als live geclaimd.
+
+| RFC | Domein | Status |
+|---|---|---|
+| 5321 | SMTP | Ontwerpdoel |
+| 5322 | Berichtformaat, regels van 998 octetten | Gemodelleerd in Inspector |
+| 7208 | SPF | Ontwerpdoel |
+| 6376 | DKIM | Ontwerpdoel |
+| 7489 | DMARC p=reject | Gemodelleerd in Inspector |
+| 8461 | MTA-STS | Ontwerpdoel |
+| 8460 | TLS-RPT | Ontwerpdoel |
+| 7672 | DANE voor SMTP | Ontwerpdoel |
+| 8617 | ARC | Ontwerpdoel |
+| 6531 | SMTPUTF8 | Ontwerpdoel |
+| 8689 | REQUIRETLS | Ontwerpdoel |
+| 8058 | One-click uitschrijven | Ontwerpdoel |
+
+## Status en contact
+
+Pre-launch, niet gedeployed, artefact-ondertekening pre-Fase-0 (niet ondertekend) — zie security-status.json. Beveiligingscontact: hallo@rout.be, ook in /.well-known/security.txt. De clearsign-procedure voor dat bestand is voorbereid en gedocumenteerd; de handtekening zelf is een ceremonie-stap van de eigenaar, nooit gefabriceerd.
+
+Markdown-twin van https://routmail.eu/nl/security.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Sécurité — ROUT // MAIL"
+description: "Politique SMTP fail-closed, Native-Only Lock, modèle de menace honnête et matrice RFC. Engagements de conception, pas des affirmations sur un service en ligne."
+canonical: https://routmail.eu/fr/security.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Sécurité — fail closed, ou pas du tout
+
+Le modèle de sécurité tel que conçu, y compris ce qu'il ne protège pas. Pré-lancement : des engagements de conception à vérifier avant la première adresse, pas des affirmations sur un service en ligne.
+
+## ROUT-POLICY-V2
+
+Une seule politique versionnée décide de chaque session SMTP, dans un ordre fail-closed fixe. Si un contrôle ne peut pas s'exécuter, la réponse est non — jamais un accord silencieux.
+
+Politique signée côté client : chaque changement de politique est signé localement avec une signature hybride Ed25519 ET ML-DSA-65 (enveloppe passkey, epoch monotone, Native-Only Policy Lock) — un serveur web ou une base de données compromis ne peut pas ajouter silencieusement un BCC, échanger une clé ou revenir en arrière sur la politique.
+
+D'abord la forme de smuggling : LF nu, CR nu, obs-fold ou octets de contrôle → 550 5.5.2, avant tout contrôle de confiance. Ensuite le pinning de clé : une clé d'expéditeur qui ne correspond pas à la clé épinglée → 550, même si DMARC passe. Troisièmement default-deny : un expéditeur absent de la liste d'autorisation → 550 avant DATA. DMARC appliqué, pas seulement observé : échec d'alignement sous p=reject → 550. Jamais de texte clair sur disque ; handles tombstonés pour toujours, jamais recyclés.
+
+## Native-Only Lock
+
+Les clés de politique et de déchiffrement n'existent que dans les applications natives, dans le stockage sécurisé de la plateforme. Le navigateur ne détient jamais de clé de politique ou de mail : app.routmail.eu sert au compte et aux réglages sur une origine isolée, et il n'y a aucun dépôt de clés webmail à hameçonner, à fuiter ou à remettre sous contrainte.
+
+Le prix est le confort, dit franchement : lire le mail exige un client natif, et perdre tous ses appareils signifie une récupération via l'enregistrement passkey ROUT — pas un lien de réinitialisation dans la boîte d'un autre. La démo navigateur de l'Inspecteur n'utilise donc que des clés de démo éphémères, générées et détruites dans la page ; c'est une preuve de l'enveloppe, pas un client mail.
+
+## Modèle de menace honnête
+
+Un modèle qui prétend tout protéger ne protège rien. Voici la frontière telle que conçue.
+
+| Protège contre | Ne protège pas contre |
+|---|---|
+| Mail au repos : le serveur ne conserve aucun corps de message ; au plus un reçu de livraison chiffré avec bourrage PADME | Un terminal compromis : un logiciel malveillant sur l'appareil voit le texte clair |
+| Recyclage de handle et usurpation par réémission | La copie du correspondant : son serveur, ses règles |
+| Smuggling SMTP et différentiels d'analyseurs (LF nu) | Métadonnées : horaires et correspondants sont visibles par le réseau ; PADME ne brouille que la taille |
+| Mots de passe hameçonnés : passkeys, aucun cookie partagé | Contrainte et obligation légale visant la personne, pas le serveur |
+
+## Matrice RFC
+
+Le statut est honnête : chaque ligne est un objectif de conception ou un contrôle modélisé localement jusqu'à la vérification de lancement. Rien ci-dessous n'est revendiqué en production.
+
+| RFC | Domaine | Statut |
+|---|---|---|
+| 5321 | SMTP | Objectif de conception |
+| 5322 | Format de message, lignes de 998 octets | Modélisé dans l'Inspecteur |
+| 7208 | SPF | Objectif de conception |
+| 6376 | DKIM | Objectif de conception |
+| 7489 | DMARC p=reject | Modélisé dans l'Inspecteur |
+| 8461 | MTA-STS | Objectif de conception |
+| 8460 | TLS-RPT | Objectif de conception |
+| 7672 | DANE pour SMTP | Objectif de conception |
+| 8617 | ARC | Objectif de conception |
+| 6531 | SMTPUTF8 | Objectif de conception |
+| 8689 | REQUIRETLS | Objectif de conception |
+| 8058 | Désinscription en un clic | Objectif de conception |
+
+## Statut et contact
+
+Pré-lancement, non déployé, signature d'artefact pré-Fase-0 (non signée) — voir security-status.json. Contact sécurité : hallo@rout.be, aussi dans /.well-known/security.txt. La procédure de clearsign pour ce fichier est préparée et documentée ; la signature elle-même est une étape de cérémonie du propriétaire, jamais fabriquée.
+
+Jumeau Markdown de https://routmail.eu/fr/security.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Sicherheit — ROUT // MAIL"
+description: "Fail-closed SMTP-Policy, Native-Only Lock, ehrliches Bedrohungsmodell und RFC-Matrix. Design-Zusagen, keine Claims über einen laufenden Dienst."
+canonical: https://routmail.eu/de/security.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Sicherheit — fail closed, oder gar nicht
+
+Das Sicherheitsmodell wie entworfen, einschließlich dessen, was es nicht schützt. Pre-Launch: Design-Zusagen, die vor der ersten Adresse zu verifizieren sind, keine Claims über einen laufenden Dienst.
+
+## ROUT-POLICY-V2
+
+Eine versionierte Policy entscheidet über jede SMTP-Sitzung, in fester fail-closed Reihenfolge. Kann eine Prüfung nicht laufen, lautet die Antwort nein — nie ein stilles Durchwinken.
+
+Client-signierte Policy: Jede Policy-Änderung wird lokal mit einer hybriden Ed25519- UND ML-DSA-65-Signatur signiert (Passkey-Envelope, monotone Epoche, Native-Only Policy Lock) — ein kompromittierter Webserver oder eine kompromittierte Datenbank kann nicht still ein BCC hinzufügen, einen Schlüssel austauschen oder die Policy zurückrollen.
+
+Zuerst die Smuggling-Form: nacktes LF, nacktes CR, Obs-Fold oder Steuerbytes → 550 5.5.2, vor jeder Vertrauensprüfung. Danach Schlüssel-Pinning: ein Absenderschlüssel, der nicht zum gepinnten Schlüssel passt → 550, auch wenn DMARC besteht. Drittens Default-Deny: ein Absender ohne Allowlist-Eintrag → 550 vor DATA. DMARC durchgesetzt, nicht nur beobachtet: Alignment-Fehler unter p=reject → 550. Nie Klartext auf Platte; Handles für immer tombstoned, nie recycelt.
+
+## Native-Only Lock
+
+Policy- und Entschlüsselungsschlüssel existieren nur in nativen Apps, im plattformeigenen sicheren Speicher. Der Browser hält nie einen Policy- oder Mail-Schlüssel: app.routmail.eu ist für Konto und Einstellungen auf einer isolierten Origin, und es gibt kein Webmail-Schlüsseldepot zum Phishen, Leaken oder erzwungenen Herausgeben.
+
+Der Preis ist Bequemlichkeit, ehrlich benannt: Mail lesen erfordert einen nativen Client, und alle Geräte zu verlieren bedeutet Wiederherstellung über den ROUT-Passkey-Datensatz — keinen Passwort-Reset-Link im Postfach eines anderen. Die Browser-Demo im Inspektor nutzt deshalb nur ephemere Demo-Schlüssel, in der Seite erzeugt und vernichtet; sie ist ein Beweis der Envelope, kein Mail-Client.
+
+## Ehrliches Bedrohungsmodell
+
+Ein Modell, das alles behauptet, schützt nichts. Dies ist die Grenze wie entworfen.
+
+| Schützt gegen | Schützt nicht gegen |
+|---|---|
+| Mail im Ruhezustand: Der Server hält keinen Mailkörper; höchstens einen PADME-gepolsterten, verschlüsselten Zustellnachweis | Einen kompromittierten Endpunkt: Malware auf dem Gerät sieht Klartext |
+| Handle-Recycling und Identitätsdiebstahl durch Neuvergabe | Die Kopie des Korrespondenten: sein Server, seine Regeln |
+| SMTP-Smuggling und Parser-Differenziale (nacktes LF) | Metadaten: Zeiten und Korrespondenten sind für das Netz sichtbar; PADME verwischt nur die Größe |
+| Gephishte Passwörter: Passkeys, keine geteilten Cookies | Zwang und gesetzliche Verpflichtung gegen die Person, nicht gegen den Server |
+
+## RFC-Matrix
+
+Der Status ist ehrlich: Jede Zeile ist ein Designziel oder eine lokal modellierte Prüfung bis zur Launch-Verifizierung. Nichts unten wird als live behauptet.
+
+| RFC | Bereich | Status |
+|---|---|---|
+| 5321 | SMTP | Designziel |
+| 5322 | Nachrichtenformat, 998-Oktett-Zeilen | Im Inspektor modelliert |
+| 7208 | SPF | Designziel |
+| 6376 | DKIM | Designziel |
+| 7489 | DMARC p=reject | Im Inspektor modelliert |
+| 8461 | MTA-STS | Designziel |
+| 8460 | TLS-RPT | Designziel |
+| 7672 | DANE für SMTP | Designziel |
+| 8617 | ARC | Designziel |
+| 6531 | SMTPUTF8 | Designziel |
+| 8689 | REQUIRETLS | Designziel |
+| 8058 | One-Click-Abmeldung | Designziel |
+
+## Status und Kontakt
+
+Pre-Launch, nicht deployed, Artefakt-Signatur pre-Fase-0 (unsigniert) — siehe security-status.json. Sicherheitskontakt: hallo@rout.be, auch in /.well-known/security.txt. Das Clearsign-Verfahren für diese Datei ist vorbereitet und dokumentiert; die Signatur selbst ist ein Zeremonie-Schritt des Eigentümers, nie fabriziert.
+
+Markdown-Zwilling von https://routmail.eu/de/security.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Compare — ROUT // MAIL"
+description: "ROUT // MAIL design targets versus conventional webmail, E2EE mailbox and self-hosted archetypes. No unverified claims about named companies."
+canonical: https://routmail.eu/compare.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Compare — archetypes, not attack ads
+
+A comparison matrix is only honest if every cell can be checked. This one compares design archetypes, not named competitors: no unverified claims about other companies, and ROUT // MAIL's own column is labelled design target until launch verification. Where ROUT loses today — it is pre-launch — the matrix says so.
+
+## Matrix
+
+| Criterion | ROUT // MAIL (design target) | Conventional webmail | E2EE mailbox | Self-hosted |
+|---|---|---|---|---|
+| Mail bodies stored on provider disk | ○ 0 by design | ● yes | ◐ encrypted at rest | ◐ your server |
+| Handle/address ever reissued to someone else | ○ tombstoned forever | ● recycled after inactivity (typical) | ● recycled (typical) | ◐ your choice |
+| Password phishing surface | ○ passkeys only | ● password (+2FA) | ◐ password (+2FA) | ◐ varies |
+| Browser holds decryption keys | ○ native-only lock | ● webmail holds session | ● webmail decrypts in browser | ◐ varies |
+| Sender policy before message body (DATA) | ● pinning + default-deny + DMARC | ○ accept, then filter | ○ accept, then filter | ◐ configurable |
+| Post-quantum hybrid envelope (demo, verifiable) | ● X25519+ML-KEM-768 in Inspector | ○ | ◐ varies by provider | ○ |
+| Length hiding (PADME padding) | ● receipts + envelope demo | ○ | ○ | ○ |
+| Public static site: cookies / trackers | ○ 0 / 0 | ● typically present | ◐ typically minimal | ◐ your choice |
+| Live service you can sign up for today | ○ pre-launch, honestly | ● yes | ● yes | ● self-host today |
+| Operational burden on you | ○ none (managed, at launch) | ○ none | ○ none | ● full stack is yours |
+
+## Reading the matrix
+
+● = yes · ◐ = partial / varies · ○ = no. 'Typical' cells describe the archetype, not a specific provider; check any provider's current terms before relying on a cell.
+
+The structural difference is not a feature count. A mailbox stores mail and rents you an address; ROUT // MAIL stores no mail body and binds the address to an identity record that is tombstoned, never reissued. Self-hosting can match several rows — at the cost of running the full stack yourself, which the last row states plainly.
+
+Markdown twin of https://routmail.eu/compare.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Vergelijk — ROUT // MAIL"
+description: "ROUT // MAIL-ontwerpdoelen versus conventionele webmail, E2EE-mailbox en zelf-gehoste archetypen. Geen ongeverifieerde claims over genoemde bedrijven."
+canonical: https://routmail.eu/nl/compare.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Vergelijk — archetypen, geen aanvalsadvertenties
+
+Een vergelijkingsmatrix is alleen eerlijk als elke cel controleerbaar is. Deze vergelijkt ontwerparchetypen, geen genoemde concurrenten, en de ROUT // MAIL-kolom is gelabeld als ontwerpdoel tot launch-verificatie. Waar ROUT vandaag verliest — pre-launch — zegt de matrix dat.
+
+## Matrix
+
+| Criterium | ROUT // MAIL (ontwerpdoel) | Conventionele webmail | E2EE-mailbox | Zelf gehost |
+|---|---|---|---|---|
+| Maillichamen bewaard op providerschijf | ○ 0 per ontwerp | ● ja | ◐ versleuteld in rust | ◐ je eigen server |
+| Handle/adres ooit heruitgegeven aan iemand anders | ○ voor altijd getombstoned | ● gerecycleerd na inactiviteit (typisch) | ● gerecycleerd (typisch) | ◐ jouw keuze |
+| Wachtwoord-phishingoppervlak | ○ alleen passkeys | ● wachtwoord (+2FA) | ◐ wachtwoord (+2FA) | ◐ varieert |
+| Browser houdt ontsleutelingssleutels vast | ○ native-only lock | ● webmail houdt de sessie | ● webmail ontsleutelt in de browser | ◐ varieert |
+| Verzenderbeleid vóór het berichtlichaam (DATA) | ● pinning + default-deny + DMARC | ○ aanvaarden, dan filteren | ○ aanvaarden, dan filteren | ◐ configureerbaar |
+| Post-quantum hybride envelope (demo, verifieerbaar) | ● X25519+ML-KEM-768 in Inspector | ○ | ◐ varieert per provider | ○ |
+| Lengteverhulling (PADME-vulling) | ● bewijzen + envelope-demo | ○ | ○ | ○ |
+| Publieke statische site: cookies / trackers | ○ 0 / 0 | ● typisch aanwezig | ◐ typisch minimaal | ◐ jouw keuze |
+| Live dienst waar je vandaag voor kunt registreren | ○ pre-launch, eerlijk | ● ja | ● ja | ● zelf hosten vandaag |
+| Operationele last voor jou | ○ geen (beheerd, bij lancering) | ○ geen | ○ geen | ● de volledige stack is van jou |
+
+## De matrix lezen
+
+● = ja · ◐ = gedeeltelijk / varieert · ○ = nee. 'Typisch' beschrijft het archetype, geen specifieke provider.
+
+Het structurele verschil is geen feature-telling. Een mailbox bewaart mail en verhuurt een adres; ROUT // MAIL bewaart geen maillichaam en bindt het adres aan een identiteitsrecord dat getombstoned wordt, nooit heruitgegeven.
+
+Markdown-twin van https://routmail.eu/nl/compare.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Comparer — ROUT // MAIL"
+description: "Objectifs de conception ROUT // MAIL face aux archétypes webmail classique, boîte E2EE et auto-hébergée. Aucune affirmation non vérifiée sur des entreprises nommées."
+canonical: https://routmail.eu/fr/compare.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Comparer — des archétypes, pas des publicités d'attaque
+
+Une matrice de comparaison n'est honnête que si chaque cellule est vérifiable. Celle-ci compare des archétypes, pas des concurrents nommés, et la colonne ROUT // MAIL est étiquetée objectif de conception jusqu'à la vérification de lancement. Là où ROUT perd aujourd'hui — pré-lancement — la matrice le dit.
+
+## Matrix
+
+| Critère | ROUT // MAIL (objectif) | Webmail classique | Boîte E2EE | Auto-hébergé |
+|---|---|---|---|---|
+| Corps de messages conservés sur le disque du fournisseur | ○ 0 par conception | ● oui | ◐ chiffrés au repos | ◐ votre serveur |
+| Handle/adresse jamais réémis à quelqu'un d'autre | ○ tombstoné pour toujours | ● recyclé après inactivité (typique) | ● recyclé (typique) | ◐ votre choix |
+| Surface d'hameçonnage de mot de passe | ○ passkeys uniquement | ● mot de passe (+2FA) | ◐ mot de passe (+2FA) | ◐ variable |
+| Le navigateur détient les clés de déchiffrement | ○ native-only lock | ● le webmail détient la session | ● le webmail déchiffre dans le navigateur | ◐ variable |
+| Politique d'expéditeur avant le corps du message (DATA) | ● pinning + default-deny + DMARC | ○ accepter, puis filtrer | ○ accepter, puis filtrer | ◐ configurable |
+| Enveloppe hybride post-quantique (démo, vérifiable) | ● X25519+ML-KEM-768 dans l'Inspecteur | ○ | ◐ variable selon le fournisseur | ○ |
+| Masquage de longueur (bourrage PADME) | ● reçus + démo d'enveloppe | ○ | ○ | ○ |
+| Site statique public : cookies / traqueurs | ○ 0 / 0 | ● typiquement présents | ◐ typiquement minimal | ◐ votre choix |
+| Service en ligne auquel s'inscrire aujourd'hui | ○ pré-lancement, honnêtement | ● oui | ● oui | ● auto-héberger aujourd'hui |
+| Charge opérationnelle pour vous | ○ aucune (gérée, au lancement) | ○ aucune | ○ aucune | ● toute la pile est à vous |
+
+## Lire la matrice
+
+● = oui · ◐ = partiel / variable · ○ = non. « Typique » décrit l'archétype, pas un fournisseur précis.
+
+La différence structurelle n'est pas un nombre de fonctions. Une boîte stocke le courrier et loue une adresse ; ROUT // MAIL ne stocke aucun corps et lie l'adresse à un enregistrement tombstoné, jamais réémis.
+
+Jumeau Markdown de https://routmail.eu/fr/compare.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Vergleich — ROUT // MAIL"
+description: "ROUT // MAIL-Designziele gegenüber konventionellem Webmail, E2EE-Mailbox und Self-Hosted-Archetypen. Keine ungeprüften Claims über benannte Firmen."
+canonical: https://routmail.eu/de/compare.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Vergleich — Archetypen, keine Angriffswerbung
+
+Eine Vergleichsmatrix ist nur ehrlich, wenn jede Zelle prüfbar ist. Diese vergleicht Design-Archetypen, keine benannten Wettbewerber, und die ROUT // MAIL-Spalte ist bis zur Launch-Verifizierung als Designziel gekennzeichnet. Wo ROUT heute verliert — Pre-Launch — sagt die Matrix es.
+
+## Matrix
+
+| Kriterium | ROUT // MAIL (Designziel) | Konventionelles Webmail | E2EE-Mailbox | Self-hosted |
+|---|---|---|---|---|
+| Mailkörper auf Provider-Platte gespeichert | ○ 0 per Design | ● ja | ◐ im Ruhezustand verschlüsselt | ◐ Ihr Server |
+| Handle/Adresse je an jemand anderen neu vergeben | ○ für immer tombstoned | ● nach Inaktivität recycelt (typisch) | ● recycelt (typisch) | ◐ Ihre Wahl |
+| Passwort-Phishing-Fläche | ○ nur Passkeys | ● Passwort (+2FA) | ◐ Passwort (+2FA) | ◐ variiert |
+| Browser hält Entschlüsselungsschlüssel | ○ Native-Only Lock | ● Webmail hält die Sitzung | ● Webmail entschlüsselt im Browser | ◐ variiert |
+| Absender-Policy vor dem Nachrichtenkörper (DATA) | ● Pinning + Default-Deny + DMARC | ○ annehmen, dann filtern | ○ annehmen, dann filtern | ◐ konfigurierbar |
+| Post-Quantum-Hybrid-Envelope (Demo, verifizierbar) | ● X25519+ML-KEM-768 im Inspektor | ○ | ◐ variiert je Provider | ○ |
+| Längenverhüllung (PADME-Polsterung) | ● Nachweise + Envelope-Demo | ○ | ○ | ○ |
+| Öffentliche statische Site: Cookies / Tracker | ○ 0 / 0 | ● typischerweise vorhanden | ◐ typischerweise minimal | ◐ Ihre Wahl |
+| Live-Dienst, für den Sie sich heute registrieren können | ○ Pre-Launch, ehrlich | ● ja | ● ja | ● heute selbst hosten |
+| Operative Last für Sie | ○ keine (verwaltet, zum Start) | ○ keine | ○ keine | ● der volle Stack gehört Ihnen |
+
+## Die Matrix lesen
+
+● = ja · ◐ = teilweise / variiert · ○ = nein. „Typisch“ beschreibt den Archetyp, keinen bestimmten Anbieter.
+
+Der strukturelle Unterschied ist keine Feature-Zählung. Eine Mailbox speichert Mail und vermietet eine Adresse; ROUT // MAIL speichert keinen Mailkörper und bindet die Adresse an einen tombstoned Datensatz, der nie neu vergeben wird.
+
+Markdown-Zwilling von https://routmail.eu/de/compare.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Inspector — post-quantum envelope, locally — ROUT // MAIL"
+description: "Run a real X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME envelope in your browser via lazy-loaded Rust/WebAssembly. Nothing is sent anywhere."
+canonical: https://routmail.eu/inspector.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Inspector — post-quantum envelope, locally
+
+A real hybrid post-quantum envelope, computed on this device: X25519 + ML-KEM-768 key agreement, HKDF-SHA256, XChaCha20-Poly1305 AEAD, PADME length-hiding padding. The Rust/WebAssembly kernel loads lazily on first use, has 0 imports, and sends nothing anywhere. Demo keys are ephemeral and never leave the page — production keys are native-only.
+
+## How to check it
+
+Generate an ephemeral recipient keypair, encrypt a message, then decrypt it. Tamper with one byte of the envelope and decryption must fail closed. Two plaintexts in the same PADME bucket produce envelopes of identical length, so size leaks only the bucket.
+
+Without JavaScript/WebAssembly this page still reads in full; the envelope format, sizes and failure codes are documented on docs.rout.be. The kernel is deterministic given host randomness from crypto.getRandomValues, which is stated plainly because a demo must not pretend to be a mail client.
+
+Markdown twin of https://routmail.eu/inspector.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Inspector — post-quantum envelope, lokaal — ROUT // MAIL"
+description: "Draai een echte X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME-envelope in je browser via lazy-geladen Rust/WebAssembly. Er wordt niets verzonden."
+canonical: https://routmail.eu/nl/inspector.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Inspector — post-quantum envelope, lokaal
+
+Een echte hybride post-quantum envelope, berekend op dit apparaat: X25519 + ML-KEM-768, HKDF-SHA256, XChaCha20-Poly1305 AEAD, PADME-lengteverhulling. De Rust/WebAssembly-kernel laadt lazy bij eerste gebruik, heeft 0 imports en verzendt niets. Demo-sleutels zijn efemeer en verlaten de pagina nooit; productiesleutels zijn native-only.
+
+## Zo controleer je het
+
+Genereer een efemeer ontvangerssleutelpaar, versleutel een bericht en ontsleutel het daarna. Wijzig één byte van de envelope en de ontsleuteling moet gesloten falen. Twee platte teksten in dezelfde PADME-bucket leveren envelopes van identieke lengte, zodat de grootte alleen de bucket verraadt.
+
+Zonder JavaScript/WebAssembly blijft deze pagina volledig leesbaar; het envelope-formaat, de groottes en de foutcodes staan gedocumenteerd op docs.rout.be. De kernel is deterministisch gegeven host-willekeur uit crypto.getRandomValues, wat eerlijk benoemd wordt omdat een demo niet mag doen alsof hij een mailclient is.
+
+Markdown-twin van https://routmail.eu/nl/inspector.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Inspecteur — enveloppe post-quantique, localement — ROUT // MAIL"
+description: "Exécutez une vraie enveloppe X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME dans votre navigateur via Rust/WebAssembly chargé paresseusement. Rien n'est envoyé."
+canonical: https://routmail.eu/fr/inspector.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Inspecteur — enveloppe post-quantique, localement
+
+Une vraie enveloppe hybride post-quantique, calculée sur cet appareil : X25519 + ML-KEM-768, HKDF-SHA256, XChaCha20-Poly1305 AEAD, bourrage PADME qui masque la longueur. Le noyau Rust/WebAssembly se charge paresseusement au premier usage, a 0 import et n'envoie rien. Les clés de démo sont éphémères et ne quittent jamais la page ; les clés de production sont native-only.
+
+## Comment le vérifier
+
+Générez une paire de clés destinataire éphémère, chiffrez un message, puis déchiffrez-le. Modifiez un octet de l'enveloppe et le déchiffrement doit échouer en mode fermé. Deux textes clairs dans le même bucket PADME produisent des enveloppes de longueur identique, de sorte que la taille ne révèle que le bucket.
+
+Sans JavaScript/WebAssembly, cette page reste entièrement lisible ; le format de l'enveloppe, les tailles et les codes d'erreur sont documentés sur docs.rout.be. Le noyau est déterministe à partir de l'aléa hôte de crypto.getRandomValues, ce qui est dit franchement parce qu'une démo ne doit pas prétendre être un client mail.
+
+Jumeau Markdown de https://routmail.eu/fr/inspector.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Inspektor — Post-Quantum-Envelope, lokal — ROUT // MAIL"
+description: "Führen Sie eine echte X25519 + ML-KEM-768 + XChaCha20-Poly1305 + PADME-Envelope im Browser aus, per lazy geladenem Rust/WebAssembly. Nichts wird gesendet."
+canonical: https://routmail.eu/de/inspector.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Inspektor — Post-Quantum-Envelope, lokal
+
+Eine echte hybride Post-Quantum-Envelope, auf diesem Gerät berechnet: X25519 + ML-KEM-768, HKDF-SHA256, XChaCha20-Poly1305 AEAD, PADME-Längenverhüllung. Der Rust/WebAssembly-Kernel lädt lazy bei erster Nutzung, hat 0 Imports und sendet nichts. Demo-Schlüssel sind ephemer und verlassen die Seite nie; Produktionsschlüssel sind native-only.
+
+## So prüfen Sie es
+
+Erzeugen Sie ein ephemeres Empfänger-Schlüsselpaar, verschlüsseln Sie eine Nachricht und entschlüsseln Sie sie dann. Verändern Sie ein Byte der Envelope, und die Entschlüsselung muss geschlossen fehlschlagen. Zwei Klartexte im selben PADME-Bucket ergeben Envelopes identischer Länge, sodass die Größe nur den Bucket verrät.
+
+Ohne JavaScript/WebAssembly bleibt diese Seite vollständig lesbar; Envelope-Format, Größen und Fehlercodes sind auf docs.rout.be dokumentiert. Der Kernel ist deterministisch gegeben Host-Zufall aus crypto.getRandomValues, was ehrlich benannt wird, weil eine Demo nicht so tun darf, als wäre sie ein Mail-Client.
+
+Markdown-Zwilling von https://routmail.eu/de/inspector.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Legal — ROUT // MAIL"
+description: "Legal identity, status and contact for ROUT // MAIL (routmail.eu). Pre-launch static site by ROUT / Delplanche."
+canonical: https://routmail.eu/legal.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Legal
+
+ROUT // MAIL (routmail.eu) is a pre-launch static site by ROUT / Delplanche. No addresses are sold, opened, or operated from this site today.
+
+## Operator and status
+
+Operator attribution: ROUT / Delplanche. Identity and handle registry: rout.be. Security contact: hallo@rout.be (see /.well-known/security.txt).
+
+This site is a design record. Statements about SMTP behaviour, tiers and policy are design commitments to be verified before launch, not a description of a running service and not an offer. When addresses open, terms will be published here before the first signup, in all four languages.
+
+## Trademarks and names
+
+ROUT, ROUT // MAIL and ROUT // POST are project names of ROUT / Delplanche. Other names on the comparison page are archetype descriptions, not endorsements or claims about named companies.
+
+Markdown twin of https://routmail.eu/legal.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Juridisch — ROUT // MAIL"
+description: "Juridische identiteit, status en contact voor ROUT // MAIL (routmail.eu). Pre-launch statische site van ROUT / Delplanche."
+canonical: https://routmail.eu/nl/legal.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Juridisch
+
+ROUT // MAIL (routmail.eu) is een pre-launch statische site van ROUT / Delplanche. Er worden vandaag geen adressen verkocht, geopend of beheerd vanuit deze site.
+
+## Exploitant en status
+
+Attributie van de exploitant: ROUT / Delplanche. Identiteit en handle-register: rout.be. Beveiligingscontact: hallo@rout.be (zie /.well-known/security.txt).
+
+Deze site is een ontwerpdocument. Uitspraken over SMTP-gedrag, tiers en beleid zijn ontwerpverbintenissen die vóór de lancering geverifieerd moeten worden, geen beschrijving van een draaiende dienst en geen aanbod. Wanneer adressen openen, worden de voorwaarden hier gepubliceerd vóór de eerste registratie, in alle vier talen.
+
+## Merken en namen
+
+ROUT, ROUT // MAIL en ROUT // POST zijn projectnamen van ROUT / Delplanche. Andere namen op de vergelijkingspagina zijn archetype-beschrijvingen, geen aanbevelingen of claims over genoemde bedrijven.
+
+Markdown-twin van https://routmail.eu/nl/legal.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Mentions légales — ROUT // MAIL"
+description: "Identité légale, statut et contact pour ROUT // MAIL (routmail.eu). Site statique pré-lancement de ROUT / Delplanche."
+canonical: https://routmail.eu/fr/legal.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Mentions légales
+
+ROUT // MAIL (routmail.eu) est un site statique pré-lancement de ROUT / Delplanche. Aucune adresse n'est vendue, ouverte ou exploitée depuis ce site aujourd'hui.
+
+## Exploitant et statut
+
+Attribution de l'exploitant : ROUT / Delplanche. Identité et registre des handles : rout.be. Contact sécurité : hallo@rout.be (voir /.well-known/security.txt).
+
+Ce site est un document de conception. Les affirmations sur le comportement SMTP, les tiers et la politique sont des engagements de conception à vérifier avant le lancement, pas la description d'un service en ligne ni une offre. Quand les adresses ouvriront, les conditions seront publiées ici avant la première inscription, dans les quatre langues.
+
+## Marques et noms
+
+ROUT, ROUT // MAIL et ROUT // POST sont des noms de projet de ROUT / Delplanche. Les autres noms sur la page de comparaison sont des descriptions d'archétypes, pas des recommandations ni des affirmations sur des entreprises nommées.
+
+Jumeau Markdown de https://routmail.eu/fr/legal.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Rechtliches — ROUT // MAIL"
+description: "Rechtliche Identität, Status und Kontakt für ROUT // MAIL (routmail.eu). Pre-Launch-Static-Site von ROUT / Delplanche."
+canonical: https://routmail.eu/de/legal.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Rechtliches
+
+ROUT // MAIL (routmail.eu) ist eine Pre-Launch-Static-Site von ROUT / Delplanche. Heute werden von dieser Site aus keine Adressen verkauft, eröffnet oder betrieben.
+
+## Betreiber und Status
+
+Betreiber-Attribution: ROUT / Delplanche. Identität und Handle-Register: rout.be. Sicherheitskontakt: hallo@rout.be (siehe /.well-known/security.txt).
+
+Diese Site ist ein Designdokument. Aussagen über SMTP-Verhalten, Tiers und Policy sind Design-Zusagen, die vor dem Start zu verifizieren sind, keine Beschreibung eines laufenden Dienstes und kein Angebot. Wenn Adressen öffnen, werden die Bedingungen hier vor der ersten Registrierung veröffentlicht, in allen vier Sprachen.
+
+## Marken und Namen
+
+ROUT, ROUT // MAIL und ROUT // POST sind Projektnamen von ROUT / Delplanche. Andere Namen auf der Vergleichsseite sind Archetyp-Beschreibungen, keine Empfehlungen oder Claims über benannte Firmen.
+
+Markdown-Zwilling von https://routmail.eu/de/legal.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Privacy — ROUT // MAIL"
+description: "This static site sets 0 cookies, makes 0 external requests and collects no analytics. The Inspector demo runs entirely on your device."
+canonical: https://routmail.eu/privacy.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# Privacy — nothing to collect
+
+This static site sets 0 cookies, makes 0 external requests, and collects no analytics. There is no account, no form, and no tracking pixel to consent to.
+
+## What happens on this site
+
+Pages are static files. Fonts, styles and the Inspector's WebAssembly kernel are served from this origin only, with subresource integrity. The theme toggle remembers your choice in local storage on your device only, after you use it; it is never sent anywhere. The Inspector demo generates ephemeral keys in page memory and sends nothing.
+
+Server logs at the eventual edge are a launch decision that will be documented here before deployment, with retention stated in days, not adjectives. Until then this site is not deployed and collects nothing.
+
+Markdown twin of https://routmail.eu/privacy.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Privacy — ROUT // MAIL"
+description: "Deze statische site plaatst 0 cookies, doet 0 externe verzoeken en verzamelt geen analytics. De Inspector-demo draait volledig op je toestel."
+canonical: https://routmail.eu/nl/privacy.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# Privacy — niets om te verzamelen
+
+Deze statische site plaatst 0 cookies, doet 0 externe verzoeken en verzamelt geen analytics. Er is geen account, geen formulier en geen trackingpixel om toestemming voor te geven.
+
+## Wat er op deze site gebeurt
+
+Pagina's zijn statische bestanden. Lettertypen, stijlen en de WebAssembly-kernel van de Inspector worden alleen vanaf deze origin geserveerd, met subresource-integriteit. De thema-schakelaar onthoudt je keuze in lokale opslag op je eigen toestel, nadat je hem gebruikt; hij wordt nooit ergens naartoe verzonden. De Inspector-demo genereert efemere sleutels in het paginageheugen en verzendt niets.
+
+Serverlogs aan de uiteindelijke rand zijn een launch-beslissing die hier gedocumenteerd wordt vóór deployment, met retentie in dagen, niet in bijvoeglijke naamwoorden. Tot dan is deze site niet gedeployed en verzamelt ze niets.
+
+Markdown-twin van https://routmail.eu/nl/privacy.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Confidentialité — ROUT // MAIL"
+description: "Ce site statique ne dépose aucun cookie, ne fait aucune requête externe et ne collecte aucune analytique. La démo Inspecteur tourne entièrement sur votre appareil."
+canonical: https://routmail.eu/fr/privacy.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# Confidentialité — rien à collecter
+
+Ce site statique ne dépose aucun cookie, ne fait aucune requête externe et ne collecte aucune analytique. Il n'y a ni compte, ni formulaire, ni pixel de suivi auquel consentir.
+
+## Ce qui se passe sur ce site
+
+Les pages sont des fichiers statiques. Polices, styles et noyau WebAssembly de l'Inspecteur sont servis depuis cette origine uniquement, avec intégrité de sous-ressource. Le commutateur de thème retient votre choix dans le stockage local de votre appareil, après que vous l'avez utilisé ; il n'est jamais envoyé nulle part. La démo Inspecteur génère des clés éphémères en mémoire de page et n'envoie rien.
+
+Les journaux serveur à la bordure finale sont une décision de lancement qui sera documentée ici avant le déploiement, avec une rétention en jours, pas en adjectifs. D'ici là, ce site n'est pas déployé et ne collecte rien.
+
+Jumeau Markdown de https://routmail.eu/fr/privacy.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Datenschutz — ROUT // MAIL"
+description: "Diese statische Site setzt 0 Cookies, macht 0 externe Anfragen und sammelt keine Analytik. Die Inspektor-Demo läuft vollständig auf Ihrem Gerät."
+canonical: https://routmail.eu/de/privacy.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# Datenschutz — nichts zu sammeln
+
+Diese statische Site setzt 0 Cookies, macht 0 externe Anfragen und sammelt keine Analytik. Es gibt kein Konto, kein Formular und kein Tracking-Pixel, dem zuzustimmen wäre.
+
+## Was auf dieser Site geschieht
+
+Seiten sind statische Dateien. Schriften, Styles und der WebAssembly-Kernel des Inspektors werden nur von dieser Origin ausgeliefert, mit Subresource-Integrität. Der Theme-Schalter merkt sich Ihre Wahl im lokalen Speicher Ihres Geräts, nachdem Sie ihn benutzt haben; sie wird nie irgendwohin gesendet. Die Inspektor-Demo erzeugt ephemere Schlüssel im Seitenspeicher und sendet nichts.
+
+Server-Logs an der späteren Kante sind eine Launch-Entscheidung, die hier vor dem Deployment dokumentiert wird, mit Aufbewahrung in Tagen, nicht in Adjektiven. Bis dahin ist diese Site nicht deployed und sammelt nichts.
+
+Markdown-Zwilling von https://routmail.eu/de/privacy.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Not found — ROUT // MAIL"
+description: "This page does not exist on routmail.eu. The handle record, unlike this URL, is tombstoned rather than recycled."
+canonical: https://routmail.eu/404.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# 404 — not found
+
+This page does not exist. A released ROUT handle is tombstoned forever; this URL is simply wrong. Start from the home page, the architecture, or the Inspector.
+
+## Where to go
+
+Home · Architecture · Security · Compare · Inspector. If you followed a link from elsewhere, the linking page is out of date — this site is pre-launch and its URLs are still settling.
+
+Markdown twin of https://routmail.eu/404.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Niet gevonden — ROUT // MAIL"
+description: "Deze pagina bestaat niet op routmail.eu. Het handle-record wordt, anders dan deze URL, getombstoned in plaats van gerecycleerd."
+canonical: https://routmail.eu/nl/404.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# 404 — niet gevonden
+
+Deze pagina bestaat niet. Een vrijgegeven ROUT-handle blijft voor altijd getombstoned; deze URL is gewoon fout. Begin op de homepagina, de architectuur of de Inspector.
+
+## Waarheen
+
+Home · Architectuur · Beveiliging · Vergelijk · Inspector. Volgde je een link van elders, dan is de linkende pagina verouderd — deze site is pre-launch en haar URL's zijn nog niet definitief.
+
+Markdown-twin van https://routmail.eu/nl/404.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Introuvable — ROUT // MAIL"
+description: "Cette page n'existe pas sur routmail.eu. L'enregistrement du handle, contrairement à cette URL, est tombstoné plutôt que recyclé."
+canonical: https://routmail.eu/fr/404.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# 404 — introuvable
+
+Cette page n'existe pas. Un handle ROUT libéré est tombstoné pour toujours ; cette URL est simplement fausse. Partez de la page d'accueil, de l'architecture ou de l'Inspecteur.
+
+## Où aller
+
+Accueil · Architecture · Sécurité · Comparer · Inspecteur. Si vous avez suivi un lien venu d'ailleurs, la page qui lie est dépassée — ce site est en pré-lancement et ses URL ne sont pas encore définitives.
+
+Jumeau Markdown de https://routmail.eu/fr/404.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Nicht gefunden — ROUT // MAIL"
+description: "Diese Seite existiert nicht auf routmail.eu. Der Handle-Datensatz wird, anders als diese URL, tombstoned statt recycelt."
+canonical: https://routmail.eu/de/404.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# 404 — nicht gefunden
+
+Diese Seite existiert nicht. Ein freigegebener ROUT-Handle bleibt für immer tombstoned; diese URL ist einfach falsch. Beginnen Sie auf der Startseite, der Architektur oder dem Inspektor.
+
+## Wohin
+
+Start · Architektur · Sicherheit · Vergleich · Inspektor. Sind Sie einem Link von anderswo gefolgt, ist die verlinkende Seite veraltet — diese Site ist Pre-Launch und ihre URLs sind noch nicht endgültig.
+
+Markdown-Zwilling von https://routmail.eu/de/404.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
+
+---
+title: "Temporary error — ROUT // MAIL"
+description: "A temporary error on routmail.eu. Static pages should not do this; if you see it after launch, it is a bug worth reporting to hallo@rout.be."
+canonical: https://routmail.eu/50x.html
+lang: en
+org_id: https://rout.be/#org
+status: pre-launch, not deployed
+---
+
+# 50x — temporary error
+
+Something failed serving a static page, which should not happen. Retry once; if it persists after launch, report it to hallo@rout.be with the URL and time.
+
+## Honest status
+
+Pre-launch this page exists so the edge has a designed answer instead of a server default. No mail, keys, or accounts are affected by a static-site error: this origin holds none of those.
+
+Markdown twin of https://routmail.eu/50x.html · ROUT / Delplanche · pre-launch, not deployed.
+
+---
+title: "Tijdelijke fout — ROUT // MAIL"
+description: "Een tijdelijke fout op routmail.eu. Statische pagina's horen dit niet te doen; zie je dit na de lancering, dan is het een bug die het melden waard is aan hallo@rout.be."
+canonical: https://routmail.eu/nl/50x.html
+lang: nl
+org_id: https://rout.be/#org
+status: pre-launch, niet gedeployed
+---
+
+# 50x — tijdelijke fout
+
+Er ging iets mis bij het serveren van een statische pagina, wat niet hoort te gebeuren. Probeer het één keer opnieuw; blijft het na de lancering aanhouden, meld het dan aan hallo@rout.be met de URL en het tijdstip.
+
+## Eerlijke status
+
+Pre-launch bestaat deze pagina zodat de rand een ontworpen antwoord heeft in plaats van een serverstandaard. Geen mail, sleutels of accounts worden geraakt door een fout van de statische site: deze origin bewaart er geen.
+
+Markdown-twin van https://routmail.eu/nl/50x.html · ROUT / Delplanche · pre-launch, niet gedeployed.
+
+---
+title: "Erreur temporaire — ROUT // MAIL"
+description: "Une erreur temporaire sur routmail.eu. Les pages statiques ne devraient pas faire cela ; si vous la voyez après le lancement, c'est un bug à signaler à hallo@rout.be."
+canonical: https://routmail.eu/fr/50x.html
+lang: fr
+org_id: https://rout.be/#org
+status: pré-lancement, non déployé
+---
+
+# 50x — erreur temporaire
+
+Quelque chose a échoué en servant une page statique, ce qui ne devrait pas arriver. Réessayez une fois ; si cela persiste après le lancement, signalez-le à hallo@rout.be avec l'URL et l'heure.
+
+## Statut honnête
+
+En pré-lancement, cette page existe pour que la bordure ait une réponse conçue plutôt qu'un défaut serveur. Aucun mail, aucune clé, aucun compte n'est affecté par une erreur du site statique : cette origine n'en conserve aucun.
+
+Jumeau Markdown de https://routmail.eu/fr/50x.html · ROUT / Delplanche · pré-lancement, non déployé.
+
+---
+title: "Temporärer Fehler — ROUT // MAIL"
+description: "Ein temporärer Fehler auf routmail.eu. Statische Seiten sollten das nicht tun; sehen Sie ihn nach dem Start, ist es ein Bug, der eine Meldung an hallo@rout.be wert ist."
+canonical: https://routmail.eu/de/50x.html
+lang: de
+org_id: https://rout.be/#org
+status: Pre-Launch, nicht deployed
+---
+
+# 50x — temporärer Fehler
+
+Beim Ausliefern einer statischen Seite ist etwas fehlgeschlagen, was nicht geschehen sollte. Versuchen Sie es einmal erneut; bleibt es nach dem Start bestehen, melden Sie es an hallo@rout.be mit URL und Uhrzeit.
+
+## Ehrlicher Status
+
+Pre-Launch existiert diese Seite, damit die Kante eine entworfene Antwort hat statt eines Server-Defaults. Keine Mail, keine Schlüssel, keine Konten sind von einem Fehler der statischen Site betroffen: Diese Origin hält keine davon.
+
+Markdown-Zwilling von https://routmail.eu/de/50x.html · ROUT / Delplanche · Pre-Launch, nicht deployed.

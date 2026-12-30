@@ -306,3 +306,17 @@ f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signa
 f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature005.json:generic-api-key:7
 # fake DKIM fixture in launch-gate first commit, removed in follow-up, assembled at runtime now
 2e4a16453eed933726e2a09e13e57f822260030c:ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key.pem:private-key:1
+
+# [false-positive] ops/tier-sss-20261230/site/discovery/PROVENANCE.json
+# Public provenance manifest: filename containing "api" (preview/oEmbed
+# assets) mapped to its published SHA-256 hex digest. No credential;
+# generic-api-key matches the api+hash shape. Reviewed 2026-12-30
+# (Track 1) from the redacted CI finding report, exact fingerprints only.
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:32
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:40
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:48
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:56
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:65
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:69
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:73
+6e532a9c9b958f81c5ac385b8cd527cbdedd667c:ops/tier-sss-20261230/site/discovery/PROVENANCE.json:generic-api-key:77

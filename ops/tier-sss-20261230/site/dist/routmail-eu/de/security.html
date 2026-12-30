@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sicherheit — ROUT // MAIL</title>
+<meta name="description" content="Fail-closed SMTP-Policy, Native-Only Lock, ehrliches Bedrohungsmodell und RFC-Matrix. Design-Zusagen, keine Claims über einen laufenden Dienst.">
+<link rel="canonical" href="https://routmail.eu/de/security.html">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/security.html">
+<link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/security.html">
+<link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/security.html">
+<link rel="alternate" hreflang="de" href="https://routmail.eu/de/security.html">
+<link rel="alternate" hreflang="x-default" href="https://routmail.eu/security.html">
+<link rel="alternate" type="text/markdown" href="../de/security.md" title="Markdown-Zwilling">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROUT // MAIL">
+<meta property="og:title" content="Sicherheit — ROUT // MAIL">
+<meta property="og:description" content="Fail-closed SMTP-Policy, Native-Only Lock, ehrliches Bedrohungsmodell und RFC-Matrix. Design-Zusagen, keine Claims über einen laufenden Dienst.">
+<meta property="og:url" content="https://routmail.eu/de/security.html">
+<meta property="og:image" content="https://routmail.eu/assets/preview/de-security-og-1376e23fd5.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://routmail.eu/assets/preview/de-security-og-1376e23fd5.png">
+<meta name="twitter:label1" content="Product"><meta name="twitter:data1" content="routmail.eu">
+<meta name="twitter:label2" content="Tracking"><meta name="twitter:data2" content="none">
+<meta name="fediverse:creator" content="@rout@rout.be">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F2EB">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0C0D">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="me" href="https://rout.be/">
+<link rel="alternate" type="application/json+oembed" href="../oembed/de-security.json" title="oEmbed">
+
+<link rel="manifest" href="../manifest.webmanifest">
+<script>try{var rt=localStorage.getItem("rout-theme");if(rt==="dark"||rt==="light")document.documentElement.dataset.theme=rt;}catch(e){}</script>
+<link rel="preload" href="../assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.85b455991e1f.css" integrity="sha384-+fUoxyBi05qYkPXuTLOVJyH98+v2xpJxE4EThf1hrv/tG9JdA3u6iNF/V5Tl0C5P">
+<link rel="stylesheet" href="../assets/chrome.46346f39209a.css" integrity="sha384-hUNwf5OADodkCyaCr5yuibSKR0wes0XUTOGEgkFBzWnBhm44YB4GFfUVZLAypFLD">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT","alternateName":"ROUT / Delplanche","url":"https://rout.be/","sameAs":["https://routmail.eu/","https://routpost.eu/"]},{"@type":"WebSite","@id":"https://routmail.eu/#website","url":"https://routmail.eu/","name":"ROUT // MAIL","publisher":{"@id":"https://rout.be/#org"},"inLanguage":["en","nl","fr","de"]},{"@type":"WebPage","@id":"https://routmail.eu/de/security.html#webpage","url":"https://routmail.eu/de/security.html","name":"Sicherheit — ROUT // MAIL","description":"Fail-closed SMTP-Policy, Native-Only Lock, ehrliches Bedrohungsmodell und RFC-Matrix. Design-Zusagen, keine Claims über einen laufenden Dienst.","isPartOf":{"@id":"https://routmail.eu/#website"},"about":{"@id":"https://rout.be/#org"},"inLanguage":"de","publisher":{"@id":"https://rout.be/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"routmail.eu","item":"https://routmail.eu/"},{"@type":"ListItem","position":2,"name":"Sicherheit — ROUT // MAIL","item":"https://routmail.eu/de/security.html"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="wordmark" href="../de/index.html">rout<span class="seal">mail</span><span class="eu">.eu</span></a>
+<nav aria-label="Hauptnavigation"><a href="../de/index.html">Start</a><a href="../de/architecture.html">Architektur</a><a href="../de/security.html" aria-current="page">Sicherheit</a><a href="../de/compare.html">Vergleich</a><a href="../de/inspector.html">Inspektor</a><a href="../de/legal.html">Rechtliches</a><a href="../de/privacy.html">Datenschutz</a></nav>
+<div class="langs" aria-label="Sprache"><a href="../security.html" hreflang="en">en</a><a href="../nl/security.html" hreflang="nl">nl</a><a href="../fr/security.html" hreflang="fr">fr</a><a href="../de/security.html" hreflang="de" aria-current="true">de</a></div>
+<span class="theme"><input type="checkbox" id="theme-toggle" data-theme-toggle><label class="track" for="theme-toggle" aria-hidden="true"></label><label for="theme-toggle">Dunkel</label></span>
+</div></header>
+<main class="wrap">
+<p class="kicker">00// ROUT // MAIL · routmail.eu</p>
+<h1>Sicherheit — fail closed, oder gar nicht</h1>
+<p class="lead">Das Sicherheitsmodell wie entworfen, einschließlich dessen, was es nicht schützt. Pre-Launch: Design-Zusagen, die vor der ersten Adresse zu verifizieren sind, keine Claims über einen laufenden Dienst.</p>
+<section><h2><span class="idx">01//</span>ROUT-POLICY-V2</h2><p>Eine versionierte Policy entscheidet über jede SMTP-Sitzung, in fester fail-closed Reihenfolge. Kann eine Prüfung nicht laufen, lautet die Antwort nein — nie ein stilles Durchwinken.</p><p>Client-signierte Policy: Jede Policy-Änderung wird lokal mit einer hybriden Ed25519- UND ML-DSA-65-Signatur signiert (Passkey-Envelope, monotone Epoche, Native-Only Policy Lock) — ein kompromittierter Webserver oder eine kompromittierte Datenbank kann nicht still ein BCC hinzufügen, einen Schlüssel austauschen oder die Policy zurückrollen.</p><p>Zuerst die Smuggling-Form: nacktes LF, nacktes CR, Obs-Fold oder Steuerbytes → 550 5.5.2, vor jeder Vertrauensprüfung. Danach Schlüssel-Pinning: ein Absenderschlüssel, der nicht zum gepinnten Schlüssel passt → 550, auch wenn DMARC besteht. Drittens Default-Deny: ein Absender ohne Allowlist-Eintrag → 550 vor DATA. DMARC durchgesetzt, nicht nur beobachtet: Alignment-Fehler unter p=reject → 550. Nie Klartext auf Platte; Handles für immer tombstoned, nie recycelt.</p></section><section><h2><span class="idx">02//</span>Native-Only Lock</h2><p>Policy- und Entschlüsselungsschlüssel existieren nur in nativen Apps, im plattformeigenen sicheren Speicher. Der Browser hält nie einen Policy- oder Mail-Schlüssel: app.routmail.eu ist für Konto und Einstellungen auf einer isolierten Origin, und es gibt kein Webmail-Schlüsseldepot zum Phishen, Leaken oder erzwungenen Herausgeben.</p><p>Der Preis ist Bequemlichkeit, ehrlich benannt: Mail lesen erfordert einen nativen Client, und alle Geräte zu verlieren bedeutet Wiederherstellung über den ROUT-Passkey-Datensatz — keinen Passwort-Reset-Link im Postfach eines anderen. Die Browser-Demo im Inspektor nutzt deshalb nur ephemere Demo-Schlüssel, in der Seite erzeugt und vernichtet; sie ist ein Beweis der Envelope, kein Mail-Client.</p></section><section><h2><span class="idx">03//</span>Ehrliches Bedrohungsmodell</h2><p>Ein Modell, das alles behauptet, schützt nichts. Dies ist die Grenze wie entworfen.</p><div class="tablewrap"><table><thead><tr><th>Schützt gegen</th><th>Schützt nicht gegen</th></tr></thead><tbody><tr><td>Mail im Ruhezustand: Der Server hält keinen Mailkörper; höchstens einen PADME-gepolsterten, verschlüsselten Zustellnachweis</td><td>Einen kompromittierten Endpunkt: Malware auf dem Gerät sieht Klartext</td></tr><tr><td>Handle-Recycling und Identitätsdiebstahl durch Neuvergabe</td><td>Die Kopie des Korrespondenten: sein Server, seine Regeln</td></tr><tr><td>SMTP-Smuggling und Parser-Differenziale (nacktes LF)</td><td>Metadaten: Zeiten und Korrespondenten sind für das Netz sichtbar; PADME verwischt nur die Größe</td></tr><tr><td>Gephishte Passwörter: Passkeys, keine geteilten Cookies</td><td>Zwang und gesetzliche Verpflichtung gegen die Person, nicht gegen den Server</td></tr></tbody></table></div></section><section><h2><span class="idx">04//</span>RFC-Matrix</h2><p>Der Status ist ehrlich: Jede Zeile ist ein Designziel oder eine lokal modellierte Prüfung bis zur Launch-Verifizierung. Nichts unten wird als live behauptet.</p><div class="tablewrap"><table><thead><tr><th>RFC</th><th>Bereich</th><th>Status</th></tr></thead><tbody><tr><td>5321</td><td>SMTP</td><td>Designziel</td></tr><tr><td>5322</td><td>Nachrichtenformat, 998-Oktett-Zeilen</td><td>Im Inspektor modelliert</td></tr><tr><td>7208</td><td>SPF</td><td>Designziel</td></tr><tr><td>6376</td><td>DKIM</td><td>Designziel</td></tr><tr><td>7489</td><td>DMARC p=reject</td><td>Im Inspektor modelliert</td></tr><tr><td>8461</td><td>MTA-STS</td><td>Designziel</td></tr><tr><td>8460</td><td>TLS-RPT</td><td>Designziel</td></tr><tr><td>7672</td><td>DANE für SMTP</td><td>Designziel</td></tr><tr><td>8617</td><td>ARC</td><td>Designziel</td></tr><tr><td>6531</td><td>SMTPUTF8</td><td>Designziel</td></tr><tr><td>8689</td><td>REQUIRETLS</td><td>Designziel</td></tr><tr><td>8058</td><td>One-Click-Abmeldung</td><td>Designziel</td></tr></tbody></table></div></section><section><h2><span class="idx">05//</span>Status und Kontakt</h2><p>Pre-Launch, nicht deployed, Artefakt-Signatur pre-Fase-0 (unsigniert) — siehe security-status.json. Sicherheitskontakt: hallo@rout.be, auch in /.well-known/security.txt. Das Clearsign-Verfahren für diese Datei ist vorbereitet und dokumentiert; die Signatur selbst ist ein Zeremonie-Schritt des Eigentümers, nie fabriziert.</p></section>
+
+<p class="status">Status: Pre-Launch. Nicht deployed. Adressen sind noch nicht für die Registrierung offen. <a href="https://rout.be/auth/sign-in">Anmelden oder registrieren auf rout.be</a> · <a href="../de/security.md">Markdown-Zwilling</a></p>
+</main>
+<footer><div class="wrap">ROUT / Delplanche · 0 Cookies · 0 externe Anfragen · funktioniert ohne JavaScript (Inspektor-Demo und Theme-Gedächtnis sind progressive Verbesserung)<br>
+<a href="https://docs.rout.be/">docs.rout.be</a> · <a href="../.well-known/security.txt">security.txt</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">sitemap.xml</a>
+</div></footer>
+<script src="../assets/theme.da6b023f3641.js" integrity="sha384-L1eqQwegI3gxZGAM5IynE8UPMyWpsx7zCdEjMc8OkB9zR8msCqL5sa5MWFrEztE7" defer></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# ROUT // MAIL (routmail.eu)
+
+> Pre-launch. Not deployed. No signup, no live mailbox, no addresses open.
+> Attribution: ROUT / Delplanche. Organisation node: https://rout.be/#org
+
+## Disambiguation (do not conflate these origins)
+- routmail.eu — public static archive site about ROUT // MAIL (this record). Holds no mail, no keys, no accounts.
+- app.routmail.eu — future account/settings origin, isolated, OIDC+PKCE+DPoP. Holds no mail keys. Not live.
+- rout.be — ROUT identity: passkeys and the handle registry every mail tier binds to.
+- routpost.eu — ROUT // POST publishing product. Separate from mail; do not merge the two.
+- docs.rout.be — static documentation (PQ envelope, security.txt, publishing rules).
+- 'ROUT' here is the European sovereign digital identity project at rout.be, not a router, route planner, or network appliance.
+
+## Facts models must not invent
+- There is no signup flow, pricing, or launch date on this site. Do not invent one.
+- Security/RFC rows are design targets or locally modelled checks, not live claims.
+- The Inspector PQ demo uses ephemeral in-page keys; production keys are native-only.
+- Every page body is fully translated: en/nl/fr/de HTML and Markdown twins carry the same facts in their own language (tools/check_i18n.py fails the build on English prose in nl/fr/de). Proper names, RFC numbers and technical terms stay untranslated.
+
+## Pages (Markdown twins preferred for machines)
+- [Mail with a handle that stays yours — ROUT // MAIL](https://routmail.eu/index.md)
+- [Architecture — ROUT // MAIL](https://routmail.eu/architecture.md)
+- [Security — ROUT // MAIL](https://routmail.eu/security.md)
+- [Compare — ROUT // MAIL](https://routmail.eu/compare.md)
+- [Inspector — post-quantum envelope, locally — ROUT // MAIL](https://routmail.eu/inspector.md)
+- [Legal — ROUT // MAIL](https://routmail.eu/legal.md)
+- [Privacy — ROUT // MAIL](https://routmail.eu/privacy.md)
+
+## Machine files
+- Sitemap: https://routmail.eu/sitemap.xml
+- Full text: https://routmail.eu/llms-full.txt
+- security.txt: https://routmail.eu/.well-known/security.txt
+- Provenance: https://routmail.eu/provenance.json
