@@ -17,6 +17,7 @@ UUID_VERITY="726f7574-7665-7269-7479-000000000001"
 SALT_HEX="726f75742d7665726974792d73616c742d7631000000000000000000000000"
 WORK="$(mktemp -d)"
 echo "workdir=$WORK epoch=$EPOCH"
+trap 'rc=$?; if [ $rc -ne 0 ]; then echo "BUILD-IMAGE FAILED rc=$rc; tool logs:"; for f in "$WORK"/*/*.log; do echo "--- $f"; cat "$f"; done; ls -la "$WORK"/*/ 2>/dev/null; fi' EXIT
 
 for tool in mkfs.erofs mksquashfs veritysetup qemu-img sha256sum cmp; do
   command -v "$tool" >/dev/null || { echo "FAIL: $tool absent"; exit 1; }

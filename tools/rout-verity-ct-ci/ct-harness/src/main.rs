@@ -110,9 +110,11 @@ fn verdict(name: &str, choice: Choice) -> bool {
     ok
 }
 
-fn run_ct() -> i32 {
+fn run_ct(only: &str) -> i32 {
+    let want = |op: &str| only == "all" || only == op;
     let mut all_ok = true;
 
+    if want("subtle") {
     // 1. subtle ct_eq + conditional select on a secret tag
     //    (envelope/policy verdict path shape).
     let mut secret_tag = [0x5au8; 32];
@@ -127,6 +129,8 @@ fn run_ct() -> i32 {
     all_ok &= verdict("subtle_ct_eq", eq);
     secret_tag.zeroize();
 
+    }
+    if want("feldman") {
     // 2. Feldman-VSS scalar path (#371 kernel shape): secret
     //    scalar from wide bytes, ristretto basepoint multiply,
     //    compare compressed points in constant time.
@@ -144,6 +148,8 @@ fn run_ct() -> i32 {
     all_ok &= verdict("feldman_ristretto_verify", compressed.ct_eq(&public_compressed));
     wide.zeroize();
 
+    }
+    if want("x25519") {
     // 3. X25519 with a secret static scalar (PQ-envelope hybrid
     //    classical half). Shared secret stays tainted; only its
     //    equality verdict against the public recomputation is
@@ -160,6 +166,8 @@ fn run_ct() -> i32 {
     );
     secret_scalar.zeroize();
 
+    }
+    if want("mlkem") {
     // 4. ML-KEM-768 decapsulation (PQ-envelope post-quantum half,
     //    FO transform + implicit rejection) with a tainted
     //    decapsulation-key seed. Keygen from the seed is part of
@@ -187,6 +195,8 @@ fn run_ct() -> i32 {
     all_ok &= verdict("mlkem768_implicit_rejection", !still_equal);
     seed.zeroize();
 
+    }
+    if want("aead") {
     // 5. ChaCha20-Poly1305 envelope AEAD with a tainted key:
     //    seal + open; tag verification inside the crate must not
     //    branch on secret-derived bytes. Plaintext verdict only.
@@ -212,6 +222,8 @@ fn run_ct() -> i32 {
     opened_verdict.zeroize();
     key_bytes.zeroize();
 
+    }
+    if want("sha256") {
     // 6. SHA-256 of tainted input, digest compared in constant
     //    time (transcript/commitment shape).
     let mut transcript_secret = [0x10u8; 48];
@@ -221,6 +233,7 @@ fn run_ct() -> i32 {
     all_ok &= verdict("sha256_transcript", digest.ct_eq(&public_digest));
     transcript_secret.zeroize();
 
+    }
     println!(
         "ct-harness ct {}",
         if all_ok { "PASS" } else { "FAIL" }
@@ -279,7 +292,8 @@ fn main() {
         running_on_valgrind()
     );
     let code = match mode.as_str() {
-        "ct" => run_ct(),
+        "ct" => run_ct("all"),
+        m if m.starts_with("ct-") => run_ct(&m[3..]),
         "leaky-canary" => run_leaky_canary(),
         "zeroize" => run_zeroize(),
         other => {
