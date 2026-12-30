@@ -1,7 +1,7 @@
 //! ROUT core suite — MPL-2.0, Sans-IO, `no_std` + alloc,
 //! `forbid(unsafe_code)`.
 //!
-//! Four isolated building blocks for the ROUT sovereign identity
+//! Isolated building blocks for the ROUT sovereign identity
 //! core, each with its guarantees stated in its module docs and
 //! its limits stated just as plainly:
 //!
@@ -12,20 +12,26 @@
 //!   canonical binary framing with no sender/recipient identity
 //!   fields, PADME length buckets, hybrid X25519 + ML-KEM-768
 //!   AEAD envelope, 7-day retention ring.
-//! - [`pdfsign`]: Sovereign Sign PDF ByteRange anti-shadow
-//!   structural verifier (Hide / Replace / Hide-and-Replace,
-//!   trailing annotations and AcroForm).
-//! - [`quota`] + [`quota_blind`]: unlinkable anti-abuse quota —
-//!   RFC 9474 blind-token issuance quota and nullifier spend
-//!   ledger with double-spend slashing, no identity on the spend
-//!   side.
+//! - Sovereign Sign: [`pdfsign`] ByteRange anti-shadow gate,
+//!   [`pdfxref`] real xref-table/xref-stream/object-stream
+//!   parser with limits and byte-span accounting, [`pdfdiff`]
+//!   incremental object-diff anti-shadow classification,
+//!   [`der`] strict ASN.1 DER reader, [`cms`] CMS SignedData +
+//!   ESSCertIDv2 + RFC 3161 timestamp-token verification.
+//! - [`quota`] + `voprf` + `quota_voprf` (feature `voprf`):
+//!   unlinkable anti-abuse quota — own RFC 9497 VOPRF
+//!   (ristretto255-SHA512, official test vectors), issuance
+//!   quota and nullifier spend ledger with double-spend
+//!   slashing, no identity on the spend side. (Replaces the
+//!   blind-RSA adapter; no RSA remains in the crate.)
 //!
 //! Feature split (verification boundary): default is pure
 //! policy/state/parser code that Kani proves and cargo-fuzz
 //! exercises; `primitives` adds the audited crypto crates;
-//! `quota-blind` adds the std-only blind-RSA adapter. Randomness
-//! is always caller-supplied uniform bytes — the core never calls
-//! an OS RNG.
+//! `voprf` adds curve25519-dalek group arithmetic under the own
+//! RFC 9497 protocol implementation. Randomness is always
+//! caller-supplied uniform bytes — the core never calls an OS
+//! RNG.
 //!
 //! Attribution: ROUT / Delplanche.
 
@@ -33,21 +39,25 @@
 #![forbid(unsafe_code)]
 
 extern crate alloc;
-#[cfg(feature = "quota-blind")]
-extern crate std;
 
+pub mod cms;
+pub mod der;
 pub mod encoding;
 #[cfg(feature = "primitives")]
 pub mod envelope;
 pub mod gf256;
 pub mod ledger;
+pub mod pdfdiff;
 pub mod pdfsign;
+pub mod pdfxref;
 pub mod quota;
-#[cfg(feature = "quota-blind")]
-pub mod quota_blind;
+#[cfg(feature = "voprf")]
+pub mod quota_voprf;
 #[cfg(feature = "primitives")]
 pub mod recovery;
 pub mod shamir;
+#[cfg(feature = "voprf")]
+pub mod voprf;
 
 #[cfg(kani)]
 mod kani_harnesses;

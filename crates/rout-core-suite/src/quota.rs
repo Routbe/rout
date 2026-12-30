@@ -1,13 +1,13 @@
-//! Unlinkable anti-abuse quota: blind-token state machine.
+//! Unlinkable anti-abuse quota: VOPRF-token state machine.
 //!
-//! The cryptography is RFC 9474 blind RSA (adapter in
-//! [`crate::quota_blind`], feature `quota-blind`): the client
-//! blinds a token message, the issuer signs the blinded value
-//! without seeing the token, the client unblinds and later spends
-//! the (token, signature) pair. The issuer cannot link a spend to
-//! an issuance — that unlinkability is the blind signature's
-//! property, and the adapter test asserts the issuer's view
-//! contains neither the token id nor the nullifier.
+//! The cryptography is the own RFC 9497 VOPRF (adapter in
+//! [`crate::quota_voprf`], feature `voprf`): the client blinds
+//! a token message, the issuer blind-evaluates without seeing
+//! the token, the client finalizes (DLEQ proof verified) and
+//! later spends by presenting the output. The issuer cannot
+//! link a spend to an issuance — that unlinkability is the
+//! VOPRF's property, and the adapter test asserts the issuer's
+//! view contains neither the token id nor the nullifier.
 //!
 //! This module is the pure state machine around it:
 //! - **Issuance quota** ([`IssuerQuota`]): how many tokens an
@@ -21,13 +21,17 @@
 //!   that a double-spent token is worthless to everyone, including
 //!   a buyer. Anyone claiming identity-level slashing on top of
 //!   unlinkable tokens is selling linkage back in.
-//! - Tokens are bound to (epoch, scope) inside the signed message,
-//!   so a token minted for one epoch/scope cannot be replayed into
-//!   another; the ledger additionally rejects wrong-epoch spends.
+//! - Tokens are bound to (epoch, scope) inside the blinded
+//!   message, so a token minted for one epoch/scope cannot be
+//!   replayed into another; the ledger additionally rejects
+//!   wrong-epoch spends.
 //!
-//! Nullifier derivation is domain-separated SHA-256 over the
-//! client-chosen 32-byte token id, epoch and scope. The token id
-//! itself is never stored by the ledger.
+//! The legacy nullifier derivation below (domain-separated
+//! SHA-256 over token id/epoch/scope) remains for the state
+//! machine's own tests; the VOPRF adapter derives spend
+//! nullifiers from the VOPRF output instead
+//! (`quota_voprf::nullifier_from_output`), so the ledger never
+//! needs the token id.
 
 use sha2::{Digest, Sha256};
 
@@ -35,7 +39,7 @@ pub const TOKEN_ID_LEN: usize = 32;
 const MSG_DOMAIN: &[u8] = b"ROUT-QUOTA-v1";
 const NULL_DOMAIN: &[u8] = b"ROUT-QUOTA-NULL-v1";
 
-/// Canonical token message that gets blind-signed:
+/// Canonical token message that gets blind-evaluated:
 /// `domain || epoch(4 BE) || scope(2 BE) || token_id(32)`.
 pub fn token_message(epoch: u32, scope: u16, token_id: &[u8; TOKEN_ID_LEN]) -> [u8; 51] {
     let mut out = [0u8; 51];
@@ -103,8 +107,8 @@ impl IssuerQuota {
         }
     }
 
-    /// Reserve one issuance. Call before blind-signing; a failed
-    /// signing after reservation burns quota (fail-closed: quota
+    /// Reserve one issuance. Call before blind-evaluating; a failed
+    /// evaluation after reservation burns quota (fail-closed: quota
     /// can be re-granted by policy, un-issuing a token cannot).
     pub fn try_issue(&mut self) -> Result<(), Error> {
         if self.issued >= self.limit {
@@ -166,11 +170,11 @@ impl<const CAP: usize> SpendLedger<CAP> {
         }
     }
 
-    /// Record a spend whose blind signature has already been
-    /// verified by the caller (adapter). Signature verification is
+    /// Record a spend whose VOPRF output has already been
+    /// verified by the caller (adapter). Output verification is
     /// deliberately outside the state machine so Kani can prove the
-    /// transitions without RSA in the loop; the integration test
-    /// wires verify-then-spend end to end.
+    /// transitions without group arithmetic in the loop; the
+    /// integration test wires verify-then-spend end to end.
     pub fn spend(
         &mut self,
         epoch: u32,

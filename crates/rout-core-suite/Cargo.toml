@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "MPL-2.0"
-description = "ROUT core suite (MPL-2.0, Sans-IO): constant-time GF(256) Shamir k-of-n recovery with checksummed human encoding and Argon2id wrap, ZK E2EE delivery ledger (canonical binary, PADME buckets, hybrid X25519+ML-KEM-768 AEAD, 7-day ring), Sovereign Sign PDF ByteRange anti-shadow verifier, unlinkable anti-abuse blind-token quota state machine. no_std + alloc, forbid unsafe."
+description = "ROUT core suite (MPL-2.0, Sans-IO): constant-time GF(256) Shamir recovery, ZK E2EE delivery ledger, Sovereign Sign PDF verification (ByteRange anti-shadow, real xref/object-stream parser, incremental object-diff classification, strict DER CMS/ESSCertIDv2/RFC3161), unlinkable quota over own RFC 9497 VOPRF ristretto255. no_std + alloc, forbid unsafe."
 
 # Exact pins, like crates/rout-crypto-core: the committed Cargo.lock is
 # the reproducible dependency set.
@@ -13,15 +13,16 @@ description = "ROUT core suite (MPL-2.0, Sans-IO): constant-time GF(256) Shamir 
 # - default: pure policy/state/parser code only (GF(256) Shamir,
 #   human encoding, PADME/canonical ledger framing + 7-day ring,
 #   PDF ByteRange verifier, quota state machine). This is what Kani
-#   proves symbolically and cargo-fuzz exercises; curve/KEM/RSA
+#   proves symbolically and cargo-fuzz exercises; curve/KEM
 #   arithmetic would make bounded model checking vacuous.
 # - `primitives`: real audited crates only (RustCrypto Argon2id,
 #   XChaCha20-Poly1305, HKDF/SHA-256; dalek X25519; RustCrypto
-#   ML-KEM-768). No hand-rolled primitive cryptography anywhere.
-# - `quota-blind`: RFC 9474 blind RSA (blind-rsa-signatures) adapter
-#   for the quota tokens. That crate is std-only, so this feature is
-#   the one place the suite needs std; the state machine itself is
-#   no_std. CI tests/builds --all-features.
+#   ML-KEM-768). No hand-rolled primitive cryptography (parsers/DEFLATE are own, bounded, fuzzed).
+# - `voprf`: own RFC 9497 VOPRF protocol (ristretto255-SHA512)
+#   over curve25519-dalek group arithmetic, replacing the
+#   blind-RSA adapter (removed entirely: no RSA dependency
+#   remains). no_std + alloc like the rest. CI tests/builds
+#   --all-features.
 #
 # Randomness is Sans-IO: every operation that needs entropy takes
 # caller-supplied uniform bytes (Shamir coefficients, ephemeral
@@ -38,12 +39,7 @@ chacha20poly1305 = { version = "=0.11.0", default-features = false, features = [
 hkdf = { version = "=0.12.4", default-features = false, optional = true }
 x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"], optional = true }
 ml-kem = { version = "=0.3.8", default-features = false, features = ["alloc", "zeroize"], optional = true }
-blind-rsa-signatures = { version = "=0.18.0", default-features = false, optional = true }
-# Resolution pin only, same as crates/rout-privacy-pass:
-# blind-rsa-signatures 0.18.0 builds against rsa 0.10.0-rc.18's
-# PrivateKeyParts trait; rsa 0.10.0 final changed that trait.
-rsa = { version = "=0.10.0-rc.18", optional = true }
-pkcs1 = { version = "=0.8.0-rc.4", optional = true }
+curve25519-dalek = { version = "=4.1.4", default-features = false, features = ["alloc", "zeroize"], optional = true }
 
 [features]
 default = []
@@ -54,7 +50,7 @@ primitives = [
     "dep:x25519-dalek",
     "dep:ml-kem",
 ]
-quota-blind = ["dep:blind-rsa-signatures", "dep:rsa", "dep:pkcs1"]
+voprf = ["dep:curve25519-dalek"]
 
 [dev-dependencies]
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
