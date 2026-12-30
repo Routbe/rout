@@ -59,6 +59,15 @@ pub enum Error {
     /// unsigned territory, where it could overlay/replace signed
     /// rendering.
     UnsignedAnnotation,
+    /// Active / hostile content inside the signed region:
+    /// JavaScript, launch/URI/remote actions, embedded files, XFA,
+    /// object streams (which hide objects from structural scan),
+    /// an encryption dictionary, a `/Prev` incremental-update
+    /// chain, or a DocMDP certification dictionary. Signed does
+    /// not mean safe to render; this gate rejects rather than
+    /// flags, because a flag a renderer may ignore is how signed
+    /// hostile content executes.
+    ActiveContent,
 }
 
 /// What the structural gate established. `signed_ranges` are the
@@ -156,15 +165,140 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     !find_all(haystack, needle).is_empty()
 }
 
+/// One PDF name token: byte offset of the `/`, the raw spelling, and
+/// the spelling with `#xx` hex escapes decoded (`/Byte#52ange` is
+/// the name `ByteRange` to every PDF reader).
+struct NameToken {
+    at: usize,
+    raw: Vec<u8>,
+    decoded: Vec<u8>,
+}
+
+fn hex_digit(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Lexically scan PDF name tokens. This is deliberately not a full
+/// object-graph parse (see module docs): names inside literal
+/// strings or content streams can false-positive, which fails
+/// closed, and names hidden inside compressed streams are not
+/// seen — which is why `/ObjStm` itself is rejected below, and why
+/// this gate must run alongside, not instead of, a real parser in
+/// the renderer. What it guarantees is that no *lexically visible*
+/// active-content name, in any hex-escaped spelling, passes.
+fn scan_names(haystack: &[u8]) -> Vec<NameToken> {
+    let is_delimiter = |b: u8| {
+        matches!(
+            b,
+            0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ' | b'(' | b')' | b'<' | b'>' | b'['
+                | b']' | b'{' | b'}' | b'/' | b'%'
+        )
+    };
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < haystack.len() {
+        if haystack[i] != b'/' {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        i += 1;
+        let name_start = i;
+        while i < haystack.len() && !is_delimiter(haystack[i]) {
+            i += 1;
+        }
+        let raw = &haystack[name_start..i];
+        if raw.is_empty() {
+            continue;
+        }
+        let mut decoded = Vec::with_capacity(raw.len());
+        let mut j = 0;
+        while j < raw.len() {
+            let escaped = if raw[j] == b'#' && j + 2 < raw.len() {
+                match (hex_digit(raw[j + 1]), hex_digit(raw[j + 2])) {
+                    (Some(hi), Some(lo)) => Some(hi * 16 + lo),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if let Some(byte) = escaped {
+                decoded.push(byte);
+                j += 3;
+            } else {
+                decoded.push(raw[j]);
+                j += 1;
+            }
+        }
+        out.push(NameToken {
+            at: start,
+            raw: raw.to_vec(),
+            decoded,
+        });
+    }
+    out
+}
+
+/// Names that make a signed document hostile or un-auditable to
+/// render. `/Annots`, `/AcroForm` and `/Widget` are *not* here:
+/// signed annotations/forms are legitimate and reported in the
+/// verdict instead.
+const ACTIVE_CONTENT_NAMES: &[&[u8]] = &[
+    b"JavaScript",     // /S /JavaScript action
+    b"JS",             // JavaScript action script key
+    b"OpenAction",     // runs on open
+    b"AA",             // additional actions (open/close/...)
+    b"Launch",         // launch external application
+    b"EmbeddedFile",   // embedded file stream
+    b"EmbeddedFiles",  // name tree of embedded files
+    b"Filespec",       // file specification / attachment
+    b"EF",             // embedded-file dictionary in a filespec
+    b"XFA",            // XML forms architecture (scriptable)
+    b"GoToR",          // remote go-to (opens another file)
+    b"GoToE",          // embedded go-to
+    b"URI",            // URI action
+    b"SubmitForm",     // form submission to a URL
+    b"ResetForm",
+    b"ImportData",
+    b"RichMedia",
+    b"Movie",
+    b"Sound",
+    b"ObjStm", // object stream: hides objects from structural scan
+    b"Encrypt", // encryption dictionary
+    b"Prev",   // incremental-update chain in the trailer
+    b"DocMDP", // certification permissions (P=2/P=3 allow changes;
+               // P=1 parsing is not implemented, so any DocMDP
+               // fails closed until it is)
+    b"Perms",  // permissions dictionary (DocMDP/UR3)
+    b"UR3",    // usage rights (enables privileged features)
+];
+
 /// Run the structural anti-shadow gate over a whole PDF file.
 pub fn verify_structure(pdf: &[u8]) -> Result<Verdict, Error> {
-    let positions = find_all(pdf, b"/ByteRange");
-    if positions.is_empty() {
+    // Count ByteRange names after #xx decoding: a second signature
+    // dictionary spelled /Byte#52ange is a second signature to
+    // every reader and must not slip past a literal search. The
+    // one accepted spelling is the canonical literal; a lone
+    // hex-escaped ByteRange is malformed for this gate.
+    let byteranges: Vec<NameToken> = scan_names(pdf)
+        .into_iter()
+        .filter(|t| t.decoded == b"ByteRange")
+        .collect();
+    if byteranges.is_empty() {
         return Err(Error::NoSignature);
     }
-    if positions.len() > 1 {
+    if byteranges.len() > 1 {
         return Err(Error::MultipleSignatures);
     }
+    if byteranges[0].raw != b"ByteRange" {
+        return Err(Error::MalformedByteRange);
+    }
+    let positions = [byteranges[0].at];
     let [a, b, c, d] = parse_byterange(pdf, positions[0])?;
     let (gap_start, gap_len) = validate_ranges(a, b, c, d, pdf.len() as u64)?;
     let (gap_start, gap_len) = (gap_start as usize, gap_len as usize);
@@ -200,9 +334,12 @@ pub fn verify_structure(pdf: &[u8]) -> Result<Verdict, Error> {
     {
         return Err(Error::UnsignedAnnotation);
     }
+    // NUL is PDF whitespace on paper, but NUL padding after the
+    // signed region is exactly where an incremental update hides
+    // from naive tail scans; only SP/TAB/CR/LF may follow.
     if trailing
         .iter()
-        .any(|&ch| !matches!(ch, b' ' | b'\t' | b'\r' | b'\n' | 0))
+        .any(|&ch| !matches!(ch, b' ' | b'\t' | b'\r' | b'\n'))
     {
         return Err(Error::TrailingContent);
     }
@@ -228,6 +365,25 @@ pub fn verify_structure(pdf: &[u8]) -> Result<Verdict, Error> {
     let signed1 = &pdf[..gap_start];
     let signed2 = &pdf[gap_start + gap_len..end2];
     let in_signed = |needle: &[u8]| contains(signed1, needle) || contains(signed2, needle);
+
+    // Active content inside the signed region, in any hex-escaped
+    // spelling, plus the encryption-dictionary shape
+    // /Filter /Standard (a signature dictionary's own
+    // /Filter /Adobe.PPKLite stays legitimate).
+    let mut signed_names = scan_names(signed1);
+    signed_names.extend(scan_names(signed2));
+    for (idx, token) in signed_names.iter().enumerate() {
+        if ACTIVE_CONTENT_NAMES.contains(&token.decoded.as_slice()) {
+            return Err(Error::ActiveContent);
+        }
+        if token.decoded == b"Filter"
+            && signed_names
+                .get(idx + 1)
+                .is_some_and(|next| next.decoded == b"Standard")
+        {
+            return Err(Error::ActiveContent);
+        }
+    }
 
     Ok(Verdict {
         signed_ranges: [
@@ -347,5 +503,35 @@ pub(crate) mod tests {
         pdf.extend_from_slice(b"/ByteRange[0 1 2 3]");
         assert_eq!(verify_structure(&pdf), Err(Error::MultipleSignatures));
         let _ = vec![0u8; 0];
+    }
+    #[test]
+    fn active_content_and_encoded_byterange_rejected() {
+        for extra in [
+            &b"3 0 obj<</S/JavaScript/JS(app.alert(1))>>endobj\n"[..],
+            &b"3 0 obj<</OpenAction[4 0 R/XYZ]>>endobj\n"[..],
+            &b"3 0 obj<</Type/ObjStm/N 1/First 4>>stream\nx\nendstream endobj\n"[..],
+            &b"3 0 obj<</Filter/Standard/V 4>>endobj\n"[..],
+            &b"3 0 obj<</DocMDP<</P 2>>>>endobj\n"[..],
+            // Hex-escaped active name and second ByteRange.
+            &b"3 0 obj<</Java#53cript(app.alert(1))>>endobj\n"[..],
+        ] {
+            assert_eq!(
+                verify_structure(&build_pdf(extra, b"")),
+                Err(Error::ActiveContent),
+                "extra={:?}",
+                core::str::from_utf8(extra)
+            );
+        }
+        // NUL padding after the signed region is trailing content.
+        assert_eq!(
+            verify_structure(&build_pdf(b"", b"\x00\x00\x00")),
+            Err(Error::TrailingContent)
+        );
+    }
+
+    #[test]
+    fn hex_encoded_second_byterange_is_multiple_signatures() {
+        let pdf = build_pdf(b"3 0 obj<</Byte#52ange[0 1 2 3]>>endobj\n", b"");
+        assert_eq!(verify_structure(&pdf), Err(Error::MultipleSignatures));
     }
 }
