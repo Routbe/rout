@@ -27,12 +27,16 @@ export const adminSetPlatformFeature = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await admin(context.userId);
     const { setPlatformFeature } = await import("./platform-features.server");
-    await setPlatformFeature({
-      adminId: context.userId,
-      feature: data.feature as (typeof PLATFORM_FEATURES)[number]["id"],
-      enabled: data.enabled,
-      note: data.note || null,
-    });
+    const { writeAudit } = await import("./admin-assert.server");
+    await setPlatformFeature(
+      {
+        adminId: context.userId,
+        feature: data.feature as (typeof PLATFORM_FEATURES)[number]["id"],
+        enabled: data.enabled,
+        note: data.note || null,
+      },
+      writeAudit,
+    );
     return { ok: true as const };
   });
 

@@ -180,7 +180,7 @@ export async function writeStudioProfile(userId: string, input: StudioProfileInp
   if (isReservedHandle(username)) throw new Error("handle_reserved");
 
   // Admin-ingestelde blokkades: alleen actief wanneer de waarde echt wijzigt.
-  const { isFeatureBlocked } = await import("./admin-access.server");
+  const { isFeatureBlocked } = await import("./feature-blocks.server");
   const currentRows = (await sql`
     select username, display_name from public.profiles where id = ${userId} limit 1
   `) as Row[];
