@@ -151,7 +151,7 @@ jobs:
           (cd ops/launch-gate/routmail-eu/site/dist/routmail-eu && python3 -m http.server 8137 >/dev/null 2>&1 &)
           sleep 1
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i -D @playwright/test >/dev/null && npx playwright install --with-deps chromium && cd - >/dev/null
-          cat > /tmp/check.spec.ts <<'EOF'
+          cat > /tmp/pw/check.spec.ts <<'EOF'
           import { test, expect } from "@playwright/test";
           const pages = ["/", "/legal.html", "/privacy.html", "/inspector.html",
                          "/nl/", "/fr/", "/de/"];
@@ -176,7 +176,7 @@ jobs:
             });
           }
           EOF
-          cd /tmp/pw && npx playwright test /tmp/check.spec.ts
+          cd /tmp/pw && npx playwright test check.spec.ts
   lighthouse:
     runs-on: ubuntu-24.04
     steps:

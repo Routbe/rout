@@ -91,7 +91,7 @@ resource "openstack_networking_secgroup_v2" "edge" {
 }
 
 resource "openstack_networking_secgroup_rule_v2" "tcp_public" {
-  for_each = var.apply_enabled ? toset(["80-v4", "80-v6", "443-v4", "443-v6"]) : toset([])
+  for_each          = var.apply_enabled ? toset(["80-v4", "80-v6", "443-v4", "443-v6"]) : toset([])
   direction         = "ingress"
   ethertype         = endswith(each.key, "v6") ? "IPv6" : "IPv4"
   protocol          = "tcp"
@@ -102,7 +102,7 @@ resource "openstack_networking_secgroup_rule_v2" "tcp_public" {
 }
 
 resource "openstack_networking_secgroup_rule_v2" "udp443_public" {
-  for_each = var.apply_enabled ? toset(["v4", "v6"]) : toset([])
+  for_each          = var.apply_enabled ? toset(["v4", "v6"]) : toset([])
   direction         = "ingress"
   ethertype         = each.key == "v6" ? "IPv6" : "IPv4"
   protocol          = "udp"
@@ -114,7 +114,7 @@ resource "openstack_networking_secgroup_rule_v2" "udp443_public" {
 
 # Neutron icmp: port_range_min = type, port_range_max = code (-1 = any).
 resource "openstack_networking_secgroup_rule_v2" "icmpv6" {
-  for_each = var.apply_enabled ? toset([for t in local.icmpv6_types : tostring(t)]) : toset([])
+  for_each          = var.apply_enabled ? toset([for t in local.icmpv6_types : tostring(t)]) : toset([])
   direction         = "ingress"
   ethertype         = "IPv6"
   protocol          = "ipv6-icmp"
@@ -125,7 +125,7 @@ resource "openstack_networking_secgroup_rule_v2" "icmpv6" {
 }
 
 resource "openstack_networking_secgroup_rule_v2" "icmpv4" {
-  for_each = var.apply_enabled ? toset([for t in local.icmpv4_types : tostring(t)]) : toset([])
+  for_each          = var.apply_enabled ? toset([for t in local.icmpv4_types : tostring(t)]) : toset([])
   direction         = "ingress"
   ethertype         = "IPv4"
   protocol          = "icmp"
@@ -173,10 +173,10 @@ resource "openstack_networking_floatingip_associate_v2" "edge" {
 }
 
 resource "openstack_compute_instance_v2" "edge" {
-  count       = local.nodes
-  name        = "edge-${count.index + 1}"
-  image_id    = data.openstack_images_image_v2.edge[0].id
-  flavor_id   = data.openstack_compute_flavor_v2.edge[0].id
+  count     = local.nodes
+  name      = "edge-${count.index + 1}"
+  image_id  = data.openstack_images_image_v2.edge[0].id
+  flavor_id = data.openstack_compute_flavor_v2.edge[0].id
   # No key_pair anywhere: zero-SSH by construction.
   security_groups = [openstack_networking_secgroup_v2.edge[0].id]
   network {
@@ -189,13 +189,13 @@ resource "openstack_compute_instance_v2" "edge" {
     }
   }
   user_data = templatefile("${path.module}/../cloud-init/edge.yaml.tftpl", {
-    hostname        = "edge-${count.index + 1}"
-    project_name    = var.project_name
-    site_domain     = var.site_domain
-    bundle_sha256   = var.bundle_sha256
-    acme_staging    = var.acme_staging
-    nftables_rules  = file("${path.module}/../nftables/edge.nft")
-    caddyfile       = file("${path.module}/../caddy/Caddyfile")
+    hostname       = "edge-${count.index + 1}"
+    project_name   = var.project_name
+    site_domain    = var.site_domain
+    bundle_sha256  = var.bundle_sha256
+    acme_staging   = var.acme_staging
+    nftables_rules = file("${path.module}/../nftables/edge.nft")
+    caddyfile      = file("${path.module}/../caddy/Caddyfile")
   })
   metadata = {
     project = var.project_name

@@ -304,3 +304,5 @@ f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signa
 # [test-vector-key] wasm/rout-zk/tests/fixtures/blind/signature/signature005.json
 # BBS/blind-signature test-vector secretKey (same fixture keypair in all files)
 f7653b05cad25fb634ae30cf4c9177fd6e3f054f:wasm/rout-zk/tests/fixtures/blind/signature/signature005.json:generic-api-key:7
+# fake DKIM fixture in launch-gate first commit, removed in follow-up, assembled at runtime now
+2e4a16453eed933726e2a09e13e57f822260030c:ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key.pem:private-key:1
