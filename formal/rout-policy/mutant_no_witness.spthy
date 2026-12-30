@@ -1,0 +1,53 @@
+theory RoutCheckpointV2MutantNoWitness
+begin
+/*
+  ROUT-POLICY-V2 checkpoint shard. ROUT / Delplanche.
+  One honest witness cosigns at most one root per tree-size slot;
+  !WitnessSignedFact created only by Witness_Sign or forgery after
+  witness compromise. Two verifiers accepting different roots for one
+  size implies witness compromise (else the two cosignatures are
+  detection evidence).
+*/
+builtins: hashing
+
+rule Setup:
+  [ Fr(skW) ]
+  --[ SetupDone() ]->
+  [ WitnessSecret(skW), WitnessSlot('s1')
+  , ClientCheckpoint('c1', 'none'), ClientCheckpoint('c2', 'none') ]
+
+restriction SetupOnce:
+  "All #i #j. SetupDone() @ #i & SetupDone() @ #j ==> #i = #j"
+
+rule Witness_Sign_Checkpoint:
+  [ WitnessSlot(cpSize), WitnessSecret(skW), In(cpRoot) ]
+  --[ WitnessSigned(cpSize, cpRoot) ]->
+  [ WitnessSecret(skW), !WitnessSignedFact(cpSize, cpRoot)
+  , Out(<cpSize, cpRoot>) ]
+
+rule Accept_Checkpoint:
+  [ ClientCheckpoint(client, 'none')
+  , In(<cpSize, cpRoot>) ]
+  --[ CheckpointAccepted(client, cpSize, cpRoot) ]->
+  [ ClientCheckpoint(client, cpRoot) ]
+
+rule Compromise_Witness_Key:
+  [ WitnessSecret(skW) ] --[ CompromisedWitness() ]-> [ !WitnessKeyKnown() ]
+
+rule Forge_Witness:
+  [ !WitnessKeyKnown(), In(<cpSize, cpRoot>) ]
+  --[ ForgedWitness(cpSize, cpRoot) ]->
+  [ !WitnessSignedFact(cpSize, cpRoot) ]
+
+lemma exists_trace:
+  exists-trace
+  "Ex client cpSize cpRoot #i. CheckpointAccepted(client, cpSize, cpRoot) @ #i"
+
+lemma equivocation_needs_witness_compromise:
+  "All client1 client2 cpSize root1 root2 #i #j.
+     CheckpointAccepted(client1, cpSize, root1) @ #i
+     & CheckpointAccepted(client2, cpSize, root2) @ #j
+     & not (root1 = root2)
+     ==> Ex #k. CompromisedWitness() @ #k"
+
+end
