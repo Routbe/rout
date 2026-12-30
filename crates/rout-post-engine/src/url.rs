@@ -911,6 +911,167 @@ fn wrapper_action(url: &Url) -> WrapperAction {
     }
 }
 
+/// True when `host` (already lowercased by [`validate_host`]) names a
+/// non-public destination: loopback, private, link-local (incl. the
+/// cloud-metadata address), CGNAT, documentation, benchmarking,
+/// multicast/reserved, unspecified, `localhost` and special-use
+/// internal suffixes, in dotted, short (`127.1`), octal (`0177.0.0.1`),
+/// hex (`0x7f.0.0.1`) and IPv6 (incl. IPv4-mapped/compatible, 6to4 and
+/// NAT64 embeddings of a non-public IPv4) spellings.
+///
+/// A host whose labels are all numeric is an IP-literal attempt: if it
+/// does not decode under `inet_aton` semantics it is rejected as
+/// ambiguous rather than emitted for a downstream parser to guess at.
+/// Hostnames that merely *resolve* to a private address (DNS
+/// rebinding) cannot be decided here — this crate does no DNS; a
+/// server-side fetcher must re-check the resolved address.
+#[must_use]
+pub fn is_non_public_host(host: &str) -> bool {
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.rsplit('.').next() == Some("local") // host is lowercased
+        || host.ends_with(".internal")
+        || host == "home.arpa"
+        || host.ends_with(".home.arpa")
+    {
+        return true;
+    }
+    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return is_non_public_ipv6(inner);
+    }
+    let labels: Vec<&str> = host.split('.').collect();
+    if labels.iter().all(|l| parse_ip_number(l).is_some()) {
+        // Numeric host: decode inet_aton-style or reject as ambiguous.
+        return match decode_ipv4_loose(&labels) {
+            Some(ip) => is_non_public_ipv4(ip),
+            None => true,
+        };
+    }
+    false
+}
+
+/// One `inet_aton` number: decimal, `0x` hex, or leading-`0` octal.
+/// `None` when the label is not numeric at all; a numeric label that
+/// overflows still returns `Some(u64::MAX)` so the caller treats the
+/// host as an (invalid) IP attempt, never as a DNS name.
+fn parse_ip_number(label: &str) -> Option<u64> {
+    if label.is_empty() {
+        return None;
+    }
+    let (digits, radix) = if let Some(hex) = label.strip_prefix("0x") {
+        (hex, 16)
+    } else if label.len() > 1 && label.starts_with('0') {
+        (label, 8)
+    } else {
+        (label, 10)
+    };
+    if digits.is_empty()
+        || !digits
+            .bytes()
+            .all(|b| (b as char).is_digit(radix))
+    {
+        return None;
+    }
+    Some(u64::from_str_radix(digits, radix).unwrap_or(u64::MAX))
+}
+
+/// `inet_aton` decoding: 1-4 parts, the last part fills the remaining
+/// bytes (`127.1` == `127.0.0.1`, `2130706433` == `127.0.0.1`).
+fn decode_ipv4_loose(labels: &[&str]) -> Option<[u8; 4]> {
+    if labels.is_empty() || labels.len() > 4 {
+        return None;
+    }
+    let mut parts = [0u64; 4];
+    for (i, label) in labels.iter().enumerate() {
+        parts[i] = parse_ip_number(label)?;
+    }
+    let n = labels.len();
+    for &part in &parts[..n - 1] {
+        if part > 0xff {
+            return None;
+        }
+    }
+    let last_max: u64 = match n {
+        1 => 0xffff_ffff,
+        2 => 0xff_ffff,
+        3 => 0xffff,
+        _ => 0xff,
+    };
+    if parts[n - 1] > last_max {
+        return None;
+    }
+    let mut ip = [0u8; 4];
+    for i in 0..n - 1 {
+        ip[i] = u8::try_from(parts[i]).unwrap_or(0xff); // checked <= 0xff above
+    }
+    let last = parts[n - 1];
+    let tail = 4 - (n - 1);
+    for i in 0..tail {
+        ip[n - 1 + i] = u8::try_from((last >> (8 * (tail - 1 - i))) & 0xff).unwrap_or(0xff);
+    }
+    Some(ip)
+}
+
+fn is_non_public_ipv4(ip: [u8; 4]) -> bool {
+    let [a, b, c, _] = ip;
+    a == 0                                  // 0.0.0.0/8 "this host"
+        || a == 10                          // private
+        || a == 127                         // loopback
+        || (a == 100 && (64..=127).contains(&b)) // CGNAT 100.64/10
+        || (a == 169 && b == 254)           // link-local / metadata
+        || (a == 172 && (16..=31).contains(&b)) // private 172.16/12
+        || (a == 192 && b == 0 && c == 0)   // 192.0.0.0/24 special
+        || (a == 192 && b == 0 && c == 2)   // TEST-NET-1
+        || (a == 192 && b == 88 && c == 99) // 6to4 relay (deprecated)
+        || (a == 192 && b == 168)           // private
+        || (a == 198 && (b == 18 || b == 19)) // benchmarking 198.18/15
+        || (a == 198 && b == 51 && c == 100) // TEST-NET-2
+        || (a == 203 && b == 0 && c == 113) // TEST-NET-3
+        || a >= 224 // multicast + reserved + broadcast
+}
+
+fn is_non_public_ipv6(inner: &str) -> bool {
+    // Unparseable IPv6 literal (validate_host only checks the charset):
+    // ambiguous, never emit.
+    let Ok(addr) = inner.parse::<std::net::Ipv6Addr>() else {
+        return true;
+    };
+    let seg = addr.segments();
+    if addr.is_loopback() || addr.is_unspecified() || addr.is_multicast() {
+        return true;
+    }
+    // Link-local fe80::/10, unique-local fc00::/7, site-local
+    // fec0::/10 (deprecated), documentation 2001:db8::/32,
+    // benchmarking 2001:2::/48, discard 100::/64, Teredo 2001::/32.
+    if (seg[0] & 0xffc0) == 0xfe80
+        || (seg[0] & 0xfe00) == 0xfc00
+        || (seg[0] & 0xffc0) == 0xfec0
+        || (seg[0] == 0x2001 && seg[1] == 0x0db8)
+        || (seg[0] == 0x2001 && seg[1] == 0x0002)
+        || (seg[0] == 0x0100 && seg[1] == 0 && seg[2] == 0 && seg[3] == 0)
+        || (seg[0] == 0x2001 && seg[1] == 0)
+    {
+        return true;
+    }
+    let embedded_v4 = |hi: u16, lo: u16| {
+        let (h, l) = (hi.to_be_bytes(), lo.to_be_bytes());
+        is_non_public_ipv4([h[0], h[1], l[0], l[1]])
+    };
+    // IPv4-mapped ::ffff:a.b.c.d and IPv4-compatible ::a.b.c.d.
+    if seg[..5] == [0, 0, 0, 0, 0] && (seg[5] == 0xffff || seg[5] == 0) {
+        return embedded_v4(seg[6], seg[7]);
+    }
+    // 6to4 2002::/16 embeds the IPv4 in segments 1-2; NAT64
+    // 64:ff9b::/96 and local-use 64:ff9b:1::/48 embed it in 6-7.
+    if seg[0] == 0x2002 {
+        return embedded_v4(seg[1], seg[2]);
+    }
+    if seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] <= 0x0001 {
+        return embedded_v4(seg[6], seg[7]);
+    }
+    false
+}
+
 fn mailto_is_valid(url: &Url) -> bool {
     if url.query.is_some() || url.fragment.is_some() {
         return false;
@@ -934,7 +1095,10 @@ fn mailto_is_valid(url: &Url) -> bool {
     // trailing dot/underscore, and it must be fully qualified.
     match validate_host(domain) {
         Ok(host) => {
-            host.contains('.') && !host_is_forbidden_ip(&host) && !is_protected_lookalike(&host)
+            host.contains('.')
+                && !host_is_forbidden_ip(&host)
+                && !is_non_public_host(&host)
+                && !is_protected_lookalike(&host)
         }
         Err(_) => false,
     }
@@ -953,7 +1117,9 @@ fn mailto_is_valid(url: &Url) -> bool {
 /// 4. Tracking parameters (`utm_*`, `fbclid`, `gclid`, ...) are stripped,
 ///    including percent-encoded parameter names and `;` separators.
 /// 5. Credentials, IDN/punycode hosts, private/reserved IP literals,
-///    non-canonical numeric IP spellings and ROUT/Delplanche lookalike
+///    non-canonical numeric IP spellings, IPv4-embedded IPv6
+///    (mapped/compatible/6to4/NAT64), localhost/internal suffixes
+///    and ROUT/Delplanche lookalike
 ///    hosts reject the link.
 ///
 /// Returns `None` when the link must not be emitted at all.
@@ -1023,6 +1189,7 @@ pub fn sanitize_link(raw: &str) -> Option<(String, LinkReport)> {
             if url.host.is_empty()
                 || (!url.host.starts_with('[') && !url.host.contains('.'))
                 || host_is_forbidden_ip(&url.host)
+                || is_non_public_host(&url.host)
                 || is_protected_lookalike(&url.host)
             {
                 return None;
@@ -1097,4 +1264,50 @@ pub fn sanitize_link(raw: &str) -> Option<(String, LinkReport)> {
         }
     }
     Some((url.serialize(), report))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn non_public_hosts_rejected_in_every_spelling() {
+        for url in [
+            "https://127.0.0.1/admin",
+            "https://127.1/admin",
+            "https://0177.0.0.1/admin",
+            "https://0x7f.0.0.1/admin",
+            "https://10.0.0.5/",
+            "https://172.31.255.1/",
+            "https://192.168.1.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://0.0.0.0/",
+            "https://[::1]/",
+            "https://[fe80::1]/",
+            "https://[fd00::1]/",
+            "https://[::ffff:127.0.0.1]/",
+            "https://[::ffff:7f00:1]/",
+            "https://[2002:7f00:1::]/",
+            "https://app.localhost/",
+            "https://printer.local/",
+            "//127.0.0.1/admin",
+            "https://track.example/click?url=https%3A%2F%2F127.0.0.1%2F",
+            "https://track.example/click?url=javascript%3Aalert(1)",
+        ] {
+            assert!(sanitize_link(url).is_none(), "must drop {url}");
+        }
+    }
+
+    #[test]
+    fn public_hosts_still_emitted() {
+        for url in [
+            "https://example.org/page?id=7",
+            "https://8.8.8.8/",
+            "https://[2606:4700:4700::1111]/",
+            "https://172.32.0.1/",
+            "https://192.169.0.1/",
+        ] {
+            assert!(sanitize_link(url).is_some(), "must keep {url}");
+        }
+    }
 }
