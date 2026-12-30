@@ -58,6 +58,13 @@ pub enum DkimError {
     MalformedSignatureHeader,
     KeyTooSmall,
     UnsupportedAlgorithm,
+    /// A tag this engine's policy refuses on verify: `l=` (partial
+    /// body), unknown `q=` method, `i=` outside `d=`, malformed
+    /// `s=`/`d=`, or a `t=`/`x=` window that does not hold.
+    TagPolicyViolation,
+    /// `t=`/`x=` present but no clock supplied: temporal tags are
+    /// never waved through unvalidated. Use `verify_at`.
+    TemporalTagRequiresClock,
 }
 
 // ---------------------------------------------------------------------
@@ -159,6 +166,14 @@ fn signed_header_names(msg: &Message) -> Result<Vec<String>, DkimError> {
     if from_count > 1 {
         return Err(DkimError::DuplicateFrom);
     }
+    // A duplicated protected header is ambiguous about which
+    // instance a reader shows; the signer refuses rather than
+    // signing the bottom one and leaving the top unsigned.
+    for name in PROTECTED_HEADERS {
+        if msg.get_all(name).len() > 1 {
+            return Err(DkimError::ProtectedHeaderUnsigned);
+        }
+    }
     Ok(PROTECTED_HEADERS
         .iter()
         .filter(|name| !msg.get_all(name).is_empty())
@@ -214,6 +229,9 @@ pub fn dual_sign(
     ed_key: &SigningKey,
 ) -> Result<(String, String), DkimError> {
     use rsa::traits::PublicKeyParts;
+    if !valid_domain(domain) || !valid_selector(selector) {
+        return Err(DkimError::TagPolicyViolation);
+    }
     if rsa_key.n().bit_width() < 2048 {
         return Err(DkimError::KeyTooSmall);
     }
@@ -254,51 +272,128 @@ struct ParsedSig {
     h_list: Vec<String>,
     bh: String,
     b: String,
+    /// Every tag, in order, duplicates already rejected. DKIM
+    /// tag policy (`check_dkim_tag_policy`) reads this; the ARC
+    /// AMS path shares the parser but not the policy (its `i=`
+    /// is an instance number, it has no `v=`).
+    tags: Vec<(String, String)>,
     /// The header value with b= emptied, for signing-input rebuild.
     value_b_empty: String,
 }
 
+impl ParsedSig {
+    fn tag(&self, name: &str) -> Option<&str> {
+        self.tags
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Domain syntax for `d=`/`i=`: dot-separated LDH labels, at least
+/// one dot, lowercase-normalised by the caller before checking.
+fn valid_domain(domain: &str) -> bool {
+    domain.len() <= 253
+        && domain.contains('.')
+        && domain.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
+/// Selector syntax for `s=`: a DNS sub-domain (dot-separated LDH
+/// labels). Traversal shapes (`../../etc`), empty selectors and
+/// anything that would change the `_domainkey` lookup name are
+/// refused before any DNS query is built from it.
+fn valid_selector(selector: &str) -> bool {
+    !selector.is_empty()
+        && selector.len() <= 253
+        && selector.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
 fn parse_sig_header(value: &str) -> Result<ParsedSig, DkimError> {
-    let mut algorithm = None;
-    let mut domain = None;
-    let mut h_list = None;
-    let mut bh = None;
-    let mut b = None;
+    let mut tags: Vec<(String, String)> = Vec::new();
     let mut b_span = None;
     // Track byte offsets for the b= value so it can be emptied
     // byte-exactly (canonicalisation then handles the rest).
+    let parts: Vec<&str> = value.split(';').collect();
     let mut offset = 0usize;
-    for part in value.split(';') {
+    for (idx, part) in parts.iter().enumerate() {
         let part_start = offset;
         offset += part.len() + 1;
+        if part.trim().is_empty() {
+            // One trailing ';' is tolerated; an empty tag anywhere
+            // else is ambiguity.
+            if idx == parts.len() - 1 && idx > 0 {
+                continue;
+            }
+            return Err(DkimError::MalformedSignatureHeader);
+        }
         let Some((k, v)) = part.split_once('=') else {
-            continue;
+            return Err(DkimError::MalformedSignatureHeader);
         };
         let (k, v) = (k.trim(), v.trim());
-        match k {
-            "a" => algorithm = Some(v.to_string()),
-            "d" => domain = Some(v.to_string()),
-            "h" => {
-                h_list = Some(
-                    v.split(':')
-                        .map(|s| s.trim().to_ascii_lowercase())
-                        .collect::<Vec<_>>(),
-                )
-            }
-            "bh" => bh = Some(v.to_string()),
-            "b" => {
-                b = Some(v.to_string());
-                let eq = part.find('=').unwrap_or(0);
-                let val_start = part_start + eq + 1;
-                b_span = Some((val_start, part_start + part.len()));
-            }
-            "c" if v != "relaxed/relaxed" => return Err(DkimError::UnsupportedAlgorithm),
-            _ => {}
+        // Tag names are exact lowercase tokens; a case-variant tag
+        // is not the tag a stricter reader thinks it is.
+        if k.is_empty()
+            || !k.bytes().next().is_some_and(|b| b.is_ascii_lowercase())
+            || !k.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        {
+            return Err(DkimError::MalformedSignatureHeader);
+        }
+        // Duplicate tags are invalid (RFC 6376 section 3.2): last-wins
+        // here vs first-wins in another verifier is a signature
+        // confusion primitive (duplicate a=/d=/b=).
+        if tags.iter().any(|(name, _)| name == k) {
+            return Err(DkimError::MalformedSignatureHeader);
+        }
+        if k == "b" {
+            let eq = part.find('=').unwrap_or(0);
+            b_span = Some((part_start + eq + 1, part_start + part.len()));
+        }
+        tags.push((k.to_string(), v.to_string()));
+    }
+    let get = |name: &str| {
+        tags.iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
+    };
+    // c= is the one canonicalisation pair this engine speaks; a
+    // present-but-different c= is unsupported here. A *missing* c=
+    // defaults to simple/simple in RFC 6376, so DKIM policy
+    // requires it explicitly (check_dkim_tag_policy); the ARC AMS
+    // always emits it.
+    if let Some(c) = get("c") {
+        if c != "relaxed/relaxed" {
+            return Err(DkimError::UnsupportedAlgorithm);
         }
     }
     let (algorithm, domain, h_list, bh, b, (bs, be)) =
-        match (algorithm, domain, h_list, bh, b, b_span) {
-            (Some(a), Some(d), Some(h), Some(bh), Some(b), Some(span)) => (a, d, h, bh, b, span),
+        match (get("a"), get("d"), get("h"), get("bh"), get("b"), b_span) {
+            (Some(a), Some(d), Some(h), Some(bh), Some(b), Some(span)) => (
+                a,
+                d.to_ascii_lowercase(),
+                h.split(':')
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .collect::<Vec<_>>(),
+                bh,
+                b,
+                span,
+            ),
             _ => return Err(DkimError::MalformedSignatureHeader),
         };
     let mut value_b_empty = value.to_string();
@@ -309,8 +404,106 @@ fn parse_sig_header(value: &str) -> Result<ParsedSig, DkimError> {
         h_list,
         bh,
         b,
+        tags,
         value_b_empty,
     })
+}
+
+/// DKIM verify-side tag policy. The signer emits exactly
+/// `v=1; a=...; c=relaxed/relaxed; d=...; s=...; h=...; bh=...; b=`,
+/// so anything outside that shape is either a different signer
+/// whose choices must still be safe, or an attack:
+///
+/// - `v=` must be present and `1`.
+/// - `c=` must be present: missing means RFC-default simple/simple,
+///   which this engine does not implement; treating it as relaxed
+///   verifies a different canonicalisation than the signer used.
+/// - `l=` is refused outright: a partial-body signature leaves
+///   appended content unsigned-but-presented-as-authenticated.
+/// - `q=` must be `dns/txt` when present (the only query method).
+/// - `i=` identity domain must be `d=` or a subdomain of it.
+/// - `s=`/`d=` must be syntactically valid before they are used
+///   to build a DNS lookup or an alignment decision.
+/// - `t=`/`x=` are validated against the caller-supplied clock
+///   (`verify_at`); without a clock they are refused, never
+///   ignored. `t=` gets 300s of clock-skew allowance.
+/// - `h=` entries must be non-empty header names.
+fn check_dkim_tag_policy(parsed: &ParsedSig, now: Option<u64>) -> Result<(), DkimError> {
+    if parsed.tag("v") != Some("1") {
+        return Err(DkimError::TagPolicyViolation);
+    }
+    if parsed.tag("c") != Some("relaxed/relaxed") {
+        return Err(DkimError::TagPolicyViolation);
+    }
+    if parsed.tag("l").is_some() {
+        return Err(DkimError::TagPolicyViolation);
+    }
+    if let Some(q) = parsed.tag("q") {
+        if q != "dns/txt" {
+            return Err(DkimError::TagPolicyViolation);
+        }
+    }
+    if !valid_domain(&parsed.domain) {
+        return Err(DkimError::TagPolicyViolation);
+    }
+    match parsed.tag("s") {
+        Some(selector) if valid_selector(selector) => {}
+        _ => return Err(DkimError::TagPolicyViolation),
+    }
+    if let Some(identity) = parsed.tag("i") {
+        let Some((_, id_domain)) = identity.rsplit_once('@') else {
+            return Err(DkimError::TagPolicyViolation);
+        };
+        let id_domain = id_domain.trim().to_ascii_lowercase();
+        if id_domain != parsed.domain
+            && !id_domain
+                .strip_suffix(&parsed.domain)
+                .is_some_and(|prefix| prefix.ends_with('.'))
+        {
+            return Err(DkimError::TagPolicyViolation);
+        }
+    }
+    if parsed.h_list.is_empty()
+        || parsed.h_list.iter().any(|h| {
+            h.is_empty()
+                || !h.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
+        return Err(DkimError::TagPolicyViolation);
+    }
+    let parse_time = |name: &str| -> Result<Option<u64>, DkimError> {
+        match parsed.tag(name) {
+            None => Ok(None),
+            Some(v)
+                if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                v.parse::<u64>()
+                    .map(Some)
+                    .map_err(|_| DkimError::TagPolicyViolation)
+            }
+            Some(_) => Err(DkimError::TagPolicyViolation),
+        }
+    };
+    let t = parse_time("t")?;
+    let x = parse_time("x")?;
+    if t.is_some() || x.is_some() {
+        let Some(now) = now else {
+            return Err(DkimError::TemporalTagRequiresClock);
+        };
+        if t.is_some_and(|t| t > now.saturating_add(300)) {
+            return Err(DkimError::TagPolicyViolation);
+        }
+        if x.is_some_and(|x| x <= now) {
+            return Err(DkimError::TagPolicyViolation);
+        }
+        if let (Some(t), Some(x)) = (t, x) {
+            if x < t {
+                return Err(DkimError::TagPolicyViolation);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn check_protected(msg: &Message, parsed: &ParsedSig) -> Result<(), DkimError> {
@@ -321,8 +514,25 @@ fn check_protected(msg: &Message, parsed: &ParsedSig) -> Result<(), DkimError> {
     if from_count > 1 {
         return Err(DkimError::DuplicateFrom);
     }
+    // Oversigning rule: every instance present in the message must
+    // be covered by an h= entry. Signing selects the bottom-most
+    // instance, so a second Subject prepended above the signed one
+    // is unsigned content a reader shows first; h= listing the
+    // name once does not cover it. (h= listing a name *more* times
+    // than it occurs is proper oversigning of an absent instance
+    // and stays allowed.)
     for name in PROTECTED_HEADERS {
-        if !msg.get_all(name).is_empty() && !parsed.h_list.iter().any(|h| h == name) {
+        let present = msg.get_all(name).len();
+        let signed = parsed.h_list.iter().filter(|h| *h == name).count();
+        if present > signed {
+            return Err(DkimError::ProtectedHeaderUnsigned);
+        }
+    }
+    // Same rule for any other signed header name.
+    for name in &parsed.h_list {
+        let present = msg.get_all(name).len();
+        let signed = parsed.h_list.iter().filter(|h| *h == name).count();
+        if present > signed {
             return Err(DkimError::ProtectedHeaderUnsigned);
         }
     }
@@ -331,13 +541,42 @@ fn check_protected(msg: &Message, parsed: &ParsedSig) -> Result<(), DkimError> {
 
 /// Verify one DKIM-Signature header value against the message.
 /// Exactly one of the two keys must match the a= algorithm.
+///
+/// Signatures carrying `t=`/`x=` temporal tags are refused here
+/// ([`DkimError::TemporalTagRequiresClock`]): this crate owns no
+/// clock, and ignoring a validity window is not an option. Callers
+/// that accept temporal tags use [`verify_at`] with their clock.
 pub fn verify(
     msg: &Message,
     sig_header_value: &str,
     rsa_key: Option<&RsaPublicKey>,
     ed_key: Option<&VerifyingKey>,
 ) -> Result<String, DkimError> {
+    verify_inner(msg, sig_header_value, rsa_key, ed_key, None)
+}
+
+/// [`verify`] with the caller's clock (unix seconds) for `t=`/`x=`
+/// validation: `t=` more than 300s in the future, `x=` at or
+/// before `now`, or `x=` before `t=` are all refused.
+pub fn verify_at(
+    msg: &Message,
+    sig_header_value: &str,
+    rsa_key: Option<&RsaPublicKey>,
+    ed_key: Option<&VerifyingKey>,
+    now: u64,
+) -> Result<String, DkimError> {
+    verify_inner(msg, sig_header_value, rsa_key, ed_key, Some(now))
+}
+
+fn verify_inner(
+    msg: &Message,
+    sig_header_value: &str,
+    rsa_key: Option<&RsaPublicKey>,
+    ed_key: Option<&VerifyingKey>,
+    now: Option<u64>,
+) -> Result<String, DkimError> {
     let parsed = parse_sig_header(sig_header_value)?;
+    check_dkim_tag_policy(&parsed, now)?;
     check_protected(msg, &parsed)?;
     if !ct_eq(body_hash_b64(&msg.body).as_bytes(), parsed.bh.as_bytes()) {
         return Err(DkimError::BodyHashMismatch);
@@ -503,6 +742,8 @@ pub fn arc_seal(
     // within a set. (First version sealed only prior seals; that
     // was not RFC scope and is corrected here. cv=fail uses the
     // §5.1.2 reduced scope: only the newest set.)
+    // Preserved from #367 during the red-team DKIM tag-policy port:
+    // the vendored fix predates this scope correction.
     let mut seal_input = Vec::new();
     if cv != "fail" {
         for p in prior {
@@ -578,7 +819,13 @@ pub fn arc_verify(
             return Err(ArcError::BadInstance);
         }
         // AMS: reuse DKIM parsing by treating it as a sig header.
+        // (Not DKIM tag policy: AMS i= is the instance number and
+        // there is no v=; but a partial-body l= is refused here
+        // exactly as in DKIM.)
         let parsed = parse_sig_header(&inst.message_signature).map_err(ArcError::Dkim)?;
+        if parsed.tag("l").is_some() {
+            return Err(ArcError::Dkim(DkimError::TagPolicyViolation));
+        }
         if !ct_eq(body_hash_b64(&msg.body).as_bytes(), parsed.bh.as_bytes()) {
             return Err(ArcError::BodyHashMismatch);
         }
@@ -801,5 +1048,61 @@ mod tests {
         let mut bad = chain.clone();
         bad[0].auth_results = bad[0].auth_results.replace("dmarc=pass", "dmarc=fail");
         assert!(arc_verify(&msg, &bad, &[k1.verifying_key(), k2.verifying_key()]).is_err());
+    }
+    #[test]
+    fn tag_policy_and_oversigning_refused() {
+        let msg = test_msg();
+        let rsa = rsa_key();
+        let ed = SigningKey::from_bytes(&[7u8; 32]);
+        let (_, ed_sig) = dual_sign(&msg, "sender.example", "s1", &rsa, &ed).unwrap();
+        // Policy runs before signature math, so inserting a refused
+        // tag is a policy error, not a signature error.
+        for evil in [
+            ed_sig.replace("; h=", "; l=0; h="),
+            ed_sig.replace("v=1;", "v=2;"),
+            ed_sig.replace("c=relaxed/relaxed; ", ""),
+            ed_sig.replace("; h=", "; i=@evil.example; h="),
+            ed_sig.replace("; h=", "; q=evil/method; h="),
+            ed_sig.replace("s=s1;", "s=../../etc;"),
+        ] {
+            assert_eq!(
+                verify(&msg, &evil, None, Some(&ed.verifying_key())),
+                Err(DkimError::TagPolicyViolation),
+                "evil={evil}"
+            );
+        }
+        assert_eq!(
+            verify(
+                &msg,
+                &format!("{ed_sig}; d=evil.example"),
+                None,
+                Some(&ed.verifying_key())
+            ),
+            Err(DkimError::MalformedSignatureHeader)
+        );
+        // Temporal tags: refused without a clock, honoured with one.
+        let temporal = ed_sig.replace("; h=", "; t=1000000000; x=2000000000; h=");
+        assert_eq!(
+            verify(&msg, &temporal, None, Some(&ed.verifying_key())),
+            Err(DkimError::TemporalTagRequiresClock)
+        );
+        // (Signature no longer matches after the edit, so verify_at
+        // must get past policy and fail on the signature itself.)
+        assert_eq!(
+            verify_at(&msg, &temporal, None, Some(&ed.verifying_key()), 1_500_000_000),
+            Err(DkimError::SignatureInvalid)
+        );
+        assert_eq!(
+            verify_at(&msg, &temporal, None, Some(&ed.verifying_key()), 2_500_000_000),
+            Err(DkimError::TagPolicyViolation)
+        );
+        // Duplicate Subject prepended above the signed one: unsigned
+        // instance a reader shows first.
+        let mut dup = msg.clone();
+        dup.prepend("Subject", "evil second subject");
+        assert_eq!(
+            verify(&dup, &ed_sig, None, Some(&ed.verifying_key())),
+            Err(DkimError::ProtectedHeaderUnsigned)
+        );
     }
 }
