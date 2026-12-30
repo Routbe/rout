@@ -1,0 +1,9 @@
+# CODEOWNERS - ROUT / Delplanche
+# Placeholder owner handle: replace @Routbe/owners with the real Forgejo/GitHub
+# team at bootstrap, in the owner hardware-signed bootstrap commit.
+# Until a second trusted reviewer exists, code-owner review + last-push
+# approval will block solo merges by design (see docs/APPLY-CHECKLIST.md).
+* @Routbe/owners
+/.github/ @Routbe/owners
+/SECURITY.md @Routbe/owners
+/LICENSE @Routbe/owners

@@ -1,0 +1,112 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "entries": [
+    {
+      "area": "smtp",
+      "level": "MUST",
+      "rfc": 5321,
+      "status": "planned",
+      "title": "Simple Mail Transfer Protocol"
+    },
+    {
+      "area": "format",
+      "level": "MUST",
+      "rfc": 5322,
+      "status": "planned",
+      "title": "Internet Message Format"
+    },
+    {
+      "area": "smtp",
+      "level": "MUST",
+      "rfc": 6409,
+      "status": "planned",
+      "title": "Message Submission for Mail"
+    },
+    {
+      "area": "imap",
+      "level": "SHOULD",
+      "rfc": 3501,
+      "status": "planned",
+      "title": "Internet Message Access Protocol"
+    },
+    {
+      "area": "jmap",
+      "level": "SHOULD",
+      "rfc": 8620,
+      "status": "planned",
+      "title": "The JSON Meta Application Protocol (JMAP)"
+    },
+    {
+      "area": "jmap",
+      "level": "SHOULD",
+      "rfc": 8621,
+      "status": "planned",
+      "title": "JMAP for Mail"
+    },
+    {
+      "area": "auth",
+      "level": "MUST",
+      "rfc": 6376,
+      "status": "planned",
+      "title": "DomainKeys Identified Mail (DKIM) Signatures"
+    },
+    {
+      "area": "auth",
+      "level": "MUST",
+      "rfc": 7208,
+      "status": "planned",
+      "title": "Sender Policy Framework (SPF)"
+    },
+    {
+      "area": "auth",
+      "level": "MUST",
+      "rfc": 7489,
+      "status": "planned",
+      "title": "Domain-based Message Authentication, Reporting, and Conformance (DMARC)"
+    },
+    {
+      "area": "tls",
+      "level": "MUST",
+      "rfc": 8461,
+      "status": "planned",
+      "title": "SMTP MTA Strict Transport Security (MTA-STS)"
+    },
+    {
+      "area": "reporting",
+      "level": "MUST",
+      "rfc": 8460,
+      "status": "planned",
+      "title": "SMTP TLS Reporting"
+    },
+    {
+      "area": "tls",
+      "level": "SHOULD",
+      "rfc": 7672,
+      "status": "planned",
+      "title": "SMTP Security via Opportunistic DANE TLS"
+    },
+    {
+      "area": "auth",
+      "level": "SHOULD",
+      "rfc": 8617,
+      "status": "planned",
+      "title": "The Authenticated Received Chain (ARC) Protocol"
+    },
+    {
+      "area": "format",
+      "level": "MUST",
+      "rfc": 8058,
+      "status": "planned",
+      "title": "Signaling One-Click Functionality for List Email Headers"
+    },
+    {
+      "area": "auth",
+      "level": "SHOULD",
+      "rfc": 9479,
+      "status": "planned",
+      "title": "Using Ed25519 in the DKIM Signatures"
+    }
+  ],
+  "note": "Target conformance matrix. Status values are claims to be proven by wire-level tests before launch; this file alone proves nothing.",
+  "version": "0.1.0"
+}

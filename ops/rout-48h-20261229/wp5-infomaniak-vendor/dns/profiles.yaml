@@ -1,0 +1,32 @@
+# ROUT / Delplanche — DNS profile expectations enforced by tools/dns_validate.py
+schema: 1
+blueprint_mode: true   # documentation-range IPs + REPLACE_AT_APPLY_GATE keys only
+zones:
+  - {file: rout.be.zone, origin: rout.be, profile: active, required_hosts: [id, app, dev, docs], send_subdomain: true}
+  - {file: routmail.eu.profile-a-defensive.zone, origin: routmail.eu, profile: defensive}
+  - {file: routmail.eu.profile-b-active.zone, origin: routmail.eu, profile: active, required_hosts: [app, mx]}
+  - {file: routpost.eu.zone, origin: routpost.eu, profile: defensive, required_hosts: [app]}
+  - {file: rout.dlp.li.zone, origin: rout.dlp.li, profile: defensive}
+  - {file: dlp.li.target.zone, origin: dlp.li, profile: active, required_hosts: [rout, mx]}
+rules_all_profiles:
+  - exactly-one-soa-and-at-least-two-ns
+  - caa-issue-pinned-and-issuewild-denied-and-iodef-present
+  - exactly-one-spf-ending-minus-all
+  - dmarc-p-reject-sp-reject-strict-alignment-pct-100
+  - no-wildcard-address-records
+  - mx-target-never-cname
+  - addresses-only-documentation-ranges-in-blueprint
+  - ttl-between-60-and-86400
+rules_defensive:
+  - null-mx-0-dot
+  - spf-v-spf1-minus-all-only
+  - empty-wildcard-dkim
+rules_active:
+  - mx-present-not-null
+  - dual-dkim-ed25519-plus-rsa-no-test-mode
+  - tlsa-dane-3-1-1-present
+  - mta-sts-and-tls-rpt-present
+dnssec_note: >
+  DNSSEC signing + DS publication at the registrar is an apply-gate step;
+  the blueprint validator checks the zone is signable (no wildcard address
+  records, CAA pinned) and records DS as an explicit open gate, never PASS.

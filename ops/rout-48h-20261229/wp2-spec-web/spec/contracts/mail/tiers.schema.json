@@ -1,0 +1,55 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/mail/tiers.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addressesPerAccount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "apiAccess": {
+      "type": "boolean"
+    },
+    "catchAll": {
+      "type": "boolean"
+    },
+    "customDomains": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "handleTombstone": {
+      "const": true
+    },
+    "sieveFilters": {
+      "type": "boolean"
+    },
+    "storageGiB": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "support": {
+      "enum": [
+        "community",
+        "email",
+        "priority"
+      ]
+    },
+    "tier": {
+      "enum": [
+        "handle",
+        "personal",
+        "team",
+        "sovereign"
+      ]
+    }
+  },
+  "required": [
+    "tier",
+    "addressesPerAccount",
+    "customDomains",
+    "storageGiB",
+    "handleTombstone"
+  ],
+  "title": "ROUT // MAIL tier",
+  "type": "object"
+}

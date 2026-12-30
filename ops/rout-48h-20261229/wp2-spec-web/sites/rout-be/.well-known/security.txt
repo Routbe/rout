@@ -1,0 +1,5 @@
+Contact: https://rout.be/en/press.html
+Expires: 2027-12-29T00:00:00Z
+Preferred-Languages: en, nl, fr, de
+Canonical: https://rout.be/.well-known/security.txt
+Policy: https://docs.rout.be/en/origins.html

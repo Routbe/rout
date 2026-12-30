@@ -1,0 +1,87 @@
+# Governance workflow template - ROUT / Delplanche.
+# Copy to .github/workflows/governance.yml at bootstrap.
+# HARD RULES (checked by the governance status check):
+# - every action pinned to a full 40-hex commit SHA (placeholders below are
+#   all-zero and MUST be replaced with real SHAs at bootstrap; a tag pin
+#   like @v4 fails the check)
+# - persist-credentials: false on every checkout
+# - harden-runner is the first step of every job, egress-policy: block
+# - explicit permissions: block, read-only by default
+# - no pull_request_target, no long-lived secrets; deploy jobs use
+#   environment OIDC federation only (id-token: write scoped to that job)
+name: governance
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: step-security/harden-runner@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: governance checks (licence, CODEOWNERS, SECURITY, pinning)
+        run: |
+          test -f LICENSE
+          test -f SECURITY.md
+          test -f CODEOWNERS
+          # fail on tag-pinned actions anywhere in workflows
+          ! grep -RInE 'uses:[^@]+@v[0-9]' .github/workflows/
+          # fail on persisted checkout credentials
+          ! grep -RInE 'persist-credentials:[[:space:]]+true' .github/workflows/
+          # fail on pull_request_target trigger
+          ! grep -RInE '^[[:space:]]*pull_request_target:' .github/workflows/
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: step-security/harden-runner@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  scorecard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: step-security/harden-runner@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            api.securityscorecards.dev:443
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@0000000000000000000000000000000000000000 # pin real SHA at bootstrap
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+# CodeQL: enable default setup or an advanced workflow per language at
+# bootstrap (codeql required check). Rust repos add a cargo-vet job:
+# Tier 0 zero unaudited exemptions, Tier 1 monotone ratchet + cargo-deny.
+# Job names above (governance, gitleaks, scorecard) are the required
+# status-check contexts named in policy/repos.json; renaming a job is a
+# policy change, not a local edit.

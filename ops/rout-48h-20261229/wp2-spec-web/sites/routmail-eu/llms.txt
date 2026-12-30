@@ -1,0 +1,19 @@
+# ROUT // MAIL
+
+> ROUT // MAIL is a mailbox bound to your ROUT handle, run on European infrastructure. The address is an identity record, not a rental.
+
+Attribution: ROUT / Delplanche. Spec: rout-spec v0.1.0.
+
+## Pages
+
+- [Mail with a handle that stays yours](https://routmail.eu/en/): ROUT // MAIL is a mailbox bound to your ROUT handle, run on European infrastructure. The address is an identity record, not a rental.
+- [Tiers](https://routmail.eu/en/tiers.html): Four tiers, one rule at every level: the handle tombstone. Storage and addresses grow; the identity guarantee does not change.
+- [Security model](https://routmail.eu/en/security.html): Mail keys stay inside the mail boundary. The identity origin cannot read your mail, and the admin origin holds no vault keys.
+- [Standards](https://routmail.eu/en/standards.html): Mail is a set of public standards. The conformance matrix in rout-spec names each RFC, its level, and the evidence required before a claim counts.
+- [Domain policy](https://routmail.eu/en/policy.html): Before the first mailbox exists, the domain is locked down: nobody can send as routmail.eu, including us, until sending is deliberately switched on.
+- [Transparency ledger](https://routmail.eu/en/ledger.html): Handle creation, tombstoning, domain verification and key rotation are append-only ledger entries, hash-chained so history cannot be quietly rewritten.
+- [Questions](https://routmail.eu/en/faq.html): Short answers, in writing, so they can be checked against the spec.
+
+## Languages
+
+Every page exists in English, Nederlands, Français and Deutsch under /en/, /nl/, /fr/ and /de/ with hreflang alternates.

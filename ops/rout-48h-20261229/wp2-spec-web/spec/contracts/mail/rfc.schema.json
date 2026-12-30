@@ -1,0 +1,56 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/mail/rfc.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "area": {
+      "enum": [
+        "smtp",
+        "imap",
+        "jmap",
+        "auth",
+        "tls",
+        "dns",
+        "format",
+        "reporting"
+      ]
+    },
+    "evidence": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "level": {
+      "enum": [
+        "MUST",
+        "SHOULD",
+        "MAY",
+        "MUST NOT"
+      ]
+    },
+    "rfc": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "implemented",
+        "partial",
+        "planned",
+        "not-applicable"
+      ]
+    },
+    "title": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "rfc",
+    "title",
+    "area",
+    "level",
+    "status"
+  ],
+  "title": "Mail RFC conformance entry",
+  "type": "object"
+}

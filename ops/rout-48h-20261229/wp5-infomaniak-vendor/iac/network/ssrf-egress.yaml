@@ -1,0 +1,48 @@
+# ROUT / Delplanche — SSRF egress policy (blueprint; enforced at app + nft + SG)
+schema: 1
+principle: >
+  Any server-side fetch (connector broker, link unfurl, webhooks, avatar/import)
+  resolves through the designated resolver, validates EVERY returned A/AAAA
+  against the deny ranges below, pins the validated IP for the connection
+  (no re-resolution TOCTOU), requires TLS with SNI=hostname, caps redirects
+  at 3 with re-validation per hop, caps response size/time, and only allows
+  FQDNs on the per-connector allowlist. DNS rebinding therefore fails closed.
+deny_cidrs_v4:
+  - 0.0.0.0/8
+  - 10.0.0.0/8
+  - 100.64.0.0/10
+  - 127.0.0.0/8
+  - 169.254.0.0/16
+  - 172.16.0.0/12
+  - 192.0.0.0/24
+  - 192.0.2.0/24
+  - 192.88.99.0/24
+  - 192.168.0.0/16
+  - 198.51.100.0/24
+  - 198.18.0.0/15
+  - 203.0.113.0/24
+  - 224.0.0.0/4
+  - 240.0.0.0/4
+  - 255.255.255.255/32
+deny_cidrs_v6:
+  - "::/128"
+  - "::1/128"
+  - "::ffff:0:0/96"
+  - "64:ff9b::/96"
+  - "100::/64"
+  - "2001:db8::/32"
+  - "fc00::/7"
+  - "fe80::/10"
+  - "ff00::/8"
+metadata_endpoints_denied:
+  - 169.254.169.254
+  - 169.254.170.2
+  - fd00:ec2::254
+allowed_schemes: [https]
+max_redirects: 3
+max_response_bytes: 5242880
+connect_timeout_ms: 3000
+total_timeout_ms: 10000
+pin_validated_ip: true
+revalidate_each_redirect: true
+allowlist_mode: per-connector-fqdn-exact-or-single-label-wildcard

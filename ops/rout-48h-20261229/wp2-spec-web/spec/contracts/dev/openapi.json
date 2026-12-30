@@ -1,0 +1,296 @@
+{
+  "components": {
+    "schemas": {
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "handle": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "keyId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "profileUrl": {
+            "format": "uri",
+            "type": "string"
+          },
+          "signature": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "profileUrl",
+          "signature",
+          "keyId"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "dpop": {
+        "description": "Sender-constrained tokens: DPoP proof required on every request.",
+        "scheme": "DPoP",
+        "type": "http"
+      },
+      "oauth2": {
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://id.rout.be/oauth2/authorize",
+            "scopes": {
+              "mail:send": "Send mail as the account",
+              "post:send": "Send campaigns to consented lists",
+              "profile:read": "Read the public profile",
+              "webhooks:manage": "Manage webhook endpoints"
+            },
+            "tokenUrl": "https://id.rout.be/oauth2/token"
+          }
+        },
+        "type": "oauth2"
+      }
+    }
+  },
+  "info": {
+    "contact": {
+      "name": "ROUT / Delplanche",
+      "url": "https://docs.rout.be"
+    },
+    "description": "Contract draft. No endpoint in this document is live by virtue of being listed here.",
+    "title": "ROUT Developer API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/mail/messages": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "Queue a mail message (mail:send)",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/v1/mail/messages/{messageId}/status": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "Read delivery status",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/v1/post/campaigns": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "Create a campaign draft (post:send)",
+        "tags": [
+          "post"
+        ]
+      }
+    },
+    "/v1/post/lists/{listId}/consents": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "List consent records (hashed addresses)",
+        "tags": [
+          "post"
+        ]
+      }
+    },
+    "/v1/profiles/{handle}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "Read a signed public profile",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "List webhook endpoints",
+        "tags": [
+          "webhooks"
+        ]
+      },
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "summary": "Register a webhook endpoint (webhooks:manage)",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "oauth2": [
+        "profile:read"
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "description": "Developer origin (contract only in v0.1.0)",
+      "url": "https://dev.rout.be"
+    }
+  ]
+}

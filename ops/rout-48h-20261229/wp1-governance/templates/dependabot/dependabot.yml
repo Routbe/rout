@@ -1,0 +1,25 @@
+# Dependabot template - copy to .github/dependabot.yml at bootstrap and
+# keep only the ecosystems this repo actually uses. Cooldown is mandatory:
+# no dependency update PR inside the cooldown window (supply-chain soak).
+# ROUT / Delplanche.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+  # Add npm / swift / gradle entries per repo with the same cooldown values.
+  # Security updates are separate (dependabot_security_updates) and are not
+  # delayed by cooldown for known-vulnerability fixes.

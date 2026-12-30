@@ -1,0 +1,35 @@
+{
+  "algorithm": "Ed25519",
+  "attribution": "ROUT / Delplanche",
+  "canonicalString": "v1.<timestamp>.<webhook-id>.<raw-request-body>",
+  "eventTypes": [
+    "mail.delivered",
+    "mail.bounced",
+    "mail.complained",
+    "post.campaign.sent",
+    "post.unsubscribed",
+    "post.breaker.tripped",
+    "profile.updated",
+    "handle.tombstoned"
+  ],
+  "headers": {
+    "ROUT-Webhook-Id": "Unique delivery identifier (UUID). Receivers deduplicate on this value.",
+    "ROUT-Webhook-Key-Id": "Identifier of the signing key; keys rotate without downtime by overlap.",
+    "ROUT-Webhook-Signature": "Base64 Ed25519 signature over the canonical string.",
+    "ROUT-Webhook-Timestamp": "Unix seconds at signing time."
+  },
+  "name": "rout-webhook-signing",
+  "rules": [
+    "Sign the raw body bytes exactly as sent; never re-serialise JSON before verifying.",
+    "Reject deliveries whose timestamp differs from receiver time by more than 300 seconds.",
+    "Reject a webhook-id already processed within the retention window (replay).",
+    "Compare and verify with a constant-time, audited Ed25519 implementation.",
+    "A 2xx response acknowledges; anything else retries with exponential backoff and jitter.",
+    "No shared HMAC secret: receivers hold only the public key, so a receiver leak cannot forge deliveries."
+  ],
+  "testVector": {
+    "reason": "No signing key exists yet in this bundle; a fabricated vector would be theatre. Publish a real vector with the first key ceremony.",
+    "status": "BLOCKED"
+  },
+  "version": "0.1.0"
+}

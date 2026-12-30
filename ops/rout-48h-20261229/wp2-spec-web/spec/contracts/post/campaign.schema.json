@@ -1,0 +1,62 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/post/campaign.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "archiveUrl": {
+      "format": "uri",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "campaignId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "contentHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "from": {
+      "format": "email",
+      "type": "string"
+    },
+    "listId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "scheduledAt": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "state": {
+      "enum": [
+        "draft",
+        "scheduled",
+        "sending",
+        "paused",
+        "sent",
+        "cancelled",
+        "breaker-tripped"
+      ]
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "campaignId",
+    "listId",
+    "subject",
+    "from",
+    "state",
+    "contentHash"
+  ],
+  "title": "ROUT // POST campaign",
+  "type": "object"
+}

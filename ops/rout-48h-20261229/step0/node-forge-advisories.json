@@ -1,0 +1,232 @@
+[
+ {
+  "ghsa": "GHSA-g43v-85q5-vxpx",
+  "cve": "CVE-2026-161290",
+  "severity": "high",
+  "published": "2026-12-29T23:36:24Z",
+  "summary": " Forge: Name constraints bypass via a trailing dot in host names in verifyCertificateChain()",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-v534-89xw-5wvm",
+  "cve": "CVE-2026-161288",
+  "severity": "high",
+  "published": "2026-12-29T23:35:34Z",
+  "summary": "Forge: Name constraints bypass via wildcard dNSNames in verifyCertificateChain()",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-hvfg-x766-5wj9",
+  "cve": "CVE-2026-161291",
+  "severity": "high",
+  "published": "2026-12-29T23:34:48Z",
+  "summary": "Forge: ASN.1 quadratic parsing time via BIT STRING decoding",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-6pgf-8pq2-6hv6",
+  "cve": "CVE-2026-161292",
+  "severity": "high",
+  "published": "2026-12-29T23:34:25Z",
+  "summary": "Forge: Denial of service via unbounded PBE iteration counts in PKCS#12 and encrypted private keys",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-c8g7-6j84-27x3",
+  "cve": "CVE-2026-161305",
+  "severity": "low",
+  "published": "2026-12-29T23:30:55Z",
+  "summary": "Forge: ASN.1 OID arcs not validated as decimal numbers in asn1.oidToDer",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-fmgx-xj44-xhxr",
+  "cve": "CVE-2026-161304",
+  "severity": "high",
+  "published": "2026-12-29T23:30:19Z",
+  "summary": "Forge: RSA public-key operations accept keys of any size",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-2j99-9xr9-8qvj",
+  "cve": "CVE-2026-161308",
+  "severity": "low",
+  "published": "2026-12-29T23:29:42Z",
+  "summary": "Forge: Incomplete PKCS#7 padding validation in RC2 decryption",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-ch2x-r546-f75q",
+  "cve": "CVE-2026-161306",
+  "severity": "low",
+  "published": "2026-12-29T23:19:58Z",
+  "summary": "Forge: Denial of service in RSA key generation with an even public exponent or an invalid key size",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-c2f4-jhh5-6jxf",
+  "cve": "CVE-2026-161312",
+  "severity": "medium",
+  "published": "2026-12-29T18:48:06Z",
+  "summary": "Forge: Prototype pollution in forge.form.serialize() via form field names",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-7748-3pxh-4r6r",
+  "cve": "CVE-2026-161314",
+  "severity": "medium",
+  "published": "2026-12-29T18:47:15Z",
+  "summary": "Forge: TLS crash on resuming a session whose handshake did not complete",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-mvv2-m5qf-cfcc",
+  "cve": "CVE-2026-161315",
+  "severity": "medium",
+  "published": "2026-12-29T18:43:35Z",
+  "summary": "Forge: TLS client crash on a TLS 1.1 record shorter than the explicit IV",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-x728-49rf-gm68",
+  "cve": "CVE-2026-161316",
+  "severity": "medium",
+  "published": "2026-12-29T18:40:44Z",
+  "summary": "Forge: AES-GCM accepts an empty IV and reads unsupported IV types as empty",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-fx9c-v7fv-x2gr",
+  "cve": "CVE-2026-161317",
+  "severity": "medium",
+  "published": "2026-12-29T18:38:17Z",
+  "summary": "Forge: X.509 name constraints bypass via directoryName string types",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-3749-gxg9-4qm7",
+  "cve": "CVE-2026-161318",
+  "severity": "high",
+  "published": "2026-12-29T18:33:08Z",
+  "summary": "Forge: X.509 name constraints bypass via the deprecated subjectAltName extension OID",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-m29p-c7xq-xwj3",
+  "cve": "CVE-2026-161319",
+  "severity": "high",
+  "published": "2026-12-29T18:06:34Z",
+  "summary": "Forge: X.509 name constraints of a trust anchor not applied when the chain ends in a self-issued certificate",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-4f2g-8g52-xpr2",
+  "cve": "CVE-2026-161320",
+  "severity": "high",
+  "published": "2026-12-29T18:04:57Z",
+  "summary": "Forge: basicConstraints bypass via duplicate extensions in verifyCertificateChain()",
+  "patched": [
+   "1.4.5"
+  ]
+ },
+ {
+  "ghsa": "GHSA-j9p8-jr9h-jf4f",
+  "cve": "CVE-2026-159116",
+  "severity": "medium",
+  "published": "2026-12-28T21:49:22Z",
+  "summary": "Forge: Restrictions of an issuer in the CA store are not enforced by verifyCertificateChain()",
+  "patched": [
+   "1.5.0"
+  ]
+ },
+ {
+  "ghsa": "GHSA-9qhm-wq3j-j774",
+  "cve": "CVE-2026-159117",
+  "severity": "high",
+  "published": "2026-12-28T21:48:26Z",
+  "summary": "Forge: Host name check of forge.http ignores the names in subjectAltName",
+  "patched": [
+   "1.5.0"
+  ]
+ },
+ {
+  "ghsa": "GHSA-q5xr-2c22-5qfr",
+  "cve": "CVE-2026-161164",
+  "severity": "high",
+  "published": "2026-12-28T21:29:37Z",
+  "summary": " Forge: Certificates can be changed without invalidating their signature through a misplaced \"=\" in base64 data",
+  "patched": [
+   "1.4.6"
+  ]
+ },
+ {
+  "ghsa": "GHSA-cr65-7wx4-q5vw",
+  "cve": "CVE-2026-159118",
+  "severity": "low",
+  "published": "2026-12-28T21:28:48Z",
+  "summary": "Forge: X.509 name constraints bypass via multi-valued RDNs in directory names",
+  "patched": [
+   "1.4.6"
+  ]
+ },
+ {
+  "ghsa": "GHSA-v27q-xm59-5w47",
+  "cve": "CVE-2026-159119",
+  "severity": "medium",
+  "published": "2026-12-28T20:08:10Z",
+  "summary": "Forge: Certificates can be issued for a different name if a name has characters above 0xFF",
+  "patched": [
+   "1.4.6"
+  ]
+ },
+ {
+  "ghsa": "GHSA-8vcw-c7rf-mfwq",
+  "cve": "CVE-2026-159084",
+  "severity": "low",
+  "published": "2026-12-28T18:16:54Z",
+  "summary": "Forge: X.509 name constraints are not applied to SmtpUTF8Mailbox names",
+  "patched": [
+   "1.5.0"
+  ]
+ },
+ {
+  "ghsa": "GHSA-4f24-j528-49r3",
+  "cve": "CVE-2026-159115",
+  "severity": "low",
+  "published": "2026-12-28T17:00:10Z",
+  "summary": "Forge: Certificates can be changed without invalidating their signature through another encoding",
+  "patched": [
+   "1.5.0"
+  ]
+ }
+]

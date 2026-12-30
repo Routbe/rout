@@ -1,0 +1,123 @@
+# ROUT — full text
+
+Attribution: ROUT / Delplanche.
+
+## ROUT [en]
+
+URL: https://rout.be/en/
+
+A sovereign digital identity: one handle, signed profile, passkey sign-in, on European infrastructure.
+
+- Profiles are signed documents at rout.be addresses, verifiable without trusting this server.
+- Login with ROUT uses OIDC with PKCE and DPoP; identity keys stay on id.rout.be.
+- This site is static: 0 cookies, 0 JavaScript, 0 external requests.
+
+## ROUT [nl]
+
+URL: https://rout.be/nl/
+
+Een soevereine digitale identiteit: één handle, ondertekend profiel, passkey-login, op Europese infrastructuur.
+
+- Profielen zijn ondertekende documenten op rout.be-adressen, verifieerbaar zonder deze server te vertrouwen.
+- Login with ROUT gebruikt OIDC met PKCE en DPoP; identiteitssleutels blijven op id.rout.be.
+- Deze site is statisch: 0 cookies, 0 JavaScript, 0 externe verzoeken.
+
+## ROUT [fr]
+
+URL: https://rout.be/fr/
+
+Une identité numérique souveraine : un identifiant, un profil signé, une connexion par passkey, sur infrastructure européenne.
+
+- Les profils sont des documents signés aux adresses rout.be, vérifiables sans faire confiance à ce serveur.
+- Login with ROUT utilise OIDC avec PKCE et DPoP ; les clés d'identité restent sur id.rout.be.
+- Ce site est statique : 0 cookie, 0 JavaScript, 0 requête externe.
+
+## ROUT [de]
+
+URL: https://rout.be/de/
+
+Eine souveräne digitale Identität: ein Handle, signiertes Profil, Passkey-Anmeldung, auf europäischer Infrastruktur.
+
+- Profile sind signierte Dokumente unter rout.be-Adressen, prüfbar ohne Vertrauen in diesen Server.
+- Login with ROUT nutzt OIDC mit PKCE und DPoP; Identitätsschlüssel bleiben auf id.rout.be.
+- Diese Website ist statisch: 0 Cookies, 0 JavaScript, 0 externe Anfragen.
+
+## Identity model [en]
+
+URL: https://rout.be/en/identity.html
+
+The handle is the record. Keys can rotate; the handle and its history do not move to another person.
+
+- Passkeys only for sign-in. No password database to leak.
+- Account and security live on id.rout.be; the hub studio on app.rout.be; mail and post on their own origins.
+- Released handles are tombstoned in an append-only, hash-chained ledger.
+
+## Identiteitsmodel [nl]
+
+URL: https://rout.be/nl/identity.html
+
+De handle is het record. Sleutels kunnen roteren; de handle en haar geschiedenis gaan nooit naar iemand anders.
+
+- Alleen passkeys om in te loggen. Geen wachtwoorddatabase om te lekken.
+- Account en beveiliging staan op id.rout.be; de hubstudio op app.rout.be; mail en post op eigen origins.
+- Vrijgegeven handles worden getombstoned in een append-only ledger met hashketen.
+
+## Modèle d'identité [fr]
+
+URL: https://rout.be/fr/identity.html
+
+L'identifiant est le registre. Les clés peuvent tourner ; l'identifiant et son histoire ne passent jamais à autrui.
+
+- Passkeys uniquement pour la connexion. Aucune base de mots de passe à fuiter.
+- Compte et sécurité sur id.rout.be ; studio sur app.rout.be ; mail et post sur leurs propres origines.
+- Les identifiants libérés sont tombstonés dans un registre append-only chaîné par hachage.
+
+## Identitätsmodell [de]
+
+URL: https://rout.be/de/identity.html
+
+Der Handle ist der Datensatz. Schlüssel können rotieren; Handle und Geschichte gehen nie an eine andere Person.
+
+- Nur Passkeys zur Anmeldung. Keine Passwortdatenbank, die lecken könnte.
+- Konto und Sicherheit auf id.rout.be; Hub-Studio auf app.rout.be; Mail und Post auf eigenen Origins.
+- Freigegebene Handles werden in einem Append-only-Ledger mit Hash-Kette tombstoned.
+
+## Press [en]
+
+URL: https://rout.be/en/press.html
+
+Facts that can be checked: the spec bundle, its manifest hash, and the origin matrix. Claims beyond that are labelled planned.
+
+- Product: ROUT, sovereign digital identity, with ROUT // MAIL and ROUT // POST as separate products.
+- Attribution: ROUT / Delplanche. Brand marks in rout-spec v0.1.0 are labelled placeholders.
+- Technical reference: docs.rout.be and the rout-spec release manifest.
+
+## Pers [nl]
+
+URL: https://rout.be/nl/press.html
+
+Feiten die te controleren zijn: de spec-bundel, de manifesthash en de originmatrix. Claims daarboven zijn gelabeld als gepland.
+
+- Product: ROUT, soevereine digitale identiteit, met ROUT // MAIL en ROUT // POST als aparte producten.
+- Attributie: ROUT / Delplanche. Merktekens in rout-spec v0.1.0 zijn gelabelde placeholders.
+- Technische referentie: docs.rout.be en het rout-spec-releasemanifest.
+
+## Presse [fr]
+
+URL: https://rout.be/fr/press.html
+
+Des faits vérifiables : le bundle de spécification, son hachage de manifeste et la matrice des origines. Le reste est marqué planifié.
+
+- Produit : ROUT, identité numérique souveraine, avec ROUT // MAIL et ROUT // POST comme produits séparés.
+- Attribution : ROUT / Delplanche. Les marques de rout-spec v0.1.0 sont des provisoires étiquetés.
+- Référence technique : docs.rout.be et le manifeste de publication rout-spec.
+
+## Presse [de]
+
+URL: https://rout.be/de/press.html
+
+Prüfbare Fakten: das Spec-Bundle, sein Manifest-Hash und die Origin-Matrix. Weitergehende Aussagen sind als geplant gekennzeichnet.
+
+- Produkt: ROUT, souveräne digitale Identität, mit ROUT // MAIL und ROUT // POST als getrennten Produkten.
+- Attribution: ROUT / Delplanche. Marken in rout-spec v0.1.0 sind gekennzeichnete Platzhalter.
+- Technische Referenz: docs.rout.be und das rout-spec-Release-Manifest.

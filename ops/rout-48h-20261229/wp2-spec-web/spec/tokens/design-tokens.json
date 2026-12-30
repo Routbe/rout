@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "attribution": "ROUT / Delplanche",
+  "color": {
+    "archive": {
+      "ink": {
+        "role": "primary text, light",
+        "value": "#121314"
+      },
+      "mail": {
+        "role": "ROUT // MAIL accent, light",
+        "value": "#B3261E"
+      },
+      "muted": {
+        "role": "secondary text, light",
+        "value": "#5E5B54"
+      },
+      "paper": {
+        "role": "page background, light",
+        "value": "#F5F2EB"
+      },
+      "paperRaised": {
+        "role": "raised surface, light",
+        "value": "#FCFBF8"
+      },
+      "post": {
+        "role": "ROUT // POST accent, light",
+        "value": "#1B365D"
+      }
+    },
+    "obsidian": {
+      "ground": {
+        "role": "page background, dark",
+        "value": "#0B0C0D"
+      },
+      "ink": {
+        "role": "primary text, dark (archive paper)",
+        "value": "#F5F2EB"
+      },
+      "muted": {
+        "role": "secondary text, dark",
+        "value": "#B8B2A6"
+      },
+      "signal": {
+        "role": "accent, dark",
+        "value": "#E04F45"
+      }
+    }
+  },
+  "contrastPairs": [
+    {
+      "bg": "#F5F2EB",
+      "fg": "#121314",
+      "minRatio": 4.5,
+      "use": "ink on paper"
+    },
+    {
+      "bg": "#FCFBF8",
+      "fg": "#121314",
+      "minRatio": 4.5,
+      "use": "ink on raised"
+    },
+    {
+      "bg": "#F5F2EB",
+      "fg": "#5E5B54",
+      "minRatio": 4.5,
+      "use": "muted on paper"
+    },
+    {
+      "bg": "#FCFBF8",
+      "fg": "#5E5B54",
+      "minRatio": 4.5,
+      "use": "muted on raised"
+    },
+    {
+      "bg": "#F5F2EB",
+      "fg": "#B3261E",
+      "minRatio": 4.5,
+      "use": "mail accent text on paper"
+    },
+    {
+      "bg": "#FCFBF8",
+      "fg": "#B3261E",
+      "minRatio": 4.5,
+      "use": "mail accent text on raised"
+    },
+    {
+      "bg": "#F5F2EB",
+      "fg": "#1B365D",
+      "minRatio": 4.5,
+      "use": "post accent text on paper"
+    },
+    {
+      "bg": "#FCFBF8",
+      "fg": "#1B365D",
+      "minRatio": 4.5,
+      "use": "post accent text on raised"
+    },
+    {
+      "bg": "#0B0C0D",
+      "fg": "#F5F2EB",
+      "minRatio": 4.5,
+      "use": "paper on obsidian"
+    },
+    {
+      "bg": "#0B0C0D",
+      "fg": "#E04F45",
+      "minRatio": 4.5,
+      "use": "signal on obsidian"
+    },
+    {
+      "bg": "#0B0C0D",
+      "fg": "#B8B2A6",
+      "minRatio": 4.5,
+      "use": "dark muted on obsidian"
+    }
+  ],
+  "geometry": {
+    "grid": {
+      "rule": "hairline rules are exactly 1px; spacing is a multiple of 8px",
+      "unit": "1px"
+    },
+    "maxMeasureCh": 68,
+    "radius": {
+      "rule": "border-radius is 0 everywhere; no exceptions",
+      "value": "0"
+    },
+    "spacingScalePx": [
+      0,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "motion": {
+    "maxTransitionMs": 120,
+    "rule": "no animation required to read or act; prefers-reduced-motion disables all transitions"
+  },
+  "name": "rout-design-tokens",
+  "rules": [
+    "System font stacks only on public static origins: 0 external requests.",
+    "Accent colour identifies the product (mail red, post blue); it never carries meaning alone.",
+    "Hairlines are 1px ink at full strength or muted; no shadows on paper surfaces."
+  ],
+  "type": {
+    "lineHeight": {
+      "body": 1.55,
+      "display": 1.08
+    },
+    "mono": {
+      "stack": "ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+      "use": "addresses, hashes, code"
+    },
+    "numeric": {
+      "fontFeatureSettings": "\"tnum\" 1, \"zero\" 1",
+      "fontVariantNumeric": "tabular-nums slashed-zero",
+      "rule": "all numerals tabular with slashed zero"
+    },
+    "sans": {
+      "stack": "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+      "use": "body and interface"
+    },
+    "scalePx": [
+      13,
+      15,
+      17,
+      21,
+      28,
+      40,
+      56
+    ],
+    "serif": {
+      "stack": "Georgia, 'Times New Roman', Times, serif",
+      "use": "display headings"
+    }
+  },
+  "version": "0.1.0"
+}

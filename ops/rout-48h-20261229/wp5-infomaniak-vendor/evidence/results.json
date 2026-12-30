@@ -1,0 +1,688 @@
+{
+  "counts": {
+    "PASS": 109,
+    "FAIL": 0,
+    "BLOCKED": 4
+  },
+  "bundle_sha256": "c4519b9f31c60492272f6da64cb8bd43c32e22fd7179f09de600fcfd572b87bc",
+  "results": [
+    {
+      "group": "dns",
+      "name": "zone rout.be.zone (active)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns",
+      "name": "zone routmail.eu.profile-a-defensive.zone (defensive)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns",
+      "name": "zone routmail.eu.profile-b-active.zone (active)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns",
+      "name": "zone routpost.eu.zone (defensive)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns",
+      "name": "zone rout.dlp.li.zone (defensive)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns",
+      "name": "zone dlp.li.target.zone (active)",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "spf softfail ~all accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: SPF must end -all: v=spf1 ~all; routmail.eu: defensive SPF must be exactly 'v=spf1 -all'"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "spf +all accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: SPF must end -all: v=spf1 +all; routmail.eu: defensive SPF must be exactly 'v=spf1 -all'"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "dmarc p=none accepted?",
+      "status": "PASS",
+      "detail": "rejected: _dmarc.routmail.eu: DMARC weaker than reject forbidden"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "dmarc pct=50 accepted?",
+      "status": "PASS",
+      "detail": "rejected: _dmarc.routmail.eu: DMARC missing pct=100: v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=50; rua=mailto:hallo@rout.be; fo=1"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "null-mx removed accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: defensive profile requires Null MX '0 .', found ['10 mx.evil.example.']"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "caa removed accepted?",
+      "status": "PASS",
+      "detail": "rejected: CAA issue pin (letsencrypt.org) missing; CAA issuewild \";\" (deny wildcard issuance) missing; CAA iodef missing"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "wildcard A accepted?",
+      "status": "PASS",
+      "detail": "rejected: wildcard A forbidden: * IN A 192.0.2.99"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "private A accepted?",
+      "status": "PASS",
+      "detail": "rejected: A routmail.eu=10.0.0.10 not in documentation range (blueprint)"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "second spf accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: exactly one SPF required, found 2; routmail.eu: defensive SPF must be exactly 'v=spf1 -all'"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "empty wildcard dkim removed accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: defensive empty wildcard DKIM required, found []"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "dkim test mode t=y accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: DKIM s1 test mode t=y forbidden"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "dual dkim -> single accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: DKIM s2 (rsa, apply-gate key) missing/invalid: []"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "dane tlsa removed accepted?",
+      "status": "PASS",
+      "detail": "rejected: routmail.eu: DANE TLSA 3 1 1 missing"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "mx target cname accepted?",
+      "status": "PASS",
+      "detail": "rejected: MX target mx.routmail.eu is a CNAME (forbidden)"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "send dmarc weakened accepted?",
+      "status": "PASS",
+      "detail": "rejected: _dmarc.send.rout.be: DMARC weaker than reject forbidden"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "id host removed accepted?",
+      "status": "PASS",
+      "detail": "rejected: required host id.rout.be has no address record"
+    },
+    {
+      "group": "dns-mutation",
+      "name": "spf include provider accepted as -all?",
+      "status": "PASS",
+      "detail": "rejected: send.rout.be: SPF must end -all: v=spf1 include:_spf.provider.example ~all"
+    },
+    {
+      "group": "dns",
+      "name": "named-checkzone",
+      "status": "BLOCKED",
+      "detail": "binary not found (bind9-utils not installed); own zone parser in tools/rout_validate.py used for all zone checks above"
+    },
+    {
+      "group": "iac",
+      "name": "inventory 8 projects/invariants",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "iac",
+      "name": "project count == 8",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "iac",
+      "name": "managed projects == 7",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "iac",
+      "name": "all 10 nodes <=8192MiB",
+      "status": "PASS",
+      "detail": "max=8192MiB"
+    },
+    {
+      "group": "iac",
+      "name": "tf files present",
+      "status": "PASS",
+      "detail": "9 files"
+    },
+    {
+      "group": "iac",
+      "name": "opentofu blueprint structure",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "iac",
+      "name": "tofu validate/fmt",
+      "status": "BLOCKED",
+      "detail": "neither tofu nor terraform binary present; structural validation via tools/rout_validate.py only"
+    },
+    {
+      "group": "rbac",
+      "name": "keystone matrix 0 cross-project",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "rbac-mutation",
+      "name": "admin role accepted?",
+      "status": "PASS",
+      "detail": "rejected: edge-deploy: admin role forbidden"
+    },
+    {
+      "group": "rbac-mutation",
+      "name": "cross-project credential accepted?",
+      "status": "PASS",
+      "detail": "rejected: edge-deploy: credential spans projects (cross-project)"
+    },
+    {
+      "group": "rbac-mutation",
+      "name": "unrestricted=true accepted?",
+      "status": "PASS",
+      "detail": "rejected: unrestricted must be false"
+    },
+    {
+      "group": "network",
+      "name": "security groups default-deny",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "network-mutation",
+      "name": "ssh ingress in core accepted?",
+      "status": "PASS",
+      "detail": "rejected: sg-core: SSH ingress forbidden; sg-core: public ingress in non-public project"
+    },
+    {
+      "group": "ssrf",
+      "name": "egress deny ranges",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "ssrf-mutation",
+      "name": "metadata range removal accepted?",
+      "status": "PASS",
+      "detail": "rejected: SSRF policy does not deny 169.254.169.254; SSRF policy does not deny 169.254.170.2"
+    },
+    {
+      "group": "iac-mutation",
+      "name": "16GiB node accepted?",
+      "status": "PASS",
+      "detail": "rejected: rout-prod-core/core-1: RAM 16384 > 8192"
+    },
+    {
+      "group": "iac-mutation",
+      "name": "staging managed accepted?",
+      "status": "PASS",
+      "detail": "rejected: rout-staging must be unmanaged read-only reference"
+    },
+    {
+      "group": "nft",
+      "name": "edge.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "edge zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "edge headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "core.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "core zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "core headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "admin.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "admin zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "admin headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "mail.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "mail zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "mail headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "post.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "post zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "post headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "connectors.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "connectors zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "connectors headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft",
+      "name": "worm.nft own-parser",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "cloud-init",
+      "name": "worm zero-ssh/pinned",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "caddy",
+      "name": "worm headers/mtls",
+      "status": "PASS",
+      "detail": "clean"
+    },
+    {
+      "group": "nft-mutation",
+      "name": "policy accept accepted?",
+      "status": "PASS",
+      "detail": "rejected: edge: chain input must default policy drop"
+    },
+    {
+      "group": "nft-mutation",
+      "name": "ssh port added accepted?",
+      "status": "PASS",
+      "detail": "rejected: edge: SSH port 22 present"
+    },
+    {
+      "group": "cloud-init-mutation",
+      "name": "ssh_pwauth true accepted?",
+      "status": "PASS",
+      "detail": "rejected: core: ssh_pwauth must be false"
+    },
+    {
+      "group": "nft",
+      "name": "nft -c kernel syntax check",
+      "status": "BLOCKED",
+      "detail": "exit=3 stderr='mnl.c:61: Unable to initialize Netlink socket: Operation not permitted' (netlink not permitted in this sandbox; own parser used)"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "gate order custody->improvmx->brevo->neon->vercel-last",
+      "status": "PASS",
+      "detail": "custody,improvmx-dogfood,brevo-warmup,brevo-cutover,neon-cutover,vercel-teardown"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "only vercel teardown irreversible",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "vendor-exit",
+      "name": "every step GO-gated",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "vendor-exit",
+      "name": "dependencies precede dependents",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "vendor-exit",
+      "name": "vercel-326.md covers required facts",
+      "status": "PASS",
+      "detail": "missing=[]"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "neon-325.md covers required facts",
+      "status": "PASS",
+      "detail": "missing=[]"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "improvmx.md covers required facts",
+      "status": "PASS",
+      "detail": "missing=[]"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "brevo-phase2b.md covers required facts",
+      "status": "PASS",
+      "detail": "missing=[]"
+    },
+    {
+      "group": "vendor-exit",
+      "name": "order-gates-rollback.md covers required facts",
+      "status": "PASS",
+      "detail": "missing=[]"
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-edge",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-core",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-admin",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-mail",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-post",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-prod-connectors",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist names rout-worm-vault",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "day1 checklist: staging untouched + no credentials",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e",
+      "name": "bundle built twice byte-identical",
+      "status": "PASS",
+      "detail": "sha256=c4519b9f31c60492272f6da64cb8bd43c32e22fd7179f09de600fcfd572b87bc"
+    },
+    {
+      "group": "e2e",
+      "name": "manifest covers fixture files",
+      "status": "PASS",
+      "detail": "['app.js', 'index.html', 'style.css']"
+    },
+    {
+      "group": "e2e",
+      "name": "deploy v1",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e",
+      "name": "deploy v2",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e",
+      "name": "previous generation retained for rollback",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e",
+      "name": "corrupt bundle rejected (fail-closed)",
+      "status": "PASS",
+      "detail": "KeyError: \"filename 'MANIFEST.json' not found\""
+    },
+    {
+      "group": "e2e",
+      "name": "live untouched after corrupt deploy attempt",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e",
+      "name": "rollback to previous generation",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "GET / 200",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "header Strict-Transport-Security",
+      "status": "PASS",
+      "detail": "max-age=63072000; includeSubDomains; preload"
+    },
+    {
+      "group": "e2e-http",
+      "name": "header Content-Security-Policy",
+      "status": "PASS",
+      "detail": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    },
+    {
+      "group": "e2e-http",
+      "name": "header X-Content-Type-Options",
+      "status": "PASS",
+      "detail": "nosniff"
+    },
+    {
+      "group": "e2e-http",
+      "name": "header Referrer-Policy",
+      "status": "PASS",
+      "detail": "no-referrer"
+    },
+    {
+      "group": "e2e-http",
+      "name": "header Cross-Origin-Opener-Policy",
+      "status": "PASS",
+      "detail": "same-origin"
+    },
+    {
+      "group": "e2e-http",
+      "name": "header Cross-Origin-Embedder-Policy",
+      "status": "PASS",
+      "detail": "require-corp"
+    },
+    {
+      "group": "e2e-http",
+      "name": "no Set-Cookie on static apex",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "no Server banner leak beyond stdlib default check",
+      "status": "PASS",
+      "detail": "server=BaseHTTP/0.6 Python/3.12.3"
+    },
+    {
+      "group": "e2e-http",
+      "name": "0 external resources in HTML",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "group": "e2e-http",
+      "name": "no inline script",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "path traversal 404",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "missing file 404",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-http",
+      "name": "__Host- cookie policy (Secure/HttpOnly/SameSite=Strict/Path=/)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-ssrf",
+      "name": "egress to 169.254.169.254 denied",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-ssrf",
+      "name": "egress to 127.0.0.1 denied",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-ssrf",
+      "name": "egress to ::ffff:127.0.0.1 denied",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "e2e-ssrf",
+      "name": "egress to public 1.1.1.1 allowed by range policy",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "group": "netns",
+      "name": "isolated netns loopback serve+fetch",
+      "status": "PASS",
+      "detail": "unshare -rn, lo up, HTTP 200 inside namespace"
+    },
+    {
+      "group": "netns",
+      "name": "namespace port unreachable from parent",
+      "status": "PASS",
+      "detail": "parent curl exit=7"
+    },
+    {
+      "group": "netns",
+      "name": "nft -c inside netns",
+      "status": "BLOCKED",
+      "detail": "exit=3 stderr='mnl.c:61: Unable to initialize Netlink socket: Operation not permitted'"
+    },
+    {
+      "group": "attribution",
+      "name": "no private first name in deliverables (ROUT / Delplanche only)",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

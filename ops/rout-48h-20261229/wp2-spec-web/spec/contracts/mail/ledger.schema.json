@@ -1,0 +1,59 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/mail/ledger.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "entryHash = SHA-256(prevHash || canonical JSON of the entry without entryHash). Entries are append-only; correction is a new entry, never an edit.",
+  "properties": {
+    "actor": {
+      "enum": [
+        "account-holder",
+        "system",
+        "admin"
+      ]
+    },
+    "detail": {
+      "type": "object"
+    },
+    "entryHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "handle-created",
+        "handle-tombstoned",
+        "domain-verified",
+        "key-rotated",
+        "policy-changed",
+        "account-closed"
+      ]
+    },
+    "occurredAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "prevHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "seq",
+    "prevHash",
+    "entryHash",
+    "kind",
+    "subject",
+    "occurredAt",
+    "actor"
+  ],
+  "title": "Append-only mail ledger entry",
+  "type": "object"
+}

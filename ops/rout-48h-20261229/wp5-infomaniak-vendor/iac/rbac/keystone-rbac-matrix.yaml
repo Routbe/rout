@@ -1,0 +1,32 @@
+# ROUT / Delplanche — Keystone application-credential RBAC matrix (blueprint)
+# Rule: one credential = one project = one job. 0 cross-project. No admin role.
+# Secrets are created by the owner at apply gate and delivered out of agent context;
+# this file contains names/scopes only, never secret values.
+schema: 1
+max_ttl_hours: 24
+unrestricted: false
+access_rules_required: true
+# Note from live history: SwiftOperator-style tokens must be tested against the
+# actual service (Ceph RGW rejected access-rule tokens in gen59 flow). Therefore
+# every credential below has a preflight probe gate before first use; if a service
+# rejects access rules, the fallback is short-TTL + single-project scope, never
+# a broad personal token and never Unrestricted=true.
+credentials:
+  - {name: edge-deploy, project: rout-prod-edge, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}, {service: network, method: GET, path: "/v2.0/security-groups"}], ttl_hours: 24, rotation: per-generation}
+  - {name: core-deploy, project: rout-prod-core, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}], ttl_hours: 24, rotation: per-generation}
+  - {name: admin-deploy, project: rout-prod-admin, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}], ttl_hours: 24, rotation: per-generation}
+  - {name: mail-deploy, project: rout-prod-mail, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}], ttl_hours: 24, rotation: per-generation}
+  - {name: post-deploy, project: rout-prod-post, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}], ttl_hours: 24, rotation: per-generation}
+  - {name: connectors-deploy, project: rout-prod-connectors, roles: [member], services: [compute, network, image], access_rules: [{service: compute, method: POST, path: "/servers"}], ttl_hours: 24, rotation: per-generation}
+  - {name: worm-writer, project: rout-worm-vault, roles: [member], services: [object-store], access_rules: [{service: object-store, method: PUT, path: "/v1/AUTH_rout-worm-vault/*"}], ttl_hours: 24, rotation: per-generation, append_only: true, delete_allowed: false}
+  - {name: staging-observer, project: rout-staging, roles: [reader], services: [compute, network], access_rules: [{service: compute, method: GET, path: "/servers"}], ttl_hours: 1, rotation: per-inspection, read_only: true}
+human_roles:
+  - {actor: owner, scope: all-projects, note: "human owner only; break-glass FIDO2; never an agent credential"}
+  - {actor: agent, scope: single-project-per-credential, note: "no standing credential; owner issues per gate"}
+forbidden:
+  - admin-role-for-any-app-credential
+  - unrestricted-true
+  - ttl-over-24h
+  - credential-shared-across-projects
+  - personal-broad-token
+  - worm-delete

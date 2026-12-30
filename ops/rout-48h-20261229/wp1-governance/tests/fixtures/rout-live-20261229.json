@@ -1,0 +1,89 @@
+{
+  "_provenance": "Read-only probe 2026-12-29 via tools/probe_rout_rulesets.py (GET /repos/Routbe/rout, /rulesets, /branches/main/protection). Sanitized summary only. Fields not probed are omitted on purpose: the drift audit must report them UNVERIFIED, never PASS. Audited in tests against the rout-core policy shape as a reference, not as a claim that rout must equal rout-core.",
+  "repos": [
+    {
+      "default_branch": "main",
+      "exists": true,
+      "features": {
+        "has_discussions": false,
+        "has_issues": true,
+        "has_projects": true,
+        "has_wiki": false
+      },
+      "merge": {
+        "allow_merge_commit": true,
+        "allow_rebase_merge": true,
+        "allow_squash_merge": true,
+        "delete_branch_on_merge": false
+      },
+      "name": "rout",
+      "required_status_checks": [
+        "Type check",
+        "Tests",
+        "Build",
+        "Dependency review",
+        "rout-opaque",
+        "verify",
+        "tlc",
+        "rout-zk"
+      ],
+      "rulesets": {
+        "main": {
+          "bypass_actors": [],
+          "enforcement": "active",
+          "include": [
+            "~DEFAULT_BRANCH"
+          ],
+          "name": "protect-main",
+          "rules": {
+            "deletion": true,
+            "non_fast_forward": true,
+            "pull_request": {
+              "allowed_merge_methods": [
+                "squash"
+              ],
+              "dismiss_stale_reviews_on_push": true,
+              "require_code_owner_review": false,
+              "require_last_push_approval": false,
+              "required_approving_review_count": 0,
+              "required_review_thread_resolution": true
+            },
+            "required_linear_history": true,
+            "required_signatures": true,
+            "required_status_checks": {
+              "do_not_enforce_on_create": false,
+              "strict_required_status_checks_policy": true
+            },
+            "code_scanning": {
+              "tool": "CodeQL",
+              "alerts_threshold": "errors",
+              "security_alerts_threshold": "high_or_higher"
+            }
+          }
+        },
+        "release_tags": {
+          "bypass_actors": [],
+          "enforcement": "active",
+          "include": [
+            "refs/tags/v*"
+          ],
+          "name": "protect-releases",
+          "rules": {
+            "deletion": true,
+            "non_fast_forward": true,
+            "required_signatures": false,
+            "update": false
+          }
+        }
+      },
+      "security": {
+        "dependabot_security_updates": "disabled",
+        "secret_scanning": "enabled",
+        "secret_scanning_non_provider_patterns": "disabled",
+        "secret_scanning_push_protection": "enabled",
+        "secret_scanning_validity_checks": "disabled"
+      },
+      "visibility": "public"
+    }
+  ]
+}

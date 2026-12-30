@@ -1,0 +1,293 @@
+{
+ "cross_target_edges": {
+  "rout-admin -> rout-os": 324,
+  "delete-review -> rout-os": 301,
+  "rout-web-public -> rout-os": 270,
+  "rout-connectors -> rout-os": 259,
+  "rout-os -> rout-connectors": 222,
+  "rout-os -> rout-tcb": 158,
+  "rout-os -> rout-ops": 133,
+  "delete-review -> rout-web-public": 119,
+  "rout-os -> rout-web-public": 113,
+  "rout-tcb -> rout-os": 59,
+  "delete-review -> rout-connectors": 55,
+  "rout-mail -> rout-os": 34,
+  "delete-review -> rout-admin": 26,
+  "rout-os -> rout-mail": 23,
+  "rout-ops -> rout-os": 22,
+  "rout-post -> rout-os": 18,
+  "rout-ops -> rout-tcb": 13,
+  "rout-admin -> rout-connectors": 8,
+  "rout-os -> rout-admin": 7,
+  "rout-connectors -> rout-tcb": 5,
+  "rout-admin -> rout-mail": 4,
+  "rout-ops -> rout-mail": 3,
+  "rout-os -> rout-post": 3,
+  "rout-os -> delete-review": 3,
+  "rout-admin -> rout-web-public": 2,
+  "rout-mail -> rout-connectors": 2,
+  "rout-post -> rout-tcb": 2,
+  "rout-post -> rout-connectors": 2,
+  "delete-review -> rout-post": 2,
+  "rout-web-public -> rout-connectors": 2,
+  "rout-ops -> rout-web-public": 1,
+  "rout-admin -> rout-post": 1,
+  "rout-connectors -> rout-post": 1,
+  "rout-mail -> rout-web-public": 1,
+  "rout-connectors -> rout-mail": 1,
+  "rout-connectors -> rout-web-public": 1,
+  "rout-web-public -> rout-mail": 1
+ },
+ "examples": {
+  "rout-ops -> rout-tcb": [
+   "infra/neon-exit/zk_e2e.ts -> src/lib/zkdb/service.server.ts",
+   "infra/neon-exit/zk_e2e.ts -> src/lib/zkdb/transit.server.ts",
+   "infra/neon-exit/zk_e2e.ts -> src/lib/zkdb/port.ts",
+   "scripts/attestation-gate.ts -> src/lib/transparency/attestation-gate.ts",
+   "scripts/attestation-gate.ts -> src/lib/transparency/tlog.ts"
+  ],
+  "rout-ops -> rout-os": [
+   "scripts/a1-backfill.ts -> src/lib/profile-private/field-keys.ts",
+   "scripts/a1-backfill.ts -> src/lib/profile-private/backfill-plan.ts",
+   "scripts/check-action-pins.ts -> src/lib/supply-chain/action-pins.ts",
+   "scripts/compliance-gate.ts -> src/lib/compliance-gate.ts",
+   "scripts/conformance/check-discovery.ts -> src/lib/oauth/conformance-check.ts"
+  ],
+  "rout-ops -> rout-mail": [
+   "scripts/audit-brevo-templates.ts -> src/emails/template-ids.ts",
+   "scripts/audit-brevo-templates.ts -> src/emails/template-catalog.ts",
+   "scripts/sync-brevo-templates.ts -> src/emails/brevo-sync-plan.ts"
+  ],
+  "rout-ops -> rout-web-public": [
+   "scripts/seo-raw-html-check.ts -> src/lib/seo/metadata-guard.ts"
+  ],
+  "rout-os -> rout-web-public": [
+   "src/components/BodyShapeSelector.tsx -> src/lib/site.ts",
+   "src/components/BrandSuggestionCard.tsx -> src/lib/brand.ts",
+   "src/components/LegalLanguageSwitcher.tsx -> src/lib/legal-locale.tsx",
+   "src/components/PrivacyBadge.tsx -> src/lib/privacy-pillars.ts",
+   "src/components/QRStyleTabs.tsx -> src/lib/brand.ts"
+  ],
+  "rout-os -> rout-connectors": [
+   "src/components/CommandPalette.tsx -> src/lib/omni-parser.ts",
+   "src/components/Footer.tsx -> src/lib/social-links.ts",
+   "src/components/ProfileMenu.tsx -> src/lib/mastodon-avatar.ts",
+   "src/components/QRInputFields.tsx -> src/components/PaymentFields.tsx",
+   "src/components/QRInputFields.tsx -> src/lib/payments.ts"
+  ],
+  "rout-connectors -> rout-os": [
+   "src/components/PaymentBrandIcon.tsx -> src/lib/utils.ts",
+   "src/components/PaymentFields.tsx -> src/components/ui/input.tsx",
+   "src/components/PaymentFields.tsx -> src/components/ui/select.tsx",
+   "src/components/PaymentFields.tsx -> src/components/InfoHint.tsx",
+   "src/components/PaymentFields.tsx -> src/lib/utils.ts"
+  ],
+  "rout-os -> rout-post": [
+   "src/components/SubscriptionActionPage.tsx -> src/lib/newsletter.functions.ts",
+   "src/components/dashboard/editor/ProfileLinksManager.tsx -> src/components/dashboard/NewsletterBlockSettings.tsx",
+   "src/components/profile/ProfileWidgets.tsx -> src/lib/newsletter.functions.ts"
+  ],
+  "rout-admin -> rout-os": [
+   "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/button.tsx",
+   "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/input.tsx",
+   "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/label.tsx",
+   "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/dialog.tsx",
+   "src/components/admin/AdminAccessPanel.tsx -> src/lib/notify.ts"
+  ],
+  "rout-admin -> rout-mail": [
+   "src/components/admin/EmailFlowTester.tsx -> src/lib/email-test.functions.ts",
+   "src/lib/admin-gift-issue.server.ts -> src/emails/send.server.ts",
+   "src/lib/promo-admin.server.ts -> src/emails/send.server.ts",
+   "src/lib/promo-admin.server.ts -> src/emails/template-ids.ts"
+  ],
+  "rout-post -> rout-os": [
+   "src/components/admin/NewsletterSyncPanel.tsx -> src/components/ui/button.tsx",
+   "src/components/dashboard/NewsletterBlockSettings.tsx -> src/components/ui/button.tsx",
+   "src/components/dashboard/NewsletterBlockSettings.tsx -> src/components/ui/input.tsx",
+   "src/components/dashboard/NewsletterBlockSettings.tsx -> src/components/ui/switch.tsx",
+   "src/components/dashboard/NewsletterBlockSettings.tsx -> src/lib/i18n.tsx"
+  ],
+  "rout-admin -> rout-web-public": [
+   "src/components/admin/ShowcaseAdminPanel.tsx -> src/components/home/PhoneShowcase.tsx",
+   "src/lib/admin-access.server.ts -> src/lib/legal-name.ts"
+  ],
+  "rout-os -> rout-tcb": [
+   "src/components/booking/ProfileInquiries.tsx -> src/lib/crypto-enclave/booking-seal.ts",
+   "src/components/booking/SealedBookingDetails.tsx -> src/lib/crypto-enclave/booking-seal.ts",
+   "src/components/console/HardwarePublication.tsx -> src/lib/pq/hardware-publication.functions.ts",
+   "src/components/console/HardwarePublication.tsx -> src/lib/crypto-enclave/client.ts",
+   "src/components/recovery/RecoveryLogin.tsx -> src/lib/crypto-enclave/client.ts"
+  ],
+  "rout-os -> rout-mail": [
+   "src/components/dashboard/EmailAliasDomains.tsx -> src/lib/email-aliases.functions.ts",
+   "src/components/dashboard/EmailForwardingPanel.tsx -> src/lib/forwarding.functions.ts",
+   "src/components/dashboard/ProfileEditor.tsx -> src/lib/alias-profile.functions.ts",
+   "src/components/dashboard/ProfileEditor.tsx -> src/lib/alias-profile.functions.ts",
+   "src/components/imported-pages/Claim.tsx -> src/lib/alias-profile.functions.ts"
+  ],
+  "rout-web-public -> rout-os": [
+   "src/components/home/PhoneShowcase.tsx -> src/lib/showcase.functions.ts",
+   "src/components/home/ProfileShowcase.tsx -> src/components/ui/button.tsx",
+   "src/components/home/ProfileShowcase.tsx -> src/lib/router-compat.tsx",
+   "src/components/home/ProfileShowcase.tsx -> src/components/explore/ExploreGallery.tsx",
+   "src/components/home/ProfileShowcase.tsx -> src/lib/showcase.functions.ts"
+  ],
+  "rout-admin -> rout-connectors": [
+   "src/components/imported-pages/Admin.tsx -> src/lib/payments.ts",
+   "src/components/imported-pages/AdminGiftCards.tsx -> src/lib/gift-cards.ts",
+   "src/components/imported-pages/AdminSepaReview.tsx -> src/lib/sepa-review.functions.ts",
+   "src/lib/admin-access.server.ts -> src/lib/brevo/client.ts",
+   "src/lib/admin-gift-issue.server.ts -> src/lib/gift-cards.server.ts"
+  ],
+  "rout-admin -> rout-post": [
+   "src/components/imported-pages/Admin.tsx -> src/components/admin/NewsletterSyncPanel.tsx"
+  ],
+  "rout-connectors -> rout-post": [
+   "src/components/studio/IntegrationVault.tsx -> src/components/studio/BroadcastSettings.tsx"
+  ],
+  "rout-mail -> rout-web-public": [
+   "src/emails/react/MagicLinkEmail.tsx -> src/locales/emails/index.ts"
+  ],
+  "rout-mail -> rout-os": [
+   "src/emails/send.server.ts -> src/lib/security/redact.ts",
+   "src/lib/alias-check.ts -> src/lib/profile.ts",
+   "src/lib/alias-check.ts -> src/lib/handle-validation.ts",
+   "src/lib/alias-check.ts -> src/lib/validations/sanitizeHandle.ts",
+   "src/lib/alias-profile.functions.ts -> src/lib/profile-display.ts"
+  ],
+  "rout-mail -> rout-connectors": [
+   "src/emails/send.server.ts -> src/lib/brevo-key.ts",
+   "src/lib/alias-profile.functions.ts -> src/lib/social-grid.ts"
+  ],
+  "rout-os -> rout-ops": [
+   "src/lib/account-merge-postgres.test.ts -> scripts/migration-plan.ts",
+   "src/lib/auth/enrolled-factors-postgres.test.ts -> scripts/migration-plan.ts",
+   "src/lib/auth/quarantine-db.test.ts -> scripts/migration-plan.ts",
+   "src/lib/identity-relay-merge-postgres.test.ts -> scripts/migration-plan.ts",
+   "src/lib/qa-shadow-mute-postgres.test.ts -> scripts/migration-plan.ts"
+  ],
+  "rout-connectors -> rout-tcb": [
+   "src/lib/altcha.server.ts -> src/lib/pow-wasm/host.ts",
+   "src/lib/altcha.server.ts -> src/lib/dual-secret.ts",
+   "src/lib/spotify-presence.server.ts -> src/lib/crypto/secretbox.server.ts",
+   "src/lib/youtube.server.ts -> src/lib/crypto/secretbox.server.ts",
+   "src/routes/api_.public.stripe-webhook.ts -> src/lib/dual-secret.ts"
+  ],
+  "rout-os -> rout-admin": [
+   "src/lib/badge-claims.server.ts -> src/lib/admin-assert.server.ts",
+   "src/test/admin-control-access.test.ts -> src/lib/admin-control-access.ts",
+   "src/test/admin-control-rules.test.ts -> src/lib/admin-control-rules.ts",
+   "src/test/admin-mail-check-route.test.ts -> src/routes/api_.admin.mail-check.ts",
+   "src/test/admin-permission-isolation.test.ts -> src/lib/admin-access.server.ts"
+  ],
+  "rout-connectors -> rout-mail": [
+   "src/lib/brevo/client.ts -> src/emails/send.server.ts"
+  ],
+  "rout-post -> rout-tcb": [
+   "src/lib/broadcast.server.ts -> src/lib/crypto/secretbox.server.ts",
+   "src/lib/subscribers/subscriber-crypto.server.ts -> src/lib/crypto/keyring.ts"
+  ],
+  "rout-post -> rout-connectors": [
+   "src/lib/broadcast.server.ts -> src/lib/safe-fetch.server.ts",
+   "src/lib/broadcast.server.ts -> src/lib/webhooks/signature.ts"
+  ],
+  "rout-tcb -> rout-os": [
+   "src/lib/crypto-enclave/booking-key-worker.test.ts -> src/lib/booking-engine/sealed-booking.ts",
+   "src/lib/crypto-enclave/booking-key-worker.test.ts -> src/lib/booking-engine/host-booking-key.server.ts",
+   "src/lib/crypto-enclave/calendar-bitmap.test.ts -> src/lib/booking-engine/bitmap.ts",
+   "src/lib/crypto-enclave/ceremony-enclave.test.ts -> src/lib/recovery/server-factor.server.ts",
+   "src/lib/crypto-enclave/client.ts -> src/lib/ledger/crypto.ts"
+  ],
+  "rout-connectors -> rout-web-public": [
+   "src/lib/snapchat.server.ts -> src/lib/site.ts"
+  ],
+  "delete-review -> rout-os": [
+   "src/routeTree.gen.ts -> src/routes/__root.tsx",
+   "src/routeTree.gen.ts -> src/routes/index.tsx",
+   "src/routeTree.gen.ts -> src/routes/$username.tsx",
+   "src/routeTree.gen.ts -> src/routes/17df389a1c714eb6ba529d0ae7262a9f[.]txt.ts",
+   "src/routeTree.gen.ts -> src/routes/_authenticated.tsx"
+  ],
+  "delete-review -> rout-web-public": [
+   "src/routeTree.gen.ts -> src/routes/about.tsx",
+   "src/routeTree.gen.ts -> src/routes/compare.tsx",
+   "src/routeTree.gen.ts -> src/routes/dev.tsx",
+   "src/routeTree.gen.ts -> src/routes/developers.tsx",
+   "src/routeTree.gen.ts -> src/routes/features.tsx"
+  ],
+  "delete-review -> rout-connectors": [
+   "src/routeTree.gen.ts -> src/routes/$username_.tip.tsx",
+   "src/routeTree.gen.ts -> src/routes/[.]well-known.atproto-did.ts",
+   "src/routeTree.gen.ts -> src/routes/[.]well-known.mcp[.]json.ts",
+   "src/routeTree.gen.ts -> src/routes/api_.mcp.ts",
+   "src/routeTree.gen.ts -> src/routes/api_.payment-status.ts"
+  ],
+  "delete-review -> rout-admin": [
+   "src/routeTree.gen.ts -> src/routes/_authenticated/admin.tsx",
+   "src/routeTree.gen.ts -> src/routes/_authenticated/admin.index.tsx",
+   "src/routeTree.gen.ts -> src/routes/_authenticated/admin.brands.tsx",
+   "src/routeTree.gen.ts -> src/routes/_authenticated/admin.cards.tsx",
+   "src/routeTree.gen.ts -> src/routes/_authenticated/admin.console.tsx"
+  ],
+  "delete-review -> rout-post": [
+   "src/routeTree.gen.ts -> src/routes/info.newsletter.tsx",
+   "src/routeTree.gen.ts -> src/routes/api.public.email.unsubscribe.ts"
+  ],
+  "rout-os -> delete-review": [
+   "src/router.tsx -> src/routeTree.gen.ts",
+   "src/test/app-routing.test.tsx -> src/routeTree.gen.ts",
+   "src/test/event-short-link.test.ts -> src/routeTree.gen.ts"
+  ],
+  "rout-web-public -> rout-mail": [
+   "src/routes/dev.emails.tsx -> src/lib/email-test.functions.ts"
+  ],
+  "rout-web-public -> rout-connectors": [
+   "src/routes/developers.tsx -> src/lib/oauth/integration-templates.ts",
+   "src/routes/support.donations.tsx -> src/components/support/SupportDonationsPage.tsx"
+  ]
+ },
+ "unresolved_distinct": 8,
+ "unresolved_total": 10,
+ "unresolved_top": [
+  [
+   "@/assets/rout-logo.svg?raw",
+   2
+  ],
+  [
+   "@/content/seo/robots.txt?raw",
+   2
+  ],
+  [
+   "@/lib/qr.worker.ts?worker&url",
+   1
+  ],
+  [
+   "./crypto.worker.ts?worker&url",
+   1
+  ],
+  [
+   "./physics.worker.ts?worker&url",
+   1
+  ],
+  [
+   "../styles.css?url",
+   1
+  ],
+  [
+   "@/content/seo/llms-full.txt?raw",
+   1
+  ],
+  [
+   "@/content/seo/llms.txt?raw",
+   1
+  ]
+ ],
+ "key": {
+  "admin->os+web-public": 326,
+  "os+web-public->admin": 7,
+  "tcb->admin": 0,
+  "admin->tcb": 0,
+  "os->admin": 7,
+  "web-public->admin": 0
+ }
+}

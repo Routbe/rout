@@ -1,0 +1,112 @@
+# ROUT / Delplanche — WP5 declarative inventory (source of truth for validators)
+# BLUEPRINT ONLY. No apply. Production gen59 frozen. 0 live mutations.
+# Existing staging is a read-only reference; it is never managed by this blueprint.
+schema: 1
+provider: infomaniak-public-cloud-openstack
+region_placeholder: REPLACE_AT_APPLY_GATE
+apply_gate: owner-akkoord-per-project
+node_ram_ceiling_mib: 8192
+projects:
+  - name: rout-staging
+    existing_ref: PCP-7C2W7G3
+    mode: read-only-reference
+    managed: false
+    purpose: existing staging; observe only, never mutate from this blueprint
+    nodes: []
+    networks: []
+    ingress: []
+    egress_allow: []
+    app_credentials: []
+  - name: rout-prod-edge
+    mode: create-empty-then-apply
+    managed: true
+    purpose: own hardened edge (Caddy), TLS termination, static apexes, 301/308 redirects
+    nodes:
+      - {name: edge-1, role: edge, ram_mib: 4096, vcpu: 2, disk_gib: 40}
+      - {name: edge-2, role: edge, ram_mib: 4096, vcpu: 2, disk_gib: 40}
+    networks: [{name: edge-net, cidr_v4: 10.10.0.0/24, cidr_v6: "fd10:10::/64", external: true}]
+    ingress:
+      - {proto: tcp, ports: [80, 443], from: "0.0.0.0/0"}
+      - {proto: tcp, ports: [80, 443], from: "::/0"}
+      - {proto: udp, ports: [443], from: "0.0.0.0/0"}
+      - {proto: udp, ports: [443], from: "::/0"}
+    egress_allow: [dns-resolver, acme, core-upstream-mtls, ntp]
+    app_credentials: [{name: edge-deploy, roles: [member]}]
+  - name: rout-prod-core
+    mode: create-empty-then-apply
+    managed: true
+    purpose: identity core id.rout.be + app.rout.be hub; no admin, no mail, no connectors
+    nodes:
+      - {name: core-1, role: core, ram_mib: 8192, vcpu: 4, disk_gib: 80}
+      - {name: core-2, role: core, ram_mib: 8192, vcpu: 4, disk_gib: 80}
+    networks: [{name: core-net, cidr_v4: 10.20.0.0/24, cidr_v6: "fd10:20::/64", external: false}]
+    ingress:
+      - {proto: tcp, ports: [8443], from: edge-project-only}
+    egress_allow: [dns-resolver, worm-vault-append, ntp, mail-relay-internal]
+    app_credentials: [{name: core-deploy, roles: [member]}]
+  - name: rout-prod-admin
+    mode: create-empty-then-apply
+    managed: true
+    purpose: rout.dlp.li admin; mTLS+FIDO2; 0 vault keys; own DB role
+    nodes:
+      - {name: admin-1, role: admin, ram_mib: 4096, vcpu: 2, disk_gib: 40}
+    networks: [{name: admin-net, cidr_v4: 10.30.0.0/24, cidr_v6: "fd10:30::/64", external: false}]
+    ingress:
+      - {proto: tcp, ports: [8443], from: edge-project-only}
+    egress_allow: [dns-resolver, core-admin-api-mtls, ntp]
+    app_credentials: [{name: admin-deploy, roles: [member]}]
+  - name: rout-prod-mail
+    mode: create-empty-then-apply
+    managed: true
+    purpose: routmail backend + transactional relay (send.rout.be); separate from post and core
+    nodes:
+      - {name: mail-1, role: mail, ram_mib: 8192, vcpu: 4, disk_gib: 120}
+      - {name: mail-2, role: mail, ram_mib: 8192, vcpu: 4, disk_gib: 120}
+    networks: [{name: mail-net, cidr_v4: 10.40.0.0/24, cidr_v6: "fd10:40::/64", external: true}]
+    ingress:
+      - {proto: tcp, ports: [25, 465, 587, 993], from: "0.0.0.0/0"}
+      - {proto: tcp, ports: [25, 465, 587, 993], from: "::/0"}
+      - {proto: tcp, ports: [8443], from: edge-project-only}
+    egress_allow: [dns-resolver, smtp-out-25, ntp, worm-vault-append]
+    app_credentials: [{name: mail-deploy, roles: [member]}]
+  - name: rout-prod-post
+    mode: create-empty-then-apply
+    managed: true
+    purpose: routpost backend; web archives in separate sandbox origin; separate from mail
+    nodes:
+      - {name: post-1, role: post, ram_mib: 4096, vcpu: 2, disk_gib: 80}
+    networks: [{name: post-net, cidr_v4: 10.50.0.0/24, cidr_v6: "fd10:50::/64", external: false}]
+    ingress:
+      - {proto: tcp, ports: [8443], from: edge-project-only}
+    egress_allow: [dns-resolver, smtp-relay-via-mail, ntp]
+    app_credentials: [{name: post-deploy, roles: [member]}]
+  - name: rout-prod-connectors
+    mode: create-empty-then-apply
+    managed: true
+    purpose: connector broker; per-connector secret isolation + circuit breaker; 50+ integrations
+    nodes:
+      - {name: conn-1, role: connectors, ram_mib: 8192, vcpu: 4, disk_gib: 80}
+    networks: [{name: conn-net, cidr_v4: 10.60.0.0/24, cidr_v6: "fd10:60::/64", external: false}]
+    ingress:
+      - {proto: tcp, ports: [8443], from: core-project-only}
+    egress_allow: [dns-resolver, https-provider-allowlist, ntp]
+    app_credentials: [{name: connectors-deploy, roles: [member]}]
+  - name: rout-worm-vault
+    mode: create-empty-then-apply
+    managed: true
+    purpose: WORM/Object-Lock backup + audit witness storage; append-only writers
+    nodes:
+      - {name: worm-1, role: worm, ram_mib: 4096, vcpu: 2, disk_gib: 200}
+    networks: [{name: worm-net, cidr_v4: 10.70.0.0/24, cidr_v6: "fd10:70::/64", external: false}]
+    ingress:
+      - {proto: tcp, ports: [9000], from: core-mail-project-only}
+    egress_allow: [dns-resolver, ntp]
+    app_credentials: [{name: worm-writer, roles: [member]}]
+invariants:
+  - zero-ssh-ingress-everywhere
+  - no-cross-project-networks
+  - no-cross-project-app-credentials
+  - every-node-ram-at-most-8192-mib
+  - staging-never-managed
+  - default-deny-ingress-and-egress
+  - metadata-endpoint-always-denied

@@ -1,0 +1,70 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/post/consent.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Consent is a signed record (Ed25519), not a checkbox state. Addresses are stored hashed in exports; the raw address lives only in the sending boundary.",
+  "properties": {
+    "addressHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "confirmedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "listId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "double-opt-in",
+        "imported-with-proof"
+      ]
+    },
+    "proof": {
+      "additionalProperties": false,
+      "properties": {
+        "keyId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "signature": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tokenHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tokenHash",
+        "signature",
+        "keyId"
+      ],
+      "type": "object"
+    },
+    "requestedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "withdrawnAt": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "listId",
+    "addressHash",
+    "method",
+    "requestedAt",
+    "confirmedAt",
+    "proof"
+  ],
+  "title": "Signed double opt-in consent record",
+  "type": "object"
+}

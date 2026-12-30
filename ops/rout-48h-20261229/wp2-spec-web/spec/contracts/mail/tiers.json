@@ -1,0 +1,51 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "rule": "Handles are tombstoned forever: a released handle is never recycled to another person.",
+  "tiers": [
+    {
+      "addressesPerAccount": 1,
+      "apiAccess": false,
+      "catchAll": false,
+      "customDomains": 0,
+      "handleTombstone": true,
+      "sieveFilters": false,
+      "storageGiB": 1,
+      "support": "community",
+      "tier": "handle"
+    },
+    {
+      "addressesPerAccount": 5,
+      "apiAccess": true,
+      "catchAll": true,
+      "customDomains": 1,
+      "handleTombstone": true,
+      "sieveFilters": true,
+      "storageGiB": 15,
+      "support": "email",
+      "tier": "personal"
+    },
+    {
+      "addressesPerAccount": 50,
+      "apiAccess": true,
+      "catchAll": true,
+      "customDomains": 5,
+      "handleTombstone": true,
+      "sieveFilters": true,
+      "storageGiB": 100,
+      "support": "priority",
+      "tier": "team"
+    },
+    {
+      "addressesPerAccount": 500,
+      "apiAccess": true,
+      "catchAll": true,
+      "customDomains": 25,
+      "handleTombstone": true,
+      "sieveFilters": true,
+      "storageGiB": 1000,
+      "support": "priority",
+      "tier": "sovereign"
+    }
+  ],
+  "version": "0.1.0"
+}
