@@ -1,0 +1,372 @@
+{
+ "source_commit": "e4f4c7549e90b3401235ecc25a6b4047540c3d47",
+ "source_dirty": false,
+ "trees": {
+  "rout-os": {
+   "files": 2676,
+   "bytes": 15729728,
+   "foreign_files": [],
+   "cross_imports_by_target": {
+    "rout-connectors": 222,
+    "rout-tcb": 158,
+    "rout-ops": 133,
+    "rout-web-public": 113,
+    "rout-mail": 23,
+    "rout-admin": 7,
+    "rout-post": 3,
+    "delete-review": 3
+   },
+   "cross_examples": {
+    "rout-web-public": [
+     "src/components/BodyShapeSelector.tsx -> src/lib/site.ts",
+     "src/components/BrandSuggestionCard.tsx -> src/lib/brand.ts",
+     "src/components/LegalLanguageSwitcher.tsx -> src/lib/legal-locale.tsx",
+     "src/components/PrivacyBadge.tsx -> src/lib/privacy-pillars.ts",
+     "src/components/QRStyleTabs.tsx -> src/lib/brand.ts",
+     "src/components/SaveQRButton.tsx -> src/lib/brand.ts",
+     "src/components/auth/AuthCardHierarchy.test.tsx -> src/locales/auth/nl.json",
+     "src/components/auth/AuthCardHierarchy.test.tsx -> src/locales/auth/en.json"
+    ],
+    "rout-connectors": [
+     "src/components/CommandPalette.tsx -> src/lib/omni-parser.ts",
+     "src/components/Footer.tsx -> src/lib/social-links.ts",
+     "src/components/ProfileMenu.tsx -> src/lib/mastodon-avatar.ts",
+     "src/components/QRInputFields.tsx -> src/components/PaymentFields.tsx",
+     "src/components/QRInputFields.tsx -> src/lib/payments.ts",
+     "src/components/QRInputFields.tsx -> src/lib/url-validation.ts",
+     "src/components/QRPreview.tsx -> src/components/ui/tooltip.tsx",
+     "src/components/QRTypeSelector.tsx -> src/lib/payments.ts"
+    ],
+    "rout-post": [
+     "src/components/SubscriptionActionPage.tsx -> src/lib/newsletter.functions.ts",
+     "src/components/dashboard/editor/ProfileLinksManager.tsx -> src/components/dashboard/NewsletterBlockSettings.tsx",
+     "src/components/profile/ProfileWidgets.tsx -> src/lib/newsletter.functions.ts"
+    ],
+    "rout-tcb": [
+     "src/components/booking/ProfileInquiries.tsx -> src/lib/crypto-enclave/booking-seal.ts",
+     "src/components/booking/SealedBookingDetails.tsx -> src/lib/crypto-enclave/booking-seal.ts",
+     "src/components/console/HardwarePublication.tsx -> src/lib/pq/hardware-publication.functions.ts",
+     "src/components/console/HardwarePublication.tsx -> src/lib/crypto-enclave/client.ts",
+     "src/components/recovery/RecoveryLogin.tsx -> src/lib/crypto-enclave/client.ts",
+     "src/components/recovery/RecoveryLogin.tsx -> src/lib/crypto-enclave/recovery-mpc.ts",
+     "src/components/recovery/ceremony-ui.ts -> src/lib/crypto-enclave/client.ts",
+     "src/components/secure/ParanoidToggle.tsx -> src/lib/secure/touch-input.ts"
+    ],
+    "rout-mail": [
+     "src/components/dashboard/EmailAliasDomains.tsx -> src/lib/email-aliases.functions.ts",
+     "src/components/dashboard/EmailForwardingPanel.tsx -> src/lib/forwarding.functions.ts",
+     "src/components/dashboard/ProfileEditor.tsx -> src/lib/alias-profile.functions.ts",
+     "src/components/dashboard/ProfileEditor.tsx -> src/lib/alias-profile.functions.ts",
+     "src/components/imported-pages/Claim.tsx -> src/lib/alias-profile.functions.ts",
+     "src/components/settings/IdentitiesPanel.tsx -> src/lib/email-trust.ts",
+     "src/hooks/useProfileRecord.ts -> src/lib/alias-profile.functions.ts",
+     "src/lib/auth/recovery-email.server.ts -> src/lib/email.server.ts"
+    ],
+    "rout-ops": [
+     "src/lib/account-merge-postgres.test.ts -> scripts/migration-plan.ts",
+     "src/lib/auth/enrolled-factors-postgres.test.ts -> scripts/migration-plan.ts",
+     "src/lib/auth/quarantine-db.test.ts -> scripts/migration-plan.ts",
+     "src/lib/identity-relay-merge-postgres.test.ts -> scripts/migration-plan.ts",
+     "src/lib/qa-shadow-mute-postgres.test.ts -> scripts/migration-plan.ts",
+     "src/lib/selfhost.test.ts -> scripts/verify-selfhost.ts",
+     "src/lib/selfhost.test.ts -> scripts/cleanup-nightly.ts",
+     "src/lib/worker-headers-parity.test.ts -> scripts/nitro-target.ts"
+    ],
+    "rout-admin": [
+     "src/lib/badge-claims.server.ts -> src/lib/admin-assert.server.ts",
+     "src/test/admin-control-access.test.ts -> src/lib/admin-control-access.ts",
+     "src/test/admin-control-rules.test.ts -> src/lib/admin-control-rules.ts",
+     "src/test/admin-mail-check-route.test.ts -> src/routes/api_.admin.mail-check.ts",
+     "src/test/admin-permission-isolation.test.ts -> src/lib/admin-access.server.ts",
+     "src/test/admin-permission-isolation.test.ts -> src/lib/admin-assert.server.ts",
+     "src/test/admin-two-factor.test.ts -> src/lib/admin-assert.server.ts"
+    ],
+    "delete-review": [
+     "src/router.tsx -> src/routeTree.gen.ts",
+     "src/test/app-routing.test.tsx -> src/routeTree.gen.ts",
+     "src/test/event-short-link.test.ts -> src/routeTree.gen.ts"
+    ]
+   },
+   "unresolved_internal_specifiers": 8,
+   "tsc": {
+    "exit": 2,
+    "error_lines": 1417,
+    "codes": {
+     "TS2307": 1267,
+     "TS18046": 48,
+     "TS2339": 42,
+     "TS2305": 26,
+     "TS18047": 13,
+     "TS2345": 12,
+     "TS2769": 3,
+     "TS2724": 3,
+     "TS2322": 2,
+     "TS2571": 1
+    },
+    "missing_modules_top": [
+     [
+      "lucide-react",
+      356
+     ],
+     [
+      "../../scripts/formal-rls/replay",
+      54
+     ],
+     [
+      "@/lib/crypto-enclave/client",
+      37
+     ],
+     [
+      "../../scripts/migration-plan",
+      30
+     ],
+     [
+      "@/lib/site",
+      24
+     ],
+     [
+      "@/emails/send.server",
+      18
+     ],
+     [
+      "./payments/verification-payment-store.server",
+      18
+     ],
+     [
+      "@/lib/audit-chain",
+      14
+     ],
+     [
+      "../../scripts/security-definer-policy",
+      14
+     ],
+     [
+      "@/lib/altcha-client",
+      12
+     ],
+     [
+      "@/lib/admin.server",
+      12
+     ],
+     [
+      "@/components/Altcha",
+      11
+     ],
+     [
+      "@/lib/site-mail.server",
+      10
+     ],
+     [
+      "@/lib/sitemap-index.server",
+      10
+     ],
+     [
+      "@/lib/altcha.server",
+      9
+     ]
+    ],
+    "missing_module_kinds": 320,
+    "first_errors": [
+     "src/components/AddressSearch.tsx(2,33): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/BackToTop.tsx(2,25): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/BodyShapeSelector.tsx(2,35): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/BodyShapeSelector.tsx(10,28): error TS2307: Cannot find module '@/lib/site' or its corresponding type declarations.",
+     "src/components/BrandSuggestionCard.tsx(2,65): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/BrandSuggestionCard.tsx(3,73): error TS2307: Cannot find module '@/lib/brand' or its corresponding type declarations.",
+     "src/components/CanvasIndicator.tsx(1,56): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/CodeBlock.tsx(2,42): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/CommandPalette.tsx(3,120): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/CommandPalette.tsx(13,32): error TS2307: Cannot find module '@/lib/omni-parser' or its corresponding type declarations."
+    ]
+   },
+   "bun_build": {
+    "entry": "src/router.tsx",
+    "exit": 1,
+    "error_lines": [
+     "error: Could not resolve: \"./routeTree.gen\""
+    ],
+    "tail": [
+     "5 | import { routeTree } from \"./routeTree.gen\";",
+     "                              ^",
+     "error: Could not resolve: \"./routeTree.gen\"",
+     "    at /tmp/rout-deep7/shadow/rout-os/src/router.tsx:5:27"
+    ]
+   }
+  },
+  "rout-admin": {
+   "files": 126,
+   "bytes": 791930,
+   "foreign_files": [],
+   "cross_imports_by_target": {
+    "rout-os": 324,
+    "rout-connectors": 8,
+    "rout-mail": 4,
+    "rout-web-public": 2,
+    "rout-post": 1
+   },
+   "cross_examples": {
+    "rout-os": [
+     "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/button.tsx",
+     "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/input.tsx",
+     "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/label.tsx",
+     "src/components/admin/AdminAccessPanel.tsx -> src/components/ui/dialog.tsx",
+     "src/components/admin/AdminAccessPanel.tsx -> src/lib/notify.ts",
+     "src/components/admin/AdminAccessPanel.tsx -> src/lib/verified-handle.ts",
+     "src/components/admin/AdminAnalyticsSummary.tsx -> src/components/ui/dialog.tsx",
+     "src/components/admin/AdminAnalyticsSummary.tsx -> src/lib/notify.ts"
+    ],
+    "rout-mail": [
+     "src/components/admin/EmailFlowTester.tsx -> src/lib/email-test.functions.ts",
+     "src/lib/admin-gift-issue.server.ts -> src/emails/send.server.ts",
+     "src/lib/promo-admin.server.ts -> src/emails/send.server.ts",
+     "src/lib/promo-admin.server.ts -> src/emails/template-ids.ts"
+    ],
+    "rout-web-public": [
+     "src/components/admin/ShowcaseAdminPanel.tsx -> src/components/home/PhoneShowcase.tsx",
+     "src/lib/admin-access.server.ts -> src/lib/legal-name.ts"
+    ],
+    "rout-connectors": [
+     "src/components/imported-pages/Admin.tsx -> src/lib/payments.ts",
+     "src/components/imported-pages/AdminGiftCards.tsx -> src/lib/gift-cards.ts",
+     "src/components/imported-pages/AdminSepaReview.tsx -> src/lib/sepa-review.functions.ts",
+     "src/lib/admin-access.server.ts -> src/lib/brevo/client.ts",
+     "src/lib/admin-gift-issue.server.ts -> src/lib/gift-cards.server.ts",
+     "src/routes/_authenticated/admin.integrations.tsx -> src/lib/integrations-catalog.ts",
+     "src/routes/_authenticated/admin.integrations.tsx -> src/lib/integration-switches.ts",
+     "src/routes/_authenticated/admin.integrations.tsx -> src/lib/integration-switches.functions.ts"
+    ],
+    "rout-post": [
+     "src/components/imported-pages/Admin.tsx -> src/components/admin/NewsletterSyncPanel.tsx"
+    ]
+   },
+   "unresolved_internal_specifiers": 0,
+   "tsc": {
+    "exit": 2,
+    "error_lines": 548,
+    "codes": {
+     "TS2307": 518,
+     "TS2339": 15,
+     "TS2345": 6,
+     "TS2591": 5,
+     "TS2322": 2,
+     "TS18046": 1,
+     "TS2304": 1
+    },
+    "missing_modules_top": [
+     [
+      "lucide-react",
+      45
+     ],
+     [
+      "@/components/ui/button",
+      45
+     ],
+     [
+      "@/components/ui/input",
+      32
+     ],
+     [
+      "@/lib/i18n",
+      23
+     ],
+     [
+      "@/components/layout/AppLayout",
+      22
+     ],
+     [
+      "@/components/ui/label",
+      20
+     ],
+     [
+      "@/lib/db/admin.server",
+      20
+     ],
+     [
+      "@/lib/auth/middleware",
+      18
+     ],
+     [
+      "@/lib/notify",
+      17
+     ],
+     [
+      "@/lib/neon",
+      17
+     ],
+     [
+      "@/components/ui/dialog",
+      12
+     ],
+     [
+      "@/components/ui/textarea",
+      12
+     ],
+     [
+      "./rate-limit.server",
+      10
+     ],
+     [
+      "./alias-sync.server",
+      9
+     ],
+     [
+      "@/lib/utils",
+      8
+     ]
+    ],
+    "missing_module_kinds": 140,
+    "first_errors": [
+     "src/components/admin/AdminAccessPanel.tsx(10,8): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(11,24): error TS2307: Cannot find module '@/components/ui/button' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(12,23): error TS2307: Cannot find module '@/components/ui/input' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(13,23): error TS2307: Cannot find module '@/components/ui/label' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(21,8): error TS2307: Cannot find module '@/components/ui/dialog' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(22,44): error TS2307: Cannot find module '@/lib/notify' or its corresponding type declarations.",
+     "src/components/admin/AdminAccessPanel.tsx(32,46): error TS2307: Cannot find module '@/lib/verified-handle' or its corresponding type declarations.",
+     "src/components/admin/AdminAnalyticsSummary.tsx(4,26): error TS2307: Cannot find module 'lucide-react' or its corresponding type declarations.",
+     "src/components/admin/AdminAnalyticsSummary.tsx(11,8): error TS2307: Cannot find module '@/components/ui/dialog' or its corresponding type declarations.",
+     "src/components/admin/AdminAnalyticsSummary.tsx(12,28): error TS2307: Cannot find module '@/lib/notify' or its corresponding type declarations."
+    ]
+   },
+   "bun_build": {
+    "entry": "shadow-entry.ts",
+    "exit": 1,
+    "error_lines": [
+     "error: Could not resolve: \"lucide-react\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/layout/AppLayout\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/lib/app-domains\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/button\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/input\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/badge\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/sheet\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/hooks/useAuth\". Maybe you need to \"bun install\"?",
+     "14 | import { notifyError, notifySuccess } from \"@/lib/notify\";",
+     "error: Could not resolve: \"@/lib/notify\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/lib/utils\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"lucide-react\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/button\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/input\". Maybe you need to \"bun install\"?",
+     "error: Could not resolve: \"@/components/ui/textarea\". Maybe you need to \"bun install\"?"
+    ],
+    "tail": [
+     "",
+     "10 | import { BaseRootRoute, BaseRoute, BaseRouteApi, notFound } from \"@tanstack/router-core\";",
+     "                                                                      ^",
+     "error: Could not resolve: \"@tanstack/router-core\". Maybe you need to \"bun install\"?",
+     "    at /home/hatch/workspace/rout-deepening7-20261230/.tmp-deps/node_modules/@tanstack/react-router/dist/esm/route.js:10:66"
+    ]
+   }
+  }
+ },
+ "needle_scan_files_containing": {
+  "rout-os": {
+   "/admin/": 17,
+   "adminAccessDecision": 3,
+   "rout-admin": 3
+  },
+  "rout-admin": {
+   "/admin/": 43,
+   "adminAccessDecision": 2
+  }
+ }
+}
