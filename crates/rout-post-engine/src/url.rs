@@ -1,5 +1,14 @@
 //! Minimal, strict URL handling for the anti-tracking compiler.
 //!
+//! Tier-S strictness on top of the original subset: IDN/punycode hosts
+//! are rejected outright (homograph fail-closed; a newsletter link must
+//! use a plain ASCII host), numeric/hex/octal IP spellings and
+//! private/reserved IP literals are rejected, lookalikes of the ROUT /
+//! Delplanche domains are rejected, known redirect wrappers that cannot
+//! be unwrapped are dropped instead of emitted, and generic
+//! open-redirect parameters (`?redirect=`, `?next=`, ...) are unwrapped
+//! or dropped, never passed through as a tracking hop.
+//!
 //! This is deliberately *not* a WHATWG URL parser. It accepts a narrow,
 //! auditable subset and rejects everything ambiguous: controls, spaces,
 //! backslashes, credentials in authority, percent-encoded hosts, trailing
@@ -106,9 +115,19 @@ pub fn parse(input: &str) -> Result<Url, UrlError> {
         return Err(UrlError::TooLong);
     }
     if input.is_empty()
-        || input
-            .bytes()
-            .any(|b| b <= 0x20 || b == 0x7f || b == b'\\' || b == b'"' || b == b'<' || b == b'>')
+        || input.bytes().any(|b| {
+            b <= 0x20
+                || b == 0x7f
+                || b == b'\\'
+                || b == b'"'
+                || b == b'<'
+                || b == b'>'
+                || b == b'`'
+                || b == b'{'
+                || b == b'}'
+                || b == b'|'
+                || b == b'^'
+        })
     {
         return Err(UrlError::ForbiddenCharacter);
     }
@@ -223,6 +242,17 @@ fn validate_host(host_raw: &str) -> Result<String, UrlError> {
         return Err(UrlError::BadHost);
     }
     for label in host_raw.split('.') {
+        // IDN homograph fail-closed: punycode labels are indistinguishable
+        // from the ASCII domain they imitate in most mail clients, and a
+        // decoded-label script check would need full Unicode confusable
+        // tables in the TCB. Reject every xn-- label; legitimate IDN
+        // destinations must be linked through an ASCII host.
+        if label
+            .get(..4)
+            .is_some_and(|p| p.eq_ignore_ascii_case("xn--"))
+        {
+            return Err(UrlError::BadHost);
+        }
         if label.is_empty()
             || label.len() > 63
             || label.starts_with('-')
@@ -370,6 +400,36 @@ const TRACKING_PARAMS: &[&str] = &[
     "srsltid",
     "gad_source",
     "gad_campaignid",
+    "gclsrc",
+    "_ga",
+    "_gl",
+    "_gcl_au",
+    "_fbp",
+    "_fbc",
+    "fb_action_ids",
+    "fb_action_types",
+    "fb_ref",
+    "fb_source",
+    "action_object_map",
+    "action_type_map",
+    "action_ref_map",
+    "_openstat",
+    "openstat",
+    "ysclid",
+    "__hstc",
+    "__hssc",
+    "__hsfp",
+    "_bta_tid",
+    "_bta_c",
+    "ref",
+    "referrer",
+    "campaign_id",
+    "ad_id",
+    "click_id",
+    "clickid",
+    "tracking_id",
+    "subscriber_id",
+    "recipient_id",
 ];
 
 fn is_tracking_param(name: &str) -> bool {
@@ -377,6 +437,14 @@ fn is_tracking_param(name: &str) -> bool {
     lower.starts_with("utm_")
         || lower.starts_with("pk_")
         || lower.starts_with("mtm_")
+        || lower.starts_with("matomo_")
+        || lower.starts_with("piwik_")
+        || lower.starts_with("hsa_")
+        || lower.starts_with("fb_")
+        || lower.starts_with("ga_")
+        || lower.starts_with("gad_")
+        || lower.starts_with("trk_")
+        || lower.starts_with("mc_")
         || TRACKING_PARAMS.iter().any(|p| p.eq_ignore_ascii_case(name))
 }
 
@@ -441,30 +509,6 @@ const WRAPPER_PARAMS: &[&str] = &[
     "r",
 ];
 
-fn looks_like_wrapper(url: &Url) -> bool {
-    if WRAPPER_HOSTS.contains(&url.host.as_str())
-        || url.host.ends_with(".safelinks.protection.outlook.com")
-        || url.host.starts_with("click.")
-        || url.host.starts_with("trk.")
-        || url.host.starts_with("track.")
-        || url.host.starts_with("links.")
-    {
-        return true;
-    }
-    let path = url.path.to_ascii_lowercase();
-    [
-        "/redirect",
-        "/click",
-        "/track",
-        "/l.php",
-        "/url",
-        "/out",
-        "/away",
-    ]
-    .iter()
-    .any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.ends_with(p))
-}
-
 /// Outcome of link sanitization, for the compiler's removal report.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct LinkReport {
@@ -474,6 +518,428 @@ pub struct LinkReport {
     pub wrappers_unwrapped: usize,
 }
 
+/// Domains whose lookalikes are phishing by construction. ROUT /
+/// Delplanche only.
+const PROTECTED_DOMAINS: &[&str] = &[
+    "rout.be",
+    "routpost.eu",
+    "routmail.eu",
+    "delplanche.com",
+    "delplanche.cloud",
+];
+
+/// Confusable skeleton: digit/letter swaps and digraphs that render
+/// alike in mail-client fonts (`r0ut`, `rnicrosoft`-style `rn`->`m`,
+/// `vv`->`w`, `cl`->`d`), hyphens removed.
+fn skeleton(input: &str) -> String {
+    let lower = input.to_ascii_lowercase();
+    let mut out = String::with_capacity(lower.len());
+    let bytes = lower.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if i + 1 < bytes.len() {
+            match &lower[i..i + 2] {
+                "rn" => {
+                    out.push('m');
+                    i += 2;
+                    continue;
+                }
+                "vv" => {
+                    out.push('w');
+                    i += 2;
+                    continue;
+                }
+                "cl" => {
+                    out.push('d');
+                    i += 2;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let c = bytes[i] as char;
+        match c {
+            '-' | '.' => {}
+            '0' => out.push('o'),
+            '1' => out.push('l'),
+            '3' => out.push('e'),
+            '5' => out.push('s'),
+            '8' => out.push('b'),
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// True when `host` imitates a protected domain without being it (or a
+/// subdomain of it): `r0ut.be`, `routbe.com`, `rout.be.evil.example`,
+/// `rout-post.eu`, `de1planche.com`, ...
+fn is_protected_lookalike(host: &str) -> bool {
+    for protected in PROTECTED_DOMAINS {
+        if host == *protected || host.ends_with(&format!(".{protected}")) {
+            return false;
+        }
+    }
+    let labels: Vec<&str> = host.split('.').collect();
+    for protected in PROTECTED_DOMAINS {
+        let p_labels: Vec<&str> = protected.split('.').collect();
+        // Protected domain smuggled as a subdomain of another registrable
+        // domain: rout.be.evil.example, evil.routpost.eu.example.
+        if labels.len() > p_labels.len() {
+            for window in labels.windows(p_labels.len()) {
+                if window == p_labels.as_slice() {
+                    return true;
+                }
+            }
+        }
+        // Skeleton of the registrable pair, and of the registrable label
+        // alone (routbe.com imitates rout.be with the dot removed).
+        if labels.len() >= 2 {
+            let pair = format!("{}.{}", labels[labels.len() - 2], labels[labels.len() - 1]);
+            if skeleton(&pair) == skeleton(protected) {
+                return true;
+            }
+            if skeleton(labels[labels.len() - 2]) == skeleton(protected) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_private_ipv4(octets: [u32; 4]) -> bool {
+    let [a, b, _, _] = octets;
+    matches!(a, 0 | 10 | 127)
+        || (a == 100 && (64..=127).contains(&b))
+        || (a == 169 && b == 254)
+        || (a == 172 && (16..=31).contains(&b))
+        || (a == 192 && matches!(b, 0 | 88 | 168))
+        || (a == 198 && matches!(b, 18 | 19 | 51))
+        || (a == 203 && b == 0)
+        || a >= 224
+}
+
+/// Reject IP-literal hosts that are private/reserved, and every
+/// non-canonical numeric spelling (`2130706433`, `0x7f.0.0.1`,
+/// `0177.0.0.1`, `127.1`) that some resolver still interprets as an IP.
+fn host_is_forbidden_ip(host: &str) -> bool {
+    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return ipv6_is_forbidden(inner);
+    }
+    let labels: Vec<&str> = host.split('.').collect();
+    let numericish = labels.iter().all(|label| {
+        !label.is_empty()
+            && (label.bytes().all(|b| b.is_ascii_digit())
+                || (label.len() > 2
+                    && label.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("0x"))
+                    && label[2..].bytes().all(|b| b.is_ascii_hexdigit())))
+    });
+    if !numericish {
+        return false;
+    }
+    // Canonical dotted decimal only, and only when public.
+    if labels.len() != 4 {
+        return true;
+    }
+    let mut octets = [0u32; 4];
+    for (slot, label) in octets.iter_mut().zip(labels.iter()) {
+        if label.len() > 1 && label.starts_with('0') {
+            return true; // octal spelling
+        }
+        match label.parse::<u32>() {
+            Ok(n) if n <= 255 => *slot = n,
+            _ => return true,
+        }
+    }
+    is_private_ipv4(octets)
+}
+
+fn ipv6_is_forbidden(inner: &str) -> bool {
+    // Expand to 8 groups; a dotted-decimal tail counts as two groups.
+    let mut groups: Vec<u32> = Vec::new();
+    let (head, tail) = match inner.split_once("::") {
+        Some((h, t)) => (h, Some(t)),
+        None => (inner, None),
+    };
+    let parse_side = |side: &str, groups: &mut Vec<u32>| -> bool {
+        if side.is_empty() {
+            return true;
+        }
+        for part in side.split(':') {
+            if part.contains('.') {
+                let octets: Vec<&str> = part.split('.').collect();
+                if octets.len() != 4 {
+                    return false;
+                }
+                let mut nums = [0u32; 4];
+                for (slot, octet) in nums.iter_mut().zip(octets.iter()) {
+                    match octet.parse::<u32>() {
+                        Ok(n) if n <= 255 => *slot = n,
+                        _ => return false,
+                    }
+                }
+                groups.push((nums[0] << 8) | nums[1]);
+                groups.push((nums[2] << 8) | nums[3]);
+                if is_private_ipv4(nums) {
+                    // Recorded via a sentinel group check below.
+                    groups.push(0x1_0000);
+                }
+            } else {
+                match u32::from_str_radix(part, 16) {
+                    Ok(n) if n <= 0xffff => groups.push(n),
+                    _ => return false,
+                }
+            }
+        }
+        true
+    };
+    if !parse_side(head, &mut groups) {
+        return true;
+    }
+    if let Some(tail) = tail {
+        let mut tail_groups: Vec<u32> = Vec::new();
+        if !parse_side(tail, &mut tail_groups) {
+            return true;
+        }
+        if groups.len() + tail_groups.len() > 8 {
+            return true;
+        }
+        let zeros = 8 - groups.len() - tail_groups.len().min(8);
+        groups.extend(std::iter::repeat_n(0, zeros));
+        groups.extend(tail_groups);
+    }
+    if groups.iter().any(|g| *g > 0xffff) {
+        return true; // private IPv4 tail sentinel
+    }
+    if groups.len() != 8 {
+        return true;
+    }
+    let first = groups[0];
+    groups.iter().all(|g| *g == 0) // :: unspecified
+        || (groups[..7].iter().all(|g| *g == 0) && groups[7] == 1) // ::1 loopback
+        || (first & 0xffc0) == 0xfe80 // fe80::/10 link-local
+        || (first & 0xfe00) == 0xfc00 // fc00::/7 unique-local
+        || (first & 0xff00) == 0xff00 // ff00::/8 multicast
+        || (first == 0x0100 && groups[1] == 0 && groups[2] == 0 && groups[3] == 0)
+    // 100::/64 discard
+}
+
+/// Percent-decode repeatedly (bounded) for *inspection* of smuggled
+/// schemes. The inspected form is never emitted.
+fn decode_layers(input: &str) -> String {
+    let mut current = input.to_string();
+    for _ in 0..3 {
+        match percent_decode(&current) {
+            Some(decoded) if decoded != current => current = decoded,
+            _ => break,
+        }
+    }
+    current
+}
+
+fn tail_is_dangerous(url: &Url) -> bool {
+    let raw = format!(
+        "{}?{}#{}",
+        url.path,
+        url.query.as_deref().unwrap_or_default(),
+        url.fragment.as_deref().unwrap_or_default()
+    );
+    let decoded = decode_layers(&raw).to_ascii_lowercase();
+    // Strip whitespace/control characters some downstream parsers ignore
+    // inside a scheme (java<TAB>script: after percent-decoding).
+    let compact: String = decoded.chars().filter(|c| (*c as u32) > 0x20).collect();
+    [
+        "javascript:",
+        "vbscript:",
+        "data:text/html",
+        "data:application/xhtml",
+        "file://",
+        "blob:",
+    ]
+    .iter()
+    .any(|needle| compact.contains(needle))
+}
+
+/// Strong open-redirect parameter names checked on *any* host.
+const GENERIC_REDIRECT_PARAMS: &[&str] = &[
+    "redirect",
+    "redirect_url",
+    "redirect_uri",
+    "return",
+    "return_url",
+    "returnurl",
+    "return_to",
+    "continue",
+    "target",
+    "destination",
+    "dest",
+    "next",
+    "to",
+    "url",
+    "uri",
+    "link",
+    "href",
+    "u",
+];
+
+fn scheme_like(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_alphabetic() {
+        return false;
+    }
+    for b in bytes {
+        if *b == b':' {
+            return true;
+        }
+        if !(b.is_ascii_alphanumeric() || *b == b'+' || *b == b'-' || *b == b'.') {
+            return false;
+        }
+    }
+    false
+}
+
+/// Interpret a wrapper destination value. `Some(url)` unwraps,
+/// `None` means the value is present but not a safe destination.
+fn parse_destination(value: &str) -> Option<Url> {
+    let mut candidate = value.trim().to_string();
+    for _ in 0..4 {
+        if candidate
+            .bytes()
+            .any(|b| b <= 0x20 || b == 0x7f || b == b'\\')
+        {
+            return None;
+        }
+        let pinned = if let Some(rest) = candidate.strip_prefix("//") {
+            format!("https://{rest}")
+        } else {
+            candidate.clone()
+        };
+        if let Ok(url) = parse(&pinned) {
+            if matches!(url.scheme.as_str(), "https" | "http") && !url.host.is_empty() {
+                return Some(url);
+            }
+            return None; // javascript:/data:/mailto: destination: drop
+        }
+        // Not parseable yet: one more percent-decode layer (double-encoded
+        // wrappers), then retry. A value that already parsed above is
+        // never decoded further, so destination query encoding survives.
+        match percent_decode(&candidate) {
+            Some(decoded) if decoded != candidate => candidate = decoded,
+            _ => return None,
+        }
+    }
+    None
+}
+
+enum WrapperAction {
+    /// Not a wrapper (or only a relative return path): keep as-is.
+    Keep,
+    /// Unwrap to this destination.
+    Unwrap(Url),
+    /// Wrapper with a missing/invalid destination: drop the link.
+    Drop,
+}
+
+fn wrapper_action(url: &Url) -> WrapperAction {
+    let known_host = WRAPPER_HOSTS.contains(&url.host.as_str())
+        || url.host.ends_with(".safelinks.protection.outlook.com")
+        || url.host.starts_with("click.")
+        || url.host.starts_with("trk.")
+        || url.host.starts_with("track.")
+        || url.host.starts_with("links.");
+    let wrapper_path = {
+        let path = url.path.to_ascii_lowercase();
+        [
+            "/redirect",
+            "/click",
+            "/track",
+            "/l.php",
+            "/url",
+            "/out",
+            "/away",
+            "/r",
+            "/go",
+            "/redir",
+            "/link",
+        ]
+        .iter()
+        .any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.ends_with(p))
+    };
+    let Some(query) = &url.query else {
+        // A known click-tracking host without a destination parameter is
+        // still a tracking hop (t.co/abc): drop it.
+        return if known_host {
+            WrapperAction::Drop
+        } else {
+            WrapperAction::Keep
+        };
+    };
+    for (name, value) in query_pairs(query) {
+        let decoded_name = percent_decode(name).unwrap_or_else(|| name.to_string());
+        let in_wrapper_params = WRAPPER_PARAMS
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(&decoded_name));
+        let in_generic_params = GENERIC_REDIRECT_PARAMS
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(&decoded_name));
+        if !in_wrapper_params && !in_generic_params {
+            continue;
+        }
+        let decoded_value = decode_layers(value);
+        let looks_absolute = decoded_value.starts_with("//")
+            || scheme_like(decoded_value.trim())
+            || decoded_value.contains("://");
+        if known_host || wrapper_path {
+            if in_wrapper_params {
+                return match parse_destination(value) {
+                    Some(inner) => WrapperAction::Unwrap(inner),
+                    None => WrapperAction::Drop,
+                };
+            }
+        } else if in_generic_params && looks_absolute {
+            return match parse_destination(value) {
+                Some(inner) => WrapperAction::Unwrap(inner),
+                None => WrapperAction::Drop,
+            };
+        }
+    }
+    if known_host {
+        WrapperAction::Drop
+    } else {
+        WrapperAction::Keep
+    }
+}
+
+fn mailto_is_valid(url: &Url) -> bool {
+    if url.query.is_some() || url.fragment.is_some() {
+        return false;
+    }
+    let addr = &url.path;
+    let Some((local, domain)) = addr.split_once('@') else {
+        return false;
+    };
+    if local.is_empty()
+        || local.len() > 64
+        || local.starts_with('.')
+        || local.ends_with('.')
+        || local.contains("..")
+        || !local
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".!#$%&'*+-/=?^_`{|}~".contains(&b))
+    {
+        return false;
+    }
+    // Domain through the same host validator: ASCII only, no xn--, no
+    // trailing dot/underscore, and it must be fully qualified.
+    match validate_host(domain) {
+        Ok(host) => {
+            host.contains('.') && !host_is_forbidden_ip(&host) && !is_protected_lookalike(&host)
+        }
+        Err(_) => false,
+    }
+}
+
 /// Sanitize an author-supplied link for emission in an edition.
 ///
 /// Rules, in order:
@@ -481,9 +947,14 @@ pub struct LinkReport {
 ///    here any control/space/backslash rejects the link outright.
 /// 2. Only `https`, `http`, `mailto` and pure `#fragment` links survive.
 ///    `javascript:`, `data:`, `vbscript:`, `file:`, `blob:` etc. are dropped.
-/// 3. Redirect wrappers are unwrapped (max 3 levels) to their destination.
-/// 4. Tracking parameters (`utm_*`, `fbclid`, `gclid`, ...) are stripped.
-/// 5. Credentials in the authority reject the link.
+/// 3. Redirect wrappers are unwrapped (max 8 levels) to their destination;
+///    a wrapper that cannot be unwrapped is dropped, never emitted as a
+///    tracking hop. Generic open-redirect parameters are treated the same.
+/// 4. Tracking parameters (`utm_*`, `fbclid`, `gclid`, ...) are stripped,
+///    including percent-encoded parameter names and `;` separators.
+/// 5. Credentials, IDN/punycode hosts, private/reserved IP literals,
+///    non-canonical numeric IP spellings and ROUT/Delplanche lookalike
+///    hosts reject the link.
 ///
 /// Returns `None` when the link must not be emitted at all.
 #[must_use]
@@ -493,100 +964,104 @@ pub fn sanitize_link(raw: &str) -> Option<(String, LinkReport)> {
     if trimmed.is_empty() {
         return None;
     }
+    // Invisible/bidi characters anywhere in a link (host, path, query
+    // or fragment) are display-spoofing smuggling: the reader sees a
+    // different destination than the one that resolves.
+    if trimmed.chars().any(|c| {
+        matches!(c as u32, 0x200b..=0x200f | 0x202a..=0x202e | 0x2060..=0x2069 | 0xfeff | 0x00ad | 0xe0001 | 0xe0020..=0xe007f)
+    }) {
+        return None;
+    }
     if let Some(frag) = trimmed.strip_prefix('#') {
-        if frag
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_:.".contains(&b))
+        if frag.contains(":~:") {
+            return None; // scroll-to-text directive: tracking/highlight surface
+        }
+        if !frag.is_empty()
+            && frag
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_:.".contains(&b))
         {
             return Some((format!("#{frag}"), report));
         }
         return None;
     }
     // Protocol-relative URLs are pinned to https rather than inherited.
+    // Triple-slash and slash-backslash spellings are smuggling, not URLs.
+    if trimmed.starts_with("///") || trimmed.starts_with("/\\") {
+        return None;
+    }
     let candidate = if let Some(rest) = trimmed.strip_prefix("//") {
         format!("https://{rest}")
     } else {
         trimmed.to_string()
     };
     let mut url = parse(&candidate).ok()?;
-    for _ in 0..3 {
+    for _ in 0..8 {
         if !matches!(url.scheme.as_str(), "https" | "http") {
             break;
         }
-        if !looks_like_wrapper(&url) {
-            break;
-        }
-        let Some(query) = url.query.clone() else {
-            break;
-        };
-        let mut unwrapped: Option<Url> = None;
-        for (name, value) in query_pairs(&query) {
-            if WRAPPER_PARAMS.iter().any(|p| p.eq_ignore_ascii_case(name)) {
-                if let Some(decoded) = percent_decode(value) {
-                    if let Ok(inner) = parse(decoded.trim()) {
-                        if matches!(inner.scheme.as_str(), "https" | "http") {
-                            unwrapped = Some(inner);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        match unwrapped {
-            Some(inner) => {
+        match wrapper_action(&url) {
+            WrapperAction::Keep => break,
+            WrapperAction::Drop => return None,
+            WrapperAction::Unwrap(inner) => {
                 url = inner;
                 report.wrappers_unwrapped += 1;
             }
-            None => break,
         }
+    }
+    // Still a wrapper after the unwrap budget: drop, do not emit the hop.
+    if matches!(url.scheme.as_str(), "https" | "http")
+        && !matches!(wrapper_action(&url), WrapperAction::Keep)
+    {
+        return None;
     }
     match url.scheme.as_str() {
         "https" | "http" => {
             // Newsletter links must be fully-qualified: single-label hosts
             // (localhost, intranet names, bare numbers like the fuzz-found
             // `//0////javascript:...`) are never legitimate destinations.
-            if !url.host.starts_with('[') && !url.host.contains('.') {
+            if url.host.is_empty()
+                || (!url.host.starts_with('[') && !url.host.contains('.'))
+                || host_is_forbidden_ip(&url.host)
+                || is_protected_lookalike(&url.host)
+            {
                 return None;
             }
-            // Scheme-like substrings in path/query are dropped as defence
-            // in depth against downstream parsers re-interpreting them.
-            let tail = format!(
-                "{}?{}#{}",
-                url.path.to_ascii_lowercase(),
-                url.query.clone().unwrap_or_default().to_ascii_lowercase(),
-                url.fragment
-                    .clone()
-                    .unwrap_or_default()
-                    .to_ascii_lowercase()
-            );
-            if tail.contains("javascript:")
-                || tail.contains("vbscript:")
-                || tail.contains("data:text")
+            // Protocol smuggling in the path: //host, /%2fhost, /%5chost
+            // re-interpreted as an authority by downstream redirectors.
+            let path_lower = url.path.to_ascii_lowercase();
+            if path_lower.starts_with("//")
+                || path_lower.starts_with("/%2f")
+                || path_lower.starts_with("/%5c")
             {
+                return None;
+            }
+            if tail_is_dangerous(&url) {
                 return None;
             }
         }
         "mailto" => {
-            // Opaque part must be a plausible single address, no headers
-            // smuggled through ?subject= etc. (header injection / tracking).
-            let addr = &url.path;
-            if url.query.is_some()
-                || !addr.contains('@')
-                || addr
-                    .bytes()
-                    .any(|b| b <= 0x20 || b == b'<' || b == b'>' || b == b',')
-            {
+            if !mailto_is_valid(&url) {
                 return None;
+            }
+            // Canonical lowercase domain; local part case is preserved.
+            if let Some((local, domain)) = url.path.clone().split_once('@') {
+                url.path = format!("{local}@{}", domain.to_ascii_lowercase());
             }
             return Some((url.serialize(), report));
         }
         _ => return None,
     }
     if let Some(query) = &url.query {
-        let kept: Vec<String> = query_pairs(query)
+        // `;` is a separator for some downstream servers: split on both
+        // and re-join canonically with `&`, so `?a=1;utm_source=x`
+        // cannot smuggle a tracking parameter past the filter.
+        let normalized = query.replace(';', "&");
+        let kept: Vec<String> = query_pairs(&normalized)
             .into_iter()
             .filter(|(name, _)| {
-                if is_tracking_param(name) {
+                let decoded_name = percent_decode(name).unwrap_or_else(|| (*name).to_string());
+                if is_tracking_param(&decoded_name) {
                     report.tracking_params_removed += 1;
                     false
                 } else {
@@ -606,6 +1081,20 @@ pub fn sanitize_link(raw: &str) -> Option<(String, LinkReport)> {
         } else {
             Some(kept.join("&"))
         };
+    }
+    if let Some(fragment) = &url.fragment {
+        // Strip scroll-to-text directives and tracking parameters carried
+        // in the fragment; keep a plain anchor only.
+        let base = fragment.split(":~:").next().unwrap_or_default();
+        if base.is_empty()
+            || !base
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_:.~/%".contains(&b))
+        {
+            url.fragment = None;
+        } else {
+            url.fragment = Some(base.to_string());
+        }
     }
     Some((url.serialize(), report))
 }

@@ -17,12 +17,27 @@
 //! does not explicitly understand is dropped or escaped as text. That is
 //! the safe direction for email HTML: a construct we fail to recognize
 //! must never reach a mail client as markup.
+//!
+//! Tier-S strictness: foreign content (SVG/MathML integration points
+//! such as `annotation-xml`, `foreignObject`, `mglyph`, `mtext`),
+//! namespaced VML/MSO elements (`v:shape`, `o:p`, `w:sdt`), CDATA
+//! sections, doctypes with internal subsets, processing instructions,
+//! bogus/abrupt comments and downlevel conditional markers are all
+//! consumed as dropped subtrees, never re-emitted. Output is
+//! re-serialized from the allowlist only, so mutation-XSS parser
+//! differentials have no markup to mutate: text and attribute values
+//! are entity-decoded once, bidi-control-stripped, then re-escaped.
+//! Recompiling compiled output with the same assets is byte-identical
+//! (a `cid:` image is accepted only when it exactly matches a supplied
+//! asset's content-addressed CID), which the differential fuzzer and
+//! the independent second scanner in [`crate::verify`] prove.
 
 use std::collections::BTreeMap;
 
-use crate::css::{sanitize_declarations, sanitize_stylesheet, CssReport};
+use crate::css::{sanitize_declarations, sanitize_stylesheet, style_hides_element, CssReport};
 use crate::sha256::{hash_domain, sha256, to_hex};
 use crate::url::sanitize_link;
+use std::collections::BTreeSet;
 
 /// Maximum author HTML accepted (bytes). Editions are newsletters, not
 /// archives; a hard bound keeps every downstream proof/memory claim honest.
@@ -90,6 +105,16 @@ pub struct RemovalReport {
     pub wrappers_unwrapped: usize,
     /// CSS removals (declarations, at-rules, urls, hidden content).
     pub css: CssReport,
+    /// Foreign-content elements removed (SVG/MathML integration points).
+    pub foreign_content: usize,
+    /// Namespaced elements removed (`v:shape`, `o:p`, `w:sdt`, ...).
+    pub namespaced_elements: usize,
+    /// CDATA sections removed.
+    pub cdata_sections: usize,
+    /// Bogus markup removed (doctype, PI, abrupt/bogus comments).
+    pub bogus_markup: usize,
+    /// Duplicate attributes removed (first occurrence wins).
+    pub duplicate_attributes: usize,
 }
 
 /// A compiled edition: canonical HTML, plain-text alternative, CID parts,
@@ -201,10 +226,132 @@ const ALLOWED_ELEMENTS: &[&str] = &[
 
 /// Elements removed together with their entire subtree.
 const DROP_WITH_CONTENT: &[&str] = &[
-    "script", "form", "iframe", "object", "embed", "svg", "math", "template", "noscript", "video",
-    "audio", "canvas", "map", "select", "textarea", "button", "head", "title", "frameset", "frame",
-    "applet", "base", "link", "meta", "input", "source", "track", "area", "param", "portal",
-    "slot", "shadow",
+    "script",
+    "form",
+    "iframe",
+    "object",
+    "embed",
+    "svg",
+    "math",
+    "template",
+    "noscript",
+    "video",
+    "audio",
+    "canvas",
+    "map",
+    "select",
+    "textarea",
+    "button",
+    "head",
+    "title",
+    "frameset",
+    "frame",
+    "applet",
+    "base",
+    "link",
+    "meta",
+    "input",
+    "source",
+    "track",
+    "area",
+    "param",
+    "portal",
+    "slot",
+    "shadow",
+    // Raw-text / RCDATA / legacy active elements: content parsing
+    // differs between browsers and mail clients (mXSS surface).
+    "plaintext",
+    "xmp",
+    "noembed",
+    "noframes",
+    "listing",
+    "isindex",
+    "keygen",
+    "menuitem",
+    "nextid",
+    "basefont",
+    "bgsound",
+    "blink",
+    "fencedframe",
+    "image",
+    // Foreign content and its HTML integration points.
+    "annotation-xml",
+    "foreignobject",
+    "mglyph",
+    "mtext",
+    "mi",
+    "mo",
+    "mn",
+    "ms",
+    "mrow",
+    "mfrac",
+    "msqrt",
+    "mroot",
+    "msub",
+    "msup",
+    "mtable",
+    "mtr",
+    "mtd",
+    "semantics",
+    "desc",
+    "definition-src",
+    "color-profile",
+    "font-face",
+    "font-face-src",
+    "font-face-uri",
+    "font-face-format",
+    "font-face-name",
+    "glyph",
+    "glyphref",
+    "marker",
+    "mask",
+    "pattern",
+    "symbol",
+    "use",
+    "animate",
+    "animatemotion",
+    "animatetransform",
+    "set",
+    "handler",
+    "listener",
+    "mpath",
+    "view",
+    "cursor",
+    "switch",
+    "textpath",
+    "tref",
+    "tspan",
+    "altglyph",
+    // Office / XML islands.
+    "xml",
+    "o:p",
+];
+
+/// Foreign-content elements counted separately in the report.
+const FOREIGN_CONTENT: &[&str] = &[
+    "svg",
+    "math",
+    "annotation-xml",
+    "foreignobject",
+    "mglyph",
+    "mtext",
+    "mi",
+    "mo",
+    "mn",
+    "ms",
+    "mrow",
+    "semantics",
+    "desc",
+    "use",
+    "animate",
+    "set",
+    "symbol",
+    "marker",
+    "mask",
+    "pattern",
+    "glyph",
+    "textpath",
+    "tspan",
 ];
 
 const VOID_ELEMENTS: &[&str] = &["br", "hr", "img"];
@@ -247,12 +394,14 @@ pub fn compile(html: &str, assets: &[LocalAsset]) -> Result<CompiledEdition, Com
         }
     }
 
+    let hidden_selectors = collect_hidden_selectors(html);
     let mut compiler = Compiler {
         assets: by_name,
         parts_by_hash: BTreeMap::new(),
         report: RemovalReport::default(),
         html_out: String::new(),
         text_out: String::new(),
+        hidden_selectors,
     };
     compiler.run(html);
 
@@ -304,6 +453,9 @@ struct Compiler<'a> {
     report: RemovalReport,
     html_out: String,
     text_out: String,
+    /// Simple selectors (`.class`, `#id`, `img.class`) whose stylesheet
+    /// rule hides the element; matching images are tracking pixels.
+    hidden_selectors: BTreeSet<String>,
 }
 
 /// One open element on the stack. `emitted=false` means unwrapped/dropped:
@@ -362,6 +514,11 @@ impl Compiler<'_> {
                 }
                 '\n' | '\t' => clean.push(c),
                 c if (c as u32) < 0x20 || c as u32 == 0x7f => {}
+                // Bidi embedding/override/isolate controls, BOM, soft
+                // hyphen and Unicode tag characters: invisible text that
+                // reorders or smuggles content past the reader.
+                c if matches!(c as u32, 0x202a..=0x202e | 0x2066..=0x2069 | 0xfeff | 0x00ad | 0xe0001 | 0xe0020..=0xe007f) =>
+                    {}
                 c => clean.push(c),
             }
         }
@@ -374,37 +531,102 @@ impl Compiler<'_> {
     fn handle_markup(&mut self, input: &str, start: usize, stack: &mut Vec<Open>) -> Option<usize> {
         let rest = &input[start..];
         // Comments, including MSO conditionals: <!--[if mso]>...<![endif]-->
-        if let Some(after) = rest.strip_prefix("<!--") {
-            let end = after.find("-->").map_or(rest.len(), |e| 4 + e + 3);
+        // Abrupt closings <!--> and <!---> and the --!> bogus close are
+        // handled so a conditional cannot leak its body as markup.
+        if rest.starts_with("<!--") {
+            let end = comment_end(rest);
             let body = &rest[..end.min(rest.len())];
-            if body.to_ascii_lowercase().contains("[if") || body.contains("mso") {
+            let lower = body.to_ascii_lowercase();
+            if lower.contains("[if") || lower.contains("endif") || lower.contains("mso") {
                 self.report.mso_conditionals += 1;
             }
             return Some(end);
         }
-        // Downlevel-revealed conditional markers and other <!...> / <?...>
-        if rest.starts_with("<!") || rest.starts_with("<?") {
-            let mut prefix_end = rest.len().min(64);
-            while !rest.is_char_boundary(prefix_end) {
-                prefix_end -= 1;
+        // CDATA: in HTML this is a bogus comment, in foreign content it
+        // is character data. Either way the whole section is dropped;
+        // consuming only to the first '>' would leak the remainder.
+        if rest
+            .get(..9)
+            .is_some_and(|p| p.eq_ignore_ascii_case("<![CDATA["))
+        {
+            self.report.cdata_sections += 1;
+            let end = rest[9..].find("]]>").map_or(rest.len(), |e| 9 + e + 3);
+            return Some(end);
+        }
+        // Downlevel conditional markers without comment wrapping:
+        // <![if mso]>...<![endif]> hides its body from non-Outlook
+        // clients, so we drop it; <![if !mso]> reveals its body, so we
+        // keep the body and drop only the markers.
+        if rest
+            .get(..5)
+            .is_some_and(|p| p.eq_ignore_ascii_case("<![if"))
+        {
+            let marker_end = rest.find('>').map_or(rest.len(), |e| e + 1);
+            let condition = rest[..marker_end].to_ascii_lowercase();
+            self.report.mso_conditionals += 1;
+            let negated = condition.contains("!mso")
+                || condition.contains("!ie")
+                || condition.contains("! mso")
+                || condition.contains("! ie");
+            if negated {
+                return Some(marker_end);
             }
-            let lower = rest[..prefix_end].to_ascii_lowercase();
-            if lower.contains("[if") || lower.contains("endif") {
-                self.report.mso_conditionals += 1;
-            } else {
-                self.report.disallowed_elements += 1;
+            // Skip to the matching <![endif]>, counting nested markers.
+            let lower = input[start + marker_end..].to_ascii_lowercase();
+            let mut depth: i32 = 1;
+            let mut i = 0usize;
+            while i < lower.len() {
+                let next_if = lower[i..].find("<![if").map(|p| i + p);
+                let next_endif = lower[i..].find("<![endif").map(|p| i + p);
+                match (next_if, next_endif) {
+                    (_, None) => return Some(rest.len()),
+                    (Some(o), Some(c)) if o < c => {
+                        depth += 1;
+                        i = o + 5;
+                    }
+                    (_, Some(c)) => {
+                        depth -= 1;
+                        let after = c + 8;
+                        if depth == 0 {
+                            let end = lower[after..]
+                                .find('>')
+                                .map_or(lower.len(), |e| after + e + 1);
+                            return Some(marker_end + end);
+                        }
+                        i = after;
+                    }
+                }
             }
+            return Some(rest.len());
+        }
+        if rest
+            .get(..9)
+            .is_some_and(|p| p.eq_ignore_ascii_case("<![endif"))
+        {
+            self.report.mso_conditionals += 1;
             let end = rest.find('>').map_or(rest.len(), |e| e + 1);
             return Some(end);
         }
-        // Closing tag.
+        // Doctype (including an internal subset with ENTITY declarations:
+        // XXE / billion-laughs surface), other <!...> declarations and
+        // <?...> processing instructions / bogus comments.
+        if rest.starts_with("<!") || rest.starts_with("<?") {
+            self.report.bogus_markup += 1;
+            self.report.disallowed_elements += 1;
+            return Some(declaration_end(rest));
+        }
+        // Closing tag. `</>` and `</ x>` are bogus comments in HTML:
+        // consume to '>' and drop, never treat as text that a downstream
+        // parser could re-interpret.
         if let Some(after) = rest.strip_prefix("</") {
             let name_len = after
                 .bytes()
-                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-')
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b':' || *b == b'.')
                 .count();
             if name_len == 0 {
-                return None;
+                self.report.bogus_markup += 1;
+                let end = rest.find('>').map_or(rest.len(), |e| e + 1);
+                return Some(end);
             }
             let name = after[..name_len].to_ascii_lowercase();
             let end = rest.find('>').map_or(rest.len(), |e| e + 1);
@@ -426,26 +648,56 @@ impl Compiler<'_> {
         };
         let tag_src = &rest[1..tag_end];
         let self_closing = tag_src.trim_end().ends_with('/');
-        let (name, attrs) = parse_tag(tag_src);
+        let (name, attrs, duplicates, invalid_attrs) = parse_tag(tag_src);
+        self.report.duplicate_attributes += duplicates;
+        self.report.disallowed_attributes += invalid_attrs;
         let consumed = tag_end + 1;
+
+        // Namespaced elements (VML v:shape, Office o:p/w:sdt, xlink:*):
+        // drop the whole subtree. Their children are Outlook-only
+        // rendering instructions, never edition content.
+        if name.contains(':') {
+            self.report.namespaced_elements += 1;
+            let prefix = name.split(':').next().unwrap_or_default();
+            if matches!(prefix, "v" | "o" | "w" | "m" | "x" | "st1") {
+                self.report.mso_conditionals += 1;
+            }
+            if self_closing {
+                return Some(consumed);
+            }
+            let skipped_len = skip_subtree(&input[start + consumed..], &name);
+            let skipped = &input[start + consumed..start + consumed + skipped_len];
+            self.count_nested_dropped(skipped);
+            return Some(consumed + skipped_len);
+        }
 
         if DROP_WITH_CONTENT.contains(&name.as_str()) {
             self.count_dropped(&name);
-            if VOID_ELEMENTS.contains(&name.as_str())
-                || matches!(
-                    name.as_str(),
-                    "link"
-                        | "meta"
-                        | "base"
-                        | "input"
-                        | "source"
-                        | "track"
-                        | "area"
-                        | "param"
-                        | "frame"
-                        | "embed"
-                )
-                || self_closing
+            if matches!(
+                name.as_str(),
+                "link"
+                    | "meta"
+                    | "base"
+                    | "input"
+                    | "source"
+                    | "track"
+                    | "area"
+                    | "param"
+                    | "frame"
+                    | "embed"
+                    | "isindex"
+                    | "keygen"
+                    | "basefont"
+                    | "bgsound"
+                    | "nextid"
+                    | "image"
+                    | "use"
+                    | "mpath"
+                    | "set"
+                    | "animate"
+                    | "animatemotion"
+                    | "animatetransform"
+            ) || self_closing
             {
                 return Some(consumed);
             }
@@ -485,6 +737,13 @@ impl Compiler<'_> {
         match name.as_str() {
             "style" => {
                 // Raw-text element: content up to </style>, CSS-compiled.
+                // A type/media attribute never changes that: output is a
+                // plain <style> with allowlist-compiled CSS or nothing.
+                for (attr, _) in &attrs {
+                    if attr != "type" && attr != "media" {
+                        self.report.disallowed_attributes += 1;
+                    }
+                }
                 let content_start = start + consumed;
                 let (content, total) = take_raw_text(&input[content_start..], "style");
                 let (css, css_report) = sanitize_stylesheet(&decode_entities(content));
@@ -558,7 +817,14 @@ impl Compiler<'_> {
             "script" => self.report.scripts += 1,
             "form" | "input" | "select" | "textarea" | "button" => self.report.forms += 1,
             "link" => self.report.link_elements += 1,
-            "svg" | "math" => self.report.svg_math += 1,
+            "svg" | "math" => {
+                self.report.svg_math += 1;
+                self.report.foreign_content += 1;
+            }
+            name if FOREIGN_CONTENT.contains(&name) => {
+                self.report.foreign_content += 1;
+                self.report.svg_math += 1;
+            }
             _ => self.report.disallowed_elements += 1,
         }
     }
@@ -626,10 +892,10 @@ impl Compiler<'_> {
                 }
             }
             if let Some(title) = get("title") {
-                push_attr(&mut out, "title", &decode_entities(title));
+                push_attr(&mut out, "title", &clean_attr_text(&decode_entities(title)));
             }
         }
-        for key in ["class", "id", "lang", "dir", "align"] {
+        for key in ["class", "id"] {
             if let Some(value) = get(key) {
                 let value = decode_entities(value);
                 if value_is_token_list(&value) {
@@ -637,6 +903,33 @@ impl Compiler<'_> {
                 } else {
                     self.report.disallowed_attributes += 1;
                 }
+            }
+        }
+        if let Some(value) = get("lang") {
+            let value = decode_entities(value);
+            if lang_is_valid(value.trim()) {
+                push_attr(&mut out, "lang", value.trim());
+            } else {
+                self.report.disallowed_attributes += 1;
+            }
+        }
+        if let Some(value) = get("dir") {
+            let value = decode_entities(value).to_ascii_lowercase();
+            if matches!(value.trim(), "ltr" | "rtl" | "auto") {
+                push_attr(&mut out, "dir", value.trim());
+            } else {
+                self.report.disallowed_attributes += 1;
+            }
+        }
+        if let Some(value) = get("align") {
+            let value = decode_entities(value).to_ascii_lowercase();
+            if matches!(
+                value.trim(),
+                "left" | "right" | "center" | "justify" | "char"
+            ) {
+                push_attr(&mut out, "align", value.trim());
+            } else {
+                self.report.disallowed_attributes += 1;
             }
         }
         if element == "td" || element == "th" {
@@ -696,6 +989,39 @@ impl Compiler<'_> {
         out
     }
 
+    fn img_hidden_by_rule(&self, attrs: &[(String, String)]) -> bool {
+        if self.hidden_selectors.is_empty() {
+            return false;
+        }
+        if self.hidden_selectors.contains("img") {
+            return true;
+        }
+        for (name, value) in attrs {
+            let value = decode_entities(value).to_ascii_lowercase();
+            match name.as_str() {
+                "class" => {
+                    for class in value.split_whitespace() {
+                        if self.hidden_selectors.contains(&format!(".{class}"))
+                            || self.hidden_selectors.contains(&format!("img.{class}"))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                "id" => {
+                    let id = value.trim();
+                    if self.hidden_selectors.contains(&format!("#{id}"))
+                        || self.hidden_selectors.contains(&format!("img#{id}"))
+                    {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     fn emit_img(&mut self, attrs: &[(String, String)]) {
         let get = |key: &str| -> Option<&str> {
             attrs
@@ -714,17 +1040,14 @@ impl Compiler<'_> {
         let width = get("width").and_then(|v| parse_small_uint(v, 100_000));
         let height = get("height").and_then(|v| parse_small_uint(v, 100_000));
         let style_raw = get("style").map(decode_entities).unwrap_or_default();
-        let style_lower = style_raw.to_ascii_lowercase();
-        let hidden_style = style_lower.contains("display:none")
-            || style_lower.contains("display: none")
-            || style_lower.contains("visibility:hidden")
-            || style_lower.contains("visibility: hidden")
-            || style_lower.contains("opacity:0")
-            || style_lower.contains("opacity: 0");
-        let tiny = matches!((width, height), (Some(w), Some(h)) if w <= 1 && h <= 1)
-            || matches!(width, Some(0))
-            || matches!(height, Some(0));
-        if tiny || hidden_style {
+        // Hiding however spelled: display : none, display:\6e one,
+        // opacity:0.0, visibility:hidden, off-screen position, ...
+        let hidden_style = style_hides_element(&style_raw);
+        // Hidden by a stylesheet rule targeting this class/id/element.
+        let hidden_by_rule = self.img_hidden_by_rule(attrs);
+        // A 1px dimension in either axis is a spacer/tracking pixel.
+        let tiny = matches!(width, Some(w) if w <= 1) || matches!(height, Some(h) if h <= 1);
+        if tiny || hidden_style || hidden_by_rule {
             self.report.tracking_pixels += 1;
             return;
         }
@@ -734,9 +1057,19 @@ impl Compiler<'_> {
         };
         let src = decode_entities(src_raw);
         let src = src.trim();
-        // Only an exact local asset name survives. http:, https:, data:,
-        // blob:, //host, /path, ../, cid: from the author: all rejected.
-        let Some(asset) = self.assets.get(src) else {
+        // Only an exact local asset name survives — or, for idempotent
+        // recompilation of compiled output, a cid: that exactly matches
+        // a supplied asset's content-addressed CID. http:, https:,
+        // data:, blob:, //host, /path, ../ and unknown cid: are rejected.
+        let asset = if let Some(cid) = src.strip_prefix("cid:") {
+            self.assets
+                .values()
+                .find(|asset| cid_for_bytes(&asset.bytes) == cid)
+                .copied()
+        } else {
+            self.assets.get(src).copied()
+        };
+        let Some(asset) = asset else {
             self.report.external_images += 1;
             return;
         };
@@ -752,10 +1085,10 @@ impl Compiler<'_> {
             });
         let mut out = String::from("<img");
         push_attr(&mut out, "src", &format!("cid:{cid}"));
-        let alt = get("alt").map(decode_entities).unwrap_or_default();
+        let alt = clean_attr_text(&get("alt").map(decode_entities).unwrap_or_default());
         push_attr(&mut out, "alt", alt.trim());
         if let Some(title) = get("title") {
-            push_attr(&mut out, "title", &decode_entities(title));
+            push_attr(&mut out, "title", &clean_attr_text(&decode_entities(title)));
         }
         if let Some(w) = width {
             push_attr(&mut out, "width", &w.to_string());
@@ -785,6 +1118,158 @@ impl Compiler<'_> {
             self.text_out.push_str(alt.trim());
             self.text_out.push(']');
         }
+    }
+}
+
+/// Byte length of a comment starting at `rest[..4] == "<!--"`, including
+/// abrupt closings `<!-->` / `<!--->` and the bogus `--!>` close.
+fn comment_end(rest: &str) -> usize {
+    debug_assert!(rest.starts_with("<!--"));
+    if rest.starts_with("<!-->") {
+        return 5;
+    }
+    if rest.starts_with("<!--->") {
+        return 6;
+    }
+    let body = &rest[4..];
+    let normal = body.find("-->").map(|e| 4 + e + 3);
+    let bogus = body.find("--!>").map(|e| 4 + e + 4);
+    match (normal, bogus) {
+        (Some(a), Some(b)) => a.min(b),
+        (Some(a), None) => a,
+        (None, Some(b)) => b,
+        (None, None) => rest.len(),
+    }
+}
+
+/// Byte length of a `<!...>` declaration or `<?...>` processing
+/// instruction. A doctype internal subset `[...]` (ENTITY declarations)
+/// is consumed whole, bracket- and quote-aware, so an entity definition
+/// cannot leak markup after the first `>`.
+fn declaration_end(rest: &str) -> usize {
+    let mut quote: Option<u8> = None;
+    let mut bracket_depth: i32 = 0;
+    for (i, b) in rest.bytes().enumerate().skip(2) {
+        match quote {
+            Some(q) => {
+                if b == q {
+                    quote = None;
+                }
+            }
+            None => match b {
+                b'"' | b'\'' => quote = Some(b),
+                b'[' => bracket_depth += 1,
+                b']' => bracket_depth = bracket_depth.saturating_sub(1),
+                b'>' if bracket_depth == 0 => return i + 1,
+                _ => {}
+            },
+        }
+    }
+    rest.len()
+}
+
+/// Strip bidi/invisible controls and C0 controls from an attribute text
+/// value (title/alt), mirroring the text-node rule.
+fn clean_attr_text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| {
+            !matches!(*c as u32, 0x202a..=0x202e | 0x2066..=0x2069 | 0xfeff | 0x00ad | 0xe0001 | 0xe0020..=0xe007f)
+                && ((*c as u32) >= 0x20 || *c == '\t')
+                && *c as u32 != 0x7f
+        })
+        .collect()
+}
+
+fn lang_is_valid(value: &str) -> bool {
+    // BCP 47 subset: primary subtag 2-3 letters, then 2-8 char subtags.
+    let mut parts = value.split('-');
+    let Some(primary) = parts.next() else {
+        return false;
+    };
+    if !(2..=3).contains(&primary.len()) || !primary.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return false;
+    }
+    parts.all(|part| {
+        (2..=8).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphanumeric())
+    })
+}
+
+/// Pre-scan `<style>` elements for simple selectors whose rule hides the
+/// element (`.preheader{display:none}`, `#pixel{opacity:0}`,
+/// `img.tracker{width:1px}`). The hiding declarations themselves are
+/// dropped by the CSS compiler; this correlation is what stops the
+/// *image* they targeted from being emitted as a tracking pixel.
+fn collect_hidden_selectors(html: &str) -> BTreeSet<String> {
+    let mut hidden = BTreeSet::new();
+    let lower = html.to_ascii_lowercase();
+    let mut search_from = 0usize;
+    while let Some(rel) = lower[search_from..].find("<style") {
+        let tag_start = search_from + rel;
+        let Some(tag_end_rel) = lower[tag_start..].find('>') else {
+            break;
+        };
+        let content_start = tag_start + tag_end_rel + 1;
+        let Some(close_rel) = lower[content_start..].find("</style") else {
+            break;
+        };
+        let content = &html[content_start..content_start + close_rel];
+        search_from = content_start + close_rel + 7;
+        // Split into selector { body } rules on the raw text; escapes and
+        // comments inside are handled by style_hides_element, and only
+        // simple selectors are recorded.
+        let mut rest = content;
+        while let Some(open) = rest.find('{') {
+            let selector = rest[..open].trim();
+            let Some(close) = rest[open..].find('}') else {
+                break;
+            };
+            let body = &rest[open + 1..open + close];
+            if style_hides_element(body) {
+                for part in selector.split(',') {
+                    let part = part.trim();
+                    // Record the last compound of a descendant/child chain
+                    // when it is a simple .class/#id/img.class selector.
+                    let compound = part
+                        .rsplit([' ', '>'])
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_ascii_lowercase();
+                    if is_simple_selector(&compound) {
+                        hidden.insert(compound);
+                    }
+                }
+            }
+            rest = &rest[open + close + 1..];
+        }
+    }
+    hidden
+}
+
+fn is_simple_selector(selector: &str) -> bool {
+    if selector.is_empty() || selector.len() > 128 {
+        return false;
+    }
+    let mut chars = selector.chars();
+    if let Some('.' | '#') = chars.next() {
+        selector[1..]
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    } else {
+        // element, element.class or element#id
+        let (element, rest) = match selector.find(['.', '#']) {
+            Some(idx) => (&selector[..idx], &selector[idx..]),
+            None => (selector, ""),
+        };
+        !element.is_empty()
+            && element
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && (rest.is_empty()
+                || rest[1..]
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
     }
 }
 
@@ -899,34 +1384,54 @@ fn find_tag_end(rest: &str) -> Option<usize> {
 }
 
 /// Parse `name attr=value attr2='v' attr3="v" flag` (tag source without
-/// angle brackets). Attribute names are lowercased; first occurrence wins
-/// (duplicate-attribute smuggling resolves to the first, like browsers,
-/// and later duplicates are counted by the caller's allowlist pass only
-/// once — they are dropped here).
-fn parse_tag(src: &str) -> (String, Vec<(String, String)>) {
+/// angle brackets). Returns (name, attrs, `duplicate_count`,
+/// `invalid_attr_count`). Attribute names are lowercased and must be plain
+/// idents with an optional namespace colon (`xlink:href` parses, then is
+/// dropped by the allowlist); names containing quotes, backticks,
+/// slashes or controls are invalid and dropped here. First occurrence
+/// of a duplicate wins, like browsers; later duplicates are counted.
+fn parse_tag(src: &str) -> (String, Vec<(String, String)>, usize, usize) {
     let src = src.trim_end().strip_suffix('/').unwrap_or(src);
-    let mut parts = src.splitn(2, |c: char| c.is_whitespace());
-    let name = parts.next().unwrap_or("").to_ascii_lowercase();
-    let mut rest = parts.next().unwrap_or("");
+    // Tag name: alphanumerics, '-', ':' (namespace), '.' (Office names).
+    // Anything else (e.g. the '/' in <a/href=x>) ends the name and the
+    // remainder is parsed as attributes, which the allowlist then judges;
+    // a name that is not exactly an allowed element is never emitted.
+    let name_len = src
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b':' || *b == b'.')
+        .count();
+    let name = src[..name_len].to_ascii_lowercase();
+    let mut rest = &src[name_len..];
     let mut attrs: Vec<(String, String)> = Vec::new();
+    let mut duplicates = 0usize;
+    let mut invalid = 0usize;
     loop {
-        rest = rest.trim_start();
+        rest = rest.trim_start_matches([' ', '\t', '\n', '\r', '\u{000c}']);
         if rest.is_empty() {
             break;
         }
-        let name_len = rest
-            .bytes()
-            .take_while(|b| !b.is_ascii_whitespace() && *b != b'=' && *b != b'/' && *b != b'>')
-            .count();
-        if name_len == 0 {
-            // Stray character (e.g. a lone '/'): skip one byte.
-            rest = &rest[1.min(rest.len())..];
+        // Stray separators between attributes (a lone '/' as in
+        // <p / class=x>) are skipped, as browsers do.
+        if rest.starts_with('/') && !rest.starts_with("/=") {
+            rest = &rest[1..];
             continue;
         }
-        let attr_name = rest[..name_len].to_ascii_lowercase();
-        rest = rest[name_len..].trim_start();
+        let attr_len = rest
+            .bytes()
+            .take_while(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c | b'=' | b'/' | b'>'))
+            .count();
+        if attr_len == 0 {
+            invalid += 1;
+            // Skip one char (UTF-8 safe).
+            let step = rest.chars().next().map_or(1, char::len_utf8);
+            rest = &rest[step.min(rest.len())..];
+            continue;
+        }
+        let raw_name = &rest[..attr_len];
+        let attr_name = raw_name.to_ascii_lowercase();
+        rest = rest[attr_len..].trim_start_matches([' ', '\t', '\n', '\r', '\u{000c}']);
         let value = if let Some(after_eq) = rest.strip_prefix('=') {
-            let after_eq = after_eq.trim_start();
+            let after_eq = after_eq.trim_start_matches([' ', '\t', '\n', '\r', '\u{000c}']);
             if let Some(quoted) = after_eq.strip_prefix('"') {
                 if let Some(end) = quoted.find('"') {
                     let v = &quoted[..end];
@@ -945,10 +1450,21 @@ fn parse_tag(src: &str) -> (String, Vec<(String, String)>) {
                     rest = "";
                     quoted.to_string()
                 }
+            } else if let Some(backticked) = after_eq.strip_prefix('`') {
+                // Backtick-quoted values are an old-IE smuggling spelling;
+                // parse the value so it is judged, never emitted raw.
+                if let Some(end) = backticked.find('`') {
+                    let v = &backticked[..end];
+                    rest = &backticked[end + 1..];
+                    v.to_string()
+                } else {
+                    rest = "";
+                    backticked.to_string()
+                }
             } else {
                 let vlen = after_eq
                     .bytes()
-                    .take_while(|b| !b.is_ascii_whitespace() && *b != b'>')
+                    .take_while(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c | b'>'))
                     .count();
                 let v = &after_eq[..vlen];
                 rest = &after_eq[vlen..];
@@ -957,15 +1473,50 @@ fn parse_tag(src: &str) -> (String, Vec<(String, String)>) {
         } else {
             String::new()
         };
-        if !attrs.iter().any(|(n, _)| *n == attr_name) {
+        if !attr_name_is_valid(&attr_name) {
+            invalid += 1;
+            continue;
+        }
+        if attrs.iter().any(|(n, _)| *n == attr_name) {
+            duplicates += 1;
+        } else {
             attrs.push((attr_name, value));
         }
     }
-    (name, attrs)
+    (name, attrs, duplicates, invalid)
+}
+
+fn attr_name_is_valid(name: &str) -> bool {
+    // Plain ident, or one namespace colon: href, data-x, xlink:href,
+    // xml:base, xmlns:xlink. Quotes/backticks/controls/unicode in a name
+    // are parser-differential bait and are dropped.
+    if name.is_empty() || name.len() > 128 {
+        return false;
+    }
+    let mut parts = name.split(':');
+    let first = parts.next().unwrap_or_default();
+    let second = parts.next();
+    if parts.next().is_some() {
+        return false;
+    }
+    let part_ok = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .next()
+                .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
+    };
+    part_ok(first) && second.is_none_or(part_ok)
 }
 
 /// Skip a dropped subtree: scan for matching close tags, counting nested
-/// opens of the same name. Returns bytes consumed from `input`.
+/// opens of the same name. Comments and CDATA sections inside are
+/// skipped whole so a fake `</script>` inside them cannot end the
+/// subtree early and leak the remainder as markup; self-closing nested
+/// opens do not increase depth. Returns bytes consumed from `input`.
 fn skip_subtree(input: &str, name: &str) -> usize {
     let lower = input.to_ascii_lowercase();
     let open_pat = format!("<{name}");
@@ -973,25 +1524,52 @@ fn skip_subtree(input: &str, name: &str) -> usize {
     let mut depth: i32 = 1;
     let mut i = 0usize;
     while i < lower.len() {
-        let next_open = lower[i..].find(&open_pat).map(|p| i + p);
-        let next_close = lower[i..].find(&close_pat).map(|p| i + p);
-        match (next_open, next_close) {
-            (_, None) => return input.len(),
-            (Some(o), Some(c)) if o < c => {
-                // Only count if it's really this tag (next char ends name).
-                let after = o + open_pat.len();
-                if lower[after..]
+        // Earliest of: comment, CDATA, nested open, close.
+        let candidates = [
+            lower[i..].find("<!--").map(|p| (i + p, 0u8)),
+            lower[i..].find("<![cdata[").map(|p| (i + p, 1u8)),
+            lower[i..].find(&open_pat).map(|p| (i + p, 2u8)),
+            lower[i..].find(&close_pat).map(|p| (i + p, 3u8)),
+        ];
+        let Some((pos, kind)) = candidates.into_iter().flatten().min_by_key(|(p, _)| *p) else {
+            return input.len();
+        };
+        match kind {
+            0 => {
+                i = pos + comment_end(&input[pos..]);
+            }
+            1 => {
+                i = lower[pos..]
+                    .find("]]>")
+                    .map_or(lower.len(), |e| pos + e + 3);
+            }
+            2 => {
+                let after = pos + open_pat.len();
+                let boundary = lower[after..].bytes().next().is_some_and(|b| {
+                    matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c | b'>' | b'/')
+                });
+                if boundary {
+                    // Self-closing nested open does not increase depth.
+                    let tag_end = lower[after..].find('>').map_or(lower.len(), |e| after + e);
+                    if !lower[after..tag_end].trim_end().ends_with('/') {
+                        depth += 1;
+                    }
+                    i = tag_end.saturating_add(1).min(lower.len());
+                } else {
+                    i = after;
+                }
+            }
+            _ => {
+                let after = pos + close_pat.len();
+                let boundary = lower[after..]
                     .bytes()
                     .next()
-                    .is_some_and(|b| b.is_ascii_whitespace() || b == b'>' || b == b'/')
-                {
-                    depth += 1;
+                    .is_none_or(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c | b'>' | b'/'));
+                if !boundary {
+                    i = after;
+                    continue;
                 }
-                i = after;
-            }
-            (_, Some(c)) => {
                 depth -= 1;
-                let after = c + close_pat.len();
                 if depth == 0 {
                     let end = input[after..]
                         .find('>')
@@ -1005,26 +1583,152 @@ fn skip_subtree(input: &str, name: &str) -> usize {
     input.len()
 }
 
-/// Take raw text up to `</name ...>`; returns (content, bytes consumed
-/// including the close tag).
+/// Take raw text up to a real `</name ...>` close (name boundary
+/// required, so `</stylex>` does not close a style element); returns
+/// (content, bytes consumed including the close tag).
 fn take_raw_text<'a>(input: &'a str, name: &str) -> (&'a str, usize) {
     let lower = input.to_ascii_lowercase();
     let close_pat = format!("</{name}");
-    match lower.find(&close_pat) {
-        Some(idx) => {
-            let after = idx + close_pat.len();
+    let mut search_from = 0usize;
+    while let Some(rel) = lower[search_from..].find(&close_pat) {
+        let idx = search_from + rel;
+        let after = idx + close_pat.len();
+        let boundary = lower[after..]
+            .bytes()
+            .next()
+            .is_none_or(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c | b'>' | b'/'));
+        if boundary {
             let end = input[after..]
                 .find('>')
                 .map_or(input.len(), |e| after + e + 1);
-            (&input[..idx], end)
+            return (&input[..idx], end);
         }
-        None => (input, input.len()),
+        search_from = after;
+    }
+    (input, input.len())
+}
+
+/// Named character references recognised by the decoder: the XML five,
+/// whitespace/colon/slash spellings used in scheme smuggling, and common
+/// typographic entities. Unknown entities stay literal (and are then
+/// escaped on output, so they cannot become markup).
+fn named_entity(entity: &str) -> Option<char> {
+    Some(match entity {
+        "amp" | "AMP" => '&',
+        "lt" | "LT" => '<',
+        "gt" | "GT" => '>',
+        "quot" | "QUOT" => '"',
+        "apos" => '\'',
+        "nbsp" => '\u{00a0}',
+        "Tab" => '\t',
+        "NewLine" => '\n',
+        "colon" => ':',
+        "sol" => '/',
+        "bsol" => '\\',
+        "lpar" => '(',
+        "rpar" => ')',
+        "lsqb" => '[',
+        "rsqb" => ']',
+        "lcub" => '{',
+        "rcub" => '}',
+        "semi" => ';',
+        "equals" => '=',
+        "quest" => '?',
+        "commat" => '@',
+        "dollar" => '$',
+        "percnt" => '%',
+        "plus" => '+',
+        "comma" => ',',
+        "period" => '.',
+        "hyphen" => '\u{2010}',
+        "lowbar" => '_',
+        "verbar" => '|',
+        "ast" => '*',
+        "excl" => '!',
+        "num" => '#',
+        "grave" => '`',
+        "copy" => '\u{00a9}',
+        "reg" => '\u{00ae}',
+        "trade" => '\u{2122}',
+        "hellip" => '\u{2026}',
+        "mdash" => '\u{2014}',
+        "ndash" => '\u{2013}',
+        "lsquo" => '\u{2018}',
+        "rsquo" => '\u{2019}',
+        "ldquo" => '\u{201c}',
+        "rdquo" => '\u{201d}',
+        "laquo" => '\u{00ab}',
+        "raquo" => '\u{00bb}',
+        "times" => '\u{00d7}',
+        "divide" => '\u{00f7}',
+        "plusmn" => '\u{00b1}',
+        "deg" => '\u{00b0}',
+        "micro" => '\u{00b5}',
+        "para" => '\u{00b6}',
+        "sect" => '\u{00a7}',
+        "middot" => '\u{00b7}',
+        "bull" => '\u{2022}',
+        "dagger" => '\u{2020}',
+        "euro" => '\u{20ac}',
+        "pound" => '\u{00a3}',
+        "yen" => '\u{00a5}',
+        "cent" => '\u{00a2}',
+        "curren" => '\u{00a4}',
+        "eacute" => '\u{00e9}',
+        "egrave" => '\u{00e8}',
+        "agrave" => '\u{00e0}',
+        "ccedil" => '\u{00e7}',
+        "uuml" => '\u{00fc}',
+        "ouml" => '\u{00f6}',
+        "auml" => '\u{00e4}',
+        "szlig" => '\u{00df}',
+        _ => return None,
+    })
+}
+
+/// Map a numeric character reference the way the HTML standard does:
+/// NUL, surrogates and out-of-range become U+FFFD, and the C1 range
+/// 0x80..=0x9F maps through the Windows-1252 table.
+fn numeric_entity(n: u32) -> char {
+    match n {
+        0 => '\u{fffd}',
+        0x80 => '\u{20ac}',
+        0x82 => '\u{201a}',
+        0x83 => '\u{0192}',
+        0x84 => '\u{201e}',
+        0x85 => '\u{2026}',
+        0x86 => '\u{2020}',
+        0x87 => '\u{2021}',
+        0x88 => '\u{02c6}',
+        0x89 => '\u{2030}',
+        0x8a => '\u{0160}',
+        0x8b => '\u{2039}',
+        0x8c => '\u{0152}',
+        0x8e => '\u{017d}',
+        0x91 => '\u{2018}',
+        0x92 => '\u{2019}',
+        0x93 => '\u{201c}',
+        0x94 => '\u{201d}',
+        0x95 => '\u{2022}',
+        0x96 => '\u{2013}',
+        0x97 => '\u{2014}',
+        0x98 => '\u{02dc}',
+        0x99 => '\u{2122}',
+        0x9a => '\u{0161}',
+        0x9b => '\u{203a}',
+        0x9c => '\u{0153}',
+        0x9e => '\u{017e}',
+        0x9f => '\u{0178}',
+        _ => char::from_u32(n).unwrap_or('\u{fffd}'),
     }
 }
 
-/// Decode HTML entities: the five XML ones, `&nbsp;`, and numeric
-/// decimal/hex references. Unknown entities stay literal (and are then
-/// escaped on output, so they cannot become markup).
+/// Decode HTML entities. Numeric references decode with or without the
+/// trailing semicolon (`&#106avascript:` is `javascript:` to a browser,
+/// so it must be to us); named references require the semicolon, except
+/// the legacy `&amp`/`&lt`/`&gt`/`&quot`/`&nbsp`/`&copy` spellings when
+/// not followed by an alphanumeric or `=`. Unknown entities stay literal
+/// (and are then escaped on output, so they cannot become markup).
 #[must_use]
 pub fn decode_entities(input: &str) -> String {
     if !input.contains('&') {
@@ -1035,39 +1739,68 @@ pub fn decode_entities(input: &str) -> String {
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
         let tail = &rest[amp..];
-        let Some(semi) = tail.find(';').filter(|e| *e <= 12) else {
-            out.push('&');
-            rest = &tail[1..];
-            continue;
-        };
-        let entity = &tail[1..semi];
-        let decoded: Option<char> = match entity {
-            "amp" => Some('&'),
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "quot" => Some('"'),
-            "apos" => Some('\''),
-            "nbsp" => Some('\u{00a0}'),
-            _ => {
-                if let Some(hex) = entity
-                    .strip_prefix("#x")
-                    .or_else(|| entity.strip_prefix("#X"))
-                {
-                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
-                } else if let Some(dec) = entity.strip_prefix('#') {
-                    dec.parse::<u32>().ok().and_then(char::from_u32)
+        let after_amp = &tail[1..];
+        // Numeric reference, semicolon optional.
+        if let Some(num) = after_amp.strip_prefix('#') {
+            let (digits, radix) =
+                if let Some(hex) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) {
+                    let len = hex.bytes().take_while(u8::is_ascii_hexdigit).count();
+                    (&hex[..len], 16)
                 } else {
-                    None
+                    let len = num.bytes().take_while(u8::is_ascii_digit).count();
+                    (&num[..len], 10)
+                };
+            if !digits.is_empty() && digits.len() <= 8 {
+                if let Ok(n) = u32::from_str_radix(digits, radix) {
+                    out.push(numeric_entity(n));
+                    let mut consumed = 1 + 1 + digits.len();
+                    if radix == 16 {
+                        consumed += 1;
+                    }
+                    if tail[consumed..].starts_with(';') {
+                        consumed += 1;
+                    }
+                    rest = &tail[consumed..];
+                    continue;
                 }
             }
-        };
-        if let Some(c) = decoded {
-            out.push(c);
-            rest = &tail[semi + 1..];
-        } else {
             out.push('&');
-            rest = &tail[1..];
+            rest = after_amp;
+            continue;
         }
+        // Named reference with semicolon.
+        let name_len = after_amp
+            .bytes()
+            .take_while(u8::is_ascii_alphanumeric)
+            .count();
+        if name_len > 0 && after_amp[name_len..].starts_with(';') {
+            if let Some(c) = named_entity(&after_amp[..name_len]) {
+                out.push(c);
+                rest = &after_amp[name_len + 1..];
+                continue;
+            }
+        }
+        // Legacy named reference without semicolon.
+        let mut legacy: Option<(&str, char)> = None;
+        for name in ["amp", "lt", "gt", "quot", "nbsp", "copy"] {
+            if let Some(tail_after) = after_amp.strip_prefix(name) {
+                let next_ok = tail_after
+                    .bytes()
+                    .next()
+                    .is_none_or(|b| !b.is_ascii_alphanumeric() && b != b'=');
+                if next_ok {
+                    legacy = named_entity(name).map(|c| (name, c));
+                }
+                break;
+            }
+        }
+        if let Some((name, c)) = legacy {
+            out.push(c);
+            rest = &after_amp[name.len()..];
+            continue;
+        }
+        out.push('&');
+        rest = after_amp;
     }
     out.push_str(rest);
     out
