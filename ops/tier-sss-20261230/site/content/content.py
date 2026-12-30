@@ -11,16 +11,16 @@ NAV = {
  "de": [("index","Start"),("architecture","Architektur"),("security","Sicherheit"),("compare","Vergleich"),("inspector","Inspektor"),("legal","Rechtliches"),("privacy","Datenschutz")],
 }
 UI = {
- "en": dict(dark="Dark", status="Status: pre-launch. Not deployed. Addresses are not open for signup.",
+ "en": dict(nav_label="Primary", lang_label="Language", pq_demo="PQ envelope demo", publishing="Publishing", md_status="pre-launch, not deployed", md_twin="Markdown twin of", dark="Dark", status="Status: pre-launch. Not deployed. Addresses are not open for signup.",
    footer="ROUT / Delplanche · 0 cookies · 0 external requests · works with JavaScript off (Inspector demo and theme memory are progressive enhancement)",
    md="Markdown twin", docs="Documentation", signin="Sign in or sign up at rout.be"),
- "nl": dict(dark="Donker", status="Status: pre-launch. Niet gedeployed. Adressen zijn nog niet open voor registratie.",
+ "nl": dict(nav_label="Primair", lang_label="Taal", pq_demo="PQ-envelope-demo", publishing="Publicatie", md_status="pre-launch, niet gedeployed", md_twin="Markdown-twin van", dark="Donker", status="Status: pre-launch. Niet gedeployed. Adressen zijn nog niet open voor registratie.",
    footer="ROUT / Delplanche · 0 cookies · 0 externe verzoeken · werkt met JavaScript uit (Inspector-demo en thema-geheugen zijn progressive enhancement)",
    md="Markdown-twin", docs="Documentatie", signin="Inloggen of registreren op rout.be"),
- "fr": dict(dark="Sombre", status="Statut : pré-lancement. Non déployé. Les adresses ne sont pas encore ouvertes à l'inscription.",
+ "fr": dict(nav_label="Principal", lang_label="Langue", pq_demo="Démo d'enveloppe PQ", publishing="Publication", md_status="pré-lancement, non déployé", md_twin="Jumeau Markdown de", dark="Sombre", status="Statut : pré-lancement. Non déployé. Les adresses ne sont pas encore ouvertes à l'inscription.",
    footer="ROUT / Delplanche · 0 cookie · 0 requête externe · fonctionne sans JavaScript (la démo Inspecteur et la mémoire du thème sont en amélioration progressive)",
    md="Jumeau Markdown", docs="Documentation", signin="Se connecter ou s'inscrire sur rout.be"),
- "de": dict(dark="Dunkel", status="Status: Pre-Launch. Nicht deployed. Adressen sind noch nicht für die Registrierung offen.",
+ "de": dict(nav_label="Hauptnavigation", lang_label="Sprache", pq_demo="PQ-Envelope-Demo", publishing="Publikation", md_status="Pre-Launch, nicht deployed", md_twin="Markdown-Zwilling von", dark="Dunkel", status="Status: Pre-Launch. Nicht deployed. Adressen sind noch nicht für die Registrierung offen.",
    footer="ROUT / Delplanche · 0 Cookies · 0 externe Anfragen · funktioniert ohne JavaScript (Inspektor-Demo und Theme-Gedächtnis sind Progressive Enhancement)",
    md="Markdown-Zwilling", docs="Dokumentation", signin="Anmelden oder registrieren auf rout.be"),
 }
