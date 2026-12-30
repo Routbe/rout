@@ -183,3 +183,25 @@ fn checkpoint_decimal_symbolic() {
         }
     }
 }
+
+/// TUF rotation decision, full symbolic space (see tuf_root).
+#[kani::proof]
+fn tuf_chain_step_exact() {
+    let prev: u64 = kani::any();
+    let next: u64 = kani::any();
+    let old: usize = kani::any();
+    let new: usize = kani::any();
+    kani::assume(old <= 4 && new <= 4);
+    let dup: bool = kani::any();
+    let dropped: bool = kani::any();
+    let ok = crate::tuf_root::chain_step_ok(prev, next, old, new, dup, dropped);
+    let expect = prev.checked_add(1) == Some(next)
+        && (2..=3).contains(&old)
+        && (2..=3).contains(&new)
+        && !dup
+        && !dropped;
+    assert_eq!(ok, expect);
+    if ok {
+        assert!(old >= 2 && new >= 2 && next == prev + 1);
+    }
+}

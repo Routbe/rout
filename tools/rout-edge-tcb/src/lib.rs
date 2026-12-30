@@ -36,6 +36,8 @@ pub mod fetch;
 pub mod fsimg;
 pub mod glance;
 pub mod routmf03;
+#[forbid(unsafe_code)]
+pub mod tuf_root;
 pub mod verity;
 pub mod witness;
 pub mod zeroize_buf;
