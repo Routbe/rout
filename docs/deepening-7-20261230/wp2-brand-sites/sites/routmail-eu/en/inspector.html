@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Live Packet / ZK Inspector — ROUT // MAIL</title>
+<meta name="description" content="Interactive packet walkthrough for ROUT // MAIL: five scenarios, what the device sees, what the server sees, and the proof that separates them. Simulation with real SHA-256 in your browser; no data leaves this page.">
+<link rel="canonical" href="https://routmail.eu/en/inspector.html">
+<style>
+:root{--accent:#B3261E}*{border-radius:0;box-sizing:border-box}
+body{margin:0;background:#F5F2EB;color:#121314;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums slashed-zero;font-feature-settings:"tnum" 1,"zero" 1;line-height:1.55}
+header,main,footer{max-width:68ch;margin:0 auto;padding:24px}
+header{border-bottom:1px solid currentColor;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+footer{border-top:1px solid currentColor;font-size:13px}
+h1{font-family:Georgia,'Times New Roman',Times,serif;font-size:40px;line-height:1.08;margin:16px 0}
+h2{font-family:Georgia,'Times New Roman',Times,serif;font-size:28px;line-height:1.08}
+.brand,.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;letter-spacing:.08em}
+a{color:var(--accent)}button{min-height:44px;padding:8px 16px;background:#FCFBF8;color:#121314;border:1px solid #121314;font:inherit;cursor:pointer}
+button[aria-pressed="true"]{background:#121314;color:#F5F2EB}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.panel{border:1px solid currentColor;padding:16px;margin:16px 0;background:#FCFBF8}
+.step{border-left:3px solid #5E5B54;padding:8px 16px;margin:8px 0;opacity:.55}
+.step.on{border-left-color:var(--accent);opacity:1}
+.step b{font-family:ui-monospace,Menlo,Consolas,monospace}
+code{overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){:root{--accent:DARK#B3261E}body{background:#0B0C0D;color:#F5F2EB}.panel,button{background:#0B0C0D;color:#F5F2EB;border-color:#F5F2EB}button[aria-pressed="true"]{background:#F5F2EB;color:#0B0C0D}.step{border-left-color:#B8B2A6}}
+@media(prefers-color-scheme:dark){header img{filter:invert(1)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><img src="../assets/rout-logo.svg" alt="" width="28" height="28" style="width:28px;height:28px"> <span class="brand">ROUT // MAIL</span>
+<nav><a href="./">Home</a> <a href="inspector.html" aria-current="page">Inspector</a></nav></header>
+<main>
+<h1>Live Packet / ZK Inspector</h1>
+<p>Five scenarios. Step through each packet, then flip to the server view:
+what disappears is exactly what the server never receives. This page is a
+simulation — the SHA-256 below is computed for real in your browser, and
+nothing you do here leaves the page (0 external requests, 0 cookies).</p>
+<div role="group" aria-label="Scenario"><button type="button" data-scenario="0" aria-pressed="true">1. Passkey sign-in</button> <button type="button" data-scenario="1" aria-pressed="false">2. Magic link</button> <button type="button" data-scenario="2" aria-pressed="false">3. Handle tombstone</button> <button type="button" data-scenario="3" aria-pressed="false">4. DMARC + BIMI</button> <button type="button" data-scenario="4" aria-pressed="false">5. Sealed envelope (ZK)</button> </div>
+<p><button type="button" id="play">Play packet</button>
+<button type="button" id="next">Next step</button>
+<button type="button" id="reset">Reset</button>
+<button type="button" id="server-view" aria-pressed="false">Server view</button></p>
+<p id="status" role="status" aria-live="polite"></p>
+<section class="panel" aria-label="Live packet"><h2>Live packet</h2><div id="packet"></div></section>
+<section class="panel" aria-label="ZK inspector"><h2>ZK inspector</h2>
+<p id="zk-plain-row"><b>Device only:</b> <span id="zk-plain"></span></p>
+<p><b>Server sees:</b> <span id="zk-server"></span></p>
+<p><b>Proof:</b> <span id="zk-proof"></span></p>
+<p><code id="zk-hash">SHA-256 computing…</code></p></section>
+<noscript><h3>1. Passkey sign-in</h3><p>No password crosses the wire.</p><ol><li><b>Browser</b> — WebAuthn ceremony starts on id.rout.be <code>rpId=rout.be · userVerification=required</code></li><li><b>Device</b> — Private key signs the challenge locally <code>ES256/EdDSA · key never exported</code></li><li><b>Server</b> — Signature verified against stored public key <code>challenge single-use · 300 s window</code></li><li><b>Session</b> — __Host- cookie, SameSite=Strict <code>0 shared cookie with mail/post</code></li></ol><h3>2. Magic link</h3><p>Token exists once, hashed at rest.</p><ol><li><b>Request</b> — Address submitted, response is always identical <code>no account enumeration</code></li><li><b>Mail</b> — Link sent without tracking pixel or list headers <code>token in URL fragment path, single use</code></li><li><b>Redeem</b> — Token hashed and compared, then burned <code>SHA-256 at rest · expiry enforced</code></li><li><b>Session</b> — Redeem on a clean non-admin test address <code>admin redeem refused by design</code></li></ol><h3>3. Handle tombstone</h3><p>A released handle is never recycled.</p><ol><li><b>Release</b> — Owner releases the handle <code>signed, passkey-confirmed</code></li><li><b>Tombstone</b> — Handle enters the eternal tombstone set <code>append-only · hash-chained</code></li><li><b>Re-register</b> — Any later claim is refused <code>tombstone check before creation</code></li><li><b>Mail</b> — Old address can never reach a new owner <code>misdelivery to a stranger impossible</code></li></ol><h3>4. DMARC + BIMI</h3><p>The rabbit in the inbox is earned, not claimed.</p><ol><li><b>DNS</b> — DMARC p=reject, strict alignment <code>SPF -all · DKIM aligned</code></li><li><b>Logo</b> — SVG Tiny PS served over HTTPS <code>RFC 9495 · no script, no external refs</code></li><li><b>VMC</b> — Verified Mark Certificate where required <code>trademark checked by the CA</code></li><li><b>Inbox</b> — Mailbox provider shows the mark only on pass <code>fail = no logo, mail rejected</code></li></ol><h3>5. Sealed envelope (ZK)</h3><p>Server routes ciphertext it cannot open.</p><ol><li><b>Device</b> — Plaintext sealed to the recipient device key <code>RVE1 envelope · padded bucket</code></li><li><b>Server</b> — Envelope stored and routed as opaque bytes <code>no key, no plaintext, no length leak</code></li><li><b>Ledger</b> — Commitment over ciphertext appended <code>hash chain · externally witnessed</code></li><li><b>Recipient</b> — Only the recipient device opens it <code>wrong key = authentication failure</code></li></ol></noscript>
+</main>
+<footer>ROUT / Delplanche · rout-spec v0.1.0 · simulation · 0 cookies · 0 external requests · inline vanilla JS on this page only</footer>
+<script>
+"use strict";
+const SCENARIOS=[{"name": "Passkey sign-in", "verdict": "No password crosses the wire.", "steps": [["Browser", "WebAuthn ceremony starts on id.rout.be", "rpId=rout.be \u00b7 userVerification=required"], ["Device", "Private key signs the challenge locally", "ES256/EdDSA \u00b7 key never exported"], ["Server", "Signature verified against stored public key", "challenge single-use \u00b7 300 s window"], ["Session", "__Host- cookie, SameSite=Strict", "0 shared cookie with mail/post"]], "zk": ["handle + passkey assertion (device only)", "public key id + signature + challenge", "server stores no password, no private key"]}, {"name": "Magic link", "verdict": "Token exists once, hashed at rest.", "steps": [["Request", "Address submitted, response is always identical", "no account enumeration"], ["Mail", "Link sent without tracking pixel or list headers", "token in URL fragment path, single use"], ["Redeem", "Token hashed and compared, then burned", "SHA-256 at rest \u00b7 expiry enforced"], ["Session", "Redeem on a clean non-admin test address", "admin redeem refused by design"]], "zk": ["raw token (mailbox only)", "SHA-256(token) + expiry", "a database leak yields no usable link"]}, {"name": "Handle tombstone", "verdict": "A released handle is never recycled.", "steps": [["Release", "Owner releases the handle", "signed, passkey-confirmed"], ["Tombstone", "Handle enters the eternal tombstone set", "append-only \u00b7 hash-chained"], ["Re-register", "Any later claim is refused", "tombstone check before creation"], ["Mail", "Old address can never reach a new owner", "misdelivery to a stranger impossible"]], "zk": ["released handle (owner device)", "tombstone commitment in ledger", "proof the handle stays dead forever"]}, {"name": "DMARC + BIMI", "verdict": "The rabbit in the inbox is earned, not claimed.", "steps": [["DNS", "DMARC p=reject, strict alignment", "SPF -all \u00b7 DKIM aligned"], ["Logo", "SVG Tiny PS served over HTTPS", "RFC 9495 \u00b7 no script, no external refs"], ["VMC", "Verified Mark Certificate where required", "trademark checked by the CA"], ["Inbox", "Mailbox provider shows the mark only on pass", "fail = no logo, mail rejected"]], "zk": ["brand mark + trademark evidence", "DMARC reports (aggregate only)", "logo display proves authentication passed"]}, {"name": "Sealed envelope (ZK)", "verdict": "Server routes ciphertext it cannot open.", "steps": [["Device", "Plaintext sealed to the recipient device key", "RVE1 envelope \u00b7 padded bucket"], ["Server", "Envelope stored and routed as opaque bytes", "no key, no plaintext, no length leak"], ["Ledger", "Commitment over ciphertext appended", "hash chain \u00b7 externally witnessed"], ["Recipient", "Only the recipient device opens it", "wrong key = authentication failure"]], "zk": ["message plaintext (sender device)", "RVE1 ciphertext + commitment", "commitment binds ciphertext without revealing it"]}];
+let cur=0,step=0,timer=null;
+const $=id=>document.getElementById(id);
+function render(){
+  const s=SCENARIOS[cur];
+  document.querySelectorAll("[data-scenario]").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===cur)));
+  $("packet").innerHTML=s.steps.map((st,i)=>
+    `<div class="step${i<=step?" on":""}"><b>${i+1}. ${st[0]}</b><br>${st[1]}<br><code>${st[2]}</code></div>`).join("");
+  $("status").textContent=`Scenario ${cur+1}/5: ${s.name} — step ${step+1} of ${s.steps.length}. ${s.verdict}`;
+  $("zk-plain").textContent=s.zk[0];$("zk-server").textContent=s.zk[1];$("zk-proof").textContent=s.zk[2];
+}
+async function digest(text){
+  if(!crypto||!crypto.subtle)return "WebCrypto unavailable — hash not computed (fail closed)";
+  const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+document.querySelectorAll("[data-scenario]").forEach(b=>b.addEventListener("click",()=>{
+  cur=Number(b.dataset.scenario);step=0;stop();render();
+  digest(SCENARIOS[cur].zk[0]).then(h=>{$("zk-hash").textContent="SHA-256(plaintext) = "+h;});
+}));
+function stop(){if(timer){clearInterval(timer);timer=null;$("play").textContent="Play packet";}}
+$("next").addEventListener("click",()=>{step=Math.min(step+1,SCENARIOS[cur].steps.length-1);render();});
+$("reset").addEventListener("click",()=>{step=0;stop();render();});
+$("play").addEventListener("click",()=>{
+  if(timer){stop();return;}
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduced){step=SCENARIOS[cur].steps.length-1;render();return;}
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{if(step>=SCENARIOS[cur].steps.length-1){stop();return;}step++;render();},900);
+});
+$("server-view").addEventListener("click",e=>{
+  const on=e.currentTarget.getAttribute("aria-pressed")!=="true";
+  e.currentTarget.setAttribute("aria-pressed",String(on));
+  $("zk-plain-row").hidden=on;
+  $("status").textContent=on?"Server view: plaintext hidden — only envelope and commitment leave the device."
+                             :"Device view: plaintext visible locally only.";
+});
+render();digest(SCENARIOS[0].zk[0]).then(h=>{$("zk-hash").textContent="SHA-256(plaintext) = "+h;});
+</script>
+</body>
+</html>

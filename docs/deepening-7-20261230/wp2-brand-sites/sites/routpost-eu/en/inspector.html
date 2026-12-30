@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Live Packet / ZK Inspector — ROUT // POST</title>
+<meta name="description" content="Interactive packet walkthrough for ROUT // POST: five scenarios, what the device sees, what the server sees, and the proof that separates them. Simulation with real SHA-256 in your browser; no data leaves this page.">
+<link rel="canonical" href="https://routpost.eu/en/inspector.html">
+<style>
+:root{--accent:#1B365D}*{border-radius:0;box-sizing:border-box}
+body{margin:0;background:#F5F2EB;color:#121314;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums slashed-zero;font-feature-settings:"tnum" 1,"zero" 1;line-height:1.55}
+header,main,footer{max-width:68ch;margin:0 auto;padding:24px}
+header{border-bottom:1px solid currentColor;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+footer{border-top:1px solid currentColor;font-size:13px}
+h1{font-family:Georgia,'Times New Roman',Times,serif;font-size:40px;line-height:1.08;margin:16px 0}
+h2{font-family:Georgia,'Times New Roman',Times,serif;font-size:28px;line-height:1.08}
+.brand,.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;letter-spacing:.08em}
+a{color:var(--accent)}button{min-height:44px;padding:8px 16px;background:#FCFBF8;color:#121314;border:1px solid #121314;font:inherit;cursor:pointer}
+button[aria-pressed="true"]{background:#121314;color:#F5F2EB}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.panel{border:1px solid currentColor;padding:16px;margin:16px 0;background:#FCFBF8}
+.step{border-left:3px solid #5E5B54;padding:8px 16px;margin:8px 0;opacity:.55}
+.step.on{border-left-color:var(--accent);opacity:1}
+.step b{font-family:ui-monospace,Menlo,Consolas,monospace}
+code{overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){:root{--accent:DARK#1B365D}body{background:#0B0C0D;color:#F5F2EB}.panel,button{background:#0B0C0D;color:#F5F2EB;border-color:#F5F2EB}button[aria-pressed="true"]{background:#F5F2EB;color:#0B0C0D}.step{border-left-color:#B8B2A6}}
+@media(prefers-color-scheme:dark){header img{filter:invert(1)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><img src="../assets/rout-logo.svg" alt="" width="28" height="28" style="width:28px;height:28px"> <span class="brand">ROUT // POST</span>
+<nav><a href="./">Home</a> <a href="inspector.html" aria-current="page">Inspector</a></nav></header>
+<main>
+<h1>Live Packet / ZK Inspector</h1>
+<p>Five scenarios. Step through each packet, then flip to the server view:
+what disappears is exactly what the server never receives. This page is a
+simulation — the SHA-256 below is computed for real in your browser, and
+nothing you do here leaves the page (0 external requests, 0 cookies).</p>
+<div role="group" aria-label="Scenario"><button type="button" data-scenario="0" aria-pressed="true">1. Signed opt-in</button> <button type="button" data-scenario="1" aria-pressed="false">2. CID anti-tracking</button> <button type="button" data-scenario="2" aria-pressed="false">3. RFC 8058 unsubscribe</button> <button type="button" data-scenario="3" aria-pressed="false">4. Breaker < 0.08%</button> <button type="button" data-scenario="4" aria-pressed="false">5. Sealed campaign (ZK)</button> </div>
+<p><button type="button" id="play">Play packet</button>
+<button type="button" id="next">Next step</button>
+<button type="button" id="reset">Reset</button>
+<button type="button" id="server-view" aria-pressed="false">Server view</button></p>
+<p id="status" role="status" aria-live="polite"></p>
+<section class="panel" aria-label="Live packet"><h2>Live packet</h2><div id="packet"></div></section>
+<section class="panel" aria-label="ZK inspector"><h2>ZK inspector</h2>
+<p id="zk-plain-row"><b>Device only:</b> <span id="zk-plain"></span></p>
+<p><b>Server sees:</b> <span id="zk-server"></span></p>
+<p><b>Proof:</b> <span id="zk-proof"></span></p>
+<p><code id="zk-hash">SHA-256 computing…</code></p></section>
+<noscript><h3>1. Signed opt-in</h3><p>Consent is a signed record, not a checkbox memory.</p><ol><li><b>Form</b> — Subscriber submits address on the publisher origin <code>double opt-in mail sent</code></li><li><b>Confirm</b> — Confirmation link clicked once <code>token hashed at rest · single use</code></li><li><b>Record</b> — Consent record signed and timestamped <code>who · when · what list · proof</code></li><li><b>Send</b> — Only confirmed records are mailable <code>unconfirmed = never sent</code></li></ol><h3>2. CID anti-tracking</h3><p>Images cannot phone home per reader.</p><ol><li><b>Compose</b> — Remote images replaced by content IDs <code>cid: parts inside the message</code></li><li><b>Send</b> — No per-recipient image URL exists <code>0 tracking pixels · 0 open beacons</code></li><li><b>Open</b> — Client renders embedded parts locally <code>no request leaves the device</code></li><li><b>Measure</b> — Only aggregate, delayed counts <code>no per-person open graph</code></li></ol><h3>3. RFC 8058 unsubscribe</h3><p>One click, no login, no dark pattern.</p><ol><li><b>Header</b> — List-Unsubscribe-Post one-click advertised <code>RFC 8058 · HTTPS endpoint</code></li><li><b>Click</b> — Mailbox provider POSTs the unsubscribe <code>no page visit · no password</code></li><li><b>Suppress</b> — Address suppressed immediately <code>suppression before next send</code></li><li><b>Confirm</b> — No re-subscribe without new signed opt-in <code>suppression is sticky</code></li></ol><h3>4. Breaker < 0.08%</h3><p>A bad list stops itself before it burns the domain.</p><ol><li><b>Send</b> — Complaint and bounce rates measured per campaign <code>rolling window · per list</code></li><li><b>Threshold</b> — Rate approaches 0.08% complaints <code>warning to publisher</code></li><li><b>Breaker</b> — Sending halts automatically at the limit <code>fail closed · no manual override queue</code></li><li><b>Resume</b> — Only after list hygiene is proven <code>suppression + re-confirmation</code></li></ol><h3>5. Sealed campaign (ZK)</h3><p>The platform sends what it cannot read per reader.</p><ol><li><b>Device</b> — Campaign sealed per recipient device key <code>RVE1 envelope · padded bucket</code></li><li><b>Server</b> — Opaque envelopes queued and routed <code>no plaintext list at rest</code></li><li><b>Ledger</b> — Commitment over each envelope appended <code>hash chain · externally witnessed</code></li><li><b>Recipient</b> — Only the recipient device opens it <code>forwarding leaks nothing to the platform</code></li></ol></noscript>
+</main>
+<footer>ROUT / Delplanche · rout-spec v0.1.0 · simulation · 0 cookies · 0 external requests · inline vanilla JS on this page only</footer>
+<script>
+"use strict";
+const SCENARIOS=[{"name": "Signed opt-in", "verdict": "Consent is a signed record, not a checkbox memory.", "steps": [["Form", "Subscriber submits address on the publisher origin", "double opt-in mail sent"], ["Confirm", "Confirmation link clicked once", "token hashed at rest \u00b7 single use"], ["Record", "Consent record signed and timestamped", "who \u00b7 when \u00b7 what list \u00b7 proof"], ["Send", "Only confirmed records are mailable", "unconfirmed = never sent"]], "zk": ["subscriber address (publisher form)", "signed consent record + hash", "consent provable to the subscriber and a regulator"]}, {"name": "CID anti-tracking", "verdict": "Images cannot phone home per reader.", "steps": [["Compose", "Remote images replaced by content IDs", "cid: parts inside the message"], ["Send", "No per-recipient image URL exists", "0 tracking pixels \u00b7 0 open beacons"], ["Open", "Client renders embedded parts locally", "no request leaves the device"], ["Measure", "Only aggregate, delayed counts", "no per-person open graph"]], "zk": ["reader open event (device only)", "aggregate count, delayed", "publisher learns totals, never who opened"]}, {"name": "RFC 8058 unsubscribe", "verdict": "One click, no login, no dark pattern.", "steps": [["Header", "List-Unsubscribe-Post one-click advertised", "RFC 8058 \u00b7 HTTPS endpoint"], ["Click", "Mailbox provider POSTs the unsubscribe", "no page visit \u00b7 no password"], ["Suppress", "Address suppressed immediately", "suppression before next send"], ["Confirm", "No re-subscribe without new signed opt-in", "suppression is sticky"]], "zk": ["unsubscribe intent (mailbox provider)", "suppression record + timestamp", "exit is as easy as entry, by protocol"]}, {"name": "Breaker < 0.08%", "verdict": "A bad list stops itself before it burns the domain.", "steps": [["Send", "Complaint and bounce rates measured per campaign", "rolling window \u00b7 per list"], ["Threshold", "Rate approaches 0.08% complaints", "warning to publisher"], ["Breaker", "Sending halts automatically at the limit", "fail closed \u00b7 no manual override queue"], ["Resume", "Only after list hygiene is proven", "suppression + re-confirmation"]], "zk": ["per-recipient complaint (provider report)", "aggregate rate + breaker state", "domain reputation protected by construction"]}, {"name": "Sealed campaign (ZK)", "verdict": "The platform sends what it cannot read per reader.", "steps": [["Device", "Campaign sealed per recipient device key", "RVE1 envelope \u00b7 padded bucket"], ["Server", "Opaque envelopes queued and routed", "no plaintext list at rest"], ["Ledger", "Commitment over each envelope appended", "hash chain \u00b7 externally witnessed"], ["Recipient", "Only the recipient device opens it", "forwarding leaks nothing to the platform"]], "zk": ["campaign plaintext (publisher device)", "RVE1 ciphertext + commitment", "commitment binds content without revealing it"]}];
+let cur=0,step=0,timer=null;
+const $=id=>document.getElementById(id);
+function render(){
+  const s=SCENARIOS[cur];
+  document.querySelectorAll("[data-scenario]").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===cur)));
+  $("packet").innerHTML=s.steps.map((st,i)=>
+    `<div class="step${i<=step?" on":""}"><b>${i+1}. ${st[0]}</b><br>${st[1]}<br><code>${st[2]}</code></div>`).join("");
+  $("status").textContent=`Scenario ${cur+1}/5: ${s.name} — step ${step+1} of ${s.steps.length}. ${s.verdict}`;
+  $("zk-plain").textContent=s.zk[0];$("zk-server").textContent=s.zk[1];$("zk-proof").textContent=s.zk[2];
+}
+async function digest(text){
+  if(!crypto||!crypto.subtle)return "WebCrypto unavailable — hash not computed (fail closed)";
+  const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+document.querySelectorAll("[data-scenario]").forEach(b=>b.addEventListener("click",()=>{
+  cur=Number(b.dataset.scenario);step=0;stop();render();
+  digest(SCENARIOS[cur].zk[0]).then(h=>{$("zk-hash").textContent="SHA-256(plaintext) = "+h;});
+}));
+function stop(){if(timer){clearInterval(timer);timer=null;$("play").textContent="Play packet";}}
+$("next").addEventListener("click",()=>{step=Math.min(step+1,SCENARIOS[cur].steps.length-1);render();});
+$("reset").addEventListener("click",()=>{step=0;stop();render();});
+$("play").addEventListener("click",()=>{
+  if(timer){stop();return;}
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduced){step=SCENARIOS[cur].steps.length-1;render();return;}
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{if(step>=SCENARIOS[cur].steps.length-1){stop();return;}step++;render();},900);
+});
+$("server-view").addEventListener("click",e=>{
+  const on=e.currentTarget.getAttribute("aria-pressed")!=="true";
+  e.currentTarget.setAttribute("aria-pressed",String(on));
+  $("zk-plain-row").hidden=on;
+  $("status").textContent=on?"Server view: plaintext hidden — only envelope and commitment leave the device."
+                             :"Device view: plaintext visible locally only.";
+});
+render();digest(SCENARIOS[0].zk[0]).then(h=>{$("zk-hash").textContent="SHA-256(plaintext) = "+h;});
+</script>
+</body>
+</html>
