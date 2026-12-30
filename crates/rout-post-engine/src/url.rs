@@ -911,7 +911,7 @@ fn wrapper_action(url: &Url) -> WrapperAction {
     }
 }
 
-/// True when `host` (already lowercased by [`validate_host`]) names a
+/// True when `host` names a
 /// non-public destination: loopback, private, link-local (incl. the
 /// cloud-metadata address), CGNAT, documentation, benchmarking,
 /// multicast/reserved, unspecified, `localhost` and special-use
@@ -927,7 +927,15 @@ fn wrapper_action(url: &Url) -> WrapperAction {
 /// server-side fetcher must re-check the resolved address.
 #[must_use]
 pub fn is_non_public_host(host: &str) -> bool {
-    if host == "localhost"
+    // Normalise here, not only in validate_host: this is a public
+    // API and a fetcher re-checking a redirect Location may hand it
+    // `LOCALHOST.`, `0X7F.0.0.1` or `127.0.0.1.` verbatim. All of
+    // those resolved as loopback downstream while slipping past a
+    // lowercase/no-trailing-dot assumption (Blok B re-verify).
+    let lowered = host.trim_end_matches('.').to_ascii_lowercase();
+    let host = lowered.as_str();
+    if host.is_empty()
+        || host == "localhost"
         || host.ends_with(".localhost")
         || host.rsplit('.').next() == Some("local") // host is lowercased
         || host.ends_with(".internal")
@@ -965,11 +973,7 @@ fn parse_ip_number(label: &str) -> Option<u64> {
     } else {
         (label, 10)
     };
-    if digits.is_empty()
-        || !digits
-            .bytes()
-            .all(|b| (b as char).is_digit(radix))
-    {
+    if digits.is_empty() || !digits.bytes().all(|b| (b as char).is_digit(radix)) {
         return None;
     }
     Some(u64::from_str_radix(digits, radix).unwrap_or(u64::MAX))
@@ -1070,6 +1074,36 @@ fn is_non_public_ipv6(inner: &str) -> bool {
         return embedded_v4(seg[6], seg[7]);
     }
     false
+}
+
+/// True when a *resolved* address is non-public. This is the DNS
+/// rebinding half of the SSRF defence that [`is_non_public_host`]
+/// cannot provide: a public hostname may resolve (or re-resolve,
+/// between check and connect, or on a redirect hop) to a private
+/// address. Any server-side fetcher MUST, for every hop:
+/// 1. resolve the host itself,
+/// 2. require [`resolved_addresses_are_public`] on the full answer,
+/// 3. connect to a validated address (pin it; keep the hostname for
+///    TLS SNI / certificate verification), never re-resolve by name,
+/// 4. repeat from step 1 for every redirect Location.
+/// Skipping step 3 reopens the TOCTOU rebinding window even with
+/// step 2 done. This crate does no DNS and no connecting; it owns
+/// the classification so host-check and address-check cannot drift.
+#[must_use]
+pub fn is_non_public_ip(addr: std::net::IpAddr) -> bool {
+    match addr {
+        std::net::IpAddr::V4(v4) => is_non_public_ipv4(v4.octets()),
+        std::net::IpAddr::V6(v6) => is_non_public_ipv6(&v6.to_string()),
+    }
+}
+
+/// Fail-closed verdict on a DNS answer: empty answers and answers
+/// mixing public with non-public addresses (the classic rebinding
+/// shape: one A record for the checker, one for the connector) are
+/// both refused. Every returned address must be public.
+#[must_use]
+pub fn resolved_addresses_are_public(addrs: &[std::net::IpAddr]) -> bool {
+    !addrs.is_empty() && addrs.iter().all(|addr| !is_non_public_ip(*addr))
 }
 
 fn mailto_is_valid(url: &Url) -> bool {
@@ -1295,6 +1329,60 @@ mod tests {
             "https://track.example/click?url=javascript%3Aalert(1)",
         ] {
             assert!(sanitize_link(url).is_none(), "must drop {url}");
+        }
+    }
+
+    #[test]
+    fn non_public_host_normalises_case_and_trailing_dot() {
+        // Direct-API callers (redirect re-check) may not lowercase.
+        for host in [
+            "LOCALHOST",
+            "localhost.",
+            "App.LocalHost.",
+            "printer.LOCAL.",
+            "0X7F.0.0.1",
+            "127.0.0.1.",
+            "0177.0.0.1.",
+            "",
+            ".",
+        ] {
+            assert!(is_non_public_host(host), "must flag {host:?}");
+        }
+        assert!(!is_non_public_host("Example.ORG."));
+    }
+
+    #[test]
+    fn dns_rebinding_resolved_addresses_revalidated() {
+        use std::net::IpAddr;
+        let public: IpAddr = "93.184.216.34".parse().unwrap();
+        let public6: IpAddr = "2606:4700:4700::1111".parse().unwrap();
+        // The hostname itself is public and passes link emission...
+        assert!(sanitize_link("https://example.org/page").is_some());
+        // ...but its DNS answer decides connectability.
+        assert!(resolved_addresses_are_public(&[public, public6]));
+        assert!(!resolved_addresses_are_public(&[]));
+        for bad in [
+            "127.0.0.1",
+            "10.0.0.5",
+            "169.254.169.254",
+            "192.168.1.1",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "::ffff:127.0.0.1",
+            "::ffff:7f00:1",
+            "2002:7f00:1::",
+            "64:ff9b::a9fe:a9fe",
+        ] {
+            let addr: IpAddr = bad.parse().unwrap();
+            assert!(is_non_public_ip(addr), "must flag {bad}");
+            // Mixed public+private answer = rebinding shape: refuse
+            // the whole answer, never pick the public one and hope
+            // the connector picks the same.
+            assert!(
+                !resolved_addresses_are_public(&[public, addr]),
+                "mixed answer with {bad} must be refused"
+            );
         }
     }
 
