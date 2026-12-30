@@ -110,7 +110,9 @@ build_one() {
 
   SOURCE_DATE_EPOCH="$EPOCH" mkfs.erofs -U "$UUID_EROFS" "${EROFS_FLAGS[@]}" \
     "$out/data.erofs" "$out/rootfs" > "$out/mkfs-erofs.log" 2>&1
-  SOURCE_DATE_EPOCH="$EPOCH" mksquashfs "$out/rootfs" "$out/data.squashfs" \
+  # mksquashfs refuses SOURCE_DATE_EPOCH together with -mkfs-time;
+  # the explicit flags above already pin both timestamps.
+  mksquashfs "$out/rootfs" "$out/data.squashfs" \
     "${SQUASH_FLAGS[@]}" > "$out/mksquashfs.log" 2>&1
   pad_to_block "$out/data.erofs"
   pad_to_block "$out/data.squashfs"
