@@ -195,8 +195,21 @@ fn scan_names(haystack: &[u8]) -> Vec<NameToken> {
     let is_delimiter = |b: u8| {
         matches!(
             b,
-            0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ' | b'(' | b')' | b'<' | b'>' | b'['
-                | b']' | b'{' | b'}' | b'/' | b'%'
+            0 | b'\t'
+                | b'\n'
+                | 0x0c
+                | b'\r'
+                | b' '
+                | b'('
+                | b')'
+                | b'<'
+                | b'>'
+                | b'['
+                | b']'
+                | b'{'
+                | b'}'
+                | b'/'
+                | b'%'
         )
     };
     let mut out = Vec::new();
@@ -249,33 +262,33 @@ fn scan_names(haystack: &[u8]) -> Vec<NameToken> {
 /// signed annotations/forms are legitimate and reported in the
 /// verdict instead.
 const ACTIVE_CONTENT_NAMES: &[&[u8]] = &[
-    b"JavaScript",     // /S /JavaScript action
-    b"JS",             // JavaScript action script key
-    b"OpenAction",     // runs on open
-    b"AA",             // additional actions (open/close/...)
-    b"Launch",         // launch external application
-    b"EmbeddedFile",   // embedded file stream
-    b"EmbeddedFiles",  // name tree of embedded files
-    b"Filespec",       // file specification / attachment
-    b"EF",             // embedded-file dictionary in a filespec
-    b"XFA",            // XML forms architecture (scriptable)
-    b"GoToR",          // remote go-to (opens another file)
-    b"GoToE",          // embedded go-to
-    b"URI",            // URI action
-    b"SubmitForm",     // form submission to a URL
+    b"JavaScript",    // /S /JavaScript action
+    b"JS",            // JavaScript action script key
+    b"OpenAction",    // runs on open
+    b"AA",            // additional actions (open/close/...)
+    b"Launch",        // launch external application
+    b"EmbeddedFile",  // embedded file stream
+    b"EmbeddedFiles", // name tree of embedded files
+    b"Filespec",      // file specification / attachment
+    b"EF",            // embedded-file dictionary in a filespec
+    b"XFA",           // XML forms architecture (scriptable)
+    b"GoToR",         // remote go-to (opens another file)
+    b"GoToE",         // embedded go-to
+    b"URI",           // URI action
+    b"SubmitForm",    // form submission to a URL
     b"ResetForm",
     b"ImportData",
     b"RichMedia",
     b"Movie",
     b"Sound",
-    b"ObjStm", // object stream: hides objects from structural scan
+    b"ObjStm",  // object stream: hides objects from structural scan
     b"Encrypt", // encryption dictionary
-    b"Prev",   // incremental-update chain in the trailer
-    b"DocMDP", // certification permissions (P=2/P=3 allow changes;
-               // P=1 parsing is not implemented, so any DocMDP
-               // fails closed until it is)
-    b"Perms",  // permissions dictionary (DocMDP/UR3)
-    b"UR3",    // usage rights (enables privileged features)
+    b"Prev",    // incremental-update chain in the trailer
+    b"DocMDP",  // certification permissions (P=2/P=3 allow changes;
+    // P=1 parsing is not implemented, so any DocMDP
+    // fails closed until it is)
+    b"Perms", // permissions dictionary (DocMDP/UR3)
+    b"UR3",   // usage rights (enables privileged features)
 ];
 
 /// Run the structural anti-shadow gate over a whole PDF file.
