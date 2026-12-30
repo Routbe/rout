@@ -173,7 +173,9 @@ for kind in erofs squashfs; do
   fi
   echo "negative PASS tampered-data $kind refused"
   cp "$WORK/build1/hash.$kind" "$WORK/tampered-hash.$kind"
-  printf '\xff' | dd of="$WORK/tampered-hash.$kind" bs=1 seek=8192 conv=notrunc status=none
+  # Hash file is 8192 bytes here (superblock block + one hash
+  # block); flip inside the hash block, not past EOF.
+  printf '\xff' | dd of="$WORK/tampered-hash.$kind" bs=1 seek=4200 conv=notrunc status=none
   if veritysetup verify "$WORK/build1/data.$kind" "$WORK/tampered-hash.$kind" "$root" 2>/dev/null; then
     echo "FAIL: tampered $kind hash tree verified"; exit 1
   fi
