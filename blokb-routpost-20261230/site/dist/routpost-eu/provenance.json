@@ -18,50 +18,184 @@
     "assets/rout-logo.svg": "f67efc0591dc565acf87f8018b7e55ebe435dea53398197245f8964e03bd1cb2",
     "favicon.ico": "e99f997043aafe3658dbd061a11a5cbce9b1f1c67f6ffff421f462188e566d7c"
   },
-  "scenario_verdicts_computed_by_wasm_under_node": [
-    {
-      "compiled": "<p>Spring catalogue</p>\n<img src=\"cid:routpost-1@routpost.eu\" alt=\"Cover\">\n\n<a href=\"https://shop.example/spring?id=42\">Read</a>",
-      "mask": 35,
-      "stats": [
-        1,
-        1,
-        1,
-        0,
-        0,
-        2,
-        242,
-        128
-      ]
-    },
-    {
-      "compiled": "<p>Spring catalogue</p>\n<img src=\"cid:cover@routpost.eu\" alt=\"Cover\">\n<a href=\"https://shop.example/spring?id=42\">Read</a>",
-      "mask": 128,
-      "stats": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        122,
-        122
-      ]
-    },
-    {
-      "compiled": "\n\n<a href=\"#blocked\">Open</a>\n</form>",
-      "mask": 93,
-      "stats": [
-        0,
-        0,
-        0,
-        1,
-        2,
-        0,
-        211,
-        37
-      ]
-    }
-  ],
+  "scenario_verdicts_computed_by_wasm_under_node": {
+    "de": [
+      {
+        "compiled": "<p>Fr\u00fchjahrskatalog</p>\n<img src=\"cid:routpost-1@routpost.eu\" alt=\"Titelbild\">\n\n<a href=\"https://shop.example/spring?id=42\">Lesen</a>",
+        "mask": 35,
+        "stats": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          2,
+          248,
+          134
+        ]
+      },
+      {
+        "compiled": "<p>Fr\u00fchjahrskatalog</p>\n<img src=\"cid:cover@routpost.eu\" alt=\"Titelbild\">\n<a href=\"https://shop.example/spring?id=42\">Lesen</a>",
+        "mask": 128,
+        "stats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          128,
+          128
+        ]
+      },
+      {
+        "compiled": "\n\n<a href=\"#blocked\">\u00d6ffnen</a>\n</form>",
+        "mask": 93,
+        "stats": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          214,
+          40
+        ]
+      }
+    ],
+    "en": [
+      {
+        "compiled": "<p>Spring catalogue</p>\n<img src=\"cid:routpost-1@routpost.eu\" alt=\"Cover\">\n\n<a href=\"https://shop.example/spring?id=42\">Read</a>",
+        "mask": 35,
+        "stats": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          2,
+          242,
+          128
+        ]
+      },
+      {
+        "compiled": "<p>Spring catalogue</p>\n<img src=\"cid:cover@routpost.eu\" alt=\"Cover\">\n<a href=\"https://shop.example/spring?id=42\">Read</a>",
+        "mask": 128,
+        "stats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          122,
+          122
+        ]
+      },
+      {
+        "compiled": "\n\n<a href=\"#blocked\">Open</a>\n</form>",
+        "mask": 93,
+        "stats": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          211,
+          37
+        ]
+      }
+    ],
+    "fr": [
+      {
+        "compiled": "<p>Catalogue de printemps</p>\n<img src=\"cid:routpost-1@routpost.eu\" alt=\"Couverture\">\n\n<a href=\"https://shop.example/spring?id=42\">Lire</a>",
+        "mask": 35,
+        "stats": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          2,
+          253,
+          139
+        ]
+      },
+      {
+        "compiled": "<p>Catalogue de printemps</p>\n<img src=\"cid:cover@routpost.eu\" alt=\"Couverture\">\n<a href=\"https://shop.example/spring?id=42\">Lire</a>",
+        "mask": 128,
+        "stats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          133,
+          133
+        ]
+      },
+      {
+        "compiled": "\n\n<a href=\"#blocked\">Ouvrir</a>\n</form>",
+        "mask": 93,
+        "stats": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          213,
+          39
+        ]
+      }
+    ],
+    "nl": [
+      {
+        "compiled": "<p>Voorjaarscatalogus</p>\n<img src=\"cid:routpost-1@routpost.eu\" alt=\"Omslag\">\n\n<a href=\"https://shop.example/spring?id=42\">Lees</a>",
+        "mask": 35,
+        "stats": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          2,
+          245,
+          131
+        ]
+      },
+      {
+        "compiled": "<p>Voorjaarscatalogus</p>\n<img src=\"cid:cover@routpost.eu\" alt=\"Omslag\">\n<a href=\"https://shop.example/spring?id=42\">Lees</a>",
+        "mask": 128,
+        "stats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          125,
+          125
+        ]
+      },
+      {
+        "compiled": "\n\n<a href=\"#blocked\">Open</a>\n</form>",
+        "mask": 93,
+        "stats": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          211,
+          37
+        ]
+      }
+    ]
+  },
   "wasm": {
     "bytes": 23147,
     "sha256": "92176eb336cc5d3fdd82dcb6008620834b2ba53b74007f3fa5cce845ca827d24",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validator for routpost.eu dist. ROUT / Delplanche. Exit 1 on any FAIL."""
-import base64, hashlib, json, pathlib, re, sys
+import base64, hashlib, json, pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 D = ROOT / "dist" / "routpost-eu"
 checks = []
@@ -14,7 +14,8 @@ chk("hreflang en/nl/fr/de/x-default on all pages",
     all(all(f'hreflang="{l}"' in h for l in ("en", "nl", "fr", "de", "x-default")) for h in html.values()))
 chk("canonical routpost.eu on all pages",
     all('rel="canonical" href="https://routpost.eu/' in h for h in html.values()))
-chk("OG image meta on all pages", all("og-1200x630.png" in h for h in html.values()))
+chk("OG image meta (per-page discovery preview) on all pages",
+    all("assets/preview/" in h and "-og-" in h for h in html.values()))
 chk("JSON-LD @id rout.be/#org publisher", all("https://rout.be/#org" in h for h in html.values()))
 chk("no data: URIs", not any(re.search(r'(?:src|href)="data:|url\(data:', h) for h in html.values()))
 ext = [m for h in html.values() for m in re.findall(r'(?:src|href)="(https?://[^"]+)"', h)
@@ -27,7 +28,7 @@ chk("honest JS copy (no '0 JavaScript' claim), 0 cookies stated",
     all("0 JavaScript" not in h and "0 cookies" in h.lower() for h in html.values()))
 chk("SRI on css (+js on inspector)",
     all('integrity="sha384-' in h for h in html.values())
-    and all(html[p + "inspector.html"].count('integrity="sha384-') == 2
+    and all(html[p + "inspector.html"].count('integrity="sha384-') == 3
             for p in ("", "nl/", "fr/", "de/")))
 chk("nav architecture+security+inspector on all pages",
     all(all(x in h for x in ("architecture.html", "security.html", "inspector.html"))
@@ -48,13 +49,16 @@ for p in ("", "nl/", "fr/", "de/"):
         all(k in s for k in ("ROUT-POLICY-V2", "Native-Only Lock", "RFC 8058", "RFC 7489",
                              "RFC 7505", "BIMI", "01//", "05//")))
     h = html[p + "index.html"]
+    stamp = {"": ("CONSENT", "SIGNED"), "nl/": ("TOESTEMMING", "ONDERTEKEND"),
+             "fr/": ("CONSENTEMENT", "SIGNÉ"), "de/": ("EINWILLIGUNG", "SIGNIERT")}[p]
     chk(f"{p or 'en/'}home hero cards+stamp",
-        all(k in h for k in ("cid:cover@routpost.eu", "ROUT·EU", "CONSENT", "SIGNED",
+        all(k in h for k in ("cid:cover@routpost.eu", "ROUT·EU", *stamp,
                              "card tier1", "card tier2", "<em>")))
     ins = html[p + "inspector.html"]
+    mask_word = {"": "mask", "nl/": "masker", "fr/": "masque", "de/": "Maske"}[p]
     chk(f"{p or 'en/'}inspector 3 scenarios + masks 35/128/93 (JS-off readable)",
         ins.count('data-scenario="') == 3
-        and all(f"mask {m}:" in ins for m in (35, 128, 93))
+        and all(f"{mask_word} {m}:" in ins for m in (35, 128, 93))
         and "cid:routpost-1@routpost.eu" in ins)
 css = read("assets/site.css")
 for name, needle in [("zero-JS dark toggle :has", "#theme-toggle:checked"),
@@ -103,8 +107,10 @@ chk("sri.json css/js/wasm match",
     and srij["assets/inspector.js"] == sri((D / "assets/inspector.js").read_bytes())
     and srij["assets/inspector.wasm"] == sri(wasm))
 prov = json.loads(read("provenance.json"))
-chk("provenance scenario masks 35/128/93",
-    [v["mask"] for v in prov["scenario_verdicts_computed_by_wasm_under_node"]] == [35, 128, 93])
+_verdicts = prov["scenario_verdicts_computed_by_wasm_under_node"]
+chk("provenance scenario masks 35/128/93 in en/nl/fr/de",
+    isinstance(_verdicts, dict) and sorted(_verdicts) == ["de", "en", "fr", "nl"]
+    and all([v["mask"] for v in _verdicts[lang]] == [35, 128, 93] for lang in _verdicts))
 chk("provenance reused rabbit/BIMI/fonts hashed",
     "assets/rout-logo.svg" in prov["reused_from_routmail_dist_sha256"]
     and any("bimi" in k for k in prov["reused_from_routmail_dist_sha256"]))
@@ -148,8 +154,45 @@ chk("manifest.webmanifest prussian theme",
     json.loads(read("manifest.webmanifest"))["theme_color"] == "#1B365D")
 chk("verify-live.sh present, mentions Null MX",
     "Null MX" in read("verify-live.sh"))
+# i18n gate: no English prose on nl/fr/de pages (duplicate-of-EN + stopwords)
+_r = subprocess.run([sys.executable, str(ROOT / "tools/check_i18n.py"), str(D)],
+                    capture_output=True, text=True)
+print(_r.stdout.strip())
+chk("i18n: 0 English blocks on nl/fr/de", _r.returncode == 0,
+    _r.stdout.strip().splitlines()[-1] if _r.stdout.strip() else _r.stderr[:200])
+
+# discovery integration (Draft #382) + CLS font contract
+for rel in ["assets/icon.svg","assets/icon-monochrome.svg","assets/favicon.ico",
+            "assets/apple-touch-icon.png","assets/icon-any-512.png",
+            "assets/icon-maskable-512.png","assets/icon-monochrome-512.png",
+            "assets/google-favicon-192.png","assets/chrome.css",
+            ".well-known/brand-facts.json"]:
+    chk(f"discovery {rel}", (D / rel).exists())
+facts = json.loads(read(".well-known/brand-facts.json"))
+chk("brand-facts org/tracking", facts["@id"] == "https://rout.be/#org" and facts["tracking"] == "none")
+man = json.loads(read("manifest.webmanifest"))
+chk("manifest purposes any/maskable/monochrome",
+    {"any","maskable","monochrome"} <= {i["purpose"] for i in man["icons"]})
+prev = list((D / "assets/preview").glob("*-og-*.png"))
+chk("og previews 32 (8 pages x 4 lang)", len(prev) == 32, str(len(prev)))
+chk("square previews 32", len(list((D / "assets/preview").glob("*-square-*.png"))) == 32)
+mds = [f"{p}{n}.md" for p in ("", "nl/", "fr/", "de/") for n in PAGES]
+chk("md twins 32 exist + org_id", all((D / m).exists() and "rout.be/#org" in read(m) for m in mds))
+chk("md alternate link on all pages",
+    all('type="text/markdown"' in h for h in html.values()))
+chk("chrome.css linked with SRI on all pages",
+    all("assets/chrome.css" in h for h in html.values()))
+chk("font-display optional (CLS: no late swap)", "font-display:optional" in css and "font-display:swap" not in css)
+chk("critical font preloads on all pages",
+    all(h.count('as="font"') == 4 for h in html.values()))
+caddy = (ROOT / "Caddyfile.fragment").read_text()
+chk("caddy md-negotiation Vary/CORP/strip_suffix",
+    all(x in caddy for x in ["text/markdown", "Vary Accept",
+        "Cross-Origin-Resource-Policy cross-origin", "uri strip_suffix .html"]))
+
 fails = [c for c in checks if not c[1]]
 for name, ok, detail in checks:
     print(("PASS " if ok else "FAIL ") + name + (f" [{detail}]" if detail else ""))
 print(f"\n{len(checks) - len(fails)}/{len(checks)} PASS")
 sys.exit(1 if fails else 0)
+

@@ -9,27 +9,39 @@ Prussian ink-blue #1B365D light / #8FB0E8 dark, Archiefpapier/Obsidiaan,
 (site/wasm), rebuilt here; scenario verdicts embedded in the Inspector
 pages are computed by running that WASM under node at build time.
 Double-builds and asserts identical MANIFEST.sha256. No deploy, no DNS."""
-import base64, gzip, hashlib, html, io, json, os, pathlib, shutil, subprocess, sys, tarfile
+import base64, gzip, hashlib, html, io, json, os, pathlib, re, shutil, subprocess, sys, tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist" / "routpost-eu"
-MAIL_DIST = pathlib.Path.home() / "workspace/launch-gate-20261230/site/dist/routmail-eu"
+_MAIL_CANDIDATES = [pathlib.Path.home() / "workspace/launch-gate-20261230/site/dist/routmail-eu",
+                    ROOT.parent.parent / "tier-sss-20261230/site/dist/routmail-eu",
+                    ROOT.parent.parent / "launch-gate-20261230/site/dist/routmail-eu"]
+MAIL_DIST = next((c for c in _MAIL_CANDIDATES if (c / "assets/fonts").exists()),
+                 _MAIL_CANDIDATES[0])
 EPOCH = 1767225600  # 2026-01-01 fixed for reproducibility
 LANGS = ["en", "nl", "fr", "de"]
 PAGES = ["index", "architecture", "security", "legal", "privacy", "inspector", "404", "50x"]
 SITEMAP_PAGES = PAGES[:6]
 
-SAMPLES = [
-    ("tracked", '<p>Spring catalogue</p>\n<img src="https://cdn.example/cover.png" alt="Cover">\n'
-                '<img src="https://tracker.example/open.gif" width="1" height="1" alt="">\n'
-                '<a href="https://shop.example/spring?utm_source=newsletter&utm_medium=email&id=42">Read</a>'),
-    ("clean", '<p>Spring catalogue</p>\n<img src="cid:cover@routpost.eu" alt="Cover">\n'
-              '<a href="https://shop.example/spring?id=42">Read</a>'),
-    ("hostile", '<style>@import url(https://fonts.example/x.css);</style>\n'
-                '<script>fetch("https://tracker.example/")</script>\n'
-                '<a href="javascript:steal()" onclick="track()">Open</a>\n'
-                '<form action="https://collect.example/"></form>'),
-]
+def _samples(catalogue, cover, read, open_):
+    return [
+        ("tracked", f'<p>{catalogue}</p>\n<img src="https://cdn.example/cover.png" alt="{cover}">\n'
+                    '<img src="https://tracker.example/open.gif" width="1" height="1" alt="">\n'
+                    f'<a href="https://shop.example/spring?utm_source=newsletter&utm_medium=email&id=42">{read}</a>'),
+        ("clean", f'<p>{catalogue}</p>\n<img src="cid:cover@routpost.eu" alt="{cover}">\n'
+                  f'<a href="https://shop.example/spring?id=42">{read}</a>'),
+        ("hostile", '<style>@import url(https://fonts.example/x.css);</style>\n'
+                    '<script>fetch("https://tracker.example/")</script>\n'
+                    f'<a href="javascript:steal()" onclick="track()">{open_}</a>\n'
+                    '<form action="https://collect.example/"></form>'),
+    ]
+SAMPLES_BY_LANG = {
+    "en": _samples("Spring catalogue", "Cover", "Read", "Open"),
+    "nl": _samples("Voorjaarscatalogus", "Omslag", "Lees", "Open"),
+    "fr": _samples("Catalogue de printemps", "Couverture", "Lire", "Ouvrir"),
+    "de": _samples("Frühjahrskatalog", "Titelbild", "Lesen", "Öffnen"),
+}
+SAMPLES = SAMPLES_BY_LANG["en"]
 
 def prefix(lang): return "" if lang == "en" else lang + "/"
 def url(lang, page=""):
@@ -37,6 +49,29 @@ def url(lang, page=""):
 def esc(s): return html.escape(s, quote=True)
 def sha256(b): return hashlib.sha256(b).hexdigest()
 def sri(b): return "sha384-" + base64.b64encode(hashlib.sha384(b).digest()).decode()
+DISCOVERY = ROOT / "discovery" / "routpost.eu"
+CHROME_CSS = (DISCOVERY / "assets/chrome.css").read_bytes()
+CHROME_SRI = sri(CHROME_CSS)
+def preview_rel(lang, name):
+    prev = DISCOVERY / "assets" / "preview"
+    for cand in (f"{lang}-{name}-og-", f"{lang}-index-og-", "en-index-og-"):
+        hits = sorted(prev.glob(cand + "*.png"))
+        if hits: return f"assets/preview/{hits[0].name}"
+    return "assets/og-1200x630.png"
+MD_TWINS = {}
+def md_twin(lang, name, title, desc, body):
+    text = re.sub(r"<script.*?</script>", "", body, flags=re.S)
+    text = re.sub(r"</(h1|h2|h3|p|li|section|div|tr)>", "\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+    lines = [l.strip() for l in text.splitlines()]
+    text = "\n\n".join(l for l in lines if l)
+    return (f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\n"
+            f"description: {json.dumps(desc, ensure_ascii=False)}\n"
+            f"canonical: {url(lang, name)}\nlang: {lang}\n"
+            f"org_id: https://rout.be/#org\nstatus: pre-launch, not deployed\n---\n\n"
+            f"# {title}\n\n{desc}\n\n{text}\n\n"
+            f"Markdown twin of {url(lang, name)} · ROUT / Delplanche · pre-launch.\n")
 
 C = {
 "en": dict(home="Home", arch="Architecture", sec="Security", legal="Legal", privacy="Privacy",
@@ -54,7 +89,7 @@ C = {
  card1="Consent record · signed", card1n="Double opt-in, timestamped and signed. The record travels with the address; without it the sender refuses.",
  card2="Compiled message · cid:", card2n="Images embedded as cid: parts, pixel removed, tracking parameters stripped. What leaves is what you can inspect.",
  cardnote="One-click unsubscribe on every message (RFC 8058), honoured immediately. A complaint breaker stops a list below 0.08% complaints — before providers do.",
- explore="Read the architecture", explore2="Read the security model", stamp="ROUT·EU<br>CONSENT<br>SIGNED",
+ explore="Read the architecture", explore2="Read the security model", stamp="ROUT·EU<br>CONSENT<br>SIGNED", signed_line="opt-in · 2026-01-01T09:00Z · signed", lang_label="Language", mask_word="mask",
  arch_h="Architecture", arch_lead="A sending pipeline where consent, compilation and reputation are separate boundaries — so a failure in one cannot silently become a failure in all.",
  arch_secs=[("Consent ledger first","No address enters a list without a signed double opt-in record: timestamp, source, and the exact wording shown. The ledger is append-only; unsubscribes are records too, honoured immediately and never overwritten.",
         ["Signed GDPR opt-in per address, verifiable after the fact","RFC 8058 one-click unsubscribe on every message","Suppression is permanent: a removed address cannot be re-added by import"]),
@@ -116,7 +151,7 @@ C = {
  card1="Toestemmingsrecord · ondertekend", card1n="Double opt-in, met tijdstempel en handtekening. Het record reist mee met het adres; zonder record weigert de verzender.",
  card2="Gecompileerd bericht · cid:", card2n="Afbeeldingen ingebed als cid:-delen, pixel verwijderd, trackingparameters gestript. Wat vertrekt, kun je inspecteren.",
  cardnote="One-click uitschrijven op elk bericht (RFC 8058), onmiddellijk gehonoreerd. Een klachten-breaker stopt een lijst onder 0,08% klachten — vóór providers dat doen.",
- explore="Lees de architectuur", explore2="Lees het beveiligingsmodel", stamp="ROUT·EU<br>CONSENT<br>SIGNED",
+ explore="Lees de architectuur", explore2="Lees het beveiligingsmodel", stamp="ROUT·EU<br>TOESTEMMING<br>ONDERTEKEND", signed_line="opt-in · 2026-01-01T09:00Z · ondertekend", lang_label="Taal", mask_word="masker",
  arch_h="Architectuur", arch_lead="Een verzendpijplijn waarin toestemming, compilatie en reputatie aparte grenzen zijn — zodat een falen in één grens niet stilzwijgend een falen in alle wordt.",
  arch_secs=[("Eerst het toestemmingsregister","Geen adres komt op een lijst zonder ondertekend double-opt-in-record: tijdstempel, bron en de exacte getoonde tekst. Het register is append-only; uitschrijvingen zijn ook records, onmiddellijk gehonoreerd en nooit overschreven.",
         ["Ondertekende GDPR-opt-in per adres, achteraf verifieerbaar","RFC 8058 one-click uitschrijven op elk bericht","Suppressie is permanent: een verwijderd adres kan niet via import terugkeren"]),
@@ -178,7 +213,7 @@ C = {
  card1="Enregistrement de consentement · signé", card1n="Double opt-in, horodaté et signé. L'enregistrement voyage avec l'adresse ; sans lui, l'expéditeur refuse.",
  card2="Message compilé · cid:", card2n="Images intégrées en parties cid:, pixel supprimé, paramètres de suivi retirés. Ce qui part est ce que vous pouvez inspecter.",
  cardnote="Désinscription en un clic sur chaque message (RFC 8058), honorée immédiatement. Un disjoncteur de plaintes arrête une liste sous 0,08 % de plaintes — avant les fournisseurs.",
- explore="Lire l'architecture", explore2="Lire le modèle de sécurité", stamp="ROUT·EU<br>CONSENT<br>SIGNED",
+ explore="Lire l'architecture", explore2="Lire le modèle de sécurité", stamp="ROUT·EU<br>CONSENTEMENT<br>SIGNÉ", signed_line="opt-in · 2026-01-01T09:00Z · signé", lang_label="Langue", mask_word="masque",
  arch_h="Architecture", arch_lead="Un pipeline d'envoi où consentement, compilation et réputation sont des frontières séparées — pour qu'une défaillance de l'une ne devienne pas silencieusement celle de toutes.",
  arch_secs=[("D'abord le registre de consentement","Aucune adresse n'entre dans une liste sans enregistrement double opt-in signé : horodatage, source et texte exact affiché. Le registre est append-only ; les désinscriptions sont aussi des enregistrements, honorées immédiatement et jamais écrasées.",
         ["Opt-in RGPD signé par adresse, vérifiable après coup","Désinscription en un clic RFC 8058 sur chaque message","La suppression est permanente : une adresse retirée ne revient pas par import"]),
@@ -240,7 +275,7 @@ C = {
  card1="Einwilligungsdatensatz · signiert", card1n="Double Opt-in, zeitgestempelt und signiert. Der Datensatz reist mit der Adresse; ohne ihn verweigert der Versender.",
  card2="Kompilierte Nachricht · cid:", card2n="Bilder als cid:-Teile eingebettet, Pixel entfernt, Tracking-Parameter gestrippt. Was rausgeht, lässt sich inspizieren.",
  cardnote="One-Click-Abmeldung in jeder Nachricht (RFC 8058), sofort honoriert. Ein Beschwerde-Breaker stoppt eine Liste unter 0,08 % Beschwerden — bevor Anbieter es tun.",
- explore="Architektur lesen", explore2="Sicherheitsmodell lesen", stamp="ROUT·EU<br>CONSENT<br>SIGNED",
+ explore="Architektur lesen", explore2="Sicherheitsmodell lesen", stamp="ROUT·EU<br>EINWILLIGUNG<br>SIGNIERT", signed_line="opt-in · 2026-01-01T09:00Z · signiert", lang_label="Sprache", mask_word="Maske",
  arch_h="Architektur", arch_lead="Eine Versandpipeline, in der Einwilligung, Kompilierung und Reputation getrennte Grenzen sind — damit ein Fehler in einer nicht still zum Fehler in allen wird.",
  arch_secs=[("Zuerst das Einwilligungsregister","Keine Adresse kommt ohne signierten Double-Opt-in-Datensatz auf eine Liste: Zeitstempel, Quelle und der exakt gezeigte Wortlaut. Das Register ist append-only; Abmeldungen sind ebenfalls Datensätze, sofort honoriert und nie überschrieben.",
         ["Signiertes DSGVO-Opt-in pro Adresse, nachträglich verifizierbar","RFC 8058 One-Click-Abmeldung in jeder Nachricht","Suppression ist permanent: eine entfernte Adresse kehrt per Import nicht zurück"]),
@@ -292,13 +327,13 @@ C = {
 CSS = """/* ROUT // POST archive design. Prussian ink-blue #1B365D light / #8FB0E8
    dark, Archiefpapier #F2EFE9 / Obsidiaan #0B0C0D, 0px radius, 1px grid.
    Self-hosted WOFF2 subsets (Noto Serif/Sans, DejaVu Sans Mono). */
-@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-italic-400.woff2) format('woff2');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-600.woff2) format('woff2');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'Noto Sans';src:url(fonts/noto-sans-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Noto Sans';src:url(fonts/noto-sans-700.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'DejaVu Sans Mono';src:url(fonts/dejavu-mono-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'DejaVu Sans Mono';src:url(fonts/dejavu-mono-700.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:optional}
+@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-italic-400.woff2) format('woff2');font-weight:400;font-style:italic;font-display:optional}
+@font-face{font-family:'Noto Serif';src:url(fonts/noto-serif-600.woff2) format('woff2');font-weight:600;font-style:normal;font-display:optional}
+@font-face{font-family:'Noto Sans';src:url(fonts/noto-sans-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:optional}
+@font-face{font-family:'Noto Sans';src:url(fonts/noto-sans-700.woff2) format('woff2');font-weight:700;font-style:normal;font-display:optional}
+@font-face{font-family:'DejaVu Sans Mono';src:url(fonts/dejavu-mono-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:optional}
+@font-face{font-family:'DejaVu Sans Mono';src:url(fonts/dejavu-mono-700.woff2) format('woff2');font-weight:700;font-style:normal;font-display:optional}
 :root{--bg:#F2EFE9;--fg:#121314;--muted:#5E5B54;--accent:#1B365D;--raised:#FCFBF8;--grid:#D8D3C8;--stamp:#1B365D;color-scheme:light}
 *{border-radius:0;box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:'Noto Sans',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums slashed-zero;line-height:1.55}
@@ -377,7 +412,7 @@ async function loadKernel() {
 function verdictText(mask) {
   const parts = [];
   for (const bit of [1,2,4,8,16,32,64,128,256]) if (mask & bit) parts.push(LABELS.mask[bit]);
-  return "mask " + mask + ": " + (parts.length ? parts.join(" · ") : LABELS.clean);
+  return LABELS.maskWord + " " + mask + ": " + (parts.length ? parts.join(" · ") : LABELS.clean);
 }
 async function compileHtml(htmlText) {
   const e = await loadKernel();
@@ -415,7 +450,7 @@ def build_wasm():
                    cwd=ROOT / "wasm", env=env, check=True, capture_output=True, text=True)
     return (ROOT / "wasm/target/wasm32-unknown-unknown/release/routpost_inspector.wasm").read_bytes()
 
-def scenario_verdicts(wasm_bytes):
+def scenario_verdicts(wasm_bytes, samples=SAMPLES):
     """Run the real WASM under node to compute static verdicts for samples."""
     script = """
 const fs=require('fs');const b=fs.readFileSync(process.argv[1]);
@@ -429,7 +464,7 @@ compiled:new TextDecoder().decode(new Uint8Array(e.memory.buffer,e.output_ptr(),
 console.log(JSON.stringify(out));});"""
     tmp = ROOT / "dist" / ".samples.json"
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    tmp.write_text(json.dumps([s for _, s in SAMPLES]))
+    tmp.write_text(json.dumps([s for _, s in samples]))
     wasm_tmp = ROOT / "dist" / ".inspector.wasm"
     wasm_tmp.write_bytes(wasm_bytes)
     r = subprocess.run(["node", "-e", script, str(wasm_tmp), str(tmp)],
@@ -439,7 +474,7 @@ console.log(JSON.stringify(out));});"""
 
 def verdict_line(c, v):
     parts = [c["mask_labels"][b] for b in (1,2,4,8,16,32,64,128,256) if v["mask"] & b]
-    return f'mask {v["mask"]}: ' + (" · ".join(parts) if parts else c["clean"])
+    return f'{c["mask_word"]} {v["mask"]}: ' + (" · ".join(parts) if parts else c["clean"])
 
 def og_png():
     from PIL import Image, ImageDraw, ImageFont
@@ -464,6 +499,13 @@ def og_png():
 
 def page(lang, name, title, desc, body, css_sri, js_sri=None):
     c = C[lang]
+    # SEO/GEO (Tier-SSS audit 2026-12-30): unique titles across locales and
+    # meta descriptions within SERP length, cut at a sentence boundary.
+    if lang != "en" and not title.endswith(f"({lang.upper()})"):
+        title = f"{title} ({lang.upper()})"
+    if len(desc) > 190:
+        cut = max(desc.rfind(". ", 0, 190), desc.rfind(" — ", 0, 190))
+        desc = desc[:cut + 1] if cut > 80 else desc[:187].rsplit(" ", 1)[0] + "…"
     rel = "../" if lang != "en" else ""
     nav = "".join(f'<a href="{rel}{prefix(lang)}{p}.html">{esc(c[k])}</a>'
                   for p, k in [("architecture","arch"),("security","sec"),("legal","legal"),
@@ -478,6 +520,10 @@ def page(lang, name, title, desc, body, css_sri, js_sri=None):
           "isPartOf":{"@type":"WebSite","name":"ROUT // POST","url":"https://routpost.eu/"},
           "publisher":{"@type":"Organization","@id":"https://rout.be/#org","name":"ROUT"}}
     script = f'<script src="{rel}assets/inspector.js" integrity="{js_sri}" defer></script>' if js_sri else ""
+    MD_TWINS[prefix(lang) + name + ".md"] = md_twin(lang, name, title, desc, body)
+    og_rel = preview_rel(lang, name)
+    oe = DISCOVERY / "oembed" / f"{lang}-{name}.json"
+    oe_link = (f'<link rel="alternate" type="application/json+oembed" href="{rel}oembed/{lang}-{name}.json" title="oEmbed">\n' if oe.exists() else "")
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -491,19 +537,36 @@ def page(lang, name, title, desc, body, css_sri, js_sri=None):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url(lang,name)}">
-<meta property="og:image" content="https://routpost.eu/assets/og-1200x630.png">
+<meta property="og:image" content="https://routpost.eu/{og_rel}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{rel}favicon.ico" sizes="any">
+<meta name="twitter:image" content="https://routpost.eu/{og_rel}">
+<meta name="twitter:label1" content="Product"><meta name="twitter:data1" content="routpost.eu">
+<meta name="twitter:label2" content="Tracking"><meta name="twitter:data2" content="none">
+<meta name="fediverse:creator" content="@rout@rout.be">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F2EB">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0C0D">
+<link rel="alternate" type="text/markdown" href="{rel}{prefix(lang)}{name}.md" title="Markdown">
+{oe_link}<link rel="icon" href="{rel}assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="{rel}assets/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="{rel}assets/apple-touch-icon.png">
+<link rel="me" href="https://rout.be/">
 <link rel="manifest" href="{rel}manifest.webmanifest">
+<link rel="preload" href="{rel}assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{rel}assets/fonts/noto-serif-italic-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{rel}assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{rel}assets/fonts/dejavu-mono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{rel}assets/site.css" integrity="{css_sri}">
+<link rel="stylesheet" href="{rel}assets/chrome.css" integrity="{CHROME_SRI}">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 {script}
 </head>
 <body>
 <header><a class="brand" href="{rel}{prefix(lang)}"><img src="{rel}assets/rout-logo.svg" alt="ROUT" width="36" height="36"><span class="wordmark">rout<span class="post">post</span><span class="eu">.eu</span></span></a>
 <nav>{nav}</nav>
-<span class="langs" aria-label="Language">{langs}</span>
+<span class="langs" aria-label="{esc(c["lang_label"])}">{langs}</span>
 <label class="theme"><input type="checkbox" id="theme-toggle"> {esc(c["dark"])}</label></header>
 <main>
 {body}
@@ -523,7 +586,7 @@ def sections(items):
 
 def build_once(dist):
     wasm = build_wasm()
-    verdicts = scenario_verdicts(wasm)
+    verdicts = {lang: scenario_verdicts(wasm, SAMPLES_BY_LANG[lang]) for lang in LANGS}
     css = CSS.encode()
     js = JS_TEMPLATE.replace("__WASM_SRI__", sri(wasm)).encode()
     css_sri, js_sri = sri(css), sri(js)
@@ -548,6 +611,18 @@ def build_once(dist):
     put("assets/inspector.js", js)
     put("assets/inspector.wasm", wasm)
     put("assets/og-1200x630.png", og_png())
+    # discovery integration (Draft #382): icon matrix, per-page OG/square
+    # previews, chrome.css, brand-facts, oEmbed, diagrams
+    for f in sorted(DISCOVERY.rglob("*")):
+        if f.is_file():
+            rel = str(f.relative_to(DISCOVERY))
+            if rel == "assets/bimi.svg":
+                put(rel, f.read_text().replace("<title>ROUT routpost</title>",
+                                               "<title>ROUT Post</title>"))
+            elif rel != "manifest.webmanifest":
+                put(rel, f.read_bytes())
+    for f in sorted((ROOT / "discovery/diagrams").glob("*")):
+        put(f"assets/diagrams/{f.name}", f.read_bytes())
     put("assets/design-tokens.json", json.dumps({
         "color": {"archive": {"paper": {"value": "#F2EFE9"}, "gridLight": {"value": "#D8D3C8"}},
                   "obsidian": {"bg": {"value": "#0B0C0D"}, "gridDark": {"value": "#23262A"},
@@ -565,7 +640,7 @@ def build_once(dist):
 <div class="hero">
 <div class="card tier1"><span class="idx">01// {esc(c["card1"])}</span>
 <div class="stamp">{c["stamp"]}</div>
-<p class="addr">opt-in · 2026-01-01T09:00Z · signed</p><p>{esc(c["card1n"])}</p></div>
+<p class="addr">{esc(c["signed_line"])}</p><p>{esc(c["card1n"])}</p></div>
 <div class="card tier2"><span class="idx">02// {esc(c["card2"])}</span>
 <p class="addr">cid:cover@routpost.eu</p><p>{esc(c["card2n"])}</p></div>
 <p class="tier34">{esc(c["cardnote"])}</p>
@@ -595,7 +670,7 @@ def build_once(dist):
                 page(lang, name, h + " — ROUT // POST", paras[0], body, css_sri))
         # inspector
         scen = []
-        for idx, ((sid, sample), v) in enumerate(zip(SAMPLES, verdicts)):
+        for idx, ((sid, sample), v) in enumerate(zip(SAMPLES_BY_LANG[lang], verdicts[lang])):
             stats = " · ".join(f'{c["stat_labels"][i]}: {v["stats"][i]}' for i in range(8))
             scen.append(f"""<div class="scenario" data-scenario="{sid}"><span class="idx">{idx+1:02d}//</span>
 <h3>{esc(c["scen_names"][idx])}</h3>
@@ -604,14 +679,14 @@ def build_once(dist):
 <p class="mono">{esc(stats)}</p>
 <p>{esc(c["insp_out"])}:</p><pre>{esc(v["compiled"])}</pre></div>""")
         labels = {"mask": {str(k): v for k, v in c["mask_labels"].items()},
-                  "stats": c["stat_labels"], "clean": c["clean"]}
+                  "stats": c["stat_labels"], "clean": c["clean"], "maskWord": c["mask_word"]}
         body = f"""<h1>{esc(c["insp_h"])}</h1>
 <p class="lead">{esc(c["insp_lead"])}</p>
 <p class="mono">inspector.wasm {len(wasm)} B · sha256 {sha256(wasm)}<br>{sri(wasm)}</p>
 <label for="compile-input">HTML</label>
-<textarea id="compile-input" rows="8">{esc(SAMPLES[0][1])}</textarea>
+<textarea id="compile-input" rows="8">{esc(SAMPLES_BY_LANG[lang][0][1])}</textarea>
 <div class="scen-btns"><button id="compile-btn" type="button">{esc(c["insp_btn"])}</button>
-{''.join(f'<button type="button" data-sample="{sid}">{esc(c["scen_names"][i])}</button>' for i, (sid, _) in enumerate(SAMPLES))}</div>
+{''.join(f'<button type="button" data-sample="{sid}">{esc(c["scen_names"][i])}</button>' for i, (sid, _) in enumerate(SAMPLES_BY_LANG[lang]))}</div>
 <p class="verdict" id="compile-verdict"></p>
 <p class="mono" id="compile-stats"></p>
 <p>{esc(c["insp_out"])}:</p><pre class="outbox" id="compile-output"></pre>
@@ -625,18 +700,18 @@ def build_once(dist):
             put(prefix(lang) + name + ".html",
                 page(lang, name, h + " — ROUT // POST", b, body, css_sri))
 
+    for rel, data in sorted(MD_TWINS.items()):
+        put(rel, data)
     put(".well-known/security.txt",
         "Contact: mailto:hallo@rout.be\n"
         "Expires: 2027-06-30T00:00:00.000Z\n"
         "Preferred-Languages: en, nl, fr, de\n"
         "Canonical: https://routpost.eu/.well-known/security.txt\n"
         "Policy: https://routpost.eu/security.html\n")
-    put("manifest.webmanifest", json.dumps({
-        "name": "ROUT // POST", "short_name": "ROUT POST", "start_url": "/",
-        "display": "standalone", "background_color": "#F2EFE9", "theme_color": "#1B365D",
-        "icons": [{"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"}]},
-        indent=2) + "\n")
+    man = json.loads((DISCOVERY / "manifest.webmanifest").read_text())
+    man["name"] = "ROUT // POST"; man["short_name"] = "ROUT POST"
+    man["background_color"] = "#F2EFE9"
+    put("manifest.webmanifest", json.dumps(man, indent=2) + "\n")
     put("robots.txt", "User-agent: *\nAllow: /\nSitemap: https://routpost.eu/sitemap.xml\n")
     sm = ['<?xml version="1.0" encoding="UTF-8"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
@@ -656,15 +731,18 @@ def build_once(dist):
         + "".join(f"- [{C['en'][k]}]({url('en', p)})\n" for p, k in
                   [("index","home"),("architecture","arch"),("security","sec"),
                    ("legal","legal"),("privacy","privacy"),("inspector","inspector")]))
-    put("llms-full.txt", "# ROUT // POST — full text (EN)\n\n" + C["en"]["lead"] + "\n\n" +
-        "\n\n".join(f"## {h}\n{p}" for h, p, _ in C["en"]["arch_secs"] + C["en"]["sec_secs"]) + "\n")
+    put("llms-full.txt", "# ROUT // POST — full text (en/nl/fr/de)\n\n" + "\n\n".join(
+        f"# [{lang}]\n\n" + C[lang]["lead"] + "\n\n" +
+        "\n\n".join(f"## {h}\n{p}" for h, p, _ in C[lang]["arch_secs"] + C[lang]["sec_secs"])
+        for lang in LANGS) + "\n")
     put("security-status.json", json.dumps({
         "product": "ROUT // POST", "origin": "https://routpost.eu", "status": "pre-launch",
         "deployed": False, "artifact_signing": "pre-fase0-unsigned",
         "mail_acceptance": "Null MX (RFC 7505) design target; contact hallo@rout.be",
         "inspector_wasm": {"bytes": len(wasm), "sha256": sha256(wasm), "sri": sri(wasm)},
         "publisher": "ROUT / Delplanche"}, indent=2, sort_keys=True) + "\n")
-    put("sri.json", json.dumps({"assets/site.css": css_sri, "assets/inspector.js": js_sri,
+    put("sri.json", json.dumps({"assets/site.css": css_sri, "assets/chrome.css": CHROME_SRI,
+                                "assets/inspector.js": js_sri,
                                 "assets/inspector.wasm": sri(wasm)}, indent=2, sort_keys=True) + "\n")
     put("provenance.json", json.dumps({
         "builder": "site/tools/build.py", "epoch": EPOCH, "publisher": "ROUT / Delplanche",
@@ -687,7 +765,7 @@ dig +short MX routpost.eu; dig +short TXT routpost.eu; dig +short TXT _dmarc.rou
 
     # precompress text-like files
     for path in list(files):
-        if path.endswith((".html", ".css", ".js", ".json", ".txt", ".xml", ".svg",
+        if path.endswith((".html", ".md", ".css", ".js", ".json", ".txt", ".xml", ".svg",
                           ".webmanifest", ".sh")):
             data = files[path]
             import brotli
@@ -732,7 +810,7 @@ def main():
     pages = sum(1 for p in files if p.endswith(".html"))
     print(f"pages={pages} files={len(files)} bytes={sum(len(v) for v in files.values())}")
     print(f"wasm={len(wasm)}B sha256={sha256(wasm)}")
-    print("scenario masks:", [v["mask"] for v in verdicts])
+    print("scenario masks:", {lang: [v["mask"] for v in verdicts[lang]] for lang in LANGS})
     print(f"manifest sha256={sha256(files['MANIFEST.sha256'])} entries={len(files)-1}")
     print(f"tar.zst {tar_path.stat().st_size}B sha256={sha256(tar_path.read_bytes())}")
     print("double-build identical: PASS")
