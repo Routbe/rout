@@ -426,7 +426,10 @@ fn parse_sig_header(value: &str) -> Result<ParsedSig, DkimError> {
 ///   ignored. `t=` gets 300s of clock-skew allowance.
 /// - `h=` entries must be non-empty header names.
 fn check_dkim_tag_policy(parsed: &ParsedSig, now: Option<u64>) -> Result<(), DkimError> {
-    if parsed.tag("v") != Some("1") {
+    // v=1 must be the FIRST tag (RFC 6376 section 3.5), as the
+    // canonical verifier already requires; a v= buried later is a
+    // parser-differential shape, not a signature this engine emits.
+    if parsed.tags.first().map(|(k, v)| (k.as_str(), v.as_str())) != Some(("v", "1")) {
         return Err(DkimError::TagPolicyViolation);
     }
     if parsed.tag("c") != Some("relaxed/relaxed") {
@@ -491,7 +494,9 @@ fn check_dkim_tag_policy(parsed: &ParsedSig, now: Option<u64>) -> Result<(), Dki
             return Err(DkimError::TagPolicyViolation);
         }
         if let (Some(t), Some(x)) = (t, x) {
-            if x < t {
+            // x == t is a zero-length window; dkim_verify already
+            // treats x <= t as malformed, keep both verifiers equal.
+            if x <= t {
                 return Err(DkimError::TagPolicyViolation);
             }
         }
@@ -1057,6 +1062,10 @@ mod tests {
             ed_sig.replace("; h=", "; i=@evil.example; h="),
             ed_sig.replace("; h=", "; q=evil/method; h="),
             ed_sig.replace("s=s1;", "s=../../etc;"),
+            // v= not first.
+            ed_sig
+                .replacen("v=1; a=", "a=", 1)
+                .replace("; h=", "; v=1; h="),
         ] {
             assert_eq!(
                 verify(&msg, &evil, None, Some(&ed.verifying_key())),
@@ -1098,6 +1107,19 @@ mod tests {
                 None,
                 Some(&ed.verifying_key()),
                 2_500_000_000
+            ),
+            Err(DkimError::TagPolicyViolation)
+        );
+        // Zero-length window x == t is refused even with a clock
+        // inside the t= skew allowance.
+        let zero_window = ed_sig.replace("; h=", "; t=1500000000; x=1500000000; h=");
+        assert_eq!(
+            verify_at(
+                &msg,
+                &zero_window,
+                None,
+                Some(&ed.verifying_key()),
+                1_500_000_000
             ),
             Err(DkimError::TagPolicyViolation)
         );
