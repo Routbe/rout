@@ -24,6 +24,12 @@ hmac = { version = "=0.12.1", default-features = false }
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["alloc", "aes"] }
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
 rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "getrandom", "pkcs1v15"] }
+# Deepening 2 (SPF/DKIM/DMARC/ARC/DANE/MTA-STS/OpenPGP/HP):
+# aes for RFC 3394 key wrap, x25519-dalek for PKESK v6, argon2
+# for RFC 9580 Argon2id S2K. Exact pins like the rest.
+aes = { version = "=0.9.4", default-features = false }
+x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"] }
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 # Test-only RSA key generation RNG (already transitive via rsa).

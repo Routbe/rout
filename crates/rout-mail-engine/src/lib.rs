@@ -23,6 +23,21 @@
 //!   non-recycling of deleted aliases, crash rebuild.
 //! * [`mime`] — strict header-block parser (bare-LF rejection,
 //!   byte-exact round-trip) underpinning the rewrite/signing paths.
+//! * [`spf`] — RFC 7208 evaluator, Sans-IO DNS, 10-mechanism /
+//!   2-void limits, macro expansion, include/redirect loop guard.
+//! * [`dkim_verify`] — RFC 6376/8463 verification, all four
+//!   canonicalisations, DNS TXT key parsing, `l=` and duplicate
+//!   critical-header rejection.
+//! * [`dmarc`] — RFC 7489 record/alignment/policy, organisational
+//!   domain, ROUT linked pinning + reverse-alias binding.
+//! * [`arc_chain`] — RFC 8617 chain validation/sealing from raw
+//!   headers (full §5.1.1 seal scope, oldest-pass).
+//! * [`transport`] — DANE TLSA 3 1 1 / 2 1 1 only, MTA-STS
+//!   policy/TXT parsing and MX evaluation.
+//! * [`openpgp`] — RFC 9580 SKESK v6 / PKESK v6 X25519 / SEIPD v2
+//!   AES-256-GCM in RAM, zeroizing, caller-supplied entropy.
+//! * [`header_protection`] — RFC 9788 hp="cipher" construction,
+//!   HP-Outer receipts, exposure classification.
 //!
 //! Verification: unit tests per module, an end-to-end test driving
 //! SMTP -> firewall -> proxy -> DKIM/ARC, Kani bounded proofs for
@@ -32,10 +47,17 @@
 #![forbid(unsafe_code)]
 
 pub mod alias;
+pub mod arc_chain;
 pub mod dkim;
+pub mod dkim_verify;
+pub mod dmarc;
 pub mod firewall;
+pub mod header_protection;
 pub mod mime;
+pub mod openpgp;
 pub mod smtp;
+pub mod spf;
+pub mod transport;
 pub mod util;
 pub mod worm;
 

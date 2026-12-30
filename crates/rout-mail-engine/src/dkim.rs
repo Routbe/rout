@@ -498,9 +498,24 @@ pub fn arc_seal(
     let seal_empty = format!(
         "i={instance}; a=ed25519-sha256; c=relaxed/relaxed; d={domain}; s={selector}; cv={cv}; b="
     );
+    // RFC 8617 §5.1.1: seal scope is every ARC set up to and
+    // including this one, in increasing instance order, AAR/AMS/AS
+    // within a set. (First version sealed only prior seals; that
+    // was not RFC scope and is corrected here. cv=fail uses the
+    // §5.1.2 reduced scope: only the newest set.)
     let mut seal_input = Vec::new();
-    for p in prior {
-        seal_input.extend_from_slice(&canon_header_relaxed("ARC-Seal", p.seal.as_bytes()));
+    if cv != "fail" {
+        for p in prior {
+            seal_input.extend_from_slice(&canon_header_relaxed(
+                "ARC-Authentication-Results",
+                p.auth_results.as_bytes(),
+            ));
+            seal_input.extend_from_slice(&canon_header_relaxed(
+                "ARC-Message-Signature",
+                p.message_signature.as_bytes(),
+            ));
+            seal_input.extend_from_slice(&canon_header_relaxed("ARC-Seal", p.seal.as_bytes()));
+        }
     }
     seal_input.extend_from_slice(&canon_header_relaxed(
         "ARC-Authentication-Results",
@@ -583,6 +598,14 @@ pub fn arc_verify(
         let seal_parsed = parse_seal(&inst.seal)?;
         let mut seal_input = Vec::new();
         for p in &chain[..idx] {
+            seal_input.extend_from_slice(&canon_header_relaxed(
+                "ARC-Authentication-Results",
+                p.auth_results.as_bytes(),
+            ));
+            seal_input.extend_from_slice(&canon_header_relaxed(
+                "ARC-Message-Signature",
+                p.message_signature.as_bytes(),
+            ));
             seal_input.extend_from_slice(&canon_header_relaxed("ARC-Seal", p.seal.as_bytes()));
         }
         seal_input.extend_from_slice(&canon_header_relaxed(
