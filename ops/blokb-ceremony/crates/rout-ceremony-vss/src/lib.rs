@@ -19,3 +19,4 @@ mod kani_harnesses;
 pub mod root_policy;
 pub mod share_encoding;
 pub mod transcript;
+pub mod tuf_root;
