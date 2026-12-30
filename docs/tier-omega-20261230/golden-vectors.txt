@@ -1,0 +1,16 @@
+# Deterministic CBOR golden vectors (RFC 8949 Appendix A subset +
+# ROUT profile object). Format: name <hex>. Verified both directions
+# by `rout-verify golden` and tests/omega.rs (13/13).
+uint-0 00
+uint-23 17
+uint-24 1818
+uint-1000 1903e8
+neg--1 20
+neg--1000 3903e7
+text-ietf 6449455446
+array-123 83010203
+map-a1-b23 a26161016162820203
+bool-true f5
+bool-false f4
+null f6
+rout-attestation-head a361760163736571182a646b696e646b6174746573746174696f6e
