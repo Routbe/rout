@@ -1,5 +1,7 @@
 //! dudect-style timing-leak measurement for the GF(256) / Shamir
-//! paths. Two input classes (secret byte 0x00 vs 0xff) are timed
+//! paths, and (with `--features voprf`) the RFC 9497 VOPRF
+//! BlindEvaluate/Finalize paths: secret-key class 0x01.. vs
+//! 0xff.. must not separate in time. Two input classes (secret byte 0x00 vs 0xff) are timed
 //! interleaved; Welch's t-statistic over per-batch cycle counts
 //! must stay below |t| = 4.5 (the dudect threshold). A
 //! `--leaky-canary` mode runs a deliberately branchy multiply that
@@ -108,10 +110,58 @@ fn main() {
         let shares = split(&secret, 3, 5, &rand).unwrap();
         combine(&shares[..3], 3).unwrap()[0]
     });
-    if t1.abs() < 4.5 && t2.abs() < 4.5 && t3.abs() < 4.5 {
+    #[allow(unused_mut)] // mutated only under --features voprf
+    let mut ok = t1.abs() < 4.5 && t2.abs() < 4.5 && t3.abs() < 4.5;
+    #[cfg(feature = "voprf")]
+    {
+        ok &= voprf_dudect();
+    }
+    if ok {
         println!("dudect PASS: no timing leak detected");
     } else {
         println!("dudect FAIL: timing leak suspected");
         std::process::exit(1);
     }
+}
+
+/// VOPRF timing classes: two issuer keys (uniform bytes 0x01..
+/// vs 0xff..) blind-evaluating the same blinded element, and
+/// two blind scalars finalizing. Secret-dependent timing in
+/// scalar multiplication or proof generation would separate
+/// the classes. Only compiled with `--features voprf`; the CI
+/// dudect job (workflow outside this crate's paths) runs the
+/// default-feature example, so this section is a local gate —
+/// stated plainly in the README.
+#[cfg(feature = "voprf")]
+fn voprf_dudect() -> bool {
+    use rout_core_suite::voprf;
+    let sk0 = voprf::SecretKey::from_uniform(&[0x01u8; 64]).unwrap();
+    let sk1 = voprf::SecretKey::from_uniform(&[0xffu8; 64]).unwrap();
+    let state = voprf::blind(b"dudect-token", &[0x07u8; 64]).unwrap();
+    let blinded = state.blinded_element;
+    // Class byte selects the key; the selection branch is
+    // negligible next to the group arithmetic it gates.
+    let t_eval = measure("voprf blind_evaluate+proof", 30, |s| {
+        let sk = if s == 0 { &sk0 } else { &sk1 };
+        let (ev, proof) = voprf::blind_evaluate(sk, &blinded, &[0x09u8; 64]).unwrap();
+        ev[0] ^ proof.0[0]
+    });
+    let (ev, proof) = voprf::blind_evaluate(&sk0, &blinded, &[0x09u8; 64]).unwrap();
+    let pk = sk0.public_key();
+    let state0 = voprf::blind(b"dudect-token", &[0x01u8; 64]).unwrap();
+    let state1 = voprf::blind(b"dudect-token", &[0xffu8; 64]).unwrap();
+    let (ev0, proof0) =
+        voprf::blind_evaluate(&sk0, &state0.blinded_element, &[0x09u8; 64]).unwrap();
+    let (ev1, proof1) =
+        voprf::blind_evaluate(&sk0, &state1.blinded_element, &[0x09u8; 64]).unwrap();
+    let _ = (ev, proof);
+    let t_fin = measure("voprf finalize (verify+unblind)", 30, |s| {
+        let (state, ev, proof) = if s == 0 {
+            (&state0, &ev0, &proof0)
+        } else {
+            (&state1, &ev1, &proof1)
+        };
+        voprf::finalize(b"dudect-token", state, ev, &pk, proof).unwrap()[0]
+    });
+    t_eval.abs() < 4.5 && t_fin.abs() < 4.5
 }

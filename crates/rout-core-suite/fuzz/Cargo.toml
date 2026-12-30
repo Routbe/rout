@@ -39,4 +39,33 @@ test = false
 doc = false
 bench = false
 
+
+[[bin]]
+name = "fuzz_der_cms"
+path = "fuzz_targets/fuzz_der_cms.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_pdf_xref"
+path = "fuzz_targets/fuzz_pdf_xref.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_pdf_diff"
+path = "fuzz_targets/fuzz_pdf_diff.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_inflate"
+path = "fuzz_targets/fuzz_inflate.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]

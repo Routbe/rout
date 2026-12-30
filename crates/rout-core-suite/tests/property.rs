@@ -3,10 +3,13 @@
 //! to minimal counterexamples.
 
 use proptest::prelude::*;
+use rout_core_suite::cms::encode_der_length;
+use rout_core_suite::der;
 use rout_core_suite::encoding::{decode_share, encode_share};
 use rout_core_suite::gf256;
 use rout_core_suite::ledger::{pad, padme, unpad};
 use rout_core_suite::pdfsign::validate_ranges;
+use rout_core_suite::pdfxref::{apply_predictor, paeth, parse_number, Object};
 use rout_core_suite::shamir::{combine, split};
 
 proptest! {
@@ -82,5 +85,91 @@ proptest! {
             prop_assert_eq!(gap_start + gap_len, c);
             prop_assert!(c + d <= file_len);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn der_length_encode_decode_roundtrip(len in 0usize..=(1 << 24)) {
+        let mut out = Vec::new();
+        encode_der_length(len, &mut out);
+        let (decoded, hdr) = der::decode_length(out[0], &out[1..]).unwrap();
+        prop_assert_eq!(decoded, len);
+        prop_assert_eq!(hdr, out.len());
+        // Minimal: short form iff len < 128.
+        prop_assert_eq!(out.len() == 1, len < 128);
+    }
+
+    #[test]
+    fn der_integer_minimality_matches_rule(content in prop::collection::vec(any::<u8>(), 1..=8)) {
+        let redundant = content.len() > 1
+            && ((content[0] == 0x00 && content[1] & 0x80 == 0)
+                || (content[0] == 0xff && content[1] & 0x80 != 0));
+        prop_assert_eq!(der::check_integer(&content).is_ok(), !redundant);
+    }
+
+    #[test]
+    fn civil_time_roundtrip_bounds(
+        year in 1900i64..=2100,
+        month in 1u32..=12,
+        day in 1u32..=28,
+        hour in 0u32..=23,
+        min in 0u32..=59,
+        sec in 0u32..=59,
+    ) {
+        let t = der::civil_to_unix(year, month, day, hour, min, sec).unwrap();
+        // One day later is exactly +86400 (day <= 28 always
+        // exists in the next day within the same month or the
+        // civil algorithm handles the boundary via a fresh
+        // call only when day < 28).
+        if day < 28 {
+            let t2 = der::civil_to_unix(year, month, day + 1, hour, min, sec).unwrap();
+            prop_assert_eq!(t2 - t, 86_400);
+        }
+    }
+
+    #[test]
+    fn pdf_number_int_roundtrip(v in -1_000_000_000i64..=1_000_000_000) {
+        let text = v.to_string();
+        prop_assert_eq!(parse_number(text.as_bytes()).unwrap(), Object::Int(v));
+    }
+
+    #[test]
+    fn png_predictor_sub_roundtrip(row in prop::collection::vec(any::<u8>(), 1..=64)) {
+        // Encode one Sub-filtered row, decode must invert it.
+        let mut encoded = vec![1u8];
+        let mut prev = 0u8;
+        for &b in &row {
+            encoded.push(b.wrapping_sub(prev));
+            prev = b;
+        }
+        let decoded = apply_predictor(&encoded, 15, row.len(), 1, 8).unwrap();
+        prop_assert_eq!(decoded, row);
+    }
+
+    #[test]
+    fn paeth_always_an_input(a in any::<u8>(), b in any::<u8>(), c in any::<u8>()) {
+        let p = paeth(a, b, c);
+        prop_assert!(p == a || p == b || p == c);
+    }
+}
+
+#[cfg(feature = "voprf")]
+proptest! {
+    // Group arithmetic in debug builds: 32 cases keep the
+    // property meaningful without minutes of CI time.
+    #![proptest_config(ProptestConfig::with_cases(32))]
+    #[test]
+    fn voprf_blind_evaluate_finalize_agrees_with_evaluate(
+        input in prop::collection::vec(any::<u8>(), 0..=64),
+        seed in any::<u8>(),
+        blind_byte in 1u8..=255,
+    ) {
+        use rout_core_suite::voprf;
+        let sk = voprf::derive_key_pair(&[seed; 32], b"property").unwrap();
+        let state = voprf::blind(&input, &[blind_byte; 64]).unwrap();
+        let (ev, proof) = voprf::blind_evaluate(&sk, &state.blinded_element, &[0x77u8; 64]).unwrap();
+        let out = voprf::finalize(&input, &state, &ev, &sk.public_key(), &proof).unwrap();
+        prop_assert_eq!(out, voprf::evaluate(&sk, &input).unwrap());
     }
 }
