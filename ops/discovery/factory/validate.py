@@ -61,6 +61,36 @@ ck("mcp manifest read-only",mcp["tools"]==[] and mcp["org"]=="https://rout.be/#o
 # crop QA: central safe zone contains title area; simulate whatsapp square crop of og
 sample=sorted(og)[0]; im=Image.open(sample); crop=im.crop((285,0,915,630))
 ck("whatsapp centre crop non-blank",len(set(crop.resize((63,63)).getdata()))>5)
+# --- bounding-box / text-overflow validator ---
+# Independently recompute every drawn string's width from the layout
+# manifest with PIL and assert it sits inside its safe rect; assert full
+# (untruncated) definitions and diagram labels are present.
+from PIL import ImageDraw, ImageFont
+FD="/usr/share/fonts/truetype/dejavu/"
+_md=ImageDraw.Draw(Image.new("RGB",(8,8)))
+layout=json.load(open(f"{D}/qa/text-layout.json"))["entries"]
+ck("text-layout entries >=900",len(layout)>=900,str(len(layout)))
+overflow=[]; truncated=[]
+for e in layout:
+    w=_md.textlength(e["text"],font=ImageFont.truetype(FD+e["font"],e["size"])) \
+        if "wrapped_lines" not in e else max(
+        _md.textlength(l,font=ImageFont.truetype(FD+e["font"],e["size"]))
+        for l in e["wrapped_lines"])
+    x0,y0,x1,y1=e["safe"]
+    if e["x"]<x0 or e["y"]<y0 or e["x"]+w>x1+0.6 or e["y"]+e["h"]>y1+0.6:
+        overflow.append((e["file"],e["label"],round(w),e["safe"]))
+    if "…" in e["text"] or e["text"].endswith("..."): truncated.append(e["file"])
+    if "wrapped_lines" in e and "".join(e["wrapped_lines"]).replace(" ","")!=e["text"].replace(" ",""):
+        truncated.append((e["file"],e["label"],"wrap-loss"))
+ck("text-overflow 0 (bbox recomputed)",not overflow,str(overflow[:4]))
+ck("text-truncation 0 (no ellipsis/wrap-loss)",not truncated,str(truncated[:4]))
+defs=[e for e in layout if e["label"]=="definition-full"]
+ck("full definitions on 192 previews",len(defs)==192 and all(
+    e["text"] in [p["definition"] for p in truth["products"]] for e in defs),str(len(defs)))
+boxes=[e for e in layout if e["label"].startswith("box[") and e["label"].endswith("-full")]
+ck("diagram box labels full 8 renders",len(boxes)==(6+5+5+5)*2,str(len(boxes)))
+titles=[e for e in layout if e["label"]=="title" and "/" in e["file"] and "diagram" not in e["file"]]
+ck("preview titles 192+fallback",len(titles)==193,str(len(titles)))
 fails=[c for c in checks if not c[1]]
 for n,ok,d in checks: print(("PASS " if ok else "FAIL ")+n+(" | "+d if d else ""))
 print(f"TOTAL {len(checks)-len(fails)}/{len(checks)} PASS, {len(fails)} FAIL")

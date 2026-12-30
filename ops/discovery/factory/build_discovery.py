@@ -102,6 +102,59 @@ def solid(size,bg,color,frac=0.72):
     img=Image.new("RGBA",(size,size),bg+(255,)); img.alpha_composite(rabbit_img(size,color,frac)); return img
 def rgb(c): return tuple(int(c[i:i+2],16) for i in (1,3,5))
 
+# --- text layout: wrap + autofit, every drawn string recorded for the
+# bounding-box validator (factory/validate.py recomputes widths from
+# dist/qa/text-layout.json and fails on any overflow/truncation). ---
+LAYOUT=[]
+FONT_FILES={"serif":"DejaVuSerif-Bold.ttf","sans":"DejaVuSans.ttf",
+            "sansb":"DejaVuSans-Bold.ttf","mono":"DejaVuSansMono.ttf"}
+FONT_FNS={"serif":SERIF,"sans":SANS,"sansb":SANSB,"mono":MONO}
+_measure=ImageDraw.Draw(Image.new("RGB",(8,8)))
+def text_w(text,kind,size): return _measure.textlength(text,font=FONT_FNS[kind](size))
+def wrap_lines(text,kind,size,max_w):
+    # break opportunities: spaces, and after + / - inside long tokens
+    # (e.g. Ed25519+ML-DSA, rout.be/@handle) so no word can overflow.
+    tokens=[]
+    for word in text.split(" "):
+        parts=re.split(r"(?<=[+/\-])",word)
+        for i,p in enumerate(parts):
+            if p: tokens.append(p if i==0 else p)
+        tokens.append(" ")
+    if tokens and tokens[-1]==" ": tokens.pop()
+    lines=[]; cur=""
+    for tok in tokens:
+        trial=cur+tok
+        if cur.strip() and text_w(trial.rstrip(),kind,size)>max_w:
+            lines.append(cur.rstrip()); cur=tok.lstrip() if tok!=" " else ""
+        else: cur=trial
+    if cur.strip(): lines.append(cur.rstrip())
+    return lines
+def draw_fitted(d,ctx,label,text,kind,size,x,y,max_w,fill,safe,min_size=14,align="left"):
+    """Shrink font until the single line fits max_w; record bbox. Never truncates."""
+    s=size
+    while s>min_size and text_w(text,kind,s)>max_w: s-=1
+    w=text_w(text,kind,s)
+    assert w<=max_w,(ctx,label,text,w,max_w)
+    dx=x if align=="left" else x+(max_w-w)/2
+    d.text((dx,y),text,font=FONT_FNS[kind](s),fill=fill)
+    LAYOUT.append({"file":ctx,"label":label,"text":text,"font":FONT_FILES[kind],
+                   "size":s,"x":round(dx,1),"y":y,"w":round(w,1),"h":round(s*1.25,1),
+                   "safe":safe})
+    return s
+def draw_wrapped(d,ctx,label,text,kind,size,x,y,max_w,fill,safe,line_h=None,max_lines=4,min_size=16):
+    """Word-wrap full text (no slicing/ellipsis); shrink until <=max_lines."""
+    s=size
+    while s>min_size and len(wrap_lines(text,kind,s,max_w))>max_lines: s-=1
+    lines=wrap_lines(text,kind,s,max_w)
+    assert len(lines)<=max_lines and "".join(lines).replace(" ","")==text.replace(" ",""),(ctx,label,lines)
+    lh=line_h or int(s*1.32)
+    for i,line in enumerate(lines):
+        draw_fitted(d,ctx,f"{label}[{i}]",line,kind,s,x,y+i*lh,max_w,fill,safe,min_size=min_size)
+    LAYOUT.append({"file":ctx,"label":label+"-full","text":text,"font":FONT_FILES[kind],
+                   "size":s,"x":x,"y":y,"w":round(max(text_w(l,kind,s) for l in lines),1),
+                   "h":lh*len(lines),"safe":safe,"wrapped_lines":lines})
+    return y+lh*len(lines)
+
 src_svg=open(os.path.join(ROOT,"logo-source.svg")).read()
 bimi_svg=open(os.path.join(ROOT,"bimi-source.svg")).read()
 path_d=re.search(r'<path d="([^"]+)"',src_svg).group(1)
@@ -206,6 +259,8 @@ input[type=range]::-moz-range-thumb{{width:44px;height:44px;border-radius:0;back
             for page in prod["pages"]:
                 title=PAGE_TITLES[page][lang]
                 for (W,H,tag) in [(1200,630,"og"),(1200,1200,"square")]:
+                    ctx=f"{dom}/{lang}-{page}-{tag}"
+                    safe=[64,64,W-64,H-64]; inner_w=W-160  # text zone x=80..W-80
                     img=Image.new("RGB",(W,H),PAPER); d=ImageDraw.Draw(img)
                     d.rectangle([0,0,8,H],fill=acc)                      # 8px brand band
                     for x in range(0,W,100): d.line([x,0,x,H],fill=GRID,width=1)
@@ -213,14 +268,23 @@ input[type=range]::-moz-range-thumb{{width:44px;height:44px;border-radius:0;back
                     d.rectangle([48,48,W-48,H-48],outline=INK,width=2)
                     rb=rabbit_img(150,INK,0.95); img.paste(rb,(80,80),rb)
                     wm=prod["wordmark"]; x=260
-                    d.text((x,105),wm[0],font=SERIF(64),fill=INK); x+=d.textlength(wm[0],font=SERIF(64))
-                    if wm[1]:
-                        d.text((x,105),wm[1],font=SERIF(64),fill=acc); x+=d.textlength(wm[1],font=SERIF(64))
-                    d.text((x,105),wm[2],font=SERIF(64),fill=GREY)
-                    d.text((80,300),title,font=SERIF(84 if tag=="og" else 96),fill=INK)
-                    d.text((80,430 if tag=="og" else 460),prod["definition"][:72],font=SANS(30),fill=GREY)
-                    d.text((80,H-110),f"{dom}  //  {lang.upper()}  //  ROUT / Delplanche  //  0 tracking",
-                           font=MONO(26),fill=acc)
+                    # wordmark as one fitted unit, segments keep their colours
+                    wm_text="".join(wm); wm_size=64
+                    while wm_size>20 and text_w(wm_text,"serif",wm_size)>W-80-260: wm_size-=1
+                    for seg,col in [(wm[0],INK),(wm[1],acc),(wm[2],GREY)]:
+                        if not seg: continue
+                        draw_fitted(d,ctx,"wordmark",seg,"serif",wm_size,x,105,
+                                    W-80-x,col,safe,min_size=wm_size)
+                        x+=text_w(seg,"serif",wm_size)
+                    draw_fitted(d,ctx,"title",title,"serif",84 if tag=="og" else 96,
+                                80,270 if tag=="og" else 330,inner_w,INK,safe)
+                    # full definition, wrapped - never sliced (was [:72] overflow)
+                    draw_wrapped(d,ctx,"definition",prod["definition"],"sans",28,
+                                 80,392 if tag=="og" else 500,inner_w,GREY,safe,
+                                 line_h=37,max_lines=3)
+                    draw_fitted(d,ctx,"footer",
+                                f"{dom}  //  {lang.upper()}  //  ROUT / Delplanche  //  0 tracking",
+                                "mono",26,80,H-110,inner_w,acc,safe)
                     data=png_bytes(img)
                     h=sha(data)[:10]
                     rel=f"{dom}/assets/preview/{lang}-{page}-{tag}-{h}.png"
@@ -236,10 +300,11 @@ input[type=range]::-moz-range-thumb{{width:44px;height:44px;border-radius:0;back
         counts[dom]={"pages":len(prod["pages"]),"previews":len(prod["pages"])*4*2}
     # neutral zero-leak fallback card
     img=Image.new("RGB",(1200,630),PAPER); d=ImageDraw.Draw(img)
+    safe=[64,64,1200-64,630-64]
     d.rectangle([0,0,8,630],fill=INK); rb=rabbit_img(150,INK,0.95); img.paste(rb,(80,80),rb)
-    d.text((260,105),"rout",font=SERIF(64),fill=INK)
-    d.text((80,300),"Private or expired",font=SERIF(72),fill=INK)
-    d.text((80,520),"ROUT / Delplanche // no preview data",font=MONO(26),fill=GREY)
+    draw_fitted(d,"shared/fallback","wordmark","rout","serif",64,260,105,860,INK,safe)
+    draw_fitted(d,"shared/fallback","title","Private or expired","serif",72,80,300,1040,INK,safe)
+    draw_fitted(d,"shared/fallback","footer","ROUT / Delplanche // no preview data","mono",26,80,520,1040,GREY,safe)
     w("shared/preview-fallback-1200x630.png",png_bytes(img))
     # ---- DIAGRAMS ----
     diagrams=[
@@ -257,14 +322,29 @@ input[type=range]::-moz-range-thumb{{width:44px;height:44px;border-radius:0;back
             s=W/1600; img=Image.new("RGB",(W,H),PAPER); d=ImageDraw.Draw(img)
             for x in range(0,W,int(100*s)): d.line([x,0,x,H],fill=GRID,width=1)
             for y in range(0,H,int(100*s)): d.line([0,y,W,y],fill=GRID,width=1)
-            d.text((int(80*s),int(60*s)),title,font=SERIF(int(56*s)),fill=INK)
-            d.text((int(80*s),int(140*s)),"ROUT / Delplanche // https://rout.be/#org",font=MONO(int(26*s)),fill=GREY)
+            ctx=f"diagram/{slug}-{W}x{H}"; safe=[int(64*s),int(48*s),W-int(64*s),H-int(48*s)]
+            draw_fitted(d,ctx,"title",title,"serif",int(56*s),int(80*s),int(60*s),
+                        W-int(160*s),INK,safe)
+            draw_fitted(d,ctx,"subtitle","ROUT / Delplanche // https://rout.be/#org","mono",
+                        int(26*s),int(80*s),int(140*s),W-int(160*s),GREY,safe)
             n=len(boxes); bw=int((W-160*s-(n-1)*40*s)/n); y0=int(360*s); bh=int(220*s)
             for i,b in enumerate(boxes):
                 x0=int(80*s+i*(bw+40*s))
                 d.rectangle([x0,y0,x0+bw,y0+bh],fill=CARD,outline=INK,width=max(2,int(2*s)))
-                for j,line in enumerate(b.split("\n")):
-                    d.text((x0+int(16*s),y0+int(30*s)+j*int(36*s)),line,font=SANSB(int(27*s)),fill=INK)
+                # wrap + autofit label inside its own box (was fixed 27px overflow)
+                inner=bw-int(32*s); bsafe=[x0+int(8*s),y0+int(8*s),x0+bw-int(8*s),y0+bh-int(8*s)]
+                flat=b.replace("\n"," ")
+                size=int(27*s)
+                while size>int(15*s) and len(wrap_lines(flat,"sansb",size,inner))>4: size-=1
+                lines=wrap_lines(flat,"sansb",size,inner)
+                lh=int(size*1.35); ty=y0+(bh-lh*len(lines))//2
+                for j,line in enumerate(lines):
+                    draw_fitted(d,ctx,f"box[{i}]",line,"sansb",size,x0+int(16*s),
+                                ty+j*lh,inner,INK,bsafe,min_size=int(15*s),align="center")
+                LAYOUT.append({"file":ctx,"label":f"box[{i}]-full","text":flat,
+                               "font":FONT_FILES["sansb"],"size":size,"x":x0+int(16*s),
+                               "y":ty,"w":inner,"h":lh*len(lines),"safe":bsafe,
+                               "wrapped_lines":lines})
                 if i<n-1:
                     ax=x0+bw+int(6*s); ay=y0+bh//2
                     d.line([ax,ay,ax+int(28*s),ay],fill=INK,width=max(2,int(3*s)))
@@ -298,11 +378,25 @@ input[type=range]::-moz-range-thumb{{width:44px;height:44px;border-radius:0;back
     w("image-objects.jsonld",json.dumps(io_objs,indent=1))
     # ---- Caddy fragment: md negotiation, CORP, Link ----
     w("rout-ops/caddy-discovery.fragment","""# Discovery: markdown negotiation + preview CORP (generated)
-@md header Accept *text/markdown*
+@mdroot {
+  header Accept *text/markdown*
+  path / /nl/ /fr/ /de/
+}
+handle @mdroot {
+  header Vary Accept
+  header Content-Type "text/markdown; charset=utf-8"
+  rewrite * {path}index.md
+  file_server
+}
+@md {
+  header Accept *text/markdown*
+  path *.html
+}
 handle @md {
   header Vary Accept
-  header Link "</index.md>; rel=alternate; type=text/markdown"
-  rewrite * {path}.md
+  header Content-Type "text/markdown; charset=utf-8"
+  uri strip_suffix .html
+  rewrite * {uri}.md
   file_server
 }
 @preview path /assets/preview/* /assets/og-* /assets/bimi.svg /assets/favicon* /assets/apple-touch-icon.png /.well-known/*
@@ -359,6 +453,9 @@ www.{dom}. 300 IN HTTPS 1 . alpn="h3,h2"
           "Index governance in truth graph. AVIF and C2PA signing BLOCKED in sandbox "
           "(no encoder/certificate); WebP+PNG and C2PA template shipped. "
           "DNS fragments declarative only; no live apply. Stand-by after delivery until Fase 0.\n")
+    # text-layout manifest for the bounding-box validator
+    w("qa/text-layout.json",json.dumps(
+      {"schema":"rout-text-layout/1","entries":LAYOUT},indent=1,ensure_ascii=False))
     # manifest of dist
     entries=[]
     for dp,_,fns in os.walk(OUT):
