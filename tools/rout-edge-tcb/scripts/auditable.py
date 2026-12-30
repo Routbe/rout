@@ -47,8 +47,25 @@ def main():
     payload = json.dumps({"packages": pkgs}, separators=(",", ":")).encode()
     comp = zlib.compress(payload, 9)
     open("/tmp/dep-v0.zlib", "wb").write(comp)
+    # If the real cargo-auditable plugin already embedded
+    # .dep-v0 (CI path), update it in place; --add-section
+    # refuses duplicates. Verify the plugin payload first.
+    hdr0 = subprocess.run(["readelf", "-S", binary],
+                          capture_output=True, text=True).stdout
+    if ".dep-v0" in hdr0:
+        subprocess.run(
+            ["objcopy", "--dump-section", ".dep-v0=/tmp/dep-v0.plugin",
+             binary, "/dev/null"], check=True)
+        plugin = json.loads(zlib.decompress(open("/tmp/dep-v0.plugin", "rb").read()))
+        names = sorted(p["name"] for p in plugin["packages"])
+        ours = sorted(p["name"] for p in pkgs)
+        print(f"cargo-auditable plugin .dep-v0 present: {len(names)} packages")
+        assert names == ours, (names, ours)
+        op = "--update-section"
+    else:
+        op = "--add-section"
     subprocess.run(
-        ["objcopy", "--add-section", ".dep-v0=/tmp/dep-v0.zlib",
+        ["objcopy", op, ".dep-v0=/tmp/dep-v0.zlib",
          "--set-section-flags", ".dep-v0=readonly,data", binary, out],
         check=True,
     )
