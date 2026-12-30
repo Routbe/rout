@@ -1,0 +1,50 @@
+[package]
+name = "rout-mail-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT MAIL zero-disk engine: strict RFC 5321 SMTP state machine, synchronous RAM-only proxy core, default-deny sender firewall, reverse aliases, SRS/ARC/dual-DKIM, WORM Merkle tombstones (ROUT / Delplanche)"
+rust-version = "1.87"
+
+# Exact pins, matching the versions already pinned elsewhere in this
+# repository where the same crate is used (sha2/hmac/aes-gcm/
+# ed25519-dalek/zeroize/subtle in crates/rout-crypto-core). rsa 0.10
+# is new to the tree and is the only addition needed for DKIM
+# rsa-sha256; it pulls the digest-0.11 line, hence the renamed
+# sha2-11 used solely to name the DigestInfo algorithm for
+# PKCS#1 v1.5. All hashing in this crate itself is sha2 0.10.
+# The committed Cargo.lock is the reproducible dependency set.
+[dependencies]
+zeroize = { version = "=1.8.2", features = ["alloc"] }
+subtle = { version = "=2.6.1", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
+sha2-11 = { package = "sha2", version = "=0.11.3", default-features = false }
+hmac = { version = "=0.12.1", default-features = false }
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["alloc", "aes"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "getrandom", "pkcs1v15"] }
+
+[dev-dependencies]
+# Test-only RSA key generation RNG (already transitive via rsa).
+getrandom = { version = "=0.4.4" }
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "getrandom", "pkcs1v15"] }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[lints.clippy]
+# The engine parses hostile network input; panicking paths are bugs.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

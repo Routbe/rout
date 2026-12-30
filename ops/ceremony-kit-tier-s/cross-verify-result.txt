@@ -1,0 +1,2 @@
+cases=10000 splits_bit_identical=10000 rust_combines=10000 encodes_identical=10000 subsets_checked=10931 negatives_both_refuse=696 commitment_offline_checks=45918
+CROSS-VERIFY PASS
