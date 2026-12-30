@@ -19,3 +19,6 @@ opt-level = 3
 [dev-dependencies]
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
 fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

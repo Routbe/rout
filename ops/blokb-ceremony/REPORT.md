@@ -48,3 +48,28 @@ zeroize 1.8.2. Cargo.lock committed with the crate.
 - Transcript/root-metadata canonical bytes for root rotations are
   policy-validated here; wiring them into the transparency log /
   TUF repository layout is future work, not done.
+
+## Blok B verify addendum (2026-12-30, Track C)
+Independent re-verification found and fixed three Feldman holes:
+empty commitment set verified vacuously, `k=1` dealt share==seed,
+and a zero coefficient (identity commitment) silently lowered the
+threshold. `verify_share` now validates shape (k>=2, limbs 1/2/4,
+exact row lengths), rejects identity commitments
+(`DegenerateCommitment`), evaluates every limb before deciding
+(no first-limb timing exit), and `deal` refuses degenerate
+dealings and zeroizes coefficients. Regression test
+`degenerate_and_empty_commitments_rejected`.
+- Python cross-check (second implementation: pure-Python scalar
+  math + libsodium Ristretto255, no dalek code):
+  `feldman_vectors 10000 | feldman_python_verify.py` ->
+  cases=10000 shares=36668 forgeries_rejected=10000
+  reconstructions=20000 PASS, byte-for-byte commitments/shares.
+- Kani 0.68: 2/2 harnesses SUCCESSFUL (shape + deal-parameter
+  validators, exact acceptance). Ristretto arithmetic is dalek's
+  and deliberately not in CBMC scope; covered by the Python check.
+- dudect (`examples/dudect_verify.rs`, statistical not proof):
+  valid/forged-first/forged-last means 3.12/3.26/3.00 ms,
+  Welch t forged-first-vs-last 1.98, valid-vs-forged -1.06 (< 4.5).
+- `spec/FASE0-DRAAIBOEK.md`: Fase 0 ceremony + gen60/61a/61b/62
+  gate chain. Design only; production gen59 frozen, owner GO per
+  step, nothing executed.

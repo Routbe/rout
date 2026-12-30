@@ -135,3 +135,54 @@ fn malformed_and_threshold_rules() {
     let dbg = format!("{:?}", shares[0]);
     assert!(dbg.contains("limbs: 2") && !dbg.contains(&format!("{:02x}", shares[0].y[0][0])));
 }
+
+#[test]
+fn degenerate_and_empty_commitments_rejected() {
+    // Regression (Blok B verify): an empty commitment set used to
+    // verify any empty share vacuously, k=1 dealt share==seed, and
+    // a zero coefficient (identity commitment) silently lowered
+    // the threshold. All must fail closed.
+    let empty_share = Share { x: 1, y: vec![] };
+    let empty_comm = Commitments {
+        k: 2,
+        limbs: vec![],
+    };
+    assert_eq!(
+        verify_share(&empty_share, &empty_comm),
+        Err(Error::MalformedCommitment)
+    );
+    assert_eq!(
+        combine_verified(
+            &[empty_share.clone(), Share { x: 2, y: vec![] }],
+            &empty_comm
+        ),
+        Err(Error::MalformedCommitment)
+    );
+    let mut rng = Rng(99);
+    let seed = rng.bytes(32);
+    assert_eq!(deal(&seed, 1, 3, &[]).unwrap_err(), Error::BadThreshold);
+    // Zero seed limb -> identity C0 -> refused at deal time.
+    let mut zero_limb = vec![0u8; 16];
+    zero_limb.extend_from_slice(&rng.bytes(16));
+    assert_eq!(
+        deal(&zero_limb, 2, 3, &rng.bytes(128)).unwrap_err(),
+        Error::DegenerateCommitment
+    );
+    // Identity commitment injected into a valid set -> refused,
+    // not merely a forged-share mismatch.
+    let (shares, mut comm) = deal(&seed, 2, 3, &rng.bytes(128)).unwrap();
+    comm.limbs[0][1] = [0u8; 32]; // Ristretto identity encoding
+    assert_eq!(
+        verify_share(&shares[0], &comm),
+        Err(Error::DegenerateCommitment)
+    );
+    // 3-limb shape (48 B seed) is not a supported shape.
+    let (shares, mut comm) = deal(&seed, 2, 3, &rng.bytes(128)).unwrap();
+    comm.limbs.push(comm.limbs[0].clone());
+    let mut share3 = shares[0].clone();
+    share3.y.push(shares[0].y[0]);
+    assert_eq!(
+        verify_share(&share3, &comm),
+        Err(Error::MalformedCommitment)
+    );
+}

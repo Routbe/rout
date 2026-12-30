@@ -13,5 +13,7 @@
 #![forbid(unsafe_code)]
 
 pub mod feldman;
+#[cfg(kani)]
+mod kani_harnesses;
 pub mod root_policy;
 pub mod transcript;

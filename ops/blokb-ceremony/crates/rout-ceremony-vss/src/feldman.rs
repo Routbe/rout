@@ -61,6 +61,33 @@ pub enum Error {
     MalformedCommitment,
     /// Share does not satisfy the Feldman equation.
     ForgedShare,
+    /// A coefficient is zero: its commitment is the identity and the
+    /// effective threshold is lower than `k` (for `k=2`, `a_1=0`
+    /// makes every share equal the seed). Dealer must resample.
+    DegenerateCommitment,
+}
+
+/// Pure shape validation, separated so Kani can prove it without
+/// dragging Ristretto arithmetic into CBMC. A commitment set is
+/// well-formed iff `2 <= k <= MAX_SHARES`, the limb count is one of
+/// the supported seed shapes (1, 2 or 4 limbs = 16/32/64 B; an empty
+/// set must never verify vacuously), and every limb row holds
+/// exactly `k` commitments.
+pub fn commitments_shape_ok(k: u8, limb_count: usize, row_lens: &[usize]) -> bool {
+    (2..=MAX_SHARES).contains(&k)
+        && matches!(limb_count, 1 | 2 | 4)
+        && row_lens.len() == limb_count
+        && row_lens.iter().all(|&len| len == k as usize)
+}
+
+/// Pure `deal` parameter validation (Kani-provable, see above).
+/// `k >= 2`: threshold 1 is not sharing, the sole share IS the seed.
+pub fn deal_params_ok(seed_len: usize, k: u8, n: u8, randomness_len: usize) -> bool {
+    matches!(seed_len, 16 | 32 | 64)
+        && k >= 2
+        && n >= k
+        && n <= MAX_SHARES
+        && randomness_len == (k as usize - 1) * (seed_len / LIMB_LEN) * 64
 }
 
 /// Published commitments: `commitments[limb][j] = a_{limb,j} * G`,
@@ -116,16 +143,17 @@ pub fn deal(
     n: u8,
     randomness: &[u8],
 ) -> Result<(Vec<Share>, Commitments), Error> {
-    if k == 0 || n == 0 || k > n || n > MAX_SHARES {
-        return Err(Error::BadThreshold);
-    }
     if !matches!(seed.len(), 16 | 32 | 64) {
         return Err(Error::BadSeedLen);
+    }
+    if k < 2 || n < k || n > MAX_SHARES {
+        return Err(Error::BadThreshold);
     }
     let limbs = seed.len() / LIMB_LEN;
     if randomness.len() != (k as usize - 1) * limbs * 64 {
         return Err(Error::BadRandomnessLen);
     }
+    debug_assert!(deal_params_ok(seed.len(), k, n, randomness.len()));
     // coeffs[limb][j], j=0 is the secret limb.
     let mut coeffs: Vec<Vec<Scalar>> = Vec::with_capacity(limbs);
     for limb in 0..limbs {
@@ -136,6 +164,16 @@ pub fn deal(
             row.push(coeff_scalar(&randomness[off..off + 64]));
         }
         coeffs.push(row);
+    }
+    // A zero coefficient (zero seed limb or a_1=0 from biased/reused
+    // randomness) collapses the threshold; refuse to deal it.
+    if coeffs.iter().flatten().any(|a| *a == Scalar::ZERO) {
+        for row in coeffs.iter_mut() {
+            for a in row.iter_mut() {
+                *a = Scalar::ZERO;
+            }
+        }
+        return Err(Error::DegenerateCommitment);
     }
     let commitments = Commitments {
         k,
@@ -162,6 +200,11 @@ pub fn deal(
         }
         shares.push(Share { x, y });
     }
+    for row in coeffs.iter_mut() {
+        for a in row.iter_mut() {
+            *a = Scalar::ZERO;
+        }
+    }
     Ok((shares, commitments))
 }
 
@@ -187,23 +230,33 @@ pub fn verify_share(share: &Share, commitments: &Commitments) -> Result<(), Erro
     if share.x == 0 || share.x > MAX_SHARES {
         return Err(Error::MalformedShare);
     }
-    if commitments.k == 0 || share.y.len() != commitments.limbs.len() {
+    let row_lens: Vec<usize> = commitments.limbs.iter().map(|r| r.len()).collect();
+    if share.y.len() != commitments.limbs.len()
+        || !commitments_shape_ok(commitments.k, commitments.limbs.len(), &row_lens)
+    {
         return Err(Error::MalformedCommitment);
     }
     let xs = Scalar::from(share.x as u64);
+    // Evaluate EVERY limb before deciding: an early exit on limb 0
+    // would make accept/reject timing depend on which limb forged.
+    let mut forged = false;
     for (limb, row) in commitments.limbs.iter().enumerate() {
-        if row.len() != commitments.k as usize {
-            return Err(Error::MalformedCommitment);
-        }
         let y = parse_share_scalar(&share.y[limb])?;
         // RHS by Horner over points: ((C_{k-1})*x + C_{k-2})*x + ... + C_0
         let mut rhs = RistrettoPoint::default();
         for c in row.iter().rev() {
-            rhs = rhs * xs + parse_point(c)?;
+            let point = parse_point(c)?;
+            if point == RistrettoPoint::default() {
+                return Err(Error::DegenerateCommitment);
+            }
+            rhs = rhs * xs + point;
         }
         if y * RISTRETTO_BASEPOINT_POINT != rhs {
-            return Err(Error::ForgedShare);
+            forged = true;
         }
+    }
+    if forged {
+        return Err(Error::ForgedShare);
     }
     Ok(())
 }
@@ -227,8 +280,9 @@ pub fn verify_set(shares: &[Share], commitments: &Commitments) -> Result<(), Err
 /// beyond `k` are verified too, then ignored for interpolation.
 pub fn combine_verified(shares: &[Share], commitments: &Commitments) -> Result<Vec<u8>, Error> {
     let k = commitments.k as usize;
-    if k == 0 {
-        return Err(Error::BadThreshold);
+    let row_lens: Vec<usize> = commitments.limbs.iter().map(|r| r.len()).collect();
+    if !commitments_shape_ok(commitments.k, commitments.limbs.len(), &row_lens) {
+        return Err(Error::MalformedCommitment);
     }
     if shares.len() < k {
         return Err(Error::InsufficientShares);
