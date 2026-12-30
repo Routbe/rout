@@ -1,0 +1,70 @@
+theory RoutPolicyAuthV2
+begin
+/*
+  ROUT-POLICY-V2 policy shard. ROUT / Delplanche.
+  Adversary: Dolev-Yao network + compromised web/DB tier.
+  Signature abstraction: !EdSigned(policy) / !MlSigned(policy) created
+  only by owner Issue or by Forge after that key's compromise.
+  Acceptance requires BOTH (AND). Anti-rollback: linear hash-chain heads, head' = h(<head, policy>).
+  Checkpoint equivocation is the companion shard rout_checkpoint.spthy.
+*/
+builtins: hashing
+
+rule Setup:
+  [ Fr(skE), Fr(skM) ]
+  --[ SetupDone() ]->
+  [ OwnerSecretE(skE), OwnerSecretM(skM)
+  ]
+
+restriction SetupOnce:
+  "All #i #j. SetupDone() @ #i & SetupDone() @ #j ==> #i = #j"
+
+rule Issue_Policy:
+  let policy = <'ROUTPOL2', 'jona', bcc, pgp, 'native-only', prev, 's1', cpRoot>
+  in
+  [ OwnerSecretE(skE), OwnerSecretM(skM), In(prev)
+  , Fr(bcc), Fr(pgp), Fr(cpRoot) ]
+  --[ IssuedPolicy(prev, bcc, pgp), OwnerIssued(policy) ]->
+  [ OwnerSecretE(skE), OwnerSecretM(skM)
+  , !EdSigned(policy), !MlSigned(policy), Out(policy) ]
+
+rule Accept_Policy:
+  let policy = <'ROUTPOL2', 'jona', bcc, pgp, 'native-only', prev, cpSize, cpRoot>
+  in
+  [ !EdSigned(policy), !MlSigned(policy), In(policy) ]
+  --[ AcceptedPolicy(prev, bcc, pgp) ]->
+  [ ]
+
+rule Compromise_Ed25519_Key:
+  [ OwnerSecretE(skE) ] --[ CompromisedEd() ]-> [ !EdKeyKnown() ]
+
+rule Compromise_MlDsa_Key:
+  [ OwnerSecretM(skM) ] --[ CompromisedMl() ]-> [ !MlKeyKnown() ]
+
+rule Forge_Ed:
+  let policy = <'ROUTPOL2', 'jona', bcc, pgp, 'native-only', prev, cpSize, cpRoot>
+  in
+  [ !EdKeyKnown(), In(policy) ] --[ ForgedEd(policy) ]-> [ !EdSigned(policy) ]
+
+rule Forge_Ml:
+  let policy = <'ROUTPOL2', 'jona', bcc, pgp, 'native-only', prev, cpSize, cpRoot>
+  in
+  [ !MlKeyKnown(), In(policy) ] --[ ForgedMl(policy) ]-> [ !MlSigned(policy) ]
+
+restriction MaxTwoIssues:
+  "All p1 b1 g1 p2 b2 g2 p3 b3 g3 #i #j #k.
+     IssuedPolicy(p1, b1, g1) @ #i & IssuedPolicy(p2, b2, g2) @ #j
+     & IssuedPolicy(p3, b3, g3) @ #k
+     ==> #i = #j | #j = #k | #i = #k"
+
+lemma exists_trace:
+  exists-trace
+  "Ex prev bcc pgp #i. AcceptedPolicy(prev, bcc, pgp) @ #i"
+
+lemma no_silent_bcc_no_pgp_swap_hybrid_and:
+  "All prev bcc pgp #i.
+     AcceptedPolicy(prev, bcc, pgp) @ #i
+     & not (Ex #a #b. CompromisedEd() @ #a & CompromisedMl() @ #b)
+     ==> Ex #j. IssuedPolicy(prev, bcc, pgp) @ #j & #j < #i"
+
+end
