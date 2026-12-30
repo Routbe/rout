@@ -147,3 +147,59 @@ fn mime_header_name_validity() {
         assert!(!valid_header_name(name));
     }
 }
+
+// --- Deepening 2 harnesses ---------------------------------------
+
+#[kani::proof]
+fn tlsa_only_311_211_acceptable() {
+    // For every parameter triple, acceptance is exactly
+    // (3,1,1) or (2,1,1): no PKIX usage, no full-cert selector,
+    // no SHA-512/exact matching can slip through.
+    let usage: u8 = kani::any();
+    let selector: u8 = kani::any();
+    let matching: u8 = kani::any();
+    let accepted = crate::transport::tlsa_acceptable(usage, selector, matching);
+    assert_eq!(
+        accepted,
+        (usage == 3 || usage == 2) && selector == 1 && matching == 1
+    );
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn mx_wildcard_matches_one_label_only() {
+    // Symbolic host against "*.eu": a match implies exactly one
+    // leftmost label (no dot in it) and the ".eu" suffix.
+    let len: usize = kani::any();
+    kani::assume(len <= 8);
+    let mut host = [0u8; 8];
+    for b in host.iter_mut() {
+        *b = kani::any();
+    }
+    let host = &host[..len];
+    if crate::transport::mx_matches(b"*.eu", host) {
+        assert!(len > 3);
+        assert!(host[len - 3..].eq_ignore_ascii_case(b".eu"));
+        for &c in &host[..len - 3] {
+            assert_ne!(c, b'.');
+        }
+    }
+    // The bare domain and multi-label hosts never match.
+    assert!(!crate::transport::mx_matches(b"*.eu", b"eu"));
+    assert!(!crate::transport::mx_matches(b"*.eu", b"a.b.eu"));
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn pgp_packet_length_roundtrip() {
+    // Canonical length encoding round-trips for all lengths in
+    // the two short forms; partial lengths never decode.
+    let len: usize = kani::any();
+    kani::assume(len <= 8383);
+    let mut buf = [0u8; 5];
+    let n = crate::openpgp::encode_packet_len(len, &mut buf).expect("fits");
+    assert_eq!(crate::openpgp::decode_packet_len(&buf[..n]), Some((len, n)));
+    let partial: u8 = kani::any();
+    kani::assume((224..=254).contains(&partial));
+    assert_eq!(crate::openpgp::decode_packet_len(&[partial]), None);
+}

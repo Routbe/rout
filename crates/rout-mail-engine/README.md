@@ -54,3 +54,42 @@ and storage, this crate owns the byte-exact fail-closed decisions.
 `#![forbid(unsafe_code)]`, exact-pinned dependencies with committed
 `Cargo.lock`, clippy `unwrap_used`/`expect_used`/`panic` warnings
 denied in CI outside tests.
+
+## Deepening 2: authentication + transport + OpenPGP (Draft)
+
+Sans-IO, `#![forbid(unsafe_code)]`, caller owns DNS/IO/entropy:
+
+- `spf` — RFC 7208 evaluator: 10 DNS-mechanism and 2 void-lookup
+  hard limits, include/redirect loop detection (visited stack +
+  record cap), macro expansion with transformers/delimiters and
+  the 255-octet cap, a/mx/ptr/exists/include/redirect, dual CIDR.
+- `dkim_verify` — RFC 6376/8463 verification for all four
+  canonicalisation pairs, RSA-2048+ and Ed25519, DNS TXT key
+  parsing (SPKI/PKCS#1, revoked/testing/granularity handling),
+  `l=` always rejected, duplicate singleton/critical headers
+  rejected, duplicate tags rejected.
+- `dmarc` — RFC 7489 record parsing, organisational-domain
+  alignment (caller-supplied public-suffix set), p/sp/pct
+  application, ROUT linked pinning and reverse-alias binding.
+- `arc_chain` — RFC 8617 validation/sealing from raw headers:
+  1..50 continuous sets, cv rules, full §5.1.1 seal scope,
+  §5.1.2 cv=fail scope, oldest-pass. Note: the first-generation
+  `dkim::arc_seal` sealed only prior seals for i>1; corrected to
+  RFC scope in this change.
+- `transport` — DANE TLSA only 3 1 1 / 2 1 1 (SPKI SHA-256),
+  MTA-STS policy + TXT parsing, one-label wildcard MX matching.
+- `openpgp` — RFC 9580 in-RAM: SKESK v6 (Argon2id or
+  iterated-SHA256 S2K), PKESK v6 X25519 + AES-128 key wrap,
+  SEIPD v2 AES-256-GCM chunked, literal packet, armor without
+  CRC24, zeroizing buffers, caller-supplied per-message entropy.
+  No signatures/key packets/compression/OCB/EAX. Interop with a
+  named external "PrivacyShield" product was not establishable
+  from this environment (no identifiable/accessible
+  implementation); claims are RFC packet-level only.
+- `header_protection` — RFC 9788 hp="cipher" construction with
+  HP-Outer receipts and receiver-side exposure classification
+  (intent vs observed envelope kept separate).
+
+Kani adds TLSA-parameter, MX-wildcard and OpenPGP packet-length
+harnesses; cargo-fuzz adds `fuzz_spf`, `fuzz_dkim`, `fuzz_arc`,
+`fuzz_mta_sts`.

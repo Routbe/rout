@@ -85,7 +85,7 @@ jobs:
       - name: Fuzz runs (30 s per target)
         run: |
           set -euo pipefail
-          for target in fuzz_smtp fuzz_mime fuzz_reverse_alias; do
+          for target in fuzz_smtp fuzz_mime fuzz_reverse_alias fuzz_spf fuzz_dkim fuzz_arc fuzz_mta_sts; do
             echo "== $target =="
             cargo +nightly fuzz run "$target" -- -max_total_time=30 -timeout=10
           done

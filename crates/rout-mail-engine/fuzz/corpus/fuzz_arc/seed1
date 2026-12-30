@@ -1,0 +1,6 @@
+ARC-Seal: i=1; a=ed25519-sha256; d=list.example; s=arc1; cv=none; b=AAAA
+ARC-Message-Signature: i=1; a=ed25519-sha256; c=relaxed/relaxed; d=list.example; s=arc1; h=from; bh=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=; b=AAAA
+ARC-Authentication-Results: i=1; mx.list.example; dmarc=pass
+From: a@sender.example
+
+body

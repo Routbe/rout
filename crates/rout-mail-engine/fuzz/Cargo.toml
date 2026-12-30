@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "=0.4.10"
 rout-mail-engine = { path = ".." }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
 
 [workspace]
 members = ["."]
@@ -31,6 +32,34 @@ bench = false
 [[bin]]
 name = "fuzz_reverse_alias"
 path = "fuzz_targets/fuzz_reverse_alias.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_spf"
+path = "fuzz_targets/fuzz_spf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dkim"
+path = "fuzz_targets/fuzz_dkim.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_arc"
+path = "fuzz_targets/fuzz_arc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_mta_sts"
+path = "fuzz_targets/fuzz_mta_sts.rs"
 test = false
 doc = false
 bench = false
