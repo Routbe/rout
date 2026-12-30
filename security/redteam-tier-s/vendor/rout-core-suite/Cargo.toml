@@ -1,0 +1,75 @@
+[package]
+name = "rout-core-suite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+description = "ROUT core suite (MPL-2.0, Sans-IO): constant-time GF(256) Shamir k-of-n recovery with checksummed human encoding and Argon2id wrap, ZK E2EE delivery ledger (canonical binary, PADME buckets, hybrid X25519+ML-KEM-768 AEAD, 7-day ring), Sovereign Sign PDF ByteRange anti-shadow verifier, unlinkable anti-abuse blind-token quota state machine. no_std + alloc, forbid unsafe."
+
+# Exact pins, like crates/rout-crypto-core: the committed Cargo.lock is
+# the reproducible dependency set.
+#
+# Feature split is a verification boundary, not a product option:
+# - default: pure policy/state/parser code only (GF(256) Shamir,
+#   human encoding, PADME/canonical ledger framing + 7-day ring,
+#   PDF ByteRange verifier, quota state machine). This is what Kani
+#   proves symbolically and cargo-fuzz exercises; curve/KEM/RSA
+#   arithmetic would make bounded model checking vacuous.
+# - `primitives`: real audited crates only (RustCrypto Argon2id,
+#   XChaCha20-Poly1305, HKDF/SHA-256; dalek X25519; RustCrypto
+#   ML-KEM-768). No hand-rolled primitive cryptography anywhere.
+# - `quota-blind`: RFC 9474 blind RSA (blind-rsa-signatures) adapter
+#   for the quota tokens. That crate is std-only, so this feature is
+#   the one place the suite needs std; the state machine itself is
+#   no_std. CI tests/builds --all-features.
+#
+# Randomness is Sans-IO: every operation that needs entropy takes
+# caller-supplied uniform bytes (Shamir coefficients, ephemeral
+# secrets, ML-KEM coins, nonces, token ids). The core never calls an
+# OS RNG, so it stays deterministic under test/Kani/fuzz and the
+# caller owns entropy quality. Supplying non-uniform or reused bytes
+# voids the guarantees; each API documents exactly what it needs.
+[dependencies]
+zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
+subtle = { version = "=2.6.1", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
+# vendor-stripped optional dep (see PROVENANCE.md): argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"], optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc"], optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): hkdf = { version = "=0.12.4", default-features = false, optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"], optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): ml-kem = { version = "=0.3.8", default-features = false, features = ["alloc", "zeroize"], optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): blind-rsa-signatures = { version = "=0.18.0", default-features = false, optional = true }
+# Resolution pin only, same as crates/rout-privacy-pass:
+# blind-rsa-signatures 0.18.0 builds against rsa 0.10.0-rc.18's
+# PrivateKeyParts trait; rsa 0.10.0 final changed that trait.
+# vendor-stripped optional dep (see PROVENANCE.md): rsa = { version = "=0.10.0-rc.18", optional = true }
+# vendor-stripped optional dep (see PROVENANCE.md): pkcs1 = { version = "=0.8.0-rc.4", optional = true }
+
+[features]
+default = []
+primitives = []
+quota-blind = []
+# vendor-stripped feature: default = []
+# vendor-stripped feature: primitives = [
+# vendor-stripped feature:     "dep:argon2",
+# vendor-stripped feature:     "dep:chacha20poly1305",
+# vendor-stripped feature:     "dep:hkdf",
+# vendor-stripped feature:     "dep:x25519-dalek",
+# vendor-stripped feature:     "dep:ml-kem",
+# vendor-stripped feature: ]
+# vendor-stripped feature: quota-blind = ["dep:blind-rsa-signatures", "dep:rsa", "dep:pkcs1"]
+
+[dev-dependencies]
+# vendor-stripped dev-dep: proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

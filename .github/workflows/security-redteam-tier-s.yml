@@ -1,0 +1,54 @@
+# Tier-S redteam harness + ceremony kit (security/redteam-tier-s/,
+# ops/ceremony-kit-tier-s/). Isolated Draft track: no secrets, no
+# production code, no live systems. ROUT / Delplanche.
+name: Security redteam Tier-S
+
+on:
+  pull_request:
+    paths:
+      - "security/redteam-tier-s/**"
+      - "ops/ceremony-kit-tier-s/**"
+      - ".github/workflows/security-redteam-tier-s.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-redteam-tier-s-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  redteam:
+    name: Real-engine corpus gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Corpus gate (466 payloads, failure set == pinned)
+        working-directory: security/redteam-tier-s
+        run: |
+          cargo test --locked --test corpus_gate
+          cargo run --locked -q | tail -5
+      - name: Vendor manifest integrity
+        working-directory: security/redteam-tier-s/vendor
+        run: sha256sum -c MANIFEST.sha256
+  ceremony:
+    name: Ceremony cross-verify (subset) + kit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Rust helper
+        working-directory: ops/ceremony-kit-tier-s/rust-helper
+        run: cargo build --locked
+      - name: Cross-verify Python vs Rust Shamir (1000-case CI subset; 10000 locally)
+        working-directory: ops/ceremony-kit-tier-s
+        run: python3 cross_verify.py rust-helper/target/debug/rout-ceremony-rust-helper 1000
+      - name: Kit tests (fake keys only)
+        working-directory: ops/ceremony-kit-tier-s
+        run: python3 -m unittest discover -s tests -v
