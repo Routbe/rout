@@ -169,18 +169,32 @@ fn run_ct(only: &str) -> i32 {
     }
     if want("mlkem") {
     // 4. ML-KEM-768 decapsulation (PQ-envelope post-quantum half,
-    //    FO transform + implicit rejection) with a tainted
-    //    decapsulation-key seed. Keygen from the seed is part of
-    //    the secret path and is included deliberately.
-    let mut seed = [0x24u8; 64];
-    make_undefined(&seed);
-    let dk = DecapsulationKey::<MlKem768>::from_seed(seed.into());
-    // Public side: same TEST seed untainted, encapsulate
-    // deterministically, then decapsulate under taint.
+    //    FO transform + implicit rejection). Tainting the 64-byte
+    //    seed over-taints: keygen derives the public matrix seed
+    //    rho from it, and rejection sampling on rho is public-data
+    //    branching (first CI run: 5706 findings, all in
+    //    DecryptionKey::generate). The online secret path is
+    //    decapsulation, so taint only the secret ranges of the
+    //    expanded key (dk_pke || ek || H(ek) || z: first 1152 and
+    //    last 32 bytes for ML-KEM-768) and leave ek/H(ek) defined.
     let public_dk = DecapsulationKey::<MlKem768>::from_seed([0x24u8; 64].into());
     let (ciphertext, expected) = public_dk
         .encapsulation_key()
         .encapsulate_deterministic(&[0x99u8; 32].into());
+    #[allow(deprecated)]
+    let mut expanded = {
+        use ml_kem::ExpandedKeyEncoding;
+        public_dk.to_expanded_bytes()
+    };
+    make_undefined(&expanded[..1152]);
+    let z_off = expanded.len() - 32;
+    make_undefined(&expanded[z_off..]);
+    #[allow(deprecated)]
+    let dk = {
+        use ml_kem::ExpandedKeyEncoding;
+        DecapsulationKey::<MlKem768>::from_expanded_bytes(&expanded)
+            .expect("expanded TEST key validates")
+    };
     let shared_key = dk.decapsulate(&ciphertext);
     all_ok &= verdict(
         "mlkem768_decapsulate",
@@ -193,8 +207,7 @@ fn run_ct(only: &str) -> i32 {
     let rejected = dk.decapsulate(&tampered);
     let still_equal = rejected.as_slice().ct_eq(expected.as_slice());
     all_ok &= verdict("mlkem768_implicit_rejection", !still_equal);
-    seed.zeroize();
-
+    expanded.zeroize();
     }
     if want("aead") {
     // 5. ChaCha20-Poly1305 envelope AEAD with a tainted key:

@@ -98,6 +98,27 @@ for op in subtle feldman x25519 mlkem aead sha256; do
     echo "FAIL: ct op=$op invalid access or syscall use of secret-tainted bytes"
     exit 1
   fi
+  # Classified gate (CI run 52846617757): subtle/feldman/x25519/
+  # sha256 are 0-error clean and must stay so; mlkem decapsulation
+  # (secret ranges tainted, public ek defined) must be 0-error;
+  # aead has exactly one conditional context, the tag-verdict
+  # declassification inside decrypt_inout_detached, and nothing else.
+  cond=$(grep -c 'Conditional jump or move' "$WORK/ct-$op.vg.log" || true)
+  useu=$(grep -c 'Use of uninitialised' "$WORK/ct-$op.vg.log" || true)
+  case "$op" in
+    subtle|feldman|x25519|sha256|mlkem)
+      if [ "$op_exit" -ne 0 ] || [ "$cond" -ne 0 ] || [ "$useu" -ne 0 ]; then
+        echo "FAIL: ct op=$op must be memcheck-clean (exit=$op_exit conditional=$cond use_uninit=$useu)"
+        exit 1
+      fi
+      echo "ctgrind PASS op=$op 0 errors" ;;
+    aead)
+      if [ "$cond" -gt 1 ] || [ "$useu" -ne 0 ]; then
+        echo "FAIL: ct op=aead beyond the one classified verdict context (conditional=$cond use_uninit=$useu)"
+        exit 1
+      fi
+      echo "ctgrind PASS op=aead conditional=$cond (classified tag-verdict declassification)" ;;
+  esac
 done
 # The harness prints running_on_valgrind to stdout; re-run cheaply
 # capturing stdout to prove the client requests were live.

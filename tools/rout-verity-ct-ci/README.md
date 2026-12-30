@@ -41,13 +41,23 @@ Real tools in GitHub Actions (ubuntu-24.04): `mkfs.erofs`
   secret-indexed load) must be flagged by memcheck
   (exit 99, "Conditional jump or move depends on
   uninitialised"), proving the gate can fail.
-- Secret-dependent paths under undefined tracking: subtle
-  `ct_eq`/conditional select, Feldman ristretto scalar verify
-  shape, X25519 shared secret, ML-KEM-768 decapsulation +
-  implicit rejection, ChaCha20-Poly1305 envelope AEAD,
-  SHA-256 transcript compare. Only the final verdict byte per
-  operation is declassified (marked defined) before branching
-  or printing — that single bit is the intended output.
+- Secret-dependent paths under undefined tracking, per
+  operation: subtle `ct_eq`/conditional select, Feldman
+  ristretto scalar verify shape, X25519 shared secret,
+  ML-KEM-768 decapsulation + implicit rejection,
+  ChaCha20-Poly1305 envelope AEAD, SHA-256 transcript compare.
+  Only the final verdict byte per operation is declassified
+  (marked defined) before branching or printing — that single
+  bit is the intended output. Classified gate: subtle/feldman/
+  x25519/sha256/mlkem must be 0-error clean; aead allows
+  exactly one conditional context (the tag-verdict
+  declassification inside `decrypt_inout_detached`).
+  ML-KEM taints only the secret ranges of the expanded key
+  (`dk_pke` + `z`); tainting the seed over-taints the public
+  matrix seed rho and flags public rejection sampling in
+  keygen (5706 findings, all in `DecryptionKey::generate`,
+  CI run 52846617757) — keygen constant-time is therefore
+  **not** claimed by this method; decapsulation is.
 - **Memory safety:** Valgrind memcheck (`--leak-check=full`,
   definite/indirect leaks are errors, `--error-exitcode=99`)
   on the real kernels, fetched at pinned Draft heads and
