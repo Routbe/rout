@@ -1,0 +1,26 @@
+{
+ "claim_generator": "ROUT discovery factory",
+ "assertions": [
+  {
+   "label": "c2pa.actions",
+   "data": {
+    "actions": [
+     {
+      "action": "c2pa.created"
+     }
+    ]
+   }
+  },
+  {
+   "label": "stds.schema-org.CreativeWork",
+   "data": {
+    "author": [
+     {
+      "@id": "https://rout.be/#org"
+     }
+    ]
+   }
+  }
+ ],
+ "signing": "BLOCKED: no C2PA signing certificate/tool in sandbox; template only"
+}

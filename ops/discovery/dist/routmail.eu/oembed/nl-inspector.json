@@ -1,0 +1,11 @@
+{
+ "version": "1.0",
+ "type": "link",
+ "provider_name": "ROUT",
+ "provider_url": "https://rout.be/",
+ "title": "routmail.eu - Live-inspector",
+ "author_name": "ROUT / Delplanche",
+ "thumbnail_url": "https://routmail.eu/assets/preview/nl-inspector-og-f95db50c82.png",
+ "thumbnail_width": 1200,
+ "thumbnail_height": 630
+}

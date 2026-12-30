@@ -1,0 +1,34 @@
+{
+ "@id": "https://rout.be/#org",
+ "domain": "rout.be",
+ "definition": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+ "not": "Not a mailbox and not a newsletter platform.",
+ "accent": "#121314",
+ "languages": [
+  "en",
+  "nl",
+  "fr",
+  "de"
+ ],
+ "tracking": "none",
+ "cookies": "none",
+ "attribution": "ROUT / Delplanche",
+ "rfc": [
+  "RFC 5321 SMTP",
+  "RFC 6376 DKIM",
+  "RFC 7208 SPF",
+  "RFC 7489 DMARC",
+  "RFC 8058 one-click unsubscribe",
+  "RFC 8610 CDDL",
+  "RFC 9116 security.txt",
+  "RFC 9421 HTTP signatures",
+  "RFC 9460 HTTPS/SVCB",
+  "RFC 9495 BIMI SVG Tiny P/S"
+ ],
+ "sameAs": [
+  "https://github.com/Routbe",
+  "https://rout.be/",
+  "https://routmail.eu/",
+  "https://routpost.eu/"
+ ]
+}

@@ -1,0 +1,12 @@
+# Discovery: markdown negotiation + preview CORP (generated)
+@md header Accept *text/markdown*
+handle @md {
+  header Vary Accept
+  header Link "</index.md>; rel=alternate; type=text/markdown"
+  rewrite * {path}.md
+  file_server
+}
+@preview path /assets/preview/* /assets/og-* /assets/bimi.svg /assets/favicon* /assets/apple-touch-icon.png /.well-known/*
+header @preview Cross-Origin-Resource-Policy cross-origin
+header /* Cross-Origin-Resource-Policy same-origin
+# HTML also carries <link rel=alternate type=text/markdown> per page.
