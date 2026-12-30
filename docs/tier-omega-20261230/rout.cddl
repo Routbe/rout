@@ -1,0 +1,30 @@
+; ROUT wire-format CDDL (RFC 8610) — Tier-Omega draft.
+; Encoding is deterministic CBOR (RFC 8949 section 4.2) with the ROUT
+; profile restrictions enforced by crates/rout-omega/src/cbor.rs:
+; shortest-form arguments, definite lengths, map keys sorted by encoded
+; bytes and unique, no floats, no tags, no indefinite lengths.
+; Golden vectors: golden-vectors.txt (mirrored in cbor::golden_values).
+
+attestation-head = {
+  "v": 1,                  ; schema version, exact
+  "seq": uint,             ; monotone sequence, no reuse
+  "kind": "attestation",
+}
+
+; Envelope for signed objects. Signature bytes are opaque here; the
+; signing input is the deterministic encoding of the head + payload
+; digest, defined by the consuming protocol, never by this schema.
+envelope = {
+  "v": 1,
+  "kind": tstr,
+  "seq": uint,
+  "payload": bstr,
+  "sig": bstr,
+}
+
+; Jitter policy as exchanged between mail nodes (milliseconds to keep
+; floats off the wire entirely).
+jitter-policy = {
+  "mean-ms": uint,
+  "max-ms": uint,          ; must be >= mean-ms (semantic check)
+}

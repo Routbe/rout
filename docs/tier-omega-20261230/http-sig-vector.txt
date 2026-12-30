@@ -1,0 +1,10 @@
+# RFC 9421 ROUT-profile test vector (HMAC-SHA-256, synthetic test key:
+# 32 bytes of 0x42; pass its hex encoding to rout-verify)
+method: POST
+authority: id.rout.be
+target-uri: https://id.rout.be/verify
+request-target: /verify
+header content-digest: sha-256=:abc123=:
+signature-input: sig1=("@method" "@authority" "content-digest");created=1700000000;expires=1700000300;keyid="rout-test-1";alg="hmac-sha256";nonce="n-1"
+signature: sig1=:DqEtFMhpjSkGeDaRf6tNm0xJcsJAn3kLSG354V2bbRM=:
+now: 1700000100

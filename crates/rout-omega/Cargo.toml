@@ -1,0 +1,26 @@
+[package]
+name = "rout-omega"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MPL-2.0"
+description = "ROUT Tier-Omega reference engines: Poisson mail jitter, RFC 8901 multi-signer DNSSEC + RPKI sentinel, optional .onion v3 validation, RFC 9421 HTTP signatures with rout-verify CLI, deterministic CBOR/CDDL golden vectors. Zero dependencies."
+publish = false
+
+# Detached from any parent workspace on purpose: isolated Draft track.
+# Builds/tests standalone; workspace/CI wiring is a separate approved step.
+[workspace]
+
+[dependencies]
+# Intentionally empty. SHA-256/HMAC, SHA3-256, base32/base64, CBOR and
+# structured-fields parsing are implemented in-crate against published
+# vectors. Ed25519/ML-DSA verification is NOT faked: RFC 9421 asymmetric
+# algorithms fail closed here until injected by a host verifier.
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
