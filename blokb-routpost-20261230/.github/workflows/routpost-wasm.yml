@@ -10,10 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, pinned 2026-12-30
-        with:
-          toolchain: stable
-          targets: wasm32-unknown-unknown
+      - name: Install pinned Rust toolchain 1.95.0 (wasm32 target)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
       - name: cargo test (native)
         working-directory: blokb-routpost-20261230/site/wasm
         run: cargo test --locked || cargo test
