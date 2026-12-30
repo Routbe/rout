@@ -4,8 +4,9 @@
 # (edge/, site/, redteam-fix/ at repo root of the Draft push).
 # Every action is pinned to a full commit SHA (2026-12-30, Track 1):
 # checkout/upload/download reuse the SHAs already pinned repo-wide;
-# setup-node/setup-opentofu/rust-toolchain SHAs resolved from their
-# upstream v4/v1/stable refs via the GitHub API.
+# setup-node/setup-opentofu SHAs resolved from their upstream
+# v4/v1 refs via the GitHub API. Rust uses the repo-pinned rustup
+# 1.95.0 install (no dtolnay action: it has no vX.Y.Z release).
 name: launch-gate-ci
 on:
   pull_request:
@@ -69,10 +70,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, pinned 2026-12-30
-        with:
-          toolchain: stable
-          targets: wasm32-unknown-unknown
+      - name: Install pinned Rust toolchain 1.95.0 (wasm32 target)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
       - name: edge rust tests (Landlock+seccomp negative probes)
         working-directory: ops/launch-gate/routmail-eu/edge/rust
         run: cargo test --locked --features https
