@@ -10,8 +10,10 @@ decide trust.
       records, never from the medium — Tier-S `verify_iso.py`).
 - [ ] Air-gapped machine: radios physically absent/disabled, fresh
       disk, witnesses present, phones out of the room.
-- [ ] TKey + Nitrokey 3 firmware versions recorded; steel plate +
-      tamper-evident seals counted; spare plate for the drill.
+- [ ] TKey + Nitrokey 3 firmware versions recorded; steel blanks
+      (150x90x3 mm, `spec/STEEL-PLATE.md`) + tamper-evident seals
+      counted: scrap/test, drill, ceremony, spare. Fake chunk pair
+      stamped on scrap, read back, decoder-clean.
 - [ ] Fake-seed full drill completed on this exact setup within the
       last 12 months; runbook findings applied.
 
@@ -28,8 +30,12 @@ decide trust.
 - [ ] Transcript digest read aloud / QR-compared across devices;
       each custodian hybrid-signs (Ed25519 AND ML-DSA-65);
       `count_valid_signers == 3` on ceremony day (threshold is 2).
-- [ ] Steel share stamped, read back by a second person, verified
-      against commitments from the read-back, sealed.
+- [ ] Steel share stamped as two Bech32m chunks (`ROUTA1...` /
+      `ROUTB1...`, 76 chars each, layout in `spec/STEEL-PLATE.md`),
+      read back by a second person, `decode_and_verify` against
+      commitments from the read-back, header/footer matched to
+      transcript, sealed. Mis-stamp = destroy plate witnessed,
+      restamp on spare; never repair, never bin intact.
 - [ ] Seed/coefficients zeroized; machine wiped; transcript +
       commitments + signatures published to log/repo.
 

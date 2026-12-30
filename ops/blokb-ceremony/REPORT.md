@@ -73,3 +73,40 @@ dealings and zeroizes coefficients. Regression test
 - `spec/FASE0-DRAAIBOEK.md`: Fase 0 ceremony + gen60/61a/61b/62
   gate chain. Design only; production gen59 frozen, owner GO per
   step, nothing executed.
+
+## Bech32m / steel plate addendum (2026-12-30, Taak 3)
+Fix: the steel share encoding is two BIP350 Bech32m chunks of
+76 chars each (`ROUTA1...` / `ROUTB1...`, own HRP/index/checksum
+per chunk, uppercase encoder output), replacing a single
+138-char string that sits outside the BIP173/BIP350 90-char
+limit for guaranteed up-to-4-error detection. 40-byte payload
+per chunk (version, x, chunk byte, shape byte, 4-byte dealing
+tag, one limb scalar), no padding bits, no new dependency.
+Encoder refuses unverified shares and non-32-byte seeds;
+acceptance gate is `decode_and_verify` (decode + tag + Feldman).
+Plate geometry recomputed at 3 mm stamps, pitch 3.3-3.5 mm,
+glyph width <= 2.2 mm, >= 8 mm edge-margin criterion:
+**150x90x3 mm chosen** (edge margin 12.85/11.00/9.15 mm at
+pitch 3.3/3.4/3.5), **140x80x3 mm rejected** (7.85/6.00/4.15 mm).
+Layout, exact coordinates and order advice (4 blanks, blanks
+only, nothing ordered): `spec/STEEL-PLATE.md`; geometry numbers
+asserted in unit tests in `share_encoding.rs`.
+Evidence (local, offline):
+```
+cargo test --offline --release: 12 passed (2 unit + 4 feldman
+  + 4 share_encoding + 2 transcript_policy)
+share_encoding: independent Python BIP350 reference vector
+  (incl. BIP173-constant rejection); roundtrip cases=300
+  chunks=600 len_each=76 (upper/lower/B-then-A/reconstruct);
+  typo cases rejected: 1-char exhaustive=5320 2-char=8000
+  3-char=8000 4-char=8000 (both halves), plus exhaustive
+  adjacent transpositions and insertion/deletion per position;
+  forged/mixed/duplicate/foreign halves rejected
+cargo clippy --offline --release --all-targets -- -D warnings: clean
+```
+Honest limits: 2-4 char typo evidence is a deterministic sample
+plus the BIP350 guarantee at 76 <= 90 chars, not an exhaustive
+proof; glyph width <= 2.2 mm is an assumption to verify on
+scrap with the real stamp set; no plate ordered, stamped or
+fire-tested; the 4-byte dealing tag is a mix-up guard, the
+Feldman verification is the acceptance boundary.

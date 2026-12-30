@@ -8,9 +8,13 @@ frozen, 0 live mutations, PQ-day PRs untouched. Fake keys only.
   forged-share rejection), hybrid Ed25519+ML-DSA-65 AND transcript
   signatures, TUF-style 2-of-3 root policy validation (daily key
   90–180 d, timestamp ≤30 d, monotone revocation, old+new threshold
-  rotation). Sans-IO, `forbid(unsafe_code)`, exact-pinned deps.
+  rotation), two-chunk BIP350 Bech32m steel-plate share encoding
+  (76 + 76 chars, never one 138-char string). Sans-IO,
+  `forbid(unsafe_code)`, exact-pinned deps.
 - `spec/SPEC-2OF3-ROOT.md` — TKey / Nitrokey 3 / steel seed design,
   honest ML-DSA hardware limit, rotation/revocation, fire drills.
+- `spec/STEEL-PLATE.md` — Bech32m chunk format, 150x90x3 mm
+  plate geometry (140x80x3 rejected on edge margin), order advice.
 - `spec/CEREMONY-RUNBOOK.md` — checklist + abort conditions.
 - `REPORT.md` — test evidence and honest gaps.
 

@@ -56,6 +56,16 @@ mode. Threshold **2-of-3** for every root action.
 | 2 | Nitrokey 3 | Ed25519 root key (OpenPGP/FIDO2); VSS share 2 on the token's storage / accompanying card | TKey supply/firmware failure; different silicon, different vendor, different country |
 | 3 | Steel seed plate | VSS share 3 stamped/engraved, tamper-evident sealed, geographically separate | Total electronics failure, EMP/fire/flood at one site, vendor disappearance |
 
+The steel share (slot 3) is stamped as **two BIP350 Bech32m
+chunks of 76 characters** (`ROUTA1...` / `ROUTB1...`, own HRP,
+index and checksum per chunk), never as one 138-character
+string: past the BIP173/BIP350 90-character limit the checksum
+no longer guarantees detection of up to 4 character errors.
+Plate: **150x90x3 mm** (140x80x3 rejected on edge margin at
+3.3-3.5 mm stamp pitch). Format, exact geometry and order
+advice: `spec/STEEL-PLATE.md`; code:
+`crates/rout-ceremony-vss/src/share_encoding.rs`.
+
 Each custodian is a **hybrid signer: Ed25519 AND ML-DSA-65**, both
 signatures required, either alone invalid (tested as such in
 `transcript.rs`). Breaking one algorithm — classical or quantum —
