@@ -1,0 +1,14 @@
+{
+  "artifact_signing": "pre-fase0-unsigned",
+  "deployed": false,
+  "inspector_wasm": {
+    "bytes": 23147,
+    "sha256": "92176eb336cc5d3fdd82dcb6008620834b2ba53b74007f3fa5cce845ca827d24",
+    "sri": "sha384-Rtaa9Geqd76hcpaxUlDBPL2esb8a9P4dpof9rdssC+pMrF8W2EnDM9N9YIW4jSCN"
+  },
+  "mail_acceptance": "Null MX (RFC 7505) design target; contact hallo@rout.be",
+  "origin": "https://routpost.eu",
+  "product": "ROUT // POST",
+  "publisher": "ROUT / Delplanche",
+  "status": "pre-launch"
+}

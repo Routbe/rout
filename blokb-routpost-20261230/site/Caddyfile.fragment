@@ -1,0 +1,61 @@
+# ROUT // POST static edge fragment (NOT deployed, pre-Fase-0).
+# Discovery (Draft #382): markdown negotiation + preview CORP.
+# .md twins exist for every page; Accept: text/markdown serves the twin.
+# Preview/icon/brand-facts/oEmbed are cross-origin embeddable (CORP);
+# everything else same-origin. CSP: same-origin only, wasm-unsafe-eval
+# for the Inspector CID compiler, connect-src 'self' for its lazy fetch.
+(routpost_static) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Cross-Origin-Resource-Policy "same-origin"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+	@mdroot {
+		header Accept *text/markdown*
+		path / /nl/ /fr/ /de/
+	}
+	handle @mdroot {
+		header Vary Accept
+		header Content-Type "text/markdown; charset=utf-8"
+		rewrite * {path}index.md
+		file_server {
+			precompressed br gzip
+		}
+	}
+	@md {
+		header Accept *text/markdown*
+		path *.html
+	}
+	handle @md {
+		header Vary Accept
+		header Content-Type "text/markdown; charset=utf-8"
+		uri strip_suffix .html
+		rewrite * {uri}.md
+		file_server {
+			precompressed br gzip
+		}
+	}
+	@preview path /assets/preview/* /assets/diagrams/* /assets/icon* /assets/favicon* /assets/apple-touch-icon.png /assets/bimi.svg /.well-known/brand-facts.json /oembed/*
+	header @preview Cross-Origin-Resource-Policy cross-origin
+	@immutable path /assets/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	@html path *.html / */
+	header @html Cache-Control "no-cache"
+	encode zstd gzip
+	file_server {
+		precompressed br gzip
+	}
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		rewrite @404 /404.html
+		rewrite /50x.html
+		file_server
+	}
+}
+# routpost.eu { root * /srv/routpost-eu; import routpost_static }

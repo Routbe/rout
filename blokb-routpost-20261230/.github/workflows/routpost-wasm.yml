@@ -1,0 +1,27 @@
+# ROUT // POST CID compiler kernel checks. ROUT / Delplanche.
+name: routpost-wasm
+on:
+  pull_request:
+    paths: ["blokb-routpost-20261230/**"]
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain 1.95.0 (wasm32 target)
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: cargo test (native)
+        working-directory: blokb-routpost-20261230/site/wasm
+        run: cargo test --locked || cargo test
+      - name: cargo build wasm32
+        working-directory: blokb-routpost-20261230/site/wasm
+        run: cargo build --release --target wasm32-unknown-unknown
+      - name: wasm size + sha256
+        run: |
+          ls -l blokb-routpost-20261230/site/wasm/target/wasm32-unknown-unknown/release/routpost_inspector.wasm
+          sha256sum blokb-routpost-20261230/site/wasm/target/wasm32-unknown-unknown/release/routpost_inspector.wasm

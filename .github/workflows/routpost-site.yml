@@ -1,0 +1,46 @@
+name: routpost-site
+# ROUT // POST static site CI (isolated Draft). No deploy step, ever,
+# in this workflow: launch is an owner GO outside CI. Root workflow
+# (the nested blokb-routpost-20261230/.github/workflows copy never
+# runs on GitHub); triggers cover the whole bundle incl. the
+# Caddyfile.fragment, so caddy validate runs on every bundle change.
+on:
+  pull_request:
+    paths: ["blokb-routpost-20261230/**", ".github/workflows/routpost-site.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  caddy-validate:
+    name: caddy validate (integrated routpost, md-negotiation/CORP)
+    runs-on: ubuntu-24.04
+    env:
+      CADDY_VERSION: 2.11.9
+      # SHA-256 of caddy_2.11.9_linux_amd64.tar.gz from the official
+      # caddyserver/caddy v2.11.9 release asset digest.
+      CADDY_SHA256: 5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install caddy (checksum-pinned)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/caddy.tgz "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          echo "${CADDY_SHA256}  /tmp/caddy.tgz" | sha256sum --check --strict -
+          tar -xzf /tmp/caddy.tgz -C /tmp caddy
+          /tmp/caddy version
+      - name: Validate integrated Caddyfile (fragment + site block)
+        run: |
+          set -euo pipefail
+          cat blokb-routpost-20261230/site/Caddyfile.fragment > /tmp/Caddyfile.integrated
+          cat >> /tmp/Caddyfile.integrated <<'EOF'
+          routpost.eu {
+              root * /srv/routpost-eu
+              import routpost_static
+          }
+          EOF
+          /tmp/caddy validate --config /tmp/Caddyfile.integrated --adapter caddyfile
+          /tmp/caddy adapt --config /tmp/Caddyfile.integrated --adapter caddyfile --pretty > /tmp/caddy.json
+          grep -q 'text/markdown' /tmp/caddy.json
+          grep -q 'Cross-Origin-Resource-Policy' /tmp/caddy.json
+          grep -q 'cross-origin' /tmp/caddy.json
+          echo "caddy validate PASS: integrated routpost.eu, md-negotiation + preview CORP present in adapted config"

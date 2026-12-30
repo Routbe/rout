@@ -1,0 +1,34 @@
+{
+ "@id": "https://rout.be/#org",
+ "domain": "routpost.eu",
+ "definition": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+ "not": "Not an ad tracker and not a social feed.",
+ "accent": "#1B365D",
+ "languages": [
+  "en",
+  "nl",
+  "fr",
+  "de"
+ ],
+ "tracking": "none",
+ "cookies": "none",
+ "attribution": "ROUT / Delplanche",
+ "rfc": [
+  "RFC 5321 SMTP",
+  "RFC 6376 DKIM",
+  "RFC 7208 SPF",
+  "RFC 7489 DMARC",
+  "RFC 8058 one-click unsubscribe",
+  "RFC 8610 CDDL",
+  "RFC 9116 security.txt",
+  "RFC 9421 HTTP signatures",
+  "RFC 9460 HTTPS/SVCB",
+  "RFC 9495 BIMI SVG Tiny P/S"
+ ],
+ "sameAs": [
+  "https://github.com/Routbe",
+  "https://rout.be/",
+  "https://routmail.eu/",
+  "https://routpost.eu/"
+ ]
+}
