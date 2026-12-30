@@ -350,7 +350,8 @@ fn parse_sig_header(value: &str) -> Result<ParsedSig, DkimError> {
         // is not the tag a stricter reader thinks it is.
         if k.is_empty()
             || !k.bytes().next().is_some_and(|b| b.is_ascii_lowercase())
-            || !k.bytes()
+            || !k
+                .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         {
             return Err(DkimError::MalformedSignatureHeader);
@@ -367,11 +368,7 @@ fn parse_sig_header(value: &str) -> Result<ParsedSig, DkimError> {
         }
         tags.push((k.to_string(), v.to_string()));
     }
-    let get = |name: &str| {
-        tags.iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.clone())
-    };
+    let get = |name: &str| tags.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
     // c= is the one canonicalisation pair this engine speaks; a
     // present-but-different c= is unsupported here. A *missing* c=
     // defaults to simple/simple in RFC 6376, so DKIM policy
@@ -464,24 +461,20 @@ fn check_dkim_tag_policy(parsed: &ParsedSig, now: Option<u64>) -> Result<(), Dki
         }
     }
     if parsed.h_list.is_empty()
-        || parsed.h_list.iter().any(|h| {
-            h.is_empty()
-                || !h.bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        })
+        || parsed
+            .h_list
+            .iter()
+            .any(|h| h.is_empty() || !h.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
     {
         return Err(DkimError::TagPolicyViolation);
     }
     let parse_time = |name: &str| -> Result<Option<u64>, DkimError> {
         match parsed.tag(name) {
             None => Ok(None),
-            Some(v)
-                if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) =>
-            {
-                v.parse::<u64>()
-                    .map(Some)
-                    .map_err(|_| DkimError::TagPolicyViolation)
-            }
+            Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => v
+                .parse::<u64>()
+                .map(Some)
+                .map_err(|_| DkimError::TagPolicyViolation),
             Some(_) => Err(DkimError::TagPolicyViolation),
         }
     };
@@ -1089,11 +1082,23 @@ mod tests {
         // (Signature no longer matches after the edit, so verify_at
         // must get past policy and fail on the signature itself.)
         assert_eq!(
-            verify_at(&msg, &temporal, None, Some(&ed.verifying_key()), 1_500_000_000),
+            verify_at(
+                &msg,
+                &temporal,
+                None,
+                Some(&ed.verifying_key()),
+                1_500_000_000
+            ),
             Err(DkimError::SignatureInvalid)
         );
         assert_eq!(
-            verify_at(&msg, &temporal, None, Some(&ed.verifying_key()), 2_500_000_000),
+            verify_at(
+                &msg,
+                &temporal,
+                None,
+                Some(&ed.verifying_key()),
+                2_500_000_000
+            ),
             Err(DkimError::TagPolicyViolation)
         );
         // Duplicate Subject prepended above the signed one: unsigned
