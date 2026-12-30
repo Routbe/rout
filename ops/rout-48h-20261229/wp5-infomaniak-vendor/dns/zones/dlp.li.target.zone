@@ -1,0 +1,30 @@
+; ROUT / Delplanche — DNS-as-code BLUEPRINT. No live DNS change in this run.
+; Placeholder addresses are RFC 5737 / RFC 3849 documentation ranges and MUST
+; be replaced at the apply gate; validators reject private/real-looking drift.
+$ORIGIN dlp.li.
+$TTL 300
+@   IN SOA ns1.dlp.li. hostmaster.dlp.li. ( 2026122901 7200 3600 1209600 300 )
+@   IN NS ns1.dlp.li.
+@   IN NS ns2.dlp.li.
+ns1 IN A 192.0.2.53
+ns1 IN AAAA 2001:db8::53
+ns2 IN A 192.0.2.54
+ns2 IN AAAA 2001:db8::54
+@   IN CAA 0 issue "letsencrypt.org"
+@   IN CAA 0 issuewild ";"
+@   IN CAA 0 iodef "mailto:hallo@rout.be"
+
+@        IN A 192.0.2.10
+@        IN AAAA 2001:db8::10
+rout     IN A 192.0.2.10
+rout     IN AAAA 2001:db8::10
+mx       IN A 192.0.2.25
+mx       IN AAAA 2001:db8::25
+@        IN MX 10 mx.dlp.li.
+@        IN TXT "v=spf1 ip4:192.0.2.25 ip6:2001:db8::25 -all"
+_dmarc   IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+s1._domainkey IN TXT "v=DKIM1; k=ed25519; p=REPLACE_AT_APPLY_GATE_ED25519_PUBLIC_KEY"
+s2._domainkey IN TXT "v=DKIM1; k=rsa; p=REPLACE_AT_APPLY_GATE_RSA2048_PUBLIC_KEY"
+_25._tcp.mx IN TLSA 3 1 1 0000000000000000000000000000000000000000000000000000000000000000
+_mta-sts IN TXT "v=STSv1; id=2026122901"
+_smtp._tls IN TXT "v=TLSRPTv1; rua=mailto:hallo@rout.be"

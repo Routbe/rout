@@ -1,0 +1,16 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "cookies": 0,
+  "externalRequests": 0,
+  "javascript": 0,
+  "languages": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+  ],
+  "pagesPerLanguage": 3,
+  "site": "rout.be",
+  "specVersion": "0.1.0",
+  "status": "static-skeleton-not-deployed"
+}

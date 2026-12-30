@@ -1,0 +1,46 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/post/suppression.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addressHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "listId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "occurredAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "reason": {
+      "enum": [
+        "unsubscribed",
+        "hard-bounce",
+        "complaint",
+        "manual",
+        "breaker"
+      ]
+    },
+    "source": {
+      "enum": [
+        "one-click",
+        "web",
+        "smtp",
+        "feedback-loop",
+        "api"
+      ]
+    }
+  },
+  "required": [
+    "listId",
+    "addressHash",
+    "reason",
+    "occurredAt",
+    "source"
+  ],
+  "title": "Suppression entry",
+  "type": "object"
+}

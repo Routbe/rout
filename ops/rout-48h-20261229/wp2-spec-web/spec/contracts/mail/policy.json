@@ -1,0 +1,43 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "defensivePhase1": [
+    {
+      "dkimSelectors": [
+        "*"
+      ],
+      "dmarc": {
+        "pct": 100,
+        "policy": "reject",
+        "strictAlignment": true
+      },
+      "dnssec": true,
+      "domain": "routmail.eu",
+      "mtaSts": "none",
+      "nullMx": true,
+      "spf": {
+        "allMechanism": "-all"
+      },
+      "tlsRpt": true
+    },
+    {
+      "dkimSelectors": [
+        "*"
+      ],
+      "dmarc": {
+        "pct": 100,
+        "policy": "reject",
+        "strictAlignment": true
+      },
+      "dnssec": true,
+      "domain": "routpost.eu",
+      "mtaSts": "none",
+      "nullMx": true,
+      "spf": {
+        "allMechanism": "-all"
+      },
+      "tlsRpt": true
+    }
+  ],
+  "note": "Fase 1 defensive posture only (Null MX, SPF -all, DMARC reject, empty wildcard DKIM). No DNS is changed by this bundle; live values must be verified separately before any claim is made.",
+  "version": "0.1.0"
+}

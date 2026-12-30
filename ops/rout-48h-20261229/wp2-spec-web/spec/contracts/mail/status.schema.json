@@ -1,0 +1,66 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/mail/status.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "accountId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "attempt": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "enhancedCode": {
+      "pattern": "^[245]\\.[0-9]{1,3}\\.[0-9]{1,3}$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "messageId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "occurredAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "remoteHost": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "smtpCode": {
+      "maximum": 599,
+      "minimum": 200,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "state": {
+      "enum": [
+        "queued",
+        "sending",
+        "delivered",
+        "deferred",
+        "bounced",
+        "rejected",
+        "suppressed",
+        "complained",
+        "unsubscribed"
+      ]
+    }
+  },
+  "required": [
+    "messageId",
+    "accountId",
+    "state",
+    "occurredAt",
+    "attempt"
+  ],
+  "title": "Mail delivery status event",
+  "type": "object"
+}

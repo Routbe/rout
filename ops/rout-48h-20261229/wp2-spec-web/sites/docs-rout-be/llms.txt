@@ -1,0 +1,15 @@
+# ROUT // DOCS
+
+> Contracts first: tokens, origins, mail and post schemas, the developer API and webhook signing. Code follows the contract, not the reverse.
+
+Attribution: ROUT / Delplanche. Spec: rout-spec v0.1.0.
+
+## Pages
+
+- [ROUT documentation](https://docs.rout.be/en/): Contracts first: tokens, origins, mail and post schemas, the developer API and webhook signing. Code follows the contract, not the reverse.
+- [rout-spec v0.1.0](https://docs.rout.be/en/spec.html): One versioned bundle: design tokens, BIMI brand marks, the origin matrix, mail contracts, post contracts and developer contracts.
+- [Origin matrix](https://docs.rout.be/en/origins.html): One origin, one trust job. Identity, hub, developer, docs, mail, post and admin never share cookies or keys.
+
+## Languages
+
+Every page exists in English, Nederlands, Français and Deutsch under /en/, /nl/, /fr/ and /de/ with hreflang alternates.

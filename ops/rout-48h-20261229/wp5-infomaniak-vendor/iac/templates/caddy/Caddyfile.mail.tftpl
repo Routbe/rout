@@ -1,0 +1,29 @@
+# ROUT / Delplanche — Caddy mail (blueprint template)
+{
+    admin off
+    auto_https on
+    servers {
+        protocols h1 h2 h3
+    }
+}
+(security_headers) {
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Embedder-Policy "require-corp"
+        Cross-Origin-Resource-Policy "same-origin"
+        -Server
+    }
+}
+
+app.routmail.eu:8443 {
+    import security_headers
+    tls /etc/rout/mtls/mail.crt /etc/rout/mtls/mail.key {
+        client_auth { mode require_and_verify; trusted_ca_cert_file /etc/rout/mtls/edge-ca.pem }
+    }
+    reverse_proxy 127.0.0.1:8080
+}

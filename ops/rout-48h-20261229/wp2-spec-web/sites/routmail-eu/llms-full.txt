@@ -1,0 +1,283 @@
+# ROUT // MAIL — full text
+
+Attribution: ROUT / Delplanche.
+
+## Mail with a handle that stays yours [en]
+
+URL: https://routmail.eu/en/
+
+ROUT // MAIL is a mailbox bound to your ROUT handle, run on European infrastructure. The address is an identity record, not a rental.
+
+- A released handle is tombstoned forever and never given to someone else.
+- Passkey sign-in through id.rout.be. No password to phish, no shared cookie with other products.
+- This site is static: 0 cookies, 0 JavaScript, 0 external requests.
+
+## Mail met een handle die van jou blijft [nl]
+
+URL: https://routmail.eu/nl/
+
+ROUT // MAIL is een mailbox gekoppeld aan je ROUT-handle, op Europese infrastructuur. Het adres is een identiteitsrecord, geen huurcontract.
+
+- Een vrijgegeven handle wordt voor altijd getombstoned en nooit aan iemand anders gegeven.
+- Inloggen met passkey via id.rout.be. Geen wachtwoord om te phishen, geen gedeelde cookie met andere producten.
+- Deze site is statisch: 0 cookies, 0 JavaScript, 0 externe verzoeken.
+
+## Un courriel avec un identifiant qui reste le vôtre [fr]
+
+URL: https://routmail.eu/fr/
+
+ROUT // MAIL est une boîte aux lettres liée à votre identifiant ROUT, sur une infrastructure européenne. L'adresse est un registre d'identité, pas une location.
+
+- Un identifiant libéré est tombstoné pour toujours et n'est jamais réattribué.
+- Connexion par passkey via id.rout.be. Aucun mot de passe à hameçonner, aucun cookie partagé.
+- Ce site est statique : 0 cookie, 0 JavaScript, 0 requête externe.
+
+## E-Mail mit einem Handle, der Ihrer bleibt [de]
+
+URL: https://routmail.eu/de/
+
+ROUT // MAIL ist ein Postfach an Ihrem ROUT-Handle, auf europäischer Infrastruktur. Die Adresse ist ein Identitätsdatensatz, kein Mietvertrag.
+
+- Ein freigegebener Handle wird für immer tombstoned und nie neu vergeben.
+- Anmeldung per Passkey über id.rout.be. Kein Passwort zum Phishen, kein geteiltes Cookie.
+- Diese Website ist statisch: 0 Cookies, 0 JavaScript, 0 externe Anfragen.
+
+## Tiers [en]
+
+URL: https://routmail.eu/en/tiers.html
+
+Four tiers, one rule at every level: the handle tombstone. Storage and addresses grow; the identity guarantee does not change.
+
+- Handle: 1 address, 1 GiB. Personal: 5 addresses, 1 custom domain, 15 GiB.
+- Team: 50 addresses, 5 domains, 100 GiB. Sovereign: 500 addresses, 25 domains, 1 TiB.
+- Sieve filters and API access from Personal upward. Exact contract: mail tiers schema in rout-spec.
+
+## Formules [nl]
+
+URL: https://routmail.eu/nl/tiers.html
+
+Vier formules, één regel op elk niveau: de handle-tombstone. Opslag en adressen groeien; de identiteitsgarantie verandert niet.
+
+- Handle: 1 adres, 1 GiB. Personal: 5 adressen, 1 eigen domein, 15 GiB.
+- Team: 50 adressen, 5 domeinen, 100 GiB. Sovereign: 500 adressen, 25 domeinen, 1 TiB.
+- Sieve-filters en API-toegang vanaf Personal. Exact contract: het tiers-schema in rout-spec.
+
+## Formules [fr]
+
+URL: https://routmail.eu/fr/tiers.html
+
+Quatre formules, une règle à chaque niveau : le tombstone de l'identifiant. Le stockage grandit ; la garantie d'identité ne change pas.
+
+- Handle : 1 adresse, 1 Gio. Personal : 5 adresses, 1 domaine propre, 15 Gio.
+- Team : 50 adresses, 5 domaines, 100 Gio. Sovereign : 500 adresses, 25 domaines, 1 Tio.
+- Filtres Sieve et accès API dès Personal. Contrat exact : le schéma des formules dans rout-spec.
+
+## Stufen [de]
+
+URL: https://routmail.eu/de/tiers.html
+
+Vier Stufen, eine Regel auf jeder Ebene: der Handle-Tombstone. Speicher und Adressen wachsen; die Identitätsgarantie bleibt.
+
+- Handle: 1 Adresse, 1 GiB. Personal: 5 Adressen, 1 eigene Domain, 15 GiB.
+- Team: 50 Adressen, 5 Domains, 100 GiB. Sovereign: 500 Adressen, 25 Domains, 1 TiB.
+- Sieve-Filter und API-Zugang ab Personal. Exakter Vertrag: das Tiers-Schema in rout-spec.
+
+## Security model [en]
+
+URL: https://routmail.eu/en/security.html
+
+Mail keys stay inside the mail boundary. The identity origin cannot read your mail, and the admin origin holds no vault keys.
+
+- Separate origins: id.rout.be for identity, app.routmail.eu for mail, OIDC with PKCE and DPoP between them.
+- DKIM, SPF and DMARC at enforcement level, MTA-STS and TLS reporting, DNSSEC on the zone.
+- Host-only __Host- cookies with SameSite=Strict in the app; this public site sets none.
+
+## Beveiligingsmodel [nl]
+
+URL: https://routmail.eu/nl/security.html
+
+Mailsleutels blijven binnen de mailgrens. De identiteitsorigin kan je mail niet lezen en de admin-origin heeft geen vaultsleutels.
+
+- Gescheiden origins: id.rout.be voor identiteit, app.routmail.eu voor mail, OIDC met PKCE en DPoP ertussen.
+- DKIM, SPF en DMARC op handhavingsniveau, MTA-STS en TLS-rapportage, DNSSEC op de zone.
+- Host-only __Host-cookies met SameSite=Strict in de app; deze publieke site zet er geen.
+
+## Modèle de sécurité [fr]
+
+URL: https://routmail.eu/fr/security.html
+
+Les clés de messagerie restent dans la frontière mail. L'origine d'identité ne peut pas lire vos messages, et l'administration ne détient aucune clé de coffre.
+
+- Origines séparées : id.rout.be pour l'identité, app.routmail.eu pour le courriel, OIDC avec PKCE et DPoP entre les deux.
+- DKIM, SPF et DMARC en mode strict, MTA-STS et rapports TLS, DNSSEC sur la zone.
+- Cookies __Host- host-only avec SameSite=Strict dans l'application ; ce site public n'en dépose aucun.
+
+## Sicherheitsmodell [de]
+
+URL: https://routmail.eu/de/security.html
+
+Mail-Schlüssel bleiben innerhalb der Mail-Grenze. Die Identitäts-Origin kann Ihre Mail nicht lesen, die Admin-Origin hält keine Vault-Schlüssel.
+
+- Getrennte Origins: id.rout.be für Identität, app.routmail.eu für Mail, OIDC mit PKCE und DPoP dazwischen.
+- DKIM, SPF und DMARC auf Durchsetzungsniveau, MTA-STS und TLS-Berichte, DNSSEC auf der Zone.
+- Host-only __Host-Cookies mit SameSite=Strict in der App; diese öffentliche Website setzt keine.
+
+## Standards [en]
+
+URL: https://routmail.eu/en/standards.html
+
+Mail is a set of public standards. The conformance matrix in rout-spec names each RFC, its level, and the evidence required before a claim counts.
+
+- SMTP, submission and message format: RFC 5321, 6409 and 5322.
+- Authentication: DKIM (6376, Ed25519 in 9479), SPF (7208), DMARC (7489), ARC (8617).
+- Transport: MTA-STS (8461), TLS reporting (8460), DANE (7672). Access: IMAP and JMAP for Mail (8621).
+
+## Standaarden [nl]
+
+URL: https://routmail.eu/nl/standards.html
+
+Mail is een verzameling publieke standaarden. De conformiteitsmatrix in rout-spec noemt elke RFC, het niveau en het bewijs dat nodig is voor een claim telt.
+
+- SMTP, submission en berichtformaat: RFC 5321, 6409 en 5322.
+- Authenticatie: DKIM (6376, Ed25519 in 9479), SPF (7208), DMARC (7489), ARC (8617).
+- Transport: MTA-STS (8461), TLS-rapportage (8460), DANE (7672). Toegang: IMAP en JMAP for Mail (8621).
+
+## Normes [fr]
+
+URL: https://routmail.eu/fr/standards.html
+
+Le courriel est un ensemble de normes publiques. La matrice de conformité dans rout-spec nomme chaque RFC, son niveau et la preuve requise.
+
+- SMTP, soumission et format de message : RFC 5321, 6409 et 5322.
+- Authentification : DKIM (6376, Ed25519 dans 9479), SPF (7208), DMARC (7489), ARC (8617).
+- Transport : MTA-STS (8461), rapports TLS (8460), DANE (7672). Accès : IMAP et JMAP for Mail (8621).
+
+## Standards [de]
+
+URL: https://routmail.eu/de/standards.html
+
+E-Mail ist eine Sammlung öffentlicher Standards. Die Konformitätsmatrix in rout-spec nennt jede RFC, ihre Stufe und den erforderlichen Nachweis.
+
+- SMTP, Submission und Nachrichtenformat: RFC 5321, 6409 und 5322.
+- Authentifizierung: DKIM (6376, Ed25519 in 9479), SPF (7208), DMARC (7489), ARC (8617).
+- Transport: MTA-STS (8461), TLS-Berichte (8460), DANE (7672). Zugriff: IMAP und JMAP for Mail (8621).
+
+## Domain policy [en]
+
+URL: https://routmail.eu/en/policy.html
+
+Before the first mailbox exists, the domain is locked down: nobody can send as routmail.eu, including us, until sending is deliberately switched on.
+
+- Fase 1 defensive posture: Null MX, SPF -all, DMARC p=reject with strict alignment, empty wildcard DKIM.
+- DNSSEC signed zone, pinned CAA, HSTS. Each change is a separate, approved step.
+- The machine-readable policy lives in rout-spec: contracts/mail/policy.json.
+
+## Domeinbeleid [nl]
+
+URL: https://routmail.eu/nl/policy.html
+
+Voor de eerste mailbox bestaat, is het domein vergrendeld: niemand kan verzenden als routmail.eu, wij ook niet, tot verzenden bewust wordt aangezet.
+
+- Fase 1 defensief: Null MX, SPF -all, DMARC p=reject met strikte alignment, lege wildcard-DKIM.
+- DNSSEC-ondertekende zone, vastgezette CAA, HSTS. Elke wijziging is een aparte, goedgekeurde stap.
+- Het machineleesbare beleid staat in rout-spec: contracts/mail/policy.json.
+
+## Politique de domaine [fr]
+
+URL: https://routmail.eu/fr/policy.html
+
+Avant la première boîte aux lettres, le domaine est verrouillé : personne ne peut envoyer au nom de routmail.eu, pas même nous, tant que l'envoi n'est pas activé délibérément.
+
+- Phase 1 défensive : Null MX, SPF -all, DMARC p=reject avec alignement strict, DKIM wildcard vide.
+- Zone signée DNSSEC, CAA épinglé, HSTS. Chaque changement est une étape séparée et approuvée.
+- La politique lisible par machine est dans rout-spec : contracts/mail/policy.json.
+
+## Domain-Richtlinie [de]
+
+URL: https://routmail.eu/de/policy.html
+
+Vor dem ersten Postfach ist die Domain verriegelt: Niemand kann als routmail.eu senden, auch wir nicht, bis der Versand bewusst eingeschaltet wird.
+
+- Phase 1 defensiv: Null MX, SPF -all, DMARC p=reject mit strikter Ausrichtung, leeres Wildcard-DKIM.
+- DNSSEC-signierte Zone, gepinntes CAA, HSTS. Jede Änderung ist ein eigener, genehmigter Schritt.
+- Die maschinenlesbare Richtlinie steht in rout-spec: contracts/mail/policy.json.
+
+## Transparency ledger [en]
+
+URL: https://routmail.eu/en/ledger.html
+
+Handle creation, tombstoning, domain verification and key rotation are append-only ledger entries, hash-chained so history cannot be quietly rewritten.
+
+- Each entry carries a sequence number, the previous hash and its own SHA-256 entry hash.
+- Correction is a new entry, never an edit. The schema is contracts/mail/ledger.schema.json.
+- The ledger records that something happened, never the content of your mail.
+
+## Transparantieledger [nl]
+
+URL: https://routmail.eu/nl/ledger.html
+
+Handle-creatie, tombstoning, domeinverificatie en sleutelrotatie zijn append-only ledgerregels, met hashketen zodat geschiedenis niet stil kan worden herschreven.
+
+- Elke regel heeft een volgnummer, de vorige hash en een eigen SHA-256-regelhash.
+- Correctie is een nieuwe regel, nooit een bewerking. Het schema is contracts/mail/ledger.schema.json.
+- Het ledger registreert dat iets gebeurde, nooit de inhoud van je mail.
+
+## Registre de transparence [fr]
+
+URL: https://routmail.eu/fr/ledger.html
+
+Création d'identifiant, tombstone, vérification de domaine et rotation de clés sont des entrées append-only, chaînées par hachage.
+
+- Chaque entrée porte un numéro de séquence, le hachage précédent et son propre hachage SHA-256.
+- Une correction est une nouvelle entrée, jamais une modification. Schéma : contracts/mail/ledger.schema.json.
+- Le registre note qu'un événement a eu lieu, jamais le contenu de vos messages.
+
+## Transparenz-Ledger [de]
+
+URL: https://routmail.eu/de/ledger.html
+
+Handle-Erstellung, Tombstoning, Domain-Verifizierung und Schlüsselrotation sind Append-only-Einträge, hash-verkettet gegen stilles Umschreiben.
+
+- Jeder Eintrag trägt eine Sequenznummer, den vorherigen Hash und einen eigenen SHA-256-Eintragshash.
+- Korrektur ist ein neuer Eintrag, nie eine Bearbeitung. Schema: contracts/mail/ledger.schema.json.
+- Das Ledger verzeichnet, dass etwas geschah, nie den Inhalt Ihrer Mail.
+
+## Questions [en]
+
+URL: https://routmail.eu/en/faq.html
+
+Short answers, in writing, so they can be checked against the spec.
+
+- Can someone else get my handle after I leave? No. It is tombstoned permanently.
+- Is this site tracking me? No cookies, no JavaScript, no external requests; view source and count.
+- When can I sign up? Only when the sending and receiving gates in rout-spec are proven, not before.
+
+## Vragen [nl]
+
+URL: https://routmail.eu/nl/faq.html
+
+Korte antwoorden, schriftelijk, zodat ze tegen de spec te controleren zijn.
+
+- Kan iemand anders mijn handle krijgen als ik vertrek? Nee. Die wordt permanent getombstoned.
+- Volgt deze site mij? Geen cookies, geen JavaScript, geen externe verzoeken; bekijk de bron en tel.
+- Wanneer kan ik me aanmelden? Pas als de verzend- en ontvangstpoorten in rout-spec bewezen zijn, niet eerder.
+
+## Questions [fr]
+
+URL: https://routmail.eu/fr/faq.html
+
+Des réponses courtes, par écrit, vérifiables contre la spécification.
+
+- Quelqu'un peut-il reprendre mon identifiant ? Non. Il est tombstoné définitivement.
+- Ce site me suit-il ? Aucun cookie, aucun JavaScript, aucune requête externe ; vérifiez la source.
+- Quand puis-je m'inscrire ? Quand les portes d'envoi et de réception de rout-spec sont prouvées, pas avant.
+
+## Fragen [de]
+
+URL: https://routmail.eu/de/faq.html
+
+Kurze Antworten, schriftlich, damit sie gegen die Spezifikation prüfbar sind.
+
+- Kann jemand meinen Handle übernehmen? Nein. Er wird dauerhaft tombstoned.
+- Verfolgt mich diese Website? Keine Cookies, kein JavaScript, keine externen Anfragen; prüfen Sie den Quelltext.
+- Wann kann ich mich anmelden? Erst wenn Sende- und Empfangstore in rout-spec bewiesen sind, nicht vorher.

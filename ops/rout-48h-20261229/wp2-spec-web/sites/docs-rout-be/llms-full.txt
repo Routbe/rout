@@ -1,0 +1,123 @@
+# ROUT // DOCS — full text
+
+Attribution: ROUT / Delplanche.
+
+## ROUT documentation [en]
+
+URL: https://docs.rout.be/en/
+
+Contracts first: tokens, origins, mail and post schemas, the developer API and webhook signing. Code follows the contract, not the reverse.
+
+- rout-spec v0.1.0 contains 0 executable code; validators live outside the spec bundle.
+- Every claim in these pages maps to a file in the spec or is marked as planned.
+- This site is static: 0 cookies, 0 JavaScript, 0 external requests.
+
+## ROUT-documentatie [nl]
+
+URL: https://docs.rout.be/nl/
+
+Contracten eerst: tokens, origins, mail- en postschema's, de developer-API en webhook-ondertekening. Code volgt het contract, niet omgekeerd.
+
+- rout-spec v0.1.0 bevat 0 uitvoerbare code; validators staan buiten de spec-bundel.
+- Elke claim op deze pagina's verwijst naar een bestand in de spec of is gemarkeerd als gepland.
+- Deze site is statisch: 0 cookies, 0 JavaScript, 0 externe verzoeken.
+
+## Documentation ROUT [fr]
+
+URL: https://docs.rout.be/fr/
+
+Les contrats d'abord : tokens, origines, schémas mail et post, API développeur et signature des webhooks. Le code suit le contrat.
+
+- rout-spec v0.1.0 contient 0 code exécutable ; les validateurs vivent hors du bundle.
+- Chaque affirmation renvoie à un fichier de la spécification ou est marquée comme planifiée.
+- Ce site est statique : 0 cookie, 0 JavaScript, 0 requête externe.
+
+## ROUT-Dokumentation [de]
+
+URL: https://docs.rout.be/de/
+
+Verträge zuerst: Tokens, Origins, Mail- und Post-Schemas, Developer-API und Webhook-Signatur. Code folgt dem Vertrag.
+
+- rout-spec v0.1.0 enthält 0 ausführbaren Code; Validatoren leben außerhalb des Bundles.
+- Jede Aussage verweist auf eine Datei in der Spezifikation oder ist als geplant markiert.
+- Diese Website ist statisch: 0 Cookies, 0 JavaScript, 0 externe Anfragen.
+
+## rout-spec v0.1.0 [en]
+
+URL: https://docs.rout.be/en/spec.html
+
+One versioned bundle: design tokens, BIMI brand marks, the origin matrix, mail contracts, post contracts and developer contracts.
+
+- Deterministic release tarball: sorted entries, fixed timestamps and owners, proven by a double build.
+- MANIFEST.sha256 lists the SHA-256 of every file in the bundle.
+- Placeholder brand marks are labelled as placeholders; nothing was copied from an unverified source.
+
+## rout-spec v0.1.0 [nl]
+
+URL: https://docs.rout.be/nl/spec.html
+
+Eén geversioneerde bundel: designtokens, BIMI-merktekens, de originmatrix, mailcontracten, postcontracten en developercontracten.
+
+- Deterministische release-tarball: gesorteerde entries, vaste tijdstempels en eigenaars, bewezen met dubbele build.
+- MANIFEST.sha256 vermeldt de SHA-256 van elk bestand in de bundel.
+- Placeholder-merktekens zijn als placeholder gelabeld; er is niets gekopieerd uit een ongeverifieerde bron.
+
+## rout-spec v0.1.0 [fr]
+
+URL: https://docs.rout.be/fr/spec.html
+
+Un bundle versionné : tokens de design, marques BIMI, matrice des origines, contrats mail, post et développeur.
+
+- Archive de publication déterministe : entrées triées, horodatages et propriétaires fixes, prouvée par double construction.
+- MANIFEST.sha256 liste le SHA-256 de chaque fichier du bundle.
+- Les marques provisoires sont étiquetées comme telles ; rien n'a été copié d'une source non vérifiée.
+
+## rout-spec v0.1.0 [de]
+
+URL: https://docs.rout.be/de/spec.html
+
+Ein versioniertes Bundle: Design-Tokens, BIMI-Marken, Origin-Matrix, Mail-, Post- und Developer-Verträge.
+
+- Deterministisches Release-Tarball: sortierte Einträge, feste Zeitstempel und Eigentümer, per Doppel-Build bewiesen.
+- MANIFEST.sha256 listet die SHA-256 jeder Datei im Bundle.
+- Platzhalter-Marken sind als solche gekennzeichnet; nichts wurde aus unverifizierter Quelle kopiert.
+
+## Origin matrix [en]
+
+URL: https://docs.rout.be/en/origins.html
+
+One origin, one trust job. Identity, hub, developer, docs, mail, post and admin never share cookies or keys.
+
+- id.rout.be: account and security, passkeys, __Host- SameSite=Strict. 0 mail or post content.
+- app.routmail.eu and app.routpost.eu: isolated apps, OIDC with PKCE and DPoP via id.rout.be.
+- Static apexes set 0 cookies. Admin (rout.dlp.li) is mTLS plus FIDO2 and holds 0 vault keys.
+
+## Originmatrix [nl]
+
+URL: https://docs.rout.be/nl/origins.html
+
+Eén origin, één vertrouwensjob. Identiteit, hub, developer, docs, mail, post en admin delen nooit cookies of sleutels.
+
+- id.rout.be: account en beveiliging, passkeys, __Host- SameSite=Strict. 0 mail- of postinhoud.
+- app.routmail.eu en app.routpost.eu: geïsoleerde apps, OIDC met PKCE en DPoP via id.rout.be.
+- Statische apexes zetten 0 cookies. Admin (rout.dlp.li) is mTLS plus FIDO2, met 0 vaultsleutels.
+
+## Matrice des origines [fr]
+
+URL: https://docs.rout.be/fr/origins.html
+
+Une origine, un rôle de confiance. Identité, hub, développeur, docs, mail, post et admin ne partagent ni cookies ni clés.
+
+- id.rout.be : compte et sécurité, passkeys, __Host- SameSite=Strict. 0 contenu mail ou post.
+- app.routmail.eu et app.routpost.eu : applications isolées, OIDC avec PKCE et DPoP via id.rout.be.
+- Les apex statiques déposent 0 cookie. L'admin (rout.dlp.li) est mTLS plus FIDO2, 0 clé de coffre.
+
+## Origin-Matrix [de]
+
+URL: https://docs.rout.be/de/origins.html
+
+Eine Origin, eine Vertrauensaufgabe. Identität, Hub, Developer, Docs, Mail, Post und Admin teilen nie Cookies oder Schlüssel.
+
+- id.rout.be: Konto und Sicherheit, Passkeys, __Host- SameSite=Strict. 0 Mail- oder Post-Inhalt.
+- app.routmail.eu und app.routpost.eu: isolierte Apps, OIDC mit PKCE und DPoP über id.rout.be.
+- Statische Apexes setzen 0 Cookies. Admin (rout.dlp.li) ist mTLS plus FIDO2, 0 Vault-Schlüssel.

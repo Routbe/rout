@@ -1,0 +1,15 @@
+# ROUT / Delplanche — machine-readable vendor-exit gates
+schema: 1
+steps:
+  - {id: custody, vendor: none, reversible: true, depends_on: [], go_required: true}
+  - {id: improvmx-dogfood, vendor: improvmx, reversible: true, depends_on: [custody], go_required: true}
+  - {id: brevo-warmup, vendor: brevo, reversible: true, depends_on: [improvmx-dogfood], go_required: true, warmup_weeks: 4}
+  - {id: brevo-cutover, vendor: brevo, reversible: true, depends_on: [brevo-warmup], go_required: true}
+  - {id: neon-cutover, vendor: neon, reversible: true, depends_on: [custody], go_required: true}
+  - {id: vercel-teardown, vendor: vercel, reversible: false, depends_on: [custody, brevo-cutover], go_required: true}
+invariants:
+  - one-live-mutation-at-a-time
+  - additive-first
+  - old-keys-active-until-replacement-proven
+  - unverified-blocks-like-fail
+  - no-secret-values-in-blueprint

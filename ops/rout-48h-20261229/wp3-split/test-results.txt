@@ -1,0 +1,18 @@
+test_dns_to_private (__main__.SSRF.test_dns_to_private) ... ok
+test_good (__main__.SSRF.test_good) ... ok
+test_loopback (__main__.SSRF.test_loopback) ... ok
+test_rebinding_second_resolution (__main__.SSRF.test_rebinding_second_resolution) ... ok
+test_redirect_hop_must_revalidate (__main__.SSRF.test_redirect_hop_must_revalidate) ... ok
+test_rfc1918_and_cgnat (__main__.SSRF.test_rfc1918_and_cgnat) ... ok
+test_scheme_port_creds (__main__.SSRF.test_scheme_port_creds) ... ok
+test_ula_linklocal_metadata (__main__.SSRF.test_ula_linklocal_metadata) ... ok
+test_every_file_one_of_ten_targets (__main__.Shadow.test_every_file_one_of_ten_targets) ... ok
+test_fixture_classification (__main__.Shadow.test_fixture_classification) ... ok
+test_negative_fixture_admin_leak_detected (__main__.Shadow.test_negative_fixture_admin_leak_detected) ... ok
+test_no_admin_imports_into_os_set (__main__.Shadow.test_no_admin_imports_into_os_set) ... ok
+test_zero_unknown_and_total (__main__.Shadow.test_zero_unknown_and_total) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.022s
+
+OK

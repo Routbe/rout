@@ -1,0 +1,243 @@
+# ROUT // POST — full text
+
+Attribution: ROUT / Delplanche.
+
+## Newsletters with proof of consent [en]
+
+URL: https://routpost.eu/en/
+
+ROUT // POST sends to lists where every address carries a signed double opt-in record. No proof, no send.
+
+- Consent is a signed record with timestamps, not a checkbox someone remembers ticking.
+- One-click unsubscribe on every message, honoured immediately (RFC 8058).
+- This site is static: 0 cookies, 0 JavaScript, 0 external requests.
+
+## Nieuwsbrieven met bewijs van toestemming [nl]
+
+URL: https://routpost.eu/nl/
+
+ROUT // POST verzendt naar lijsten waar elk adres een ondertekend double-opt-inrecord heeft. Geen bewijs, geen verzending.
+
+- Toestemming is een ondertekend record met tijdstempels, geen vinkje dat iemand zich herinnert.
+- Uitschrijven met één klik op elk bericht, onmiddellijk verwerkt (RFC 8058).
+- Deze site is statisch: 0 cookies, 0 JavaScript, 0 externe verzoeken.
+
+## Des infolettres avec preuve de consentement [fr]
+
+URL: https://routpost.eu/fr/
+
+ROUT // POST envoie à des listes où chaque adresse porte un double opt-in signé. Pas de preuve, pas d'envoi.
+
+- Le consentement est un enregistrement signé et horodaté, pas une case cochée de mémoire.
+- Désinscription en un clic sur chaque message, effective immédiatement (RFC 8058).
+- Ce site est statique : 0 cookie, 0 JavaScript, 0 requête externe.
+
+## Newsletter mit Einwilligungsnachweis [de]
+
+URL: https://routpost.eu/de/
+
+ROUT // POST sendet an Listen, auf denen jede Adresse ein signiertes Double-Opt-in hat. Kein Nachweis, kein Versand.
+
+- Einwilligung ist ein signierter, zeitgestempelter Datensatz, kein erinnertes Häkchen.
+- Abmeldung mit einem Klick in jeder Nachricht, sofort wirksam (RFC 8058).
+- Diese Website ist statisch: 0 Cookies, 0 JavaScript, 0 externe Anfragen.
+
+## How sending works [en]
+
+URL: https://routpost.eu/en/sending.html
+
+A campaign is a signed, hashed document before it is a send. Suppression is checked at send time, not when the list was built.
+
+- Campaign states: draft, scheduled, sending, paused, sent, cancelled, breaker-tripped.
+- Content hash recorded per campaign; the web archive lives on a separate sandbox domain.
+- Delivery status events follow the same schema family as ROUT // MAIL.
+
+## Hoe verzenden werkt [nl]
+
+URL: https://routpost.eu/nl/sending.html
+
+Een campagne is eerst een ondertekend, gehasht document en dan pas een verzending. Suppressie wordt gecontroleerd op verzendmoment, niet bij lijstbouw.
+
+- Campagnestaten: draft, scheduled, sending, paused, sent, cancelled, breaker-tripped.
+- Inhoudshash per campagne; het webarchief staat op een apart sandboxdomein.
+- Afleverstatus volgt dezelfde schemafamilie als ROUT // MAIL.
+
+## Comment fonctionne l'envoi [fr]
+
+URL: https://routpost.eu/fr/sending.html
+
+Une campagne est un document signé et haché avant d'être un envoi. La suppression est vérifiée au moment de l'envoi.
+
+- États : draft, scheduled, sending, paused, sent, cancelled, breaker-tripped.
+- Hachage du contenu par campagne ; l'archive web vit sur un domaine sandbox séparé.
+- Les statuts de livraison suivent la même famille de schémas que ROUT // MAIL.
+
+## So funktioniert der Versand [de]
+
+URL: https://routpost.eu/de/sending.html
+
+Eine Kampagne ist zuerst ein signiertes, gehashtes Dokument, dann ein Versand. Suppression wird zur Sendezeit geprüft.
+
+- Kampagnenzustände: draft, scheduled, sending, paused, sent, cancelled, breaker-tripped.
+- Content-Hash pro Kampagne; das Webarchiv liegt auf einer getrennten Sandbox-Domain.
+- Zustellstatus folgt derselben Schemafamilie wie ROUT // MAIL.
+
+## Signed consent [en]
+
+URL: https://routpost.eu/en/consent.html
+
+Double opt-in produces a record: list, hashed address, request and confirmation times, and an Ed25519 signature over the proof.
+
+- Addresses appear hashed in exports; the raw address stays inside the sending boundary.
+- Imported lists need proof per address, or they do not send. Purchased lists never send.
+- Withdrawal is recorded with its timestamp and takes effect at the next send check.
+
+## Ondertekende toestemming [nl]
+
+URL: https://routpost.eu/nl/consent.html
+
+Double opt-in levert een record: lijst, gehasht adres, aanvraag- en bevestigingstijd, en een Ed25519-handtekening over het bewijs.
+
+- Adressen staan gehasht in exports; het ruwe adres blijft binnen de verzendgrens.
+- Geïmporteerde lijsten hebben bewijs per adres nodig, anders verzenden ze niet. Gekochte lijsten nooit.
+- Intrekking wordt met tijdstempel vastgelegd en geldt vanaf de volgende verzendcontrole.
+
+## Consentement signé [fr]
+
+URL: https://routpost.eu/fr/consent.html
+
+Le double opt-in produit un enregistrement : liste, adresse hachée, heures de demande et de confirmation, signature Ed25519.
+
+- Les adresses sont hachées dans les exports ; l'adresse brute reste dans la frontière d'envoi.
+- Les listes importées exigent une preuve par adresse. Les listes achetées n'envoient jamais.
+- Le retrait est horodaté et s'applique dès le contrôle d'envoi suivant.
+
+## Signierte Einwilligung [de]
+
+URL: https://routpost.eu/de/consent.html
+
+Double-Opt-in erzeugt einen Datensatz: Liste, gehashte Adresse, Anfrage- und Bestätigungszeit, Ed25519-Signatur über den Nachweis.
+
+- Adressen erscheinen gehasht in Exporten; die Rohadresse bleibt in der Sendegrenze.
+- Importierte Listen brauchen Nachweis pro Adresse. Gekaufte Listen senden nie.
+- Widerruf wird zeitgestempelt und gilt ab der nächsten Sendeprüfung.
+
+## No tracking by default [en]
+
+URL: https://routpost.eu/en/tracking.html
+
+Content identifiers carry no per-recipient marker. There is no open pixel unless a sender turns measurement on and says so in the message.
+
+- Links in the archive copy are the same for every reader.
+- What is measured is delivery and complaints, because receivers require it, not reading behaviour.
+- The anti-tracking rules are written in contracts/post/policy.json in rout-spec.
+
+## Geen tracking als standaard [nl]
+
+URL: https://routpost.eu/nl/tracking.html
+
+Inhoudsidentifiers dragen geen markering per ontvanger. Er is geen open-pixel tenzij een verzender meting aanzet en dat in het bericht zegt.
+
+- Links in de archiefkopie zijn voor elke lezer dezelfde.
+- Wat gemeten wordt is aflevering en klachten, omdat ontvangers dat eisen, geen leesgedrag.
+- De anti-trackingregels staan in contracts/post/policy.json in rout-spec.
+
+## Aucun suivi par défaut [fr]
+
+URL: https://routpost.eu/fr/tracking.html
+
+Les identifiants de contenu ne portent aucun marqueur par destinataire. Aucun pixel d'ouverture sans activation déclarée dans le message.
+
+- Les liens de la copie d'archive sont identiques pour chaque lecteur.
+- On mesure la livraison et les plaintes, exigées par les receveurs, pas le comportement de lecture.
+- Les règles anti-suivi sont dans contracts/post/policy.json de rout-spec.
+
+## Kein Tracking als Standard [de]
+
+URL: https://routpost.eu/de/tracking.html
+
+Content-Identifier tragen keine Markierung pro Empfänger. Kein Öffnungspixel, außer ein Sender aktiviert Messung und sagt es in der Nachricht.
+
+- Links in der Archivkopie sind für alle Leser gleich.
+- Gemessen werden Zustellung und Beschwerden, weil Empfänger es verlangen, nicht Leseverhalten.
+- Die Anti-Tracking-Regeln stehen in contracts/post/policy.json in rout-spec.
+
+## The complaint breaker [en]
+
+URL: https://routpost.eu/en/breaker.html
+
+Sending pauses automatically when complaints reach 0.08 percent. A human reviews before anything resumes.
+
+- Threshold: 0.0008 complaint rate, checked during the send, not after the damage.
+- Hard bounces above 2 percent also pause the campaign for list review.
+- Breaker events are webhook events (post.breaker.tripped), signed like every delivery.
+
+## De klachtenbreaker [nl]
+
+URL: https://routpost.eu/nl/breaker.html
+
+Verzenden pauzeert automatisch bij 0,08 procent klachten. Een mens beoordeelt voor er iets hervat.
+
+- Drempel: 0,0008 klachtenratio, gecontroleerd tijdens het verzenden, niet na de schade.
+- Hard bounces boven 2 procent pauzeren de campagne ook voor lijstcontrole.
+- Breaker-events zijn webhook-events (post.breaker.tripped), ondertekend als elke aflevering.
+
+## Le disjoncteur plaintes [fr]
+
+URL: https://routpost.eu/fr/breaker.html
+
+L'envoi se met en pause automatiquement à 0,08 pour cent de plaintes. Un humain examine avant toute reprise.
+
+- Seuil : taux de plaintes de 0,0008, contrôlé pendant l'envoi, pas après les dégâts.
+- Les rebonds durs au-delà de 2 pour cent mettent aussi la campagne en pause.
+- Les événements du disjoncteur sont des webhooks signés (post.breaker.tripped).
+
+## Der Beschwerde-Breaker [de]
+
+URL: https://routpost.eu/de/breaker.html
+
+Der Versand pausiert automatisch bei 0,08 Prozent Beschwerden. Ein Mensch prüft vor jeder Fortsetzung.
+
+- Schwelle: Beschwerderate 0,0008, geprüft während des Versands, nicht nach dem Schaden.
+- Hard Bounces über 2 Prozent pausieren die Kampagne ebenfalls zur Listenprüfung.
+- Breaker-Ereignisse sind signierte Webhooks (post.breaker.tripped).
+
+## Questions [en]
+
+URL: https://routpost.eu/en/faq.html
+
+Short answers, in writing, checked against the spec.
+
+- Can I import my old list? Only with per-address consent proof. Without proof, re-confirm first.
+- Is unsubscribe really one click? Yes: RFC 8058 one-click, no login, no survey wall.
+- Does this site track me? No cookies, no JavaScript, no external requests.
+
+## Vragen [nl]
+
+URL: https://routpost.eu/nl/faq.html
+
+Korte antwoorden, schriftelijk, gecontroleerd tegen de spec.
+
+- Kan ik mijn oude lijst importeren? Alleen met toestemmingsbewijs per adres. Zonder bewijs eerst herbevestigen.
+- Is uitschrijven echt één klik? Ja: RFC 8058 one-click, geen login, geen vragenmuur.
+- Volgt deze site mij? Geen cookies, geen JavaScript, geen externe verzoeken.
+
+## Questions [fr]
+
+URL: https://routpost.eu/fr/faq.html
+
+Des réponses courtes, par écrit, vérifiées contre la spécification.
+
+- Puis-je importer mon ancienne liste ? Seulement avec preuve par adresse, sinon reconfirmation d'abord.
+- La désinscription est-elle vraiment en un clic ? Oui : RFC 8058, sans connexion ni questionnaire.
+- Ce site me suit-il ? Aucun cookie, aucun JavaScript, aucune requête externe.
+
+## Fragen [de]
+
+URL: https://routpost.eu/de/faq.html
+
+Kurze Antworten, schriftlich, gegen die Spezifikation geprüft.
+
+- Kann ich meine alte Liste importieren? Nur mit Nachweis pro Adresse, sonst erst erneut bestätigen.
+- Ist Abmeldung wirklich ein Klick? Ja: RFC 8058 One-Click, kein Login, keine Umfragewand.
+- Verfolgt mich diese Website? Keine Cookies, kein JavaScript, keine externen Anfragen.

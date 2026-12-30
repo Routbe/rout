@@ -1,0 +1,67 @@
+# ROUT / Delplanche — Neutron security-group design (blueprint, default deny)
+schema: 1
+default_ingress: deny
+default_egress: deny
+# Neutron SGs are stateful; nftables on-host is the second, independent layer.
+# A rule must exist in BOTH layers to pass traffic (defense in depth, fail-closed
+# if either layer is misapplied).
+groups:
+  - name: sg-edge-public
+    project: rout-prod-edge
+    ingress:
+      - {proto: tcp, ports: [80, 443], remote: "0.0.0.0/0", why: "ACME HTTP-01 + HTTPS; 80 only redirects"}
+      - {proto: tcp, ports: [80, 443], remote: "::/0", why: "dual-stack, fail-closed IPv6"}
+      - {proto: udp, ports: [443], remote: "0.0.0.0/0", why: "HTTP/3 QUIC"}
+      - {proto: udp, ports: [443], remote: "::/0", why: "HTTP/3 QUIC v6"}
+    egress:
+      - {proto: tcp, ports: [8443], remote: core-admin-post-upstreams-mtls, why: "reverse proxy upstreams, mTLS"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS only to designated resolver"}
+      - {proto: tcp, ports: [443], remote: acme-endpoint, why: "certificate issuance"}
+  - name: sg-core
+    project: rout-prod-core
+    ingress: [{proto: tcp, ports: [8443], remote: sg-edge-public, why: "edge only"}]
+    egress:
+      - {proto: tcp, ports: [9000], remote: sg-worm, why: "append audit/backup"}
+      - {proto: tcp, ports: [8443], remote: sg-connectors, why: "connector broker API"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS"}
+  - name: sg-admin
+    project: rout-prod-admin
+    ingress: [{proto: tcp, ports: [8443], remote: sg-edge-public, why: "edge only; mTLS+FIDO2 at app layer"}]
+    egress:
+      - {proto: tcp, ports: [8443], remote: sg-core, why: "admin API, own DB role, 0 vault keys"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS"}
+  - name: sg-mail
+    project: rout-prod-mail
+    ingress:
+      - {proto: tcp, ports: [25], remote: "0.0.0.0/0", why: "SMTP receive"}
+      - {proto: tcp, ports: [25], remote: "::/0", why: "SMTP receive v6"}
+      - {proto: tcp, ports: [465, 587, 993], remote: "0.0.0.0/0", why: "submission + IMAPS, auth required"}
+      - {proto: tcp, ports: [465, 587, 993], remote: "::/0", why: "submission + IMAPS v6"}
+      - {proto: tcp, ports: [8443], remote: sg-edge-public, why: "app.routmail.eu via edge"}
+    egress:
+      - {proto: tcp, ports: [25], remote: "0.0.0.0/0", why: "SMTP delivery; DANE/TLS required where published"}
+      - {proto: tcp, ports: [25], remote: "::/0", why: "SMTP delivery v6"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS incl. DANE lookups"}
+      - {proto: tcp, ports: [9000], remote: sg-worm, why: "append backup"}
+  - name: sg-post
+    project: rout-prod-post
+    ingress: [{proto: tcp, ports: [8443], remote: sg-edge-public, why: "edge only"}]
+    egress:
+      - {proto: tcp, ports: [587], remote: sg-mail, why: "relay via mail project only"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS"}
+  - name: sg-connectors
+    project: rout-prod-connectors
+    ingress: [{proto: tcp, ports: [8443], remote: sg-core, why: "core only; never public"}]
+    egress:
+      - {proto: tcp, ports: [443], remote: provider-allowlist-fqdn, why: "per-connector FQDN allowlist via egress proxy"}
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS"}
+  - name: sg-worm
+    project: rout-worm-vault
+    ingress: [{proto: tcp, ports: [9000], remote: "sg-core+sg-mail", why: "append-only writers"}]
+    egress:
+      - {proto: udp, ports: [53], remote: designated-resolver, why: "DNS"}
+forbidden_everywhere:
+  - {proto: tcp, ports: [22], why: "zero-SSH; console + GitOps pull agent only"}
+  - {proto: tcp, ports: [3389, 2375, 2376, 6443, 10250], why: "no RDP/Docker/K8s API exposure"}
+  - {remote: "169.254.169.254/32", why: "cloud metadata, SSRF target"}
+  - {remote: "fd00:ec2::254/128", why: "cloud metadata v6"}

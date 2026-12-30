@@ -1,0 +1,18 @@
+# ROUT // POST
+
+> ROUT // POST sends to lists where every address carries a signed double opt-in record. No proof, no send.
+
+Attribution: ROUT / Delplanche. Spec: rout-spec v0.1.0.
+
+## Pages
+
+- [Newsletters with proof of consent](https://routpost.eu/en/): ROUT // POST sends to lists where every address carries a signed double opt-in record. No proof, no send.
+- [How sending works](https://routpost.eu/en/sending.html): A campaign is a signed, hashed document before it is a send. Suppression is checked at send time, not when the list was built.
+- [Signed consent](https://routpost.eu/en/consent.html): Double opt-in produces a record: list, hashed address, request and confirmation times, and an Ed25519 signature over the proof.
+- [No tracking by default](https://routpost.eu/en/tracking.html): Content identifiers carry no per-recipient marker. There is no open pixel unless a sender turns measurement on and says so in the message.
+- [The complaint breaker](https://routpost.eu/en/breaker.html): Sending pauses automatically when complaints reach 0.08 percent. A human reviews before anything resumes.
+- [Questions](https://routpost.eu/en/faq.html): Short answers, in writing, checked against the spec.
+
+## Languages
+
+Every page exists in English, Nederlands, Français and Deutsch under /en/, /nl/, /fr/ and /de/ with hreflang alternates.

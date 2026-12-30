@@ -1,0 +1,33 @@
+# ROUT / Delplanche — nftables role edge (blueprint; second layer behind Neutron SG)
+flush ruleset
+table inet rout {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state invalid drop
+    ct state established,related accept
+    iifname "lo" accept
+    ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 10/second accept
+    ip6 nexthdr icmpv6 icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } limit rate 10/second accept
+    tcp dport { 80, 443 } ct state new limit rate 200/second accept
+    udp dport { 443 } ct state new limit rate 200/second accept
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+  }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    ct state invalid drop
+    ct state established,related accept
+    oifname "lo" accept
+    # SSRF / metadata: never reachable, even if app policy regresses
+    ip daddr 169.254.169.254 drop
+    ip daddr 169.254.170.2 drop
+    ip6 daddr fd00:ec2::254 drop
+    udp dport 53 accept  # designated resolver only (SG + resolver config)
+    tcp dport 53 accept
+    udp dport 123 accept  # NTP
+    tcp dport { 443, 8443 } ct state new accept
+    counter drop
+  }
+}

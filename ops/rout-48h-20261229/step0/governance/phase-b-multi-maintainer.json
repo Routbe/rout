@@ -1,0 +1,487 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "canonical_git": {
+    "commit_signing": "hardware-signed by owner",
+    "note": "Canonical history lives on the own European Forgejo. GitHub is a signed read-only mirror, never the source of truth.",
+    "role": "canonical",
+    "system": "forgejo"
+  },
+  "date": "2026-12-29",
+  "defaults": {
+    "actions": {
+      "allowed_actions": "selected",
+      "can_approve_pull_request_reviews": false,
+      "default_workflow_permissions": "read",
+      "enabled": true,
+      "fork_pull_request_approval": "all_external_contributors",
+      "github_owned_allowed": true,
+      "patterns_allowed": [
+        "step-security/harden-runner@*",
+        "ossf/scorecard-action@*",
+        "gitleaks/gitleaks-action@*",
+        "github/codeql-action/*@*"
+      ],
+      "verified_allowed": false,
+      "workflow_requirements": {
+        "harden_runner_egress_policy": "block",
+        "harden_runner_first_step": true,
+        "oidc": {
+          "id_token_write_only_in_deploy_environment_jobs": true,
+          "long_lived_cloud_keys_forbidden": true
+        },
+        "permissions_block_required": true,
+        "persist_credentials": false,
+        "pin_actions_to_full_commit_sha": true,
+        "pull_request_target_forbidden": true,
+        "secrets_in_workflows": "none; environment OIDC federation only"
+      }
+    },
+    "default_branch": "main",
+    "environments": {
+      "production": {
+        "deployment_branch_policy": "protected_branches_only",
+        "oidc_only": true,
+        "required_reviewers": "owner",
+        "secrets": "none_long_lived"
+      }
+    },
+    "features": {
+      "has_discussions": false,
+      "has_downloads": false,
+      "has_issues": true,
+      "has_projects": false,
+      "has_wiki": false
+    },
+    "merge": {
+      "allow_auto_merge": false,
+      "allow_merge_commit": false,
+      "allow_rebase_merge": false,
+      "allow_squash_merge": true,
+      "allow_update_branch": true,
+      "delete_branch_on_merge": true,
+      "squash_merge_commit_message": "PR_BODY",
+      "squash_merge_commit_title": "PR_TITLE",
+      "web_commit_signoff_required": true
+    },
+    "required_files": [
+      "LICENSE",
+      "SECURITY.md",
+      "CODEOWNERS",
+      ".github/dependabot.yml",
+      ".github/workflows/governance.yml"
+    ],
+    "rulesets": {
+      "main": {
+        "bypass_actors": [],
+        "enforcement": "active",
+        "exclude": [],
+        "include": [
+          "refs/heads/main"
+        ],
+        "name": "protect-main",
+        "rules": {
+          "code_scanning": {
+            "alerts_threshold": "errors",
+            "security_alerts_threshold": "high_or_higher",
+            "tool": "CodeQL"
+          },
+          "deletion": true,
+          "non_fast_forward": true,
+          "pull_request": {
+            "allowed_merge_methods": [
+              "squash"
+            ],
+            "dismiss_stale_reviews_on_push": true,
+            "require_code_owner_review": true,
+            "require_last_push_approval": true,
+            "required_approving_review_count": 1,
+            "required_review_thread_resolution": true
+          },
+          "required_linear_history": true,
+          "required_signatures": true,
+          "required_status_checks": {
+            "do_not_enforce_on_create": false,
+            "strict_required_status_checks_policy": true
+          }
+        },
+        "target": "branch"
+      },
+      "release_tags": {
+        "bypass_actors": [],
+        "enforcement": "active",
+        "exclude": [],
+        "include": [
+          "refs/tags/v*"
+        ],
+        "name": "protect-releases",
+        "rules": {
+          "deletion": true,
+          "non_fast_forward": true,
+          "required_signatures": true,
+          "update": true
+        },
+        "target": "tag"
+      }
+    },
+    "security": {
+      "cargo_vet": "required_where_rust_tier0_zero_unaudited_tier1_ratchet",
+      "codeql_default_setup_or_advanced": "required_where_code",
+      "dependabot_alerts": "enabled",
+      "dependabot_cooldown_days": 7,
+      "dependabot_cooldown_semver_major_days": 14,
+      "dependabot_security_updates": "enabled",
+      "gitleaks": "required_status_check_full_history_on_schedule",
+      "private_vulnerability_reporting": "enabled",
+      "scorecard": "required_status_check_and_published_results",
+      "secret_scanning": "enabled",
+      "secret_scanning_non_provider_patterns": "enabled",
+      "secret_scanning_push_protection": "enabled",
+      "secret_scanning_validity_checks": "enabled"
+    }
+  },
+  "github_mirror": {
+    "create_repos_now": false,
+    "creation_gate": "0 empty repos now; cut only after #326/#325 and explicit owner GO per repo (ADR-000 order).",
+    "mirror_push": "fast-forward only, signed commits/tags only, no force, no deletion",
+    "org": "Routbe",
+    "role": "signed-read-only-mirror"
+  },
+  "phase": {
+    "applies_to_repos": [
+      "rout-spec",
+      "rout-tcb",
+      "rout-core",
+      "rout-os",
+      "rout-admin",
+      "rout-connectors",
+      "rout-mail",
+      "rout-post",
+      "rout-web-public",
+      "rout-desktop",
+      "rout-ios",
+      "rout-android",
+      "rout-ops"
+    ],
+    "controls": {
+      "branch_deletion": "forbidden",
+      "bypass_actors": [],
+      "cargo_vet": "required_where_rust_tier0_zero_unaudited_tier1_ratchet",
+      "codeql": "required_where_code",
+      "commit_signing": "hardware-signed by owner (required_signatures=true)",
+      "force_push": "forbidden (non_fast_forward)",
+      "linear_history": true,
+      "required_checks_note": "Per-repo required_status_checks from repos list (governance/gitleaks/scorecard/licence + codeql/cargo-vet/tests where code/Rust).",
+      "self_review_substitute": "Not applicable: independent review required; author cannot be sole approver (last-push approval by non-author).",
+      "strict_status_checks": true
+    },
+    "name": "phase-b-multi-maintainer",
+    "repo_count": 13,
+    "transition": {
+      "deadlock_rationale": "With >=2 maintainers, >=1 approval + codeowner + last-push approval is satisfiable and mandatory.",
+      "from": "phase-a-solo-sovereign",
+      "to": null,
+      "trigger": "Same trigger as Phase A exit; flip is a policy PR changing only pull_request review fields."
+    }
+  },
+  "policy_version": "1.0.0-step0-phase-b-multi-maintainer",
+  "repos": [
+    {
+      "environments": [],
+      "languages": [
+        "markdown"
+      ],
+      "licence_spdx": "CC0-1.0",
+      "licence_status": "settled-adr000",
+      "name": "rout-spec",
+      "purpose": "Specifications and protocol documents. Zero code.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence"
+      ],
+      "trust_tier": 0,
+      "visibility_rationale": "Specs are only credible if publicly auditable; contains no secrets or code.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-tcb",
+      "purpose": "Trusted computing base: smallest auditable core, parsers, crypto boundaries.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 0,
+      "visibility_rationale": "TCB trust requires public auditability; no secrets may ever live here.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "settled-adr000",
+      "name": "rout-core",
+      "purpose": "Pure core library, Sans-IO, UniFFI bindings surface.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 0,
+      "visibility_rationale": "Library adoption and audit require public source.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "AGPL-3.0-only",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-os",
+      "purpose": "Server operating layer. No admin or webhook parsers.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 1,
+      "visibility_rationale": "Network-facing server; publish mirror only after security audit gate, Forgejo canonical from day one.",
+      "visibility_recommendation": "private-until-audit-then-public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "rust",
+        "typescript"
+      ],
+      "licence_spdx": "AGPL-3.0-only",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-admin",
+      "purpose": "Administration, definitively separate: mTLS + FIDO2, own DB role, zero vault keys.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 1,
+      "visibility_rationale": "Admin surface detail aids attackers; no public mirror until owner decides otherwise.",
+      "visibility_recommendation": "private"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "rust",
+        "typescript"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-connectors",
+      "purpose": "Isolated connector broker boundary, per-connector secret isolation.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 2,
+      "visibility_rationale": "Partner integrations benefit from public, auditable connector code; credentials never in repo.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "AGPL-3.0-only",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-mail",
+      "purpose": "Mail service backend, separate from rout-os and rout-post. Eternal handle tombstones.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 1,
+      "visibility_rationale": "Mail abuse surface; publish after audit and abuse-control proof.",
+      "visibility_recommendation": "private-until-audit-then-public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "AGPL-3.0-only",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-post",
+      "purpose": "Post service backend, separate sandbox eTLD+1 for web archives, anti-tracking.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 1,
+      "visibility_rationale": "Publishing/abuse surface; publish after audit gate.",
+      "visibility_recommendation": "private-until-audit-then-public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "html",
+        "css",
+        "typescript"
+      ],
+      "licence_spdx": "CC0-1.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-web-public",
+      "purpose": "Static cookie/secret-free public sites, separate from all backends.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql"
+      ],
+      "trust_tier": 3,
+      "visibility_rationale": "Static public content; attribution ROUT / Delplanche only.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [],
+      "languages": [
+        "rust"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-desktop",
+      "purpose": "Pure native desktop client. No Electron/Tauri/WebView.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 2,
+      "visibility_rationale": "Client trust requires auditable source and reproducible builds.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [],
+      "languages": [
+        "swift"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-ios",
+      "purpose": "Native iOS client, zero GMS-equivalent dependencies.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "tests"
+      ],
+      "trust_tier": 2,
+      "visibility_rationale": "Client trust requires auditable source.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [],
+      "languages": [
+        "kotlin"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-android",
+      "purpose": "Native Android client, zero GMS.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "tests"
+      ],
+      "trust_tier": 2,
+      "visibility_rationale": "Client trust requires auditable source.",
+      "visibility_recommendation": "public"
+    },
+    {
+      "environments": [
+        "production"
+      ],
+      "languages": [
+        "hcl",
+        "rust"
+      ],
+      "licence_spdx": "MPL-2.0",
+      "licence_status": "recommendation-pending-owner-decision",
+      "name": "rout-ops",
+      "purpose": "Operations, infrastructure as code, runbooks. No production secrets, ever.",
+      "required_status_checks": [
+        "governance",
+        "gitleaks",
+        "scorecard",
+        "licence",
+        "codeql",
+        "cargo-vet",
+        "tests"
+      ],
+      "trust_tier": 1,
+      "visibility_rationale": "Infra topology detail; private mirror only.",
+      "visibility_recommendation": "private"
+    }
+  ]
+}

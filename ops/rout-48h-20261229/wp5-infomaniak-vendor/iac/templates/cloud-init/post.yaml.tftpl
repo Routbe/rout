@@ -1,0 +1,39 @@
+#cloud-config
+# ROUT / Delplanche — role post (blueprint template, rendered by OpenTofu)
+hostname: ${hostname}
+manage_etc_hosts: true
+# Zero-SSH by construction: no users, no keys, password auth off, root locked.
+users: []
+disable_root: true
+ssh_pwauth: false
+ssh_deletekeys: true
+package_update: false
+package_upgrade: false
+# Image is digest-pinned and pre-hardened (mirror+Cosign+SBOM gate); cloud-init
+# only applies identity + fail-closed sysctl/nft, it never fetches code.
+write_files:
+  - path: /etc/rout/role
+    permissions: "0444"
+    content: |
+      role=post
+      project=${project_name}
+  - path: /etc/sysctl.d/99-rout-hardening.conf
+    permissions: "0444"
+    content: |
+      kernel.kptr_restrict=2
+      kernel.dmesg_restrict=1
+      kernel.unprivileged_bpf_disabled=1
+      net.ipv4.conf.all.rp_filter=1
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv4.conf.all.send_redirects=0
+      net.ipv6.conf.all.accept_redirects=0
+      net.ipv4.tcp_syncookies=1
+      fs.protected_hardlinks=1
+      fs.protected_symlinks=1
+runcmd:
+  - [sysctl, --system]
+  - [systemctl, mask, ssh.service]
+  - [systemctl, mask, sshd.service]
+  - [nft, -f, /etc/nftables-rout-post.nft]
+  - [systemctl, enable, --now, rout-gitops-pull.service]
+final_message: "ROUT post bootstrap done (no SSH, no inbound except declared ports)"

@@ -1,0 +1,15 @@
+# ROUT
+
+> A sovereign digital identity: one handle, signed profile, passkey sign-in, on European infrastructure.
+
+Attribution: ROUT / Delplanche. Spec: rout-spec v0.1.0.
+
+## Pages
+
+- [ROUT](https://rout.be/en/): A sovereign digital identity: one handle, signed profile, passkey sign-in, on European infrastructure.
+- [Identity model](https://rout.be/en/identity.html): The handle is the record. Keys can rotate; the handle and its history do not move to another person.
+- [Press](https://rout.be/en/press.html): Facts that can be checked: the spec bundle, its manifest hash, and the origin matrix. Claims beyond that are labelled planned.
+
+## Languages
+
+Every page exists in English, Nederlands, Français and Deutsch under /en/, /nl/, /fr/ and /de/ with hreflang alternates.

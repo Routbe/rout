@@ -1,0 +1,624 @@
+{
+  "branch_names": [
+    "main"
+  ],
+  "branches_status": 200,
+  "clone": false,
+  "copy": false,
+  "http_status": 200,
+  "languages_bytes": {
+    "CSS": 7104,
+    "JavaScript": 1263,
+    "TypeScript": 265792
+  },
+  "languages_status": 200,
+  "method": "GET only",
+  "repo": {
+    "archived": false,
+    "created_at": "2026-12-29T00:10:35Z",
+    "default_branch": "main",
+    "description": null,
+    "disabled": false,
+    "fork": false,
+    "forks_count": 0,
+    "full_name": "Routbe/rout-route-planner",
+    "homepage": null,
+    "language": "TypeScript",
+    "license_spdx": "AGPL-3.0",
+    "open_issues_count": 0,
+    "owner_login": "Routbe",
+    "owner_type": "Organization",
+    "private": false,
+    "pushed_at": "2026-12-29T00:10:43Z",
+    "size": 38495,
+    "stargazers_count": 0,
+    "topics": [],
+    "updated_at": "2026-12-29T01:09:56Z",
+    "visibility": "public",
+    "watchers_count": 0
+  },
+  "root_entries": [
+    {
+      "path": ".gitignore",
+      "size": 334,
+      "type": "blob"
+    },
+    {
+      "path": ".lovable",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": ".lovable/north-star",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": ".lovable/north-star/north-star.md",
+      "size": 308,
+      "type": "blob"
+    },
+    {
+      "path": ".lovable/project.json",
+      "size": 124,
+      "type": "blob"
+    },
+    {
+      "path": ".prettierignore",
+      "size": 92,
+      "type": "blob"
+    },
+    {
+      "path": ".prettierrc",
+      "size": 90,
+      "type": "blob"
+    },
+    {
+      "path": "AGENTS.md",
+      "size": 2369,
+      "type": "blob"
+    },
+    {
+      "path": "LICENSE",
+      "size": 34523,
+      "type": "blob"
+    },
+    {
+      "path": "README.md",
+      "size": 403,
+      "type": "blob"
+    },
+    {
+      "path": "bun.lock",
+      "size": 166506,
+      "type": "blob"
+    },
+    {
+      "path": "bunfig.toml",
+      "size": 469,
+      "type": "blob"
+    },
+    {
+      "path": "components.json",
+      "size": 443,
+      "type": "blob"
+    },
+    {
+      "path": "eslint.config.js",
+      "size": 1263,
+      "type": "blob"
+    },
+    {
+      "path": "package.json",
+      "size": 3176,
+      "type": "blob"
+    },
+    {
+      "path": "public",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "public/favicon.svg",
+      "size": 32616,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "public/fonts/instrument-serif-latin-400-italic.woff2",
+      "size": 22128,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/instrument-serif-latin-400-normal.woff2",
+      "size": 21032,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/jetbrains-mono-latin-400-normal.woff2",
+      "size": 21168,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/jetbrains-mono-latin-500-normal.woff2",
+      "size": 21832,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/work-sans-latin-400-normal.woff2",
+      "size": 19900,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/work-sans-latin-500-normal.woff2",
+      "size": 20840,
+      "type": "blob"
+    },
+    {
+      "path": "public/fonts/work-sans-latin-600-normal.woff2",
+      "size": 20984,
+      "type": "blob"
+    },
+    {
+      "path": "public/logo.svg",
+      "size": 32531,
+      "type": "blob"
+    },
+    {
+      "path": "public/robots.txt",
+      "size": 160,
+      "type": "blob"
+    },
+    {
+      "path": "src",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/components",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/components/site",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/components/site/Logo.tsx",
+      "size": 630,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/site/SiteFooter.tsx",
+      "size": 1756,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/site/SiteHeader.tsx",
+      "size": 1178,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/components/ui/accordion.tsx",
+      "size": 2015,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/alert-dialog.tsx",
+      "size": 4183,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/alert.tsx",
+      "size": 1589,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/aspect-ratio.tsx",
+      "size": 143,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/avatar.tsx",
+      "size": 1413,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/badge.tsx",
+      "size": 1125,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/breadcrumb.tsx",
+      "size": 2749,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/button.tsx",
+      "size": 2067,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/calendar.tsx",
+      "size": 7226,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/card.tsx",
+      "size": 1817,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/carousel.tsx",
+      "size": 6200,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/chart.tsx",
+      "size": 10570,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/checkbox.tsx",
+      "size": 1045,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/collapsible.tsx",
+      "size": 335,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/command.tsx",
+      "size": 4899,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/context-menu.tsx",
+      "size": 7392,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/dialog.tsx",
+      "size": 3650,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/drawer.tsx",
+      "size": 2973,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/dropdown-menu.tsx",
+      "size": 7597,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/form.tsx",
+      "size": 4201,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/hover-card.tsx",
+      "size": 1246,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/input-otp.tsx",
+      "size": 2232,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/input.tsx",
+      "size": 778,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/label.tsx",
+      "size": 716,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/menubar.tsx",
+      "size": 8555,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/navigation-menu.tsx",
+      "size": 5154,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/pagination.tsx",
+      "size": 2739,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/popover.tsx",
+      "size": 1352,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/progress.tsx",
+      "size": 799,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/radio-group.tsx",
+      "size": 1415,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/resizable.tsx",
+      "size": 1554,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/scroll-area.tsx",
+      "size": 1635,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/select.tsx",
+      "size": 5847,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/separator.tsx",
+      "size": 723,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/sheet.tsx",
+      "size": 4250,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/sidebar.tsx",
+      "size": 24055,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/skeleton.tsx",
+      "size": 239,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/slider.tsx",
+      "size": 1027,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/sonner.tsx",
+      "size": 734,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/switch.tsx",
+      "size": 1158,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/table.tsx",
+      "size": 2820,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/tabs.tsx",
+      "size": 1938,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/textarea.tsx",
+      "size": 679,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/toggle-group.tsx",
+      "size": 1752,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/toggle.tsx",
+      "size": 1536,
+      "type": "blob"
+    },
+    {
+      "path": "src/components/ui/tooltip.tsx",
+      "size": 1278,
+      "type": "blob"
+    },
+    {
+      "path": "src/hooks",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/hooks/use-mobile.tsx",
+      "size": 576,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/lib/error-capture.ts",
+      "size": 2898,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/error-page.ts",
+      "size": 1371,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/free-handle.ts",
+      "size": 2704,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/handle-rules.ts",
+      "size": 7714,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/handle-validation.ts",
+      "size": 3410,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/lovable-error-reporting.ts",
+      "size": 2219,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/mail-address.ts",
+      "size": 3421,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/page-head.ts",
+      "size": 480,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/reserved-slugs.ts",
+      "size": 4964,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/utils.ts",
+      "size": 169,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/validations",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/lib/validations/sanitizeHandle.ts",
+      "size": 1010,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/verified-handle-builder.ts",
+      "size": 19219,
+      "type": "blob"
+    },
+    {
+      "path": "src/lib/webmail-demo.ts",
+      "size": 5247,
+      "type": "blob"
+    },
+    {
+      "path": "src/routeTree.gen.ts",
+      "size": 3600,
+      "type": "blob"
+    },
+    {
+      "path": "src/router.tsx",
+      "size": 580,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/routes/README.md",
+      "size": 835,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes/__root.tsx",
+      "size": 5227,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes/adres.tsx",
+      "size": 5685,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes/index.tsx",
+      "size": 8849,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes/veiligheid.tsx",
+      "size": 4578,
+      "type": "blob"
+    },
+    {
+      "path": "src/routes/webmail.tsx",
+      "size": 20190,
+      "type": "blob"
+    },
+    {
+      "path": "src/server.ts",
+      "size": 2385,
+      "type": "blob"
+    },
+    {
+      "path": "src/start.ts",
+      "size": 1449,
+      "type": "blob"
+    },
+    {
+      "path": "src/styles.css",
+      "size": 7104,
+      "type": "blob"
+    },
+    {
+      "path": "src/test",
+      "size": null,
+      "type": "tree"
+    },
+    {
+      "path": "src/test/app-routing.test.tsx",
+      "size": 698,
+      "type": "blob"
+    },
+    {
+      "path": "src/test/mail-address.test.ts",
+      "size": 2294,
+      "type": "blob"
+    },
+    {
+      "path": "src/test/setup.ts",
+      "size": 446,
+      "type": "blob"
+    },
+    {
+      "path": "tsconfig.json",
+      "size": 882,
+      "type": "blob"
+    },
+    {
+      "path": "vite.config.ts",
+      "size": 1049,
+      "type": "blob"
+    },
+    {
+      "path": "vitest.config.ts",
+      "size": 396,
+      "type": "blob"
+    }
+  ],
+  "root_tree_status": 200,
+  "root_tree_truncated": false
+}

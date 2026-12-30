@@ -1,0 +1,17 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "breaker": {
+    "action": "pause-and-review",
+    "complaintRateThreshold": 0.0008,
+    "hardBounceRateThreshold": 0.02
+  },
+  "rules": [
+    "Signed GDPR double opt-in before the first send; no purchased or scraped lists.",
+    "RFC 8058 one-click unsubscribe on every campaign message; honoured immediately.",
+    "Content identifiers (CID) carry no per-recipient tracking; no open pixels by default.",
+    "Complaint breaker: sending pauses automatically at or above 0.08% complaints.",
+    "Web archives live on a separate sandbox registrable domain from the sending backend.",
+    "Suppression is checked at send time, not at list-build time."
+  ],
+  "version": "0.1.0"
+}

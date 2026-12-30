@@ -1,0 +1,88 @@
+{
+  "$id": "https://docs.rout.be/spec/0.1.0/mail/policy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "dkimSelectors": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "dmarc": {
+      "additionalProperties": false,
+      "properties": {
+        "pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "policy": {
+          "enum": [
+            "none",
+            "quarantine",
+            "reject"
+          ]
+        },
+        "strictAlignment": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "policy",
+        "pct",
+        "strictAlignment"
+      ],
+      "type": "object"
+    },
+    "dnssec": {
+      "type": "boolean"
+    },
+    "domain": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "mtaSts": {
+      "enum": [
+        "enforce",
+        "testing",
+        "none"
+      ]
+    },
+    "nullMx": {
+      "type": "boolean"
+    },
+    "spf": {
+      "additionalProperties": false,
+      "properties": {
+        "allMechanism": {
+          "enum": [
+            "-all",
+            "~all"
+          ]
+        }
+      },
+      "required": [
+        "allMechanism"
+      ],
+      "type": "object"
+    },
+    "tlsRpt": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "domain",
+    "dmarc",
+    "spf",
+    "dkimSelectors",
+    "mtaSts",
+    "tlsRpt",
+    "dnssec",
+    "nullMx"
+  ],
+  "title": "Mail domain policy",
+  "type": "object"
+}

@@ -1,0 +1,133 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "name": "rout-origins",
+  "origins": [
+    {
+      "auth": "none",
+      "cookies": "none",
+      "externalRequests": 0,
+      "godMode": false,
+      "javascript": "none",
+      "kind": "static",
+      "notes": "Static, cookie-free, token-free. Profiles are signed documents.",
+      "origin": "rout.be",
+      "role": "Public identity apex: profiles, links, press",
+      "url": "https://rout.be"
+    },
+    {
+      "auth": "passkeys (WebAuthn), OIDC provider",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "app",
+      "notes": "Holds identity keys only. 0 mail/post content, 0 God-Mode.",
+      "origin": "id.rout.be",
+      "role": "Account and Security Command Center",
+      "url": "https://id.rout.be"
+    },
+    {
+      "auth": "OIDC + PKCE + DPoP via id.rout.be",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "app",
+      "notes": "Profile and link editing. No mail/post administration.",
+      "origin": "app.rout.be",
+      "role": "Identity and Hub Studio",
+      "url": "https://app.rout.be"
+    },
+    {
+      "auth": "OIDC + PKCE + DPoP via id.rout.be",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "app",
+      "notes": "API keys are shown once; webhook signing keys are separate per endpoint.",
+      "origin": "dev.rout.be",
+      "role": "Developer console and API documentation entry",
+      "url": "https://dev.rout.be"
+    },
+    {
+      "auth": "none",
+      "cookies": "none",
+      "externalRequests": 0,
+      "godMode": false,
+      "javascript": "none",
+      "kind": "static",
+      "notes": "Static. Versioned with rout-spec releases.",
+      "origin": "docs.rout.be",
+      "role": "Public documentation",
+      "url": "https://docs.rout.be"
+    },
+    {
+      "auth": "none",
+      "cookies": "none",
+      "externalRequests": 0,
+      "godMode": false,
+      "javascript": "none",
+      "kind": "static",
+      "notes": "Static Fase 2 site, separate from the mail backend.",
+      "origin": "routmail.eu",
+      "role": "ROUT // MAIL public site",
+      "url": "https://routmail.eu"
+    },
+    {
+      "auth": "OIDC + PKCE + DPoP via id.rout.be",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "app",
+      "notes": "Isolated origin; mail keys never leave this boundary.",
+      "origin": "app.routmail.eu",
+      "role": "ROUT // MAIL mailbox application",
+      "url": "https://app.routmail.eu"
+    },
+    {
+      "auth": "none",
+      "cookies": "none",
+      "externalRequests": 0,
+      "godMode": false,
+      "javascript": "none",
+      "kind": "static",
+      "notes": "Archives on a separate sandbox registrable domain from the sending backend.",
+      "origin": "routpost.eu",
+      "role": "ROUT // POST public site and web archives",
+      "url": "https://routpost.eu"
+    },
+    {
+      "auth": "OIDC + PKCE + DPoP via id.rout.be",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "app",
+      "notes": "Isolated origin; list and consent data stay inside this boundary.",
+      "origin": "app.routpost.eu",
+      "role": "ROUT // POST sending application",
+      "url": "https://app.routpost.eu"
+    },
+    {
+      "auth": "mTLS + FIDO2 hardware key",
+      "cookies": "__Host- prefixed, SameSite=Strict, host-only",
+      "externalRequests": null,
+      "godMode": false,
+      "javascript": "first-party only",
+      "kind": "admin",
+      "notes": "0 vault keys. Critical infrastructure and releases have 0 web UI.",
+      "origin": "rout.dlp.li",
+      "role": "Administration",
+      "url": "https://rout.dlp.li"
+    }
+  ],
+  "principles": [
+    "One origin, one trust job. No origin holds another product's keys.",
+    "Static apexes set 0 cookies, run 0 JavaScript, make 0 external requests.",
+    "No God-Mode: id never reads mail or post content; admin holds 0 vault keys.",
+    "Cross-product sign-in is OIDC + PKCE + DPoP between separate origins, never a shared cookie."
+  ],
+  "version": "0.1.0"
+}

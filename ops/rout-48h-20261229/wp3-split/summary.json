@@ -1,0 +1,42 @@
+{
+ "source_clone": "/home/hatch/workspace/track6-web-public-20261229/repo",
+ "source_commit": "e4f4c7549e90b3401235ecc25a6b4047540c3d47",
+ "source_log": "2026-12-27 15:53:38 +0100 feat(booking): dual-accept BOOKING_HMAC_KEY_PREVIOUS for busy-hash rotation (#344)",
+ "total_tracked": 4917,
+ "counts": {
+  "delete-review": 33,
+  "rout-admin": 126,
+  "rout-connectors": 330,
+  "rout-mail": 112,
+  "rout-ops": 509,
+  "rout-os": 2676,
+  "rout-post": 22,
+  "rout-spec": 130,
+  "rout-tcb": 394,
+  "rout-web-public": 585
+ },
+ "rule_counts": {
+  "OVERRIDE": 15,
+  "R-ADMIN": 126,
+  "R-CONN": 293,
+  "R-CONN-DB": 34,
+  "R-DEL-GEN": 5,
+  "R-DEL-PENDING": 24,
+  "R-MAIL-CODE": 74,
+  "R-MAIL-DB": 10,
+  "R-MAIL-INFRA": 26,
+  "R-OPS": 508,
+  "R-OS": 2650,
+  "R-OS-WORKER": 21,
+  "R-POST": 6,
+  "R-POST-NEWSLETTER": 16,
+  "R-SPEC": 66,
+  "R-SPEC-DOCS": 64,
+  "R-TCB-CRATE": 216,
+  "R-TCB-LIB": 178,
+  "R-WEB": 585
+ },
+ "unknown": 0,
+ "unknown_paths": [],
+ "overrides": 15
+}

@@ -1,0 +1,22 @@
+; ROUT / Delplanche — DNS-as-code BLUEPRINT. No live DNS change in this run.
+; Placeholder addresses are RFC 5737 / RFC 3849 documentation ranges and MUST
+; be replaced at the apply gate; validators reject private/real-looking drift.
+$ORIGIN routmail.eu.
+$TTL 300
+@   IN SOA ns1.routmail.eu. hostmaster.routmail.eu. ( 2026122901 7200 3600 1209600 300 )
+@   IN NS ns1.routmail.eu.
+@   IN NS ns2.routmail.eu.
+ns1 IN A 192.0.2.53
+ns1 IN AAAA 2001:db8::53
+ns2 IN A 192.0.2.54
+ns2 IN AAAA 2001:db8::54
+@   IN CAA 0 issue "letsencrypt.org"
+@   IN CAA 0 issuewild ";"
+@   IN CAA 0 iodef "mailto:hallo@rout.be"
+
+@        IN A 192.0.2.10
+@        IN AAAA 2001:db8::10
+@        IN MX 0 .
+@        IN TXT "v=spf1 -all"
+_dmarc   IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+*._domainkey IN TXT "v=DKIM1; p="

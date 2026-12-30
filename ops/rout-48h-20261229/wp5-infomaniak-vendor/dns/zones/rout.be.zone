@@ -1,0 +1,46 @@
+; ROUT / Delplanche — DNS-as-code BLUEPRINT. No live DNS change in this run.
+; Placeholder addresses are RFC 5737 / RFC 3849 documentation ranges and MUST
+; be replaced at the apply gate; validators reject private/real-looking drift.
+$ORIGIN rout.be.
+$TTL 300
+@   IN SOA ns1.rout.be. hostmaster.rout.be. ( 2026122901 7200 3600 1209600 300 )
+@   IN NS ns1.rout.be.
+@   IN NS ns2.rout.be.
+ns1 IN A 192.0.2.53
+ns1 IN AAAA 2001:db8::53
+ns2 IN A 192.0.2.54
+ns2 IN AAAA 2001:db8::54
+@   IN CAA 0 issue "letsencrypt.org"
+@   IN CAA 0 issuewild ";"
+@   IN CAA 0 iodef "mailto:hallo@rout.be"
+
+@        IN A 192.0.2.10
+@        IN AAAA 2001:db8::10
+www      IN CNAME rout.be.
+id       IN A 192.0.2.10
+id       IN AAAA 2001:db8::10
+app      IN A 192.0.2.10
+app      IN AAAA 2001:db8::10
+dev      IN A 192.0.2.11
+dev      IN AAAA 2001:db8::11
+docs     IN A 192.0.2.10
+docs     IN AAAA 2001:db8::10
+@        IN MX 10 mx.routmail.eu.
+@        IN TXT "v=spf1 include:_spf.rout.be -all"
+_spf     IN TXT "v=spf1 ip4:192.0.2.25 ip6:2001:db8::25 -all"
+_dmarc   IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; ruf=mailto:hallo@rout.be; fo=1"
+s1._domainkey IN TXT "v=DKIM1; k=ed25519; p=REPLACE_AT_APPLY_GATE_ED25519_PUBLIC_KEY"
+s2._domainkey IN TXT "v=DKIM1; k=rsa; p=REPLACE_AT_APPLY_GATE_RSA2048_PUBLIC_KEY"
+send     IN A 192.0.2.25
+send     IN AAAA 2001:db8::25
+send     IN MX 10 mx.send.rout.be.
+mx.send  IN A 192.0.2.25
+mx.send  IN AAAA 2001:db8::25
+send     IN TXT "v=spf1 ip4:192.0.2.25 ip6:2001:db8::25 -all"
+_dmarc.send IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+s1._domainkey.send IN TXT "v=DKIM1; k=ed25519; p=REPLACE_AT_APPLY_GATE_ED25519_PUBLIC_KEY"
+s2._domainkey.send IN TXT "v=DKIM1; k=rsa; p=REPLACE_AT_APPLY_GATE_RSA2048_PUBLIC_KEY"
+_25._tcp.mx.send IN TLSA 3 1 1 0000000000000000000000000000000000000000000000000000000000000000
+_mta-sts IN TXT "v=STSv1; id=2026122901"
+_smtp._tls IN TXT "v=TLSRPTv1; rua=mailto:hallo@rout.be"
+default._bimi IN TXT "v=BIMI1; l=https://rout.be/bimi.svg"
