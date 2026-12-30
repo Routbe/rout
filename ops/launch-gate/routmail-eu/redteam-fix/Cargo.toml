@@ -1,0 +1,18 @@
+[package]
+name = "rout-redteam-tier-s"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+description = "Tier-S redteam harness against the real ROUT mail/post/core/policy engines (path copies of Draft PRs #362/#359/#361 + WP4), ROUT / Delplanche"
+
+# Isolated Draft track: detached workspace, no production wiring.
+[workspace]
+
+[dependencies]
+rout-mail-engine = { path = "vendor/rout-mail-engine" }
+rout-post-engine = { path = "vendor/rout-post-engine" }
+rout-core-suite = { path = "vendor/rout-core-suite" }
+rout-policy-browser = { path = "vendor/rout-policy-browser" }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "pkcs1v15"] }

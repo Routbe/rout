@@ -1,0 +1,5 @@
+Contact: mailto:hallo@rout.be
+Expires: 2027-06-30T00:00:00.000Z
+Preferred-Languages: en, nl, fr, de
+Canonical: https://routmail.eu/.well-known/security.txt
+Policy: https://routmail.eu/security.html

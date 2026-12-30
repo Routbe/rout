@@ -1,0 +1,94 @@
+# ROUT / Delplanche — edge CI. Declarative validation only:
+# no job applies tofu, touches DNS, or holds cloud credentials.
+# Action versions are tags here; pin to full SHAs at adoption (gate).
+name: rout-edge-ci
+on:
+  pull_request:
+    paths: ["edge/**"]
+  push:
+    branches: [main]
+    paths: ["edge/**"]
+permissions:
+  contents: read
+jobs:
+  validators:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: python validators + negative mutations
+        working-directory: edge
+        run: python3 tests/run_all.py
+      - name: TUF ROUTMF03 tests
+        working-directory: edge/tuf
+        run: python3 -m unittest test_routmf03 -v
+  tofu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with: { tofu_version: "1.9.0" }
+      - name: tofu fmt + validate (no backend, no apply)
+        working-directory: edge/tofu
+        run: |
+          tofu fmt -check -diff
+          tofu init -backend=false -input=false
+          tofu validate
+  dns:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: named-checkzone Profile A
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bind9-utils
+          named-checkzone routmail.eu edge/dns/routmail.eu.profile-a.zone
+  nftables:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: nft syntax check
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nftables
+          sudo nft -c -f edge/nftables/edge.nft
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: cargo test (Landlock+seccomp probes, HTTPS transport)
+        working-directory: edge/rust
+        run: cargo test --offline --locked --features https
+      - name: rout-fetch HTTPS E2E (local TLS1.3 mock, musl-static)
+        run: python3 edge/tests/e2e_https.py
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  playwright-headers:
+    runs-on: ubuntu-24.04
+    # Header assertions against a staging base URL; skipped (not passed)
+    # when EDGE_BASE_URL is unset. Never points at production by default.
+    env:
+      EDGE_BASE_URL: ${{ vars.EDGE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: playwright header spec
+        working-directory: edge/ci
+        run: |
+          if [ -z "$EDGE_BASE_URL" ]; then
+            echo "BLOCKED EDGE_BASE_URL unset; header spec not run"
+            exit 0
+          fi
+          npm init -y >/dev/null
+          npm i -D @playwright/test >/dev/null
+          npx playwright install --with-deps chromium
+          npx playwright test playwright/edge-headers.spec.ts

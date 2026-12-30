@@ -1,0 +1,29 @@
+{
+  "artifact": "routmail.eu static dist",
+  "artifact_signing": "pre-fase0-unsigned",
+  "attribution": "ROUT / Delplanche",
+  "inputs": {
+    "bimi_svg_sha256": "be462139a6de72bcda90ed11c9999c40c02680b25ff8c294efdf7c22d703750e",
+    "design_tokens_base": "rout-48h wp2-spec-web spec/tokens/design-tokens.json v0.1.0 + post-dark correction #6B94D6->#8FB0E8 + routmail palette",
+    "fonts_source": "pinned subsets in site/fonts (Noto Serif/Sans OFL, DejaVu Sans Mono)",
+    "fonts_woff2_sha256": {
+      "dejavu-mono-400.woff2": "e69ff0ff273e5df792d2475a3e9d7c49b192a2c49766ee225ae48d3f8f136693",
+      "dejavu-mono-700.woff2": "14050ee63d8aaa59461ac8ea5efdb1574cb71edd38be00d24b1554616d4dd7bd",
+      "noto-sans-400.woff2": "aa5eae5261568063b47deadf44f5abf9241376eb11ec22d06b4a9496a4201fc8",
+      "noto-sans-700.woff2": "495e2989c0512ed1df37f941a706e4f97658fb05eb5cff7dc3a78f0398947f39",
+      "noto-serif-400.woff2": "172f9b187e9019b45e36d583c202be4f0e2c98f3db20dc5aee0a8b5437e10b18",
+      "noto-serif-600.woff2": "228fd11a4a4a25fa77c5b0b6a5f0f900281a0ae896a90c69a2398d78fe428cbc",
+      "noto-serif-italic-400.woff2": "54673cbbcfdb0846804e4ae7f3e574bd1a94dd6cab2d6e314da67a409042e094"
+    },
+    "rout_logo_svg_sha256": "f67efc0591dc565acf87f8018b7e55ebe435dea53398197245f8964e03bd1cb2",
+    "wasm_sha256": "be0b7c1a3b89ebaa15ed75f4bc6351cb9920724aecbb4933a65c89af03dcdbbd"
+  },
+  "pages": 32,
+  "source_date_epoch": 1767225600,
+  "sri": {
+    "assets/inspector.js": "sha384-t1Q8BcTPwGV1Zflsi8566uYXPWMji4GQPBTcm0jm61o7rbBcHXsiblf+baqKZyPd",
+    "assets/inspector.wasm": "sha384-kB1OAcnisUb/YB+Na77VUWJvuCwPC9//9KwLiUJ7ZQYkZZUG7D78FRLIRZZyp8Qp",
+    "assets/site.css": "sha384-dRMXkAUwycyG+1Zt/uVDov1lYktv6HcRmP/b9LdT2UHGsNNZ8mRQQzGDOjOSQPIF"
+  },
+  "status": "pre-launch-not-deployed"
+}

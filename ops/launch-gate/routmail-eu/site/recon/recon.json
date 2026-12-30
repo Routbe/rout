@@ -1,0 +1,2019 @@
+{
+  "generated_at_utc": "2026-12-30T01:54:06.384011+00:00",
+  "read_only": true,
+  "method": "dig UDP REFUSED by sandbox resolver (exact output below); DNS via Cloudflare DoH JSON; RDAP attempts logged",
+  "dig_attempt": {
+    "cmd": "dig +noall +comments routmail.eu NS",
+    "stdout": ";; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 3689\n;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 0\n\n",
+    "stderr": ""
+  },
+  "dns_records": [
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns11.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns12.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 300,
+      "type": "A",
+      "value": "128.65.195.180",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "MX",
+      "value": "5 mta-gw.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=spf1 include:spf.infomaniak.ch -all\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=dAj9HxfLQnJMBMa9IhuJuDVKut5YNTT8xuMY7b2BVhs\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 86400,
+      "type": "DS",
+      "value": "27283 13 2 ddd6ba64d1943e73e02d714631c1d61605495f08c0a23ef6e70073be04c4b847",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "256 3 13 dAGxzWbwCTrZAGtSCmcAhlcQkrTQcM8JHYjthZx+0MS6C4JWZxFECjBzVt3Hpu/DgbIIDYTEnHUAEuLZTtGrWA==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "257 3 13 nSg1jtXrdYDPHwSSGIl7CnSoqBU3GH2DlzGBUznzzkZU+WDFdljCATkm+tqo0TDlGkh3E58iLZ/S8un2m848XQ==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "SOA",
+      "value": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "www.routmail.eu",
+      "ttl": 300,
+      "type": "A",
+      "value": "128.65.195.180",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns11.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns12.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 300,
+      "type": "A",
+      "value": "200.234.101.69",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 300,
+      "type": "AAAA",
+      "value": "2001:1600:16:10::72f",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "MX",
+      "value": "5 mta-gw.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=spf1 include:spf.infomaniak.ch ~all\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"brevo-code:8396560d10c0b0872f8d2950ac77e85e\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"pinterest-site-verification=d91ad68b0fcba4ac5f480e1179bb2a10\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=YwmXDM7QZwmyKznbUhlirYa-tqkQyzfotYQ3QG4-zB8\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=_AYhlCiWrITXBlJoO0c0bROBU74ohLBxFM4D4DCNhuE\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 iodef \"mailto:hallo@rout.be\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 issue \"letsencrypt.org\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 issuewild \"letsencrypt.org\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 86400,
+      "type": "DS",
+      "value": "17751 13 2 851bc1bb96998c5af820f6c522a154c3b380dae439e85455f28ece154ae098c5",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "256 3 13 NG+Y8VrAOPLtrrscY3x91uX1VumLExX/Yq8gKfkpdIXjyB/ih5dJISIoYOYLp6096TmalvojoVkS+qTRwJZSQg==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "257 3 13 E+rdAQFCyD0/hpFURTu4r0ScLIXhYTY9EgBuiuP1uH/9nwA7PMpUfcHg12sMiw4E9xK1MmsRTHe93z3Abf0B7Q==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "SOA",
+      "value": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "www.rout.be",
+      "ttl": 300,
+      "type": "A",
+      "value": "200.234.101.69",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "www.rout.be",
+      "ttl": 300,
+      "type": "AAAA",
+      "value": "2001:1600:16:10::72f",
+      "ttl_gt_300": false,
+      "ad": true
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=DMARC1; p=reject;\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=DMARC1; p=reject; sp=reject; pct=100; rua=mailto:dmarc@rout.be\"",
+      "ttl_gt_300": true,
+      "ad": true
+    }
+  ],
+  "doh_raw": [
+    {
+      "name": "routmail.eu",
+      "type": "NS",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 2
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 2,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch."
+          },
+          {
+            "name": "routmail.eu",
+            "type": 2,
+            "TTL": 3600,
+            "data": "ns12.infomaniak.ch."
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 1
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 1,
+            "TTL": 300,
+            "data": "128.65.195.180"
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 15
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 15,
+            "TTL": 3600,
+            "data": "5 mta-gw.infomaniak.ch."
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 16
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"v=spf1 include:spf.infomaniak.ch -all\""
+          },
+          {
+            "name": "routmail.eu",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"google-site-verification=dAj9HxfLQnJMBMa9IhuJuDVKut5YNTT8xuMY7b2BVhs\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "DS",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 43
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 43,
+            "TTL": 86400,
+            "data": "27283 13 2 ddd6ba64d1943e73e02d714631c1d61605495f08c0a23ef6e70073be04c4b847"
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "DNSKEY",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 48
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 48,
+            "TTL": 3600,
+            "data": "256 3 13 dAGxzWbwCTrZAGtSCmcAhlcQkrTQcM8JHYjthZx+0MS6C4JWZxFECjBzVt3Hpu/DgbIIDYTEnHUAEuLZTtGrWA=="
+          },
+          {
+            "name": "routmail.eu",
+            "type": 48,
+            "TTL": 3600,
+            "data": "257 3 13 nSg1jtXrdYDPHwSSGIl7CnSoqBU3GH2DlzGBUznzzkZU+WDFdljCATkm+tqo0TDlGkh3E58iLZ/S8un2m848XQ=="
+          }
+        ]
+      }
+    },
+    {
+      "name": "routmail.eu",
+      "type": "SOA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "routmail.eu",
+            "type": 6
+          }
+        ],
+        "Answer": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.routmail.eu",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.routmail.eu",
+            "type": 1
+          }
+        ],
+        "Answer": [
+          {
+            "name": "www.routmail.eu",
+            "type": 1,
+            "TTL": 300,
+            "data": "128.65.195.180"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.routmail.eu",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.routmail.eu",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.routmail.eu",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.routmail.eu",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.routmail.eu",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.routmail.eu",
+            "type": 16
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.routmail.eu",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.routmail.eu",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "NS",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 2
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 2,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch."
+          },
+          {
+            "name": "rout.be",
+            "type": 2,
+            "TTL": 3600,
+            "data": "ns12.infomaniak.ch."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 1
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 1,
+            "TTL": 300,
+            "data": "200.234.101.69"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 28
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 28,
+            "TTL": 300,
+            "data": "2001:1600:16:10::72f"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 15
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 15,
+            "TTL": 3600,
+            "data": "5 mta-gw.infomaniak.ch."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 16
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"v=spf1 include:spf.infomaniak.ch ~all\""
+          },
+          {
+            "name": "rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"brevo-code:8396560d10c0b0872f8d2950ac77e85e\""
+          },
+          {
+            "name": "rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"pinterest-site-verification=d91ad68b0fcba4ac5f480e1179bb2a10\""
+          },
+          {
+            "name": "rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"google-site-verification=YwmXDM7QZwmyKznbUhlirYa-tqkQyzfotYQ3QG4-zB8\""
+          },
+          {
+            "name": "rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"google-site-verification=_AYhlCiWrITXBlJoO0c0bROBU74ohLBxFM4D4DCNhuE\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 257
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 257,
+            "TTL": 3600,
+            "data": "0 iodef \"mailto:hallo@rout.be\""
+          },
+          {
+            "name": "rout.be",
+            "type": 257,
+            "TTL": 3600,
+            "data": "0 issue \"letsencrypt.org\""
+          },
+          {
+            "name": "rout.be",
+            "type": 257,
+            "TTL": 3600,
+            "data": "0 issuewild \"letsencrypt.org\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "DS",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 43
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 43,
+            "TTL": 86400,
+            "data": "17751 13 2 851bc1bb96998c5af820f6c522a154c3b380dae439e85455f28ece154ae098c5"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "DNSKEY",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 48
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 48,
+            "TTL": 3600,
+            "data": "256 3 13 NG+Y8VrAOPLtrrscY3x91uX1VumLExX/Yq8gKfkpdIXjyB/ih5dJISIoYOYLp6096TmalvojoVkS+qTRwJZSQg=="
+          },
+          {
+            "name": "rout.be",
+            "type": 48,
+            "TTL": 3600,
+            "data": "257 3 13 E+rdAQFCyD0/hpFURTu4r0ScLIXhYTY9EgBuiuP1uH/9nwA7PMpUfcHg12sMiw4E9xK1MmsRTHe93z3Abf0B7Q=="
+          }
+        ]
+      }
+    },
+    {
+      "name": "rout.be",
+      "type": "SOA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "rout.be",
+            "type": 6
+          }
+        ],
+        "Answer": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.rout.be",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.rout.be",
+            "type": 1
+          }
+        ],
+        "Answer": [
+          {
+            "name": "www.rout.be",
+            "type": 1,
+            "TTL": 300,
+            "data": "200.234.101.69"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.rout.be",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.rout.be",
+            "type": 28
+          }
+        ],
+        "Answer": [
+          {
+            "name": "www.rout.be",
+            "type": 28,
+            "TTL": 300,
+            "data": "2001:1600:16:10::72f"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.rout.be",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.rout.be",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.rout.be",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.rout.be",
+            "type": 16
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "www.rout.be",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "www.rout.be",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 1
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 16
+          }
+        ],
+        "Answer": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"v=DMARC1; p=reject;\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.routmail.eu",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 1
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 16
+          }
+        ],
+        "Answer": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 16,
+            "TTL": 3600,
+            "data": "\"v=DMARC1; p=reject; sp=reject; pct=100; rua=mailto:dmarc@rout.be\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 0,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_dmarc.rout.be",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "rout.be",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "default._bimi.routmail.eu",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "default._bimi.routmail.eu",
+            "type": 1
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "default._bimi.routmail.eu",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "default._bimi.routmail.eu",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "default._bimi.routmail.eu",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "default._bimi.routmail.eu",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "default._bimi.routmail.eu",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "default._bimi.routmail.eu",
+            "type": 16
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "default._bimi.routmail.eu",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "default._bimi.routmail.eu",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_mta-sts.routmail.eu",
+      "type": "A",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_mta-sts.routmail.eu",
+            "type": 1
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_mta-sts.routmail.eu",
+      "type": "AAAA",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_mta-sts.routmail.eu",
+            "type": 28
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_mta-sts.routmail.eu",
+      "type": "MX",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_mta-sts.routmail.eu",
+            "type": 15
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_mta-sts.routmail.eu",
+      "type": "TXT",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_mta-sts.routmail.eu",
+            "type": 16
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    },
+    {
+      "name": "_mta-sts.routmail.eu",
+      "type": "CAA",
+      "http_status": 200,
+      "response": {
+        "Status": 3,
+        "TC": false,
+        "RD": true,
+        "RA": true,
+        "AD": true,
+        "CD": false,
+        "Question": [
+          {
+            "name": "_mta-sts.routmail.eu",
+            "type": 257
+          }
+        ],
+        "Authority": [
+          {
+            "name": "routmail.eu",
+            "type": 6,
+            "TTL": 3600,
+            "data": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600"
+          }
+        ]
+      }
+    }
+  ],
+  "ttl_gt_300": [
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns11.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns12.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "MX",
+      "value": "5 mta-gw.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=spf1 include:spf.infomaniak.ch -all\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=dAj9HxfLQnJMBMa9IhuJuDVKut5YNTT8xuMY7b2BVhs\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 86400,
+      "type": "DS",
+      "value": "27283 13 2 ddd6ba64d1943e73e02d714631c1d61605495f08c0a23ef6e70073be04c4b847",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "256 3 13 dAGxzWbwCTrZAGtSCmcAhlcQkrTQcM8JHYjthZx+0MS6C4JWZxFECjBzVt3Hpu/DgbIIDYTEnHUAEuLZTtGrWA==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "257 3 13 nSg1jtXrdYDPHwSSGIl7CnSoqBU3GH2DlzGBUznzzkZU+WDFdljCATkm+tqo0TDlGkh3E58iLZ/S8un2m848XQ==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "routmail.eu",
+      "ttl": 3600,
+      "type": "SOA",
+      "value": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122802 10800 3600 605800 3600",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns11.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "NS",
+      "value": "ns12.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "MX",
+      "value": "5 mta-gw.infomaniak.ch.",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=spf1 include:spf.infomaniak.ch ~all\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"brevo-code:8396560d10c0b0872f8d2950ac77e85e\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"pinterest-site-verification=d91ad68b0fcba4ac5f480e1179bb2a10\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=YwmXDM7QZwmyKznbUhlirYa-tqkQyzfotYQ3QG4-zB8\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"google-site-verification=_AYhlCiWrITXBlJoO0c0bROBU74ohLBxFM4D4DCNhuE\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 iodef \"mailto:hallo@rout.be\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 issue \"letsencrypt.org\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "CAA",
+      "value": "0 issuewild \"letsencrypt.org\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 86400,
+      "type": "DS",
+      "value": "17751 13 2 851bc1bb96998c5af820f6c522a154c3b380dae439e85455f28ece154ae098c5",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "256 3 13 NG+Y8VrAOPLtrrscY3x91uX1VumLExX/Yq8gKfkpdIXjyB/ih5dJISIoYOYLp6096TmalvojoVkS+qTRwJZSQg==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "DNSKEY",
+      "value": "257 3 13 E+rdAQFCyD0/hpFURTu4r0ScLIXhYTY9EgBuiuP1uH/9nwA7PMpUfcHg12sMiw4E9xK1MmsRTHe93z3Abf0B7Q==",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "rout.be",
+      "ttl": 3600,
+      "type": "SOA",
+      "value": "ns11.infomaniak.ch. hostmaster.infomaniak.ch. 2026122374 10800 3600 605800 3600",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "_dmarc.routmail.eu",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=DMARC1; p=reject;\"",
+      "ttl_gt_300": true,
+      "ad": true
+    },
+    {
+      "name": "_dmarc.rout.be",
+      "ttl": 3600,
+      "type": "TXT",
+      "value": "\"v=DMARC1; p=reject; sp=reject; pct=100; rua=mailto:dmarc@rout.be\"",
+      "ttl_gt_300": true,
+      "ad": true
+    }
+  ],
+  "dnssec": {
+    "ad_flag_routmail": [
+      "True"
+    ],
+    "DS": [
+      {
+        "name": "routmail.eu",
+        "ttl": 86400,
+        "type": "DS",
+        "value": "27283 13 2 ddd6ba64d1943e73e02d714631c1d61605495f08c0a23ef6e70073be04c4b847",
+        "ttl_gt_300": true,
+        "ad": true
+      }
+    ],
+    "DNSKEY": [
+      {
+        "name": "routmail.eu",
+        "ttl": 3600,
+        "type": "DNSKEY",
+        "value": "256 3 13 dAGxzWbwCTrZAGtSCmcAhlcQkrTQcM8JHYjthZx+0MS6C4JWZxFECjBzVt3Hpu/DgbIIDYTEnHUAEuLZTtGrWA==",
+        "ttl_gt_300": true,
+        "ad": true
+      },
+      {
+        "name": "routmail.eu",
+        "ttl": 3600,
+        "type": "DNSKEY",
+        "value": "257 3 13 nSg1jtXrdYDPHwSSGIl7CnSoqBU3GH2DlzGBUznzzkZU+WDFdljCATkm+tqo0TDlGkh3E58iLZ/S8un2m848XQ==",
+        "ttl_gt_300": true,
+        "ad": true
+      }
+    ]
+  },
+  "rdap_attempts": [
+    {
+      "url": "https://rdap.org/domain/routmail.eu",
+      "status": 403,
+      "final_url": "https://rdap.org/domain/routmail.eu",
+      "body_head": "<!DOCTYPE html>\n<!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if IE 7]>    <html class=\"no-js ie7 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if IE 8]>    <html class=\"no-js ie8 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if gt IE 8]><!--> <html class=\"no-js\" lang=\"en-US\"> <!--<![endif]-->\n<head>\n<title>Attention Required! | Cloudflare</title>\n<meta charset=\"UTF-8\" />\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\" />\n<meta name=\"robots\" content=\"noindex, nofollow\" />\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n<link rel=\"stylesheet\" id=\"cf_styles-css\" href=\"/cdn-cgi/styles/cf.errors.css\" />\n<!--[if lt IE 9]><link rel=\"stylesheet\" id='cf_styles-ie-css' href=\"/cdn-cgi/styles/cf.errors.ie.css\" /><![endif]-->\n<style>body{margin:0;padding:0}</style>\n\n\n<!--[if gte IE 10]><!-->\n<script>\n  if (!navigator.cookieEnabled) {\n    window.addEventListener('DOMContentLoaded', function () {\n      var cookieEl = document.getElementById('cookie-alert');\n      cookieEl.style.display = 'block';\n    })\n  }\n</script>\n<!--<![endif]-->\n\n</head>\n<body>\n  <div id=\"cf-wrapper\">\n    <div class=\"cf-alert cf-alert-error cf-cookie-error\" id=\"cookie-alert\" data-translate=\"enable_cookies\">Please enable cookies.</div>\n    <div id=\"cf-error-details\" class=\"cf-error-details-wrapper\">\n      <div class=\"cf-wrapper cf-header cf-error-overview\">\n        <h1 data-translate=\"block_headline\">Sorry, you have been blocked</h1>\n        <h2 class=\"cf-subheadline\"><span data-translate=\"unable_to_access\">You are unable to access</span> rdap.org</h2>\n      </div><!-- /.header -->\n\n      <div class=\"cf-section cf-highlight\">\n        <div class=\"cf-wrapper\">\n          <div class=\"cf-screenshot-container cf-screenshot-full\">\n            \n              <span class=\"cf-no-screenshot error\"></span>\n            \n          </div>\n        </div>\n      </div><!-- /.captcha-container -->\n\n      <div class=\"cf-section cf-wrapper\">\n        <div class=\"cf-columns two\">\n          <div class=\"cf-column\">\n            <h2 data-translate=\"blocked_why_headline\">Why have I been blocked?</h2>\n\n            <p data-translate=\"blocked_why_detail\">This website is using a security service to protect itself from online attacks. The action you just performed triggered the security solution. There are several actions that could trigger this block including submitting a certain word or phrase, a SQL command or malformed data.</p>\n          </div>\n\n          <div class=\"cf-column\">\n            <h2 data-translate=\"blocked_resolve_headline\">What can I do to resolve this?</h2>\n\n            <p data-translate=\"blocked_resolve_detail\">You can email the site owner to let them know you were blocked. Please include what you were doing when this page came up and the Cloudflare Ray ID found at the bottom of this page.</p>\n          </div>\n        </div>\n      </div><!-- /.section -->\n\n      <div class=\"cf-error-foo"
+    },
+    {
+      "url": "https://rdap.eurid.eu/domain/routmail.eu",
+      "status": null,
+      "final_url": "https://rdap.eurid.eu/domain/routmail.eu",
+      "body_head": "RemoteDisconnected('Remote end closed connection without response')"
+    },
+    {
+      "url": "https://rdap.db.ripe.net/domain/routmail.eu",
+      "status": 400,
+      "final_url": "https://rdap.db.ripe.net/domain/routmail.eu",
+      "body_head": "{\n  \"links\" : [ {\n    \"value\" : \"http://www.ripe.net/data-tools/support/documentation/terms\",\n    \"rel\" : \"copyright\",\n    \"href\" : \"http://www.ripe.net/data-tools/support/documentation/terms\"\n  } ],\n  \"rdapConformance\" : [ \"cidr0\", \"rdap_level_0\", \"nro_rdap_profile_0\", \"redacted\" ],\n  \"notices\" : [ {\n    \"title\" : \"Terms and Conditions\",\n    \"description\" : [ \"This is the RIPE Database query service. The objects are in RDAP format.\" ],\n    \"links\" : [ {\n      \"rel\" : \"terms-of-service\",\n      \"href\" : \"http://www.ripe.net/db/support/db-terms-conditions.pdf\",\n      \"type\" : \"application/pdf\"\n    } ]\n  } ],\n  \"port43\" : \"whois.ripe.net\",\n  \"errorCode\" : 400,\n  \"title\" : \"Bad Request\",\n  \"description\" : [ \"RIPE NCC does not support forward domain queries.\" ]\n}"
+    }
+  ],
+  "http": {
+    "https://rout.be/": {
+      "status": 200,
+      "final_url": "https://rout.be/",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'nonce-xZ4O0Ac9p1X1hD2NEdz7LA' 'strict-dynamic'; style-src 'self' 'nonce-xZ4O0Ac9p1X1hD2NEdz7LA'; style-src-elem 'self' 'nonce-xZ4O0Ac9p1X1hD2NEdz7LA' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='; style-src-attr 'none'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self'; frame-src 'self' blob: https:; form-action 'self' https:; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types rout-worker; report-to csp; report-uri /api/public/reports",
+        "Content-Type": "text/html; charset=utf-8",
+        "Referrer-Policy": "no-referrer",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+        "Via": "1.1 Caddy",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "title": "One identity for everything you share | ROUT",
+      "signup_hrefs": [
+        "/auth/sign-in",
+        "/features/design-studio"
+      ],
+      "json_ld_nodes_redacted": [
+        {
+          "@type": "WebSite",
+          "@id": "https://rout.be/#website"
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://rout.be/#org"
+        },
+        {
+          "@type": "Person",
+          "@id": "https://rout.be/#founder"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://rout.be/#app"
+        },
+        {
+          "@type": "SoftwareSourceCode",
+          "@id": "https://rout.be/#source"
+        }
+      ],
+      "json_ld_note": "Person name in live graph redacted per attribution constraint (ROUT/Delplanche only)",
+      "body_bytes": 270451
+    },
+    "https://routmail.eu/": {
+      "status": 200,
+      "final_url": "https://routmail.eu/",
+      "headers": {
+        "server": "Apache",
+        "strict-transport-security": "max-age=31536000",
+        "content-type": "text/html"
+      },
+      "title": "Welcome to routmail.eu",
+      "signup_hrefs": [],
+      "json_ld_nodes_redacted": [],
+      "json_ld_note": "Person name in live graph redacted per attribution constraint (ROUT/Delplanche only)",
+      "body_bytes": 4416
+    },
+    "https://www.routmail.eu/": {
+      "status": 200,
+      "final_url": "https://www.routmail.eu/",
+      "headers": {
+        "server": "Apache",
+        "strict-transport-security": "max-age=31536000",
+        "content-type": "text/html"
+      },
+      "title": "Welcome to routmail.eu",
+      "signup_hrefs": [],
+      "json_ld_nodes_redacted": [],
+      "json_ld_note": "Person name in live graph redacted per attribution constraint (ROUT/Delplanche only)",
+      "body_bytes": 4416
+    },
+    "https://rout.be/auth/sign-in": {
+      "status": 200,
+      "final_url": "https://rout.be/auth/sign-in",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'nonce-XSWrEQbtA_cfNm8Kd4UVoQ' 'strict-dynamic'; style-src 'self' 'nonce-XSWrEQbtA_cfNm8Kd4UVoQ'; style-src-elem 'self' 'nonce-XSWrEQbtA_cfNm8Kd4UVoQ' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='; style-src-attr 'none'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; form-action 'self' https:; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types rout-worker; report-to csp; report-uri /api/public/reports",
+        "Content-Type": "text/html; charset=utf-8",
+        "Referrer-Policy": "no-referrer",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+        "Via": "1.1 Caddy",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "title": "Sign in or sign up | ROUT",
+      "signup_hrefs": [],
+      "json_ld_nodes_redacted": [
+        {
+          "@type": "WebSite",
+          "@id": "https://rout.be/#website"
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://rout.be/#org"
+        },
+        {
+          "@type": "Person",
+          "@id": "https://rout.be/#founder"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://rout.be/#app"
+        },
+        {
+          "@type": "SoftwareSourceCode",
+          "@id": "https://rout.be/#source"
+        }
+      ],
+      "json_ld_note": "Person name in live graph redacted per attribution constraint (ROUT/Delplanche only)",
+      "body_bytes": 33165
+    }
+  },
+  "registrar": "UNVERIFIED via RDAP (see attempts); NS are Infomaniak (ns11/ns12.infomaniak.ch) — registrar not inferred from NS",
+  "contact_mailbox": {
+    "address": "hallo@rout.be",
+    "known_mailbox_per_task": true,
+    "rout_be_MX": [
+      {
+        "name": "rout.be",
+        "ttl": 3600,
+        "type": "MX",
+        "value": "5 mta-gw.infomaniak.ch.",
+        "ttl_gt_300": true,
+        "ad": true
+      }
+    ]
+  }
+}

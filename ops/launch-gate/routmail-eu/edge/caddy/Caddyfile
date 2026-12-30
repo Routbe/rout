@@ -1,0 +1,102 @@
+# ROUT / Delplanche — edge Caddy, Profile A static launch (routmail.eu).
+# TLS 1.3 only, X25519MLKEM768 hybrid PQ first, 0-RTT off, Server stripped,
+# 0 IP logs, CORP split, HSTS on www 308, ACME staging-first.
+# NOTE: caddy binary absent in the build sandbox => `caddy validate`
+# is BLOCKED in REPORT.md, never claimed PASS. Curve name requires a
+# Caddy build on Go >= 1.24 (x25519mlkem768); preflight checks version.
+{
+	admin off
+	# ACME staging-first: production CA flip is a separate reviewed change
+	# after staging issuance + sentinel PASS. Do not uncomment prod early.
+	acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+	# acme_ca https://acme-v02.api.letsencrypt.org/directory
+	servers {
+		protocols h1 h2 h3
+		# 0-RTT / early data: Caddy/Go does not enable TLS 1.3 0-RTT or
+		# QUIC 0-RTT by default and nothing here enables it. Replayable
+		# early data has no place on an identity-adjacent edge.
+	}
+	# 0 IP logs: access logging discarded globally; no log directive below
+	# re-enables it. Error logs go to journald (volatile RAM) via stderr
+	# and must never be configured with request/IP fields.
+	log {
+		output discard
+	}
+}
+
+(tls13_pq) {
+	tls {
+		protocols tls1.3
+		curves x25519mlkem768 x25519
+		# Dual-CA readiness: primary Let's Encrypt (CAA phase 1);
+		# second CA added at CAA phase 2 with accounturi pinning.
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		# CORP default: same-origin. Public-asset matcher below overrides
+		# to cross-origin for og/bimi/favicon/well-known only.
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+		-Via
+		-X-Powered-By
+	}
+}
+
+(public_assets) {
+	@public path /og/* /bimi/* /favicon.ico /.well-known/*
+	header @public Cross-Origin-Resource-Policy "cross-origin"
+	header @public Cache-Control "public, max-age=86400, immutable"
+}
+
+(static_site) {
+	import security_headers
+	import public_assets
+	# Static Profile A: 0 cookies, 0 tokens, 0 external resources.
+	header Set-Cookie ""
+	root * /srv/rout-web-public/current
+	file_server {
+		hide .git MANIFEST.json ROUTMF03.json
+	}
+	encode zstd gzip
+	@html path / /index.html *.html
+	header @html Cache-Control "no-cache"
+}
+
+routmail.eu {
+	import tls13_pq
+	import static_site
+}
+
+# www: HSTS is set ON the 308 itself (header before redir), so the very
+# first www response already pins HTTPS. Path/query preserved to apex.
+www.routmail.eu {
+	import tls13_pq
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+	header Cross-Origin-Resource-Policy "same-origin"
+	header -Server
+	redir https://routmail.eu{uri} 308
+}
+
+# u: reserved handle/short-link host. Profile A serves the same static
+# placeholder only — no redirect service, no cookies, until its own gate.
+u.routmail.eu {
+	import tls13_pq
+	import static_site
+}
+
+# Plain HTTP: ACME http-01 challenge path is handled by Caddy before
+# this block; everything else 308s to HTTPS with HSTS present.
+http://routmail.eu, http://www.routmail.eu, http://u.routmail.eu {
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+	header -Server
+	redir https://{host}{uri} 308
+}

@@ -1,0 +1,31 @@
+{
+  "artifact_signing": "pre-fase0-unsigned",
+  "attribution": "ROUT / Delplanche",
+  "contact": "hallo@rout.be",
+  "cookies": 0,
+  "external_requests": 0,
+  "javascript": "inspector page only, progressive enhancement, same-origin WASM",
+  "languages": [
+    "en",
+    "nl",
+    "fr",
+    "de"
+  ],
+  "pages": 32,
+  "site": "routmail.eu",
+  "spec_version": "0.1.0",
+  "status": "pre-launch-not-deployed",
+  "wasm": {
+    "bytes": 6385,
+    "functions": [
+      "check_crlf",
+      "padme_bucket",
+      "scenario_eval",
+      "reverse_alias_hmac",
+      "ledger_ciphertext_len"
+    ],
+    "imports": 0,
+    "sha256": "be0b7c1a3b89ebaa15ed75f4bc6351cb9920724aecbb4933a65c89af03dcdbbd",
+    "sri": "sha384-kB1OAcnisUb/YB+Na77VUWJvuCwPC9//9KwLiUJ7ZQYkZZUG7D78FRLIRZZyp8Qp"
+  }
+}

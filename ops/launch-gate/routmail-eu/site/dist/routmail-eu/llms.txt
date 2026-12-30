@@ -1,0 +1,30 @@
+# ROUT // MAIL
+
+> Mailbox bound to your ROUT handle, European infrastructure. Pre-launch, not deployed yet. Attribution: ROUT / Delplanche.
+
+- [https://routmail.eu/](https://routmail.eu/)
+- [https://routmail.eu/architecture.html](https://routmail.eu/architecture.html)
+- [https://routmail.eu/security.html](https://routmail.eu/security.html)
+- [https://routmail.eu/legal.html](https://routmail.eu/legal.html)
+- [https://routmail.eu/privacy.html](https://routmail.eu/privacy.html)
+- [https://routmail.eu/inspector.html](https://routmail.eu/inspector.html)
+- [https://routmail.eu/nl/](https://routmail.eu/nl/)
+- [https://routmail.eu/nl/architecture.html](https://routmail.eu/nl/architecture.html)
+- [https://routmail.eu/nl/security.html](https://routmail.eu/nl/security.html)
+- [https://routmail.eu/nl/legal.html](https://routmail.eu/nl/legal.html)
+- [https://routmail.eu/nl/privacy.html](https://routmail.eu/nl/privacy.html)
+- [https://routmail.eu/nl/inspector.html](https://routmail.eu/nl/inspector.html)
+- [https://routmail.eu/fr/](https://routmail.eu/fr/)
+- [https://routmail.eu/fr/architecture.html](https://routmail.eu/fr/architecture.html)
+- [https://routmail.eu/fr/security.html](https://routmail.eu/fr/security.html)
+- [https://routmail.eu/fr/legal.html](https://routmail.eu/fr/legal.html)
+- [https://routmail.eu/fr/privacy.html](https://routmail.eu/fr/privacy.html)
+- [https://routmail.eu/fr/inspector.html](https://routmail.eu/fr/inspector.html)
+- [https://routmail.eu/de/](https://routmail.eu/de/)
+- [https://routmail.eu/de/architecture.html](https://routmail.eu/de/architecture.html)
+- [https://routmail.eu/de/security.html](https://routmail.eu/de/security.html)
+- [https://routmail.eu/de/legal.html](https://routmail.eu/de/legal.html)
+- [https://routmail.eu/de/privacy.html](https://routmail.eu/de/privacy.html)
+- [https://routmail.eu/de/inspector.html](https://routmail.eu/de/inspector.html)
+- Contact: hallo@rout.be
+- Signup: https://rout.be/auth/sign-in

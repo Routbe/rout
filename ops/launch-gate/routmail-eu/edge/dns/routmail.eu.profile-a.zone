@@ -1,0 +1,59 @@
+; ROUT / Delplanche — routmail.eu Profile A (defensive static launch).
+; DECLARATIVE ONLY: no live DNS change in this block. Placeholder
+; addresses are RFC 5737 / RFC 3849 documentation ranges, replaced from
+; tofu floating-IP output at the owner launch gate. Validators reject
+; private/real-looking drift while in blueprint mode.
+; DNSSEC signing + DS publication at registrar = apply-gate step.
+$ORIGIN routmail.eu.
+$TTL 300
+@   IN SOA ns1.routmail.eu. hostmaster.routmail.eu. ( 2026123001 7200 3600 1209600 300 )
+@   IN NS ns1.routmail.eu.
+@   IN NS ns2.routmail.eu.
+ns1 IN A 192.0.2.53
+ns1 IN AAAA 2001:db8::53
+ns2 IN A 192.0.2.54
+ns2 IN AAAA 2001:db8::54
+
+; --- CAA phase 1 (active): dual-CA issue pin, wildcard issuance denied ---
+; Phase 2 (below, commented) adds accounturi + validationmethods pinning
+; once the ACME account URIs exist; flipping phases is a reviewed change.
+@   IN CAA 0 issue "letsencrypt.org"
+@   IN CAA 0 issue "pki.goog"
+@   IN CAA 0 issuewild ";"
+@   IN CAA 0 iodef "mailto:hallo@rout.be"
+; --- CAA phase 2 (apply-gate, replace account ids, then uncomment) ---
+; @ IN CAA 0 issue "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/REPLACE; validationmethods=http-01"
+; @ IN CAA 0 issue "pki.goog; accounturi=https://dv.acme-v02.api.pki.goog/acme/acct/REPLACE; validationmethods=http-01"
+
+; --- apex: static site, mail fully denied (Null MX + SPF -all) ---
+@        IN A 192.0.2.10
+@        IN AAAA 2001:db8::10
+@        IN HTTPS 1 . alpn="h2,h3" ipv4hint="192.0.2.10" ipv6hint="2001:db8::10"
+@        IN MX 0 .
+@        IN TXT "v=spf1 -all"
+_dmarc   IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+*._domainkey IN TXT "v=DKIM1; p="
+
+; --- www: own A/AAAA (own cert for the HSTS 308), mail denied ---
+www      IN A 192.0.2.10
+www      IN AAAA 2001:db8::10
+www      IN HTTPS 1 . alpn="h2,h3" ipv4hint="192.0.2.10" ipv6hint="2001:db8::10"
+www      IN MX 0 .
+www      IN TXT "v=spf1 -all"
+_dmarc.www IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+
+; --- u: reserved handle host, static placeholder, mail denied ---
+u        IN A 192.0.2.10
+u        IN AAAA 2001:db8::10
+u        IN HTTPS 1 . alpn="h2,h3" ipv4hint="192.0.2.10" ipv6hint="2001:db8::10"
+u        IN MX 0 .
+u        IN TXT "v=spf1 -all"
+_dmarc.u IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua=mailto:hallo@rout.be; fo=1"
+
+; --- DANE TLSA toggle (OFF in Profile A) ---
+; Enable only after DNSSEC is validated end-to-end AND the cert key is
+; stable across re-issuance (tmpfs ACME state makes keys churn; pinning
+; a churning key breaks TLS). 3 1 1 = DANE-EE SPKI SHA-256.
+; _443._tcp     IN TLSA 3 1 1 REPLACE_WITH_SPKI_SHA256_AT_GATE
+; _443._tcp.www IN TLSA 3 1 1 REPLACE_WITH_SPKI_SHA256_AT_GATE
+; _443._tcp.u   IN TLSA 3 1 1 REPLACE_WITH_SPKI_SHA256_AT_GATE

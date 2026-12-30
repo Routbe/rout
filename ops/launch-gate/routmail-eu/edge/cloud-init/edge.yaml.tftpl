@@ -1,0 +1,157 @@
+#cloud-config
+# ROUT / Delplanche — stateless edge node (rendered by OpenTofu templatefile).
+# Root fs is the read-only dm-verity image (uki/); ALL writable state is
+# RAM tmpfs; 0 swap; zero-SSH; cloud-init never fetches code — the image
+# is digest-pinned and pre-hardened (mirror+Cosign+SBOM gate at build).
+hostname: ${hostname}
+manage_etc_hosts: true
+users: []
+disable_root: true
+ssh_pwauth: false
+ssh_deletekeys: true
+package_update: false
+package_upgrade: false
+
+# RAM-only writable state. Sizes are caps, not reservations.
+mounts:
+  - [tmpfs, /tmp, tmpfs, "rw,nosuid,nodev,noexec,size=256m,mode=1777", "0", "0"]
+  - [tmpfs, /var/tmp, tmpfs, "rw,nosuid,nodev,noexec,size=128m,mode=1777", "0", "0"]
+  - [tmpfs, /run/rout, tmpfs, "rw,nosuid,nodev,noexec,size=64m,mode=0750", "0", "0"]
+  - [tmpfs, /srv/rout-web-public, tmpfs, "rw,nosuid,nodev,noexec,size=512m,mode=0755", "0", "0"]
+  - [tmpfs, /var/lib/caddy, tmpfs, "rw,nosuid,nodev,noexec,size=128m,mode=0700", "0", "0"]
+  # ACME account/cert state on tmpfs means re-issuance on reboot; that is
+  # accepted for Profile A (staging-first, rate-limit aware) and revisited
+  # with sealed state at the hardware-signed gate. Never silently persist.
+
+write_files:
+  - path: /etc/rout/role
+    permissions: "0444"
+    content: |
+      role=edge
+      project=${project_name}
+      site=${site_domain}
+      bundle_sha256=${bundle_sha256}
+      acme_staging=${acme_staging}
+  - path: /etc/sysctl.d/99-rout-kspp.conf
+    permissions: "0444"
+    content: |
+      # KSPP-aligned hardening (kernel cmdline half lives in uki/).
+      kernel.kptr_restrict=2
+      kernel.dmesg_restrict=1
+      kernel.unprivileged_bpf_disabled=1
+      net.core.bpf_jit_harden=2
+      kernel.yama.ptrace_scope=2
+      kernel.perf_event_paranoid=3
+      kernel.sysrq=0
+      kernel.unprivileged_userns_clone=0
+      user.max_user_namespaces=0
+      vm.swappiness=0
+      vm.mmap_min_addr=65536
+      vm.overcommit_memory=2
+      fs.protected_hardlinks=1
+      fs.protected_symlinks=1
+      fs.protected_fifos=2
+      fs.protected_regular=2
+      fs.suid_dumpable=0
+      kernel.core_pattern=|/bin/false
+      net.ipv4.conf.all.rp_filter=1
+      net.ipv4.conf.default.rp_filter=1
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv4.conf.default.accept_redirects=0
+      net.ipv4.conf.all.send_redirects=0
+      net.ipv4.conf.all.accept_source_route=0
+      net.ipv6.conf.all.accept_redirects=0
+      net.ipv6.conf.default.accept_redirects=0
+      net.ipv6.conf.all.accept_source_route=0
+      net.ipv4.tcp_syncookies=1
+      net.ipv4.icmp_echo_ignore_broadcasts=1
+      net.ipv4.icmp_ignore_bogus_error_responses=1
+      net.ipv6.icmp.ratelimit=100
+  - path: /etc/systemd/journald.conf.d/rout-volatile.conf
+    permissions: "0444"
+    content: |
+      [Journal]
+      Storage=volatile
+      RuntimeMaxUse=64M
+      ForwardToSyslog=no
+      # 0 IP logs end-to-end: Caddy access log is discarded (Caddyfile);
+      # journald is RAM-only and capped.
+  - path: /etc/nftables-rout-edge.nft
+    permissions: "0444"
+    content: |
+      ${indent(6, nftables_rules)}
+  - path: /etc/caddy/Caddyfile
+    permissions: "0444"
+    content: |
+      ${indent(6, caddyfile)}
+  - path: /etc/systemd/system/caddy.service.d/rout-sandbox.conf
+    permissions: "0444"
+    content: |
+      [Service]
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      ProtectHome=true
+      PrivateTmp=true
+      PrivateDevices=true
+      ProtectKernelTunables=true
+      ProtectKernelModules=true
+      ProtectControlGroups=true
+      RestrictNamespaces=true
+      RestrictRealtime=true
+      RestrictSUIDSGID=true
+      LockPersonality=true
+      MemoryDenyWriteExecute=true
+      CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+      AmbientCapabilities=CAP_NET_BIND_SERVICE
+      SystemCallFilter=@system-service
+      SystemCallErrorNumber=EPERM
+      IPAddressDeny=169.254.169.254/32
+      ReadWritePaths=/var/lib/caddy /srv/rout-web-public
+      # Landlock+seccomp for fetch/activate live in the Rust binaries
+      # themselves (rust/); Caddy gets the systemd sandbox layer.
+  - path: /etc/systemd/system/rout-fetch.service
+    permissions: "0444"
+    content: |
+      [Unit]
+      Description=ROUT fetch signed bundle (Landlock+seccomp, fail-closed)
+      After=network-online.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/lib/rout/rout-fetch --manifest-url https://REPLACE_SWIFT_HOST/REPLACE_CONTAINER/manifest.json --allow-host REPLACE_SWIFT_HOST --ca-pem /etc/rout/swift-ca.pem --trust-root-pubkey REPLACE_TRUST_ROOT_PUBKEY_HEX --dest /srv/rout-web-public/staging
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      PrivateTmp=true
+      CapabilityBoundingSet=
+      SystemCallFilter=@system-service
+      SystemCallErrorNumber=EPERM
+  - path: /etc/systemd/system/rout-activate.service
+    permissions: "0444"
+    content: |
+      [Unit]
+      Description=ROUT activate verified bundle (atomic symlink flip)
+      After=rout-fetch.service
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/lib/rout/rout-activate --staging /srv/rout-web-public/staging --current /srv/rout-web-public/current
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      PrivateTmp=true
+      CapabilityBoundingSet=
+      SystemCallFilter=@system-service
+      SystemCallErrorNumber=EPERM
+
+runcmd:
+  # 0 swap: off now, masked units, no swapfile is ever created.
+  - [swapoff, -a]
+  - [systemctl, mask, swap.target]
+  - [sysctl, --system]
+  # Zero-SSH by construction and by mask (defence in depth).
+  - [systemctl, mask, ssh.service]
+  - [systemctl, mask, sshd.service]
+  - [nft, -f, /etc/nftables-rout-edge.nft]
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, caddy.service]
+  # rout-fetch/activate run via timer at the launch gate once the signed
+  # manifest exists; not auto-started with a placeholder bundle.
+
+final_message: "ROUT edge bootstrap done (stateless RAM, 0 swap, no SSH)"

@@ -1,0 +1,17 @@
+[package]
+name = "routmail-inspector"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT // MAIL inspector kernel: CRLF smuggling check + PADME bucket (ROUT / Delplanche)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
