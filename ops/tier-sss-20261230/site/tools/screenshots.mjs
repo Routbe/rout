@@ -17,7 +17,7 @@ if (!existsSync(CHROME)) { console.error("BLOCKED: chromium not found at " + CHR
 const server = spawn("python3", ["-m", "http.server", "8793", "--bind", "127.0.0.1", "--directory", DIST],
   { stdio: "ignore" });
 const PORT = 9347;
-const proc = spawn(CHROME, [`--remote-debugging-port=${PORT}`, "--no-sandbox", "--disable-gpu",
+const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, "--no-sandbox", "--disable-gpu",
   "--hide-scrollbars", "--user-data-dir=/tmp/tier-sss-chrome", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets;

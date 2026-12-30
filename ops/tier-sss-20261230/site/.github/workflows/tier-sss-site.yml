@@ -29,4 +29,7 @@ jobs:
           echo "reproducible double-build identical"
       - name: CLS-0 gate (headless Chromium, desktop+mobile, light+dark)
         working-directory: ops/tier-sss-20261230/site
-        run: node tools/screenshots.mjs --gate
+        run: |
+          export CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
+          echo "CHROME=$CHROME"; test -n "$CHROME"
+          node tools/screenshots.mjs --gate
