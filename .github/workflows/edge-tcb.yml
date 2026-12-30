@@ -1,0 +1,62 @@
+# ROUT edge TCB validation. In the repo this file lives at
+# .github/workflows/edge-tcb.yml; tools/rout-edge-tcb/ci/
+# edge-tcb.yml is the source copy. Path-filtered so it only
+# runs when the edge TCB changes.
+name: edge-tcb
+on:
+  pull_request:
+    paths:
+      - "tools/rout-edge-tcb/**"
+      - ".github/workflows/edge-tcb.yml"
+  push:
+    branches: ["draft/**"]
+    paths:
+      - "tools/rout-edge-tcb/**"
+      - ".github/workflows/edge-tcb.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: erofs/squashfs/verity tools (real mkfs path in CI)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y erofs-utils squashfs-tools cryptsetup-bin valgrind
+          mkfs.erofs --version || true
+          mksquashfs -version || true
+          veritysetup --version || true
+      - name: test (frozen lockfile)
+        working-directory: tools/rout-edge-tcb
+        run: cargo test --locked
+      - name: pipeline (Glance + verity crosscheck + fetch/activate gates)
+        working-directory: tools/rout-edge-tcb
+        run: bash ci/pipeline.sh
+      - name: fuzz parsers >=2M
+        working-directory: tools/rout-edge-tcb
+        run: ./target/release/examples/fuzz_parsers 2000000
+      - name: cargo-auditable (real plugin in CI)
+        working-directory: tools/rout-edge-tcb
+        run: |
+          cargo install --locked cargo-auditable
+          cargo auditable build --release --locked --bin rout-edge-activate
+          python3 scripts/auditable.py target/release/rout-edge-activate Cargo.lock /tmp/rout-edge-activate.auditable
+      - name: zeroize ASM + ctgrind availability
+        working-directory: tools/rout-edge-tcb
+        run: python3 scripts/zeroize_asm.py target/release/rout-edge-activate
+  kani:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: install kani
+        run: |
+          cargo install --locked kani-verifier
+          cargo kani setup
+      - name: kani proofs
+        working-directory: tools/rout-edge-tcb
+        run: cargo kani

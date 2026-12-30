@@ -1,0 +1,44 @@
+[package]
+name = "rout-edge-tcb"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT edge TCB: dm-verity + erofs/squashfs + Glance pipeline validation, ROUTMF03 2-of-3 hybrid root, C2SP/Sigsum witness quorum, rout-fetch/rout-activate parsers. Draft-only, gen59 frozen, not wired into production."
+
+# Exact pins identical to tools/rout-manifest-verify (PR #343) where
+# they overlap, so the edge TCB adds no new crypto implementation:
+# ed25519-dalek verify_strict, fips204 ML-DSA-65, sha2, subtle.
+# zeroize is the one addition (secret-buffer wiping, ASM-checked).
+[dependencies]
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+curve25519-dalek = { version = "=4.1.4", default-features = false, features = ["alloc"] }
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+sha2 = { version = "=0.10.9", default-features = false }
+subtle = { version = "=2.6.1", default-features = false }
+zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+sha2 = { version = "=0.10.9", default-features = false }
+
+[[bin]]
+name = "rout-edge-fetch"
+path = "src/bin/rout-edge-fetch.rs"
+
+[[bin]]
+name = "rout-edge-activate"
+path = "src/bin/rout-edge-activate.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = false
+incremental = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
