@@ -1,0 +1,52 @@
+# ROUT reproducible dm-verity image + Valgrind/ctgrind CI.
+# Draft-only proof track: path-filtered, read-only permissions,
+# no deploy, no secrets, nothing wired into rout.be (gen59 frozen).
+name: verity-ct-ci
+on:
+  pull_request:
+    paths:
+      - "tools/rout-verity-ct-ci/**"
+      - ".github/workflows/verity-ct-ci.yml"
+  push:
+    branches: ["draft/**"]
+    paths:
+      - "tools/rout-verity-ct-ci/**"
+      - ".github/workflows/verity-ct-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verity-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install erofs/squashfs/verity/qemu tools (real mkfs path)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y erofs-utils squashfs-tools cryptsetup-bin qemu-utils
+          dpkg -l erofs-utils squashfs-tools cryptsetup-bin qemu-utils | grep '^ii'
+      - name: Double-build reproducible erofs+squashfs dm-verity image
+        run: bash tools/rout-verity-ct-ci/verity/build-image.sh
+  ct-valgrind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install valgrind (ctgrind method runs on memcheck)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          valgrind --version
+          apt-cache policy ctgrind || true
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: Valgrind memcheck + ctgrind-method + zeroize ASM
+        run: bash tools/rout-verity-ct-ci/ct/run-ct.sh
