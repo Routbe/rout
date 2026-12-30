@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture — ROUT // MAIL</title>
+<meta name="description" content="How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no mailbox can be opened today.">
+<link rel="canonical" href="https://routmail.eu/architecture.html">
+<link rel="alternate" hreflang="en" href="https://routmail.eu/architecture.html"><link rel="alternate" hreflang="nl" href="https://routmail.eu/nl/architecture.html"><link rel="alternate" hreflang="fr" href="https://routmail.eu/fr/architecture.html"><link rel="alternate" hreflang="de" href="https://routmail.eu/de/architecture.html"><link rel="alternate" hreflang="x-default" href="https://routmail.eu/architecture.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Architecture — ROUT // MAIL">
+<meta property="og:description" content="How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no mailbox can be opened today.">
+<meta property="og:url" content="https://routmail.eu/architecture.html">
+<meta property="og:image" content="https://routmail.eu/assets/og-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/fonts/noto-serif-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/noto-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css" integrity="sha384-dRMXkAUwycyG+1Zt/uVDov1lYktv6HcRmP/b9LdT2UHGsNNZ8mRQQzGDOjOSQPIF">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "@id": "https://routmail.eu/architecture.html#page", "name": "Architecture — ROUT // MAIL", "description": "How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no mailbox can be opened today.", "url": "https://routmail.eu/architecture.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "@id": "https://routmail.eu/#website", "name": "ROUT // MAIL", "url": "https://routmail.eu/"}, "publisher": {"@type": "Organization", "@id": "https://rout.be/#org", "name": "ROUT"}}</script>
+
+</head>
+<body>
+<header><a class="brand" href=""><img src="assets/rout-logo.svg" alt="" width="32" height="32"><span class="wordmark">rout<span class="mail">mail</span><span class="eu">.eu</span></span></a>
+<nav><a href="">Home</a><a href="architecture.html" aria-current="page">Architecture</a><a href="security.html">Security</a><a href="inspector.html">Inspector</a><a href="legal.html">Legal</a><a href="privacy.html">Privacy</a></nav>
+<span class="langs" aria-label="Language"><a href="architecture.html" hreflang="en" lang="en" aria-current="true">en</a><a href="nl/architecture.html" hreflang="nl" lang="nl">nl</a><a href="fr/architecture.html" hreflang="fr" lang="fr">fr</a><a href="de/architecture.html" hreflang="de" lang="de">de</a></span>
+<label class="theme"><input type="checkbox" id="theme-toggle"> Dark</label>
+</header>
+<main>
+<h1>Architecture — <em>zero-disk</em> by design</h1><p class="lead">How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no mailbox can be opened today.</p><section><span class="idx">01//</span><h2>Zero-Disk Rust SMTP</h2><p>The SMTP edge is a memory-safe Rust daemon with one hard rule: plaintext never touches disk. An incoming message is held in RAM while policy runs, encrypted to the recipient&#x27;s device key, PADME-padded, and only then written — as ciphertext — to the store. There is no plaintext spool to leak, seize, or back up by accident.</p><p>The trade-off is honest and deliberate: RAM is finite, so message size and rate limits fail closed with a temporary SMTP error, and a crash before acceptance means the sending server retries — standard SMTP semantics — instead of a silent loss from a half-written spool file.</p></section><section><span class="idx">02//</span><h2>The four tiers</h2><p>One mailbox, four kinds of address, four different promises. The tier is part of the address itself, so a correspondent can see what kind of record they are writing to.</p><div class="tablewrap"><table><thead><tr><th>Tier</th><th>Example</th><th>Promise</th></tr></thead><tbody><tr><td>1</td><td class="mono">alex.vermeer@routmail.eu</td><td>Verified handle bound to a ROUT identity record</td></tr><tr><td>2</td><td class="mono">kestrel4827@u.routmail.eu</td><td>Pseudonymous, unlinkable to Tier 1 by design</td></tr><tr><td>3</td><td class="mono">reverse-alias (HMAC-derived)</td><td>Per-correspondent, revocable without changing the handle</td></tr><tr><td>4</td><td>tombstoned</td><td>Released and retired; never reissued to anyone</td></tr></tbody></table></div></section><section><span class="idx">03//</span><h2>Role split: three origins, three jobs</h2><p>Each origin holds only what its job requires. A compromise of the public site yields no keys; a compromise of the account origin yields no mail.</p><div class="tablewrap"><table><thead><tr><th>Origin</th><th>Job</th><th>Holds</th></tr></thead><tbody><tr><td class="mono">routmail.eu</td><td>Public archive site (this site)</td><td>Static pages, 0 cookies, no keys, no mail</td></tr><tr><td class="mono">app.routmail.eu</td><td>Account and settings, isolated origin</td><td>OIDC + PKCE + DPoP session; no mailbox keys</td></tr><tr><td class="mono">rout.be</td><td>Identity: passkeys and handle registry</td><td>The handle record every tier binds to</td></tr></tbody></table></div></section><section><span class="idx">04//</span><h2>Message path</h2><ul><li>SMTP session opens; sender policy runs before DATA (pinning, default-deny, DMARC).</li><li>Raw bytes are checked for smuggling shapes — bare LF, obs-fold, control bytes — and rejected, not repaired.</li><li>Accepted plaintext exists only in RAM, is encrypted to the device key and PADME-padded.</li><li>Only ciphertext reaches disk. The device decrypts locally; the server cannot.</li></ul></section><section><span class="idx">05//</span><h2>Honest status</h2><p>Pre-launch. This site is built and verified locally and is not deployed; mailboxes are not open; artifact signing is pre-Fase-0 (unsigned). The Inspector page runs this policy model locally in your browser so the design can be checked, not just read.</p></section>
+</main>
+<footer>ROUT / Delplanche · 0 cookies · 0 external requests · JavaScript only on the Inspector page (progressive enhancement; every other page works with JavaScript off)</footer>
+</body>
+</html>

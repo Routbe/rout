@@ -1,0 +1,71 @@
+# ROUT / Delplanche — edge nftables (second layer behind Neutron SG).
+# Dual-stack default-drop. ICMPv6 ND 133-136 + PMTUD explicitly allowed:
+# dropping them breaks IPv6 silently (no ND = no neighbour discovery,
+# no PTB = PMTUD black hole). Zero-SSH: port 22 appears nowhere.
+flush ruleset
+
+table inet rout_edge {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state invalid drop
+    ct state established,related accept
+    iifname "lo" accept
+
+    # --- ICMPv6: ND (133 RS, 134 RA, 135 NS, 136 NA) from link-local ---
+    # ND must not be rate-limited into breakage; scope it to fe80::/10
+    # with hop-limit 255 (RFC 4861 on-link check) instead.
+    ip6 saddr fe80::/10 ip6 hoplimit 255 icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    # --- ICMPv6 errors + PMTUD (1,2,3,4) from anywhere, rate-limited ---
+    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 100/second accept
+    icmpv6 type echo-request limit rate 10/second accept
+
+    # --- ICMPv4: dest-unreachable (incl. frag-needed PMTUD), time-exceeded ---
+    icmp type { destination-unreachable, time-exceeded } limit rate 100/second accept
+    icmp type echo-request limit rate 10/second accept
+    # icmp redirect deliberately absent (accept_redirects=0 in sysctl too).
+
+    # --- Public edge ports only ---
+    tcp dport { 80, 443 } ct state new limit rate 500/second burst 1000 packets accept
+    udp dport 443 ct state new limit rate 500/second burst 1000 packets accept
+
+    # Scan / malformed-flag drops before the counter.
+    tcp flags & (fin|syn|rst|psh|ack|urg) == fin|psh|urg drop
+    tcp flags & (fin|syn|rst|psh|ack|urg) == 0 drop
+    counter drop
+  }
+
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    counter drop
+  }
+
+  chain output {
+    type filter hook output priority 0; policy drop;
+    ct state invalid drop
+    ct state established,related accept
+    oifname "lo" accept
+
+    # SSRF / cloud metadata: never reachable, even if app policy regresses.
+    ip daddr 169.254.169.254 drop
+    ip daddr 169.254.170.2 drop
+    ip6 daddr fd00:ec2::254 drop
+    # Private/link-local egress denied except the designated resolver and
+    # bundle origin, which are pinned by address at the apply gate
+    # (rout-fetch allowlist + SG egress rules mirror this chain).
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 } drop
+    ip6 daddr { fc00::/7, fe80::/10 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ip6 daddr fc00::/7 drop
+
+    # ICMPv6 ND solicitations/adverts + PMTUD errors outbound.
+    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-reply } accept
+    icmp type { destination-unreachable, time-exceeded, echo-reply } accept
+
+    # Declared egress only: DNS (designated resolver), NTP, HTTPS
+    # (ACME + signed bundle origin + OCSP). No other outbound exists.
+    udp dport 53 accept
+    tcp dport 53 accept
+    udp dport 123 accept
+    tcp dport 443 ct state new accept
+    counter drop
+  }
+}

@@ -1,0 +1,15 @@
+# ROUT / Delplanche — example only. Copy to terraform.tfvars at the
+# owner launch gate and fill every REPLACE value from preflight output.
+# apply_enabled stays false until launch-routmail.sh --execute flips it
+# in a reviewed, SHA-confirmed step.
+apply_enabled         = false
+launch_confirm_sha256 = ""
+bundle_sha256         = ""
+edge_node_count       = 1
+region                = "REPLACE_AT_APPLY_GATE"
+image_name            = "REPLACE_AT_APPLY_GATE"
+external_network_name = "REPLACE_AT_APPLY_GATE"
+dns_resolver_v4       = "REPLACE_AT_APPLY_GATE"
+dns_resolver_v6       = "REPLACE_AT_APPLY_GATE"
+acme_staging          = true
+site_domain           = "routmail.eu"

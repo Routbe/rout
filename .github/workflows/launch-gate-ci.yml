@@ -1,0 +1,199 @@
+# ROUT / Delplanche — launch-gate unified CI (Draft bundle).
+# Declarative validation only: no job applies tofu, touches DNS,
+# deploys, or holds cloud credentials. Paths are bundle-relative
+# (edge/, site/, redteam-fix/ at repo root of the Draft push).
+# Action versions are TAGS (inherited from edge/ci/edge-ci.yml and
+# site/.github/workflows/wasm.yml, which carry no SHAs); pinning every
+# action to a full commit SHA is a hard gate before this leaves Draft.
+name: launch-gate-ci
+on:
+  pull_request:
+    paths: ['ops/launch-gate/**', '.github/workflows/launch-gate-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tofu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with: { tofu_version: "1.9.0" }
+      - name: tofu fmt + validate (no backend, no apply)
+        working-directory: ops/launch-gate/routmail-eu/edge/tofu
+        run: |
+          tofu fmt -check -diff
+          tofu init -backend=false -input=false
+          tofu validate
+  dns:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: named-checkzone Profile A
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bind9-utils
+          named-checkzone routmail.eu ops/launch-gate/routmail-eu/edge/dns/routmail.eu.profile-a.zone
+  caddy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: caddy validate (needs Go>=1.24 build for x25519mlkem768)
+        run: |
+          curl -fsSL "https://caddyserver.com/api/download?os=linux&arch=amd64" -o /tmp/caddy
+          chmod +x /tmp/caddy
+          /tmp/caddy version
+          /tmp/caddy validate --config ops/launch-gate/routmail-eu/ops/launch-gate/routmail-eu/edge/caddy/Caddyfile --adapter caddyfile
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key.pem is a labelled throwaway
+      # test fixture (see redteam-fix/README.md "Fake material"); it is
+      # the ONLY allowlisted path. Everything else must be clean.
+      - name: write gitleaks allowlist (fake fixture only)
+        run: |
+          cat > .gitleaks.toml <<'EOF'
+          [allowlist]
+          description = "labelled fake DKIM test fixture only"
+          paths = ['''ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key\.pem''']
+          EOF
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+  cargo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: edge rust tests (Landlock+seccomp negative probes)
+        working-directory: ops/launch-gate/routmail-eu/edge/rust
+        run: cargo test --locked --features https
+      - name: redteam corpus gate 466/466 + workspace tests
+        working-directory: ops/launch-gate/routmail-eu/redteam-fix
+        run: |
+          cargo run --locked -- --strict
+          cargo test --locked --workspace
+      - name: wasm inspector tests + build
+        run: |
+          cargo test --manifest-path ops/launch-gate/routmail-eu/site/wasm/Cargo.toml
+          cargo build --release --target wasm32-unknown-unknown --manifest-path ops/launch-gate/routmail-eu/site/wasm/Cargo.toml
+          sha256sum ops/launch-gate/routmail-eu/site/wasm/target/wasm32-unknown-unknown/release/routmail_inspector.wasm
+  reproducible:
+    # Cross-container double build: same committed dist verified and
+    # re-manifested under debian and alpine; manifests must be
+    # byte-identical. NOTE: a true from-source rebuild via
+    # site/tools/build.py is BLOCKED until its inputs
+    # (BASE_SRC/TOKENS_SRC, absolute paths outside the bundle) are
+    # vendored into the bundle; this job proves manifest integrity +
+    # container-independence of the shipped artifact, not rebuild.
+    strategy:
+      matrix:
+        image: ["debian:bookworm-slim", "alpine:3.20"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: verify MANIFEST + regenerate sorted manifest
+        shell: sh
+        run: |
+          cd ops/launch-gate/routmail-eu/site/dist/routmail-eu
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c MANIFEST.sha256
+            find . -type f ! -name MANIFEST.sha256 | sort | xargs sha256sum > /tmp/manifest.txt
+          else
+            echo "BLOCKED sha256sum absent in ${{ matrix.image }}"; exit 1
+          fi
+          cat /tmp/manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ strategy.job-index }}
+          path: /tmp/manifest.txt
+  reproducible-diff:
+    needs: reproducible
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/manifests }
+      - name: debian vs alpine manifest diff must be empty
+        run: diff -u /tmp/manifests/manifest-0/manifest.txt /tmp/manifests/manifest-1/manifest.txt
+  playwright:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: brotli + SRI + CSP + overflow + CLS on local dist
+        run: |
+          pip install -q brotli
+          python3 - <<'PY'
+          import pathlib, gzip
+          root = pathlib.Path("ops/launch-gate/routmail-eu/site/dist/routmail-eu")
+          br = sorted(root.rglob("*.br"))
+          assert br, "no .br precompressed assets"
+          try:
+              import brotli
+          except ImportError:
+              raise SystemExit("BLOCKED python brotli module absent; .br round-trip not run")
+          for f in br:
+              orig = f.with_suffix("")
+              assert brotli.decompress(f.read_bytes()) == orig.read_bytes(), f
+          print(f"brotli round-trip OK: {len(br)} files")
+          PY
+          grep -q "Content-Security-Policy" ops/launch-gate/routmail-eu/edge/caddy/Caddyfile \
+            && echo "CSP present in Caddyfile (header-level; local static server sends none)" \
+            || { echo "FAIL no CSP in Caddyfile"; exit 1; }
+          (cd ops/launch-gate/routmail-eu/site/dist/routmail-eu && python3 -m http.server 8137 >/dev/null 2>&1 &)
+          sleep 1
+          npm init -y >/dev/null && npm i -D @playwright/test >/dev/null
+          npx playwright install --with-deps chromium
+          cat > /tmp/check.spec.ts <<'EOF'
+          import { test, expect } from "@playwright/test";
+          const pages = ["/", "/legal.html", "/privacy.html", "/inspector.html",
+                         "/nl/", "/fr/", "/de/"];
+          for (const p of pages) {
+            test(`sri+overflow+cls ${p}`, async ({ page }) => {
+              await page.goto("http://127.0.0.1:8137" + p);
+              const sri = await page.$$eval("link[rel=stylesheet],script[src]",
+                els => els.map(e => e.getAttribute("integrity")));
+              expect(sri.length).toBeGreaterThan(0);
+              expect(sri.every(v => v && v.startsWith("sha384-"))).toBeTruthy();
+              const overflow = await page.evaluate(() =>
+                document.documentElement.scrollWidth > document.documentElement.clientWidth);
+              expect(overflow).toBeFalsy();
+              const cls = await page.evaluate(() => new Promise<number>(res => {
+                let v = 0;
+                new PerformanceObserver(l => { for (const e of l.getEntries() as any)
+                  if (!e.hadRecentInput) v += e.value; })
+                  .observe({ type: "layout-shift", buffered: true });
+                setTimeout(() => res(v), 1000);
+              }));
+              expect(cls).toBeLessThan(0.1);
+            });
+          }
+          EOF
+          npx playwright test /tmp/check.spec.ts
+  lighthouse:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: lighthouse on local dist (thresholds 0.90, honest fail)
+        run: |
+          (cd ops/launch-gate/routmail-eu/site/dist/routmail-eu && python3 -m http.server 8138 >/dev/null 2>&1 &)
+          sleep 1
+          npx -y lighthouse http://127.0.0.1:8138/ \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --output=json --output-path=/tmp/lh.json \
+            --chrome-flags="--headless --no-sandbox"
+          python3 - <<'PY'
+          import json, sys
+          cats = json.load(open("/tmp/lh.json"))["categories"]
+          scores = {k: v["score"] for k, v in cats.items()}
+          print(scores)
+          sys.exit(0 if all(s is not None and s >= 0.90 for s in scores.values()) else 1)
+          PY

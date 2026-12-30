@@ -1,0 +1,5 @@
+Self-hosted WOFF2 subsets, generated once from locally installed fonts and
+pinned by SHA-256 in provenance.json.
+Noto Serif / Noto Sans: SIL Open Font License 1.1 (Google Noto).
+DejaVu Sans Mono: DejaVu license (permissive, public-domain-like).
+Subsets cover Latin, Latin-1 and Latin Extended-A plus punctuation.

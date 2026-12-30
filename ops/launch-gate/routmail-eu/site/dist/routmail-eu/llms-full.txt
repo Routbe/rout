@@ -1,0 +1,66 @@
+# ROUT // MAIL
+
+> Mailbox bound to your ROUT handle, European infrastructure. Pre-launch, not deployed yet. Attribution: ROUT / Delplanche.
+
+- [https://routmail.eu/](https://routmail.eu/)
+- [https://routmail.eu/architecture.html](https://routmail.eu/architecture.html)
+- [https://routmail.eu/security.html](https://routmail.eu/security.html)
+- [https://routmail.eu/legal.html](https://routmail.eu/legal.html)
+- [https://routmail.eu/privacy.html](https://routmail.eu/privacy.html)
+- [https://routmail.eu/inspector.html](https://routmail.eu/inspector.html)
+- [https://routmail.eu/nl/](https://routmail.eu/nl/)
+- [https://routmail.eu/nl/architecture.html](https://routmail.eu/nl/architecture.html)
+- [https://routmail.eu/nl/security.html](https://routmail.eu/nl/security.html)
+- [https://routmail.eu/nl/legal.html](https://routmail.eu/nl/legal.html)
+- [https://routmail.eu/nl/privacy.html](https://routmail.eu/nl/privacy.html)
+- [https://routmail.eu/nl/inspector.html](https://routmail.eu/nl/inspector.html)
+- [https://routmail.eu/fr/](https://routmail.eu/fr/)
+- [https://routmail.eu/fr/architecture.html](https://routmail.eu/fr/architecture.html)
+- [https://routmail.eu/fr/security.html](https://routmail.eu/fr/security.html)
+- [https://routmail.eu/fr/legal.html](https://routmail.eu/fr/legal.html)
+- [https://routmail.eu/fr/privacy.html](https://routmail.eu/fr/privacy.html)
+- [https://routmail.eu/fr/inspector.html](https://routmail.eu/fr/inspector.html)
+- [https://routmail.eu/de/](https://routmail.eu/de/)
+- [https://routmail.eu/de/architecture.html](https://routmail.eu/de/architecture.html)
+- [https://routmail.eu/de/security.html](https://routmail.eu/de/security.html)
+- [https://routmail.eu/de/legal.html](https://routmail.eu/de/legal.html)
+- [https://routmail.eu/de/privacy.html](https://routmail.eu/de/privacy.html)
+- [https://routmail.eu/de/inspector.html](https://routmail.eu/de/inspector.html)
+- Contact: hallo@rout.be
+- Signup: https://rout.be/auth/sign-in
+
+## en
+ROUT // MAIL is a mailbox bound to your ROUT handle, run on European infrastructure. The address is an identity record, not a rental.
+- A released handle is tombstoned forever and never given to someone else.
+- Passkey sign-in through ROUT. No password to phish, no shared cookie with other products.
+- Honest status: this static site is built and verified locally; it is not deployed yet, and mailboxes are not open for signup.
+How ROUT // MAIL is designed to work. This is a pre-launch design record, not a live service: nothing here is deployed yet, and no mailbox can be opened today.
+The security model as designed, including what it does not protect. Pre-launch: these are design commitments to be verified before the first mailbox, not claims about a running service.
+0 cookies · 0 external requests · JavaScript only on the Inspector page (progressive enhancement; every other page works with JavaScript off)
+
+## nl
+ROUT // MAIL is een mailbox gebonden aan je ROUT-handle, op Europese infrastructuur. Het adres is een identiteitsrecord, geen huur.
+- Een vrijgegeven handle wordt voor altijd getombstoned en nooit aan iemand anders gegeven.
+- Passkey-aanmelding via ROUT. Geen wachtwoord om te phishen, geen gedeelde cookie met andere producten.
+- Eerlijke status: deze statische site is lokaal gebouwd en geverifieerd; hij is nog niet gedeployed en mailboxen zijn nog niet open voor aanmelding.
+Hoe ROUT // MAIL ontworpen is om te werken. Dit is een pre-launch ontwerpverslag, geen live dienst: niets hier is al gedeployed en er kan vandaag geen mailbox worden geopend.
+Het beveiligingsmodel zoals ontworpen, inclusief wat het niet beschermt. Pre-launch: dit zijn ontwerpbeloftes die vóór de eerste mailbox geverifieerd moeten worden, geen claims over een draaiende dienst.
+0 cookies · 0 externe verzoeken · JavaScript alleen op de Inspector-pagina (progressive enhancement; elke andere pagina werkt met JavaScript uit)
+
+## fr
+ROUT // MAIL est une boîte aux lettres liée à votre identifiant ROUT, sur une infrastructure européenne. L'adresse est un enregistrement d'identité, pas une location.
+- Un identifiant libéré est mis en tombe pour toujours et n'est jamais donné à quelqu'un d'autre.
+- Connexion par passkey via ROUT. Aucun mot de passe à hameçonner, aucun cookie partagé avec d'autres produits.
+- État honnête : ce site statique est construit et vérifié localement ; il n'est pas encore déployé et les boîtes ne sont pas ouvertes à l'inscription.
+Comment ROUT // MAIL est conçu pour fonctionner. Ceci est un dossier de conception pré-lancement, pas un service en ligne : rien ici n'est encore déployé et aucune boîte ne peut être ouverte aujourd'hui.
+Le modèle de sécurité tel que conçu, y compris ce qu'il ne protège pas. Pré-lancement : ce sont des engagements de conception à vérifier avant la première boîte, pas des affirmations sur un service en marche.
+0 cookie · 0 requête externe · JavaScript uniquement sur la page Inspecteur (amélioration progressive ; toutes les autres pages fonctionnent sans JavaScript)
+
+## de
+ROUT // MAIL ist ein Postfach, gebunden an Ihren ROUT-Handle, auf europäischer Infrastruktur. Die Adresse ist ein Identitätsdatensatz, keine Miete.
+- Ein freigegebener Handle wird für immer tombstoned und nie an jemand anderen vergeben.
+- Passkey-Anmeldung über ROUT. Kein Passwort zum Phishen, kein geteiltes Cookie mit anderen Produkten.
+- Ehrlicher Status: Diese statische Site ist lokal gebaut und verifiziert; sie ist noch nicht deployed und Postfächer sind noch nicht für die Anmeldung geöffnet.
+Wie ROUT // MAIL entworfen ist zu funktionieren. Dies ist ein Pre-Launch-Designprotokoll, kein Live-Dienst: Nichts hier ist deployed, und heute kann kein Postfach geöffnet werden.
+Das Sicherheitsmodell wie entworfen, einschließlich dessen, was es nicht schützt. Pre-Launch: Dies sind Designzusagen, die vor dem ersten Postfach verifiziert werden müssen, keine Behauptungen über einen laufenden Dienst.
+0 Cookies · 0 externe Anfragen · JavaScript nur auf der Inspektor-Seite (progressive enhancement; jede andere Seite funktioniert mit deaktiviertem JavaScript)

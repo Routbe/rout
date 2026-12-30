@@ -1,0 +1,15 @@
+name: wasm-inspector
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo test --manifest-path wasm/Cargo.toml
+      - run: cargo build --release --target wasm32-unknown-unknown --manifest-path wasm/Cargo.toml
+      - run: sha256sum wasm/target/wasm32-unknown-unknown/release/routmail_inspector.wasm
