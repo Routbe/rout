@@ -1,30 +1,30 @@
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Publicatieregels — ROUT-docs"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md-twins, llms.txt-desambiguatie, xhtml-sitemap met git-lastmod, robots. Tier-SSS statische publicatie."
 canonical: https://docs.rout.be/nl/publishing.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# Publishing rules (Tier-SSS)
+# Publicatieregels (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Hoe elke statische ROUT-origin gepubliceerd wordt, zodat mensen, zoekmachines en taalmodellen allemaal hetzelfde record lezen.
 
-## Identity graph
+## Identiteitsgraaf
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+JSON-LD op elke pagina verwijst naar de ene organisatienode @id https://rout.be/#org — nooit een kopie per site die kan wegdrijven. WebSite-, WebPage- en BreadcrumbList-nodes hangen aan die @id. Attributie is alleen ROUT / Delplanche. Een validator parst de JSON-LD van elke pagina en laat de build falen bij elke andere organisatie-@id.
 
-## Twins and disambiguation
+## Twins en desambiguatie
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Elke HTML-pagina heeft een Markdown-twin op hetzelfde pad met .md, gelinkt met rel=alternate type=text/markdown. llms.txt onderscheidt routmail.eu (publieke archiefsite) van app.routmail.eu (account-origin), rout.be (identiteit) en routpost.eu (publicatie), en vermeldt de pre-launch-status zodat modellen geen registratieflow verzinnen. llms-full.txt draagt de volledige tekst.
 
-## Sitemap and robots
+## Sitemap en robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml vermeldt alleen canonieke URL's, met xhtml:link hreflang-alternatieven voor en/nl/fr/de plus x-default, en lastmod uit de git-geschiedenis van de inhoudsbron — nooit een build-tijdstempel dat doet alsof het een inhoudswijziging is. robots.txt staat crawlen toe, benoemt de sitemap en staat de grote AI-crawlers expliciet toe het publieke record te lezen; er is niets privés op een statische origin om te verbergen.
 
-## Performance gate
+## Prestatiepoort
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+CLS moet 0 meten in headless Chromium op desktop- en mobiele breedtes, licht en donker, vóór een build klaar heet: font-display optional met metrisch passende fallbacks, gereserveerde ruimte voor elke dynamische regio, inhouds-gehashte onveranderlijke assets, de PQ-kernel alleen lazy-geladen bij eerste gebruik. Een layoutverschuiving is een build-falen, geen afrondingsfout.
 
-Markdown twin of https://docs.rout.be/nl/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://docs.rout.be/nl/publishing.html · ROUT / Delplanche · pre-launch, niet gedeployed.

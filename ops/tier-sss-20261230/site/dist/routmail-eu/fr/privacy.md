@@ -1,20 +1,20 @@
 ---
-title: "Privacy — ROUT // MAIL"
-description: "This static site sets 0 cookies, makes 0 external requests and collects no analytics. The Inspector demo runs entirely on your device."
+title: "Confidentialité — ROUT // MAIL"
+description: "Ce site statique ne dépose aucun cookie, ne fait aucune requête externe et ne collecte aucune analytique. La démo Inspecteur tourne entièrement sur votre appareil."
 canonical: https://routmail.eu/fr/privacy.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# Privacy — nothing to collect
+# Confidentialité — rien à collecter
 
-This static site sets 0 cookies, makes 0 external requests, and collects no analytics. There is no account, no form, and no tracking pixel to consent to.
+Ce site statique ne dépose aucun cookie, ne fait aucune requête externe et ne collecte aucune analytique. Il n'y a ni compte, ni formulaire, ni pixel de suivi auquel consentir.
 
-## What happens on this site
+## Ce qui se passe sur ce site
 
-Pages are static files. Fonts, styles and the Inspector's WebAssembly kernel are served from this origin only, with subresource integrity. The theme toggle remembers your choice in local storage on your device only, after you use it; it is never sent anywhere. The Inspector demo generates ephemeral keys in page memory and sends nothing.
+Les pages sont des fichiers statiques. Polices, styles et noyau WebAssembly de l'Inspecteur sont servis depuis cette origine uniquement, avec intégrité de sous-ressource. Le commutateur de thème retient votre choix dans le stockage local de votre appareil, après que vous l'avez utilisé ; il n'est jamais envoyé nulle part. La démo Inspecteur génère des clés éphémères en mémoire de page et n'envoie rien.
 
-Server logs at the eventual edge are a launch decision that will be documented here before deployment, with retention stated in days, not adjectives. Until then this site is not deployed and collects nothing.
+Les journaux serveur à la bordure finale sont une décision de lancement qui sera documentée ici avant le déploiement, avec une rétention en jours, pas en adjectifs. D'ici là, ce site n'est pas déployé et ne collecte rien.
 
-Markdown twin of https://routmail.eu/fr/privacy.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://routmail.eu/fr/privacy.html · ROUT / Delplanche · pré-lancement, non déployé.

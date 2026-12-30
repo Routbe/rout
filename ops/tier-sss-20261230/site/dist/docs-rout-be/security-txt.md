@@ -21,4 +21,4 @@ tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID nam
 
 Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
 
-Markdown twin of https://docs.rout.be/security-txt.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/security-txt.html · ROUT / Delplanche · pre-launch, not deployed.

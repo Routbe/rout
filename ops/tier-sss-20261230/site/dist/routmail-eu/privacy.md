@@ -17,4 +17,4 @@ Pages are static files. Fonts, styles and the Inspector's WebAssembly kernel are
 
 Server logs at the eventual edge are a launch decision that will be documented here before deployment, with retention stated in days, not adjectives. Until then this site is not deployed and collects nothing.
 
-Markdown twin of https://routmail.eu/privacy.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/privacy.html · ROUT / Delplanche · pre-launch, not deployed.

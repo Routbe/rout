@@ -17,64 +17,64 @@ Static documentation, served as files: no account, no tracking, no external requ
 
 PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
 
-Markdown twin of https://docs.rout.be/ · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/ · ROUT / Delplanche · pre-launch, not deployed.
 
 ---
-title: "Documentation — ROUT"
-description: "Static documentation for ROUT: the post-quantum envelope format, security.txt clearsigning, and publishing/SEO rules. 0 cookies, 0 external requests."
+title: "Documentatie — ROUT"
+description: "Statische documentatie voor ROUT: het post-quantum envelope-formaat, security.txt-clearsigning en publicatie-/SEO-regels. 0 cookies, 0 externe verzoeken."
 canonical: https://docs.rout.be/nl/
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# ROUT documentation
+# ROUT-documentatie
 
-Static documentation, served as files: no account, no tracking, no external requests. Each page has a Markdown twin for machines and mirrors.
+Statische documentatie, geserveerd als bestanden: geen account, geen tracking, geen externe verzoeken. Elke pagina heeft een Markdown-twin voor machines en mirrors.
 
-## Contents
+## Inhoud
 
-PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
+PQ-envelope v1 — het exacte draadformaat dat de Inspector-demo draait. security.txt — RFC 9116-velden en de clearsign-ceremonie van de eigenaar. Publicatie — canonieke URL's, hreflang, JSON-LD @id, llms.txt-desambiguatie, sitemap- en robots-regels voor elke statische ROUT-origin.
 
-Markdown twin of https://docs.rout.be/nl/ · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://docs.rout.be/nl/ · ROUT / Delplanche · pre-launch, niet gedeployed.
 
 ---
 title: "Documentation — ROUT"
-description: "Static documentation for ROUT: the post-quantum envelope format, security.txt clearsigning, and publishing/SEO rules. 0 cookies, 0 external requests."
+description: "Documentation statique pour ROUT : le format d'enveloppe post-quantique, le clearsign de security.txt et les règles de publication/SEO. 0 cookie, 0 requête externe."
 canonical: https://docs.rout.be/fr/
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# ROUT documentation
+# Documentation ROUT
 
-Static documentation, served as files: no account, no tracking, no external requests. Each page has a Markdown twin for machines and mirrors.
+Documentation statique, servie comme fichiers : aucun compte, aucun suivi, aucune requête externe. Chaque page a un jumeau Markdown pour les machines et les miroirs.
 
-## Contents
+## Contenu
 
-PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
+Enveloppe PQ v1 — le format exact sur le fil que la démo Inspecteur exécute. security.txt — champs RFC 9116 et cérémonie de clearsign du propriétaire. Publication — URL canoniques, hreflang, JSON-LD @id, désambiguïsation llms.txt, règles sitemap et robots pour chaque origine statique ROUT.
 
-Markdown twin of https://docs.rout.be/fr/ · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/ · ROUT / Delplanche · pré-lancement, non déployé.
 
 ---
-title: "Documentation — ROUT"
-description: "Static documentation for ROUT: the post-quantum envelope format, security.txt clearsigning, and publishing/SEO rules. 0 cookies, 0 external requests."
+title: "Dokumentation — ROUT"
+description: "Statische Dokumentation für ROUT: das Post-Quantum-Envelope-Format, security.txt-Clearsigning und Publikations-/SEO-Regeln. 0 Cookies, 0 externe Anfragen."
 canonical: https://docs.rout.be/de/
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# ROUT documentation
+# ROUT-Dokumentation
 
-Static documentation, served as files: no account, no tracking, no external requests. Each page has a Markdown twin for machines and mirrors.
+Statische Dokumentation, als Dateien ausgeliefert: kein Konto, kein Tracking, keine externen Anfragen. Jede Seite hat einen Markdown-Zwilling für Maschinen und Mirrors.
 
-## Contents
+## Inhalt
 
-PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
+PQ-Envelope v1 — das exakte Drahtformat, das die Inspektor-Demo ausführt. security.txt — RFC-9116-Felder und die Clearsign-Zeremonie des Eigentümers. Publikation — kanonische URLs, hreflang, JSON-LD @id, llms.txt-Disambiguierung, Sitemap- und robots-Regeln für jede statische ROUT-Origin.
 
-Markdown twin of https://docs.rout.be/de/ · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/ · ROUT / Delplanche · Pre-Launch, nicht deployed.
 
 ---
 title: "PQ envelope v1 — ROUT docs"
@@ -107,106 +107,106 @@ Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, tr
 
 The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+'Meet at the archive at nine.' → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.
 
-Markdown twin of https://docs.rout.be/pq-envelope.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/pq-envelope.html · ROUT / Delplanche · pre-launch, not deployed.
 
 ---
-title: "PQ envelope v1 — ROUT docs"
-description: "Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes."
+title: "PQ-envelope v1 — ROUT-docs"
+description: "Draadformaat: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, publieke bundel 1216 B, fail-closed foutcodes."
 canonical: https://docs.rout.be/nl/pq-envelope.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# PQ envelope v1
+# PQ-envelope v1
 
-The envelope the routmail.eu Inspector runs, specified so anyone can reimplement and cross-check it byte-for-byte.
+De envelope die de Inspector op routmail.eu draait, gespecificeerd zodat iedereen hem byte-voor-byte kan herimplementeren en controleren.
 
-## Wire format
+## Draadformaat
 
-magic 8 B 'ROUTPQ1\0' · version 1 B · ephemeral X25519 public key 32 B · ML-KEM-768 ciphertext 1088 B · XChaCha nonce 24 B · padded_len u32 LE · ciphertext padded_len + 16 B tag. Header total 1157 B. Public bundle: X25519 public key 32 B + ML-KEM-768 encapsulation key 1184 B = 1216 B. Secret bundle (demo only): X25519 secret 32 B + ML-KEM seed 64 B = 96 B.
+magic 8 B 'ROUTPQ1\0' · version 1 B · efemere X25519-publieke sleutel 32 B · ML-KEM-768-ciphertext 1088 B · XChaCha-nonce 24 B · padded_len u32 LE · ciphertext padded_len + 16 B tag. Header totaal 1157 B. Publieke bundel: X25519-publieke sleutel 32 B + ML-KEM-768-encapsulatiesleutel 1184 B = 1216 B. Geheime bundel (alleen demo): X25519-geheim 32 B + ML-KEM-seed 64 B = 96 B.
 
-## Key derivation
+## Sleutelafleiding
 
-HKDF-SHA256, IKM = X25519 shared secret || ML-KEM shared secret (hybrid AND: both required), salt = SHA-256(ephemeral public || recipient X25519 public || ML-KEM ciphertext || recipient encapsulation key), info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. AEAD associated data is the full 1157 B header. Plaintext framing inside the AEAD: u32 LE original length || plaintext || zero padding to the PADME bucket.
+HKDF-SHA256, IKM = X25519-gedeeld geheim || ML-KEM-gedeeld geheim (hybride EN: beide vereist), salt = SHA-256(efemere publieke sleutel || X25519-publieke sleutel van de ontvanger || ML-KEM-ciphertext || encapsulatiesleutel van de ontvanger), info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. AEAD-geassocieerde data is de volledige header van 1157 B. Framing van de platte tekst binnen de AEAD: u32 LE oorspronkelijke lengte || platte tekst || nulvulling tot de PADME-bucket.
 
-## PADME and limits
+## PADME en grenzen
 
-PADME bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, round up to a multiple of 2^z. Examples: 100→104, 1025→1088, 16388→17408. Plaintext cap 16 KiB in the demo kernel. Note: the earlier #370 Inspector printed PADME(100)=112 with a coarser bucket; Tier-SSS uses the standard PADME formula and says so.
+PADME-bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, afronden naar boven op een veelvoud van 2^z. Voorbeelden: 100→104, 1025→1088, 16388→17408. Plafond voor platte tekst: 16 KiB in de demo-kernel. Opmerking: de eerdere Inspector van #370 printte PADME(100)=112 met een grovere bucket; Tier-SSS gebruikt de standaard PADME-formule en zegt dat ook.
 
-Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, trailing bytes, all-zero X25519 shared secret, AEAD failure, inconsistent inner length or non-zero padding. Error codes: -1 length, -2 magic, -3 PADME, -4 AEAD, -5 non-contributory, -6 key, -7 too large.
+Fail-closed weigering: foute magic/version, niet-PADME padded_len, truncatie, trailing bytes, X25519-gedeeld geheim van allemaal nullen, AEAD-falen, inconsistente interne lengte of niet-nul vulling. Foutcodes: -1 lengte, -2 magic, -3 PADME, -4 AEAD, -5 niet-contribuerend, -6 sleutel, -7 te groot.
 
-## Randomness boundary
+## Willekeur-grens
 
-The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+'Meet at the archive at nine.' → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.
+De WASM-kernel heeft 0 imports en neemt willekeur expliciet van de host (crypto.getRandomValues): efemeer X25519-geheim 32 B, ML-KEM-encapsulatiewillekeur 32 B, nonce 24 B. Deterministisch gegeven die inputs, wat de gepinde testvector mogelijk maakt: vaste seed+willekeur+de Engelse testzin uit de vector → envelope-SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Productiesleutels zijn native-only; de browserdemo is een bewijs, geen client.
 
-Markdown twin of https://docs.rout.be/nl/pq-envelope.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://docs.rout.be/nl/pq-envelope.html · ROUT / Delplanche · pre-launch, niet gedeployed.
 
 ---
-title: "PQ envelope v1 — ROUT docs"
-description: "Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes."
+title: "Enveloppe PQ v1 — docs ROUT"
+description: "Format sur le fil : X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. En-tête 1157 B, paquet public 1216 B, codes d'erreur fail-closed."
 canonical: https://docs.rout.be/fr/pq-envelope.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# PQ envelope v1
+# Enveloppe PQ v1
 
-The envelope the routmail.eu Inspector runs, specified so anyone can reimplement and cross-check it byte-for-byte.
+L'enveloppe que l'Inspecteur de routmail.eu exécute, spécifiée pour que chacun puisse la réimplémenter et la vérifier octet par octet.
 
-## Wire format
+## Format sur le fil
 
-magic 8 B 'ROUTPQ1\0' · version 1 B · ephemeral X25519 public key 32 B · ML-KEM-768 ciphertext 1088 B · XChaCha nonce 24 B · padded_len u32 LE · ciphertext padded_len + 16 B tag. Header total 1157 B. Public bundle: X25519 public key 32 B + ML-KEM-768 encapsulation key 1184 B = 1216 B. Secret bundle (demo only): X25519 secret 32 B + ML-KEM seed 64 B = 96 B.
+magic 8 B 'ROUTPQ1\0' · version 1 B · clé publique X25519 éphémère 32 B · texte chiffré ML-KEM-768 1088 B · nonce XChaCha 24 B · padded_len u32 LE · texte chiffré padded_len + 16 B d'étiquette. En-tête total 1157 B. Paquet public : clé publique X25519 32 B + clé d'encapsulation ML-KEM-768 1184 B = 1216 B. Paquet secret (démo uniquement) : secret X25519 32 B + graine ML-KEM 64 B = 96 B.
 
-## Key derivation
+## Dérivation de clé
 
-HKDF-SHA256, IKM = X25519 shared secret || ML-KEM shared secret (hybrid AND: both required), salt = SHA-256(ephemeral public || recipient X25519 public || ML-KEM ciphertext || recipient encapsulation key), info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. AEAD associated data is the full 1157 B header. Plaintext framing inside the AEAD: u32 LE original length || plaintext || zero padding to the PADME bucket.
+HKDF-SHA256, IKM = secret partagé X25519 || secret partagé ML-KEM (hybride ET : les deux requis), salt = SHA-256(clé publique éphémère || clé publique X25519 du destinataire || texte chiffré ML-KEM || clé d'encapsulation du destinataire), info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. Les données associées AEAD sont l'en-tête complet de 1157 B. Cadrage du texte clair dans l'AEAD : u32 LE longueur originale || texte clair || bourrage zéro jusqu'au bucket PADME.
 
-## PADME and limits
+## PADME et limites
 
-PADME bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, round up to a multiple of 2^z. Examples: 100→104, 1025→1088, 16388→17408. Plaintext cap 16 KiB in the demo kernel. Note: the earlier #370 Inspector printed PADME(100)=112 with a coarser bucket; Tier-SSS uses the standard PADME formula and says so.
+Bucket PADME : e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, arrondi au multiple supérieur de 2^z. Exemples : 100→104, 1025→1088, 16388→17408. Plafond de texte clair : 16 KiB dans le noyau de démo. Note : l'Inspecteur antérieur de #370 affichait PADME(100)=112 avec un bucket plus grossier ; Tier-SSS utilise la formule PADME standard et le dit.
 
-Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, trailing bytes, all-zero X25519 shared secret, AEAD failure, inconsistent inner length or non-zero padding. Error codes: -1 length, -2 magic, -3 PADME, -4 AEAD, -5 non-contributory, -6 key, -7 too large.
+Rejet fail-closed : magic/version erronés, padded_len non-PADME, troncature, octets trailing, secret partagé X25519 tout à zéro, échec AEAD, longueur interne incohérente ou bourrage non nul. Codes d'erreur : -1 longueur, -2 magic, -3 PADME, -4 AEAD, -5 non contributif, -6 clé, -7 trop grand.
 
-## Randomness boundary
+## Frontière de l'aléa
 
-The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+'Meet at the archive at nine.' → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.
+Le noyau WASM a 0 import et prend l'aléa explicitement de l'hôte (crypto.getRandomValues) : secret X25519 éphémère 32 B, aléa d'encapsulation ML-KEM 32 B, nonce 24 B. Déterministe à partir de ces entrées, ce qui rend possible le vecteur de test épinglé : graine+aléa fixes+la phrase de test anglaise du vecteur → SHA-256 de l'enveloppe 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Les clés de production sont native-only ; la démo navigateur est une preuve, pas un client.
 
-Markdown twin of https://docs.rout.be/fr/pq-envelope.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/pq-envelope.html · ROUT / Delplanche · pré-lancement, non déployé.
 
 ---
-title: "PQ envelope v1 — ROUT docs"
-description: "Wire format: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, public bundle 1216 B, fail-closed error codes."
+title: "PQ-Envelope v1 — ROUT-Docs"
+description: "Drahtformat: X25519 + ML-KEM-768 + HKDF-SHA256 + XChaCha20-Poly1305 + PADME. Header 1157 B, öffentliches Bündel 1216 B, fail-closed Fehlercodes."
 canonical: https://docs.rout.be/de/pq-envelope.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# PQ envelope v1
+# PQ-Envelope v1
 
-The envelope the routmail.eu Inspector runs, specified so anyone can reimplement and cross-check it byte-for-byte.
+Die Envelope, die der Inspektor auf routmail.eu ausführt, so spezifiziert, dass jeder sie Byte für Byte reimplementieren und prüfen kann.
 
-## Wire format
+## Drahtformat
 
-magic 8 B 'ROUTPQ1\0' · version 1 B · ephemeral X25519 public key 32 B · ML-KEM-768 ciphertext 1088 B · XChaCha nonce 24 B · padded_len u32 LE · ciphertext padded_len + 16 B tag. Header total 1157 B. Public bundle: X25519 public key 32 B + ML-KEM-768 encapsulation key 1184 B = 1216 B. Secret bundle (demo only): X25519 secret 32 B + ML-KEM seed 64 B = 96 B.
+magic 8 B 'ROUTPQ1\0' · version 1 B · ephemerer X25519-Public-Key 32 B · ML-KEM-768-Ciphertext 1088 B · XChaCha-Nonce 24 B · padded_len u32 LE · Ciphertext padded_len + 16 B Tag. Header insgesamt 1157 B. Öffentliches Bündel: X25519-Public-Key 32 B + ML-KEM-768-Encapsulation-Key 1184 B = 1216 B. Geheimes Bündel (nur Demo): X25519-Secret 32 B + ML-KEM-Seed 64 B = 96 B.
 
-## Key derivation
+## Schlüsselableitung
 
-HKDF-SHA256, IKM = X25519 shared secret || ML-KEM shared secret (hybrid AND: both required), salt = SHA-256(ephemeral public || recipient X25519 public || ML-KEM ciphertext || recipient encapsulation key), info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. AEAD associated data is the full 1157 B header. Plaintext framing inside the AEAD: u32 LE original length || plaintext || zero padding to the PADME bucket.
+HKDF-SHA256, IKM = X25519-Shared-Secret || ML-KEM-Shared-Secret (hybrides UND: beide erforderlich), Salt = SHA-256(ephemerer Public-Key || X25519-Public-Key des Empfängers || ML-KEM-Ciphertext || Encapsulation-Key des Empfängers), Info = 'ROUTMAIL-PQ-V1 X25519+MLKEM768 XCHACHA20POLY1305'. AEAD-Associated-Data ist der volle Header von 1157 B. Klartext-Framing innerhalb der AEAD: u32 LE Originallänge || Klartext || Null-Polsterung bis zum PADME-Bucket.
 
-## PADME and limits
+## PADME und Grenzen
 
-PADME bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, round up to a multiple of 2^z. Examples: 100→104, 1025→1088, 16388→17408. Plaintext cap 16 KiB in the demo kernel. Note: the earlier #370 Inspector printed PADME(100)=112 with a coarser bucket; Tier-SSS uses the standard PADME formula and says so.
+PADME-Bucket: e=floor(log2(n)), s=floor(log2(e))+1, z=e-s, aufrunden auf ein Vielfaches von 2^z. Beispiele: 100→104, 1025→1088, 16388→17408. Klartext-Obergrenze: 16 KiB im Demo-Kernel. Hinweis: Der frühere Inspektor aus #370 gab PADME(100)=112 mit einem gröberen Bucket aus; Tier-SSS nutzt die Standard-PADME-Formel und sagt das auch.
 
-Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, trailing bytes, all-zero X25519 shared secret, AEAD failure, inconsistent inner length or non-zero padding. Error codes: -1 length, -2 magic, -3 PADME, -4 AEAD, -5 non-contributory, -6 key, -7 too large.
+Fail-closed Ablehnung: falsches magic/version, Nicht-PADME-padded_len, Trunkierung, Trailing-Bytes, X25519-Shared-Secret aus lauter Nullen, AEAD-Fehler, inkonsistente Innenlänge oder Nicht-Null-Polsterung. Fehlercodes: -1 Länge, -2 magic, -3 PADME, -4 AEAD, -5 nicht-beitragend, -6 Schlüssel, -7 zu groß.
 
-## Randomness boundary
+## Zufallsgrenze
 
-The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+'Meet at the archive at nine.' → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.
+Der WASM-Kernel hat 0 Imports und nimmt Zufall explizit vom Host (crypto.getRandomValues): ephemeres X25519-Secret 32 B, ML-KEM-Encapsulation-Zufall 32 B, Nonce 24 B. Deterministisch gegeben diese Eingaben, was den gepinnten Testvektor ermöglicht: fester Seed+Zufall+der englische Testsatz des Vektors → Envelope-SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Produktionsschlüssel sind native-only; die Browser-Demo ist ein Beweis, kein Client.
 
-Markdown twin of https://docs.rout.be/de/pq-envelope.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/pq-envelope.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
 
 ---
 title: "security.txt — ROUT docs"
@@ -231,82 +231,82 @@ tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID nam
 
 Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
 
-Markdown twin of https://docs.rout.be/security-txt.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/security-txt.html · ROUT / Delplanche · pre-launch, not deployed.
 
 ---
-title: "security.txt — ROUT docs"
-description: "RFC 9116 security.txt for routmail.eu and the owner clearsign ceremony: prepared, fail-closed tooling, never a fabricated signature."
+title: "security.txt — ROUT-docs"
+description: "RFC 9116 security.txt voor routmail.eu en de clearsign-ceremonie van de eigenaar: voorbereid, fail-closed tooling, nooit een gefabriceerde handtekening."
 canonical: https://docs.rout.be/nl/security-txt.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# security.txt and clearsigning
+# security.txt en clearsigning
 
-Every ROUT static origin publishes /.well-known/security.txt (RFC 9116). The file is prepared unsigned; the PGP clearsignature is an owner ceremony step.
+Elke statische ROUT-origin publiceert /.well-known/security.txt (RFC 9116). Het bestand is ongetekend voorbereid; de PGP-clearsign-handtekening is een ceremonie-stap van de eigenaar.
 
-## Fields
+## Velden
 
-Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption points to this page until a production key is published by the owner; no placeholder key is ever printed.
+Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption verwijst naar deze pagina tot de eigenaar een productiesleutel publiceert; er wordt nooit een placeholdersleutel geprint.
 
-## Clearsign ceremony (owner)
+## Clearsign-ceremonie (eigenaar)
 
-tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID names the owner's key. It clearsigns the exact dist file to security.txt.asc, then verifies the signature and that the signed body is byte-identical to the unsigned canonical file. A signature produced by anyone else, or over different bytes, is worse than none — so the tooling refuses to improvise one.
+tools/clearsign-security-txt.sh faalt gesloten tenzij ROUT_SECURITY_TXT_KEY_ID de sleutel van de eigenaar benoemt. Het clearsignt het exacte dist-bestand naar security.txt.asc en verifieert daarna de handtekening en dat de ondertekende body byte-identiek is aan het ongetekende canonieke bestand. Een handtekening van iemand anders, of over andere bytes, is erger dan geen — dus weigert de tooling er een te improviseren.
 
-Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
+Tot die ceremonie draait, vermeldt security-status.json artifact_signing: pre-fase0-unsigned. Eerlijk ongetekend verslaat theatraal getekend.
 
-Markdown twin of https://docs.rout.be/nl/security-txt.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://docs.rout.be/nl/security-txt.html · ROUT / Delplanche · pre-launch, niet gedeployed.
 
 ---
-title: "security.txt — ROUT docs"
-description: "RFC 9116 security.txt for routmail.eu and the owner clearsign ceremony: prepared, fail-closed tooling, never a fabricated signature."
+title: "security.txt — docs ROUT"
+description: "security.txt RFC 9116 pour routmail.eu et cérémonie de clearsign du propriétaire : outil préparé, fail-closed, jamais une signature fabriquée."
 canonical: https://docs.rout.be/fr/security-txt.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# security.txt and clearsigning
+# security.txt et clearsign
 
-Every ROUT static origin publishes /.well-known/security.txt (RFC 9116). The file is prepared unsigned; the PGP clearsignature is an owner ceremony step.
+Chaque origine statique ROUT publie /.well-known/security.txt (RFC 9116). Le fichier est préparé non signé ; la signature clearsign PGP est une étape de cérémonie du propriétaire.
 
-## Fields
+## Champs
 
-Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption points to this page until a production key is published by the owner; no placeholder key is ever printed.
+Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption pointe vers cette page jusqu'à ce que le propriétaire publie une clé de production ; aucune clé placeholder n'est jamais imprimée.
 
-## Clearsign ceremony (owner)
+## Cérémonie de clearsign (propriétaire)
 
-tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID names the owner's key. It clearsigns the exact dist file to security.txt.asc, then verifies the signature and that the signed body is byte-identical to the unsigned canonical file. A signature produced by anyone else, or over different bytes, is worse than none — so the tooling refuses to improvise one.
+tools/clearsign-security-txt.sh échoue en mode fermé sauf si ROUT_SECURITY_TXT_KEY_ID nomme la clé du propriétaire. Il clearsigne le fichier dist exact vers security.txt.asc, puis vérifie la signature et que le corps signé est identique, octet par octet, au fichier canonique non signé. Une signature de quelqu'un d'autre, ou sur d'autres octets, est pire qu'aucune — l'outil refuse donc d'en improviser une.
 
-Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
+Jusqu'à cette cérémonie, security-status.json indique artifact_signing: pre-fase0-unsigned. Honnêtement non signé vaut mieux que théâtralement signé.
 
-Markdown twin of https://docs.rout.be/fr/security-txt.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/security-txt.html · ROUT / Delplanche · pré-lancement, non déployé.
 
 ---
-title: "security.txt — ROUT docs"
-description: "RFC 9116 security.txt for routmail.eu and the owner clearsign ceremony: prepared, fail-closed tooling, never a fabricated signature."
+title: "security.txt — ROUT-Docs"
+description: "RFC-9116-security.txt für routmail.eu und die Clearsign-Zeremonie des Eigentümers: vorbereitet, fail-closed Tooling, nie eine fabrizierte Signatur."
 canonical: https://docs.rout.be/de/security-txt.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# security.txt and clearsigning
+# security.txt und Clearsigning
 
-Every ROUT static origin publishes /.well-known/security.txt (RFC 9116). The file is prepared unsigned; the PGP clearsignature is an owner ceremony step.
+Jede statische ROUT-Origin veröffentlicht /.well-known/security.txt (RFC 9116). Die Datei ist unsigniert vorbereitet; die PGP-Clearsign-Signatur ist ein Zeremonie-Schritt des Eigentümers.
 
-## Fields
+## Felder
 
-Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption points to this page until a production key is published by the owner; no placeholder key is ever printed.
+Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption zeigt auf diese Seite, bis der Eigentümer einen Produktionsschlüssel veröffentlicht; nie wird ein Platzhalter-Schlüssel gedruckt.
 
-## Clearsign ceremony (owner)
+## Clearsign-Zeremonie (Eigentümer)
 
-tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID names the owner's key. It clearsigns the exact dist file to security.txt.asc, then verifies the signature and that the signed body is byte-identical to the unsigned canonical file. A signature produced by anyone else, or over different bytes, is worse than none — so the tooling refuses to improvise one.
+tools/clearsign-security-txt.sh schlägt geschlossen fehl, außer ROUT_SECURITY_TXT_KEY_ID benennt den Schlüssel des Eigentümers. Es clearsignt die exakte dist-Datei nach security.txt.asc und verifiziert danach die Signatur und dass der signierte Body byte-identisch zur unsignierten kanonischen Datei ist. Eine Signatur von jemand anderem, oder über andere Bytes, ist schlimmer als keine — also weigert sich das Tooling, eine zu improvisieren.
 
-Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
+Bis diese Zeremonie läuft, nennt security-status.json artifact_signing: pre-fase0-unsigned. Ehrlich unsigniert schlägt theatralisch signiert.
 
-Markdown twin of https://docs.rout.be/de/security-txt.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/security-txt.html · ROUT / Delplanche · Pre-Launch, nicht deployed.
 
 ---
 title: "Publishing rules — ROUT docs"
@@ -337,97 +337,97 @@ sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for e
 
 CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
 
-Markdown twin of https://docs.rout.be/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/publishing.html · ROUT / Delplanche · pre-launch, not deployed.
 
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Publicatieregels — ROUT-docs"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md-twins, llms.txt-desambiguatie, xhtml-sitemap met git-lastmod, robots. Tier-SSS statische publicatie."
 canonical: https://docs.rout.be/nl/publishing.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# Publishing rules (Tier-SSS)
+# Publicatieregels (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Hoe elke statische ROUT-origin gepubliceerd wordt, zodat mensen, zoekmachines en taalmodellen allemaal hetzelfde record lezen.
 
-## Identity graph
+## Identiteitsgraaf
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+JSON-LD op elke pagina verwijst naar de ene organisatienode @id https://rout.be/#org — nooit een kopie per site die kan wegdrijven. WebSite-, WebPage- en BreadcrumbList-nodes hangen aan die @id. Attributie is alleen ROUT / Delplanche. Een validator parst de JSON-LD van elke pagina en laat de build falen bij elke andere organisatie-@id.
 
-## Twins and disambiguation
+## Twins en desambiguatie
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Elke HTML-pagina heeft een Markdown-twin op hetzelfde pad met .md, gelinkt met rel=alternate type=text/markdown. llms.txt onderscheidt routmail.eu (publieke archiefsite) van app.routmail.eu (account-origin), rout.be (identiteit) en routpost.eu (publicatie), en vermeldt de pre-launch-status zodat modellen geen registratieflow verzinnen. llms-full.txt draagt de volledige tekst.
 
-## Sitemap and robots
+## Sitemap en robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml vermeldt alleen canonieke URL's, met xhtml:link hreflang-alternatieven voor en/nl/fr/de plus x-default, en lastmod uit de git-geschiedenis van de inhoudsbron — nooit een build-tijdstempel dat doet alsof het een inhoudswijziging is. robots.txt staat crawlen toe, benoemt de sitemap en staat de grote AI-crawlers expliciet toe het publieke record te lezen; er is niets privés op een statische origin om te verbergen.
 
-## Performance gate
+## Prestatiepoort
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+CLS moet 0 meten in headless Chromium op desktop- en mobiele breedtes, licht en donker, vóór een build klaar heet: font-display optional met metrisch passende fallbacks, gereserveerde ruimte voor elke dynamische regio, inhouds-gehashte onveranderlijke assets, de PQ-kernel alleen lazy-geladen bij eerste gebruik. Een layoutverschuiving is een build-falen, geen afrondingsfout.
 
-Markdown twin of https://docs.rout.be/nl/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://docs.rout.be/nl/publishing.html · ROUT / Delplanche · pre-launch, niet gedeployed.
 
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Règles de publication — docs ROUT"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, jumeaux .md, désambiguïsation llms.txt, sitemap xhtml avec lastmod git, robots. Publication statique Tier-SSS."
 canonical: https://docs.rout.be/fr/publishing.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# Publishing rules (Tier-SSS)
+# Règles de publication (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Comment chaque origine statique ROUT est publiée pour que humains, moteurs de recherche et modèles de langage lisent tous le même enregistrement.
 
-## Identity graph
+## Graphe d'identité
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+Le JSON-LD de chaque page référence le nœud d'organisation unique @id https://rout.be/#org — jamais une copie par site qui peut dériver. Les nœuds WebSite, WebPage et BreadcrumbList pendent à cet @id. L'attribution est ROUT / Delplanche uniquement. Un validateur analyse le JSON-LD de chaque page et fait échouer la construction pour tout autre @id d'organisation.
 
-## Twins and disambiguation
+## Jumeaux et désambiguïsation
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Chaque page HTML a un jumeau Markdown au même chemin en .md, lié avec rel=alternate type=text/markdown. llms.txt distingue routmail.eu (site d'archive public) de app.routmail.eu (origine de compte), rout.be (identité) et routpost.eu (publication), et indique le statut pré-lancement pour que les modèles n'inventent pas de parcours d'inscription. llms-full.txt porte le texte complet.
 
-## Sitemap and robots
+## Sitemap et robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml ne liste que les URL canoniques, avec des alternatives hreflang xhtml:link pour en/nl/fr/de plus x-default, et un lastmod tiré de l'historique git de la source de contenu — jamais un horodatage de construction qui prétend être un changement de contenu. robots.txt autorise l'exploration, nomme le sitemap et autorise explicitement les grands robots d'IA à lire l'enregistrement public ; il n'y a rien de privé sur une origine statique à cacher.
 
-## Performance gate
+## Porte de performance
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+Le CLS doit mesurer 0 dans Chromium headless aux largeurs bureau et mobile, clair et sombre, avant qu'une construction soit dite terminée : font-display optional avec fallbacks métriquement assortis, espace réservé pour chaque région dynamique, assets immuables hachés par contenu, noyau PQ chargé paresseusement au premier usage seulement. Un décalage de mise en page est un échec de construction, pas une erreur d'arrondi.
 
-Markdown twin of https://docs.rout.be/fr/publishing.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/publishing.html · ROUT / Delplanche · pré-lancement, non déployé.
 
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Publikationsregeln — ROUT-Docs"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md-Zwillinge, llms.txt-Disambiguierung, xhtml-Sitemap mit Git-lastmod, robots. Tier-SSS-Static-Publikation."
 canonical: https://docs.rout.be/de/publishing.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# Publishing rules (Tier-SSS)
+# Publikationsregeln (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Wie jede statische ROUT-Origin veröffentlicht wird, damit Menschen, Suchmaschinen und Sprachmodelle alle denselben Datensatz lesen.
 
-## Identity graph
+## Identitätsgraph
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+JSON-LD auf jeder Seite verweist auf den einen Organisationsknoten @id https://rout.be/#org — nie eine Kopie pro Site, die wegdriften kann. WebSite-, WebPage- und BreadcrumbList-Knoten hängen an dieser @id. Attribution ist nur ROUT / Delplanche. Ein Validator parst das JSON-LD jeder Seite und lässt den Build bei jeder anderen Organisations-@id fehlschlagen.
 
-## Twins and disambiguation
+## Zwillinge und Disambiguierung
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Jede HTML-Seite hat einen Markdown-Zwilling am selben Pfad mit .md, verlinkt mit rel=alternate type=text/markdown. llms.txt unterscheidet routmail.eu (öffentliche Archiv-Site) von app.routmail.eu (Konto-Origin), rout.be (Identität) und routpost.eu (Publikation) und nennt den Pre-Launch-Status, damit Modelle keinen Registrierungsablauf erfinden. llms-full.txt trägt den Volltext.
 
-## Sitemap and robots
+## Sitemap und robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml listet nur kanonische URLs, mit xhtml:link-hreflang-Alternativen für en/nl/fr/de plus x-default, und lastmod aus der Git-Geschichte der Inhaltsquelle — nie ein Build-Zeitstempel, der so tut, als wäre er eine Inhaltsänderung. robots.txt erlaubt Crawling, benennt die Sitemap und erlaubt den großen KI-Crawlern ausdrücklich, den öffentlichen Datensatz zu lesen; auf einer statischen Origin gibt es nichts Privates zu verstecken.
 
-## Performance gate
+## Performance-Gate
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+CLS muss in Headless-Chromium bei Desktop- und Mobilbreiten, hell und dunkel, 0 messen, bevor ein Build fertig heißt: font-display optional mit metrisch passenden Fallbacks, reservierter Raum für jede dynamische Region, inhaltsgehashte unveränderliche Assets, der PQ-Kernel nur lazy bei erster Nutzung geladen. Eine Layoutverschiebung ist ein Build-Fehler, kein Rundungsfehler.
 
-Markdown twin of https://docs.rout.be/de/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/publishing.html · ROUT / Delplanche · Pre-Launch, nicht deployed.

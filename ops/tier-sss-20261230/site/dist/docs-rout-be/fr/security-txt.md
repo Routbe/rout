@@ -1,24 +1,24 @@
 ---
-title: "security.txt — ROUT docs"
-description: "RFC 9116 security.txt for routmail.eu and the owner clearsign ceremony: prepared, fail-closed tooling, never a fabricated signature."
+title: "security.txt — docs ROUT"
+description: "security.txt RFC 9116 pour routmail.eu et cérémonie de clearsign du propriétaire : outil préparé, fail-closed, jamais une signature fabriquée."
 canonical: https://docs.rout.be/fr/security-txt.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# security.txt and clearsigning
+# security.txt et clearsign
 
-Every ROUT static origin publishes /.well-known/security.txt (RFC 9116). The file is prepared unsigned; the PGP clearsignature is an owner ceremony step.
+Chaque origine statique ROUT publie /.well-known/security.txt (RFC 9116). Le fichier est préparé non signé ; la signature clearsign PGP est une étape de cérémonie du propriétaire.
 
-## Fields
+## Champs
 
-Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption points to this page until a production key is published by the owner; no placeholder key is ever printed.
+Contact: mailto:hallo@rout.be · Expires: 2027-06-30T00:00:00.000Z · Preferred-Languages: en, nl, fr, de · Canonical: https://routmail.eu/.well-known/security.txt · Policy: https://routmail.eu/security.html. Encryption pointe vers cette page jusqu'à ce que le propriétaire publie une clé de production ; aucune clé placeholder n'est jamais imprimée.
 
-## Clearsign ceremony (owner)
+## Cérémonie de clearsign (propriétaire)
 
-tools/clearsign-security-txt.sh fails closed unless ROUT_SECURITY_TXT_KEY_ID names the owner's key. It clearsigns the exact dist file to security.txt.asc, then verifies the signature and that the signed body is byte-identical to the unsigned canonical file. A signature produced by anyone else, or over different bytes, is worse than none — so the tooling refuses to improvise one.
+tools/clearsign-security-txt.sh échoue en mode fermé sauf si ROUT_SECURITY_TXT_KEY_ID nomme la clé du propriétaire. Il clearsigne le fichier dist exact vers security.txt.asc, puis vérifie la signature et que le corps signé est identique, octet par octet, au fichier canonique non signé. Une signature de quelqu'un d'autre, ou sur d'autres octets, est pire qu'aucune — l'outil refuse donc d'en improviser une.
 
-Until that ceremony runs, security-status.json states artifact_signing: pre-fase0-unsigned. Honest unsigned beats theatrical signed.
+Jusqu'à cette cérémonie, security-status.json indique artifact_signing: pre-fase0-unsigned. Honnêtement non signé vaut mieux que théâtralement signé.
 
-Markdown twin of https://docs.rout.be/fr/security-txt.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/security-txt.html · ROUT / Delplanche · pré-lancement, non déployé.

@@ -3,8 +3,9 @@
 Checks both dist origins: page/md counts, JSON-LD @id, canonical/hreflang,
 SRI, no external refs, no private name, sitemap xhtml+lastmod, robots,
 llms disambiguation, security.txt, manifest hashes, compare 4-lang,
-inspector lazy wasm wiring, toggle markup, CLS preconditions in CSS."""
-import hashlib, json, re, sys
+inspector lazy wasm wiring, toggle markup, CLS preconditions in CSS,
+and the i18n gate (tools/check_i18n.py): 0 English blocks on nl/fr/de."""
+import hashlib, json, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -111,6 +112,39 @@ for p in (ROOT/"dist").rglob("*"):
         if "Jona" in p.read_text(errors="ignore"):
             hits.append(str(p))
 check("attribution ROUT/Delplanche only (no private name)", not hits, str(hits[:3]))
+
+# discovery integration (Draft #382): icon matrix, per-page OG, chrome.css,
+# brand-facts, oEmbed, Caddy md-negotiation
+for origin, dist in [("routmail.eu", ROOT/"dist/routmail-eu"), ("docs.rout.be", ROOT/"dist/docs-rout-be")]:
+    for rel in ["assets/icon.svg","assets/icon-monochrome.svg","assets/favicon.ico",
+                "assets/apple-touch-icon.png","assets/icon-any-512.png",
+                "assets/icon-maskable-512.png","assets/icon-monochrome-512.png",
+                "assets/google-favicon-192.png","assets/bimi.svg",
+                ".well-known/brand-facts.json"]:
+        check(f"{origin} discovery {rel}", (dist/rel).exists())
+    facts = json.loads((dist/".well-known/brand-facts.json").read_text())
+    check(f"{origin} brand-facts org", facts["@id"] == ORG and facts["tracking"] == "none")
+    man = json.loads((dist/"manifest.webmanifest").read_text())
+    purposes = {i["purpose"] for i in man["icons"]}
+    check(f"{origin} manifest purposes any/maskable/monochrome",
+          {"any","maskable","monochrome"} <= purposes, str(purposes))
+    prev = list((dist/"assets/preview").glob("*-og-*.png"))
+    check(f"{origin} og previews present", len(prev) >= 16, str(len(prev)))
+    home = (dist/"index.html").read_text()
+    for needle in ["assets/preview/en-index-og-", "assets/icon.svg", "chrome.",
+                   "fediverse:creator", "max-image-preview:large", "application/json+oembed"]:
+        check(f"{origin} head {needle}", needle in home)
+caddy = (ROOT/"Caddyfile.fragment").read_text()
+for needle in ["text/markdown", "Vary Accept", "Cross-Origin-Resource-Policy cross-origin"]:
+    check(f"caddy md-negotiation {needle}", needle in caddy)
+
+# i18n gate: no English prose on nl/fr/de pages (duplicate-of-EN + stopwords)
+r = subprocess.run([sys.executable, str(ROOT/"tools/check_i18n.py"),
+                    str(ROOT/"dist/routmail-eu"), str(ROOT/"dist/docs-rout-be")],
+                   capture_output=True, text=True)
+print(r.stdout.strip())
+check("i18n: 0 English blocks on nl/fr/de (routmail + docs)", r.returncode == 0,
+      r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[:200])
 
 passed = sum(1 for _, ok, _ in checks if ok)
 print(f"validate: {passed}/{len(checks)} PASS")

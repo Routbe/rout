@@ -4,7 +4,7 @@ description: "ROUT // MAIL-Designziele gegenüber konventionellem Webmail, E2EE-
 canonical: https://routmail.eu/de/compare.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
 # Vergleich — Archetypen, keine Angriffswerbung
@@ -15,16 +15,16 @@ Eine Vergleichsmatrix ist nur ehrlich, wenn jede Zelle prüfbar ist. Diese vergl
 
 | Kriterium | ROUT // MAIL (Designziel) | Konventionelles Webmail | E2EE-Mailbox | Self-hosted |
 |---|---|---|---|---|
-| Mail bodies stored on provider disk | ○ 0 by design | ● yes | ◐ encrypted at rest | ◐ your server |
-| Handle/address ever reissued to someone else | ○ tombstoned forever | ● recycled after inactivity (typical) | ● recycled (typical) | ◐ your choice |
-| Password phishing surface | ○ passkeys only | ● password (+2FA) | ◐ password (+2FA) | ◐ varies |
-| Browser holds decryption keys | ○ native-only lock | ● webmail holds session | ● webmail decrypts in browser | ◐ varies |
-| Sender policy before message body (DATA) | ● pinning + default-deny + DMARC | ○ accept, then filter | ○ accept, then filter | ◐ configurable |
-| Post-quantum hybrid envelope (demo, verifiable) | ● X25519+ML-KEM-768 in Inspector | ○ | ◐ varies by provider | ○ |
-| Length hiding (PADME padding) | ● receipts + envelope demo | ○ | ○ | ○ |
-| Public static site: cookies / trackers | ○ 0 / 0 | ● typically present | ◐ typically minimal | ◐ your choice |
-| Live service you can sign up for today | ○ pre-launch, honestly | ● yes | ● yes | ● self-host today |
-| Operational burden on you | ○ none (managed, at launch) | ○ none | ○ none | ● full stack is yours |
+| Mailkörper auf Provider-Platte gespeichert | ○ 0 per Design | ● ja | ◐ im Ruhezustand verschlüsselt | ◐ Ihr Server |
+| Handle/Adresse je an jemand anderen neu vergeben | ○ für immer tombstoned | ● nach Inaktivität recycelt (typisch) | ● recycelt (typisch) | ◐ Ihre Wahl |
+| Passwort-Phishing-Fläche | ○ nur Passkeys | ● Passwort (+2FA) | ◐ Passwort (+2FA) | ◐ variiert |
+| Browser hält Entschlüsselungsschlüssel | ○ Native-Only Lock | ● Webmail hält die Sitzung | ● Webmail entschlüsselt im Browser | ◐ variiert |
+| Absender-Policy vor dem Nachrichtenkörper (DATA) | ● Pinning + Default-Deny + DMARC | ○ annehmen, dann filtern | ○ annehmen, dann filtern | ◐ konfigurierbar |
+| Post-Quantum-Hybrid-Envelope (Demo, verifizierbar) | ● X25519+ML-KEM-768 im Inspektor | ○ | ◐ variiert je Provider | ○ |
+| Längenverhüllung (PADME-Polsterung) | ● Nachweise + Envelope-Demo | ○ | ○ | ○ |
+| Öffentliche statische Site: Cookies / Tracker | ○ 0 / 0 | ● typischerweise vorhanden | ◐ typischerweise minimal | ◐ Ihre Wahl |
+| Live-Dienst, für den Sie sich heute registrieren können | ○ Pre-Launch, ehrlich | ● ja | ● ja | ● heute selbst hosten |
+| Operative Last für Sie | ○ keine (verwaltet, zum Start) | ○ keine | ○ keine | ● der volle Stack gehört Ihnen |
 
 ## Die Matrix lesen
 
@@ -32,4 +32,4 @@ Eine Vergleichsmatrix ist nur ehrlich, wenn jede Zelle prüfbar ist. Diese vergl
 
 Der strukturelle Unterschied ist keine Feature-Zählung. Eine Mailbox speichert Mail und vermietet eine Adresse; ROUT // MAIL speichert keinen Mailkörper und bindet die Adresse an einen tombstoned Datensatz, der nie neu vergeben wird.
 
-Markdown twin of https://routmail.eu/de/compare.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://routmail.eu/de/compare.html · ROUT / Delplanche · Pre-Launch, nicht deployed.

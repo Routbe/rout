@@ -46,4 +46,4 @@ SMTP session opens; sender policy runs before DATA (pinning, default-deny, DMARC
 
 Pre-launch. This site is built and verified locally and is not deployed; addresses are not open; artifact signing is pre-Fase-0 (unsigned). The Inspector page runs the policy model and a real post-quantum envelope locally in your browser so the design can be checked, not just read.
 
-Markdown twin of https://routmail.eu/architecture.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/architecture.html · ROUT / Delplanche · pre-launch, not deployed.

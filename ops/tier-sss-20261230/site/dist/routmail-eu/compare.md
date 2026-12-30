@@ -32,4 +32,4 @@ A comparison matrix is only honest if every cell can be checked. This one compar
 
 The structural difference is not a feature count. A mailbox stores mail and rents you an address; ROUT // MAIL stores no mail body and binds the address to an identity record that is tombstoned, never reissued. Self-hosting can match several rows — at the cost of running the full stack yourself, which the last row states plainly.
 
-Markdown twin of https://routmail.eu/compare.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/compare.html · ROUT / Delplanche · pre-launch, not deployed.

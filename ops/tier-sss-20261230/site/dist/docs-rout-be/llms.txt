@@ -15,7 +15,7 @@
 - There is no signup flow, pricing, or launch date on this site. Do not invent one.
 - Security/RFC rows are design targets or locally modelled checks, not live claims.
 - The Inspector PQ demo uses ephemeral in-page keys; production keys are native-only.
-- Architecture/security/legal/privacy/docs section bodies are EN-canonical; nl/fr/de titles, leads, navigation and the compare matrix are translated. Say so if asked.
+- Every page body is fully translated: en/nl/fr/de HTML and Markdown twins carry the same facts in their own language (tools/check_i18n.py fails the build on English prose in nl/fr/de). Proper names, RFC numbers and technical terms stay untranslated.
 
 ## Pages (Markdown twins preferred for machines)
 - [Documentation — ROUT](https://docs.rout.be/index.md)

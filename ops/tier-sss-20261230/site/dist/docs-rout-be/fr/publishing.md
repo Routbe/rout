@@ -1,30 +1,30 @@
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Règles de publication — docs ROUT"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, jumeaux .md, désambiguïsation llms.txt, sitemap xhtml avec lastmod git, robots. Publication statique Tier-SSS."
 canonical: https://docs.rout.be/fr/publishing.html
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
-# Publishing rules (Tier-SSS)
+# Règles de publication (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Comment chaque origine statique ROUT est publiée pour que humains, moteurs de recherche et modèles de langage lisent tous le même enregistrement.
 
-## Identity graph
+## Graphe d'identité
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+Le JSON-LD de chaque page référence le nœud d'organisation unique @id https://rout.be/#org — jamais une copie par site qui peut dériver. Les nœuds WebSite, WebPage et BreadcrumbList pendent à cet @id. L'attribution est ROUT / Delplanche uniquement. Un validateur analyse le JSON-LD de chaque page et fait échouer la construction pour tout autre @id d'organisation.
 
-## Twins and disambiguation
+## Jumeaux et désambiguïsation
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Chaque page HTML a un jumeau Markdown au même chemin en .md, lié avec rel=alternate type=text/markdown. llms.txt distingue routmail.eu (site d'archive public) de app.routmail.eu (origine de compte), rout.be (identité) et routpost.eu (publication), et indique le statut pré-lancement pour que les modèles n'inventent pas de parcours d'inscription. llms-full.txt porte le texte complet.
 
-## Sitemap and robots
+## Sitemap et robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml ne liste que les URL canoniques, avec des alternatives hreflang xhtml:link pour en/nl/fr/de plus x-default, et un lastmod tiré de l'historique git de la source de contenu — jamais un horodatage de construction qui prétend être un changement de contenu. robots.txt autorise l'exploration, nomme le sitemap et autorise explicitement les grands robots d'IA à lire l'enregistrement public ; il n'y a rien de privé sur une origine statique à cacher.
 
-## Performance gate
+## Porte de performance
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+Le CLS doit mesurer 0 dans Chromium headless aux largeurs bureau et mobile, clair et sombre, avant qu'une construction soit dite terminée : font-display optional avec fallbacks métriquement assortis, espace réservé pour chaque région dynamique, assets immuables hachés par contenu, noyau PQ chargé paresseusement au premier usage seulement. Un décalage de mise en page est un échec de construction, pas une erreur d'arrondi.
 
-Markdown twin of https://docs.rout.be/fr/publishing.html · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://docs.rout.be/fr/publishing.html · ROUT / Delplanche · pré-lancement, non déployé.

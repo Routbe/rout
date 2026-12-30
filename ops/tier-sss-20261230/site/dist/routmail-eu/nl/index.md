@@ -4,7 +4,7 @@ description: "ROUT // MAIL is een Zero-Disk Rust SMTP-privacyrouter gebonden aan
 canonical: https://routmail.eu/nl/
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
 # Mail met een handle die van jou blijft
@@ -13,7 +13,7 @@ ROUT // MAIL is een Zero-Disk Rust SMTP-privacyrouter gebonden aan je ROUT-handl
 
 ## Tier 1 · geverifieerde handle
 
-alex.vermeer@routmail.eu — gebonden aan een ROUT-identiteitsrecord. De stempel is het record, geen badge die je kunt kopen. ROUT·EU VERIFIED
+alex.vermeer@routmail.eu — gebonden aan een ROUT-identiteitsrecord. De stempel is het record, geen badge die je kunt kopen. ROUT·EU GEVERIFIEERD
 
 ## Tier 2 · pseudoniem
 
@@ -27,4 +27,4 @@ Passkey-login via ROUT. Geen wachtwoord om te phishen, geen gedeelde cookie met 
 
 Eerlijke status: deze statische site is lokaal gebouwd en geverifieerd; hij is nog niet gedeployed en adressen zijn nog niet open. Lees de architectuur, het beveiligingsmodel, de vergelijkingsmatrix, of draai de post-quantum envelope-demo in de Inspector — lokaal, in je browser.
 
-Markdown twin of https://routmail.eu/nl/ · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://routmail.eu/nl/ · ROUT / Delplanche · pre-launch, niet gedeployed.

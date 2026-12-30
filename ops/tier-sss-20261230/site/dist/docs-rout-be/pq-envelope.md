@@ -29,4 +29,4 @@ Fail-closed rejection: wrong magic/version, non-PADME padded_len, truncation, tr
 
 The WASM kernel has 0 imports and takes randomness explicitly from the host (crypto.getRandomValues): ephemeral X25519 secret 32 B, ML-KEM encapsulation randomness 32 B, nonce 24 B. Deterministic given those inputs, which makes the pinned test vector possible: fixed seed+randomness+'Meet at the archive at nine.' → envelope SHA-256 4592abfe049df06c4bee37b115b88d77435f59a1c8b5c84a8bc2829d56ee1981. Production keys are native-only; the browser demo is a proof, not a client.
 
-Markdown twin of https://docs.rout.be/pq-envelope.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/pq-envelope.html · ROUT / Delplanche · pre-launch, not deployed.

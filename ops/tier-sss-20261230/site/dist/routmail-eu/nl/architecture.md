@@ -4,7 +4,7 @@ description: "Zero-Disk Rust SMTP, vier adres-tiers, rolverdeling over drie orig
 canonical: https://routmail.eu/nl/architecture.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
 # Architectuur — zero-disk per ontwerp
@@ -13,37 +13,37 @@ Hoe ROUT // MAIL ontworpen is. Dit is een pre-launch ontwerpdocument, geen live 
 
 ## Zero-Disk Rust SMTP
 
-The SMTP edge is a memory-safe Rust daemon with one hard rule: plaintext never touches disk. An incoming message is held only in RAM while policy runs, optionally encrypted in RAM, and forwarded to your own inbox. No mailbox, no mail body on disk, no spool to leak, seize, or back up; only a compact locally encrypted delivery receipt (PADME-padded, no mail content) may optionally be kept in the E2EE Delivery Ledger.
+De SMTP-rand is een geheugenveilige Rust-daemon met één harde regel: platte tekst raakt nooit de schijf. Een inkomend bericht bestaat alleen in RAM terwijl het beleid draait, wordt eventueel in RAM versleuteld en daarna doorgestuurd naar je eigen inbox. Geen mailbox, geen maillichaam op schijf, geen spool die kan lekken, in beslag genomen of geback-upt kan worden; alleen een compact, lokaal versleuteld afleverbewijs (PADME-gevuld, zonder mailinhoud) mag optioneel bewaard blijven in het E2EE Delivery Ledger.
 
-The trade-off is honest and deliberate: RAM is finite, so message size and rate limits fail closed with a temporary SMTP error, and a crash before acceptance means the sending server retries — standard SMTP semantics — instead of a silent loss from a half-written spool file.
+De afweging is eerlijk en bewust: RAM is eindig, dus berichtgrootte en snelheidsgrenzen falen gesloten met een tijdelijke SMTP-fout, en een crash vóór aanvaarding betekent dat de verzendende server het opnieuw probeert — standaard SMTP-semantiek — in plaats van stil verlies uit een half geschreven spoolbestand.
 
-## The four tiers
+## De vier tiers
 
-One handle, four kinds of address, four different promises. The tier is part of the address itself, so a correspondent can see what kind of record they are writing to.
+Eén handle, vier soorten adres, vier verschillende beloftes. De tier maakt deel uit van het adres zelf, zodat een correspondent ziet naar welk soort record hij schrijft.
 
-| Tier | Example | Promise |
+| Tier | Voorbeeld | Belofte |
 |---|---|---|
-| 1 | alex.vermeer@routmail.eu | Verified handle bound to a ROUT identity record |
-| 2 | kestrel4827@u.routmail.eu | Pseudonymous, unlinkable to Tier 1 by design |
-| 3 | reverse-alias (HMAC-derived) | Per-correspondent, revocable without changing the handle |
-| 4 | tombstoned | Released and retired; never reissued to anyone |
+| 1 | alex.vermeer@routmail.eu | Geverifieerde handle, gebonden aan een ROUT-identiteitsrecord |
+| 2 | kestrel4827@u.routmail.eu | Pseudoniem, per ontwerp onkoppelbaar aan Tier 1 |
+| 3 | reverse-alias (HMAC-afgeleid) | Per correspondent, herroepbaar zonder de handle te wijzigen |
+| 4 | getombstoned | Vrijgegeven en gepensioneerd; nooit opnieuw uitgegeven aan wie dan ook |
 
-## Role split: three origins, three jobs
+## Rolverdeling: drie origins, drie taken
 
-Each origin holds only what its job requires. A compromise of the public site yields no keys; a compromise of the account origin yields no mail.
+Elke origin bewaart alleen wat haar taak vereist. Een compromittering van de publieke site levert geen sleutels op; een compromittering van de account-origin levert geen mail op.
 
-| Origin | Job | Holds |
+| Origin | Taak | Bewaar |
 |---|---|---|
-| routmail.eu | Public archive site (this site) | Static pages, 0 cookies, no keys, no mail |
-| app.routmail.eu | Account and settings, isolated origin | OIDC + PKCE + DPoP session; no mail keys |
-| rout.be | Identity: passkeys and handle registry | The handle record every tier binds to |
+| routmail.eu | Publieke archiefsite (deze site) | Statische pagina's, 0 cookies, geen sleutels, geen mail |
+| app.routmail.eu | Account en instellingen, geïsoleerde origin | OIDC + PKCE + DPoP-sessie; geen mailsleutels |
+| rout.be | Identiteit: passkeys en handle-register | Het handle-record waaraan elke tier bindt |
 
-## Message path
+## Berichtpad
 
-SMTP session opens; sender policy runs before DATA (pinning, default-deny, DMARC). Raw bytes are checked for smuggling shapes — bare LF, obs-fold, control bytes — and rejected, not repaired. Accepted mail exists only in RAM, is optionally encrypted in RAM, and is forwarded to your own inbox. No mail body reaches disk. Only an optional PADME-padded encrypted delivery receipt may be stored.
+De SMTP-sessie opent; het verzenderbeleid draait vóór DATA (pinning, default-deny, DMARC). Ruwe bytes worden gecontroleerd op smuggling-vormen — kale LF, obs-fold, controlebytes — en geweigerd, niet hersteld. Aanvaarde mail bestaat alleen in RAM, wordt eventueel in RAM versleuteld en doorgestuurd naar je eigen inbox. Geen maillichaam bereikt de schijf. Alleen een optioneel PADME-gevuld, versleuteld afleverbewijs mag bewaard worden.
 
-## Honest status
+## Eerlijke status
 
-Pre-launch. This site is built and verified locally and is not deployed; addresses are not open; artifact signing is pre-Fase-0 (unsigned). The Inspector page runs the policy model and a real post-quantum envelope locally in your browser so the design can be checked, not just read.
+Pre-launch. Deze site is lokaal gebouwd en geverifieerd en is niet gedeployed; adressen zijn niet open; artefact-ondertekening is pre-Fase-0 (niet ondertekend). De Inspector-pagina draait het beleidsmodel en een echte post-quantum envelope lokaal in je browser, zodat het ontwerp te controleren is en niet alleen te lezen.
 
-Markdown twin of https://routmail.eu/nl/architecture.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://routmail.eu/nl/architecture.html · ROUT / Delplanche · pre-launch, niet gedeployed.

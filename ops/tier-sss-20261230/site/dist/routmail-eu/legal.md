@@ -21,4 +21,4 @@ This site is a design record. Statements about SMTP behaviour, tiers and policy 
 
 ROUT, ROUT // MAIL and ROUT // POST are project names of ROUT / Delplanche. Other names on the comparison page are archetype descriptions, not endorsements or claims about named companies.
 
-Markdown twin of https://routmail.eu/legal.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/legal.html · ROUT / Delplanche · pre-launch, not deployed.

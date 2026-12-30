@@ -1,18 +1,18 @@
 ---
-title: "Documentation — ROUT"
-description: "Static documentation for ROUT: the post-quantum envelope format, security.txt clearsigning, and publishing/SEO rules. 0 cookies, 0 external requests."
+title: "Dokumentation — ROUT"
+description: "Statische Dokumentation für ROUT: das Post-Quantum-Envelope-Format, security.txt-Clearsigning und Publikations-/SEO-Regeln. 0 Cookies, 0 externe Anfragen."
 canonical: https://docs.rout.be/de/
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# ROUT documentation
+# ROUT-Dokumentation
 
-Static documentation, served as files: no account, no tracking, no external requests. Each page has a Markdown twin for machines and mirrors.
+Statische Dokumentation, als Dateien ausgeliefert: kein Konto, kein Tracking, keine externen Anfragen. Jede Seite hat einen Markdown-Zwilling für Maschinen und Mirrors.
 
-## Contents
+## Inhalt
 
-PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
+PQ-Envelope v1 — das exakte Drahtformat, das die Inspektor-Demo ausführt. security.txt — RFC-9116-Felder und die Clearsign-Zeremonie des Eigentümers. Publikation — kanonische URLs, hreflang, JSON-LD @id, llms.txt-Disambiguierung, Sitemap- und robots-Regeln für jede statische ROUT-Origin.
 
-Markdown twin of https://docs.rout.be/de/ · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/ · ROUT / Delplanche · Pre-Launch, nicht deployed.

@@ -59,4 +59,4 @@ Status is honest: every row is a design target or a locally modelled check until
 
 Pre-launch, not deployed, artifact signing pre-Fase-0 (unsigned) — see security-status.json. Security contact: hallo@rout.be, also in /.well-known/security.txt. The clearsign procedure for that file is prepared and documented; the signature itself is an owner ceremony step, never fabricated.
 
-Markdown twin of https://routmail.eu/security.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/security.html · ROUT / Delplanche · pre-launch, not deployed.

@@ -4,59 +4,59 @@ description: "Fail-closed SMTP-beleid, Native-Only Lock, eerlijk dreigingsmodel 
 canonical: https://routmail.eu/nl/security.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
 # Beveiliging — fail closed, of helemaal niet
 
-Het beveiligingsmodel zoals ontworpen, inclusief wat het niet beschermt. Pre-launch: ontwerpverbintenissen die vóór het eerste adres geverifieerd moeten worden.
+Het beveiligingsmodel zoals ontworpen, inclusief wat het niet beschermt. Pre-launch: ontwerpverbintenissen die vóór het eerste adres geverifieerd moeten worden, geen claims over een draaiende dienst.
 
 ## ROUT-POLICY-V2
 
-One versioned policy decides every SMTP session, in a fixed fail-closed order. If a check cannot run, the answer is no — never a silent pass.
+Eén geversioneerd beleid beslist over elke SMTP-sessie, in een vaste fail-closed volgorde. Kan een controle niet draaien, dan is het antwoord nee — nooit een stille goedkeuring.
 
-Client-signed policy: every policy change is signed locally with a hybrid Ed25519 AND ML-DSA-65 signature (passkey envelope, monotone epoch, Native-Only Policy Lock) — a compromised web server or database cannot silently add a BCC, swap a key, or roll policy back.
+Client-ondertekend beleid: elke beleidswijziging wordt lokaal ondertekend met een hybride Ed25519- EN ML-DSA-65-handtekening (passkey-envelope, monotone epoch, Native-Only Policy Lock) — een gecompromitteerde webserver of database kan niet stilzwijgend een BCC toevoegen, een sleutel wisselen of beleid terugrollen.
 
-Smuggling shape first: bare LF, bare CR, obs-fold or control bytes → 550 5.5.2, before any trust check. Key pinning second: a sender key that does not match the pinned key → 550, even when DMARC passes. Default-deny third: a sender who is not allowlisted → 550 before DATA. DMARC enforced, not observed: alignment failure under p=reject → 550. No plaintext on disk, ever; handles tombstoned forever, never recycled.
+Eerst de smuggling-vorm: kale LF, kale CR, obs-fold of controlebytes → 550 5.5.2, vóór elke vertrouwenscontrole. Daarna sleutelpinning: een verzendersleutel die niet overeenkomt met de gepinde sleutel → 550, ook als DMARC slaagt. Ten derde default-deny: een verzender die niet op de allowlist staat → 550 vóór DATA. DMARC afgedwongen, niet alleen geobserveerd: alignment-falen onder p=reject → 550. Nooit platte tekst op schijf; handles voor altijd getombstoned, nooit gerecycleerd.
 
 ## Native-Only Lock
 
-Policy and decryption keys exist only in native apps, in platform secure storage. The browser never holds a policy or mail key: app.routmail.eu is for account and settings on an isolated origin, and there is no webmail key escrow to phish, leak, or be compelled to hand over.
+Beleids- en ontsleutelingssleutels bestaan alleen in native apps, in platform-eigen beveiligde opslag. De browser houdt nooit een beleids- of mailsleutel vast: app.routmail.eu is voor account en instellingen op een geïsoleerde origin, en er is geen webmail-sleuteldepot om te phishen, te lekken of gedwongen af te geven.
 
-The cost is convenience, stated plainly: reading mail requires a native client, and losing every device means recovery through the ROUT passkey record — not a password reset link in someone else's inbox. The Inspector's browser demo therefore uses ephemeral demo keys only, generated and destroyed in the page; it is a proof of the envelope, not a mail client.
+De prijs is gemak, eerlijk benoemd: mail lezen vereist een native client, en alle toestellen verliezen betekent herstel via het ROUT-passkeyrecord — geen wachtwoord-resetlink in andermans inbox. De browserdemo in de Inspector gebruikt daarom alleen efemere demosleutels, gegenereerd en vernietigd in de pagina; het is een bewijs van de envelope, geen mailclient.
 
-## Honest threat model
+## Eerlijk dreigingsmodel
 
-A model that claims everything protects nothing. This is the boundary as designed.
+Een model dat alles claimt, beschermt niets. Dit is de grens zoals ontworpen.
 
-| Protects against | Does not protect against |
+| Beschermt tegen | Beschermt niet tegen |
 |---|---|
-| Mail at rest: server holds no mail body; at most a PADME-padded encrypted delivery receipt | A compromised endpoint: malware on the device sees plaintext |
-| Handle recycling and impersonation by reissue | The correspondent's copy: their server, their rules |
-| SMTP smuggling and parser differentials (bare LF) | Metadata: timing and correspondents are visible to the network; PADME blurs size only |
-| Phished passwords: passkeys, no shared cookies | Coercion and lawful compulsion directed at the person, not the server |
+| Mail in rust: de server bewaart geen maillichaam; hoogstens een PADME-gevuld, versleuteld afleverbewijs | Een gecompromitteerd eindpunt: malware op het toestel ziet platte tekst |
+| Handle-recycling en impersonatie via heruitgifte | De kopie van de correspondent: zijn server, zijn regels |
+| SMTP-smuggling en parser-differentiëlen (kale LF) | Metadata: timing en correspondenten zijn zichtbaar voor het netwerk; PADME vervaagt alleen de grootte |
+| Gephishte wachtwoorden: passkeys, geen gedeelde cookies | Dwang en wettelijke verplichting gericht op de persoon, niet op de server |
 
-## RFC matrix
+## RFC-matrix
 
-Status is honest: every row is a design target or a locally modelled check until launch verification. Nothing below is claimed live.
+De status is eerlijk: elke rij is een ontwerpdoel of een lokaal gemodelleerde controle tot launch-verificatie. Niets hieronder wordt als live geclaimd.
 
-| RFC | Area | Status |
+| RFC | Domein | Status |
 |---|---|---|
-| 5321 | SMTP | Design target |
-| 5322 | Message format, 998-octet lines | Modelled in Inspector |
-| 7208 | SPF | Design target |
-| 6376 | DKIM | Design target |
-| 7489 | DMARC p=reject | Modelled in Inspector |
-| 8461 | MTA-STS | Design target |
-| 8460 | TLS-RPT | Design target |
-| 7672 | DANE for SMTP | Design target |
-| 8617 | ARC | Design target |
-| 6531 | SMTPUTF8 | Design target |
-| 8689 | REQUIRETLS | Design target |
-| 8058 | One-click unsubscribe | Design target |
+| 5321 | SMTP | Ontwerpdoel |
+| 5322 | Berichtformaat, regels van 998 octetten | Gemodelleerd in Inspector |
+| 7208 | SPF | Ontwerpdoel |
+| 6376 | DKIM | Ontwerpdoel |
+| 7489 | DMARC p=reject | Gemodelleerd in Inspector |
+| 8461 | MTA-STS | Ontwerpdoel |
+| 8460 | TLS-RPT | Ontwerpdoel |
+| 7672 | DANE voor SMTP | Ontwerpdoel |
+| 8617 | ARC | Ontwerpdoel |
+| 6531 | SMTPUTF8 | Ontwerpdoel |
+| 8689 | REQUIRETLS | Ontwerpdoel |
+| 8058 | One-click uitschrijven | Ontwerpdoel |
 
-## Status and contact
+## Status en contact
 
-Pre-launch, not deployed, artifact signing pre-Fase-0 (unsigned) — see security-status.json. Security contact: hallo@rout.be, also in /.well-known/security.txt. The clearsign procedure for that file is prepared and documented; the signature itself is an owner ceremony step, never fabricated.
+Pre-launch, niet gedeployed, artefact-ondertekening pre-Fase-0 (niet ondertekend) — zie security-status.json. Beveiligingscontact: hallo@rout.be, ook in /.well-known/security.txt. De clearsign-procedure voor dat bestand is voorbereid en gedocumenteerd; de handtekening zelf is een ceremonie-stap van de eigenaar, nooit gefabriceerd.
 
-Markdown twin of https://routmail.eu/nl/security.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://routmail.eu/nl/security.html · ROUT / Delplanche · pre-launch, niet gedeployed.

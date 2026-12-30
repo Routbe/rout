@@ -1,8 +1,12 @@
 {
  "assets": {
+  "chrome.css": {
+   "file": "assets/chrome.7b64a3526524.css",
+   "sri": "sha384-o/CMnOZQgzFIDGc9bzuIMYoo/XjXmFiqAeS7nt5gkSLsmwj3ZEISghnzjqFIVPmN"
+  },
   "inspector.js": {
-   "file": "assets/inspector.3d5982ac2b94.js",
-   "sri": "sha384-mGSEnr56U1rkiP1Rhz/384mRJfVdDGA5YMCwzhjpqC+rO0QpgFdw9Lw2c/jmYTjq"
+   "file": "assets/inspector.bc2fcfc4b269.js",
+   "sri": "sha384-BuOuPszmxIHVnj2U4mIV7QyGbM3nWtp/qv2quKFKdoJKlheazPHyYBJbiMqWZ4vf"
   },
   "site.css": {
    "file": "assets/site.85b455991e1f.css",
@@ -14,6 +18,7 @@
   }
  },
  "csp_theme_boot_hash": "'sha256-CsMK+9LHkr1Nzo6AJvMBRrkaHH7xfRdDkUatOlf+aSo='",
+ "discovery": "Draft #382 icon-matrix/OG/chrome/brand-facts vendored in site/discovery (PROVENANCE.json)",
  "lastmod": "2026-12-30",
  "lastmod_source": "git:content/content.py",
  "org_id": "https://rout.be/#org",

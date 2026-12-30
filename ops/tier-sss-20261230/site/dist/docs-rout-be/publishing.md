@@ -27,4 +27,4 @@ sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for e
 
 CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
 
-Markdown twin of https://docs.rout.be/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/publishing.html · ROUT / Delplanche · pre-launch, not deployed.

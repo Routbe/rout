@@ -27,4 +27,4 @@ Passkey sign-in through ROUT. No password to phish, no shared cookie with other 
 
 Honest status: this static site is built and verified locally; it is not deployed yet, and addresses are not open for signup. Read the architecture, the security model, the comparison matrix, or run the post-quantum envelope demo in the Inspector — locally, in your browser.
 
-Markdown twin of https://routmail.eu/ · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/ · ROUT / Delplanche · pre-launch, not deployed.

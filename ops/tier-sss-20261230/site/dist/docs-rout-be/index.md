@@ -15,4 +15,4 @@ Static documentation, served as files: no account, no tracking, no external requ
 
 PQ envelope v1 — the exact wire format the Inspector demo runs. security.txt — RFC 9116 fields and the owner clearsign ceremony. Publishing — canonical URLs, hreflang, JSON-LD @id, llms.txt disambiguation, sitemap and robots rules for every ROUT static origin.
 
-Markdown twin of https://docs.rout.be/ · ROUT / Delplanche · pre-launch.
+Markdown twin of https://docs.rout.be/ · ROUT / Delplanche · pre-launch, not deployed.

@@ -4,7 +4,7 @@ description: "ROUT // MAIL-ontwerpdoelen versus conventionele webmail, E2EE-mail
 canonical: https://routmail.eu/nl/compare.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
 # Vergelijk — archetypen, geen aanvalsadvertenties
@@ -15,16 +15,16 @@ Een vergelijkingsmatrix is alleen eerlijk als elke cel controleerbaar is. Deze v
 
 | Criterium | ROUT // MAIL (ontwerpdoel) | Conventionele webmail | E2EE-mailbox | Zelf gehost |
 |---|---|---|---|---|
-| Mail bodies stored on provider disk | ○ 0 by design | ● yes | ◐ encrypted at rest | ◐ your server |
-| Handle/address ever reissued to someone else | ○ tombstoned forever | ● recycled after inactivity (typical) | ● recycled (typical) | ◐ your choice |
-| Password phishing surface | ○ passkeys only | ● password (+2FA) | ◐ password (+2FA) | ◐ varies |
-| Browser holds decryption keys | ○ native-only lock | ● webmail holds session | ● webmail decrypts in browser | ◐ varies |
-| Sender policy before message body (DATA) | ● pinning + default-deny + DMARC | ○ accept, then filter | ○ accept, then filter | ◐ configurable |
-| Post-quantum hybrid envelope (demo, verifiable) | ● X25519+ML-KEM-768 in Inspector | ○ | ◐ varies by provider | ○ |
-| Length hiding (PADME padding) | ● receipts + envelope demo | ○ | ○ | ○ |
-| Public static site: cookies / trackers | ○ 0 / 0 | ● typically present | ◐ typically minimal | ◐ your choice |
-| Live service you can sign up for today | ○ pre-launch, honestly | ● yes | ● yes | ● self-host today |
-| Operational burden on you | ○ none (managed, at launch) | ○ none | ○ none | ● full stack is yours |
+| Maillichamen bewaard op providerschijf | ○ 0 per ontwerp | ● ja | ◐ versleuteld in rust | ◐ je eigen server |
+| Handle/adres ooit heruitgegeven aan iemand anders | ○ voor altijd getombstoned | ● gerecycleerd na inactiviteit (typisch) | ● gerecycleerd (typisch) | ◐ jouw keuze |
+| Wachtwoord-phishingoppervlak | ○ alleen passkeys | ● wachtwoord (+2FA) | ◐ wachtwoord (+2FA) | ◐ varieert |
+| Browser houdt ontsleutelingssleutels vast | ○ native-only lock | ● webmail houdt de sessie | ● webmail ontsleutelt in de browser | ◐ varieert |
+| Verzenderbeleid vóór het berichtlichaam (DATA) | ● pinning + default-deny + DMARC | ○ aanvaarden, dan filteren | ○ aanvaarden, dan filteren | ◐ configureerbaar |
+| Post-quantum hybride envelope (demo, verifieerbaar) | ● X25519+ML-KEM-768 in Inspector | ○ | ◐ varieert per provider | ○ |
+| Lengteverhulling (PADME-vulling) | ● bewijzen + envelope-demo | ○ | ○ | ○ |
+| Publieke statische site: cookies / trackers | ○ 0 / 0 | ● typisch aanwezig | ◐ typisch minimaal | ◐ jouw keuze |
+| Live dienst waar je vandaag voor kunt registreren | ○ pre-launch, eerlijk | ● ja | ● ja | ● zelf hosten vandaag |
+| Operationele last voor jou | ○ geen (beheerd, bij lancering) | ○ geen | ○ geen | ● de volledige stack is van jou |
 
 ## De matrix lezen
 
@@ -32,4 +32,4 @@ Een vergelijkingsmatrix is alleen eerlijk als elke cel controleerbaar is. Deze v
 
 Het structurele verschil is geen feature-telling. Een mailbox bewaart mail en verhuurt een adres; ROUT // MAIL bewaart geen maillichaam en bindt het adres aan een identiteitsrecord dat getombstoned wordt, nooit heruitgegeven.
 
-Markdown twin of https://routmail.eu/nl/compare.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://routmail.eu/nl/compare.html · ROUT / Delplanche · pre-launch, niet gedeployed.

@@ -32,3 +32,39 @@
 }
 # routmail.eu { root * /srv/routmail-eu; import rout_static }
 # docs.rout.be { root * /srv/docs-rout-be; import rout_static }
+
+# --- Discovery (Draft #382): markdown negotiation + preview CORP ---
+# .md twins exist for every page; Accept: text/markdown serves the twin.
+# Preview/icon/brand-facts/oEmbed are cross-origin embeddable (CORP),
+# everything else stays same-origin (see header block above).
+(rout_discovery) {
+	@mdroot {
+		header Accept *text/markdown*
+		path / /nl/ /fr/ /de/
+	}
+	handle @mdroot {
+		header Vary Accept
+		header Content-Type "text/markdown; charset=utf-8"
+		rewrite * {path}index.md
+		file_server {
+			precompressed br gzip
+		}
+	}
+	@md {
+		header Accept *text/markdown*
+		path *.html
+	}
+	handle @md {
+		header Vary Accept
+		header Content-Type "text/markdown; charset=utf-8"
+		uri strip_suffix .html
+		rewrite * {uri}.md
+		file_server {
+			precompressed br gzip
+		}
+	}
+	@preview path /assets/preview/* /assets/diagrams/* /assets/icon* /assets/favicon* /assets/apple-touch-icon.png /assets/bimi.svg /.well-known/brand-facts.json /oembed/*
+	header @preview Cross-Origin-Resource-Policy cross-origin
+}
+# routmail.eu { root * /srv/routmail-eu; import rout_discovery; import rout_static }
+# docs.rout.be { root * /srv/docs-rout-be; import rout_discovery; import rout_static }

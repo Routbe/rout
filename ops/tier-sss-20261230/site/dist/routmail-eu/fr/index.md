@@ -4,7 +4,7 @@ description: "ROUT // MAIL est un routeur SMTP Rust Zero-Disk lié à votre hand
 canonical: https://routmail.eu/fr/
 lang: fr
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pré-lancement, non déployé
 ---
 
 # Un e-mail avec un handle qui reste le vôtre
@@ -13,7 +13,7 @@ ROUT // MAIL est un routeur de confidentialité SMTP Rust Zero-Disk lié à votr
 
 ## Tier 1 · handle vérifié
 
-alex.vermeer@routmail.eu — lié à un enregistrement d'identité ROUT. Le tampon est l'enregistrement, pas un badge à acheter. ROUT·EU VERIFIED
+alex.vermeer@routmail.eu — lié à un enregistrement d'identité ROUT. Le tampon est l'enregistrement, pas un badge à acheter. ROUT·EU VÉRIFIÉ
 
 ## Tier 2 · pseudonyme
 
@@ -27,4 +27,4 @@ Connexion par passkey via ROUT. Aucun mot de passe à hameçonner, aucun cookie 
 
 Statut honnête : ce site statique est construit et vérifié localement ; il n'est pas encore déployé et les adresses ne sont pas ouvertes. Lisez l'architecture, le modèle de sécurité, la matrice de comparaison, ou lancez la démo d'enveloppe post-quantique dans l'Inspecteur — localement, dans votre navigateur.
 
-Markdown twin of https://routmail.eu/fr/ · ROUT / Delplanche · pre-launch.
+Jumeau Markdown de https://routmail.eu/fr/ · ROUT / Delplanche · pré-lancement, non déployé.

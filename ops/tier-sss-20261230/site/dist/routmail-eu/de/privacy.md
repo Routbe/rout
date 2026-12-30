@@ -1,20 +1,20 @@
 ---
-title: "Privacy — ROUT // MAIL"
-description: "This static site sets 0 cookies, makes 0 external requests and collects no analytics. The Inspector demo runs entirely on your device."
+title: "Datenschutz — ROUT // MAIL"
+description: "Diese statische Site setzt 0 Cookies, macht 0 externe Anfragen und sammelt keine Analytik. Die Inspektor-Demo läuft vollständig auf Ihrem Gerät."
 canonical: https://routmail.eu/de/privacy.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# Privacy — nothing to collect
+# Datenschutz — nichts zu sammeln
 
-This static site sets 0 cookies, makes 0 external requests, and collects no analytics. There is no account, no form, and no tracking pixel to consent to.
+Diese statische Site setzt 0 Cookies, macht 0 externe Anfragen und sammelt keine Analytik. Es gibt kein Konto, kein Formular und kein Tracking-Pixel, dem zuzustimmen wäre.
 
-## What happens on this site
+## Was auf dieser Site geschieht
 
-Pages are static files. Fonts, styles and the Inspector's WebAssembly kernel are served from this origin only, with subresource integrity. The theme toggle remembers your choice in local storage on your device only, after you use it; it is never sent anywhere. The Inspector demo generates ephemeral keys in page memory and sends nothing.
+Seiten sind statische Dateien. Schriften, Styles und der WebAssembly-Kernel des Inspektors werden nur von dieser Origin ausgeliefert, mit Subresource-Integrität. Der Theme-Schalter merkt sich Ihre Wahl im lokalen Speicher Ihres Geräts, nachdem Sie ihn benutzt haben; sie wird nie irgendwohin gesendet. Die Inspektor-Demo erzeugt ephemere Schlüssel im Seitenspeicher und sendet nichts.
 
-Server logs at the eventual edge are a launch decision that will be documented here before deployment, with retention stated in days, not adjectives. Until then this site is not deployed and collects nothing.
+Server-Logs an der späteren Kante sind eine Launch-Entscheidung, die hier vor dem Deployment dokumentiert wird, mit Aufbewahrung in Tagen, nicht in Adjektiven. Bis dahin ist diese Site nicht deployed und sammelt nichts.
 
-Markdown twin of https://routmail.eu/de/privacy.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://routmail.eu/de/privacy.html · ROUT / Delplanche · Pre-Launch, nicht deployed.

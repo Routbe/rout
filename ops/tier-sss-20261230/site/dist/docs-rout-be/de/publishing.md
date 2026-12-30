@@ -1,30 +1,30 @@
 ---
-title: "Publishing rules — ROUT docs"
-description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md twins, llms.txt disambiguation, xhtml sitemap with git lastmod, robots. Tier-SSS static publishing."
+title: "Publikationsregeln — ROUT-Docs"
+description: "Canonical/hreflang/JSON-LD @id https://rout.be/#org, .md-Zwillinge, llms.txt-Disambiguierung, xhtml-Sitemap mit Git-lastmod, robots. Tier-SSS-Static-Publikation."
 canonical: https://docs.rout.be/de/publishing.html
 lang: de
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: Pre-Launch, nicht deployed
 ---
 
-# Publishing rules (Tier-SSS)
+# Publikationsregeln (Tier-SSS)
 
-How every ROUT static origin is published so humans, search engines and language models all read the same record.
+Wie jede statische ROUT-Origin veröffentlicht wird, damit Menschen, Suchmaschinen und Sprachmodelle alle denselben Datensatz lesen.
 
-## Identity graph
+## Identitätsgraph
 
-JSON-LD on every page references the single organisation node @id https://rout.be/#org — never a per-site copy that can drift. WebSite, WebPage and BreadcrumbList nodes hang off that @id. Attribution is ROUT / Delplanche only. A validator parses every page's JSON-LD and fails the build on any other organisation @id.
+JSON-LD auf jeder Seite verweist auf den einen Organisationsknoten @id https://rout.be/#org — nie eine Kopie pro Site, die wegdriften kann. WebSite-, WebPage- und BreadcrumbList-Knoten hängen an dieser @id. Attribution ist nur ROUT / Delplanche. Ein Validator parst das JSON-LD jeder Seite und lässt den Build bei jeder anderen Organisations-@id fehlschlagen.
 
-## Twins and disambiguation
+## Zwillinge und Disambiguierung
 
-Every HTML page has a Markdown twin at the same path with .md, linked with rel=alternate type=text/markdown. llms.txt disambiguates routmail.eu (public archive site) from app.routmail.eu (account origin), rout.be (identity) and routpost.eu (publishing), and states pre-launch status so models do not invent a signup flow. llms-full.txt carries the full text.
+Jede HTML-Seite hat einen Markdown-Zwilling am selben Pfad mit .md, verlinkt mit rel=alternate type=text/markdown. llms.txt unterscheidet routmail.eu (öffentliche Archiv-Site) von app.routmail.eu (Konto-Origin), rout.be (Identität) und routpost.eu (Publikation) und nennt den Pre-Launch-Status, damit Modelle keinen Registrierungsablauf erfinden. llms-full.txt trägt den Volltext.
 
-## Sitemap and robots
+## Sitemap und robots
 
-sitemap.xml lists canonical URLs only, with xhtml:link hreflang alternates for en/nl/fr/de plus x-default, and lastmod taken from git history of the content source — never a build timestamp pretending to be a content change. robots.txt allows crawling, names the sitemap, and explicitly allows the major AI crawlers to read the public record; there is nothing private on a static origin to hide.
+sitemap.xml listet nur kanonische URLs, mit xhtml:link-hreflang-Alternativen für en/nl/fr/de plus x-default, und lastmod aus der Git-Geschichte der Inhaltsquelle — nie ein Build-Zeitstempel, der so tut, als wäre er eine Inhaltsänderung. robots.txt erlaubt Crawling, benennt die Sitemap und erlaubt den großen KI-Crawlern ausdrücklich, den öffentlichen Datensatz zu lesen; auf einer statischen Origin gibt es nichts Privates zu verstecken.
 
-## Performance gate
+## Performance-Gate
 
-CLS must measure 0 in headless Chromium at desktop and mobile widths, light and dark, before a build is called done: font-display optional with metric-matched fallbacks, reserved space for every dynamic region, content-hashed immutable assets, the PQ kernel lazy-loaded on first use only. A layout shift is a build failure, not a rounding error.
+CLS muss in Headless-Chromium bei Desktop- und Mobilbreiten, hell und dunkel, 0 messen, bevor ein Build fertig heißt: font-display optional mit metrisch passenden Fallbacks, reservierter Raum für jede dynamische Region, inhaltsgehashte unveränderliche Assets, der PQ-Kernel nur lazy bei erster Nutzung geladen. Eine Layoutverschiebung ist ein Build-Fehler, kein Rundungsfehler.
 
-Markdown twin of https://docs.rout.be/de/publishing.html · ROUT / Delplanche · pre-launch.
+Markdown-Zwilling von https://docs.rout.be/de/publishing.html · ROUT / Delplanche · Pre-Launch, nicht deployed.

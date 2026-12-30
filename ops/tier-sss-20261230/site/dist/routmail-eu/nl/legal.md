@@ -1,24 +1,24 @@
 ---
-title: "Legal — ROUT // MAIL"
-description: "Legal identity, status and contact for ROUT // MAIL (routmail.eu). Pre-launch static site by ROUT / Delplanche."
+title: "Juridisch — ROUT // MAIL"
+description: "Juridische identiteit, status en contact voor ROUT // MAIL (routmail.eu). Pre-launch statische site van ROUT / Delplanche."
 canonical: https://routmail.eu/nl/legal.html
 lang: nl
 org_id: https://rout.be/#org
-status: pre-launch, not deployed
+status: pre-launch, niet gedeployed
 ---
 
-# Legal
+# Juridisch
 
-ROUT // MAIL (routmail.eu) is a pre-launch static site by ROUT / Delplanche. No addresses are sold, opened, or operated from this site today.
+ROUT // MAIL (routmail.eu) is een pre-launch statische site van ROUT / Delplanche. Er worden vandaag geen adressen verkocht, geopend of beheerd vanuit deze site.
 
-## Operator and status
+## Exploitant en status
 
-Operator attribution: ROUT / Delplanche. Identity and handle registry: rout.be. Security contact: hallo@rout.be (see /.well-known/security.txt).
+Attributie van de exploitant: ROUT / Delplanche. Identiteit en handle-register: rout.be. Beveiligingscontact: hallo@rout.be (zie /.well-known/security.txt).
 
-This site is a design record. Statements about SMTP behaviour, tiers and policy are design commitments to be verified before launch, not a description of a running service and not an offer. When addresses open, terms will be published here before the first signup, in all four languages.
+Deze site is een ontwerpdocument. Uitspraken over SMTP-gedrag, tiers en beleid zijn ontwerpverbintenissen die vóór de lancering geverifieerd moeten worden, geen beschrijving van een draaiende dienst en geen aanbod. Wanneer adressen openen, worden de voorwaarden hier gepubliceerd vóór de eerste registratie, in alle vier talen.
 
-## Trademarks and names
+## Merken en namen
 
-ROUT, ROUT // MAIL and ROUT // POST are project names of ROUT / Delplanche. Other names on the comparison page are archetype descriptions, not endorsements or claims about named companies.
+ROUT, ROUT // MAIL en ROUT // POST zijn projectnamen van ROUT / Delplanche. Andere namen op de vergelijkingspagina zijn archetype-beschrijvingen, geen aanbevelingen of claims over genoemde bedrijven.
 
-Markdown twin of https://routmail.eu/nl/legal.html · ROUT / Delplanche · pre-launch.
+Markdown-twin van https://routmail.eu/nl/legal.html · ROUT / Delplanche · pre-launch, niet gedeployed.

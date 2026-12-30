@@ -17,4 +17,4 @@ Generate an ephemeral recipient keypair, encrypt a message, then decrypt it. Tam
 
 Without JavaScript/WebAssembly this page still reads in full; the envelope format, sizes and failure codes are documented on docs.rout.be. The kernel is deterministic given host randomness from crypto.getRandomValues, which is stated plainly because a demo must not pretend to be a mail client.
 
-Markdown twin of https://routmail.eu/inspector.html · ROUT / Delplanche · pre-launch.
+Markdown twin of https://routmail.eu/inspector.html · ROUT / Delplanche · pre-launch, not deployed.
