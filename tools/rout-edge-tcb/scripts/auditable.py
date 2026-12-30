@@ -60,7 +60,12 @@ def main():
         names = sorted(p["name"] for p in plugin["packages"])
         ours = sorted(p["name"] for p in pkgs)
         print(f"cargo-auditable plugin .dep-v0 present: {len(names)} packages")
-        assert names == ours, (names, ours)
+        # Plugin counts the shipped binary's graph (28); the
+        # lockfile also carries build/dev-only entries (30).
+        # Require subset + root, report the difference.
+        assert set(names) <= set(ours), (names, ours)
+        assert "rout-edge-tcb" in names
+        print(f"lock-only packages: {sorted(set(ours) - set(names))}")
         op = "--update-section"
     else:
         op = "--add-section"
