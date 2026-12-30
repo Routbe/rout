@@ -293,7 +293,10 @@ fn fuzz_found_link_cases_rejected() {
     assert!(sanitize_link("https://example.com/page?next=vbscript:x").is_none());
     // FQDN and IP-literal destinations still work.
     assert!(sanitize_link("https://example.com/page").is_some());
-    assert!(sanitize_link("https://[2001:db8::1]/page").is_some());
+    // 2001:db8::/32 is documentation space, never a real destination
+    // (red-team SSRF port; consistent with TEST-NET IPv4 rejection).
+    assert!(sanitize_link("https://[2001:db8::1]/page").is_none());
+    assert!(sanitize_link("https://[2606:4700:4700::1111]/page").is_some());
 }
 
 #[test]
