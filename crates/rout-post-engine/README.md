@@ -21,6 +21,7 @@ not templated, and tracking is a compile error.
 | `origin` | Sandbox-origin validator: archive origin is exactly `https://routpost.eu`; **every subdomain is rejected** for archive serving. `app.routpost.eu` is a separate trust zone with its own validator. |
 | `mime` | Deterministic `multipart/related` assembly (boundaries from the edition hash, CID parts sorted, RFC 8058 headers, header-injection rejected). |
 | `sha256` | In-crate FIPS 180-4 SHA-256, pinned to NIST vectors. Zero dependencies overall. |
+| `verify` | Independent second scanner: compiled output must re-scan clean (zero external fetches, scripts/active elements, event handlers, CSS fetches; CID images only) and recompile byte-identically with the same assets. |
 
 ## Invariants
 
@@ -28,17 +29,24 @@ not templated, and tracking is a compile error.
   no clock, no RNG. Time, tokens, peppers and keys are host-supplied;
   identical input compiles to identical bytes everywhere.
 - Fail closed: unrecognized markup/CSS/URLs are dropped and counted,
-  never passed through.
+  never passed through. Foreign content, namespaced VML/MSO elements,
+  CDATA, doctypes with internal subsets and bogus comments are dropped
+  as whole subtrees; CSS values pass a function allowlist (no `url`,
+  `image-set`, `cursor` fetch, `@import`/`@font-face`/`@media`);
+  IDN/punycode and ROUT/Delplanche lookalike hosts, private/reserved
+  IP literals and unwrappable redirect wrappers are dropped links.
 - Bounds: input ≤ 2 MiB, ≤ 128 assets, asset ≤ 5 MiB, nesting ≤ 64,
   URL ≤ 4 KiB.
 
 ## Verify
 
 ```sh
-cargo test                 # 30 tests incl. adversarial corpus + 2,000-round mutation property test
+cargo test                 # adversarial corpus + Tier-S strict suite (mXSS/VML/MSO/CSS/IDN/redirect)
 cargo clippy --all-targets -- -D warnings
+cargo run --release --example differential_fuzz -- 2000000
+                           # differential idempotence fuzz: second-scan clean + byte-identical recompile
 cargo kani                 # breaker threshold + origin proofs (needs cargo-kani)
-cargo +nightly fuzz run compile_html   # optional, in fuzz/
+cargo +nightly fuzz run differential   # optional, in fuzz/
 ```
 
 This crate is intentionally detached (`[workspace]` in its manifest):

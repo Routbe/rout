@@ -19,5 +19,9 @@ path = "fuzz_targets/compile_html.rs"
 name = "sanitize_link"
 path = "fuzz_targets/sanitize_link.rs"
 
+[[bin]]
+name = "differential"
+path = "fuzz_targets/differential.rs"
+
 # Detached workspace: fuzzing never affects the parent crate build.
 [workspace]

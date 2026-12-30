@@ -29,6 +29,9 @@
 //!   `https://routpost.eu`; every subdomain is rejected for archive
 //!   serving.
 //! - [`mime`] assembles the deterministic `multipart/related` message.
+//! - [`verify`] is an independent second scanner: compiled output must
+//!   re-scan clean (zero external fetches, scripts, handlers or CSS
+//!   fetches; CID images only) and recompile byte-identically.
 //!
 //! ## Invariants
 //!
@@ -68,3 +71,4 @@ pub mod sha256;
 pub mod transparency;
 pub mod unsubscribe;
 pub mod url;
+pub mod verify;
