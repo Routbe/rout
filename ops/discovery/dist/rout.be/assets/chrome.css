@@ -1,0 +1,16 @@
+/* rout.be archival chrome - 0px radius, generated */
+:root{color-scheme:light dark;--accent:#121314;--accent-dark:#F2EFE9}
+html{scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#121314 #F5F2EB;overscroll-behavior:none}
+@media(prefers-color-scheme:dark){html{scrollbar-color:#F2EFE9 #0B0C0D}}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#121314;border-radius:0}
+::-webkit-scrollbar-track{background:#F5F2EB}
+::selection{background:#121314;color:#F5F2EB}::target-text{background:#121314;color:#F5F2EB}
+*{accent-color:#121314;caret-color:#121314}
+:focus-visible{outline:2px solid #121314;outline-offset:2px;border-radius:0}
+input[type=range]{accent-color:#121314;min-height:44px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border-radius:0;background:#121314}
+input[type=range]::-moz-range-thumb{width:44px;height:44px;border-radius:0;background:#121314;border:0}
+@media(forced-colors:active){*{forced-color-adjust:auto}:focus-visible{outline:2px solid Highlight}}
+@supports(animation-timeline:scroll()){.read-progress{position:fixed;inset:0 auto auto 0;height:3px;background:#121314;
+ transform-origin:0 50%;animation:rp linear;animation-timeline:scroll()}@keyframes rp{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
+@media(prefers-reduced-motion:reduce){.read-progress{animation:none}}

@@ -1,0 +1,19 @@
+{
+ "name": "ROUT protocols (read-only)",
+ "version": "0.1.0",
+ "org": "https://rout.be/#org",
+ "resources": [
+  {
+   "uri": "https://docs.rout.be/protocols.md",
+   "type": "text/markdown"
+  },
+  {
+   "uri": "https://docs.rout.be/.well-known/brand-facts.json",
+   "type": "application/json"
+  }
+ ],
+ "tools": [],
+ "auth": "none",
+ "tracking": "none",
+ "note": "Specification only; no live MCP server claimed."
+}

@@ -1,0 +1,34 @@
+{
+ "@id": "https://rout.be/#org",
+ "domain": "routmail.eu",
+ "definition": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+ "not": "Not webmail, not a mailbox, no mail storage on the server.",
+ "accent": "#B3261E",
+ "languages": [
+  "en",
+  "nl",
+  "fr",
+  "de"
+ ],
+ "tracking": "none",
+ "cookies": "none",
+ "attribution": "ROUT / Delplanche",
+ "rfc": [
+  "RFC 5321 SMTP",
+  "RFC 6376 DKIM",
+  "RFC 7208 SPF",
+  "RFC 7489 DMARC",
+  "RFC 8058 one-click unsubscribe",
+  "RFC 8610 CDDL",
+  "RFC 9116 security.txt",
+  "RFC 9421 HTTP signatures",
+  "RFC 9460 HTTPS/SVCB",
+  "RFC 9495 BIMI SVG Tiny P/S"
+ ],
+ "sameAs": [
+  "https://github.com/Routbe",
+  "https://rout.be/",
+  "https://routmail.eu/",
+  "https://routpost.eu/"
+ ]
+}

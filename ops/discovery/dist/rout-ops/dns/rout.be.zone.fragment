@@ -1,0 +1,12 @@
+; rout.be discovery DNS fragment - DECLARATIVE ONLY, no live apply
+; RFC 9460 HTTPS/SVCB (ECH preparation: ech= added only with real ECHConfig)
+rout.be. 300 IN HTTPS 1 . alpn="h3,h2" ipv4hint="REPLACE_EDGE_V4" ipv6hint="REPLACE_EDGE_V6"
+www.rout.be. 300 IN HTTPS 1 . alpn="h3,h2"
+; OPENPGPKEY RFC 7929 slot (hash of local-part, key published at Fase 0)
+; <sha256-localpart>._openpgpkey.rout.be. 300 IN OPENPGPKEY <base64-key-pending-fase0>
+; WKD: https://openpgpkey.rout.be/.well-known/openpgpkey/ (static, noindex)
+; Bluesky atproto slot (fill only with real DID)
+; _atproto.rout.be. 300 IN TXT "did=did:plc:PENDING"
+; Search verification slots (cookie-less, fill with real tokens only)
+; rout.be. 300 IN TXT "google-site-verification=PENDING"
+; rout.be. 300 IN TXT "msvalidate.01=PENDING"

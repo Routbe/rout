@@ -1,0 +1,11 @@
+{
+ "version": "1.0",
+ "type": "link",
+ "provider_name": "ROUT",
+ "provider_url": "https://rout.be/",
+ "title": "rout.be - Beveiliging",
+ "author_name": "ROUT / Delplanche",
+ "thumbnail_url": "https://rout.be/assets/preview/nl-security-og-950fbf1019.png",
+ "thumbnail_width": 1200,
+ "thumbnail_height": 630
+}

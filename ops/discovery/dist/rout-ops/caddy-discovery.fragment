@@ -1,0 +1,26 @@
+# Discovery: markdown negotiation + preview CORP (generated)
+@mdroot {
+  header Accept *text/markdown*
+  path / /nl/ /fr/ /de/
+}
+handle @mdroot {
+  header Vary Accept
+  header Content-Type "text/markdown; charset=utf-8"
+  rewrite * {path}index.md
+  file_server
+}
+@md {
+  header Accept *text/markdown*
+  path *.html
+}
+handle @md {
+  header Vary Accept
+  header Content-Type "text/markdown; charset=utf-8"
+  uri strip_suffix .html
+  rewrite * {uri}.md
+  file_server
+}
+@preview path /assets/preview/* /assets/og-* /assets/bimi.svg /assets/favicon* /assets/apple-touch-icon.png /.well-known/*
+header @preview Cross-Origin-Resource-Policy cross-origin
+header /* Cross-Origin-Resource-Policy same-origin
+# HTML also carries <link rel=alternate type=text/markdown> per page.

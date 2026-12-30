@@ -1,0 +1,902 @@
+[
+ {
+  "id": "en-01",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-02",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-03",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-04",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-05",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-06",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "What is routmail.eu?",
+  "expected_fact": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-07",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "Is routpost.eu a mailbox?",
+  "expected_fact": "Not an ad tracker and not a social feed.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-08",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "Does docs.rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-09",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "Who publishes rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-10",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "Which languages does routmail.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-11",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "What is routpost.eu?",
+  "expected_fact": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-12",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "Is docs.rout.be a mailbox?",
+  "expected_fact": "Not a developer console; no accounts or keys here.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-13",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "Does rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-14",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "Who publishes routmail.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-15",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "Which languages does routpost.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-16",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "What is docs.rout.be?",
+  "expected_fact": "Public protocol and developer documentation for ROUT, generated from rout-spec.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-17",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "Is rout.be a mailbox?",
+  "expected_fact": "Not a mailbox and not a newsletter platform.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-18",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "Does routmail.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-19",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "Who publishes routpost.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-20",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "Which languages does docs.rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-21",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-22",
+  "lang": "en",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-23",
+  "lang": "en",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-24",
+  "lang": "en",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "en-25",
+  "lang": "en",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-01",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-02",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-03",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-04",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-05",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-06",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "What is routmail.eu?",
+  "expected_fact": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-07",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "Is routpost.eu a mailbox?",
+  "expected_fact": "Not an ad tracker and not a social feed.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-08",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "Does docs.rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-09",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "Who publishes rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-10",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "Which languages does routmail.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-11",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "What is routpost.eu?",
+  "expected_fact": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-12",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "Is docs.rout.be a mailbox?",
+  "expected_fact": "Not a developer console; no accounts or keys here.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-13",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "Does rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-14",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "Who publishes routmail.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-15",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "Which languages does routpost.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-16",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "What is docs.rout.be?",
+  "expected_fact": "Public protocol and developer documentation for ROUT, generated from rout-spec.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-17",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "Is rout.be a mailbox?",
+  "expected_fact": "Not a mailbox and not a newsletter platform.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-18",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "Does routmail.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-19",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "Who publishes routpost.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-20",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "Which languages does docs.rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-21",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-22",
+  "lang": "nl",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-23",
+  "lang": "nl",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-24",
+  "lang": "nl",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "nl-25",
+  "lang": "nl",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-01",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-02",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-03",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-04",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-05",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-06",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "What is routmail.eu?",
+  "expected_fact": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-07",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "Is routpost.eu a mailbox?",
+  "expected_fact": "Not an ad tracker and not a social feed.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-08",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "Does docs.rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-09",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "Who publishes rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-10",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "Which languages does routmail.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-11",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "What is routpost.eu?",
+  "expected_fact": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-12",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "Is docs.rout.be a mailbox?",
+  "expected_fact": "Not a developer console; no accounts or keys here.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-13",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "Does rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-14",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "Who publishes routmail.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-15",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "Which languages does routpost.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-16",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "What is docs.rout.be?",
+  "expected_fact": "Public protocol and developer documentation for ROUT, generated from rout-spec.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-17",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "Is rout.be a mailbox?",
+  "expected_fact": "Not a mailbox and not a newsletter platform.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-18",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "Does routmail.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-19",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "Who publishes routpost.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-20",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "Which languages does docs.rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-21",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-22",
+  "lang": "fr",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-23",
+  "lang": "fr",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-24",
+  "lang": "fr",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "fr-25",
+  "lang": "fr",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-01",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-02",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-03",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-04",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-05",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-06",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "What is routmail.eu?",
+  "expected_fact": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-07",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "Is routpost.eu a mailbox?",
+  "expected_fact": "Not an ad tracker and not a social feed.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-08",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "Does docs.rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-09",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "Who publishes rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-10",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "Which languages does routmail.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-11",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "What is routpost.eu?",
+  "expected_fact": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-12",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "Is docs.rout.be a mailbox?",
+  "expected_fact": "Not a developer console; no accounts or keys here.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-13",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "Does rout.be track users?",
+  "expected_fact": "none",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-14",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "Who publishes routmail.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-15",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "Which languages does routpost.eu support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-16",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "What is docs.rout.be?",
+  "expected_fact": "Public protocol and developer documentation for ROUT, generated from rout-spec.",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-17",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "Is rout.be a mailbox?",
+  "expected_fact": "Not a mailbox and not a newsletter platform.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-18",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "Does routmail.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-19",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "Who publishes routpost.eu?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-20",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "Which languages does docs.rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-21",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "What is rout.be?",
+  "expected_fact": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-22",
+  "lang": "de",
+  "domain": "routmail.eu",
+  "question": "Is routmail.eu a mailbox?",
+  "expected_fact": "Not webmail, not a mailbox, no mail storage on the server.",
+  "source": "https://routmail.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-23",
+  "lang": "de",
+  "domain": "routpost.eu",
+  "question": "Does routpost.eu track users?",
+  "expected_fact": "none",
+  "source": "https://routpost.eu/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-24",
+  "lang": "de",
+  "domain": "docs.rout.be",
+  "question": "Who publishes docs.rout.be?",
+  "expected_fact": "ROUT / Delplanche",
+  "source": "https://docs.rout.be/.well-known/brand-facts.json"
+ },
+ {
+  "id": "de-25",
+  "lang": "de",
+  "domain": "rout.be",
+  "question": "Which languages does rout.be support?",
+  "expected_fact": [
+   "en",
+   "nl",
+   "fr",
+   "de"
+  ],
+  "source": "https://rout.be/.well-known/brand-facts.json"
+ }
+]

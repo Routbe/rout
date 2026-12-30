@@ -1,0 +1,144 @@
+{
+ "schema": "rout-truth-graph/1",
+ "org_id": "https://rout.be/#org",
+ "attribution": "ROUT / Delplanche",
+ "tracking": "none",
+ "cookies": "none",
+ "ip_logging": "none",
+ "languages": [
+  "en",
+  "nl",
+  "fr",
+  "de"
+ ],
+ "products": [
+  {
+   "id": "rout",
+   "domain": "rout.be",
+   "wordmark": [
+    "rout",
+    "",
+    ".be"
+   ],
+   "accent": "#121314",
+   "accent_dark": "#F2EFE9",
+   "pages": [
+    "index",
+    "identity",
+    "security",
+    "legal"
+   ],
+   "definition": "Sovereign Digital Identity OS: passkeys, profiles at rout.be/@handle, Login with ROUT.",
+   "not": "Not a mailbox and not a newsletter platform."
+  },
+  {
+   "id": "routmail",
+   "domain": "routmail.eu",
+   "wordmark": [
+    "rout",
+    "mail",
+    ".eu"
+   ],
+   "accent": "#B3261E",
+   "accent_dark": "#E04F45",
+   "pages": [
+    "index",
+    "architecture",
+    "security",
+    "compare",
+    "inspector",
+    "legal",
+    "privacy",
+    "protocols"
+   ],
+   "definition": "Zero-Disk Rust SMTP privacy router. No mailbox, 0 mail bodies on disk; policy signed client-side (Ed25519 AND ML-DSA-65), Native-Only Lock.",
+   "not": "Not webmail, not a mailbox, no mail storage on the server."
+  },
+  {
+   "id": "routpost",
+   "domain": "routpost.eu",
+   "wordmark": [
+    "rout",
+    "post",
+    ".eu"
+   ],
+   "accent": "#1B365D",
+   "accent_dark": "#8FB0E8",
+   "pages": [
+    "index",
+    "architecture",
+    "security",
+    "compare",
+    "compiler",
+    "editions",
+    "legal",
+    "privacy"
+   ],
+   "definition": "Newsletter engine with deterministic CID anti-tracking compiler: 0 tracking pixels, 0 external requests, RFC 8058 one-click unsubscribe.",
+   "not": "Not an ad tracker and not a social feed."
+  },
+  {
+   "id": "docs",
+   "domain": "docs.rout.be",
+   "wordmark": [
+    "docs.rout",
+    "",
+    ".be"
+   ],
+   "accent": "#3A4149",
+   "accent_dark": "#9AA5B1",
+   "pages": [
+    "index",
+    "protocols",
+    "api",
+    "security"
+   ],
+   "definition": "Public protocol and developer documentation for ROUT, generated from rout-spec.",
+   "not": "Not a developer console; no accounts or keys here."
+  }
+ ],
+ "same_as": [
+  "https://github.com/Routbe",
+  "https://rout.be/",
+  "https://routmail.eu/",
+  "https://routpost.eu/"
+ ],
+ "rfc_facts": [
+  "RFC 5321 SMTP",
+  "RFC 6376 DKIM",
+  "RFC 7208 SPF",
+  "RFC 7489 DMARC",
+  "RFC 8058 one-click unsubscribe",
+  "RFC 8610 CDDL",
+  "RFC 9116 security.txt",
+  "RFC 9421 HTTP signatures",
+  "RFC 9460 HTTPS/SVCB",
+  "RFC 9495 BIMI SVG Tiny P/S"
+ ],
+ "index_governance": {
+  "index": [
+   "public product pages",
+   "architecture/security/compare",
+   "docs and protocol specs",
+   "public editions with consent proof"
+  ],
+  "noindex": [
+   "empty profiles",
+   "temporary tokens",
+   "error states 404/50x",
+   "protocol subdomains mta-sts/bimi/openpgpkey/autoconfig",
+   "private or expired objects",
+   "preview fallback cards"
+  ]
+ },
+ "theme": {
+  "paper": "#F5F2EB",
+  "card": "#FCFBF8",
+  "ink": "#121314",
+  "grey": "#5E5B54",
+  "grid": "#D8D3C8",
+  "dark_bg": "#0B0C0D",
+  "dark_ink": "#F2EFE9",
+  "radius_px": 0
+ }
+}
