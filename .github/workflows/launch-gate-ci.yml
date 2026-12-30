@@ -42,7 +42,7 @@ jobs:
           curl -fsSL "https://caddyserver.com/api/download?os=linux&arch=amd64" -o /tmp/caddy
           chmod +x /tmp/caddy
           /tmp/caddy version
-          /tmp/caddy validate --config ops/launch-gate/routmail-eu/ops/launch-gate/routmail-eu/edge/caddy/Caddyfile --adapter caddyfile
+          /tmp/caddy validate --config ops/launch-gate/routmail-eu/edge/caddy/Caddyfile --adapter caddyfile
   gitleaks:
     runs-on: ubuntu-24.04
     steps:
@@ -58,10 +58,12 @@ jobs:
           description = "labelled fake DKIM test fixture only"
           paths = ['''ops/launch-gate/routmail-eu/redteam-fix/fake-dkim-rsa-test-key\.pem''']
           EOF
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_CONFIG: .gitleaks.toml
+      - name: gitleaks CLI 8.30.1 checksum-pinned (action needs org license)
+        run: |
+          curl -fsSL -o /tmp/gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gl.tgz" | sha256sum --check --strict -
+          tar -xzf /tmp/gl.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --no-banner --redact --exit-code 1 --config .gitleaks.toml --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" .
   cargo:
     runs-on: ubuntu-24.04
     steps:
@@ -148,8 +150,7 @@ jobs:
             || { echo "FAIL no CSP in Caddyfile"; exit 1; }
           (cd ops/launch-gate/routmail-eu/site/dist/routmail-eu && python3 -m http.server 8137 >/dev/null 2>&1 &)
           sleep 1
-          npm init -y >/dev/null && npm i -D @playwright/test >/dev/null
-          npx playwright install --with-deps chromium
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i -D @playwright/test >/dev/null && npx playwright install --with-deps chromium && cd - >/dev/null
           cat > /tmp/check.spec.ts <<'EOF'
           import { test, expect } from "@playwright/test";
           const pages = ["/", "/legal.html", "/privacy.html", "/inspector.html",
@@ -175,7 +176,7 @@ jobs:
             });
           }
           EOF
-          npx playwright test /tmp/check.spec.ts
+          cd /tmp/pw && npx playwright test /tmp/check.spec.ts
   lighthouse:
     runs-on: ubuntu-24.04
     steps:
@@ -186,7 +187,7 @@ jobs:
         run: |
           (cd ops/launch-gate/routmail-eu/site/dist/routmail-eu && python3 -m http.server 8138 >/dev/null 2>&1 &)
           sleep 1
-          npx -y lighthouse http://127.0.0.1:8138/ \
+          cd /tmp && npx -y lighthouse http://127.0.0.1:8138/ \
             --only-categories=performance,accessibility,best-practices,seo \
             --output=json --output-path=/tmp/lh.json \
             --chrome-flags="--headless --no-sandbox"

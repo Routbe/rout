@@ -79,8 +79,8 @@ variable "flavor_vcpus" {
 }
 
 variable "flavor_disk_gib" {
-  type    = number
-  default = 20
+  type        = number
+  default     = 20
   description = "Root disk is read-only dm-verity (uki/); state is RAM tmpfs, so disk stays minimal."
   validation {
     condition     = var.flavor_disk_gib >= 10 && var.flavor_disk_gib <= 40
