@@ -86,7 +86,11 @@ jobs:
           cargo mutants --version
       - name: Print exact model reports (state-space pinning evidence)
         working-directory: crates/rout-models
-        run: cargo test --locked --test mutant_killers -- --nocapture
+        run: |
+          cargo test --locked --test mutant_killers -- --nocapture 2>&1 | tee /tmp/models.txt
+          grep -E '^(MODEL|MUTANTMODEL) ' /tmp/models.txt | while IFS= read -r line; do
+            echo "::notice title=model-report::$line"
+          done
       - name: Mutants over rout-models exhaustive explorer + models
         working-directory: crates/rout-models
         run: |

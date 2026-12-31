@@ -39,11 +39,14 @@ def main() -> int:
     unviable = len(buckets["unviable"])
     viable = caught + missed
     kill_rate = (100.0 * caught / viable) if viable else 0.0
-    print(
+    line = (
         f"MUTANTS {label}: caught={caught} missed={missed} "
         f"timeout={timeout} unviable={unviable} viable={viable} "
         f"kill_rate={kill_rate:.2f}%"
     )
+    print(line)
+    # Machine-readable via the check-runs annotations API as well.
+    print(f"::notice title=mutants-{label}::{line}")
     for name in ("missed", "timeout"):
         for line in buckets[name]:
             print(f"  {name.upper()}: {line}")
