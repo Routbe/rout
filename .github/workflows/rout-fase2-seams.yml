@@ -72,11 +72,19 @@ jobs:
           grep -E '.' /tmp/smtpd.log | head -5 | while IFS= read -r line; do echo "::error file=/tmp/smtpd.conf,line=1::smtpd_log: $line"; done
           [ "$rc" = 0 ] && echo "opensmtpd=PASS"
           exit $rc
-      - name: clean-room supply chain (cargo-vet / cargo-deny / gitleaks)
+      - name: cargo-vet
         working-directory: crates/rout-fase2-seams
         run: |
           cargo install cargo-vet --locked --version 0.10.2
           cargo vet check --locked
-          cargo install cargo-deny --locked
-          cargo deny check
-          gitleaks detect --no-git --source . --redact --exit-code 1
+      - name: cargo-deny
+        working-directory: crates/rout-fase2-seams
+        run: |
+          set +e
+          cargo install cargo-deny --locked 2>&1 | tail -5
+          cargo deny check 2>&1 | tee /tmp/deny.log; rc=${PIPESTATUS[0]}
+          grep -E 'error|warning' /tmp/deny.log | head -10 | while IFS= read -r line; do echo "::error file=crates/rout-fase2-seams/deny.toml,line=1::deny_log: $line"; done
+          exit $rc
+      - name: gitleaks (crate)
+        working-directory: crates/rout-fase2-seams
+        run: gitleaks detect --no-git --source . --redact --exit-code 1
