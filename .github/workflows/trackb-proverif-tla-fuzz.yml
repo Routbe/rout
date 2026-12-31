@@ -37,12 +37,12 @@ jobs:
             command -v proverif
           else
             echo "apt proverif unavailable; building ProVerif 2.05 from official source"
-            sudo apt-get install -y --no-install-recommends ocaml-nox
+            sudo apt-get install -y --no-install-recommends ocaml-nox ocaml-findlib
             ocaml -version
             curl --fail --silent --show-error --location --retry 3 \
               -o "$RUNNER_TEMP/proverif2.05.tar.gz" \
               https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz
-            sha256sum "$RUNNER_TEMP/proverif2.05.tar.gz"
+            echo "4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  $RUNNER_TEMP/proverif2.05.tar.gz" | sha256sum --check --strict
             tar -xzf "$RUNNER_TEMP/proverif2.05.tar.gz" -C "$RUNNER_TEMP"
             cd "$RUNNER_TEMP/proverif2.05"
             ./build
