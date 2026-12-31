@@ -56,7 +56,8 @@ version = "0.1.0"
 edition = "2021"
 TOML
 cat > "$WORK/fixture/src/main.rs" <<'RS'
-fn main() { let x = 1u8; let p = &x as *const u8; println!("{}", unsafe { *p }); }
+unsafe fn deref(p: *const u8) -> u8 { unsafe { *p } }
+fn main() { let x = 1u8; println!("{}", unsafe { deref(&x) }); }
 RS
 (cd "$WORK/fixture" && cargo geiger --output-format Json > "$WORK/fixture.json" 2>/dev/null) || true
 python3 - "$WORK/fixture.json" <<'PYEOF'
