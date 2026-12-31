@@ -28,7 +28,17 @@ def walk(x):
     if isinstance(x, dict):
         if "unsafety" in x and isinstance(x["unsafety"], dict):
             pkgs += 1
-            total += sum(v for v in x["unsafety"].values() if isinstance(v, int))
+            stack = [x["unsafety"]]
+            while stack:
+                y = stack.pop()
+                if isinstance(y, dict):
+                    for k, v in y.items():
+                        if k in ("unsafe", "unsafe_") and isinstance(v, int):
+                            total += v
+                        else:
+                            stack.append(v)
+                elif isinstance(y, list):
+                    stack.extend(y)
         for v in x.values(): walk(v)
     elif isinstance(x, list):
         for v in x: walk(v)
@@ -56,7 +66,17 @@ def walk(x):
     global total
     if isinstance(x, dict):
         if isinstance(x.get("unsafety"), dict):
-            total += sum(v for v in x["unsafety"].values() if isinstance(v, int))
+            stack = [x["unsafety"]]
+            while stack:
+                y = stack.pop()
+                if isinstance(y, dict):
+                    for k, v in y.items():
+                        if k in ("unsafe", "unsafe_") and isinstance(v, int):
+                            total += v
+                        else:
+                            stack.append(v)
+                elif isinstance(y, list):
+                    stack.extend(y)
         for v in x.values(): walk(v)
     elif isinstance(x, list):
         for v in x: walk(v)
