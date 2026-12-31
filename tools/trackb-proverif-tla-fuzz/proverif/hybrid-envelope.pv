@@ -94,6 +94,10 @@ event RecipientAccepted(bitstring, bitstring, bitstring, bitstring).
 (* leak: 0 = none (FS test), 1 = leak ss_x, 2 = leak ss_m.
    The leak is modelled by outputting that leg's shared secret on the
    public channel; the other leg must still protect the payload. *)
+free leakNone: bitstring.
+free leakX: bitstring.
+free leakM: bitstring.
+
 let sender(payload: bitstring, leak: bitstring) =
   in(c, (xpk: bitstring, mpk: bitstring, bsig: bitstring));
   let bundle = checksign(bsig, pk(skR)) in
@@ -110,12 +114,8 @@ let sender(payload: bitstring, leak: bitstring) =
   let sig = sign(h(cat(transcript, ct)), skS) in
   event SenderSent(pk(skS), pk(skR), h(payload), transcript);
   (if leak = leakX then out(c, ssx) else
-   if leak = leakM then out(c, ssm) else 0);
+   if leak = leakM then out(c, ssm));
   out(c, (xpk, mpk, ctx, ctm, ct, sig)).
-
-free leakNone: bitstring.
-free leakX: bitstring.
-free leakM: bitstring.
 
 let recipient =
   new xsk: bitstring;
