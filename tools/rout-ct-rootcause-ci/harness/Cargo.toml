@@ -1,0 +1,25 @@
+[package]
+name = "rout-ct-rootcause-harness"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+description = "ROUT / Delplanche Track2 ctgrind root-cause harness: XChaCha20-Poly1305 + ML-DSA-65 (fips204 0.4.6 vs 0.5.2 A/B). TEST keys only, v0-software, draft-only."
+
+[dependencies]
+subtle = { version = "=2.6.1", default-features = false }
+zeroize = { version = "=1.8.2", default-features = false, features = ["alloc"] }
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc"] }
+# A/B in one binary: 0.4.6 is the pin flagged in Draft #391
+# (identical to crates/rout-crypto-core on main); 0.5.2 is the
+# candidate fix (masked infinity_norm, GHSA-76g4-mq38-7mcv /
+# GHSA-p9j3-gfcv-m6fg per its CHANGELOG).
+fips204-old = { package = "fips204", version = "=0.4.6", default-features = false, features = ["ml-dsa-65"] }
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = true
+incremental = false

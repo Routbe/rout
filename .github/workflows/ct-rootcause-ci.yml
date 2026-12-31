@@ -1,0 +1,43 @@
+# ROUT Track2: ctgrind root-cause XChaCha20-Poly1305 + ML-DSA-65.
+# Draft-only proof track: path-filtered, no deploy, no live wiring,
+# gen59 frozen, 0 merges. Attribution: ROUT / Delplanche.
+name: ct-rootcause-ci
+on:
+  pull_request:
+    paths:
+      - "tools/rout-ct-rootcause-ci/**"
+      - ".github/workflows/ct-rootcause-ci.yml"
+  push:
+    branches: ["draft/**"]
+    paths:
+      - "tools/rout-ct-rootcause-ci/**"
+      - ".github/workflows/ct-rootcause-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ctgrind-rootcause:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install valgrind (ctgrind method on memcheck)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          valgrind --version
+      - name: Pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: ctgrind root-cause matrix (stacks printed, A/B fips204)
+        run: bash tools/rout-ct-rootcause-ci/ct/run-ct.sh
+      - name: Upload raw memcheck logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ct-rootcause-valgrind-logs
+          path: /tmp/ct-rootcause-logs/
+          if-no-files-found: ignore
