@@ -249,6 +249,58 @@ fn equiv() -> bool {
     all
 }
 
+/// fips204 helpers::is_in_range as in 0.4.6/0.5.2 (deser path):
+/// `.all()` branches per secret coefficient. For a valid key the
+/// outcome is constant-true, but ctgrind flags every branch.
+fn is_in_range_old(w: &[i32; 256], lo: i32, hi: i32) -> bool {
+    w.iter().all(|&e| (e >= -lo) && (e <= hi))
+}
+
+/// Branchless replacement (same fold shape fips204 0.5.2 already
+/// uses for its s1/s2 range check in encodings.rs): the sign bit
+/// of the OR is set iff some coefficient is out of range.
+/// Wrapping arithmetic avoids overflow-check branches.
+fn is_in_range_fixed(w: &[i32; 256], lo: i32, hi: i32) -> bool {
+    let mut acc = 0i32;
+    for &e in w {
+        acc |= e.wrapping_add(lo) | hi.wrapping_sub(e);
+    }
+    acc >= 0
+}
+
+fn range_mode(fixed: bool) -> bool {
+    // s1/s2-shaped coefficients in [-4, 4], tainted as in deser.
+    let mut coeffs = [0i32; 256];
+    for (i, c) in coeffs.iter_mut().enumerate() {
+        *c = (i % 9) as i32 - 4;
+    }
+    let bytes = unsafe {
+        core::slice::from_raw_parts(coeffs.as_ptr() as *const u8, 256 * 4)
+    };
+    make_undefined(bytes);
+    let ok = if fixed {
+        is_in_range_fixed(&coeffs, 4, 4)
+    } else {
+        is_in_range_old(&coeffs, 4, 4)
+    };
+    verdict(if fixed { "range_fixed" } else { "range_old" }, ok)
+}
+
+fn range_equiv() -> bool {
+    let mut all = true;
+    for fill in [-5i32, -4, 0, 4, 5] {
+        let w = [fill; 256];
+        all &= is_in_range_old(&w, 4, 4) == is_in_range_fixed(&w, 4, 4);
+    }
+    let mut w = [0i32; 256];
+    w[255] = 5;
+    all &= !is_in_range_fixed(&w, 4, 4) && !is_in_range_old(&w, 4, 4);
+    w[255] = -5;
+    all &= !is_in_range_fixed(&w, 4, 4) && !is_in_range_old(&w, 4, 4);
+    println!("range_equiv {}", if all { "PASS" } else { "FAIL" });
+    all
+}
+
 fn canary() -> bool {
     let mut secret = [0x07u8; 32];
     make_undefined(&secret);
@@ -287,8 +339,11 @@ fn main() {
                 && mldsa046("sign")
                 && mldsa052("sign")
                 && equiv()
+                && range_equiv()
         }
         "canary" => canary(),
+        "range-old" => range_mode(false),
+        "range-fixed" => range_mode(true),
         "equiv" => equiv(),
         "aead-seal" => aead_seal(30),
         "aead-seal-1k" => aead_seal(1024),

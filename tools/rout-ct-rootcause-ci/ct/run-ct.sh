@@ -49,7 +49,7 @@ run_op() { # label bin mode
   set -e
   echo "-- $label rc=$rc"
   cat "$WORK/$label.out"
-  python3 scripts/parse_vg.py "$WORK/$label.log" "$label"
+  python3 scripts/parse_vg.py "$WORK/$label.log" "$label" | tee -a "$WORK/results.txt"
 }
 
 echo "== leaky canary MUST be flagged"
@@ -58,10 +58,13 @@ grep -q "depends on uninitialised\|Use of uninitialised value" "$WORK/canary.log
   || { echo "FAIL: canary not flagged; gate broken" >&2; exit 1; }
 echo "canary flagged OK"
 
-# Diagnostic matrix. Classification/gate table: ct/expected.tsv
-# (checked by scripts/check_expected.py once stacks are known;
-# until then this script records, it does not hide).
+# Matrix + stack-allowlist gate (ct/expected.tsv). Any new
+# flagged stack or count above the deterministic ratchet fails.
+: > "$WORK/results.txt"
+run_op canary "$BIN_DEFAULT" canary >/dev/null
 for spec in \
+  "range-old $BIN_DEFAULT range-old" \
+  "range-fixed $BIN_DEFAULT range-fixed" \
   "aead-seal $BIN_DEFAULT aead-seal" \
   "aead-seal-1k $BIN_DEFAULT aead-seal-1k" \
   "aead-seal-soft $BIN_SOFT aead-seal" \
@@ -86,5 +89,5 @@ for spec in \
   run_op $spec
 done
 
-cp "$WORK"/*.log /tmp/ct-rootcause-logs/ 2>/dev/null || { mkdir -p /tmp/ct-rootcause-logs && cp "$WORK"/*.log /tmp/ct-rootcause-logs/; }
-echo "ct-rootcause diagnostic complete (stacks above; see README classification)"
+mkdir -p /tmp/ct-rootcause-logs && cp "$WORK"/*.log /tmp/ct-rootcause-logs/
+python3 scripts/check_expected.py ct/expected.tsv "$WORK/results.txt"

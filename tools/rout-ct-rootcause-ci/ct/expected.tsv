@@ -1,0 +1,26 @@
+# label	max_errors	allowed_top_frame_substrings
+# Observed deterministically (fixed TEST seed/message) in CI runs
+# 53012868262 + 53012862155, head b3286872. Any new stack or a
+# count above the ratchet fails. Flagged != clean: see README.
+canary	1	main.rs:0
+range-old	512	main.rs
+range-fixed	0	-
+aead-seal	0	-
+aead-seal-1k	0	-
+aead-seal-soft	0	-
+aead-seal-1k-soft	0	-
+aead-open	1	cipher.rs:90
+aead-open-soft	1	cipher.rs:90
+aead-open-v3	1	cipher.rs:90
+aead-open-tampered	1	cipher.rs:90
+aead-original	1	cipher.rs:90
+mldsa046-original	31110	hashing.rs:183;conversion.rs:307;conversion.rs:99;conversion.rs:52;helpers.rs:26;ml_dsa.rs:280;ml_dsa.rs:313;ml_dsa.rs:314;hashing.rs:68;hashing.rs:77;hashing.rs:83;bcmp
+mldsa046-keygen	12759	hashing.rs:183;conversion.rs:99;conversion.rs:52
+mldsa046-deser	4352	helpers.rs:26
+mldsa046-sign	7327	helpers.rs:26;conversion.rs:307;ml_dsa.rs:280;ml_dsa.rs:313;ml_dsa.rs:314;hashing.rs:68;hashing.rs:77;hashing.rs:83
+mldsa052-original	31143	hashing.rs:243;conversion.rs:315;conversion.rs:99;conversion.rs:52;helpers.rs:26;ml_dsa.rs:316;ml_dsa.rs:351;ml_dsa.rs:352;hashing.rs:110;hashing.rs:119;hashing.rs:125;bcmp;high_low.rs:193
+mldsa052-keygen	12759	hashing.rs:243;conversion.rs:99;conversion.rs:52
+mldsa052-deser	4353	helpers.rs:26;encodings.rs:214
+mldsa052-sign	7328	helpers.rs:26;conversion.rs:315;ml_dsa.rs:316;ml_dsa.rs:351;ml_dsa.rs:352;hashing.rs:110;hashing.rs:119;hashing.rs:125;encodings.rs:214
+mldsa052-sign-v3	7328	helpers.rs:26;conversion.rs:315;ml_dsa.rs:316;ml_dsa.rs:351;ml_dsa.rs:352;hashing.rs:110;hashing.rs:125;encodings.rs:214
+mldsa046-sign-v3	7327	helpers.rs:26;conversion.rs:307;ml_dsa.rs:280;ml_dsa.rs:313;ml_dsa.rs:314;hashing.rs:68;hashing.rs:83
