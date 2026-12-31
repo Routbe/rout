@@ -1,0 +1,151 @@
+# Mutation testing (cargo-mutants) + Miri over the pure parser/policy
+# units that exist on main. Scope, kill-rate definition, equivalent
+# mutant policy and the BLOCKED mapping for crates that only exist in
+# other Drafts (rout-activate / TUF / POLICY / Bech32m share encoding)
+# live in docs/security/MUTANTS-MIRI.md. Path-filtered, not a required
+# check, and must not become one without Jona's akkoord.
+#
+# Fail-closed rules (tools/mutants-miri/summarize.py): a missed mutant,
+# a timeout mutant, or an empty mutant scope fails the job. Timeout is
+# never counted as killed. Unviable (non-compiling) mutants are
+# reported and excluded from the kill-rate denominator.
+name: mutants-miri
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mutants-miri.yml"
+      - "tools/mutants-miri/**"
+      - "tools/rout-verify/src/lib.rs"
+      - "tools/rout-verify/src/x509.rs"
+      - "tools/rout-verify/tests/mutant_killers.rs"
+      - "crates/rout-models/**"
+      - "crates/rout-crypto-core/src/pkce.rs"
+      - "crates/rout-crypto-core/src/secret.rs"
+      - "crates/rout-crypto-core/src/session.rs"
+      - "crates/rout-crypto-core/src/fapi.rs"
+      - "crates/rout-crypto-core/src/hash.rs"
+      - "crates/rout-crypto-core/tests/mutant_killers.rs"
+      - "docs/security/MUTANTS-MIRI.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-miri-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_MUTANTS_VERSION: "27.1.0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  mutants-rout-verify:
+    name: mutants rout-verify pure core
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain and cargo-mutants
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install cargo-mutants --version "$CARGO_MUTANTS_VERSION" --locked
+          cargo mutants --version
+      - name: Mutants over rout-verify pure core (lib + x509, zero deps)
+        working-directory: tools/rout-verify
+        run: |
+          set +e
+          cargo mutants --no-default-features \
+            -f src/lib.rs -f src/x509.rs \
+            --jobs 4 --timeout 180 --baseline run \
+            --output mutants.out \
+            -- --lib --test mutant_killers
+          echo "cargo-mutants exit: $?"
+          python3 ../../tools/mutants-miri/summarize.py mutants.out rout-verify-pure
+
+  mutants-rout-models:
+    name: mutants rout-models
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain and cargo-mutants
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install cargo-mutants --version "$CARGO_MUTANTS_VERSION" --locked
+          cargo mutants --version
+      - name: Mutants over rout-models exhaustive explorer + models
+        working-directory: crates/rout-models
+        run: |
+          set +e
+          cargo mutants \
+            -f src/lib.rs \
+            --jobs 4 --timeout 180 --baseline run \
+            --output mutants.out \
+            -- --lib --test mutant_killers
+          echo "cargo-mutants exit: $?"
+          python3 ../../tools/mutants-miri/summarize.py mutants.out rout-models
+
+  mutants-crypto-pure:
+    name: mutants rout-crypto-core pure policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain and cargo-mutants
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install cargo-mutants --version "$CARGO_MUTANTS_VERSION" --locked
+          cargo mutants --version
+      - name: Mutants over pkce/secret/session/fapi/hash (default features = pure)
+        working-directory: crates/rout-crypto-core
+        run: |
+          set +e
+          cargo mutants \
+            -f src/pkce.rs -f src/secret.rs -f src/session.rs \
+            -f src/fapi.rs -f src/hash.rs \
+            --jobs 4 --timeout 300 --baseline run \
+            --output mutants.out \
+            -- --lib --test mutant_killers
+          echo "cargo-mutants exit: $?"
+          python3 ../../tools/mutants-miri/summarize.py mutants.out rout-crypto-core-pure
+
+  miri-pure:
+    name: miri pure parser/policy units
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Miri needs nightly; the exact nightly is recorded in the log
+      # (rustc -vV) because a floating nightly is the only supported
+      # Miri distribution channel. Pin a dated nightly before this
+      # job could ever become a required check.
+      - name: Install nightly + Miri
+        run: |
+          rustup toolchain install nightly --profile minimal --component miri --no-self-update
+          cargo +nightly miri --version
+          rustc +nightly -vV
+      - name: Miri rout-verify pure core
+        working-directory: tools/rout-verify
+        run: cargo +nightly miri test --locked --no-default-features --lib --test mutant_killers
+      - name: Miri rout-models
+        working-directory: crates/rout-models
+        run: cargo +nightly miri test --locked --lib --test mutant_killers
+      - name: Miri rout-crypto-core pure modules (filtered) + killer tests
+        working-directory: crates/rout-crypto-core
+        run: |
+          cargo +nightly miri test --locked --lib -- \
+            pkce:: secret:: session:: fapi:: hash::
+          cargo +nightly miri test --locked --test mutant_killers

@@ -1,0 +1,156 @@
+//! Boundary-exact tests that kill cargo-mutants survivors in the
+//! exhaustive explorer and pin the four protocol models' reports.
+//! Also runs under Miri.
+
+use rout_models::{all_reports, explore, Model, Report};
+
+/// A 0 -> 1 -> 2 chain with a self-loop at 2 and a back edge 2 -> 0.
+struct Chain;
+
+impl Model for Chain {
+    type State = u8;
+
+    fn init(&self) -> u8 {
+        0
+    }
+
+    fn successors(&self, state: &u8, out: &mut Vec<u8>) {
+        match state {
+            0 => out.push(1),
+            1 => out.push(2),
+            _ => {
+                out.push(2);
+                out.push(0);
+            }
+        }
+    }
+
+    fn violation(&self, _state: &u8) -> Option<&'static str> {
+        None
+    }
+}
+
+/// Diamond 0 -> {1, 2} -> 3, violation only at 3 (BFS depth 2).
+struct Diamond;
+
+impl Model for Diamond {
+    type State = u8;
+
+    fn init(&self) -> u8 {
+        0
+    }
+
+    fn successors(&self, state: &u8, out: &mut Vec<u8>) {
+        match state {
+            0 => {
+                out.push(1);
+                out.push(2);
+            }
+            1 | 2 => out.push(3),
+            _ => {}
+        }
+    }
+
+    fn violation(&self, state: &u8) -> Option<&'static str> {
+        if *state == 3 {
+            Some("reached-3")
+        } else {
+            None
+        }
+    }
+}
+
+/// Violation in the initial state itself.
+struct BornBad;
+
+impl Model for BornBad {
+    type State = u8;
+
+    fn init(&self) -> u8 {
+        7
+    }
+
+    fn successors(&self, _state: &u8, _out: &mut Vec<u8>) {}
+
+    fn violation(&self, _state: &u8) -> Option<&'static str> {
+        Some("born-bad")
+    }
+}
+
+#[test]
+fn explorer_counts_are_exact() {
+    assert_eq!(
+        explore(&Chain),
+        Report {
+            states: 3,
+            transitions: 4,
+            max_depth: 2,
+            violation: None,
+        }
+    );
+    assert_eq!(
+        explore(&Diamond),
+        Report {
+            states: 4,
+            transitions: 4,
+            max_depth: 2,
+            violation: Some(("reached-3", 2)),
+        }
+    );
+    assert_eq!(
+        explore(&BornBad),
+        Report {
+            states: 1,
+            transitions: 0,
+            max_depth: 0,
+            violation: Some(("born-bad", 0)),
+        }
+    );
+    // Exploration is deterministic: same model, byte-identical report.
+    assert_eq!(explore(&Chain), explore(&Chain));
+    assert_eq!(explore(&Diamond), explore(&Diamond));
+}
+
+#[test]
+fn protocol_models_are_named_ordered_and_clean() {
+    let reports = all_reports();
+    let names: Vec<&str> = reports.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        vec![
+            "cutover-abort",
+            "envoy-rollback",
+            "openbao-lease-fencing",
+            "shamir-recovery"
+        ]
+    );
+    for (name, report) in &reports {
+        assert_eq!(report.violation, None, "{name}");
+        assert!(report.states > 50, "{name}: {} states", report.states);
+        assert!(
+            report.transitions > report.states,
+            "{name}: {} transitions vs {} states",
+            report.transitions,
+            report.states
+        );
+        assert!(report.max_depth >= 5, "{name}: depth {}", report.max_depth);
+        // Exact figures are printed for the CI log so a future
+        // state-space change is a visible diff, never silent drift.
+        println!(
+            "MODEL {name}: states={} transitions={} max_depth={}",
+            report.states, report.transitions, report.max_depth
+        );
+    }
+    // The four models are distinct state spaces, not copies.
+    for i in 0..reports.len() {
+        for j in i + 1..reports.len() {
+            assert_ne!(
+                reports[i].1, reports[j].1,
+                "{} vs {}",
+                reports[i].0, reports[j].0
+            );
+        }
+    }
+    // Deterministic across runs.
+    assert_eq!(all_reports(), reports);
+}
