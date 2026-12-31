@@ -1,0 +1,17 @@
+[package]
+name = "rout-genesis-v0"
+version = "0.1.0-rc2"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+description = "ROUT Genesis v0: cross-domain 2-of-3, no domain holds >=2 shares (FROST Ed25519 subset, ML-DSA-65 quorum), OIDC builder quorum, C2SP witness timelock, TUF assurance_tier, one-way ratchet. No hardware claim."
+
+[dependencies]
+curve25519-dalek = { version = "=4.1.3", default-features = false, features = ["alloc"] }
+sha2 = { version = "=0.10.9", default-features = false }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["alloc"] }
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+unsafe_code = "forbid"
