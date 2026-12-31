@@ -27,11 +27,15 @@ jobs:
           GITLEAKS_VERSION=8.24.3
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | sudo tar -xz -C /usr/local/bin gitleaks
-      - name: fmt + clippy + test
+      - name: fmt
+        working-directory: crates/rout-fase2-seams
+        run: cargo fmt --check
+      - name: clippy
+        working-directory: crates/rout-fase2-seams
+        run: cargo clippy --all-targets --release --locked -- -D warnings
+      - name: test + examples
         working-directory: crates/rout-fase2-seams
         run: |
-          cargo fmt --check
-          cargo clippy --all-targets --release --locked -- -D warnings
           cargo test --release --locked
           cargo build --release --locked --examples
       - name: zero-disk gate (strace, 10000 mails)
