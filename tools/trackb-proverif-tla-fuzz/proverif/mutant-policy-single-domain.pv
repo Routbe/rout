@@ -39,4 +39,5 @@ query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
 process
   new v1: bitstring;
   ((!verifier) |
-   out(c, (v1, sign(cat(epoch1, v1), skLog), skD1)))
+   out(c, (v1, sign(cat(epoch1, v1), skLog), skD1)) |
+   out(c, (pk(skLog), pk(skD1), pk(skD2))))

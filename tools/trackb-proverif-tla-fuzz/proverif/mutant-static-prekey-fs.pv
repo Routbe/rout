@@ -59,4 +59,5 @@ let recipient =
 query attacker(payloadSecret).
 process
   ((!sender) | (!recipient) |
+   out(c, (pk(skS), pk(skR), kem_pk(xsk), kem_pk(msk))) |
    (phase 1; out(c, (skS, skR, xsk, msk))))

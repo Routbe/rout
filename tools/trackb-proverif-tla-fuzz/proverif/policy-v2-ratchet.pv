@@ -124,4 +124,5 @@ process
    (!verifier(epoch2, tier1, pin2)) |
    (!verifier(epoch3, tier2, pin3)) |
    (!verifier(epoch4, tier2, pin4)) |
-   out(c, (v1, v2, v3, v4)))
+   out(c, (v1, v2, v3, v4)) |
+   out(c, (pk(skLog), pk(skD1), pk(skD2), pk(skD3))))

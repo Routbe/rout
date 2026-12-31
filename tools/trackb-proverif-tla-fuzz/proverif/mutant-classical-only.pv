@@ -62,4 +62,4 @@ let recipient =
   out(c, h(payload)).
 
 query attacker(payloadSecret).
-process ((!sender) | (!recipient))
+process ((!sender) | (!recipient) | out(c, (pk(skS), pk(skR))))

@@ -152,4 +152,5 @@ process
    (!sender(secretX, leakX)) |
    (!sender(secretM, leakM)) |
    (!recipient) |
+   out(c, (pk(skS), pk(skR))) |
    (phase 1; out(c, (skS, skR))))

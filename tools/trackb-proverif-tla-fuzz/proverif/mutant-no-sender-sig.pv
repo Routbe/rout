@@ -61,4 +61,4 @@ let recipient =
 query spk: bitstring, rpk: bitstring, ph: bitstring, tr: bitstring;
   event(RecipientAccepted(spk, rpk, ph, tr)) ==>
   event(SenderSent(spk, rpk, ph, tr)).
-process ((!sender) | (!recipient))
+process ((!sender) | (!recipient) | out(c, (pk(skS), pk(skR))))

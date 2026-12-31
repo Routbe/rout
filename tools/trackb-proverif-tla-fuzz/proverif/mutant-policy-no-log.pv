@@ -42,4 +42,4 @@ query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
   event(LogBound(e, v)).
 process
   new vFork: bitstring;
-  ((quorum(vFork)) | (!verifier))
+  ((quorum(vFork)) | (!verifier) | out(c, (pk(skD1), pk(skD2))))
