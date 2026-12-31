@@ -34,7 +34,7 @@ jobs:
         working-directory: crates/rout-fase2-seams
         run: |
           set +e
-          cargo clippy --all-targets --release --locked -- -D warnings 2>&1 | tee /tmp/clippy.log
+          cargo clippy --color=never --all-targets --release --locked -- -D warnings 2>&1 | tee /tmp/clippy.log
           rc=${PIPESTATUS[0]}
           echo "::error file=crates/rout-fase2-seams/src/lib.rs,line=1::$(rustc --version) $(cargo clippy --version)"
           grep -E 'error(\[|:)' /tmp/clippy.log | head -20 | while IFS= read -r line; do echo "::error file=crates/rout-fase2-seams/src/lib.rs,line=2::$line"; done
