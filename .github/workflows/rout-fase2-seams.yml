@@ -1,0 +1,90 @@
+name: rout-fase2-seams
+# Track E Fase2 interop + zero-disk + chaos + clean-room gates.
+# Isolated paths only; production gen59 frozen. ROUT / Delplanche.
+on:
+  pull_request:
+    paths:
+      - "crates/rout-fase2-seams/**"
+      - "scripts/fase2/**"
+      - ".github/workflows/rout-fase2-seams.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seams:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - name: Install interop tools (GnuPG, Sequoia, qpdf, OpenSSL, Postfix, OpenSMTPD, strace, gitleaks)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gnupg qpdf openssl strace
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sequoia-sq \
+            || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sq
+          GITLEAKS_VERSION=8.24.3
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: fmt
+        working-directory: crates/rout-fase2-seams
+        run: cargo fmt --check
+      - name: clippy
+        working-directory: crates/rout-fase2-seams
+        run: |
+          set +e
+          cargo clippy --color=never --all-targets --release --locked -- -D warnings 2>&1 | tee /tmp/clippy.log
+          rc=${PIPESTATUS[0]}
+          echo "::error file=crates/rout-fase2-seams/src/lib.rs,line=1::$(rustc --version) $(cargo clippy --version)"
+          grep -E 'error(\[|:)' /tmp/clippy.log | head -20 | while IFS= read -r line; do echo "::error file=crates/rout-fase2-seams/src/lib.rs,line=2::$line"; done
+          grep -E '^ *-->' /tmp/clippy.log | head -20 | while IFS= read -r line; do echo "::error file=crates/rout-fase2-seams/src/lib.rs,line=3::$line"; done
+          exit $rc
+      - name: test + examples
+        working-directory: crates/rout-fase2-seams
+        run: |
+          cargo test --release --locked
+          cargo build --release --locked --examples
+      - name: zero-disk gate (strace, 10000 mails)
+        run: bash scripts/fase2/zero_disk_gate.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench 10000
+      - name: chaos (SIGKILL / OOM; clock+quota in unit tests)
+        run: bash scripts/fase2/chaos.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench
+      - name: interop (GnuPG/Sequoia/qpdf/OpenSSL/Postfix/OpenSMTPD)
+        run: |
+          set +e
+          bash scripts/fase2/interop.sh 2>&1 | tee /tmp/interop.log
+          rc=${PIPESTATUS[0]}
+          grep -E '^([a-z_]+=(PASS|FAIL|BLOCKED)|sq_log:)' /tmp/interop.log | while IFS= read -r line; do echo "::error file=scripts/fase2/interop.sh,line=1::$line"; done
+          exit $rc
+      - name: Postfix config check (sequential; conflicts with OpenSMTPD)
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postfix
+          mkdir -p /tmp/postfix-check
+          printf 'myhostname = mail.routmail.eu\nsmtpd_tls_security_level = encrypt\n' > /tmp/postfix-check/main.cf
+          postfix -c /tmp/postfix-check check && echo "postfix=PASS"
+          sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y postfix
+      - name: OpenSMTPD config check (sequential)
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y opensmtpd
+          printf 'listen on lo port 2525\naction "local" mbox\nmatch for local action "local"\n' > /tmp/smtpd.conf
+          echo routmail.eu | sudo tee /etc/mailname >/dev/null; sudo touch /etc/aliases
+          smtpd -n -f /tmp/smtpd.conf 2>&1 | tee /tmp/smtpd.log; rc=${PIPESTATUS[0]}
+          grep -E '.' /tmp/smtpd.log | head -5 | while IFS= read -r line; do echo "::error file=/tmp/smtpd.conf,line=1::smtpd_log: $line"; done
+          [ "$rc" = 0 ] && echo "opensmtpd=PASS"
+          exit $rc
+      - name: cargo-vet
+        working-directory: crates/rout-fase2-seams
+        run: |
+          cargo install cargo-vet --locked --version 0.10.2
+          cargo vet check --locked
+      - name: cargo-deny
+        working-directory: crates/rout-fase2-seams
+        run: |
+          set +e
+          cargo install cargo-deny --locked 2>&1 | tail -5
+          cargo deny check 2>&1 | tee /tmp/deny.log; rc=${PIPESTATUS[0]}
+          grep -E 'error|warning' /tmp/deny.log | head -10 | while IFS= read -r line; do echo "::error file=crates/rout-fase2-seams/deny.toml,line=1::deny_log: $line"; done
+          exit $rc
+      - name: gitleaks (crate)
+        working-directory: crates/rout-fase2-seams
+        run: gitleaks detect --no-git --source . --redact --exit-code 1

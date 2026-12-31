@@ -1,0 +1,11 @@
+[package]
+name = "rout-fase2-seams"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT Fase2 caller-seam closure: policy persistence/pinning, resolver/OpenPGP, CMS/X509/VOPRF rate-limit, zero-disk mail router. Sans-IO core, zero dependencies."
+
+[dependencies]
+
+[profile.release]
+overflow-checks = true
