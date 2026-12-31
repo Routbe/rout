@@ -116,13 +116,14 @@ jobs:
       - name: Download Caddy (pinned release, checksum-verified)
         run: |
           base="https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}"
-          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/caddy.tar.gz" \
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/caddy_${CADDY_VERSION}_linux_amd64.tar.gz" \
             "$base/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
           curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/caddy_checksums.txt" \
             "$base/caddy_${CADDY_VERSION}_checksums.txt"
           cd "$RUNNER_TEMP"
-          grep "caddy_${CADDY_VERSION}_linux_amd64.tar.gz" caddy_checksums.txt | sha256sum --check --strict
-          tar -xzf caddy.tar.gz caddy
+          # Caddy publishes SHA-512 checksums (not SHA-256).
+          grep "caddy_${CADDY_VERSION}_linux_amd64.tar.gz" caddy_checksums.txt | sha512sum --check --strict
+          tar -xzf "caddy_${CADDY_VERSION}_linux_amd64.tar.gz" caddy
           ./caddy version
 
       - name: "Caddy PQ edge (curves x25519mlkem768): MLKEM-only dial must PASS"
