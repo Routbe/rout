@@ -54,7 +54,7 @@ run_op() { # label bin mode
 
 echo "== leaky canary MUST be flagged"
 run_op canary "$BIN_DEFAULT" canary
-grep -q "Conditional jump or move depends on uninitialised" "$WORK/canary.log" \
+grep -q "depends on uninitialised\|Use of uninitialised value" "$WORK/canary.log" \
   || { echo "FAIL: canary not flagged; gate broken" >&2; exit 1; }
 echo "canary flagged OK"
 
