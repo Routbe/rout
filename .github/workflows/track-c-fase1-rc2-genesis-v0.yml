@@ -1,0 +1,76 @@
+name: track-c-fase1-rc2-genesis-v0
+on:
+  pull_request:
+    paths:
+      - "docs/track-c-fase1-rc2-genesis-v0-20261231/**"
+      - ".github/workflows/track-c-fase1-rc2-genesis-v0.yml"
+permissions:
+  contents: read
+jobs:
+  rust-and-rehearsal:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub OIDC leg evidence (leg 1 availability, token never printed)
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, base64
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=rout-genesis-v0"
+          req = urllib.request.Request(url, headers={"Authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(req))["value"]
+          payload = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          assert claims["iss"] == "https://token.actions.githubusercontent.com", claims["iss"]
+          assert claims["repository"] == os.environ["GITHUB_REPOSITORY"], claims["repository"]
+          print(f"PASS leg1 GitHub OIDC available iss={claims['iss']} repo={claims['repository']} ref={claims.get('ref')}")
+          print("NOTE leg2 EU-KMS + leg3 owner enclave unavailable here: genesis BLOCKED/OWNER-ONLY")
+          PY
+      - name: cargo test (locked)
+        working-directory: docs/track-c-fase1-rc2-genesis-v0-20261231/genesis-v0
+        run: cargo test --locked
+      - name: build + cross-domain simulation (separate leg processes, NOT genesis)
+        working-directory: docs/track-c-fase1-rc2-genesis-v0-20261231
+        run: |
+          cargo build --locked --manifest-path genesis-v0/Cargo.toml
+          sh scripts/cross_domain_sim.sh genesis-v0/target/debug
+      - name: Nitrokey GPG bridge simulation (software key, interface only)
+        working-directory: docs/track-c-fase1-rc2-genesis-v0-20261231
+        run: sh scripts/gpg_bridge_sim.sh
+  kit-container-a:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh docs/track-c-fase1-rc2-genesis-v0-20261231/scripts/build-kit.sh docs/track-c-fase1-rc2-genesis-v0-20261231/kit /tmp/kit.tar
+      - uses: actions/upload-artifact@v4
+        with: { name: kit-a, path: /tmp/kit.tar }
+  kit-container-b:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh docs/track-c-fase1-rc2-genesis-v0-20261231/scripts/build-kit.sh docs/track-c-fase1-rc2-genesis-v0-20261231/kit /tmp/kit.tar
+      - uses: actions/upload-artifact@v4
+        with: { name: kit-b, path: /tmp/kit.tar }
+  kit-compare:
+    needs: [kit-container-a, kit-container-b]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kit-a, path: a }
+      - uses: actions/download-artifact@v4
+        with: { name: kit-b, path: b }
+      - run: |
+          cmp a/kit.tar b/kit.tar && echo "PASS USB-kit double-container 0-byte diff"
+          sha256sum a/kit.tar b/kit.tar
+  playwright-cls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python3 docs/track-c-fase1-rc2-genesis-v0-20261231/scripts/cls_playwright.py docs/track-c-fase1-rc2-genesis-v0-20261231/site/index.html
