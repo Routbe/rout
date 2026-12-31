@@ -28,7 +28,7 @@ else R[gnupg]=BLOCKED; R[gnupg_packets]=BLOCKED; fi
 if command -v sq >/dev/null; then
   sq key generate --help >"$WORK/sq-gen.log" 2>&1 || true
   SQ_OK=0
-  sq key generate --userid fase2@routmail.eu --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1 && SQ_OK=1
+  sq key generate --userid fase2@routmail.eu --output "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1 && SQ_OK=1
   [ "$SQ_OK" = 1 ] || sq key generate --own-key --without-password --name 'ROUT Fase2' --email fase2@routmail.eu --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1 && SQ_OK=1
   if [ "$SQ_OK" = 1 ] && [ -s "$WORK/sq.asc" ]; then
     "$PGP_BIN" "$WORK/sq.asc" | tee "$WORK/sq.txt" && R[sequoia]=PASS || R[sequoia]=FAIL
