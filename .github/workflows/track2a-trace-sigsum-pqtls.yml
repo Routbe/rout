@@ -125,7 +125,7 @@ jobs:
           tar -xzf caddy.tar.gz caddy
           ./caddy version
 
-      - name: Caddy PQ edge (curves x25519mlkem768): MLKEM-only dial must PASS
+      - name: "Caddy PQ edge (curves x25519mlkem768): MLKEM-only dial must PASS"
         working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/caddy-pq-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-pq-config"
@@ -139,7 +139,7 @@ jobs:
           "$RUNNER_TEMP/pqtls" dial localhost:18443 x25519
           kill "$(cat "$RUNNER_TEMP/caddy-pq.pid")"
 
-      - name: Caddy classical-only edge: MLKEM-only dial must FAIL (negative)
+      - name: "Caddy classical-only edge: MLKEM-only dial must FAIL (negative)"
         working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/caddy-classical-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-classical-config"
