@@ -1,0 +1,37 @@
+# ROUT Track A: LLVM/objdump assembly audit (static complement to
+# Draft #393 ctgrind). Draft-only, path-filtered, no deploy, no live
+# wiring, gen59 frozen, 0 merges. Attribution: ROUT / Delplanche.
+name: assembly-audit-ci
+on:
+  pull_request:
+    paths:
+      - "tools/rout-assembly-audit-ci/**"
+      - ".github/workflows/assembly-audit-ci.yml"
+  push:
+    branches: ["draft/**"]
+    paths:
+      - "tools/rout-assembly-audit-ci/**"
+      - ".github/workflows/assembly-audit-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assembly-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install LLVM + binutils (both disassemblers, fail-closed)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm binutils
+          llvm-objdump --version | head -2
+          objdump --version | head -1
+      - name: Pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: Assembly audit (ct subjects branchless, canaries flagged)
+        run: bash tools/rout-assembly-audit-ci/run.sh
