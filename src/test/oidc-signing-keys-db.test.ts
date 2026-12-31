@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const db = new PGlite();
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
     return (await db.query(text, values)).rows;

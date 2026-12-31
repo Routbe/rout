@@ -3,7 +3,7 @@
  * app's registered webhook. Secrets are sealed (AES-256-GCM, key derived from the
  * provider KEK); URLs must pass `webhookUrlAllowed` (https, no private hosts).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { emailUpdatedEvent, signWebhook, webhookUrlAllowed, type BulkChange } from "@/lib/oauth/backchannel";
 import type { WebhookDelivery } from "@/lib/oauth/email-push";
 import { assertPublicHost } from "@/lib/safe-fetch.server";
@@ -67,7 +67,7 @@ export async function deliverEmailUpdated(userId: string, changes: BulkChange[])
   if (!changes.length) return result;
   const ids = changes.map((c) => c.clientId);
   // Apps this member gave the e-mail scope, read for this member (db/0228).
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const rows = ((await withDbContext({ userId, workspaceId: null }, () =>
     sql`select client_id, url as backchannel_webhook_url, secret_sealed as backchannel_webhook_secret_sealed,
           secret_iv as backchannel_webhook_secret_iv from public.rout_oauth_email_webhook_targets(${ids})`)) as Record<string, unknown>[]);

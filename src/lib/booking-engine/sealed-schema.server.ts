@@ -3,7 +3,7 @@
  * before the reviewed EXPAND migration is applied on Neon, so every sealed write path asks this
  * first and fails closed ("unavailable") instead of writing anywhere else. Cached for 60 s.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 let probe: { ok: boolean; at: number } | null = null;
 

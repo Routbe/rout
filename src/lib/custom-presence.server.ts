@@ -1,5 +1,5 @@
 /** Custom live status storage: hashed API keys, ephemeral status and privacy rules. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { DEFAULT_RULES, PRESENCE_TTL_SECONDS, expiresAtFor, visibleStatus, type PresencePayload, type PresenceRules, type StoredStatus } from "./custom-presence";
 
 type Row = Record<string, unknown>;

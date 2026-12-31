@@ -8,9 +8,9 @@
  * `pending` instead of claiming `active` at a provider that no longer
  * receives the domain's mail. Reserved system names fail closed.
  */
-import { sql } from "@/lib/neon";
-import { APP_DOMAINS, aliasAddress, cleanHandle, type AppDomain } from "./app-domains";
-import { isReservedSlug } from "./reserved-slugs";
+import { sql } from "@/shared/platform/neon";
+import { APP_DOMAINS, aliasAddress, cleanHandle, type AppDomain } from "@/shared/lib/app-domains";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 
 type Row = Record<string, unknown>;
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/neon", () => ({ sql: { query } }));
+vi.mock("@/shared/platform/neon", () => ({ sql: { query } }));
 import { calendarEntries, calendarSitemapPath, profileEntries, readSitemapPages, sitemapResponse, SITEMAP_PAGE_SIZE } from "@/lib/sitemap-index.server";
 import { buildSitemapXml } from "@/lib/sitemap";
 

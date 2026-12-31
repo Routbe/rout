@@ -1,7 +1,7 @@
 import { BadgeCheck } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** "Maart 2026" in de actieve taal; leeg wanneer de datum ontbreekt. */
 export function monthYear(value: string | null | undefined, locale: string): string {

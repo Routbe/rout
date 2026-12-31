@@ -3,12 +3,12 @@ import { profilePreviewPath } from "@/lib/profile-preview";
 import { useState } from "react";
 import { ExternalLink, Share2 } from "lucide-react";
 import { InfoHint } from "@/components/InfoHint";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { SocialPreview } from "@/components/dashboard/SocialPreview";
 import { ShareImageFormats } from "@/components/studio/ShareImageFormats";
 import { suggestMetaDescription, suggestMetaTitle, suggestOgImage } from "@/lib/share-suggestions";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   BIO_LOCALES,
   BIO_LOCALE_LABEL,

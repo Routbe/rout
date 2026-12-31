@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/components/profile/ProfileView", () => ({ ProfileView: () => <div data-testid="live-preview" /> }));
 import { MobileStudioStage } from "./MobileStudioStage";
-import type { ProfileRecord } from "@/lib/profile";
+import type { ProfileRecord } from "@/shared/lib/profile";
 
 const tabs = [{ id: "links", icon: "content", label: "Inhoud" }, { id: "design", icon: "design", label: "Design" }] as const;
 const stage = (onTabChange = vi.fn(), onExpand = vi.fn()) =>

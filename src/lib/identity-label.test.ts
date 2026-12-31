@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeJwtPayload, pickIdentityLabel } from "./identity-label";
+import { decodeJwtPayload, pickIdentityLabel } from "@/shared/lib/identity-label";
 
 describe("identity labels", () => {
   it("prefers email for Google", () => {

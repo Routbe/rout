@@ -27,8 +27,8 @@ export const Route = createFileRoute("/api_/ai/rewrite")({
         if (!text) return Response.json({ error: "invalid" }, { status: 400, headers: noStore });
 
         const { REWRITE_RATE, REWRITE_RATE_HOURLY } = await import("@/lib/qa/style-mask");
-        const { clientIp, hitRateLimit } = await import("@/lib/rate-limit-db.server");
-        const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { clientIp, hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
+        const { tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const ip = clientIp(request);
         const minute = await hitRateLimit("qa-rewrite", ip, REWRITE_RATE, { failClosed: true });
         const hour = minute.ok ? await hitRateLimit("qa-rewrite-hour", ip, REWRITE_RATE_HOURLY, { failClosed: true }) : minute;

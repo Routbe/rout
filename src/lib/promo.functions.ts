@@ -10,7 +10,7 @@ export const validatePromoCode = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ code: z.string().max(64) }).parse(data))
   .handler(async ({ data }) => {
-    const { resolvePromo } = await import("./promo.server");
+    const { resolvePromo } = await import("@/shared/platform/promo.server");
     const promo = await resolvePromo(data.code);
     if (!promo) return { ok: false as const, reason: "invalid" as const };
     return { ok: true as const, promo };

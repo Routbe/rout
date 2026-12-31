@@ -18,8 +18,8 @@ vi.mock("@/lib/eudi/keys.server", () => ({
   newDpopNonce: async () => "srv-nonce",
   checkCNonce: async () => true,
 }));
-vi.mock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
+vi.mock("@/shared/platform/neon", () => ({
   sql: async (_s: TemplateStringsArray, ...values: unknown[]) => {
     if (_s.join("?").includes("rout_dpop_jti_claim")) {
       shared.claims.push(values);

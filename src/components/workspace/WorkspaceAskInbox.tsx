@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, Loader2, Lock, MessageSquareLock, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Textarea } from "@/shared/ui/textarea";
 import { MasterKeyRecoveryCard } from "@/components/booking/SealedBookingDetails";
 import { b64uDecode, b64uEncode } from "@/lib/booking-engine/sealed-booking";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { withSudo } from "@/lib/auth/sudo-client";
 import {
   declineWsInboxQuestion, getWsInbox, initWsInboxKey, publishWsInboxQuestion, replyWsInboxQuestion, setWsAskEnabled,

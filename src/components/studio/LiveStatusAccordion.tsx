@@ -1,17 +1,17 @@
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { useSnapchatCallback } from "./SnapchatPanel";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { StatusContentSettings } from "@/components/dashboard/editor/StatusSettings";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { LiveIntegrations, useLiveIntegrationCount } from "@/components/studio/LiveIntegrations";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import { PresenceComposer } from "@/components/qa/PresenceComposer";
 import { ActivePulses } from "@/components/presence/ActivePulses";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 import type { ReactNode } from "react";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;

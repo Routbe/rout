@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Clock, Copy, Loader2, Lock, Mail, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db/client";
 import { getForwardingState, requestForwardingChange } from "@/lib/forwarding.functions";
 import { getMyAccount } from "@/lib/account.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** username@rout.be forwarding configuration — Early Believer / verified members only. */
 export function EmailForwardingPanel() {

@@ -8,7 +8,7 @@
  */
 import { expectedProof, txtRecordName, unquoteTxt } from "./proofs";
 import { pinnedOutboundFetch, validateOutboundUrl } from "@/lib/security/ssrf-guard.server";
-import { EU_DOH_ENDPOINTS, decodeDohResponse, dohQuery, dohWireUrl } from "@/lib/doh-eu.server";
+import { EU_DOH_ENDPOINTS, decodeDohResponse, dohQuery, dohWireUrl } from "@/shared/platform/doh-eu.server";
 
 export type ProofResult = { status: "present" } | { status: "absent"; reason: string } | { status: "error"; reason: string };
 

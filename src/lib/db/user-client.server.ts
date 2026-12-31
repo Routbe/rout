@@ -6,9 +6,9 @@
  * user-owned tables are still narrowed to the acting member so a missing
  * `.eq("user_id", ...)` cannot leak another account's data.
  */
-import { createDbClient } from "./builder";
+import { createDbClient } from "@/shared/platform/db-builder";
 import { executeDescriptor, executeRpc } from "./execute.server";
-import type { QueryDescriptor } from "./types";
+import type { QueryDescriptor } from "@/shared/platform/db-types";
 
 /** Ownership column per table; tables absent here are used as-is. */
 const OWNER_COLUMN: Record<string, string> = {

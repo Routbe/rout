@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getQaPublic } from "@/lib/questions.functions";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { QaAskPage } from "@/components/qa/QaAskPage";
 import { qaAskHead } from "@/components/qa/qa-head";
 

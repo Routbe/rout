@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { DIDIT_MONTHLY_LIMIT, normalizeRealName, type IdentityProvider } from "./identity-rules";
 import { isLegalProvider, verificationDecision } from "./identity-tiers";
 import { readPepper } from "@/lib/kyc/pepper.server";

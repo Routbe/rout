@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { siInstagram, siSnapchat, siWhatsapp } from "@/utils/simple-icon-paths";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export type AppBrand = "snapchat" | "instagram" | "whatsapp";
 

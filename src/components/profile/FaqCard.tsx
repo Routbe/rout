@@ -5,9 +5,9 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
+} from "@/shared/ui/accordion";
 import type { FaqConfig } from "@/lib/interactions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Publieke FAQ: inklapbare vraag/antwoord-lijst. */
 export function FaqCard({ config, style }: { config: FaqConfig; style?: CSSProperties }) {

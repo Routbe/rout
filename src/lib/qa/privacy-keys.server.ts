@@ -6,7 +6,7 @@
  * each other. Without the secret, nothing stored can be reversed to an IP,
  * device or account; abuse and rate-limit keys also rotate on their own.
  */
-import { abuseEpoch, dayEpoch } from "./privacy-keys";
+import { abuseEpoch, dayEpoch } from "@/shared/platform/privacy-keys";
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

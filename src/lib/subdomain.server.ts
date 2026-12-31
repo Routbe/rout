@@ -10,7 +10,7 @@
  * redirected) to the member's public profile so the subdomain stays visible in
  * the address bar.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { edgeRedirectTarget, parseEdgeHost } from "./subdomain-edge";
 
 const ROOT_DOMAINS = ["rout.be"];

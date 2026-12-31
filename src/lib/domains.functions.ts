@@ -155,7 +155,7 @@ export const claimDomainAsHandle = createServerFn({ method: "POST" })
     await updateDomainStatus(row.id as string, check.cnameFound ? "verified" : "pointing", true);
 
     const handle = String(row.domain).toLowerCase();
-    const { isHandleAvailableFor } = await import("./handle-namespace.server");
+    const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
     if (!(await isHandleAvailableFor(handle, context.userId))) {
       throw new Error("Deze naam is al in gebruik binnen ROUT.");
     }

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { canonicalIp, clientIp, isLoopbackIp, isTrustedPeer, parseTrustedPeers, peerIp, sanitizeSelfhostForwardingHeaders, trustedClientIp } from "./client-ip";
+import { canonicalIp, clientIp, isLoopbackIp, isTrustedPeer, parseTrustedPeers, peerIp, sanitizeSelfhostForwardingHeaders, trustedClientIp } from "@/shared/platform/client-ip";
 
 const req = (headers: Record<string, string>) => new Request("https://rout.be/api/x", { headers });
 

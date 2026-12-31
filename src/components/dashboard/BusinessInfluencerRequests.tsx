@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Building2, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import {
   getMyBusinessRequest,
   getMyInfluencerRequest,
@@ -22,7 +22,7 @@ import {
   getMyApprovedHandles,
   claimApprovedHandle,
 } from "@/lib/verification-requests.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Twee rustige, kleine knoppen onder de gewone verificatie:

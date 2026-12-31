@@ -20,7 +20,7 @@ export const beginCardStepUpFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ action: actionInput }).strict().parse(d ?? {}))
   .handler(async ({ data, context }): Promise<CardStepUpStart> => {
     await noStore();
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-step-up-begin", context.userId, { limit: 20, windowSec: 600 }, { failClosed: true }).catch(() => ({ ok: false }));
     if (!limit.ok) return { status: "limited" };
     const { beginCardStepUp } = await import("./card-step-up.server");
@@ -42,7 +42,7 @@ export const cardStepUpTapFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ p: z.string().max(64), m: z.string().max(64) }).strict().parse(d))
   .handler(async ({ data, context }): Promise<{ status: "done" | "denied" | "limited" }> => {
     await noStore();
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-step-up-tap", context.userId, { limit: 10, windowSec: 600 }, { failClosed: true }).catch(() => ({ ok: false }));
     if (!limit.ok) return { status: "limited" };
     const { completeCardStepUpTap } = await import("@/lib/vault/sdm-tap.server");

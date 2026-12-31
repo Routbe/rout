@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api_/badge/verify")({
         const { requestingHost, hostMatchesDomains, ROUT_HOSTS } = await import("@/lib/agent/badge-origin");
         const host = requestingHost(origin, request.headers.get("referer"));
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           const rows = (await sql`
             select p.id
               from public.profiles p

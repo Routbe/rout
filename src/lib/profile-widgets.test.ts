@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { daysUntilBirthday, musicEmbed, parseWidgetConfig, postEmbed, videoEmbed } from "./profile-widgets";
-import { blockDisplay } from "./profile";
+import { daysUntilBirthday, musicEmbed, parseWidgetConfig, postEmbed, videoEmbed } from "@/shared/lib/profile-widgets";
+import { blockDisplay } from "@/shared/lib/profile";
 
 describe("profile widgets", () => {
   it("counts days to the next birthday, rolling to next year", () => {
@@ -36,7 +36,7 @@ describe("profile widgets", () => {
 
 describe("visual widget rules", () => {
   it("countdown: birthdays repeat yearly, events count down once", async () => {
-    const { countdownDays } = await import("./profile-widgets");
+    const { countdownDays } = await import("@/shared/lib/profile-widgets");
     const now = new Date(2026, 10, 5);
     expect(countdownDays({ date: "1990-11-03" }, now)).toBe(363);
     expect(countdownDays({ date: "2026-11-03", mode: "event" }, now)).toBe(-2);
@@ -45,7 +45,7 @@ describe("visual widget rules", () => {
   });
 
   it("validates widget links per kind", async () => {
-    const { checkWidgetUrl } = await import("./profile-widgets");
+    const { checkWidgetUrl } = await import("@/shared/lib/profile-widgets");
     expect(checkWidgetUrl("wg_post", "")).toBe("empty");
     expect(checkWidgetUrl("wg_post", "http://x.com/a/status/1")).toBe("not_https");
     expect(checkWidgetUrl("wg_post", "https://x.com/a/status/1")).toBe("ok");
@@ -56,7 +56,7 @@ describe("visual widget rules", () => {
   });
 
   it("a widget stays hidden until it has what it needs", async () => {
-    const { isWidgetReady } = await import("./profile-widgets");
+    const { isWidgetReady } = await import("@/shared/lib/profile-widgets");
     expect(isWidgetReady("wg_weather", {})).toBe(false);
     expect(isWidgetReady("wg_clock", { place: { name: "Gent", lat: 51.05, lon: 3.72, timezone: "Europe/Brussels" } })).toBe(true);
     expect(isWidgetReady("wg_text", { text: "   " })).toBe(false);
@@ -64,7 +64,7 @@ describe("visual widget rules", () => {
   });
 
   it("one city is shared by weather, clock and map", async () => {
-    const { applySharedPlace, sharedWidgetPlace, parseWidgetConfig } = await import("./profile-widgets");
+    const { applySharedPlace, sharedWidgetPlace, parseWidgetConfig } = await import("@/shared/lib/profile-widgets");
     const gent = { name: "Gent", lat: 51.05, lon: 3.72, timezone: "Europe/Brussels" };
     const blocks = [
       { id: "a", kind: "wg_weather", value: "{}" },
@@ -85,7 +85,7 @@ describe("logo bar under the bio", () => {
   const link = (id: string, display?: "button" | "icon" | "both") => ({ id, kind: "website", label: id, value: `https://${id}.be`, ...(display ? { display } : {}) });
 
   it("counts only visible links shown as a logo", async () => {
-    const { countLogoLinks } = await import("./profile");
+    const { countLogoLinks } = await import("@/shared/lib/profile");
     const blocks = [link("a", "icon"), link("b", "both"), link("c", "button"), { ...link("d", "icon"), hidden: true }, { id: "w", kind: "wg_weather", label: "", value: "{}" }];
     expect(countLogoLinks(blocks, "rows")).toBe(2);
     expect(countLogoLinks([link("a"), link("b")], "icons")).toBe(2);
@@ -93,7 +93,7 @@ describe("logo bar under the bio", () => {
   });
 
   it("hint from the 4th logo, wrap/scroll choice from the 6th", async () => {
-    const { logoBarStage, logoBarLayout } = await import("./profile");
+    const { logoBarStage, logoBarLayout } = await import("@/shared/lib/profile");
     expect(logoBarStage(3)).toBe("calm");
     expect(logoBarStage(4)).toBe("hint");
     expect(logoBarStage(5)).toBe("hint");
@@ -104,7 +104,7 @@ describe("logo bar under the bio", () => {
   });
 
   it("a link's own choice beats the profile default", async () => {
-    const { effectiveLinkDisplay } = await import("./profile");
+    const { effectiveLinkDisplay } = await import("@/shared/lib/profile");
     expect(effectiveLinkDisplay({}, "rows")).toBe("button");
     expect(effectiveLinkDisplay({}, "icons")).toBe("icon");
     expect(effectiveLinkDisplay({ display: "both" }, "rows")).toBe("both");

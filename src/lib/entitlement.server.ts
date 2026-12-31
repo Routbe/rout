@@ -17,7 +17,7 @@ export type Entitlement = {
 
 export async function loadEntitlement(userId: string): Promise<Entitlement> {
   const { dbAdmin } = await import("@/lib/db/admin.server");
-  const { selectTolerant } = await import("./optional-columns");
+  const { selectTolerant } = await import("@/shared/lib/optional-columns");
   const { data } = (await selectTolerant(
     "username, verified, is_paid, is_early_believer, status, is_banned, is_suspended, verified_legal_name",
     (cols) => dbAdmin.from("profiles").select(cols).eq("id", userId).maybeSingle() as never,

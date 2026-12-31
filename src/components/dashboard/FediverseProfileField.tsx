@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Check, Copy, Loader2, RefreshCw, Save } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
 import { getMyFediverseProfile, getMyVerificationSetup, saveMyFediverseProfile } from "@/lib/fediverse-profile.functions";
 import { joinMastodonHandle, mastodonProfileSchema, splitMastodonHandle } from "@/lib/fediverse-profile";
 

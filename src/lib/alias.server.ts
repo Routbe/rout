@@ -14,9 +14,9 @@
  *     no provider call. There is no third-party alias provider and no
  *     code default.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { selectAliasProvider, type AliasProvider } from "./mail/alias-provider";
-import { isReservedSlug } from "./reserved-slugs";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 
 export type { AliasProvider };
 

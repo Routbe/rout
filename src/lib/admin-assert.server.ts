@@ -7,7 +7,8 @@
  * admin.server.ts behind the admin boundary, so they never ship in
  * the public bundle (bundle leak gate).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
+import { sessionAuthPort } from "@/shared/ports/admin-ports";
 
 type Row = Record<string, unknown>;
 
@@ -23,7 +24,7 @@ async function hasRole(userId: string, role: string): Promise<boolean> {
 /** Throws unless the caller holds the admin role. */
 export async function assertAdminRole(userId: string) {
   // Public deployment (rout.be) never executes admin server functions.
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/shared/lib/app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
   if (!(await hasRole(userId, "admin"))) throw new Error("Forbidden");
   await assertAdminTwoFactor(userId);
@@ -31,8 +32,8 @@ export async function assertAdminRole(userId: string) {
 
 /** Admin surfaces answer only once the admin has 2FA switched on. */
 async function assertAdminTwoFactor(userId: string) {
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
-  const { adminAccessDecision, ADMIN_TWO_FACTOR_REQUIRED } = await import("./auth/sign-in-policy");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
+  const { adminAccessDecision, ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
   if (adminAccessDecision(true, await memberTwoFactorEnabled(userId)) !== "allow") {
     throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });
   }
@@ -55,7 +56,7 @@ export async function resolveVipConsoleRole(userId: string): Promise<VipConsoleR
 
 /** Hard gate for every VIP panel server function. */
 export async function assertVipConsoleRole(userId: string): Promise<VipConsoleRole> {
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/shared/lib/app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
   const role = await resolveVipConsoleRole(userId);
   if (!role) throw new Error("Forbidden");
@@ -74,7 +75,7 @@ export async function writeAudit(entry: {
   try {
     // The database attributes the entry to the context user, checks that they
     // really are an admin and derives the e-mail itself (db/0227).
-    const { currentDbUserId, withDbContext } = await import("@/lib/neon");
+    const { currentDbUserId, withDbContext } = await import("@/shared/platform/neon");
     const write = () => sql`
       select public.rout_audit_write(${entry.action}, ${entry.targetUserId ?? null}::uuid,
         ${entry.targetLabel ?? null}, ${entry.notes ?? null}) as ok

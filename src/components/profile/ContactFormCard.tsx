@@ -7,7 +7,7 @@ import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
 import { submitLeadCapture } from "@/lib/lead-capture.functions";
 import { CONTACT_MESSAGE_MAX, type ContactFormConfig } from "@/lib/contact-form";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Publiek contactformulier / e-mailcapture met Brevo-notificatie voor de eigenaar. */
 export function ContactFormCard({

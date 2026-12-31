@@ -5,10 +5,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { formatSerial, type BadgeDef, type UnlockedBadge } from "@/lib/badges";
-import { formatDateTime } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/shared/lib/format";
+import { useI18n } from "@/shared/i18n";
 
 export type BadgeDialogEntry = (BadgeDef | UnlockedBadge) & {
   awarded_at?: string | null;

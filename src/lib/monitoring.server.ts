@@ -1,4 +1,4 @@
-import { safeOrTerm } from "@/lib/db/search-term";
+import { safeOrTerm } from "@/shared/lib/search-term";
 /**
  * Server-only reads for the admin webhook monitor and referral analytics.
  * Service-role access: the monitor table carries raw Stripe payloads and is

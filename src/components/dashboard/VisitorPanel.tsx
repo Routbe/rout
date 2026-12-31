@@ -4,11 +4,11 @@ import { Eye, Globe, Loader2, Users } from "lucide-react";
 import { getMyLinkClickStats, getMyVisitStats } from "@/lib/visits.functions";
 import type { LinkClickStats, VisitSpace, VisitStats } from "@/lib/visits.server";
 import { useAuth } from "@/hooks/useAuth";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 import { paginate } from "@/lib/paginate";
-import { Button } from "@/components/ui/button";
-import { DynStyle } from "@/components/DynStyle";
+import { Button } from "@/shared/ui/button";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type SpaceFilter = VisitSpace | "all";
 

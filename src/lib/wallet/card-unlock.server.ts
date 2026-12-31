@@ -61,7 +61,7 @@ export async function openCardUnlock(userId: string, serial: string, verifiedAtS
 
 /** Last server-side revocation (ms); windows issued at or before it are dead. Errors fail closed. */
 async function unlockRevokedAt(userId: string): Promise<number> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = await sql`select (display_prefs->'cardSecurity'->>'unlockRevokedAt')::bigint as at from public.profiles where id = ${userId} limit 1`;
   const at = Number(rows[0]?.["at"] ?? 0);
   return Number.isFinite(at) && at > 0 ? at : 0;
@@ -92,7 +92,7 @@ export async function closeCardUnlock(userId: string): Promise<void> {
   const { clearResponseCookie } = await import("@/lib/request-context");
   clearResponseCookie(CARD_UNLOCK_COOKIE, { path: "/" });
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     // +1 s: a window signed in this same second must not survive the lock.
     const at = Date.now() + 1000;
     await sql`update public.profiles

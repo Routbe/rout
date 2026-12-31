@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, MapPin, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { BLOCK_SIZES, type BlockSize } from "@/lib/profile";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
+import { Switch } from "@/shared/ui/switch";
+import { Slider } from "@/shared/ui/slider";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { BLOCK_SIZES, type BlockSize } from "@/shared/lib/profile";
 import {
   checkWidgetUrl,
   countdownDays,
@@ -18,7 +18,7 @@ import {
   type VisualWidgetKind,
   type WidgetConfig,
   type WidgetPlace,
-} from "@/lib/profile-widgets";
+} from "@/shared/lib/profile-widgets";
 import { searchWidgetPlaces } from "@/lib/visual-widgets.functions";
 
 interface Props {

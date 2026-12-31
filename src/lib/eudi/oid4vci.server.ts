@@ -30,9 +30,9 @@ async function sha256Hex(text: string): Promise<string> {
  * one instance is refused on every other. Without 0295 the endpoints refuse (fail closed).
  */
 async function claimSharedJti(jtiHash: string, holdSeconds: number): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0295"))) throw new ReplayStoreUnavailable("0295 missing");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_dpop_jti_claim(${jtiHash}, ${holdSeconds}) as ok`) as { ok: boolean }[];
   return rows[0]?.ok === true;
 }
@@ -68,7 +68,7 @@ export function newTxCode(): string {
 }
 
 async function ready(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0294");
 }
 
@@ -129,7 +129,7 @@ export async function createOffer(userId: string, iss: string): Promise<OfferRes
   if (!(await issuerKey())) return { ok: false, reason: "not_ready" };
   const code = token32();
   const txCode = newTxCode();
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const id = await withDbContext({ userId, workspaceId: null }, async () => {
     const rows = (await sql`select public.rout_vci_offer_create(${VERIFIED_HUMAN_CONFIG}, ${await sha256Hex(code)}, ${await sha256Hex(txCode)}) as id`) as { id: string | null }[];
     return rows[0]?.id ?? null;
@@ -174,7 +174,7 @@ export async function redeemPreAuthorizedCode(form: URLSearchParams, dpop: DpopR
   if (!/^[A-Za-z0-9_-]{43}$/.test(code) || !/^[0-9]{6}$/.test(tx)) return { ok: false, status: 400, error: "invalid_grant", description: "Unknown code or transaction code." };
   if (!(await ready())) return { ok: false, status: 503, error: "temporarily_unavailable", description: "Issuance is not available yet." };
   const accessToken = token32();
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_vci_redeem(${await sha256Hex(code)}, ${await sha256Hex(tx)}, ${await boundTokenHash(accessToken, proof.jkt)}) as r`) as { r: string }[];
   const r = rows[0]?.r ?? "invalid";
   if (r !== "ok") return { ok: false, status: 400, error: "invalid_grant", description: r === "expired" ? "The offer has expired." : r === "locked" ? "Too many wrong transaction codes." : r === "used" ? "The offer was already used." : "Unknown code or transaction code." };
@@ -232,7 +232,7 @@ export async function issueCredential(authorization: string | null, body: unknow
   const key = await issuerKey();
   if (!key) return { ok: false, status: 503, error: "temporarily_unavailable", description: "Issuance is not available yet." };
   const jti = token32();
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select * from public.rout_vci_issue(${await boundTokenHash(token, proofOfPossession.jkt)}, ${await sha256Hex(jti)}, ${CREDENTIAL_DAYS})`) as Record<string, unknown>[];
   const row = rows[0];
   if (!row) return { ok: false, status: 401, error: "invalid_token", description: "The access token is unknown, used or expired." };
@@ -265,14 +265,14 @@ const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? n
 
 export async function listMyWalletCredentials(userId: string): Promise<WalletCredentialRow[]> {
   if (!(await ready())) return [];
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const rows = await withDbContext({ userId, workspaceId: null }, async () => (await sql`select * from public.rout_vci_mine()`) as Record<string, unknown>[]);
   return rows.map((r) => ({ statusIdx: Number(r["status_idx"]), config: String(r["config"]), issuedAt: iso(r["issued_at"]) ?? "", expiresAt: iso(r["expires_at"]) ?? "", revokedAt: iso(r["revoked_at"]) }));
 }
 
 export async function revokeMyWalletCredential(userId: string, statusIdx: number): Promise<boolean> {
   if (!(await ready())) return false;
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const ok = await withDbContext({ userId, workspaceId: null }, async () => ((await sql`select public.rout_vci_revoke(${statusIdx}) as ok`) as { ok: boolean }[])[0]?.ok === true);
   if (ok) {
     const { resetStatusListCache } = await import("./status-list.server");

@@ -119,7 +119,7 @@ export async function humanActionLink(request: Request, target: string): Promise
 /** Kill-switch check for the OAuth path; fail closed when the DB is unreachable. */
 async function agentAccessDisabled(userId: string): Promise<boolean> {
   try {
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     const rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
       sql`select public.rout_agent_access_disabled(${userId}::uuid) as disabled`)) as {
       disabled: boolean;
@@ -142,7 +142,7 @@ async function authenticatePat(token: string, required: AgentScope[]): Promise<A
   if (!parsed) return agentError(401, "invalid_token", "The personal access token is invalid, expired or revoked.");
   let rows: { user_id: string; workspace_id: string | null; scopes: string[] }[];
   try {
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     const secretHash = await hashApiKey(parsed.secret);
     rows = (await withDbContext({ userId: null, workspaceId: null }, () =>
       sql`select * from public.rout_pat_authenticate(${parsed.keyId}, ${secretHash})`)) as typeof rows;

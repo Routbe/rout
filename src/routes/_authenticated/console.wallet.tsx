@@ -6,9 +6,9 @@ import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, Copy, Loader2, ShieldAlert, ShieldCheck, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Checkbox } from "@/shared/ui/checkbox";
 import {
   createVpRequestFn,
   createWalletOfferFn,

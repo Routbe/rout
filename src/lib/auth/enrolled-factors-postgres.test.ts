@@ -9,7 +9,7 @@ import { listMigrationFiles, planMigrations } from "../../../scripts/migration-p
 const db = new PGlite({ extensions: { pgcrypto, btree_gist } });
 
 // Route the app's tagged-template `sql` to the in-memory database built from db/*.sql.
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.reduce((acc, part, i) => acc + (i ? `$${i}` : "") + part, "");
     return (await db.query(text, values)).rows;

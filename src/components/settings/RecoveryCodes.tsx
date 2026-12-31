@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Download, FileText, Printer, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { toast } from "sonner";
 
 /**

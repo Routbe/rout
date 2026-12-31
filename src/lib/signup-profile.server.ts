@@ -6,8 +6,8 @@
  * actually typed lives in `user_metadata` and would otherwise be lost. This
  * always scopes writes to the signed-in member's own profile row.
  */
-import { sql } from "@/lib/neon";
-import { RESERVED_SLUGS } from "./reserved-slugs";
+import { sql } from "@/shared/platform/neon";
+import { RESERVED_SLUGS } from "@/shared/lib/reserved-slugs";
 
 const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
 

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Nfc, Smartphone, CreditCard } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { cn } from "@/shared/lib/utils";
 import { pairMyPhysicalKey, listMyPhysicalKeys, setMyPhysicalKeyStatus } from "@/lib/wallet/wallet.functions";
 import { readHardwareId, pairingTransition, type PairingState } from "@/lib/wallet/card-pairing";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { walletDictionary } from "@/lib/wallet/wallet-i18n";
 
 type Keys = Awaited<ReturnType<typeof listMyPhysicalKeys>>;

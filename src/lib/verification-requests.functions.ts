@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 /**
  * Server-functies voor bedrijfs- en influencerverificatie.
@@ -22,11 +22,11 @@ export const requestBusinessVerification = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => businessSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { submitBusinessRequest } = await import("./verification-requests.server");
+    const { submitBusinessRequest } = await import("@/shared/platform/verification-requests.server");
     const res = await submitBusinessRequest(context.userId, data);
     const id = (res as { request?: { id?: unknown } | null }).request?.id;
     if (res.ok && typeof id === "string") {
-      const { notifyIntake } = await import("./approved-handles.server");
+      const { notifyIntake } = await import("@/shared/platform/approved-handles.server");
       await notifyIntake(context.userId, "business", data.companyName, id);
     }
     return res;
@@ -35,7 +35,7 @@ export const requestBusinessVerification = createServerFn({ method: "POST" })
 export const getMyBusinessRequest = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { myBusinessRequest } = await import("./verification-requests.server");
+    const { myBusinessRequest } = await import("@/shared/platform/verification-requests.server");
     return myBusinessRequest(context.userId);
   });
 
@@ -49,11 +49,11 @@ export const requestInfluencerVerification = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => influencerSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { submitInfluencerRequest } = await import("./verification-requests.server");
+    const { submitInfluencerRequest } = await import("@/shared/platform/verification-requests.server");
     const res = await submitInfluencerRequest(context.userId, data);
     const id = res.ok ? (res.request as { id?: unknown } | null)?.id : null;
     if (res.ok && typeof id === "string") {
-      const { notifyIntake } = await import("./approved-handles.server");
+      const { notifyIntake } = await import("@/shared/platform/approved-handles.server");
       await notifyIntake(context.userId, "influencer", data.handleChoices[0] ?? "influencer", id);
     }
     return res;
@@ -62,7 +62,7 @@ export const requestInfluencerVerification = createServerFn({ method: "POST" })
 export const getMyInfluencerRequest = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { myInfluencerRequest } = await import("./verification-requests.server");
+    const { myInfluencerRequest } = await import("@/shared/platform/verification-requests.server");
     return myInfluencerRequest(context.userId);
   });
 
@@ -76,7 +76,7 @@ export const adminListBusinessRequests = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { listBusinessRequests } = await import("./verification-requests.server");
+    const { listBusinessRequests } = await import("@/shared/platform/verification-requests.server");
     return listBusinessRequests(data.status ?? "pending");
   });
 
@@ -86,13 +86,13 @@ export const adminListInfluencerRequests = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { listInfluencerRequests } = await import("./verification-requests.server");
+    const { listInfluencerRequests } = await import("@/shared/platform/verification-requests.server");
     return listInfluencerRequests(data.status ?? "pending");
   });
 
 async function mailApproval(kind: "influencer" | "business", requestId: string, r: { ok: boolean; handle?: string | null }) {
   if (!r.ok) return;
-  const { sql } = await import("./neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (kind === "business"
     ? await sql`select user_id from public.business_verifications where id = ${requestId}`
     : await sql`select user_id from public.influencer_requests where id = ${requestId}`) as Record<string, unknown>[];
@@ -116,7 +116,7 @@ export const adminReviewBusinessRequest = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
     const { approveBusinessRequest, rejectBusinessRequest } = await import(
-      "./verification-requests.server"
+      "@/shared/platform/verification-requests.server"
     );
     return data.approve
       ? approveBusinessRequest(data.requestId, context.userId).then(async (r) => {
@@ -124,14 +124,14 @@ export const adminReviewBusinessRequest = createServerFn({ method: "POST" })
           return r;
         })
       : rejectBusinessRequest(data.requestId, context.userId, data.note ?? null).then(async (r) => {
-          const { sql } = await import("./neon");
+          const { sql } = await import("@/shared/platform/neon");
           const table: string = "business_verifications";
           const rows = (table === "business_verifications"
             ? await sql`select user_id from public.business_verifications where id = ${data.requestId}`
             : await sql`select user_id from public.influencer_requests where id = ${data.requestId}`) as Record<string, unknown>[];
           const uid = rows[0]?.["user_id"];
           if (typeof uid === "string") {
-            const { notifyRejected } = await import("./approved-handles.server");
+            const { notifyRejected } = await import("@/shared/platform/approved-handles.server");
             await notifyRejected(uid, "business", data.note ?? null);
           }
           return r;
@@ -145,7 +145,7 @@ export const adminReviewInfluencerRequest = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
     const { approveInfluencerRequest, rejectInfluencerRequest } = await import(
-      "./verification-requests.server"
+      "@/shared/platform/verification-requests.server"
     );
     return data.approve
       ? approveInfluencerRequest(data.requestId, context.userId, data.handle ?? null).then(async (r) => {
@@ -153,14 +153,14 @@ export const adminReviewInfluencerRequest = createServerFn({ method: "POST" })
           return r;
         })
       : rejectInfluencerRequest(data.requestId, context.userId, data.note ?? null).then(async (r) => {
-          const { sql } = await import("./neon");
+          const { sql } = await import("@/shared/platform/neon");
           const table: string = "influencer_requests";
           const rows = (table === "business_verifications"
             ? await sql`select user_id from public.business_verifications where id = ${data.requestId}`
             : await sql`select user_id from public.influencer_requests where id = ${data.requestId}`) as Record<string, unknown>[];
           const uid = rows[0]?.["user_id"];
           if (typeof uid === "string") {
-            const { notifyRejected } = await import("./approved-handles.server");
+            const { notifyRejected } = await import("@/shared/platform/approved-handles.server");
             await notifyRejected(uid, "influencer", data.note ?? null);
           }
           return r;
@@ -181,14 +181,14 @@ export const adminApproveWithWhitelist = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { approveWithWhitelist } = await import("./approved-handles.server");
+    const { approveWithWhitelist } = await import("@/shared/platform/approved-handles.server");
     return approveWithWhitelist(data.kind, data.requestId, context.userId, data.handles);
   });
 
 export const getMyApprovedHandles = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { myApprovedHandles } = await import("./approved-handles.server");
+    const { myApprovedHandles } = await import("@/shared/platform/approved-handles.server");
     return myApprovedHandles(context.userId);
   });
 
@@ -196,7 +196,7 @@ export const claimApprovedHandle = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ handle: z.string().trim().min(1).max(60) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { claimHandle } = await import("./approved-handles.server");
+    const { claimHandle } = await import("@/shared/platform/approved-handles.server");
     return claimHandle(context.userId, data.handle);
   });
 
@@ -206,6 +206,6 @@ export const adminFindAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { findAccount } = await import("./approved-handles.server");
+    const { findAccount } = await import("@/shared/platform/approved-handles.server");
     return findAccount(data.query);
   });

@@ -5,7 +5,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   AlertTriangle, ArrowUpRight, Award, BadgeCheck, CheckCircle2, Gift, Globe, Inbox, KeyRound, Landmark, Plug, UserSearch, Users, Webhook, Wrench,
 } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import { ControlHeader, ControlMetric, ControlTable, ControlError } from "@/components/admin/ControlCenterUI";
 import { commandQuery } from "@/lib/admin-control.queries";
 import { webhookHealth } from "@/lib/admin-control-rules";

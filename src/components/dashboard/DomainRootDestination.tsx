@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { setDomainRootRedirect } from "@/lib/domains.functions";
 import type { RootRedirectType } from "@/lib/root-redirect";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const OPTIONS: { value: RootRedirectType; label: string }[] = [
   { value: "profile_hub", label: "Mijn Profiel Hub (Aanbevolen)" },

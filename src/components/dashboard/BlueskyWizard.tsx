@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, AtSign, Check, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import {
   getMySubdomainSettings,
   linkBlueskyHandle,
   testAtprotoDid,
 } from "@/lib/subdomain.functions";
-import { cn } from "@/lib/utils";
-import { i18n as trI18n } from "@/lib/i18n";
+import { cn } from "@/shared/lib/utils";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Health = "idle" | "checking" | "ok" | "fail";
 

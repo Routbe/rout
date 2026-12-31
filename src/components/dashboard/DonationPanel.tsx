@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, ExternalLink, HeartHandshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { getMyDonations } from "@/lib/donations.functions";
 import { canonicalHandle, DEFAULT_URL_STYLE, effectiveUrlStyle, type UrlStyle } from "@/lib/profile-url";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const euro = (cents: number) =>
   new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" }).format(cents / 100);

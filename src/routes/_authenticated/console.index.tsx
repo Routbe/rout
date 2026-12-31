@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Blocks, Bot, KeyRound, ReceiptText } from "lucide-react";
 import { ConsolePage } from "@/components/console/ConsolePage";

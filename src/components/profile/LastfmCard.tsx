@@ -3,7 +3,7 @@ import { useLiveFresh } from "@/hooks/useLiveFresh";
 import { useTranslation } from "react-i18next";
 import { proxied } from "@/lib/image-proxy-rules";
 import { LASTFM_IDLE, type LastfmStatus } from "@/lib/integrations/lastfm";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 

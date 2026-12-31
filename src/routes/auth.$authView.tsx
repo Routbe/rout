@@ -2,7 +2,7 @@ import i18next from "i18next";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import AuthNeon from "@/components/imported-pages/AuthNeon";
-import { isAdminMode } from "@/lib/app-mode";
+import { isAdminMode } from "@/shared/lib/app-mode";
 import { getAuthProviders } from "@/lib/auth-providers.functions";
 
 /**

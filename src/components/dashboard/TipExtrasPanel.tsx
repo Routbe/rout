@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, ArrowUp, Check, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { previewTipSocialImages } from "@/lib/tip-page.functions";
 import { proxied } from "@/lib/image-proxy-rules";
 import {
@@ -17,7 +17,7 @@ import {
   type TipMethod,
   type TipSocialSource,
 } from "@/lib/tip-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Extras = { methods: TipMethod[]; externalLinks: ExternalTipLink[]; socialSource: TipSocialSource };
 

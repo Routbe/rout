@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BarChart3, ChevronRight, HelpCircle } from "lucide-react";
-import { Link } from "@/lib/router-compat";
-import { RoutLogo } from "@/components/RoutLogo";
+import { Link } from "@/shared/lib/router-compat";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { Footer } from "@/components/Footer";
 import { TrustBadgesBar } from "@/components/common/TrustBadgesBar";
 import { BackToTop } from "@/components/BackToTop";
@@ -15,11 +15,11 @@ import { MobileMenu } from "@/components/MobileMenu";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { SovereigntyShield } from "@/components/security/SovereigntyShield";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { useMatches, useRouterState } from "@tanstack/react-router";
 import { tourForPath } from "@/lib/tour/definitions";
 import { startTour } from "@/lib/tour/progress";
-import { usePortalFrame } from "./PortalContext";
+import { usePortalFrame } from "@/shared/components/PortalContext";
 import { useHeaderReveal } from "@/hooks/useHeaderReveal";
 import { useReveal } from "@/hooks/useReveal";
 import { HeaderControls } from "./HeaderControls";

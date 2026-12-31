@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db/client";
-import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/format";
+import { useI18n } from "@/shared/i18n";
+import { formatDate } from "@/shared/lib/format";
 import { formatSerial } from "@/lib/badges";
 
 interface ActivityRow {

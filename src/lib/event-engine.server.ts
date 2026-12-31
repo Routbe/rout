@@ -1,4 +1,4 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { eventInputSchema, type EventInput, type ProfileEvent, type PublicEvent } from "./event-engine";
 
 type Row = Record<string, unknown>;

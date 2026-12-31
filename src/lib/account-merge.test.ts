@@ -21,7 +21,7 @@ const state = vi.hoisted(() => ({
   ticket: null as Record<string, unknown> | null,
 }));
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = (query: string): unknown[] => {
     if (/^\s*(update|delete|insert)/i.test(query)) state.sqlWrites.push(query);
     if (query.includes("from public.account_merge_tickets")) return state.ticket ? [state.ticket] : [];
@@ -46,7 +46,7 @@ vi.mock("@/lib/neon", () => {
   };
 });
 vi.mock("./security-code.server", () => ({ consumeSecurityCode: vi.fn(async () => true), maskEmail: (e: string) => e }));
-vi.mock("./rate-limit-db.server", () => ({
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({
   sha256Hex: async (v: string) => v,
   hitRateLimit: vi.fn(async () => ({ ok: true })),
   peekRateLimit: vi.fn(async () => {

@@ -1,10 +1,10 @@
 import { LocaleDropdown } from "./LocaleDropdown";
 import { Github, Instagram, Linkedin } from "lucide-react";
-import { Link, useLocation } from "@/lib/router-compat";
-import { RoutLogo } from "./RoutLogo";
+import { Link, useLocation } from "@/shared/lib/router-compat";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { StatusWidget } from "./StatusWidget";
 import { BlueskyIcon, EyouIcon, MastodonIcon } from "./SocialIcons";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { SOCIAL_LINKS, GITHUB_ACCOUNT } from "@/lib/social-links";
 
 export const GITHUB_REPO = GITHUB_ACCOUNT;

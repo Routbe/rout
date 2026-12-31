@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * E-mailcode (6 cijfers) voor Bluesky- en Mastodon-aanmeldingen.

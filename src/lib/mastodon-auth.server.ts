@@ -112,7 +112,7 @@ function appCacheSet(key: string, creds: AppCredentials): void {
 async function readRegistrationCache(cacheKey: string): Promise<AppCredentials | null> {
   const [instance, redirectUri] = cacheKey.split("|");
   try {
-    const { runSystemQuery } = await import("./neon");
+    const { runSystemQuery } = await import("@/shared/platform/neon");
     const rows = (await runSystemQuery(
       "select * from public.rout_mastodon_app_get($1, $2)",
       [instance, redirectUri],
@@ -130,7 +130,7 @@ async function readRegistrationCache(cacheKey: string): Promise<AppCredentials |
 async function writeRegistrationCache(cacheKey: string, creds: AppCredentials): Promise<void> {
   const [instance, redirectUri] = cacheKey.split("|");
   try {
-    const { runSystemQuery } = await import("./neon");
+    const { runSystemQuery } = await import("@/shared/platform/neon");
     await runSystemQuery("select public.rout_mastodon_app_put($1, $2, $3, $4)", [
       instance, redirectUri, creds.clientId, creds.clientSecret,
     ]);
@@ -293,7 +293,7 @@ async function registerApp(
       "Confirm on the ROUT page before registering with a new instance.",
     );
   }
-  const { hitRateLimit } = await import("./rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const [perInstance, global] = await Promise.all([
     hitRateLimit("mastodon-register-instance", instance, { limit: 3, windowSec: 86_400 }, { failClosed: true }),
     hitRateLimit("mastodon-register-global", "all", { limit: 50, windowSec: 86_400 }, { failClosed: true }),
@@ -478,7 +478,7 @@ async function mintNeonSession(instance: string, account: Account) {
 
   try {
     // 1. Al gekoppeld via een eerder bevestigd e-mailadres → meteen binnen.
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const linked = (await sql`
       select user_id from public.user_identities
        where provider = 'mastodon' and provider_account_id = ${subject}

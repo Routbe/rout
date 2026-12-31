@@ -5,7 +5,7 @@ let current: string | null = null;
 let resolveResult: unknown[] = [];
 let hasPasskey = true;
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const sql = (strings: TemplateStringsArray) => {
     const query = strings.join("?");
     calls.push({ query, ctx: current });

@@ -2,7 +2,7 @@
 // code instead of a generic 500 (see handleAuthRequest below).
 import { createFileRoute } from "@tanstack/react-router";
 import { authConfigurationReadiness, AUTH_UNAVAILABLE_TEXT } from "@/lib/auth-readiness";
-import { logServerError } from "@/lib/security/safe-errors";
+import { logServerError } from "@/shared/platform/safe-errors";
 
 /**
  * ROUT's own auth endpoint (self-hosted Better Auth).
@@ -158,7 +158,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
       { code: "passkey_email_change_required", message: "Wijzig je primaire e-mailadres via de beveiligde ROUT-accountpagina." },
       { status: 403, headers: { "cache-control": "no-store" } },
     );
-    const { signInPathDecision, METHOD_DISABLED_MESSAGE, FIRST_FACTOR_PATHS } = await import("@/lib/auth/sign-in-policy");
+    const { signInPathDecision, METHOD_DISABLED_MESSAGE, FIRST_FACTOR_PATHS } = await import("@/shared/lib/sign-in-policy");
     if (!signInPathDecision(relativePath).allow) {
       return json({ code: "method_disabled", message: METHOD_DISABLED_MESSAGE }, 410);
     }
@@ -206,8 +206,8 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     const { LOCKOUT_PATHS } = await import("@/lib/auth/lockout.server");
     const lockoutFactor = request.method === "POST" ? LOCKOUT_PATHS[relativePath] : undefined;
     if (!FIRST_FACTOR_PATHS.has(relativePath) && (request.method === "POST" || relativePath === "/magic-link/verify")) {
-      const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-      const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+      const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+      const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
       const rule = lockoutFactor || relativePath === "/two-factor/send-otp"
         ? RATE_RULES.authVerify
         : relativePath === "/magic-link/verify"
@@ -218,8 +218,8 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     }
     // Password, e-mail link and reset requests: fail-closed rate limit + bot check first.
     if (request.method === "POST" && FIRST_FACTOR_PATHS.has(relativePath)) {
-      const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-      const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+      const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+      const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
       const limit = await hitRateLimit("auth", `${clientIp(request)}:${relativePath}`, RATE_RULES.authAttempt, { failClosed: true });
       if (!limit.ok) return tooManyRequests(limit.retryAfter);
       const { verifyAltcha } = await import("@/lib/altcha.server");
@@ -236,7 +236,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
         // +tag variants deliver to the same mailbox: one budget for all.
         const email = rawEmail.replace(/\+[^@]*@/, "@");
         if (email) {
-          const { sha256Hex } = await import("@/lib/rate-limit-db.server");
+          const { sha256Hex } = await import("@/shared/platform/rate-limit-db.server");
           const mailbox = await hitRateLimit(
             "magic-link-mailbox",
             await sha256Hex(email),
@@ -249,7 +249,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     }
     const provider = (await providerFromBody(request, relativePath)) ?? providerFromPath(relativePath);
     // Zero-trust admin portal: social/OAuth sign-in is refused server-side.
-    const { appMode, socialLoginAllowed } = await import("@/lib/app-mode");
+    const { appMode, socialLoginAllowed } = await import("@/shared/lib/app-mode");
     if (provider && !socialLoginAllowed(appMode())) {
       return Response.json(
         { code: "social_login_disabled", message: "Sociale logins zijn uitgeschakeld op het beheerportaal." },
@@ -262,7 +262,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
 
     // Configuration failures must precede mail, database-backed challenges and
     // passkeys. Never pretend that retrying a challenge can restore configuration.
-    const { hasDatabase } = await import("@/lib/neon");
+    const { hasDatabase } = await import("@/shared/platform/neon");
     const readiness = authConfigurationReadiness(hasDatabase(), Boolean(resolveAuthSecret()));
     if (!readiness.ready) return Response.json(
       { code: readiness.code, message: AUTH_UNAVAILABLE_TEXT.nl },
@@ -301,7 +301,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
       }
       const reserve = await lockout.reserveAttempt(lockoutCtx);
       if (!reserve.allowed) {
-        const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         return tooManyRequests(Math.max(1, reserve.retryAfter));
       }
     }
@@ -309,7 +309,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     if (relativePath === "/two-factor/disable" && sessionUserId) {
       const { authUserIsAdmin } = await import("@/lib/auth/second-factor.server");
       if (await authUserIsAdmin(sessionUserId)) {
-        const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/lib/auth/sign-in-policy");
+        const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
         return json({ code: ADMIN_TWO_FACTOR_REQUIRED, message: "Voor beheerders is tweestapsverificatie verplicht en kan ze niet uit." }, 403);
       }
     }
@@ -393,7 +393,7 @@ async function handleAuthRequestInner({ request }: { request: Request }) {
     }
     if (attestation && res.ok) {
       try {
-        const { sql } = await import("@/lib/neon");
+        const { sql } = await import("@/shared/platform/neon");
         const owner = sessionUserId ?? ((await sql`select "userId" as uid from neon_auth.passkey where "credentialID" = ${attestation.credentialId} limit 1`) as { uid: string }[])[0]?.uid ?? null;
         if (owner) {
           const { recordVerdict } = await import("@/lib/auth/passkey-attestation-record.server");

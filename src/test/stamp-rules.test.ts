@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimLinkInput, claimState } from "@/lib/stamp-rules";
+import { claimLinkInput, claimState } from "@/shared/lib/stamp-rules";
 
 const input = { badgeId: "f107d66f-d93c-4c23-b942-056867a0351b", maxClaims: null, expiresAt: null, reason: null };
 describe("stamp claim safety", () => {

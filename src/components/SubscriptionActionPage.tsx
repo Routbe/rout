@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, MailX, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { confirmNewsletterSubscription, leaveNewsletter } from "@/lib/newsletter.functions";
 
 /**

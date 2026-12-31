@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, unknown>();
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?");
     const key = String(values[0]);
@@ -23,7 +23,7 @@ vi.mock("@/lib/neon", () => ({
 type User = { id: string; email: string; createdAt: Date };
 let session: User | null = null;
 vi.mock("@/lib/auth/session.server", () => ({ currentUser: async () => session }));
-vi.mock("@/lib/app-mode", () => ({ appMode: () => "all", isAdminMode: () => false }));
+vi.mock("@/shared/lib/app-mode", () => ({ appMode: () => "all", isAdminMode: () => false }));
 
 const writes: { userId: string; displayName: unknown }[] = [];
 const NOW = Date.UTC(2026, 10, 22, 21, 0, 0);

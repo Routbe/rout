@@ -3,7 +3,7 @@ import { isLiveActive } from "./live-presence-rules";
  * Connections Hub storage + public live-status fetchers. Server-only.
  * `verified` is derived here from real sign-in identities or a server-side bio-check — never from input.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { integrationById } from "./integrations-catalog";
 import { normalizeIntegrationValue, visibleForMode, type Audience } from "./integrations-rules";
 
@@ -67,7 +67,7 @@ function toMine(r: Row): MyIntegration {
 export async function ssoHandles(userId: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const { listIdentities } = await import("./identities.server");
+    const { listIdentities } = await import("@/lib/identities.server");
     const ids = await listIdentities(userId);
     for (const id of ids) {
       const p = id.provider.toLowerCase();

@@ -12,10 +12,10 @@ export const Route = createFileRoute("/api_/public/bluesky/start")({
         // Public discovery chain (handle -> DID -> PDS): fail-closed
         // per-IP cap before any outbound fetch, so it cannot be used as
         // an unauthenticated fetch-amplification oracle.
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
         const limit = await hitRateLimit("bluesky-start", clientIp(request), { limit: 10, windowSec: 60 }, { failClosed: true });
         if (!limit.ok) {
-          const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+          const { tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
           return tooManyRequests(limit.retryAfter);
         }
         const url = new URL(request.url);
@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api_/public/bluesky/start")({
             error instanceof Error && error.name === "BlueskyBlocked"
               ? error.message
               : "Er is een tijdelijk verbindingsprobleem opgetreden.";
-          const { logServerError } = await import("@/lib/security/safe-errors");
+          const { logServerError } = await import("@/shared/platform/safe-errors");
           logServerError("auth.bluesky.start", error);
           return new Response(null, {
             status: 302,

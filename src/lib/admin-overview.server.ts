@@ -2,7 +2,8 @@
  * Operationele kerncijfers voor het admin-overzicht. Alleen aggregaten:
  * geen persoonsgegevens, geen rijen van individuele leden.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
+import { domainEventPort } from "@/shared/ports/admin-ports";
 
 type Row = Record<string, unknown>;
 
@@ -42,7 +43,7 @@ export async function fetchAdminOverview(): Promise<AdminOverview> {
 
   let webhooks: AdminOverview["webhooks"] = [];
   try {
-    const { fetchWebhookEvents } = await import("./monitoring.server");
+    const { fetchWebhookEvents } = domainEventPort();
     webhooks = (await fetchWebhookEvents({ limit: 8 })).map((event) => ({
       id: event.id,
       source: event.source,

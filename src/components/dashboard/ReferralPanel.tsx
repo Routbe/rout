@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { Check, Copy, Gift, Share2, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -9,9 +9,9 @@ import { db } from "@/lib/db/client";
 import { INVITE_INTRO, inviteUrl } from "@/lib/invite";
 import { getReferralStats } from "@/lib/referral.functions";
 import { INVITE_TIERS, nextMilestone, type ReferralReward } from "@/lib/referral-rewards";
-import { useI18n } from "@/lib/i18n";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { useI18n } from "@/shared/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Referral hub — de persoonlijke uitnodigingslink (`rout.be/r/<handle> of /r/u/<alias>`), het

@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ postgres: vi.fn(), begin: vi.fn(), unsafe: vi.fn(), batch: vi.fn() }));
 vi.mock("postgres", () => ({ default: mocks.postgres }));
-import { databaseTransport, runBatch, withDbContext } from "@/lib/neon";
+import { databaseTransport, runBatch, withDbContext } from "@/shared/platform/neon";
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 function fakeDriver() {

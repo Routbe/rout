@@ -55,7 +55,7 @@ export interface ContactSubmitResult {
 export const submitContactMessage = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => contactSchema.parse(data))
   .handler(async ({ data }): Promise<ContactSubmitResult> => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("contact_form");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("contact_form");
     const [{ dbAdmin }, server] = await Promise.all([
       import("@/lib/db/admin.server"),
       import("@/lib/contact.server"),
@@ -80,7 +80,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
 
     // Layer 3 — lightweight in-memory IP throttle, before touching the database.
     if (senderHash) {
-      const { enforceRateLimit, RateLimitError } = await import("@/lib/rate-limit.server");
+      const { enforceRateLimit, RateLimitError } = await import("@/shared/platform/rate-limit.server");
       try {
         enforceRateLimit(`contact:${senderHash}`, 5, 10 * 60 * 1000);
       } catch (error) {
@@ -99,7 +99,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     ).rpc;
 
     if (senderHash) {
-      const { withDbContext } = await import("@/lib/neon");
+      const { withDbContext } = await import("@/shared/platform/neon");
       const { data: recent, error: rateError } = await withDbContext({ userId: null, workspaceId: null }, () => rpc.call(
         dbAdmin,
         "contact_submissions_recent_count",
@@ -150,7 +150,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     let row: { id: string; finish_token: string } | null = null;
     let insertError: unknown = null;
     try {
-      const { sql, withDbContext } = await import("@/lib/neon");
+      const { sql, withDbContext } = await import("@/shared/platform/neon");
       // db/0321: system-or-admin definers, and finish needs the one-time
       // token only this server call receives. Context-less so a signed-in
       // visitor's session cannot be used to finish someone else's submission.
@@ -238,7 +238,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     if (row?.id) {
       console.info(`[contact] finalising id=${row.id} status=${status}`);
       try {
-        const { sql, withDbContext } = await import("@/lib/neon");
+        const { sql, withDbContext } = await import("@/shared/platform/neon");
         await withDbContext({ userId: null, workspaceId: null }, () =>
           sql`select public.rout_contact_submission_finish(${row.id}::uuid, ${row.finish_token}, ${status},
           ${failures.length > 0 ? failures.join(" | ").slice(0, 1000) : null})`);

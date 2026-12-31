@@ -8,12 +8,12 @@
 import type { EnvHealth, ServiceHealth } from "./env-health.functions";
 
 async function probeNeon(): Promise<ServiceHealth> {
-  const { hasDatabase } = await import("./neon");
+  const { hasDatabase } = await import("@/shared/platform/neon");
   if (!hasDatabase()) {
     return { key: "neon", label: "Neon Postgres", ok: false, detail: "Databaseconfiguratie ontbreekt" };
   }
   try {
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`select 1 as ok`;
     return { key: "neon", label: "Neon Postgres", ok: true, detail: "Verbonden" };
   } catch {

@@ -109,8 +109,8 @@ export const saveOAuthClient = createServerFn({ method: "POST" })
       await assertDeveloperLegalIdentity(context.userId);
       const { ensureStepUpSession } = await import("@/lib/auth/step-up.server");
       await ensureStepUpSession(context.userId, "oauth_secret");
-      const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
-      const { RATE_RULES } = await import("@/lib/rate-limit-rules");
+      const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
+      const { RATE_RULES } = await import("@/shared/lib/rate-limit-rules");
       const limit = await hitRateLimit("app-create", context.userId, RATE_RULES.appCreate);
       if (!limit.ok) throw new Error("Je hebt het maximum aantal nieuwe apps per uur bereikt. Probeer later opnieuw.");
       const created = await createClient(context.userId, input, context.activeWorkspaceId ?? null);
@@ -176,7 +176,7 @@ export const rotateOAuthSecret = createServerFn({ method: "POST" })
       const clientSecret = await rotateClientSecret({ userId: context.userId, workspaceId: context.activeWorkspaceId ?? null }, data.id);
       const { later, recipient, sendSiteMail, siteOrigin } = await import("@/lib/site-mail.server");
       later(async () => {
-        const { sql } = await import("@/lib/neon");
+        const { sql } = await import("@/shared/platform/neon");
         const rows = (await sql`select name from public.oauth_clients where id = ${data.id} limit 1`) as Record<string, unknown>[];
         const r = await recipient(context.userId);
         const { secretRotatedMail } = await import("@/emails/site-mails");
@@ -248,7 +248,7 @@ export const requestOAuthVerification = createServerFn({ method: "POST" })
     await friendly(() => requestVerification({ userId: context.userId, workspaceId: context.activeWorkspaceId ?? null }, data.id, data.note ?? ""));
     const { later, sendSiteMail, siteOrigin } = await import("@/lib/site-mail.server");
     later(async () => {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const rows = (await sql`select name, client_id from public.oauth_clients where id = ${data.id} limit 1`) as Record<string, unknown>[];
       const app = String(rows[0]?.["name"] ?? "onbekende app");
       const clientId = String(rows[0]?.["client_id"] ?? "");
@@ -330,7 +330,7 @@ export type AuthorizePrompt = {
 };
 
 async function profileOf(userId: string) {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   try {
     const rows = (await sql`select username, avatar_url from public.profiles
       where user_id = ${userId} or id = ${userId} limit 1`) as Record<string, unknown>[];
@@ -697,8 +697,8 @@ export const decideAuthorizeRequest = createServerFn({ method: "POST" })
   .handler(async ({ data: rawData, context }): Promise<{ redirectTo: string } | { error: string }> => {
     let data = rawData;
     {
-      const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
-      const { RATE_RULES } = await import("@/lib/rate-limit-rules");
+      const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
+      const { RATE_RULES } = await import("@/shared/lib/rate-limit-rules");
       const rl = await hitRateLimit("oauth-authorize", context.userId, RATE_RULES.oauthAuthorize);
       if (!rl.ok) return { error: "Te veel pogingen. Probeer het later opnieuw." };
     }
@@ -884,7 +884,7 @@ export const sendStepUpCode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const req = await stepUpRequest(data);
     if (!req) return { ok: false, error: "Deze app is onbekend bij ROUT." };
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const rl = await hitRateLimit("oauth-step-up-send", context.userId, { limit: 5, windowSec: 600 });
     if (!rl.ok) return { ok: false, error: "Te veel aanvragen. Probeer het later opnieuw." };
     const { client, requestId } = req;

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/$username_/$slug")({
       GET: async ({ request, params, next }) => {
         const { resolveShortLink, redirectResponse, rateLimitedResponse, pausedResponse } =
           await import("@/lib/short-link-redirect.server");
-        const { RateLimitError } = await import("@/lib/rate-limit.server");
+        const { RateLimitError } = await import("@/shared/platform/rate-limit.server");
         const handle = params.username.replace(/^@/, "").toLowerCase();
         // ROUT Card front codes are not short links: they always open the profile below.
         const isCardCode = /^(?:\d{4}|\d{6})$/.test(params.slug);

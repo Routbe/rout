@@ -1,10 +1,10 @@
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { ConversionCoach } from "@/components/dashboard/ConversionCoach";
 import { analyzePageConversion, auditProfile, hasPrimaryAction, type ConversionFix } from "@/lib/conversion-coach";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const CTA_EFFECTS: { id: ProfileDisplayPrefs["ctaEffect"]; label: string }[] = [
   { id: "none", label: "Geen" },

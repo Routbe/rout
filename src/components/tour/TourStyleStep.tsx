@@ -1,9 +1,9 @@
 import { Check } from "lucide-react";
 import { ROUT_PRESETS } from "@/lib/profile-design";
-import { themeOf } from "@/lib/profile";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { themeOf } from "@/shared/lib/profile";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const RADIUS: Record<string, string> = { sharp: "rounded-none", rounded: "rounded-md", pill: "rounded-full" };
 

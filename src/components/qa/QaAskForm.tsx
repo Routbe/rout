@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Dices, Loader2, Lock, ShieldAlert, Sparkles, Undo2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { askAnonymousQuestion, getQuestionAccess } from "@/lib/questions.functions";
 import { QUESTION_MAX } from "@/lib/questions-rules";
 import { needsNudge } from "@/lib/qa/nudge";
@@ -12,13 +12,13 @@ import { Altcha } from "@/components/Altcha";
 import { QaCrisisHelp } from "./QaCrisisHelp";
 import { nextDiceIndex } from "@/lib/qa/prompts";
 import { requestRewrite } from "@/lib/qa/rewrite-client";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { cn } from "@/shared/lib/utils";
 import type { QaSpace } from "./useQaPublic";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties as Style } from "react";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Profile-theme colors when embedded on a hub; tokens otherwise. */
 export type QaTheme = { card: string; border: string; text: string; muted: string };

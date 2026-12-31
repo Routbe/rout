@@ -1,9 +1,9 @@
 import { BadgeCheck, HeartHandshake } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { snappySpringPreset } from "@/lib/spatial-motion";
+import { snappySpringPreset } from "@/shared/lib/spatial-motion";
 
 type Mode = "profile" | "tip";
 

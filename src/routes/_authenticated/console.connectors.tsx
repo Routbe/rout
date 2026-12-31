@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Bot, CheckCircle2, Copy, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
-import { Button } from "@/components/ui/button";
-import { i18n as trI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const config = `{
   "mcpServers": {

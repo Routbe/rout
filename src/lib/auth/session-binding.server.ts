@@ -49,8 +49,8 @@ export async function enforceSessionBinding(
   request: Request,
 ): Promise<boolean> {
   if (!sessionHardeningEnabled()) return true;
-  const { sql } = await import("@/lib/neon");
-  const { trustedClientIp } = await import("@/lib/client-ip");
+  const { sql } = await import("@/shared/platform/neon");
+  const { trustedClientIp } = await import("@/shared/platform/client-ip");
   const currentIp = trustedClientIp(request.headers);
   const currentUa = request.headers.get("user-agent");
   const current = {
@@ -143,7 +143,7 @@ async function writeBinding(
   reanchor: boolean,
   markNotified: boolean,
 ): Promise<void> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   await sql`
     select public.rout_session_binding_write(
       ${sessionId}::uuid, ${anchorIpHash}, ${anchorUaFamily}, ${driftState},

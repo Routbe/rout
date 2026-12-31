@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 /** Payments awaiting a manual SEPA/card match. */
 export const listPendingVerifications = createServerFn({ method: "GET" })
@@ -533,7 +533,7 @@ export const reprocessInboundPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`reprocess:${context.userId}`, 30, 60_000);
     const { reprocessInboundPayment: run } = await import("./admin-moderation.server");
     return run(data.eventId, context.userId);
@@ -581,10 +581,10 @@ export const exportInboundChunk = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     // A full export is ~500 chunks; this ceiling stops runaway loops only.
     enforceRateLimit(`export-chunk:${context.userId}`, 900, 60_000);
-    const { assertServiceRole } = await import("./deployment-status.server");
+    const { assertServiceRole } = await import("@/shared/platform/deployment-status.server");
     assertServiceRole();
     const { buildInboundExportChunk } = await import("./admin-exports.server");
     return buildInboundExportChunk({
@@ -607,7 +607,7 @@ export const getDeploymentChecklist = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { getDeploymentStatus } = await import("./deployment-status.server");
+    const { getDeploymentStatus } = await import("@/shared/platform/deployment-status.server");
     return getDeploymentStatus();
   });
 
@@ -632,10 +632,10 @@ export const listAuditLogCursor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole, writeAudit } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit, shouldSample } = await import("./rate-limit.server");
+    const { enforceRateLimit, shouldSample } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`audit-cursor:${context.userId}`, 120, 60_000);
 
-    const { fetchAuditCursorPage } = await import("./audit-cursor.server");
+    const { fetchAuditCursorPage } = await import("@/shared/platform/audit-cursor.server");
     const { listAuditActions } = await import("./admin-moderation.server");
     const filters = {
       adminEmail: data.adminEmail || undefined,

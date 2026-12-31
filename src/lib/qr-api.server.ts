@@ -1,5 +1,5 @@
 // Shared helpers for the public QR API routes. Server-only.
-import { clientIp } from "@/lib/client-ip";
+import { clientIp } from "@/shared/platform/client-ip";
 import { MISSING_SECRET_BODY, isMissingSecretError } from "./api-secrets";
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 

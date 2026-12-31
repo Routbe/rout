@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, Fingerprint, Wallet, ShieldCheck, ArrowUpRight, Braces, Radio, Music2, Video, Github, Globe } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 function TerminalFrame({ title, children }: { title: string; children: React.ReactNode }) {
   const { t } = useI18n();

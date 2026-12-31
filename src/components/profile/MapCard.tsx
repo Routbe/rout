@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { MapPin } from "lucide-react";
 
 import { mapEmbedUrl, mapExternalUrl, type MapConfig } from "@/lib/interactions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Publieke kaart-embed met directe routebeschrijving. */
 export function MapCard({ config, style }: { config: MapConfig; style?: CSSProperties }) {

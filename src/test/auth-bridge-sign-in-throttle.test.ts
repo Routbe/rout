@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: string[] = [];
 let member: Record<string, unknown> = {};
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (strings: TemplateStringsArray) => {
     const query = strings.join("?");
     calls.push(query);

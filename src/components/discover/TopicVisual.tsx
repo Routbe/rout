@@ -3,7 +3,7 @@ import { useReducedMotion } from "motion/react";
 import { AtSign, BadgeCheck, CalendarDays, Check, Fingerprint, Github, Globe, Heart, KeyRound, Lock, Mail, Music2, Nfc, QrCode, Snowflake, Users, X } from "lucide-react";
 import type { TopicSlug } from "@/lib/discover/topics";
 import { finderOrigins, qrModules } from "./qr-grid";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Decorative, animated scene per product line. Purely visual: hidden from assistive tech. */
 export function TopicVisual({ slug, compact = false }: { slug: TopicSlug; compact?: boolean }) {

@@ -1,6 +1,6 @@
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { useI18n } from "@/lib/i18n";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { useI18n } from "@/shared/i18n";
 import {
   BOOKING_DURATIONS,
   parseBookingConfig,

@@ -23,7 +23,7 @@ export const startSupportDonation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertHuman } = await import("@/lib/altcha.server");
     await assertHuman(data.altcha ?? null);
-    const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const { getRequest } = await import("@tanstack/react-start/server");
     const { trustedCheckoutOrigin } = await import("@/lib/verification.server");
     const request = getRequest();

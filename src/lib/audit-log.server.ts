@@ -2,7 +2,7 @@
  * Security audit log writer + daily checkpoint (db/0127). Never sends data anywhere
  * except the database and structured stdout.
  */
-import { sql, runBatch, withDbContext } from "@/lib/neon";
+import { sql, runBatch, withDbContext } from "@/shared/platform/neon";
 import {
   checkpointMessage, hashAuditUserAgent, parseRequireEd25519, sha256Hex, signCheckpoint,
 } from "@/lib/audit-chain";

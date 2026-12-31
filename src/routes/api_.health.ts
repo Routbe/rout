@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api_/health")({
         const started = Date.now();
         let status: "operational" | "degraded" = "operational";
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           await sql`SELECT 1`;
         } catch {
           status = "degraded";

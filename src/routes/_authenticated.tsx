@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { BrandLoader } from "@/components/BrandLoader";
+import { BrandLoader } from "@/shared/components/BrandLoader";
 import { SunsetOverlay } from "@/components/SunsetOverlay";
 import { AgeFloorSheet } from "@/components/auth/AgeFloorSheet";
 

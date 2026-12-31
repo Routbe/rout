@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
     handlers: {
       GET: async ({ request }) => {
         // Strikte IP-rate limit: registratie doet een uitgaand netwerkverzoek.
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 }, { failClosed: true });
         if (limited) return limited;
 
@@ -122,7 +122,7 @@ export const Route = createFileRoute("/api_/public/mastodon/start")({
         return redirectToInstance(request, { instance, next, link }, 302);
       },
       POST: async ({ request }) => {
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "mastodon-start", { limit: 10, windowSec: 60 }, { failClosed: true });
         if (limited) return limited;
 

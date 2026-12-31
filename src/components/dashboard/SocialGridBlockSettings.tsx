@@ -2,13 +2,13 @@ import { useState, type ReactNode } from "react";
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import { SortableContext, useSortable, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, Clapperboard, GripVertical, ImagePlus, Pin, Trash2 } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { GalleryImageDialog } from "@/components/dashboard/GalleryImageDialog";
 import type { GalleryItem } from "@/lib/gallery";
 import { galleryImageSrc } from "@/lib/image-proxy-rules";
@@ -24,10 +24,10 @@ import {
   type SocialGridConfig,
   type SocialGridItem,
 } from "@/lib/social-grid";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { OmniIngestPanel } from "@/components/dashboard/OmniIngestPanel";
 import { classifyOmniUrl, OMNI_CONTENT_TYPES } from "@/lib/omni-ingest";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Studio panel for the native Social Grid. Every change goes through the

@@ -1,8 +1,8 @@
 import { Check, ShieldCheck, X } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useI18n } from "@/lib/i18n";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useI18n } from "@/shared/i18n";
 import { pillar, type Pillar, type PillarId } from "@/lib/privacy-pillars";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export function PillarDetails({ p, compact = false }: { p: Pillar; compact?: boolean }) {
   const { t } = useI18n();

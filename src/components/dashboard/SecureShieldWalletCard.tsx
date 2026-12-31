@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
 import { useAuth } from "@/hooks/useAuth";
 import { getWallet, startWalletTopupCheckout, updateWalletAutoTopup } from "@/lib/wallet.functions";
 import { WALLET_TOPUP_TIERS_CENTS, type WalletTopupCents } from "@/lib/wallet-tiers";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type WalletData = Awaited<ReturnType<typeof getWallet>>;
 

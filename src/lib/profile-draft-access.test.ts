@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const sql = vi.fn();
   return { sql, query: vi.fn() };
 });
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   Object.assign(mocks.sql, { query: mocks.query });
   return { sql: mocks.sql };
 });

@@ -4,10 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { approveParentConsent, getParentView, setParentQaLevel } from "@/lib/parent.functions";
 import { QA_LEVELS, QA_LEVEL_LABELS, type QaLevel } from "@/lib/minor-safety";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/parent/control/$token")({
   loader: ({ params }) => getParentView({ data: { token: params.token } }).catch(() => ({ view: null })),

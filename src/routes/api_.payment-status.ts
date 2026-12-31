@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api_/payment-status")({
         if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
         // Owner-scoped read: the member context limits the table to this member's rows (0229).
-        const { sql, withDbContext } = await import("@/lib/neon");
+        const { sql, withDbContext } = await import("@/shared/platform/neon");
         const rows = (await withDbContext({ userId: user.id, workspaceId: null }, () => paymentId
           ? sql`
               select id, status, updated_at, created_at

@@ -4,8 +4,8 @@
  * All queries are explicitly scoped to the caller's own profile row; the
  * showcase/reserved-handle lookups are public read-only reference data.
  */
-import { sql } from "@/lib/neon";
-import { isMissingColumnError, withoutColumns } from "@/lib/optional-columns";
+import { sql } from "@/shared/platform/neon";
+import { isMissingColumnError, withoutColumns } from "@/shared/lib/optional-columns";
 
 type Row = Record<string, unknown>;
 
@@ -108,7 +108,7 @@ export async function writeProfileSettings(userId: string, input: ProfileSetting
     if (!entitlement.entitled) {
       throw new Error("handle_requires_paid");
     }
-    const { isHandleAvailableFor } = await import("./handle-namespace.server");
+    const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
     if (requested && !(await isHandleAvailableFor(requested, userId))) {
       throw new Error("That handle is already taken.");
     }

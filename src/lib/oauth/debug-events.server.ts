@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 /**
  * Live Auth debugger log. Privacy-first: only developer-side facts are kept

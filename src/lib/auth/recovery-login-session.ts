@@ -21,7 +21,7 @@ export function recoveryLoginSession() {
         const v = await ctx.context.internalAdapter.consumeVerificationValue(`${RECOVERY_CHALLENGE_PREFIX}${challenge}`);
         if (!v || new Date(v.expiresAt).getTime() <= Date.now()) throw new APIError("UNAUTHORIZED", { message: "Expired recovery" });
         const memberId = v.value;
-        const { withDbContext } = await import("@/lib/neon");
+        const { withDbContext } = await import("@/shared/platform/neon");
         const audit = async (eventType: string) => {
           const { recordSecurityEvent } = await import("@/lib/audit-log.server");
           await withDbContext({ userId: memberId, workspaceId: null }, () => recordSecurityEvent({ eventType, userId: memberId, payload: {} }));

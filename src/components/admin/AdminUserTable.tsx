@@ -15,11 +15,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { VerifyUserDialog } from "@/components/admin/VerifyUserDialog";
 import { UserHandleEditor } from "@/components/admin/UserHandleEditor";
 import { StatusBadge, SyncBadge, Pager } from "@/components/admin/AdminPrimitives";
@@ -43,7 +43,7 @@ import {
 } from "@/lib/admin.functions";
 import type { UserSegment } from "@/lib/admin-segments";
 import type { BulkAction, Confirmation, UserRow } from "@/types/admin";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export function AdminUserTable({
   allowed,

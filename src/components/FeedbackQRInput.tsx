@@ -1,6 +1,6 @@
 import { FeedbackPanel } from "@/components/studio/FeedbackPanel";
 import { feedbackPath } from "@/lib/feedback";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";

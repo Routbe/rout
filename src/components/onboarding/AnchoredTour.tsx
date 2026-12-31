@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { DynStyle } from "@/components/DynStyle";
+import { Button } from "@/shared/ui/button";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export type TourStep = { target: string; title: string; body: string; activate?: boolean };
 

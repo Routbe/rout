@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronsUpDown, Globe, LocateFixed } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/shared/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import {
   Command,
   CommandEmpty,
@@ -9,9 +9,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+} from "@/shared/ui/command";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
 import {
   formatOffset,
   matchesZone,

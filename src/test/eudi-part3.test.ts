@@ -253,7 +253,7 @@ describe("Token Status List", () => {
       issuerKey: async () => ({ kid: "iss1", jwk: issuerJwk }),
       signEs256: async (i: Uint8Array) => p256.sign(i, issuerSk),
     }));
-    vi.doMock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => false }));
+    vi.doMock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => false }));
     const { statusListToken, resetStatusListCache } = await import("@/lib/eudi/status-list.server");
     resetStatusListCache();
     const jwt = (await statusListToken(ISS))!;
@@ -265,6 +265,6 @@ describe("Token Status List", () => {
     const bits = await decodeStatusList((j.payload["status_list"] as { lst: string }).lst);
     expect(statusAt(bits, 7)).toBe(1);
     vi.doUnmock("@/lib/eudi/keys.server");
-    vi.doUnmock("@/lib/schema-features.server");
+    vi.doUnmock("@/shared/platform/schema-features.server");
   });
 });

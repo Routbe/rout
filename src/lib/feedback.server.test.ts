@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const query = vi.hoisted(() => vi.fn());
-vi.mock("./neon", () => ({ sql: query }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query }));
 import { createFeedback, submitFeedback, updateFeedback } from "./feedback.server";
 beforeEach(() => query.mockReset());
 describe("feedback persistence boundaries", () => {

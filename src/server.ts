@@ -1,4 +1,6 @@
 import "./lib/error-capture";
+// Hexagonal composition root: bind rout-admin ports to os adapters before any handler runs.
+import "./lib/composition/admin-ports.server";
 import { installRequestScopedTranslator } from "./lib/i18n-request.server";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -9,8 +11,8 @@ import { fetchMetadataDecision } from "./lib/fetch-metadata";
 import { redirectDocument, withRedirectBody } from "./lib/seo/redirect-body";
 import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 import { installGracefulShutdown } from "./lib/draining";
-import { appMode, hostAllowed, serverModeDecision } from "./lib/app-mode";
-import { sanitizeSelfhostForwardingHeaders } from "./lib/client-ip";
+import { appMode, hostAllowed, serverModeDecision } from "@/shared/lib/app-mode";
+import { sanitizeSelfhostForwardingHeaders } from "@/shared/platform/client-ip";
 
 type ServerEntry = {
   fetch: (

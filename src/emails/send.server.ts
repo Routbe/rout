@@ -19,7 +19,7 @@
  * Never throws: a failing mail must not break a webhook or a sign-up.
  */
 
-import { maskEmail } from "@/lib/security/redact";
+import { maskEmail } from "@/shared/platform/redact";
 import { buildMimeMessage, newMessageId } from "./mime";
 import { sendViaSmtp, SmtpError } from "./smtp.server";
 import { buildBrevoPayload, sendViaBrevo } from "./brevo-driver";

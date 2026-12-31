@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/useAuth";
 import { getPreferredLanguage, savePreferredLanguage } from "@/lib/language-preference.functions";
-import { hasExplicitLocale, isLocale, useI18n, type Locale } from "@/lib/i18n";
+import { hasExplicitLocale, isLocale, useI18n, type Locale } from "@/shared/i18n";
 
 /**
  * Central language preference.

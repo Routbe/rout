@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, ShieldCheck, Webhook } from "lucide-react";
 import { ApiKeys } from "@/components/imported-pages/DeveloperHub";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { CodeBlock } from "@/components/console/CodeBlock";
 import { useTranslation } from "react-i18next";
 import { emailUpdatedSample, WEBHOOK_VERIFY_SNIPPET } from "@/lib/oauth/integration-templates";

@@ -25,10 +25,10 @@ export const testAtprotoDid = createServerFn({ method: "POST" })
     await assertBlueskyAccess(context.userId); // deep-link / direct-RPC protection
     const host = data.handle.includes(".") ? data.handle : `${data.handle}.rout.be`;
     // Only ROUT subdomains or the caller's own verified custom domains.
-    const { APP_DOMAINS } = await import("@/lib/app-domains");
+    const { APP_DOMAINS } = await import("@/shared/lib/app-domains");
     const ownDomain = APP_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
     if (!ownDomain) {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const rows = (await sql`
         select 1 from public.custom_domains
          where user_id = ${context.userId} and lower(domain) = ${host} and verified_at is not null limit 1

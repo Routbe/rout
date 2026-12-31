@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const state = vi.hoisted(() => ({ failNextInsert: false, unavailable: false, ddlCalls: 0 }));
 const used = new Set<string>();
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   withDbContext: (_ctx: unknown, fn: () => unknown) => fn(),
   sql: (strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?");

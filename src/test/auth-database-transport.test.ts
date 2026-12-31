@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasDatabase } from "@/lib/neon";
+import { hasDatabase } from "@/shared/platform/neon";
 import { createRoutAuth } from "@/lib/better-auth.server";
 
 /**

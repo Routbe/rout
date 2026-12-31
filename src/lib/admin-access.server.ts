@@ -2,10 +2,12 @@
  * Granular admin permissions, manual legal-name management, device/location
  * insight and per-user feature blocks. Server-only.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
+import { sealedVaultPort, sessionAuthPort } from "@/shared/ports/admin-ports";
 import { writeAudit } from "./admin-assert.server";
-import { normalizeLegalName } from "./legal-name";
-import { verifiedHandleError, verifiedHandleSuggestionList } from "./verified-handle";
+export { isFeatureBlocked } from "./feature-blocks.server";
+import { normalizeLegalName } from "@/shared/lib/legal-name";
+import { verifiedHandleError, verifiedHandleSuggestionList } from "@/shared/lib/verified-handle";
 import { sendVerificationApproved, sendVerificationRejected } from "@/lib/brevo/client";
 
 type Row = Record<string, unknown>;
@@ -66,20 +68,20 @@ export async function hasAdminPermission(
 }
 
 export async function assertAdminPermission(userId: string, permission: AdminPermission) {
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/shared/lib/app-mode");
   if (isPublicMode()) throw new Error("forbidden");
   if (!(await hasAdminPermission(userId, permission))) {
     throw Object.assign(new Error("forbidden"), { statusCode: 403 });
   }
   // Every admin surface requires 2FA switched on.
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
-  const { ADMIN_TWO_FACTOR_REQUIRED } = await import("./auth/sign-in-policy");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
+  const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
   if (!(await memberTwoFactorEnabled(userId))) throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });
 }
 
 /** Permissions of the signed-in user, for gating the admin UI. */
 export async function myAdminAccess(userId: string) {
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
   const twoFactorEnabled = await memberTwoFactorEnabled(userId).catch(() => false);
   const fullAdmin = await isFullAdmin(userId);
   if (fullAdmin) return { fullAdmin, twoFactorEnabled, permissions: [...ADMIN_PERMISSIONS] as AdminPermission[] };
@@ -229,8 +231,7 @@ export async function getUserInsight(userId: string): Promise<UserInsight | null
   const base = rows[0];
   if (!base) return null;
   // Location, legal names and the profile address are private columns: the admin definer answers.
-  const { readAdminPrivateProfiles } = await import("@/lib/profile-private.server");
-  const priv = (await readAdminPrivateProfiles([userId])).get(userId);
+  const priv = (await sealedVaultPort().readAdminPrivateProfiles([userId])).find((p) => p.id === userId);
   const row: Row = { ...base, email: base["email"] ?? priv?.email ?? null, last_country: priv?.last_country ?? null, last_city: priv?.last_city ?? null,
     last_location_at: priv?.last_location_at ?? null, legal_first_name: priv?.legal_first_name ?? null, legal_last_name: priv?.legal_last_name ?? null };
 
@@ -300,25 +301,6 @@ export async function listFeatureBlocks(userId: string) {
     }));
   } catch {
     return [];
-  }
-}
-
-/** True when the user is currently blocked from a capability. Never throws so
- *  a missing migration cannot lock everybody out. */
-export async function isFeatureBlocked(
-  userId: string,
-  feature: BlockableFeature,
-): Promise<boolean> {
-  try {
-    const rows = (await sql`
-      select 1 from public.user_feature_blocks
-       where user_id = ${userId} and feature = ${feature}
-         and (until is null or until > now())
-       limit 1
-    `) as Row[];
-    return rows.length > 0;
-  } catch {
-    return false;
   }
 }
 
@@ -393,8 +375,7 @@ export async function setUserVerified(opts: {
   `) as Row[];
   const base = rows[0];
   if (!base) return { ok: false as const, error: "Gebruiker niet gevonden." };
-  const { readAdminPrivateProfiles } = await import("@/lib/profile-private.server");
-  const priv = (await readAdminPrivateProfiles([opts.userId])).get(opts.userId);
+  const priv = (await sealedVaultPort().readAdminPrivateProfiles([opts.userId])).find((p) => p.id === opts.userId);
   const row: Row = { ...base, legal_first_name: priv?.legal_first_name ?? null, legal_last_name: priv?.legal_last_name ?? null,
     email: priv?.forwarding_email ?? priv?.email ?? null };
 

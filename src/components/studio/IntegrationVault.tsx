@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { BadgeCheck, Loader2 } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/shared/ui/switch";
+import { cn } from "@/shared/lib/utils";
 import { BrandIcon } from "@/components/integrations/BrandIcon";
 import {
   INTEGRATION_FILTERS,
@@ -22,7 +22,7 @@ import type { BioProvider } from "@/lib/open-web-rules";
 import { VerifyOwnership } from "@/components/studio/VerifyOwnership";
 import { OfficialVerifyButton, hasOfficialVerify } from "@/components/studio/OfficialVerifyButton";
 import { isBioVerifiable } from "@/lib/open-web-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const SPOTIFY_MESSAGES: Record<string, [ok: boolean, text: string]> = {
   connected: [true, "Spotify gekoppeld"],

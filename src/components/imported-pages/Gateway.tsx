@@ -20,16 +20,16 @@ import {
   CreditCard,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { premiumSpringPreset } from "@/lib/spatial-motion";
+import { premiumSpringPreset } from "@/shared/lib/spatial-motion";
 import infrastructureImage from "@/assets/rout-infrastructure.jpg";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Link, useNavigate } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Link, useNavigate } from "@/shared/lib/router-compat";
 import { useAuth } from "@/hooks/useAuth";
 import { useReveal } from "@/hooks/useReveal";
 import { parseOmniInput, type OmniIntent } from "@/lib/omni-parser";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
 import { useTypingPlaceholder } from "@/hooks/useTypingPlaceholder";
 import { useEditorialMotion } from "@/hooks/useEditorialMotion";
 import { SovereignVisual } from "@/components/gateway/SovereignVisual";
@@ -41,7 +41,7 @@ import { LightBars } from "@/components/discover/LightBars";
 import { discoverCopy } from "@/lib/discover/copy";
 import { CHAPTER_TOPIC } from "@/lib/discover/topics";
 import { IdentityVisual, WalletVisual, CommerceVisual, IntegrationMesh } from "@/components/gateway/InfrastructureVisuals";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const TYPING_KEYS = ["gateway.typing.qr", "gateway.typing.handle", "gateway.typing.paste"] as const;
 

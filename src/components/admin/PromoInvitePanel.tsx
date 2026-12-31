@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ClipboardCopy, Loader2, MessageSquare, Send, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
 import { QRCodeSVG } from "qrcode.react";
 import { createPromoCode, listPromos } from "@/lib/promo-admin.functions";
 

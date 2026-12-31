@@ -100,7 +100,7 @@ export async function applyStripeEvent(event: StripeEvent): Promise<string> {
 
     const userId = meta["user_id"];
     const isRoot = productKind !== "pro_tier";
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`
       update public.profiles
          set is_paid = true,
@@ -241,7 +241,7 @@ export async function applyStripeEvent(event: StripeEvent): Promise<string> {
     const chargesEnabled = object?.["charges_enabled"] === true;
     const payoutsEnabled = object?.["payouts_enabled"] === true;
     const status = chargesEnabled && payoutsEnabled ? "active" : "pending";
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     // A1: once db/0287 is live the account id exists only sealed; match its blind index
     // (every key version) and, until the backfill finished, the legacy plaintext column too.
     const { profileLookupHex } = await import("./profile-private/sealed-profile.server");

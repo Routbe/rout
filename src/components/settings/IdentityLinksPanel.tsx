@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Badge } from "@/shared/ui/badge";
 import { StepUpCodeField } from "./StepUpCodeField";
 import { linkRelMeIdentity, listMyIdentityLinks, revokeIdentityLink, setIdentityLinkLogin } from "@/lib/identity/links.functions";
 import type { IdentityLink } from "@/lib/identity/links.server";

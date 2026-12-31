@@ -4,7 +4,7 @@ import { FileText, Play } from "lucide-react";
 
 import { parseMediaEmbedConfig } from "@/lib/media-embed";
 import { resolveMediaEmbed } from "@/lib/media-embed-parser";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Publieke renderer van het `media_embed`-blok: toont een inline,

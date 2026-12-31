@@ -1,8 +1,8 @@
 import { hasProfilePro } from "./profile-entitlements";
 import { isHandleBlock, normalizeSocialHandle } from "./social-handles";
-import { sql } from "@/lib/neon";
-import { isReservedHandle, normalizeHandle } from "@/lib/profile";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
+import { sql } from "@/shared/platform/neon";
+import { isReservedHandle, normalizeHandle } from "@/shared/lib/profile";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 
 /**
  * Neon-backed data layer for the Profile Hub Studio.
@@ -180,7 +180,7 @@ export async function writeStudioProfile(userId: string, input: StudioProfileInp
   if (isReservedHandle(username)) throw new Error("handle_reserved");
 
   // Admin-ingestelde blokkades: alleen actief wanneer de waarde echt wijzigt.
-  const { isFeatureBlocked } = await import("./admin-access.server");
+  const { isFeatureBlocked } = await import("./feature-blocks.server");
   const currentRows = (await sql`
     select username, display_name from public.profiles where id = ${userId} limit 1
   `) as Row[];
@@ -201,7 +201,7 @@ export async function writeStudioProfile(userId: string, input: StudioProfileInp
   }
 
   // Eén gedeelde naamruimte: root-handles, root-domeinnamen én aliashandles.
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (!(await isHandleAvailableFor(username, userId))) throw new Error("handle_taken");
 
   // Geverifieerde accounts blijven aan hun wettelijke naam gekoppeld: de handle
@@ -217,7 +217,7 @@ export async function writeStudioProfile(userId: string, input: StudioProfileInp
     ? { verified: identityRows[0]["verified"], legal_name: (identityRows[0]["verified_legal_name"] as string | null) ?? (legalParts || null) }
     : undefined;
   if (identity && identity["verified"] === true && identity["legal_name"]) {
-    const { verifiedHandleError } = await import("./verified-handle");
+    const { verifiedHandleError } = await import("@/shared/lib/verified-handle");
     const issue = verifiedHandleError(username, (identity["legal_name"] as string | null) ?? null);
     if (issue) throw new Error("handle_identity_mismatch");
   }
@@ -296,7 +296,7 @@ export async function isHandleFree(rawHandle: string, userId: string | null) {
   const username = normalizeHandle(rawHandle);
   if (!username) return { ok: false, reason: "invalid" as const };
   if (isReservedHandle(username)) return { ok: false, reason: "reserved" as const };
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (await isHandleAvailableFor(username, userId)) return { ok: true, reason: null };
   return { ok: false, reason: "taken" as const };
 }
@@ -430,7 +430,7 @@ async function readTrustMeta(profile: Row) {
     identityAt = at ? new Date(at as string).toISOString() : null;
     if (method === "didit") {
       // identity_verifications is owner-scoped; only the attestation time leaves, as month + year.
-      const { withDbContext } = await import("./neon");
+      const { withDbContext } = await import("@/shared/platform/neon");
       const kyc = (await withDbContext({ userId: id, workspaceId: null }, () =>
         sql`select verified_at from public.identity_verifications where user_id = ${id} and is_verified limit 1`).catch(() => [])) as Row[];
       const kycAt = kyc[0]?.["verified_at"];

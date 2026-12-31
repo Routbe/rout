@@ -6,7 +6,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://rout.be/anna/tip") }));
 vi.mock("@/lib/auth/middleware", () => ({ requireAuth: {} }));
-vi.mock("@/lib/platform-features.server", () => ({ assertPlatformFeature: mocks.feature }));
+vi.mock("@/shared/platform/platform-features.server", () => ({ assertPlatformFeature: mocks.feature }));
 vi.mock("./altcha.server", () => ({ assertHuman: mocks.human }));
 vi.mock("./payment-attempt-limit.server", () => ({ assertPaymentAttemptAllowed: mocks.limits }));
 vi.mock("./verification.server", () => ({ trustedCheckoutOrigin: () => "https://rout.be" }));

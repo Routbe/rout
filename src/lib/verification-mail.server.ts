@@ -2,7 +2,7 @@
  * Sends the creator / business verification mails (applicant + admin review).
  * Never throws: a failing mail must not break a request or a decision.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   adminReviewMail,
   approvedMail,

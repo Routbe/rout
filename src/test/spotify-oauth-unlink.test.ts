@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const queries: string[] = [];
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (s: TemplateStringsArray) => {
     queries.push(s.join("?").trim());
     return Promise.resolve([]);

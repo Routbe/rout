@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Admins must have 2FA switched on, and can never switch it off. */
 const state = vi.hoisted(() => ({ admin: true, twoFactor: false }));
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   hasDatabase: () => true,
   sql: vi.fn(async (strings: TemplateStringsArray) => {
     const q = strings.join("?");
@@ -23,6 +23,8 @@ vi.mock("@/lib/better-auth.server", () => ({
   resolveAuthSecret: () => ({ secret: "s".repeat(40) }),
 }));
 
+// Real composition root: admin assertions reach 2FA state through SessionAuthPort.
+import "@/lib/composition/admin-ports.server";
 import { assertAdminRole } from "@/lib/admin-assert.server";
 import { handleAuthRequest } from "@/routes/api_.auth.$";
 

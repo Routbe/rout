@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GIFT_MAIL_RULE, giftIssueSchema, resendTarget } from "./gift-issue-rules";
+import { GIFT_MAIL_RULE, giftIssueSchema, resendTarget } from "@/shared/lib/gift-issue-rules";
 
 const typed = giftIssueSchema.parse({
   kind: "fixed",

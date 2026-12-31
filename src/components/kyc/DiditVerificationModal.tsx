@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, ExternalLink, Loader2, ScanLine, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { hubCopy, type HubCopy } from "@/lib/kyc/hub-copy";
 import { nextPollDelay, POLL_DEADLINE_MS, type KycPhase } from "@/lib/kyc/modal-flow";
 

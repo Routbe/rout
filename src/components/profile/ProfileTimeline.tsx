@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { getPublicTimeline } from "@/lib/public-timeline.functions";
 import type { TimelineItem } from "@/lib/public-timeline";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const KIND_ICON: Record<string, string> = {
   badge: "🏅",

@@ -1,10 +1,10 @@
 import { sendClaimMails, type ClaimMailStatus } from "@/lib/subdomain-claim-mails.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { hasDatabase, sql } from "@/lib/neon";
+import { hasDatabase, sql } from "@/shared/platform/neon";
 import { z } from "zod";
 import { currentUser } from "@/lib/auth/session.server";
 import { clientIp } from "@/lib/api-guard.server";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
 
 const claimSchema = z.object({
   userId: z.string().uuid(),
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/claim-root")({
 
         // 4. Naamruimte bewaken via de gedeelde controle: username,
         // subdomain_alias en alias_profiles.handle delen één naamruimte.
-        const { isHandleAvailableFor } = await import("@/lib/handle-namespace.server");
+        const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
         const free = await isHandleAvailableFor(cleanHandle, userId);
         if (!free) {
           return Response.json(

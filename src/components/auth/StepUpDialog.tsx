@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Fingerprint, KeyRound, LifeBuoy, Loader2, LockKeyhole, Mail, MessageSquare, Nfc, ShieldCheck } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { completeStepUp, getStepUpOptions, sendStepUpEmail, sendStepUpSms } from "@/lib/auth/step-up.functions";
 import { beginCardStepUpFn, cardStepUpTapFn, claimCardStepUpFn } from "@/lib/auth/card-step-up.functions";
 import { isStepUpRequiredError, type StepUpMethod } from "@/lib/auth/step-up-rules";
 import { scanCardTaps, webNfcAvailable } from "@/lib/wallet/card-tap-url";
-import { authClient } from "@/lib/auth-client";
-import { i18n, useTranslation } from "@/lib/i18n";
+import { authClient } from "@/shared/lib/auth-client";
+import { i18n, useTranslation } from "@/shared/i18n";
 
 /** ROUT card actions accept every active factor (SMS, recovery code, password too); a scan only a real second factor. */
 export type StepUpScope = "card_reveal" | "card_lifecycle" | "card_scan" | "password_set" | "oauth_device_approve";

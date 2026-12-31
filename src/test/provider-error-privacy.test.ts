@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 const { postgresMock } = vi.hoisted(() => ({ postgresMock: vi.fn() }));
 vi.mock("postgres", () => ({ default: postgresMock }));
-import { runQuery } from "@/lib/neon";
+import { runQuery } from "@/shared/platform/neon";
 import { notifyKchat } from "@/lib/contact.server";
 
 vi.mock("@/lib/webhook-transport.server", () => ({ recordOutboundWebhook: vi.fn() }));

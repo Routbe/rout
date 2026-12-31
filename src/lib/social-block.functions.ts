@@ -10,7 +10,7 @@ export const getSocialBlockStatus = createServerFn({ method: "GET" }).middleware
 });
 export const toggleSocialBlockFollowers = createServerFn({ method: "POST" }).middleware([requireAuth]).inputValidator(validate).handler(async ({ data, context }) => {
   const { socialBlockStatus } = await import("./social-block.server");
-  const { sql } = await import("./neon");
+  const { sql } = await import("@/shared/platform/neon");
   const { socialHandleKey } = await import("./social-block-rules");
   const status = await socialBlockStatus(context.userId, data.platform, data.handle);
   if (data.enabled && !status.verified) throw new Error("not_verified");

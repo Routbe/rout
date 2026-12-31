@@ -4,9 +4,9 @@ import { VerifiedIdentityIcon } from "./VerifiedIdentityIcon";
 import { CreatorBadgeIcon } from "@/components/profile/CreatorBadgeIcon";
 import { BadgeBackdrop } from "@/components/profile/BadgeBackdrop";
 import { DomainBadgeIcon } from "@/components/profile/DomainBadgeIcon";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { monthYear } from "@/components/profile/VerifiedBadgePopover";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import {
   formatBadgeName,
   type BadgeBackdrop as BadgeBackdropStyle,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/profile-display";
 import type { BadgeAttestation } from "@/lib/identity/badge-attestation";
 import type { BadgeSignatureState } from "@/lib/identity/badge-verify";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Eén badge, drie betekenissen — vrij te kiezen (of weg te laten):

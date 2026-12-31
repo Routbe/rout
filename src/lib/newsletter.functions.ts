@@ -1,4 +1,4 @@
-import { trustedClientIp } from "@/lib/client-ip";
+import { trustedClientIp } from "@/shared/platform/client-ip";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -20,7 +20,7 @@ const schema = z.object({
 export const subscribeNewsletter = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => schema.parse(input))
   .handler(async ({ data }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("signup_block");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("signup_block");
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { subscribeToNewsletter } = await import("./newsletter.server");
@@ -67,7 +67,7 @@ export const exportMySubscribers = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: unknown) => z.object({ confirmedOnly: z.boolean().optional() }).parse(input ?? {}))
   .handler(async ({ data, context }) => {
-    const { hitRateLimit } = await import("./rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("subscriber-export", context.userId, { limit: 10, windowSec: 3600 }, { failClosed: true });
     if (!limit.ok) return { ok: false as const, error: "rate_limited" as const };
     const { exportMySubscribersCsv } = await import("./newsletter.server");

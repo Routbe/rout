@@ -4,7 +4,7 @@
  * forwarded to the member's verified email. The id is derived from the app's
  * pairwise subject, so two apps never share an address for the same person.
  */
-import type { RateRule } from "@/lib/rate-limit-rules";
+import type { RateRule } from "@/shared/lib/rate-limit-rules";
 
 export const FORWARD_DOMAIN_DEFAULT = "mail.rout.be";
 export const FORWARD_MAX_BYTES = 10 * 1024 * 1024;

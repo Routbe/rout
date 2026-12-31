@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { parseDisplayPrefs } from "@/lib/profile-display";
 import { ogSvg, type OgBadge, type OgAvatarShape } from "@/lib/og-card";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import { profileSurface } from "@/lib/profile-surface";
 import { fontPairingOf } from "@/lib/profile-design";
 import { ogHeadingFont } from "@/lib/og-fonts";
 import { parseShareCardKind, parseShareCardLang, shareCardSvg } from "@/lib/og-action-card";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { OG_FORMATS, parseOgFormat } from "@/lib/og-formats";
 
 /**

@@ -4,6 +4,8 @@ import { createRouter } from "@tanstack/react-router";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { routeTree } from "./routeTree.gen";
 import { preloadDoc } from "@/components/mdx/doc-modules";
+// Hexagonal composition root (client ports): registered before any admin screen renders.
+import "@/lib/composition/admin-ports-browser";
 
 // Before any route module parses a schema: Zod JIT would call
 // `new Function(...)`, a TrustedScript sink. See src/lib/zod-jitless.ts.

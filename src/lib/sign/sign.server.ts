@@ -24,13 +24,13 @@ export type SignRequestSummary = { id: string; status: SignStatus; createdAt: st
 export class SignError extends Error {}
 
 async function ready(): Promise<void> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0290"))) throw new SignError("unavailable");
 }
 
-async function asMember<T>(userId: string, run: (sql: typeof import("@/lib/neon").sql) => Promise<T>): Promise<T> {
+async function asMember<T>(userId: string, run: (sql: typeof import("@/shared/platform/neon").sql) => Promise<T>): Promise<T> {
   await ready();
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   return withDbContext({ userId, workspaceId: null }, () => run(sql));
 }
 

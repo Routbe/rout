@@ -24,7 +24,7 @@
  */
 import { readFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
-import { appMode } from "@/lib/app-mode";
+import { appMode } from "@/shared/lib/app-mode";
 import {
   TRANSIT_CIPHERTEXT_RE,
   ZkUnavailableError,

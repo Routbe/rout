@@ -3,12 +3,12 @@ import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {useServerFn} from "@tanstack/react-start";
 import {Radio,Unplug} from "lucide-react";
 import {toast} from "sonner";
-import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
-import {Checkbox} from "@/components/ui/checkbox";
+import {Button} from "@/shared/ui/button";
+import {Input} from "@/shared/ui/input";
+import {Checkbox} from "@/shared/ui/checkbox";
 import {getMyBroadcasts,saveMyBroadcast,removeMyBroadcast,retryMyBroadcasts} from "@/lib/broadcast.functions";
 import {BROADCAST_PROVIDERS,type BroadcastConfig} from "@/lib/broadcast-rules";
-import {useI18n} from "@/lib/i18n";
+import {useI18n} from "@/shared/i18n";
 export function BroadcastSettings(){
  const {t}=useI18n();const qc=useQueryClient();const save=useServerFn(saveMyBroadcast),remove=useServerFn(removeMyBroadcast);
  const mine=useQuery({queryKey:["my-broadcasts"],queryFn:()=>getMyBroadcasts(),staleTime:60000});

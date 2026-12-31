@@ -24,9 +24,9 @@ import {
   Youtube,
 } from "lucide-react";
 import { BlueskyIcon, MastodonIcon } from "@/components/SocialIcons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { lookupBrandIcon } from "@/utils/brandIcons";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export type PlatformIcon = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
 

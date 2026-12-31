@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ limit: vi.fn(), proof: vi.fn(), issue: vi.fn(), file: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }) }));
-vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: mocks.limit, clientIp: () => "192.0.2.1", sha256Hex: async () => "mailbox-digest" }));
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({ hitRateLimit: mocks.limit, clientIp: () => "192.0.2.1", sha256Hex: async () => "mailbox-digest" }));
 vi.mock("@/lib/altcha.server", () => ({ verifyAltcha: mocks.proof }));
 vi.mock("@/lib/auth/recovery-email.server", () => ({ issueRecoveryConfirmation: mocks.issue }));
 vi.mock("@/lib/auth/quarantine.server", () => ({ fileRecoveryRequest: mocks.file }));

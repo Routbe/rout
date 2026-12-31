@@ -2,7 +2,7 @@
  * Visitor-facing reads. Guests have no session, so every read goes through the
  * narrow SECURITY DEFINER functions of db/0216; rout_app's RLS stays closed.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import type { EventTypeRules } from "./types";
 import { intakeFields } from "./intake";
 import { mergeHostStarts, type HostConstraint, type HostDay } from "./slot-rules";

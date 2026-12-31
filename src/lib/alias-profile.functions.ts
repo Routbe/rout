@@ -180,7 +180,7 @@ export const checkAliasHandle = createServerFn({ method: "POST" })
     // Same answer for a reserved name and a taken one, and for an alias or a root
     // name: the probe only says "free or not", never whose name it is.
     if (aliasCheckInputIssue(data.handle)) return { ok: false, reason: "invalid" as const };
-    const { hitRateLimit } = await import("./rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("alias-check", context.userId, ALIAS_CHECK_RULE, { failClosed: true }).catch(
       () => ({ ok: false }),
     );

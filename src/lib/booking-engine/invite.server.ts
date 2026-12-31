@@ -1,5 +1,5 @@
 /** Guest confirmation mail with a .ics attachment. Never throws, never blocks the booking. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { buildIcs } from "./ics";
 import { isSealedGuestEmail } from "./sealed-booking";
 

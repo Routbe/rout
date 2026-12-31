@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listMigrationFiles, planMigrations } from "../../scripts/migration-plan";
 import { catalogJson, diffCatalogs, readCatalog, type Catalog } from "../../scripts/schema-catalog";
 import { migrationDefinerGuardSql, migrationDefinerViolations } from "../../scripts/security-definer-policy";
-import { contextStatements } from "@/lib/db-context";
+import { contextStatements } from "@/shared/platform/db-context";
 import { ENCLAVE_MERGE_TABLES } from "@/lib/account-merge-rules";
 import { CODE_SCHEMA_LEVEL } from "@/lib/schema-version";
 import { HSK_ENVELOPE_BYTES, hostKeys, type EpochLink, type HostKeyAnchor } from "@/lib/crypto-enclave/forward-secure";

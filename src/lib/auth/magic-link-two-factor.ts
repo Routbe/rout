@@ -14,7 +14,7 @@
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { generateRandomString } from "better-auth/crypto";
-import { secondFactorMethods, type SecondFactorFacts } from "./sign-in-policy";
+import { secondFactorMethods, type SecondFactorFacts } from "@/shared/lib/sign-in-policy";
 
 const TWO_FACTOR_COOKIE = "two_factor";
 const CHALLENGE_MAX_AGE_S = 600;

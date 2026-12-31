@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { HeaderControl, HeaderControls } from "./HeaderControls";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 describe("header controls", () => {
   it("pointer exploration never activates an action", () => {

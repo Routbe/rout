@@ -22,7 +22,7 @@ const emailSchema = z.string().trim().toLowerCase().max(254).regex(/^[^\s@]+@[^\
 async function ipLimit(name: string, limit: number) {
   const { getRequest } = await import("@tanstack/react-start/server");
   const request = getRequest();
-  const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
   return { request, ok: (await hitRateLimit(name, clientIp(request), { limit, windowSec: 3600 }, { failClosed: true })).ok };
 }
 
@@ -31,7 +31,7 @@ export const startRecoveryLogin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { request, ok } = await ipLimit("recoveryLoginStart", 10);
     if (!ok) return { ok: false as const, error: "rate_limited" as const };
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     if (!(await hitRateLimit("recoveryLoginEmail", data.email, { limit: 5, windowSec: 3600 }, { failClosed: true })).ok) {
       return { ok: false as const, error: "rate_limited" as const };
     }
@@ -39,7 +39,7 @@ export const startRecoveryLogin = createServerFn({ method: "POST" })
       const { resolveMemberByEmail, ceremonyForMember } = await import("./recovery-login.server");
       const memberId = await resolveMemberByEmail(data.email);
       if (memberId && (await ceremonyForMember(memberId))) {
-        const { withDbContext } = await import("@/lib/neon");
+        const { withDbContext } = await import("@/shared/platform/neon");
         const { issueSecurityCode } = await import("@/lib/security-code.server");
         await withDbContext({ userId: memberId, workspaceId: null }, () => issueSecurityCode(memberId, "recovery", request));
       }
@@ -58,7 +58,7 @@ export const openRecoveryLogin = createServerFn({ method: "POST" })
     const { resolveMemberByEmail, ceremonyForMember, newChallenge, RECOVERY_CHALLENGE_PREFIX, RECOVERY_CHALLENGE_TTL_MS } = await import("./recovery-login.server");
     const memberId = await resolveMemberByEmail(data.email);
     if (!memberId) return { ok: false as const, error: "invalid_code" as const };
-    const { withDbContext } = await import("@/lib/neon");
+    const { withDbContext } = await import("@/shared/platform/neon");
     const { consumeSecurityCode } = await import("@/lib/security-code.server");
     const valid = await withDbContext({ userId: memberId, workspaceId: null }, () => consumeSecurityCode(memberId, "recovery", data.code));
     if (!valid) return { ok: false as const, error: "invalid_code" as const };

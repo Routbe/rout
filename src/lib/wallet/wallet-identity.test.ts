@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { walletCardPayload } from "./wallet-pass";
 
-vi.mock("@/lib/neon", () => ({ sql: vi.fn(async () => [{ root: "jona", alias: null }]) }));
+vi.mock("@/shared/platform/neon", () => ({ sql: vi.fn(async () => [{ root: "jona", alias: null }]) }));
 
 const input = (handle: string) => ({ handle, space: "root" as const, displayName: null, tagline: null, themeBg: null, avatarSrc: null });
 

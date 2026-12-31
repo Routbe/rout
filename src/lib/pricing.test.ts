@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONATION_PLANS, EARLY_BELIEVER_CENTS, euro, VERIFICATION_TIERS } from "./profile";
+import { DONATION_PLANS, EARLY_BELIEVER_CENTS, euro, VERIFICATION_TIERS } from "@/shared/lib/profile";
 import {
   DONATION_PLAN_CENTS,
   DONATION_PLAN_INTERVAL,

@@ -10,13 +10,13 @@ import {
   Palette,
   CalendarDays,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import type { LucideIcon } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { useI18n } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
 import { HeaderControl } from "@/components/layout/HeaderControls";
 import { spatialHaptic } from "@/lib/spatial-haptics";
 import { useAuth } from "@/hooks/useAuth";

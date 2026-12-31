@@ -17,8 +17,8 @@ const toasts = vi.hoisted(() => ({ last: null as null | { onClick: () => void } 
 
 vi.mock("@/lib/questions.functions", () => fns);
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ locale: "nl", t: (k: string) => k }) }));
-vi.mock("@/components/ui/dropdown-menu", () => ({
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ locale: "nl", t: (k: string) => k }) }));
+vi.mock("@/shared/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

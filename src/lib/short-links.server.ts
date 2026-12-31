@@ -7,7 +7,7 @@
  * so every write here is explicitly scoped by `user_id` or by the dashboard
  * token (which is itself the credential for the public stats dashboard).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   BASE36_SLUG_LENGTH,
   SLUG_ALLOCATION_ATTEMPTS,

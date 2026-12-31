@@ -37,7 +37,7 @@ export const verifyDomainClaim = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).strict().parse(d))
   .handler(async ({ data, context }) => {
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("dns-claim-verify", context.userId, { limit: 20, windowSec: 3600 });
     if (!limit.ok) throw new Error("Te veel controles. Probeer over een uur opnieuw.");
     return friendly(async () => (await import("./domain-claims.server")).verifyClaim(context.userId, data.id));

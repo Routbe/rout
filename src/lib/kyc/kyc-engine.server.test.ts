@@ -17,7 +17,7 @@ const didit = vi.hoisted(() => ({ decision: null as unknown, fail: false }));
 /** Canonical anchors handed out by canonical-id, and whether they were wiped when Neon was first written. */
 const cap = vi.hoisted(() => ({ anchors: [] as { bytes: Uint8Array }[], wipedAtAttest: null as boolean | null }));
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = async (query: string, params: unknown[]) => {
     db.calls.push({ query, params, userId: db.ctx });
     if (/select user_id from public.identity_verification_sessions/.test(query)) {
@@ -73,7 +73,7 @@ vi.mock("@/lib/identity/identity.server", () => ({
     return s;
   },
 }));
-vi.mock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
+vi.mock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
 /** Sealed-name writes: the buffers handed over, the member context, and an optional failure. */
 const vault = vi.hoisted(() => ({ calls: [] as { userId: string; ctx: string | null; first: Uint8Array; last: Uint8Array; plain: string }[], fail: false }));
 vi.mock("./legal-name-vault.server", () => ({

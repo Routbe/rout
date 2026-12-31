@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzePageConversion } from "./conversion-coach";
-import type { ProfileBlock } from "./profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 
 const link = (i: number) => ({ id: String(i), kind: "link", label: `L${i}`, url: "https://x.be" }) as unknown as ProfileBlock;
 

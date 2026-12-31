@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { compressFavicon, isAcceptedImage } from "@/lib/imageCompressor";
 
 /**

@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 export const getMyRootClaims = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { fetchMyClaims } = await import("./subdomain-claims.server");
+    const { fetchMyClaims } = await import("@/lib/subdomain-claims.server");
     return fetchMyClaims(context.userId);
   });
 
@@ -15,7 +15,7 @@ export const resendMyClaimMail = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ claimId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { fetchMyClaims, resendClaimMails } = await import("./subdomain-claims.server");
+    const { fetchMyClaims, resendClaimMails } = await import("@/lib/subdomain-claims.server");
     const mine = await fetchMyClaims(context.userId);
     if (!mine.some((c) => c.id === data.claimId)) throw new Error("Claim niet gevonden");
     return resendClaimMails(data.claimId);

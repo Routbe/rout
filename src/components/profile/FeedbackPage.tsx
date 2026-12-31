@@ -1,5 +1,5 @@
 import { FeedbackCard } from "./FeedbackCard";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import type { PublicFeedback } from "@/lib/feedback";
 
 export function FeedbackPage({ items }: { items: PublicFeedback[] }) {

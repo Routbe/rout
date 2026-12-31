@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Power } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Switch } from "@/shared/ui/switch";
+import { Input } from "@/shared/ui/input";
 import { adminListPlatformFeatures, adminSetPlatformFeature } from "@/lib/admin-platform.functions";
-import { PLATFORM_FEATURES, type PlatformFeatureId } from "@/lib/platform-features";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { PLATFORM_FEATURES, type PlatformFeatureId } from "@/shared/lib/platform-features";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
 
 export const Route = createFileRoute("/_authenticated/admin/features")({
   head: () => ({

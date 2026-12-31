@@ -5,7 +5,7 @@
  * but the payer name differs from the account holder. Nothing is activated
  * until an admin approves the row.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 export type SepaReviewStatus = "open" | "approved" | "rejected";
 

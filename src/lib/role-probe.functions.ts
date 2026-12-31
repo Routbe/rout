@@ -14,7 +14,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 export const amIAdmin = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select public.rout_has_role(${context.userId}::uuid, 'admin') as full,
              public.rout_is_admin_member(${context.userId}::uuid) as member

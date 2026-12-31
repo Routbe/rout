@@ -1,4 +1,4 @@
-import type { ProfileBlock, ProfileRecord } from "./profile";
+import type { ProfileBlock, ProfileRecord } from "@/shared/lib/profile";
 import type { WorkspaceHub } from "./workspace-hub";
 
 /**

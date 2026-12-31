@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { hashToken } from "@/lib/auth/token-hash.server";
 import { canExecute, conversionWorkspaceLogo, pickConversionDesign, suggestedConversionSlug, type ConversionDraft, checkTarget, readConversionDetails, statusAfter, SUNSET_DAYS, SUNSET_MEMBER_ROLE, type ConversionDetails, type TransferStatus } from "./workspace-conversion-rules";
 import { isValidWorkspaceSlug } from "./workspace-rules";
@@ -86,7 +86,7 @@ export async function startConversion(
   const isEmail = raw.includes("@") && !raw.startsWith("@");
   // Owner by e-mail or @username; accounts are looked up through a narrow server-only helper.
   // From db-pending/0276 on, a @username owner is stored by id and its label, never by address.
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   const memberOnly = await hasSchemaFeature("0276");
   const found = memberOnly
     ? ((await sql`select user_id as id, username from public.rout_resolve_member(${raw})`) as { id: string; username: string | null }[])

@@ -56,7 +56,7 @@ export async function generateWalletPayload(
   if (!handle) return null;
   if (UUID.test(handle)) {
     if (!opts.allowAccountId) return null;
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select p.username as root, a.handle as alias
         from public.users u
@@ -70,7 +70,7 @@ export async function generateWalletPayload(
     if (opts.space === undefined && !r?.["root"]) opts = { ...opts, space: "alias" };
     handle = pick;
   }
-  const { themeOf } = await import("@/lib/profile");
+  const { themeOf } = await import("@/shared/lib/profile");
   const base = walletOrigin();
   const build = async (p: Record<string, unknown>, space: "root" | "alias") =>
     walletCardPayload(

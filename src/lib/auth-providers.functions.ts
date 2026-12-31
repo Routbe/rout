@@ -25,7 +25,7 @@ async function passwordAvailable(databaseReady: boolean): Promise<boolean> {
  */
 export const getAuthProviders = createServerFn({ method: "GET" }).handler(async (): Promise<AuthProvidersInfo> => {
   const { enabledProviders, resolveAuthSecret } = await import("@/lib/better-auth.server");
-  const { hasDatabase } = await import("@/lib/neon");
+  const { hasDatabase } = await import("@/shared/platform/neon");
   const fediverse = process.env["APP_SESSION_SECRET"] || process.env["NEON_AUTH_COOKIE_SECRET"] ? ["mastodon", "bluesky"] : [];
   const readiness = authConfigurationReadiness(hasDatabase(), Boolean(resolveAuthSecret()));
   return {

@@ -6,7 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth, sessionAuthPort } from "@/shared/ports/admin-ports";
 
 function validateBootstrapToken(data: unknown): { token: string } {
   return z.strictObject({ token: z.string().trim().min(16).max(512) }).parse(data);
@@ -17,7 +17,7 @@ export const claimFirstAdmin = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator(validateBootstrapToken)
   .handler(async ({ data, context }) => {
-    const { claimBootstrapAdmin } = await import("./auth/owner-admin.server");
+    const { claimBootstrapAdmin } = sessionAuthPort();
     const ok = await claimBootstrapAdmin(context.userId, data.token);
     return { ok };
   });

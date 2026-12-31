@@ -1,15 +1,15 @@
 import { useState, forwardRef, useRef, useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { NoneGlyph } from "./NoneGlyph";
 import { SelectionIndicator } from "@/components/SelectionIndicator";
 import { PickerAnnouncer } from "@/components/PickerAnnouncer";
 
 import { useRovingRadioGroup } from "@/hooks/useRovingRadioGroup";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { Input } from "@/shared/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { HexColorPicker } from "react-colorful";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface ColorPickerProps {
   fgColor: string;

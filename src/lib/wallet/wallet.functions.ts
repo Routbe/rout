@@ -7,7 +7,7 @@ export const createWalletPass = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ handle: z.string().trim().min(1).max(100).regex(/^@?[\w.-]+$/), space: z.enum(["root", "alias"]).optional() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     if (!(await isPlatformFeatureEnabled("wallet"))) return { ok: false as const, error: "feature_disabled" };
     const { generateWalletPayload, walletOrigin } = await import("./wallet-payload.server");
     const own = await generateWalletPayload(context.userId, { space: data.space, allowAccountId: true });
@@ -41,7 +41,7 @@ export const getMyWalletVault = createServerFn({ method: "GET" })
     const env = process.env as Record<string, string | undefined>;
     const { walletStatus } = await import("./wallet-pass");
     const { smartTapConfig, appleNfcConfig } = await import("./wallet-key");
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     const { generateWalletPayload } = await import("./wallet-payload.server");
     const on = await isPlatformFeatureEnabled("wallet");
     const [root, alias] = await Promise.all([
@@ -75,7 +75,7 @@ export const createVaultPass = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ passType: z.enum(["PUBLIC_PROFILE", "STEALTH", "SMART_TAP_KEY"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const env = process.env as Record<string, string | undefined>;
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     if (!(await isPlatformFeatureEnabled("wallet"))) return { ok: false as const, error: "feature_disabled" };
     const { googleWalletConfig, googleLogoUrl } = await import("./wallet-pass");
     const cfg = googleWalletConfig(env);
@@ -121,7 +121,7 @@ const frontTarget = z.object({ target: z.enum(["root", "alias"]) });
 export const getMyCardFront = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { generateWalletPayload } = await import("./wallet-payload.server");
     const [rows, alias] = await Promise.all([
       sql`select display_prefs->>'cardFrontTarget' as target from public.profiles where id = ${context.userId} limit 1`,
@@ -136,7 +136,7 @@ export const setMyCardFront = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => frontTarget.parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`update public.profiles set display_prefs = jsonb_set(coalesce(display_prefs, '{}'::jsonb), '{cardFrontTarget}', to_jsonb(${data.target}::text), true) where id = ${context.userId}`;
     return { ok: true as const };
   });
@@ -144,7 +144,7 @@ export const setMyCardFront = createServerFn({ method: "POST" })
 /** Public: which wallets can issue passes right now (booleans only, never config values). */
 export const getWalletStatus = createServerFn({ method: "GET" }).handler(async () => {
   const { walletStatus } = await import("./wallet-pass");
-  const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+  const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
   // An admin pause switches both wallets off; the 3D card and vCard stay available.
   if (!(await isPlatformFeatureEnabled("wallet"))) return { apple: false, google: false };
   return walletStatus(process.env as Record<string, string | undefined>);
@@ -259,7 +259,7 @@ export const verifySecureCardToken = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!context.userId) return { status: "sign_in_required" as const };
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const [ipLimit, userLimit] = await Promise.all([
       hitRateLimit("card-secure-verify", clientIp(getRequest()), { limit: 20, windowSec: 300 }, { failClosed: true }),
       hitRateLimit("card-secure-verify-user", context.userId, { limit: 20, windowSec: 300 }, { failClosed: true }),
@@ -284,7 +284,7 @@ export const verifyCardLiveCode = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => cardRef.extend({ code: z.string().trim().min(4).max(12) }).parse(d))
   .handler(async ({ data }) => {
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-live-verify", clientIp(getRequest()), { limit: 10, windowSec: 300 }, { failClosed: true });
     if (!limit.ok) return { valid: false, limited: true };
     const { generateWalletPayload } = await import("./wallet-payload.server");
@@ -339,7 +339,7 @@ export const getMyCardSecurity = createServerFn({ method: "GET" })
     const { cardUnlockedUntil } = await import("./card-unlock.server");
     const [mine, twoFactor, unlockedUntil] = await Promise.all([myRootCard(context.userId), memberHasTwoFactor(context.userId), cardUnlockedUntil(context.userId)]);
     const { walletStatus } = await import("./wallet-pass");
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     const status = (await isPlatformFeatureEnabled("wallet")) ? walletStatus(process.env as Record<string, string | undefined>) : { apple: false, google: false };
     // The private card needs its own server key on top of the Google issuer; profile cards do not.
     const { walletKeyIssuanceReady, walletKeySecrets } = await import("./wallet-key.server");
@@ -433,7 +433,7 @@ export const replaceMyCard = createServerFn({ method: "POST" })
     await ensureStepUpSession(context.userId, "card_lifecycle");
     await consumeStepUp();
     const { replaceCardAtomically } = await import("./card-freeze.server");
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-replace", context.userId, { limit: 3, windowSec: 24 * 3600 }, { failClosed: true });
     if (!limit.ok) return { ok: false as const, error: "rate_limited" as const };
     try {
@@ -575,7 +575,7 @@ export const lookupPhysicalCardFn = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ cardId: z.string().trim().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-physical-lookup", clientIp(getRequest()), { limit: 60, windowSec: 300 }, { failClosed: true });
     if (!limit.ok) return { channel: "physical-public" as const, authenticates: false as const, status: "limited" as const };
     const { lookupPhysicalCard } = await import("./physical-card.server");

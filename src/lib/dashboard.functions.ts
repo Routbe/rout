@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 export const getDashboardOverview = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { resolveActiveWorkspace } = await import("./workspaces.server");
     const { trackedQrScopeSql, scanTrend } = await import("./dashboard-scope");
     const { workspaceId } = await resolveActiveWorkspace(context.userId);

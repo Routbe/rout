@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ publicMode: vi.fn(), sql: vi.fn() }));
-vi.mock("@/lib/app-mode", () => ({ isPublicMode: mocks.publicMode }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/lib/app-mode", () => ({ isPublicMode: mocks.publicMode }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
 vi.mock("@/lib/brevo/client", () => ({ sendVerificationApproved: vi.fn(), sendVerificationRejected: vi.fn() }));
 import { assertAdminPermission } from "@/lib/admin-access.server";
 import { assertVipConsoleRole } from "@/lib/admin-assert.server";

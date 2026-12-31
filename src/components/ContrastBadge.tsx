@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Wand2, ShieldCheck, ShieldAlert, ShieldX } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { evaluateContrast, autoFixContrast } from "@/lib/wcag";
 
 interface ContrastBadgeProps {

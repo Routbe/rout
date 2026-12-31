@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ sql: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql, withDbContext: vi.fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql, withDbContext: vi.fn() }));
 
 import { userMayUseClient, type OAuthClient } from "./provider.server";
 

@@ -2,10 +2,10 @@ import { withStepUp } from "@/components/auth/StepUpDialog";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { StepUpCodeField } from "./StepUpCodeField";
 import { cancelMyDeletion, getMyDeletion, requestMyDeletion } from "@/lib/account-deletion.functions";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 /** Self-service deletion: e-mail code, then 7 days to change your mind, then a full purge. */
 export function DeleteAccountPanel() {

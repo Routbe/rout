@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { notifyError, notifySuccess } from "@/lib/notify";
-import { euro } from "@/lib/profile";
-import { DEFAULT_PRICING } from "@/lib/pricing-settings";
-import { getPricingSettings } from "@/lib/pricing.functions";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
+import { euro } from "@/shared/lib/profile";
+import { DEFAULT_PRICING } from "@/shared/lib/pricing-settings";
+import { getPricingSettings } from "@/shared/platform/pricing.functions";
 import { savePricingSettings } from "@/lib/pricing-admin.functions";
 import { getBunqApiHealth } from "@/lib/bunq-admin.functions";
 

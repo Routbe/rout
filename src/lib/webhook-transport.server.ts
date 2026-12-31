@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "./neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 /** Only transport metadata: never endpoint URLs, request bodies or credentials. */
 export async function recordOutboundWebhook(source: string, kind: string, status: number | null) {

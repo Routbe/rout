@@ -22,9 +22,9 @@
  * (see altcha.functions.ts); a normal sign-in stays at tier 0.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { POW_TIERS, isPowTierIndex, powVerifyBits } from "@/lib/pow-wasm/host";
-import { trustedClientIp } from "@/lib/client-ip";
+import { trustedClientIp } from "@/shared/platform/client-ip";
 import { secretCandidates } from "@/lib/dual-secret";
 
 const TTL_SECONDS = 300;

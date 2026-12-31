@@ -25,7 +25,7 @@
  * is configured it replaces that network trust entirely, so a spoofed
  * header against a directly reachable app port gains nothing.
  */
-import { parseIp, trustedClientIp } from "./client-ip";
+import { parseIp, trustedClientIp } from "@/shared/platform/client-ip";
 
 export const READYZ_TOKEN_MIN_LENGTH = 32;
 

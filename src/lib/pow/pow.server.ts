@@ -68,7 +68,7 @@ export async function requirePow(request: Request, scope: PowScope): Promise<Res
   const expiresAt = new Date(check.expiresAt * 1000).toISOString();
   return {
     spend: async () => {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const rows = (await sql`select public.rout_pow_spend(${await sha256Hex(challenge)}, ${scope}, ${expiresAt}::timestamptz) as ok`) as Array<{ ok: boolean }>;
       return rows[0]?.ok ? null : challengeRequired(scope, "spent", "This challenge was already used. Every heavy request needs a fresh one.");
     },

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 import { StudioModeSwitcher } from "./StudioModeSwitcher";
 
 describe("editable page destinations", () => {

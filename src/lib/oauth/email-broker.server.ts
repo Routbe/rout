@@ -1,5 +1,5 @@
 /** Server side of the per-app email choice (primary, verified alias or private relay). */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { emailOptions, pickOption, resolveAppEmail, type EmailOption, type EmailSource } from "./email-broker";
 
 type Row = Record<string, unknown>;

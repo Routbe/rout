@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { BadgeDetailDialog } from "@/components/badges/BadgeDetailDialog";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
 import { fetchPublicUserBadges, formatSerial, type UnlockedBadge } from "@/lib/badges";
-import { useI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { useI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Public "Badges" strip under the profile header. Renders nothing when empty. */
 export function BadgeShowcase({

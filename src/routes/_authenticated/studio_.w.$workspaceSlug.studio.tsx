@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProfileEditor } from "@/components/dashboard/ProfileEditor";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { activateScopeFromUrl, getWorkspaceContext } from "@/lib/workspaces.functions";
 import { canManageTeam } from "@/lib/workspace-rules";
 import { ScopeActivationState, isForbidden } from "@/components/workspace/ScopeActivationState";

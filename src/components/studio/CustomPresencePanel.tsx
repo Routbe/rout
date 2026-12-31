@@ -4,13 +4,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ChevronDown, Copy, KeyRound, MessageSquareText, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { DEFAULT_RULES, type PresenceRules } from "@/lib/custom-presence";
 import { withSudo } from "@/lib/auth/sudo-client";
 import { getCustomPresence, revokePresenceApiKey, rotatePresenceApiKey, savePresenceRules, setMyCustomStatus } from "@/lib/custom-presence.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const QK = ["custom-presence"];
 const DAYS = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];

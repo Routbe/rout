@@ -3,10 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, ExternalLink, HeartHandshake, MessageCircleQuestion } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
-import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
+import { Switch } from "@/shared/ui/switch";
+import { Button } from "@/shared/ui/button";
 import { getMyTipSetup, saveMyTipSettings } from "@/lib/tip-page.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 import { TIP_IBAN_REQUIRED } from "@/lib/tip-rules";
 
 /** Settings overview of extra page types: only an on/off switch and a view link. Content lives in the page's Inhoud tab. */

@@ -18,7 +18,7 @@ export const activateCardFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<CardActivationResult> => {
     const { setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("cache-control", "no-store");
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-activate", context.userId, { limit: 10, windowSec: 600 }, { failClosed: true }).catch(() => ({ ok: false }));
     if (!limit.ok) return { status: "limited" };
     try {

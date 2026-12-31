@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { selfhostConfigIssues, selfhostHealthValid } from "../src/lib/selfhost-policy";
 import { CODE_SCHEMA_LEVEL } from "../src/lib/schema-version";
-import { databaseTlsOptions } from "../src/lib/db-tls";
+import { databaseTlsOptions } from "@/shared/platform/db-tls";
 
 export type RoleFacts = {
   login: string; active: string; superuser: boolean; bypass: boolean;

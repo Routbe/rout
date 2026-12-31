@@ -10,7 +10,7 @@
  *             e-mail the payer a short form so they can supply the reference.
  *   Level 3 — Alert: nothing lines up → logged as "Review Required" for admins.
  */
-import { parseAllRoutReferences, parseAmountCents, parseRoutReference } from "./reference-parser";
+import { parseAllRoutReferences, parseAmountCents, parseRoutReference } from "@/shared/lib/reference-parser";
 import { extractPayerName, matchPayerName } from "./sepa-name-match";
 import { queueSepaReview } from "./sepa-review.server";
 import { profileFieldPatch } from "./profile-private/sealed-profile.server";
@@ -50,7 +50,7 @@ function expectedCents(payment: PaymentRow): number {
  */
 async function recordInboundEvent(reference: string | null): Promise<void> {
   try {
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     const id = reference
       ? `inbound:${reference}`
       : `inbound:UNMATCHED-${Date.now().toString(36).toUpperCase()}`;
@@ -390,7 +390,7 @@ async function activate(
       amountCents === null ? "amount unknown" : `${(amountCents / 100).toFixed(2)} EUR`
     }).`);
 
-  await (await import("./security-events.server")).writeSecurityEvent({
+  await (await import("@/shared/platform/security-events.server")).writeSecurityEvent({
     userId: payment.user_id,
     kind: "verification_activated",
     severity: "info",
@@ -473,6 +473,6 @@ async function logReview(
 
 /** Automatic (no admin) audit entries; the database allows only fixed action names (db/0227). */
 async function writeSystemAudit(action: string, target: string | null, label: string, notes: string) {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_audit_write_system(${action}, ${target}::uuid, ${label}, ${notes})`); // db/0323
 }

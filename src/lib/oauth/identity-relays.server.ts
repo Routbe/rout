@@ -5,7 +5,7 @@
  * member's current primary address and self-heals when it changes, so a primary
  * email change never has to be pushed to apps that only know their proxy.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { forwardDomain } from "./email-forwarding.server";
 
 type Row = Record<string, unknown>;

@@ -1,6 +1,6 @@
 import { Coffee, Heart, HandCoins, Landmark, Wallet, ArrowUpRight } from "lucide-react";
 import { EXTERNAL_TIP_CATALOG, type ExternalTipKind } from "@/lib/tip-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const ICONS: Record<ExternalTipKind, typeof Coffee> = {
   buymeacoffee: Coffee,

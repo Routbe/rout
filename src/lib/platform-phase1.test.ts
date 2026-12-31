@@ -6,7 +6,7 @@ import {
   liveStateFromPresence,
   nextScheduleBoundary,
   toLocalDateTimeInput,
-} from "./profile";
+} from "@/shared/lib/profile";
 import { visitHashSalt } from "./visits.server";
 import { ogLocale } from "./social-meta";
 

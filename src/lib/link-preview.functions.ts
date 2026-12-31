@@ -11,7 +11,7 @@ export const fetchLinkPreview = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => z.object({ url: z.string().url().max(600) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`link-preview:${context.userId}`, 20, 60_000);
 
     let target: URL;

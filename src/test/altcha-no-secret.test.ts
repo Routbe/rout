@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/neon", () => ({ sql: async () => [{ signature: "x" }] }));
+vi.mock("@/shared/platform/neon", () => ({ sql: async () => [{ signature: "x" }] }));
 vi.mock("@/lib/better-auth.server", () => ({ resolveAuthSecret: () => null }));
 
 describe("ALTCHA without any server secret", () => {

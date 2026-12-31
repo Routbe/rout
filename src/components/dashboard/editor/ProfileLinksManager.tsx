@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { SocialBlockSettings } from "@/components/studio/SocialBlockSettings";
 import { type Dispatch, type SetStateAction, useRef, useState } from "react";
 import {
@@ -17,15 +17,15 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import { LiveBlockSettings } from "@/components/studio/LiveBlockSettings";
 import { YouTubeStudioCard } from "@/components/studio/YouTubeStudioCard";
 import { FeedbackPicker } from "@/components/studio/FeedbackPanel";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import { SocialPlatformIcon } from "@/lib/social-icons";
 import { SocialHandleInput } from "@/components/SocialHandleInput";
 import { isHandleBlock } from "@/lib/social-handles";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { inputHint } from "@/lib/profile-editor-utils";
 import {
   BLOCK_KINDS,
@@ -48,10 +48,10 @@ import {
   type LinkDisplay,
   type ProfileLinkMode,
   type ProfileBlock,
-} from "@/lib/profile";
-import { applySharedPlace, isVisualWidget, sharedWidgetPlace, type VisualWidgetKind } from "@/lib/profile-widgets";
+} from "@/shared/lib/profile";
+import { applySharedPlace, isVisualWidget, sharedWidgetPlace, type VisualWidgetKind } from "@/shared/lib/profile-widgets";
 import { VisualWidgetSettings } from "@/components/studio/VisualWidgetSettings";
-import { isProfileSectionKind } from "@/lib/profile-section-blocks";
+import { isProfileSectionKind } from "@/shared/lib/profile-section-blocks";
 import { BlockRulesPopover } from "@/components/studio/BlockRulesPopover";
 import { BookingBlockSettings } from "@/components/dashboard/BookingBlockSettings";
 import { GalleryBlockSettings } from "@/components/dashboard/GalleryBlockSettings";
@@ -68,7 +68,7 @@ import {
 } from "@/components/dashboard/InteractionBlockSettings";
 import { VCardBlockSettings } from "@/components/dashboard/VCardBlockSettings";
 import { NewsletterBlockSettings } from "@/components/dashboard/NewsletterBlockSettings";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface ProfileLinksManagerProps {
   blocks: ProfileBlock[];

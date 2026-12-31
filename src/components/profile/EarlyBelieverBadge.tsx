@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 /**
  * Fleur-de-lis embleem voor Early Believers — de leden die er vanaf het
  * begin bij waren. Getekend als SVG zodat hij in elke themakleur meekleurt.

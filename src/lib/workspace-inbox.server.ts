@@ -4,7 +4,7 @@
  * deliberately publishes; the owner/admin check runs inside each database definer, from the
  * session's member id (rout.current_user_id), never from a parameter.
  */
-import { runBatch, runQuery } from "@/lib/neon";
+import { runBatch, runQuery } from "@/shared/platform/neon";
 import { b64uDecode } from "@/lib/booking-engine/sealed-booking";
 import { bytesToHex } from "@/lib/booking-engine/sealed-schema.server";
 import { ASK_KEY, ASK_SAVE, DECLINE, KEY_INIT, MEMBER_KEY, PUBLISH, QUESTIONS, REPLY, ROLE, STATE } from "./workspace-inbox-sql";

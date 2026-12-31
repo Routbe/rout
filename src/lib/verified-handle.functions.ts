@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 export const getVerifiedHandleOptions = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { listVerifiedHandleOptions } = await import("./verified-root-handle.server");
+    const { listVerifiedHandleOptions } = await import("@/shared/platform/verified-root-handle.server");
     return listVerifiedHandleOptions(context.userId);
   });
 
@@ -17,6 +17,6 @@ export const claimVerifiedHandle = createServerFn({ method: "POST" })
     z.object({ handle: z.string().min(3).max(40), copyLinks: z.boolean(), hideAlias: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { claimVerifiedRootHandle } = await import("./verified-root-handle.server");
+    const { claimVerifiedRootHandle } = await import("@/shared/platform/verified-root-handle.server");
     return claimVerifiedRootHandle(context.userId, data.handle, { copyLinks: data.copyLinks, hideAlias: data.hideAlias });
   });

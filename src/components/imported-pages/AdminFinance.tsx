@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Search } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { ControlHeader, ControlMetric, ControlTable, ControlError } from "@/components/admin/ControlCenterUI";
 import { financeQuery } from "@/lib/admin-control.queries";
 

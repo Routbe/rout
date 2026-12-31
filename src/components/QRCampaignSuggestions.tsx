@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
 import { Check, ChevronDown, Tags } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { QR_PRESETS, buildPresetSuggestion, qrDestinationSchema } from "@/lib/qr-campaign-presets";
 
 type Suggestion = { label: string; callToAction: string; destination: string };

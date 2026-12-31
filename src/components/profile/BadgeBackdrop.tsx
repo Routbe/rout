@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BadgeBackdrop as BadgeBackdropStyle } from "@/lib/profile-display";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Zet een gekozen achterzetsel achter een badge zodat het vinkje leesbaar

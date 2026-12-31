@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { generateToken, hashToken } from "@/lib/auth/token-hash.server";
 
 /**
@@ -52,7 +52,7 @@ export async function createMergeTicket(primaryUserId: string) {
 async function countMergeFailures(userId: string): Promise<number | null> {
   try {
     // Same bucket that hitRateLimit("merge-redeem-fail", …) writes (0232).
-    const { peekRateLimit } = await import("./rate-limit-db.server");
+    const { peekRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     return await peekRateLimit("merge-redeem-fail", userId, TICKET_TTL_MINUTES * 2 * 60);
   } catch (error) {
     console.error("[merge] failure counter unavailable", (error as Error)?.message);
@@ -67,7 +67,7 @@ async function findTicket(pin: string | null, token: string | null) {
 }
 
 async function resolveTicket(secondaryUserId: string, pin: string | null, token: string | null) {
-  const { hitRateLimit } = await import("./rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const { mergeAttemptAllowed } = await import("./account-merge-rules");
   if (!mergeAttemptAllowed(await countMergeFailures(secondaryUserId))) return { error: "rate_limited" as const };
   const ticket = await findTicket(pin, token);
@@ -138,7 +138,7 @@ export async function redeemMergeTicket(input: {
     hashToken((input.pin ?? input.token ?? "").trim()),
     hashToken(`${input.secondaryUserId}:merge:${code}`),
   ]);
-  const { runQuery } = await import("@/lib/neon");
+  const { runQuery } = await import("@/shared/platform/neon");
   try {
     // Caller identity comes from authenticated request context, not these inputs.
     const result = await runQuery(
@@ -148,7 +148,7 @@ export async function redeemMergeTicket(input: {
     const outcome = result.rows[0]?.["result"] as { ok: boolean; reason?: "bad_code"; primaryUserId?: string } | undefined;
     if (!outcome) throw new Error("merge_result_missing");
     if (!outcome.ok) {
-      const { hitRateLimit } = await import("./rate-limit-db.server");
+      const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
       await hitRateLimit("merge-redeem-fail", input.secondaryUserId, { limit: 5, windowSec: TICKET_TTL_MINUTES * 60 });
       return { ok: false as const, reason: outcome.reason ?? "bad_code" };
     }

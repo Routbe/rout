@@ -4,7 +4,7 @@
  * ever read availability_cache. Every per-user step runs AS that user
  * (withDbContext), so cron work reads and writes through RLS like the owner.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { computeDays } from "./bitmap";
 import { addMinutes, startOfUtcDay } from "./time";
 import type { AvailabilityRule, UtcInterval } from "./types";

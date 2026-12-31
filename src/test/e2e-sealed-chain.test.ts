@@ -34,7 +34,7 @@ const h = vi.hoisted(() => ({
   serverBuffers: [] as Uint8Array[],
 }));
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: async (strings: TemplateStringsArray, ...values: unknown[]) => {
     h.dbCalls++;
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
@@ -256,9 +256,9 @@ describe("sealed booking: visitor -> worker -> bookSlot -> booking_payloads -> h
     expect(JSON.stringify(all)).not.toMatch(/Grace|example\.org|COBOL/);
 
     h.caller = OTHER;
-    expect(await (await import("@/lib/neon")).sql`select 1 from public.booking_payloads`).toEqual([]);
+    expect(await (await import("@/shared/platform/neon")).sql`select 1 from public.booking_payloads`).toEqual([]);
     h.caller = HOST;
-    const rows = (await (await import("@/lib/neon")).sql`select payload_id, host_ref, encrypted_rve1_payload from public.booking_payloads`) as Record<string, string>[];
+    const rows = (await (await import("@/shared/platform/neon")).sql`select payload_id, host_ref, encrypted_rve1_payload from public.booking_payloads`) as Record<string, string>[];
     expect(rows).toHaveLength(1);
     drain(h.secrets);
     const opened = await call("bookingKey.open", { userId: HOST, doc: (await readOwnBookingKey(HOST))!, items: [{ payloadId: rows[0]!.payload_id!, envelope: b64uDecode(rows[0]!.encrypted_rve1_payload!)! }] });

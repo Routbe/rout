@@ -6,13 +6,13 @@ import { Check, CheckCircle2, Copy, CreditCard, Landmark, Loader2, Lock } from "
 import { toast } from "sonner";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { UserAvatar } from "@/components/UserAvatar";
 import { buildEpcPayload } from "@/lib/epc-qr";
 import { getPublicWsSupport, startWsSupportTip } from "@/lib/workspace-support.functions";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 
 type PublicWsSupport = NonNullable<Awaited<ReturnType<typeof getPublicWsSupport>>>;
 const StripeEmbeddedPay = lazy(() => import("@/components/tip/StripeEmbeddedPay"));

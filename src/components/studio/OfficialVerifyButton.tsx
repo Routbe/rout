@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ShieldCheck, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
+import { Button } from "@/shared/ui/button";
+import { authClient } from "@/shared/lib/auth-client";
 
 const OFFICIAL = ["bluesky", "wsocial", "mastodon", "github", "gitlab"] as const;
 type Official = (typeof OFFICIAL)[number];

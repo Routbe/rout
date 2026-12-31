@@ -76,7 +76,7 @@ describe("pairwise subject rollout", () => {
 
 /* ---------------------------------------- sybil nullifier isolation ---- */
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   withDbContext: (_context: unknown, fn: () => unknown) => fn(),
   sql: (strings: TemplateStringsArray, ...vals: unknown[]) => {
     const q = strings.join("?");

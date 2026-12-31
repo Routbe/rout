@@ -1,5 +1,5 @@
 import { BadgeCheck, Building2, Globe, ShieldCheck } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 export type PublicTrust = {
   entityType?: string | null;

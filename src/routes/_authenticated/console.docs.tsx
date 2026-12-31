@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
 import { CodeBlock } from "@/components/console/CodeBlock";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import { buildIdentityOsPrompt, PROMPT_SCOPES, type PromptScope, type PromptTool } from "@/lib/oauth/identity-os-prompt";
 
 const title = "AI-integratieprompts — ROUT Developer Console";

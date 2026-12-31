@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { decryptText, encryptText } from "@/lib/phone/phone-crypto";
 
 const secret = () => process.env["PHONE_ENCRYPTION_KEY"] ?? "";

@@ -13,7 +13,7 @@ const FULL = {
 };
 
 const sqlMock = vi.fn();
-vi.mock("@/lib/neon", () => ({ sql: (...args: unknown[]) => sqlMock(...args), withDbContext: (_: unknown, fn: () => unknown) => fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: (...args: unknown[]) => sqlMock(...args), withDbContext: (_: unknown, fn: () => unknown) => fn() }));
 
 import { bookingSummary } from "./public.server";
 

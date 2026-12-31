@@ -1,5 +1,5 @@
 /** Webserver: enqueue and owner-scoped reads only. Heavy work lives in worker/. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { galleryMediaUrl, type OmniJob } from "@/lib/omni-ingest";
 
 export async function sha256Hex(value: string): Promise<string> {

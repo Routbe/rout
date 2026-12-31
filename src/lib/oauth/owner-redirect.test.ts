@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { sql } = vi.hoisted(() => ({ sql: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql }));
 import { addOwnedRedirect, getOwnedRedirectMismatch } from "./owner-redirect.server";
 
 beforeEach(() => sql.mockReset());

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 import { contactTriageInput } from "./contact-triage";
 
 const querySchema = z.object({
@@ -29,6 +29,6 @@ export const analyzeContactMessage = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => contactTriageInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { analyzeContactForSupport } = await import("./contact-triage.server");
+    const { analyzeContactForSupport } = await import("./contact-triage-admin.server");
     return analyzeContactForSupport(context.userId, data);
   });

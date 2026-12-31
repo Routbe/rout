@@ -95,7 +95,7 @@ const db = vi.hoisted(() => ({
   owner: null as string | null,
 }));
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?");
     if (q.includes("rout_agent_sandbox_provision")) {

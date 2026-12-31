@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Loader2, Plus, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchLinkPreview } from "@/lib/link-preview.functions";
 import {
@@ -21,7 +21,7 @@ import {
   type FavoriteKind,
   type ProfileFavorite,
 } from "@/lib/favorites";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Props {
   value: ProfileFavorite[];

@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, CreditCard, Loader2, Nfc, QrCode, RotateCw, ShieldCheck, Smartphone, Wallet, ZoomIn, ZoomOut } from "lucide-react";
 import { frontCardUrl } from "@/lib/wallet/card-front-code";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import { GYRO_CALIBRATION_SAMPLES, GYRO_REST_MS, filterGyro, orientationToDegrees, orientationToTilt, SPIN_PER_FRAME_WIDTH, zoomFromWheel, zoomFromPinch, clampPan, clampZoom } from "./card-physics";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { cn } from "@/shared/lib/utils";
 import { withStepUp } from "@/components/auth/StepUpDialog";
 import { createWalletPass, getCardLiveness, getMyCardFront, getSecureCardToken, getWalletCard, getWalletStatus, saveMyCardDesign, setMyCardFront, setMyCardFrozen, verifyCardLiveCode } from "@/lib/wallet/wallet.functions";
 import { signalSecurityFactorsChanged } from "@/lib/security/shield-events";
@@ -23,7 +23,7 @@ import { CardSecurityPanel } from "./CardSecurityPanel";
 import type { WalletStatus } from "@/lib/wallet/wallet-pass";
 import { drawCardFaces, hasWebGL, type CardFaces } from "./card-faces";
 import type { CardFinish, LiveRef, SecureRef, TiltRef, ZoomRef, DragRef } from "./RoutCard3D";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const RoutCard3D = lazy(() => import("./RoutCard3D"));
 

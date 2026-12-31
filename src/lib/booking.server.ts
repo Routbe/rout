@@ -5,7 +5,7 @@
  * alleen nog voor oude, vóór de versleuteling bewaarde aanvragen. Server-only.
  */
 import { bookingSigningSecret, bookingTokenSecrets, checkBookingToken, signBookingToken } from "@/lib/booking-token";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   sendBookingConfirmedToGuest,
   sendBookingDeclinedToGuest,

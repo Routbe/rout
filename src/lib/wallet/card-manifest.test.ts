@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCardManifest } from "./card-manifest";
+import { parseCardManifest } from "@/shared/lib/card-manifest";
 
 describe("parseCardManifest", () => {
   it("reads one chip per line with an optional activation code", () => {

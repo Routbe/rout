@@ -6,7 +6,7 @@ import { claimsFromRow, type VerifiedClaims } from "@/lib/verified-claims";
 export const getMyVerifiedClaims = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<VerifiedClaims> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select is_verified_human, is_over_18, verification_provider::text as verification_provider,
              to_json(verified_at) #>> '{}' as verified_at

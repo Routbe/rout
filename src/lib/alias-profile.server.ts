@@ -1,8 +1,8 @@
 import { hasProfilePro } from "./profile-entitlements";
-import { sql } from "@/lib/neon";
-import { isReservedHandle, normalizeHandle } from "@/lib/profile";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
-import { strictHandleIssue } from "@/lib/handle-validation";
+import { sql } from "@/shared/platform/neon";
+import { isReservedHandle, normalizeHandle } from "@/shared/lib/profile";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { isHandleBlock, normalizeSocialHandle } from "./social-handles";
 
 /**
@@ -109,7 +109,7 @@ export async function isAliasHandleFree(rawHandle: string, userId: string | null
   if (!handle) return { ok: false, reason: "invalid" as const };
   if (isReservedHandle(handle)) return { ok: false, reason: "reserved" as const };
 
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (!(await isHandleAvailableFor(handle, userId)))
     return { ok: false, reason: "taken" as const };
 
@@ -254,7 +254,7 @@ export async function ensureFreeAliasProfile(
     const preferred = opts.preferred ?? (profile?.["verified"] ? null : rootUsername);
 
     const { freeHandleCandidates } = await import("./free-handle");
-    const { isHandleAvailableFor } = await import("./handle-namespace.server");
+    const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
 
     for (const candidate of freeHandleCandidates(preferred, seed, 16)) {
       if (!(await isHandleAvailableFor(candidate, userId))) continue;

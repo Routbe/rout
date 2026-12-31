@@ -1,14 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { Plus, LayoutGrid } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/shared/ui/button";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { ProfileLinksManager } from "@/components/dashboard/editor/ProfileLinksManager";
 import { AddComponentModal } from "@/components/studio/AddComponentModal";
-import { scheduledBlocks, type ProfileBlock, type ProfileLinkMode } from "@/lib/profile";
+import { scheduledBlocks, type ProfileBlock, type ProfileLinkMode } from "@/shared/lib/profile";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { ProfileImportCard } from "./ProfileImportCard";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 
 interface Props {
   cardEffects: boolean;

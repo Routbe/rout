@@ -174,7 +174,7 @@ export const revokeApiKey = createServerFn({ method: "POST" })
 export const getAgentKillSwitch = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     const rows = (await withDbContext({ userId: context.userId, workspaceId: null }, () =>
       sql`select public.rout_agent_kill_switch_get() as disabled`)) as { disabled: boolean }[];
     return { disabled: rows[0]?.disabled === true };
@@ -184,7 +184,7 @@ export const setAgentKillSwitch = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data) => z.object({ disabled: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     const rows = (await withDbContext({ userId: context.userId, workspaceId: null }, () =>
       sql`select public.rout_agent_kill_switch_set(${data.disabled}) as disabled`)) as {
       disabled: boolean;

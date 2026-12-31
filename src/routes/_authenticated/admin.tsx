@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next";
 import { Loader2, LogOut, ShieldCheck, ShieldX } from "lucide-react";
 
 import { AdminPortalContext } from "@/components/admin/AdminPortalNav";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
-import { Button } from "@/components/ui/button";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { AdminTwoFactorSetup } from "@/shared/ports/admin-ports";
+import { Button } from "@/shared/ui/button";
 import { myAdminPermissions } from "@/lib/admin-access.functions";
-import { adminAccessDecision } from "@/lib/auth/sign-in-policy";
-import { authClient } from "@/lib/auth-client";
+import { adminAccessDecision } from "@/shared/lib/sign-in-policy";
+import { authClient } from "@/shared/lib/auth-client";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: 'ROUT — Administration' }, { name: "description", content: 'Manage the ROUT platform.' }, { property: "og:title", content: 'ROUT — Administration' }, { property: "og:description", content: 'Manage the ROUT platform.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }), 
@@ -78,7 +78,7 @@ function AdminTwoFactorRequired({ onEnabled }: { onEnabled: () => void }) {
             </h1>
             <p className="text-sm text-muted-foreground">{t("auth.mf.setupAdminBody")}</p>
           </div>
-          <TwoFactorSetup onEnabled={onEnabled} />
+          <AdminTwoFactorSetup onEnabled={onEnabled} />
           <Button type="button" variant="ghost" onClick={() => void signOut()} className="w-full gap-2 text-muted-foreground">
             <LogOut className="h-4 w-4" /> {t("auth.mf.signOut")}
           </Button>

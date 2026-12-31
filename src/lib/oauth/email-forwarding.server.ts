@@ -1,5 +1,5 @@
 /** Server side of the private relay: rules, inbound delivery and transport logging. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { pairwiseSubject } from "./subject";
 import {
   FORWARD_DOMAIN_DEFAULT,
@@ -88,7 +88,7 @@ export async function deliverInbound(mail: InboundMail): Promise<InboundResult[]
       }
       let rateOk = true;
       if (ruleId && !duplicate) {
-        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
         rateOk = (await hitRateLimit("email-forward", ruleId, FORWARD_RATE)).ok;
       }
       const target = (r?.["email"] as string | null) ?? null;

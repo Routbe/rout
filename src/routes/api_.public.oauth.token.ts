@@ -21,8 +21,8 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
         const fail = (code: string, description: string, status = 400) =>
           Response.json({ error: code, error_description: description }, { status, headers: cors });
 
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("oauth-token", clientIp(request), RATE_RULES.oauthToken);
         if (!limit.ok) return tooManyRequests(limit.retryAfter, cors);
 
@@ -154,7 +154,7 @@ export const Route = createFileRoute("/api_/public/oauth/token")({
             clientAssertionType,
             dpopJkt,
             resource: form.get("resource"),
-            clientIp: (await import("@/lib/client-ip")).trustedClientIp(request.headers),
+            clientIp: (await import("@/shared/platform/client-ip")).trustedClientIp(request.headers),
           });
           logOAuthEvent(clientId, "token", "success", null, detail);
           return Response.json(tokens, {

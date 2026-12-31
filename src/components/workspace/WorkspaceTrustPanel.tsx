@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { useI18n } from "@/shared/i18n";
 import {
   attestWorkspaceRegister, confirmWorkEmailCheck, getDomainChallenge, getWorkspaceTrust,
   revokeWorkspaceRegister, startWorkEmailCheck, submitTrustEvidence, verifyWorkspaceDomain, withdrawTrustEvidence,

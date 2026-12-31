@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useTranslation } from "react-i18next";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
 import { CodeBlock } from "@/components/console/CodeBlock";
 import { useAppPage } from "@/components/console/useAppPage";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { buildAiPrompt, buildBadgePrompt, buildChangePrompt, buildHandleSyncPrompt, promptSnapshot, type AiTool, type PromptSnapshot, type Stack } from "@/lib/oauth/integration-templates";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/console/apps/$appId/ai-prompts")({
   head: () => ({ meta: [{ title: "AI Integration Prompts — ROUT Developer Console" }, { name: "description", content: "Integratieprompts voor ROUT OIDC, pairwise identiteit en geverifieerde claims." }, { property: "og:title", content: "AI Integration Prompts — ROUT Developer Console" }, { property: "og:description", content: "Integratieprompts voor ROUT OIDC, pairwise identiteit en geverifieerde claims." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),

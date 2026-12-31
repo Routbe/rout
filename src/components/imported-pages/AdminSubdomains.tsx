@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate } from "@/shared/lib/router-compat";
 import { CheckCircle2, ChevronDown, Loader2, Mail, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useAuth } from "@/hooks/useAuth";
-import { amIAdmin } from "@/lib/role-probe.functions";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { sessionAuthClientPort, useAdminSession } from "@/shared/ports/admin-ports";
 import {
   adminListRootClaims,
   adminPromoteRootClaim,
   adminResendClaimMail,
 } from "@/lib/subdomain-claims-admin.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Claim = Awaited<ReturnType<typeof adminListRootClaims>>[number];
 type StatusFilter = "all" | "pending_dns" | "active" | "failed_mail";
@@ -43,8 +42,8 @@ function MailBadge({ status }: { status: string }) {
 /** Beheerdersoverzicht van alle root-subdomein claims met filters en acties. */
 export default function AdminSubdomains() {
   const nav = useNavigate();
-  const { user, loading } = useAuth();
-  const checkAdmin = useServerFn(amIAdmin);
+  const { user, loading } = useAdminSession();
+  const checkAdmin = sessionAuthClientPort().amIAdmin;
   const loadClaims = useServerFn(adminListRootClaims);
   const promote = useServerFn(adminPromoteRootClaim);
   const resend = useServerFn(adminResendClaimMail);
@@ -65,7 +64,7 @@ export default function AdminSubdomains() {
     }
     void (async () => {
       try {
-        const res = await checkAdmin({});
+        const res = await checkAdmin();
         if (res?.isAdmin) setAllowed(true);
         else {
           setAllowed(false);

@@ -9,8 +9,8 @@ import { takeActivationIntent } from "@/lib/wallet/card-activation-intent";
 import { signalSecurityFactorsChanged } from "@/lib/security/shield-events";
 import { cardSecretFromUrl } from "@/lib/crypto-enclave/card-fragment";
 import { deliverCardSecret, findCardListeners, type CardListener } from "@/lib/recovery/card-handoff";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 
 /**
  * ROUT Card tap: the chip opens /t?p=<PICCData>&m=<CMAC>. The parameters are

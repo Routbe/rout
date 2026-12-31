@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Building2, GraduationCap, Landmark, Loader2, ShieldCheck, ShieldOff, ShieldQuestion } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 import { getPartnerChecks } from "@/lib/support/support.functions";
 import { partnersIn, type Partner, type PartnerGroup } from "@/lib/support/partners";
 import type { DnssecState } from "@/lib/support/dnssec.server";

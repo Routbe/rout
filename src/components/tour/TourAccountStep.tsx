@@ -1,6 +1,6 @@
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 
 /** Laatste stap: alles staat klaar → door naar het gewone registratievenster. */
 export function TourAccountStep({

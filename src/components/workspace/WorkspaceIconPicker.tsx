@@ -2,13 +2,13 @@ import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { uploadAvatar } from "@/lib/avatar.functions";
 import { compressImageToWebP } from "@/lib/image-compression";
 import { WORKSPACE_ICONS, WORKSPACE_ICON_KEYS, resolveWorkspaceIcon, type WorkspaceIconKey } from "@/lib/workspace-icons";
 import { WorkspaceIcon } from "./WorkspaceIcon";
-import { cn } from "@/lib/utils";
-import { i18n as trI18n } from "@/lib/i18n";
+import { cn } from "@/shared/lib/utils";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 

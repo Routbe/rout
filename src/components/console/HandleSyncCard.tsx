@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ConsoleCard } from "./ConsolePage";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import type { ConsoleApp, AppPatch } from "./console-data";
 
 /** Universal Handle Sync switch, shared by the Scopes and Advanced pages. */

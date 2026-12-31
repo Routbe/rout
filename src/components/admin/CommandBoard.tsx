@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, GripVertical, LayoutGrid, Minus, Plus, RotateCcw, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { addItem, DEFAULT_LAYOUT, moveItem, normalizeLayout, removeItem, resizeItem, type BoardLayout, type WidgetHeight } from "@/lib/command-board";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { addItem, DEFAULT_LAYOUT, moveItem, normalizeLayout, removeItem, resizeItem, type BoardLayout, type WidgetHeight } from "@/shared/lib/command-board";
 
 export type BoardWidget = { id: string; title: string; render: () => ReactNode };
 

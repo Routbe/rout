@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { profilePreviewPath } from "@/lib/profile-preview";
 import { withoutTrackingParams } from "@/lib/seo/tracking-params";
 

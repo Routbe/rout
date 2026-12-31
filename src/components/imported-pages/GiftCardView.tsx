@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { GiftCard3D } from "@/components/gift/GiftCard3D";
 import { getPublicGiftCard } from "@/lib/gift-cards.functions";
 import { euro, type PublicGiftCard } from "@/lib/gift-cards";

@@ -7,7 +7,7 @@ import {
   cleanAuthError,
   safeNextPath,
 } from "@/lib/auth/post-auth";
-import { appMode } from "@/lib/app-mode";
+import { appMode } from "@/shared/lib/app-mode";
 
 function readCookie(header: string | null, name: string): string | null {
   for (const part of (header ?? "").split(";")) {

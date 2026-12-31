@@ -1,4 +1,4 @@
-import type { ProfileRecord } from "@/lib/profile";
+import type { ProfileRecord } from "@/shared/lib/profile";
 
 /**
  * Ingebouwde voorbeeldprofielen achter de landingspagina-vitrine.

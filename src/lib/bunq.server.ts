@@ -157,7 +157,7 @@ async function bunqCall<T>(
     // Nooit ruwe provider-payloads loggen of bewaren: credentials,
     // e-mailadressen, IBAN's en rekeninghouders worden eerst geredacteerd
     // (security/redact.ts) — ook in de diagnose-run en foutmeldingen.
-    const { redactLogPayload, redactText } = await import("./security/redact");
+    const { redactLogPayload, redactText } = await import("@/shared/platform/redact");
     const safeResponse = redactLogPayload(parsed);
     const entry: BunqStepLog = {
       step,
@@ -652,7 +652,7 @@ export async function createBunqMeTab(opts: {
 
   const value = (opts.amountCents / 100).toFixed(2);
 
-  const { maskIban } = await import("./security/redact");
+  const { maskIban } = await import("@/shared/platform/redact");
   console.log(
     `[bunq] routing → valuta ${route.currency}, land ${opts.country ?? "-"}, rekening ${route.account.id} (${route.account.currency}, ${route.account.iban ? maskIban(route.account.iban) : "geen IBAN"})` +
       (route.foreignCurrencyFallback ? " — vreemde-valuta-flow via hoofd-EUR-account" : ""),

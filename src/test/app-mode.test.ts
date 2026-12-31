@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appMode, hostAllowed, isCronPath, modeDecision, serverModeDecision, socialLoginAllowed } from "@/lib/app-mode";
+import { appMode, hostAllowed, isCronPath, modeDecision, serverModeDecision, socialLoginAllowed } from "@/shared/lib/app-mode";
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("app mode split", () => {

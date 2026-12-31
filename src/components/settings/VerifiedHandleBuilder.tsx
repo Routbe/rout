@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 import { useHandleAvailability } from "@/hooks/useHandleAvailability";
 import {
   DEFAULT_BUILDER_CONFIG,
@@ -20,7 +20,7 @@ import {
   type HandleSeparator,
   type MiddleMode,
   type NameOrder,
-} from "@/lib/verified-handle-builder";
+} from "@/shared/lib/verified-handle-builder";
 
 interface Props {
   /** Volledige wettelijke naam op het profiel, bv. "Jona Zeno De Smet". */

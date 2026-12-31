@@ -8,7 +8,7 @@
  * Plain reads of the member's own rows keep going through the table, which the
  * owner policy limits to the signed-in member.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 export type PaymentRecord = {
   id: string;

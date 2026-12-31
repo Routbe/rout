@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@/lib/router-compat";
-import { Button } from "@/components/ui/button";
+import { Link } from "@/shared/lib/router-compat";
+import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useUrlStyle } from "@/hooks/useUrlStyle";
 import { getStudioProfile } from "@/lib/studio-profile.functions";
@@ -16,9 +16,9 @@ import {
   urlStyleHasAt,
   type UrlStyle,
 } from "@/lib/profile-url";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { toast } from "sonner";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Identity card — the member's handle in their chosen URL shape, one tap to

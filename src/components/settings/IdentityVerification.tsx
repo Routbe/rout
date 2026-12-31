@@ -3,14 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Fingerprint, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { DiditVerificationModal } from "@/components/kyc/DiditVerificationModal";
 import { ProviderDiscoveryHub } from "@/components/kyc/ProviderDiscoveryHub";
 import type { ProviderEngine } from "@/lib/kyc/providers";
 import { getMyIdentityStatus, startIdentityVerification } from "@/lib/identity/identity.functions";
 import { DIDIT_LIMIT_MESSAGE } from "@/lib/identity/identity-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const RESULT: Record<string, string> = {
   verified: "Je identiteit is geverifieerd.",

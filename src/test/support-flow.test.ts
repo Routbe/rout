@@ -12,7 +12,7 @@ import { replayDb } from "../../scripts/formal-rls/replay";
 
 let db: PGlite;
 const ctx = new AsyncLocalStorage<{ userId: string }>();
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
     await db.exec("begin");
@@ -29,7 +29,7 @@ vi.mock("@/lib/neon", () => {
   };
   return { sql: run, withDbContext: (c: { userId: string }, fn: () => unknown) => ctx.run(c, fn) };
 });
-vi.mock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
+vi.mock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
 vi.mock("@/lib/verification.server", () => ({ stripeKey: () => null }));
 
 const MEMBER = "00000000-0000-4000-8000-0000000003a1";

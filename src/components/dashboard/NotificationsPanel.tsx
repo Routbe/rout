@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Bell, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db/client";
-import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { formatDateTime } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/utils";
 
 interface NotificationRow {
   id: string;

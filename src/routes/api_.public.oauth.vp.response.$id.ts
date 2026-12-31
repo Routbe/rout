@@ -8,8 +8,8 @@ export const Route = createFileRoute("/api_/public/oauth/vp/response/$id")({
       OPTIONS: async () => new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" } }),
       POST: async ({ request, params }) => {
         if (!/^[0-9a-f-]{36}$/.test(params.id)) return Response.json({ error: "invalid_request" }, { status: 400, headers: cors });
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("oid4vp-response", clientIp(request), RATE_RULES.oauthToken);
         if (!limit.ok) return tooManyRequests(limit.retryAfter, cors);
         let form: URLSearchParams;

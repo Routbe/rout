@@ -11,10 +11,10 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   assignHandle,
   bulkGrantVipHandles,
@@ -25,10 +25,10 @@ import {
   retryVipAliasSync,
   revokeVipGrant,
 } from "@/lib/admin.functions";
-import { SHORT_HANDLE_MAX, SHORT_HANDLE_MIN, needsVipGrant } from "@/lib/handle-rules";
-import { strictHandleIssue } from "@/lib/handle-validation";
-import { HandleErrorBanner } from "@/components/HandleValidationMessage";
-import { i18n as trI18n } from "@/lib/i18n";
+import { SHORT_HANDLE_MAX, SHORT_HANDLE_MIN, needsVipGrant } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
+import { HandleErrorBanner } from "@/shared/components/HandleValidationMessage";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type SyncStatus = "synced" | "pending" | "failed";
 

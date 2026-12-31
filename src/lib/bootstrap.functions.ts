@@ -24,7 +24,7 @@ export const getBootstrapState = createServerFn({ method: "GET" }).handler(async
 export const checkHandleAvailability = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ handle: z.string().max(200) }).parse(data))
   .handler(async ({ data }) => {
-    const { isHandleFree, normalizeHandle, throttle } = await import("./onboarding.server");
+    const { isHandleFree, normalizeHandle, throttle } = await import("@/shared/platform/onboarding.server");
 
     const normalized = normalizeHandle(data.handle);
     if (!throttle(normalized)) {
@@ -37,7 +37,7 @@ export const checkHandleAvailability = createServerFn({ method: "POST" })
 export const suggestHandleForName = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ fullName: z.string().max(200) }).parse(data))
   .handler(async ({ data }) => {
-    const { suggestFreeHandle } = await import("./onboarding.server");
+    const { suggestFreeHandle } = await import("@/shared/platform/onboarding.server");
     return { handle: await suggestFreeHandle(data.fullName) };
   });
 
@@ -57,6 +57,6 @@ export const suggestHandleForName = createServerFn({ method: "POST" })
 export const suggestHandlesFromEmailAddress = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ email: z.string().max(320) }).parse(data))
   .handler(async ({ data }) => {
-    const { suggestHandlesFromEmail } = await import("./onboarding.server");
+    const { suggestHandlesFromEmail } = await import("@/shared/platform/onboarding.server");
     return { handles: await suggestHandlesFromEmail(data.email) };
   });

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Lightbulb } from "lucide-react";
-import { Accordion } from "@/components/ui/accordion";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { Accordion } from "@/shared/ui/accordion";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
+import { Button } from "@/shared/ui/button";
+import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { analyzePageConversion } from "@/lib/conversion-coach";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { ConversionCoachAccordion } from "./ConversionCoachAccordion";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Props = ComponentProps<typeof ConversionCoachAccordion>;
 const HIDE_KEY = "rout.coachFab.hidden";

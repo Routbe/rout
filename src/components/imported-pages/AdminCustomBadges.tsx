@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { normalizeBadgeWebsite, suggestBadgeAccent } from "@/lib/badge-editor-rules";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { normalizeBadgeWebsite, suggestBadgeAccent } from "@/shared/lib/badge-editor-rules";
 import { BadgeClaimLinks } from "@/components/admin/BadgeClaimLinks";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
-import { BadgeEmblem } from "@/components/profile/BadgeEmblem";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { BadgeEmblem } from "@/shared/components/BadgeEmblem";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   adminCreateCustomBadge,
   adminDeleteCustomBadge,
@@ -22,7 +22,7 @@ import {
   adminUploadBadgeImage,
   adminUserCustomBadges,
 } from "@/lib/custom-badges-admin.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Badge = Awaited<ReturnType<typeof adminListCustomBadges>>[number];
 type Holder = Awaited<ReturnType<typeof adminListBadgeHolders>>[number];

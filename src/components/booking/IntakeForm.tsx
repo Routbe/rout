@@ -1,7 +1,7 @@
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
+import { Label } from "@/shared/ui/label";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { MAX_ANSWER, type IntakeField, type IntakeAnswers } from "@/lib/booking-engine/intake";
 
 export function IntakeForm({ fields, answers, onChange }: {

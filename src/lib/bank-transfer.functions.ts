@@ -147,7 +147,7 @@ export const getBankTransferDetails = createServerFn({ method: "POST" })
         try {
           // Server-owned amount: the member's own open payment with this
           // reference, otherwise today's standard price for a transfer.
-          const { sql } = await import("./neon");
+          const { sql } = await import("@/shared/platform/neon");
           const rows = data.reference
             ? ((await sql`
                 select amount_cents, donation_cents, reference_code

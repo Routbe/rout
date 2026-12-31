@@ -16,7 +16,7 @@
  * the lockout-DoS this change removes.
  */
 import { createHash } from "node:crypto";
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 /** Same throttle key the ALTCHA hard-challenge check reads. */
 const SALT = "rout:signin-guard:v1";

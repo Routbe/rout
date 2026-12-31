@@ -1,5 +1,5 @@
 /** Server-only workspace access. Every role decision is made here, never in the browser. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { inviteTargetLabel, isWorkspaceRole, parseInviteTarget, type WorkspaceRole } from "./workspace-rules";
 
 export const ACTIVE_WORKSPACE_COOKIE = "__Host-active_workspace_id";
@@ -63,7 +63,7 @@ export type ResolvedInvite = { email: string | null; userId: string | null; role
 /** Turns e-mail / @username invite fields into stored invites. Unknown usernames are refused; the caller is skipped. */
 export async function resolveInvites(list: { target: string; role: string }[], selfId: string): Promise<ResolvedInvite[]> {
   const out: ResolvedInvite[] = [];
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (await hasSchemaFeature("0276")) {
     for (const item of list) {
       const t = parseInviteTarget(item.target);

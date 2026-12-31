@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { RoutCardDialog } from "./RoutCardDialog";
 
 /** Studio entry for the ROUT Card (3D preview + Google/Apple Wallet + vCard). */

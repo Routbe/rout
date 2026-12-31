@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Award, Link2, Loader2, QrCode, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AppLayout } from "@/components/layout/AppLayout";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import { PhoneVerificationQueue } from "@/components/admin/PhoneVerificationQueue";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
 import {
   adminListShortLinks,
   adminUpdateShortLink,
@@ -18,7 +18,7 @@ import {
   adminGrantBadge,
   adminRevokeBadge,
 } from "@/lib/admin-ops.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type ShortLink = {
   id: string;

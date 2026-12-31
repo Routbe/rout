@@ -58,7 +58,7 @@ export const getPublicWsSupport = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().max(40) }).parse(d))
   .handler(async ({ data }) => {
     try {
-      await (await import("@/lib/platform-features.server")).assertPlatformFeature("tips");
+      await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("tips");
     } catch {
       return null;
     }
@@ -78,7 +78,7 @@ export const startWsSupportTip = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("tips");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("tips");
     const { assertHuman } = await import("./altcha.server");
     await assertHuman(data.altcha ?? null);
     const { getRequest } = await import("@tanstack/react-start/server");

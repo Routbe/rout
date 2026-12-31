@@ -30,7 +30,7 @@ export const getProfileBookingKey = createServerFn({ method: "GET" })
 export const requestBooking = createServerFn({ method: "POST" })
   .inputValidator(parseInquiryRequest)
   .handler(async ({ data }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("bookings");
     const today = new Date().toISOString().slice(0, 10);
     if (data.preferredDate < today) return { ok: false as const, reason: "past_date" as const };
     const { assertHuman } = await import("./altcha.server");

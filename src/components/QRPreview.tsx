@@ -1,11 +1,11 @@
 import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { SvgMarkup } from "@/components/SvgMarkup";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Copy, Check, RefreshCw, Loader2, ChevronDown, X } from "lucide-react";
 import { captionHref, captionSvg, prettyCaption, truncateCaption } from "@/lib/qr-caption";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
+import { useToast } from "@/shared/hooks/use-toast";
+import { cn } from "@/shared/lib/utils";
 import { buildExportFilename } from "@/lib/export-filename";
 import { FrameStyle } from "./QRStyleTabs";
 import { BodyShape } from "./BodyShapeSelector";
@@ -26,7 +26,7 @@ import { ExportWarningDialog } from "./ExportWarningDialog";
 import { MeetingActionDrawer, ContactActionDrawer } from "./PreviewActionDrawer";
 import { analyzeExportRisk, type ExportRiskReport } from "@/lib/scanability";
 import { buildMeetingLink } from "@/lib/rich-qr";
-import { BrandLoader } from "./BrandLoader";
+import { BrandLoader } from "@/shared/components/BrandLoader";
 import { useQrMatrix } from "@/hooks/useQrMatrix";
 import { artisticQrSvg, isArtisticPattern } from "@/lib/artistic-patterns";
 import { ContrastPreflightDialog } from "./ContrastPreflightDialog";
@@ -37,8 +37,8 @@ import {
   countSvgNodes,
   readHeap,
 } from "@/lib/export-telemetry";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Only plain hex / rgb(a) colors may reach the frame SVG markup (blocks injected presets). */
 function safeSvgColor(value: unknown, fallback: string): string {

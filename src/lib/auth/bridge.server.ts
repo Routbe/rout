@@ -1,6 +1,6 @@
 import type { SessionUser } from "@/lib/auth/session.server";
-import { sql, withDbContext } from "@/lib/neon";
-import { cleanContextId } from "@/lib/db-context";
+import { sql, withDbContext } from "@/shared/platform/neon";
+import { cleanContextId } from "@/shared/platform/db-context";
 import { ownsAuthIdentity, IDENTITY_EMAIL_CONFLICT } from "@/lib/identity/link-rules";
 
 /**

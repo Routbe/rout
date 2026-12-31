@@ -4,13 +4,13 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { RouteErrorFallback, RoutePendingSkeleton } from "@/components/RouteFallbacks";
 import { canonicalLink, canonicalMeta, socialImageMeta } from "@/lib/site";
-import { Link } from "@/lib/router-compat";
-import { cn } from "@/lib/utils";
+import { Link } from "@/shared/lib/router-compat";
+import { cn } from "@/shared/lib/utils";
 import { LegalActionBar } from "@/components/LegalActionBar";
 import { LegalPage } from "@/components/LegalPage";
 import { LegalChips, type LegalChip } from "@/components/LegalChips";
 import { ShieldCheck } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { GOOGLE_LIMITED_USE } from "@/lib/legal-constants";
 
 const badgeClass =

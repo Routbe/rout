@@ -5,8 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { changeMemberRole, inviteMember, listWorkspaceTeam, removeMember, revokeInvite } from "@/lib/workspaces.functions";
 import { ROLE_LABELS, WORKSPACE_ROLES, canAssignRole, type WorkspaceRole } from "@/lib/workspace-rules";
 

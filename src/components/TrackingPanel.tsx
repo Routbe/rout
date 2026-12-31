@@ -1,10 +1,10 @@
-import { errorMessage } from "@/lib/utils";
+import { errorMessage } from "@/shared/lib/utils";
 import { useEffect, useState } from "react";
-import { Link as RouterLink } from "@/lib/router-compat";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Link as RouterLink } from "@/shared/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { db } from "@/lib/db/client";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Copy, Check, BarChart3, Loader2, X, ExternalLink, Globe, Link2 } from "lucide-react";
@@ -14,7 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import type { QRType } from "./QRTypeSelector";
 import {
   allocateSlug,

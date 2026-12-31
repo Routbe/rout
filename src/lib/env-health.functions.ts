@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAuth } from "@/lib/auth/middleware";
+import { domainEventPort, requireAuth } from "@/shared/ports/admin-ports";
 
 export type ServiceHealth = {
   key: "neon" | "brevo" | "stripe" | "stripe_webhook";
@@ -20,6 +20,6 @@ export const getEnvHealth = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<EnvHealth> => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { probeServices } = await import("./env-health.server");
+    const { probeServices } = domainEventPort();
     return probeServices();
   });

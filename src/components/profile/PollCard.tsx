@@ -4,7 +4,7 @@ import { BarChart3 } from "lucide-react";
 
 import { getPollResults, votePoll } from "@/lib/interaction-votes.functions";
 import type { PollConfig } from "@/lib/interactions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const VOTER_STORAGE_KEY = "rout:poll-voter";
 

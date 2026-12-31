@@ -8,7 +8,7 @@ import { LegalActionBar } from "@/components/LegalActionBar";
 import { LegalPage } from "@/components/LegalPage";
 import { LegalChips, type LegalChip } from "@/components/LegalChips";
 import { AlertTriangle } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 function numbered(n: string, text: string) {
   return (

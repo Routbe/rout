@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
 import { useAppPage } from "@/components/console/useAppPage";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { redirectError } from "@/lib/oauth/redirect-rules";
 
 export const Route = createFileRoute("/_authenticated/console/apps/$appId/redirects")({

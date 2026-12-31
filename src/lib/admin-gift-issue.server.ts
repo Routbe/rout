@@ -1,9 +1,9 @@
-import { sql } from "./neon";
-import { GIFT_MAIL_RULE, giftDiscount, requireGiftActivation, type GiftIssueInput, type StoredGiftRecipient } from "./gift-issue-rules";
+import { sql } from "@/shared/platform/neon";
+import { GIFT_MAIL_RULE, giftDiscount, requireGiftActivation, type GiftIssueInput, type StoredGiftRecipient } from "@/shared/lib/gift-issue-rules";
 import { createGiftOrder, markGiftCardPaid } from "./gift-cards.server";
 import { generatePromoCode } from "./promo-admin.server";
 import { sendMail } from "@/emails/send.server";
-import { logPromoEvent } from "./promo.server";
+import { logPromoEvent } from "@/shared/platform/promo.server";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
 const copy = {
@@ -52,7 +52,7 @@ export async function sendAdminGift(adminId: string, code: string, input: GiftIs
   try { input = await recipientInput(input, storedRecipient); } catch { return { emailed: false, delivery: "failed" as const }; }
   if (!input.recipientEmail) return { emailed: false, delivery: "failed" as const };
   // Per-admin hourly cap, fail-closed: a broken counter never opens unlimited mail.
-  const { hitRateLimit } = await import("./rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const limit = await hitRateLimit("admin-gift-mail", adminId, GIFT_MAIL_RULE, { failClosed: true });
   if (!limit.ok) return { emailed: false, delivery: "failed" as const };
   const c = copy[input.language];

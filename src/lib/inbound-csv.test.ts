@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { INBOUND_CSV_COLUMNS, inboundCsvRows, type InboundExportRow } from "./payments";
-import { toCsv } from "./csv";
+import { toCsv } from "@/shared/lib/csv";
 
 const row = (over: Partial<InboundExportRow> = {}): InboundExportRow => ({
   eventId: "inbound:ROUT-1001",

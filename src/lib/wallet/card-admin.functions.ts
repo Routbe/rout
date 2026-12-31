@@ -5,15 +5,14 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth, sealedVaultPort } from "@/shared/ports/admin-ports";
 
 export const listCardBatchesFn = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { listSdmBatches } = await import("@/lib/vault/sdm-tap.server");
-    return listSdmBatches(context.userId);
+    return sealedVaultPort().listSdmBatches(context.userId);
   });
 
 export const createCardBatchFn = createServerFn({ method: "POST" })
@@ -22,13 +21,8 @@ export const createCardBatchFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { createSdmBatch, createSdmFleetKey } = await import("@/lib/vault/sdm-tap.server");
-    const { vaultPort } = await import("@/lib/vault/vault-port.server");
-    // One active fleet key serves every batch; it is created once, inside the server.
-    const fleets = await vaultPort().sdmFleetKeys();
-    const fleetId = fleets[0]?.fleetId ?? (await createSdmFleetKey(context.userId));
-    const batchId = await createSdmBatch(context.userId, fleetId, data.label);
-    return { batchId };
+    // Fleet-key handling stays inside the vault adapter; only the batch id returns.
+    return sealedVaultPort().createSdmBatch(context.userId, data.label);
   });
 
 export const exportCardBatchFn = createServerFn({ method: "POST" })
@@ -39,7 +33,7 @@ export const exportCardBatchFn = createServerFn({ method: "POST" })
     await assertAdminRole(context.userId);
     const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("cache-control", "no-store");
-    const { exportStationBundle } = await import("@/lib/vault/sdm-tap.server");
+    const { exportStationBundle } = sealedVaultPort();
     // The tap URL is the canonical public origin; the request origin only as a fallback.
     const configured = process.env["PUBLIC_ORIGIN"];
     let origin = new URL(getRequest().url).origin;
@@ -57,8 +51,7 @@ export const listCardStationsFn = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { listSdmStations } = await import("@/lib/vault/sdm-tap.server");
-    return listSdmStations(context.userId);
+    return sealedVaultPort().listSdmStations(context.userId);
   });
 
 export const registerCardStationFn = createServerFn({ method: "POST" })
@@ -67,7 +60,7 @@ export const registerCardStationFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { registerSdmStation } = await import("@/lib/vault/sdm-tap.server");
+    const { registerSdmStation } = sealedVaultPort();
     try {
       return { ok: true as const, ...(await registerSdmStation(context.userId, data.label, data.publicKey)) };
     } catch {
@@ -81,7 +74,7 @@ export const retireCardStationFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { retireSdmStation } = await import("@/lib/vault/sdm-tap.server");
+    const { retireSdmStation } = sealedVaultPort();
     return { ok: await retireSdmStation(context.userId, data.stationId) };
   });
 
@@ -101,13 +94,7 @@ export const importCardManifestFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("@/lib/admin.server");
     await assertAdminRole(context.userId);
-    const { listSdmBatches, importSdmManifest } = await import("@/lib/vault/sdm-tap.server");
-    const batch = (await listSdmBatches(context.userId)).find((b) => b.batchId === data.batchId);
-    if (!batch || batch.retiredAt) return { ok: false as const, imported: 0 };
-    try {
-      const imported = await importSdmManifest(context.userId, batch.fleetId, batch.batchId, data.cards);
-      return { ok: true as const, imported };
-    } catch {
-      return { ok: false as const, imported: 0 };
-    }
+    // Batch/fleet resolution stays inside the vault adapter.
+    const result = await sealedVaultPort().importSdmManifest(context.userId, data.batchId, data.cards);
+    return result.ok ? { ok: true as const, imported: result.imported } : { ok: false as const, imported: 0 };
   });

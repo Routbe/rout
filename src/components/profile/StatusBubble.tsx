@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { BUBBLE_FONTS, contrastText, type BubbleFont, type BubblePosition, type BubbleStyle } from "@/lib/status-bubble";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Floating speech bubble anchored to the avatar; its tail points at the avatar centre. */
 export function StatusBubble({ text, position, bubbleStyle, bg, font, className = "", extra }: {

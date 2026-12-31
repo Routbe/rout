@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ROUT_BUTTON_LABELS, routButtonSnippet, type RoutButtonMode, type RoutButtonTheme } from "@/lib/oauth/button-kit";
 import { LOGO_INNER, LOGO_VIEWBOX } from "@/lib/brand/logo";

@@ -7,12 +7,12 @@ import { ConsolePage } from "@/components/console/ConsolePage";
 import { useAppPage } from "@/components/console/useAppPage";
 import { cleanRedirectUri } from "@/lib/oauth/redirect-match";
 import { redirectError } from "@/lib/oauth/redirect-rules";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
 import { errorText } from "@/components/console/console-data";
 import { listOAuthDebugEvents } from "@/lib/oauth/console.functions";
 import { hintFor } from "@/lib/oauth/debug-hints";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/console/apps/$appId/auth-logs")({
   head: () => ({ meta: [{ title: "Auth-logs — ROUT Developer Console" }, { name: "description", content: "Inspecteer ROUT OIDC-loginresultaten en configuratiefouten." }, { property: "og:title", content: "Auth-logs — ROUT Developer Console" }, { property: "og:description", content: "Inspecteer ROUT OIDC-loginresultaten en configuratiefouten." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),

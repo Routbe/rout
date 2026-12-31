@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Check, Copy, Download, Share2, Video, ContactRound, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadVCard } from "@/lib/rich-qr";
 import { cardLandingUrl } from "@/lib/card-link";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 async function copyText(value: string, message: string) {
   try {

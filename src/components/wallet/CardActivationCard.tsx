@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Nfc } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { startActivationIntent } from "@/lib/wallet/card-activation-intent";
 
 /** "Activeer je ROUT Card": arms the next tap on /t (this tab, 5 minutes). */

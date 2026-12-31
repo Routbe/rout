@@ -4,7 +4,7 @@ import { canonicalAppUrl } from "@/lib/app-url";
 
 export async function requestPrimaryEmailChange(userId: string, newEmail: string) {
   await requirePasskeyStepUp(userId, "primary_email_change");
-  const { runBatch, sql } = await import("@/lib/neon");
+  const { runBatch, sql } = await import("@/shared/platform/neon");
   const user = (await sql`select email from public.users where id=${userId} limit 1`)[0];
   if (!user || typeof user["email"] !== "string") throw new Error("Account niet gevonden.");
   const oldEmail = user["email"];
@@ -38,7 +38,7 @@ export async function requestPrimaryEmailChange(userId: string, newEmail: string
 
 /** Possession of the old-address token authorizes a single emergency freeze, not sign-in. */
 export async function freezeEmailChange(token: string) {
-  const { runBatch, sql, withDbContext } = await import("@/lib/neon");
+  const { runBatch, sql, withDbContext } = await import("@/shared/platform/neon");
   const hash = await hashToken(token);
   // Read token owner before entering owner-scoped RLS; never trust a request-supplied user ID.
   const owner = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.email_freeze_owner(${hash}) as user_id`))[0]; // token+system, db/0323
@@ -59,7 +59,7 @@ export async function freezeEmailChange(token: string) {
 
 export async function confirmPrimaryEmailChange(userId: string, token: string) {
   await requirePasskeyStepUp(userId, "primary_email_change");
-  const { runBatch } = await import("@/lib/neon");
+  const { runBatch } = await import("@/shared/platform/neon");
   const hash = await hashToken(token);
   await runBatch([
     { query: "select id from public.account_email_changes where user_id=$1 and confirm_token_hash=$2 for update", params: [userId,hash] },

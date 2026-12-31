@@ -6,9 +6,9 @@ import {
   SheetHeader,
   SheetTitle,
   SheetDescription,
-} from "@/components/ui/sheet";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+} from "@/shared/ui/sheet";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
 import { CodeBlock } from "@/components/CodeBlock";
 import { API_ENDPOINTS } from "@/lib/api-endpoints";
 

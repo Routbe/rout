@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { sessionAuthPort } from "@/shared/ports/admin-ports";
 
 async function adminDenied(): Promise<Response | null> {
-  const { currentUser } = await import("@/lib/auth/session.server");
-  const user = await currentUser().catch(() => null);
+  const user = await sessionAuthPort().currentUser().catch(() => null);
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   try {
     const { assertAdminRole } = await import("@/lib/admin.server");
@@ -24,9 +24,9 @@ export const Route = createFileRoute("/api_/admin/mail-check")({
       GET: async () => {
         const denied = await adminDenied();
         if (denied) return denied;
-        const { hasDatabase, sql } = await import("@/lib/neon");
+        const { hasDatabase, sql } = await import("@/shared/platform/neon");
         const { isMailConfigured } = await import("@/emails/send.server");
-        const { appMode } = await import("@/lib/app-mode");
+        const { appMode } = await import("@/shared/lib/app-mode");
         let dbReachable = false;
         if (hasDatabase()) {
           try { await sql`select 1`; dbReachable = true; } catch (err) { console.error("[admin-mail-check] db", err); }
@@ -44,17 +44,17 @@ export const Route = createFileRoute("/api_/admin/mail-check")({
         );
       },
       POST: async ({ request }) => {
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("auth", `${clientIp(request)}:admin-mail-check`, RATE_RULES.authAttempt);
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         // Only a signed-in admin may trigger the test mail.
         const denied = await adminDenied();
         if (denied) return denied;
-        const { configuredOwnerEmails } = await import("@/lib/auth/owner-admin.server");
+        const configuredOwnerEmails = await sessionAuthPort().configuredOwnerEmails();
         const { sendMail } = await import("@/emails/send.server");
         const results: { sent: boolean }[] = [];
-        for (const to of configuredOwnerEmails()) {
+        for (const to of configuredOwnerEmails) {
           const r = await sendMail({ to, subject: "ROUT beheer — testmail", html: "<p>Testmail van het beheerportaal.</p>", text: "Testmail van het beheerportaal.", tags: ["admin-mail-check"] });
           if (r.error) console.error("[admin-mail-check] send failed", r.error);
           results.push({ sent: r.sent });

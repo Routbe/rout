@@ -6,14 +6,14 @@ import type { ShowcaseCard } from "@/lib/showcase.functions";
 import { showcaseDisplay } from "@/lib/showcase-display";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
 import { avatarShapeStyle, fontPairingOf, nameAccentStyle } from "@/lib/profile-display";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import { AvatarFrameWrapper } from "./AvatarFrameWrapper";
 import { BadgeBackdrop } from "./BadgeBackdrop";
 import { CreatorBadgeIcon } from "./CreatorBadgeIcon";
 import { DomainBadgeIcon } from "./DomainBadgeIcon";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { profileSurface } from "@/lib/profile-surface";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export function ShowcaseAvatar({ card, className = "size-10" }: { card: ShowcaseCard; className?: string }) {
   const { t } = useTranslation();

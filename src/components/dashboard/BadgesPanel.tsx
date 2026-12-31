@@ -6,8 +6,8 @@ import { getMyAccount } from "@/lib/account.functions";
 import { BadgeDetailDialog, type BadgeDialogEntry } from "@/components/badges/BadgeDetailDialog";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
 import { fetchBadgeCatalogue, fetchUserBadges, formatSerial, type BadgeDef } from "@/lib/badges";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 
 /** "Unlocked Badges" grid in the Profile Hub — locked entries stay visible as goals. */
 export function BadgesPanel() {

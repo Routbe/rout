@@ -1,10 +1,10 @@
-import { errorMessage } from "@/lib/utils";
+import { errorMessage } from "@/shared/lib/utils";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "@/lib/router-compat";
+import { Link, useParams } from "@/shared/lib/router-compat";
 import { AppLayout } from "@/components/layout/AppLayout";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import {
   Loader2,
   Copy,
@@ -19,11 +19,11 @@ import {
 import { toast } from "sonner";
 import { db } from "@/lib/db/client";
 import { allocateSlug, shortLinkQrValue, shortLinkUrl } from "@/lib/short-links";
-import { useI18n } from "@/lib/i18n";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import { useI18n } from "@/shared/i18n";
+import { formatDate, formatDateTime, formatNumber } from "@/shared/lib/format";
 import { useAuth } from "@/hooks/useAuth";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface Scan {
   scanned_at: string;

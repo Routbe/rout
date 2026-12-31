@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Gauge, ReceiptText, ShieldCheck } from "lucide-react";
 import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
-import { useI18n } from "@/lib/i18n";
-import { RATE_RULES } from "@/lib/rate-limit-rules";
+import { useI18n } from "@/shared/i18n";
+import { RATE_RULES } from "@/shared/lib/rate-limit-rules";
 
 export const Route = createFileRoute("/_authenticated/console/billing")({
   head: () => ({ meta: [

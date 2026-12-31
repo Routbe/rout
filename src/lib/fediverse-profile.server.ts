@@ -1,8 +1,8 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { assertVerifiedOwner, hasReciprocalLink, mastodonProfileSchema, type FediverseIdentity } from "./fediverse-profile";
 import { pinnedOutboundFetch } from "./security/ssrf-guard.server";
 import { activeSubdomainFor, type SubdomainTier } from "./subdomain.server";
-import { enforceRateLimit } from "./rate-limit.server";
+import { enforceRateLimit } from "@/shared/platform/rate-limit.server";
 
 async function binding(userId: string) {
   const rows = await sql`select p.username, p.subdomain_alias, p.subdomain_enabled, p.subdomain_tier,

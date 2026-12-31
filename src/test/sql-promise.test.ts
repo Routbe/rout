@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 describe("sql tag promise compatibility", () => {
   it("supports .catch and .finally like a real promise", () => {

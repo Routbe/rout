@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Link } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Link } from "@/shared/lib/router-compat";
 import { ArrowRight } from "lucide-react";
 import { FAQ, OnboardingSteps, QRPreview, ContentGrid } from "@/components/mdx/GrowthComponents";
 import { DOC_LABELS, type DocEntry } from "@/lib/docs-catalog";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { discoverCopy } from "@/lib/discover/copy";
 import { topicForPath } from "@/lib/discover/topics";
 export function SEOLayout({ doc, children }: { doc: DocEntry; children: ReactNode }) {

@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { Lock, UploadCloud } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
 import { videoEmbedUrl } from "@/lib/video-embed";
 import { ProPill } from "./ProPill";
 

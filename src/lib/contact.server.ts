@@ -25,7 +25,7 @@ export interface ContactPayload {
   submittedAt?: string;
 }
 
-import { trustedClientIp } from "@/lib/client-ip";
+import { trustedClientIp } from "@/shared/platform/client-ip";
 import { isMailConfigured } from "@/emails/send.server";
 
 function brevoKey(): string | null {

@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Check, Download, Loader2, RefreshCw, Search, X } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { decideSepaReviewRow, listSepaReviewQueue } from "@/lib/sepa-review.functions";
-import { useI18n } from "@/lib/i18n";
-import { downloadCsv, toCsv } from "@/lib/csv";
-import { formatDateTime } from "@/lib/format";
-import { logQuietly } from "@/lib/notify";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { downloadCsv, toCsv } from "@/shared/lib/csv";
+import { formatDateTime } from "@/shared/lib/format";
+import { logQuietly } from "@/shared/lib/notify";
+import { cn } from "@/shared/lib/utils";
 
 type Row = {
   id: string;

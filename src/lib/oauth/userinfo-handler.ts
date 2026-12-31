@@ -3,8 +3,8 @@
  * Zonder geldig bearer-token: 401. Scope ontbreekt: 403. Interne fout: 503
  * met een generieke melding — de ruwe (database)fout verlaat de server nooit.
  */
-import { trustedClientIp } from "@/lib/client-ip";
-import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/lib/security/safe-errors";
+import { trustedClientIp } from "@/shared/platform/client-ip";
+import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/shared/platform/safe-errors";
 
 export type UserInfoDeps = {
   verifyAccessToken: (token: string) => Promise<{

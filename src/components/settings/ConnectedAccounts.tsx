@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { Fingerprint, Mail } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 

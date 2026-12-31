@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-vi.mock("@/lib/neon", () => ({ sql: vi.fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: vi.fn() }));
 import { snapchatRedirectUri, snapchatAuthorizeUrl } from "./snapchat.server";
 
 describe("snapchat redirect uri", () => {

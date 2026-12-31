@@ -4,10 +4,10 @@
  * Server-only: the `promo_codes` table is unreachable from the client (RLS
  * grants `service_role` only), so creation and lookup always run here.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { sendMail } from "@/emails/send.server";
 import { asEmailLanguage, type EmailLanguage } from "@/emails/template-ids";
-import { isPromoAvailable, logPromoEvent, normalizePromoCode } from "./promo.server";
+import { isPromoAvailable, logPromoEvent, normalizePromoCode } from "@/shared/platform/promo.server";
 
 export interface CreatePromoInput {
   code?: string | null;

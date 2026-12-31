@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import nl from "@/locales/auth/nl.json";
-import en from "@/locales/auth/en.json";
-import fr from "@/locales/auth/fr.json";
-import de from "@/locales/auth/de.json";
+import nl from "@/shared/locales/auth/nl.json";
+import en from "@/shared/locales/auth/en.json";
+import fr from "@/shared/locales/auth/fr.json";
+import de from "@/shared/locales/auth/de.json";
 
-vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: vi.fn() } } }));
+vi.mock("@/shared/lib/auth-client", () => ({ authClient: { signIn: { social: vi.fn() } } }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 import { PublicProviderSignIn } from "./PublicProviderSignIn";

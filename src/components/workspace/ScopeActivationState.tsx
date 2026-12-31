@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 /** Only an explicit "Forbidden" from the server means no access; anything else is a loading failure. */
 export function isForbidden(e: unknown): boolean {

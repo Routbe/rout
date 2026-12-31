@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Copy, ExternalLink, X } from "lucide-react";
 import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { isInAppBrowser, systemBrowserUrl } from "@/lib/in-app-browser";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 const DISMISS_KEY = "rout_inapp_banner_dismissed";
 

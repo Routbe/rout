@@ -9,7 +9,7 @@ import { LegalChips, type LegalChip } from "@/components/LegalChips";
 import { LegalActionBar } from "@/components/LegalActionBar";
 import { TrustSealGrid } from "@/components/ui/trust-badges";
 import { Trans } from "react-i18next";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { Cpu, Globe, KeyRound, Scale, ShieldCheck } from "lucide-react";
 
 const CHIPS = [

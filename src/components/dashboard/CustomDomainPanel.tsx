@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, AtSign, CheckCircle2, Clock, Copy, Globe, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
 import { InfoHint } from "@/components/InfoHint";
 import { DomainRootDestination } from "./DomainRootDestination";
 import {
@@ -14,7 +14,7 @@ import {
   verifyCustomDomain,
   claimDomainAsHandle,
 } from "@/lib/domains.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Bezig",

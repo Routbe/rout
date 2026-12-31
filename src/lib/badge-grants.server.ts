@@ -3,7 +3,7 @@
  * must never hand out a second serial number for the same badge.
  * Serial numbers / rarities live in the database defaults — never set here.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export type BadgeSlug = "early_believer" | "verified" | "founder" | "supporter" | "bluesky";
 

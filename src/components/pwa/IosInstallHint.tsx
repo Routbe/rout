@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Share, SquarePlus, X } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { shouldShowIosInstallHint } from "@/lib/in-app-browser";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 const DISMISS_KEY = "rout_ios_install_dismissed_at";
 const DWELL_MS = 25_000;

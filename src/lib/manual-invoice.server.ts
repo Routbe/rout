@@ -5,7 +5,7 @@
  * ofwel gebruiken we het bestand dat het lid zelf uploadt. In beide gevallen
  * gaat het document als bijlage naar het e-mailadres van het account.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

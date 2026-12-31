@@ -12,7 +12,7 @@ function logFailure(what: string, err: unknown) {
 }
 
 export async function sovereigntyFacts(userId: string): Promise<SovereigntyFacts> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   let authUserId: string | null = null;
   let passkeys: SovereigntyFacts["passkeys"] = null;
   try {

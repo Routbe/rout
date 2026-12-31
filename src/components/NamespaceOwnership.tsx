@@ -1,7 +1,7 @@
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
-import { profileLabels } from "@/lib/app-domains";
-import { i18n as trI18n } from "@/lib/i18n";
+import { profileLabels } from "@/shared/lib/app-domains";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * One handle, two namespaces. Shows that a member owns both

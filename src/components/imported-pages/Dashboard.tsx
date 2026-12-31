@@ -1,8 +1,8 @@
-import { BrandLoader } from "@/components/BrandLoader";
+import { BrandLoader } from "@/shared/components/BrandLoader";
 import { DocHelpLink } from "@/components/seo/DocHelpLink";
 import { FirstUseTour } from "@/components/onboarding/FirstUseTour";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "@/lib/router-compat";
+import { Link, useNavigate } from "@/shared/lib/router-compat";
 import {
   Copy,
   Download,
@@ -14,13 +14,13 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/shared/ui/dropdown-menu";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { QrsPanel } from "@/components/dashboard/QrsPanel";
 import { IdentityCard } from "@/components/dashboard/IdentityCard";
@@ -29,15 +29,15 @@ import { BadgeActivityPanel } from "@/components/dashboard/BadgeActivityPanel";
 import { VisitorPanel } from "@/components/dashboard/VisitorPanel";
 import { ShortLinksPanel } from "@/components/dashboard/ShortLinksPanel";
 import { AssetManagerPanel } from "@/components/dashboard/AssetManagerPanel";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
-import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/format";
+import { useI18n } from "@/shared/i18n";
+import { formatDate } from "@/shared/lib/format";
 import { db } from "@/lib/db/client";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardOverview } from "@/lib/dashboard.functions";
 import { toast } from "sonner";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface Totals {
   saved: number;

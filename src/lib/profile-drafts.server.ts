@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { notifyRootProfilePublished } from "@/lib/indexnow/indexnow.server";
 import type { AliasProfileInput } from "@/lib/alias-profile.server";
 import type { StudioProfileInput } from "@/lib/studio-profile.server";

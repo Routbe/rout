@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { RotateCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
-import { i18n as trI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Slider } from "@/shared/ui/slider";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** Snijdt bij, draait en comprimeert in de browser naar WebP (max `maxWidth` px breed). */
 async function renderCrop(src: string, area: Area, rotation: number, maxWidth: number): Promise<Blob> {

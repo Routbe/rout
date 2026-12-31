@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { proxied } from "@/lib/image-proxy-rules";
 import { formatCount, type YouTubeCard as Card } from "@/lib/youtube-format";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 

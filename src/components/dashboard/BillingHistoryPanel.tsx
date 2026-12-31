@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { downloadMyInvoice, listMyInvoices } from "@/lib/billing.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Invoice {
   paymentId: string;

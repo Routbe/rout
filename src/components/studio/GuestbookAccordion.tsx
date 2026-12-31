@@ -3,12 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Pin, PinOff, Trash2 } from "lucide-react";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { deleteGuestbookNote, getMyGuestbook, pinGuestbookNote } from "@/lib/guestbook.functions";
 import { GUESTBOOK_PIN_LIMIT } from "@/lib/guestbook-rules";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { StudioToggleCard } from "./StudioToggleCard";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 /** Studio: all received notes; pin the best ones to the public Prikbord. */
 export function GuestbookAccordion({ enabled, onEnabledChange, unframed = false }: { enabled: boolean; onEnabledChange: (enabled: boolean) => void; unframed?: boolean }) {

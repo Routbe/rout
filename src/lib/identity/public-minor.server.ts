@@ -1,5 +1,5 @@
-import { sql, withDbContext } from "@/lib/neon";
-import { hasSchemaFeature } from "@/lib/schema-features.server";
+import { sql, withDbContext } from "@/shared/platform/neon";
+import { hasSchemaFeature } from "@/shared/platform/schema-features.server";
 
 /**
  * Is the owner of a public profile under 18? From db-pending/0292 on this is

@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 
 /** Per-locale titles/descriptions for the support pages' head(); copy mirrors supportfund.<locale>.json. */
 const META: Record<"donations" | "partners", Record<Locale, { title: string; description: string }>> = {

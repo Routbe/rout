@@ -8,8 +8,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { logQuietly } from "@/lib/notify";
+} from "@/shared/ui/dialog";
+import { logQuietly } from "@/shared/lib/notify";
 import { getSystemHealth, getSystemHealthRows } from "@/lib/admin.functions";
 import type { Health, KpiMetric } from "@/types/admin";
 

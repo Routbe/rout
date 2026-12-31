@@ -1,9 +1,9 @@
 import { ArrowUpRight, AtSign, Check, EyeOff, Globe, KeyRound, Layers, Lock, Mail, Nfc, ShieldCheck, UserRound, VenetianMask, Wallet } from "lucide-react";
 import { useRef, useState } from "react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
-import { Link } from "@/lib/router-compat";
-import { useI18n } from "@/lib/i18n";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
+import { Button } from "@/shared/ui/button";
+import { Link } from "@/shared/lib/router-compat";
+import { useI18n } from "@/shared/i18n";
 
 const STEPS = [AtSign, Layers, Wallet] as const;
 const PUBLIC = [UserRound, ShieldCheck, Globe] as const;

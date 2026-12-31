@@ -1,5 +1,5 @@
 /** Admin grants verification directly (no request). Caller must already be admin-checked. Server-only. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { allowedHandlesFor, normalizeDomain, type GrantTier } from "./admin-grant-rules";
 
 type Row = Record<string, unknown>;
@@ -66,7 +66,7 @@ export async function grantVerification(opts: {
     }
   }
 
-  const { storeAllowedHandles } = await import("./approved-handles.server");
+  const { storeAllowedHandles } = await import("@/shared/platform/approved-handles.server");
   await storeAllowedHandles(opts.userId, opts.tier, rule.handles);
 
   const { writeAudit } = await import("./admin.server");

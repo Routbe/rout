@@ -1,9 +1,9 @@
-import { escapeMailParam } from "@/lib/mail-param-escape";
+import { escapeMailParam } from "@/shared/lib/mail-param-escape";
 /**
  * Root-subdomein claims: audit-log leesacties, handmatige promotie en de
  * geautomatiseerde DNS-propagatiecontrole. Server-only (Neon).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export type ClaimRow = {
   id: string;
@@ -104,7 +104,7 @@ export async function promoteClaim(userId: string): Promise<void> {
        set status = 'active', dns_promoted_at = now()
      where user_id = ${userId} and dns_promoted_at is null
   `;
-  const { later, recipient, sendSiteMail } = await import("./site-mail.server");
+  const { later, recipient, sendSiteMail } = await import("@/lib/site-mail.server");
   later(async () => {
     const rows = (await sql`select username from public.profiles where id = ${userId} limit 1`) as Record<string, unknown>[];
     const handle = String(rows[0]?.["username"] ?? "").toLowerCase();
@@ -120,7 +120,7 @@ const EXPECTED_CNAME = "edge.rout.be";
 /** CNAME-resolutie via EU DNS-over-HTTPS (geen Node `dns` in de Worker-runtime). */
 export async function resolvesToRoutEdge(host: string): Promise<boolean> {
   try {
-    const { dohQuery } = await import("./doh-eu.server");
+    const { dohQuery } = await import("@/shared/platform/doh-eu.server");
     const answer = await dohQuery(host, "CNAME");
     if (answer.status !== 0) return false;
     return answer.records.some((a) => {

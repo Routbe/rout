@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { probeServices } from "./env-health.server";
 const query = vi.hoisted(() => vi.fn(async () => []));
-vi.mock("./neon", () => ({ sql: query, hasDatabase: () => Boolean(process.env["DATABASE_URL"] || (process.env["LOVABLE_API_KEY"] && process.env["NEON_API_KEY"])) }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query, hasDatabase: () => Boolean(process.env["DATABASE_URL"] || (process.env["LOVABLE_API_KEY"] && process.env["NEON_API_KEY"])) }));
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 it("checks the linked Neon gateway without requiring a direct database URL", async () => {

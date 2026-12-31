@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, RotateCcw, Send } from "lucide-react";
 import { problemReportHref } from "@/lib/problem-report";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/shared/ui/button";
+import { Skeleton } from "@/shared/ui/skeleton";
 import { StaleChunkReload, willAutoReload } from "@/components/ErrorBoundary";
 import { useTranslation } from "react-i18next";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, moveItem, normalizeLayout, resizeItem } from "./command-board";
+import { addItem, moveItem, normalizeLayout, resizeItem } from "@/shared/lib/command-board";
 
 const known = ["a", "b", "c"];
 

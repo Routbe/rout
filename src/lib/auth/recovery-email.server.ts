@@ -1,6 +1,6 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { generateToken } from "./token-hash.server";
-import { sha256Hex } from "@/lib/rate-limit-db.server";
+import { sha256Hex } from "@/shared/platform/rate-limit-db.server";
 import { generateOtp } from "@/lib/phone/otp-rules";
 import { localeFromRequest } from "@/lib/email.server";
 

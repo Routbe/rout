@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, Re
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { getSessionUser, type AuthUser } from "@/lib/auth.functions";
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/shared/lib/auth-client";
 import { syncSignupProfile } from "@/lib/signup-profile.functions";
 import { claimReferral } from "@/lib/referral.functions";
 import { clearReferrer, readReferrer } from "@/lib/referral";

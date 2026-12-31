@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { parseVCardConfig, type VCardConfig, type VCardPhoneType } from "@/lib/vcard";
 
 const PHONE_TYPES: { id: VCardPhoneType; label: string }[] = [

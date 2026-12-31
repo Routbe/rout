@@ -15,11 +15,11 @@ export const Route = createFileRoute("/api_/user/vault/export")({
           if (e instanceof StepUpRequiredError) return new Response("Step-Up Required", { status: 401 });
           throw e;
         }
-        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
         const limit = await hitRateLimit("vault-export", user.id, { limit: 5, windowSec: 3600 });
         if (!limit.ok) return new Response("Too many exports, try again later", { status: 429 });
         const { buildVaultZip } = await import("@/lib/vault-export.server");
-        const { withDbContext } = await import("@/lib/neon");
+        const { withDbContext } = await import("@/shared/platform/neon");
         // Read as the member: owner-only tables return nothing without this context.
         const body = await withDbContext({ userId: user.id, workspaceId: null }, () => buildVaultZip(user.id));
         return new Response(body as unknown as BodyInit, {

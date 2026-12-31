@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { APP_DOMAINS } from "./app-domains";
+import { APP_DOMAINS } from "@/shared/lib/app-domains";
 
 /** Alias selection + routing status for the signed-in member. */
 export const getMyEmailAliases = createServerFn({ method: "GET" })

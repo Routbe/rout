@@ -4,8 +4,8 @@ import {
   verifiedHandleCandidates,
   validateChosenVerifiedHandle,
   isSafeVerifiedHandleShape,
-} from "@/lib/verified-handle-builder";
-import { isReservedSlug, isProtectedPublicSlug } from "@/lib/reserved-slugs";
+} from "@/shared/lib/verified-handle-builder";
+import { isReservedSlug, isProtectedPublicSlug } from "@/shared/lib/reserved-slugs";
 
 const reserved = (h: string) => isReservedSlug(h) || isProtectedPublicSlug(h);
 const all = (n: Parameters<typeof legalHandleTiers>[0]) => {

@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { InfomaniakMark } from "@/components/InfomaniakMark";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { BRAND_ICONS } from "@/utils/brandIcons";
 import { BLUESKY_SUFFIXES, normalizeBlueskyHandle, withBlueskySuffix } from "@/lib/bluesky-handle";
 import { filterMastodonServers } from "@/lib/mastodon-servers";
 import { normalizeInstance } from "@/lib/mastodon-instance";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** How a provider starts: Better Auth social, Better Auth generic OAuth, or our own fediverse flows. */
 export type ProviderKind = "social" | "generic" | "bluesky" | "mastodon";

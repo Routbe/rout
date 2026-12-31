@@ -1,4 +1,4 @@
-import { clientIpFromHeader } from "@/lib/client-ip";
+import { clientIpFromHeader } from "@/shared/platform/client-ip";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -10,7 +10,7 @@ import { z } from "zod";
 export const getPollResults = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ pollKey: z.string().min(1).max(200) }).parse(data))
   .handler(async ({ data }): Promise<{ counts: number[] }> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql.query(`select option_index, n from public.rout_poll_tally($1)`, [data.pollKey]);
     const counts = new Array<number>(6).fill(0);
     for (const r of rows as { option_index: number; n: number }[]) {
@@ -30,7 +30,7 @@ export const votePoll = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }): Promise<{ ok: boolean; counts: number[] }> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     // Only polls published on a public profile, only their real options.
     const sep = data.pollKey.indexOf(":");
     const username = sep > 0 ? data.pollKey.slice(0, sep) : "";

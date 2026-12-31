@@ -4,9 +4,9 @@ import {
   type FontPairing,
   type Typography,
 } from "@/lib/profile-display";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Stap 4: Typografie — basisletter en letterkoppel. */
 export function TourTypographyStep({

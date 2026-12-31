@@ -16,7 +16,7 @@ function answer(q: Lazy): Record<string, unknown>[] {
   return [];
 }
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const make = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const lazy: Lazy = { query: strings.join("$"), params: values };
     return Object.assign(lazy, {

@@ -48,7 +48,7 @@ export const startGiftCardPurchase = createServerFn({ method: "POST" })
     } catch {
       return { ok: false as const, reason: "payment_rate_limited" };
     }
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`gift:buy:${context.userId ?? data.purchaserEmail}`, 6, 60_000);
     const { createGiftOrder, startGiftCheckout } = await import("./gift-cards.server");
     try {

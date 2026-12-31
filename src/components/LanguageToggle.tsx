@@ -1,6 +1,6 @@
 import { useRef } from "react";
-import { useI18n, type Locale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n, type Locale } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 import { useLanguagePreference } from "@/hooks/useLanguagePreference";
 
 const OPTIONS: { id: Locale; label: string }[] = [

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import nl from "@/locales/pages/shield.nl.json";
-import en from "@/locales/pages/shield.en.json";
-import fr from "@/locales/pages/shield.fr.json";
-import de from "@/locales/pages/shield.de.json";
+import nl from "@/shared/locales/pages/shield.nl.json";
+import en from "@/shared/locales/pages/shield.en.json";
+import fr from "@/shared/locales/pages/shield.fr.json";
+import de from "@/shared/locales/pages/shield.de.json";
 
 const bundles = { nl, en, fr, de } as Record<string, Record<string, string>>;
 const placeholders = (s: string) => (s.match(/\{\{\w+\}\}/g) ?? []).sort();

@@ -3,9 +3,9 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js";
 import { BadgeCheck, Loader2, Lock } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
-import { euro } from "@/lib/profile";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { euro } from "@/shared/lib/profile";
+import { useI18n } from "@/shared/i18n";
 import { confirmCardPaymentIntent } from "@/lib/verification.functions";
 import { usePaymentIntentPolling, type PaymentIntentRef } from "@/hooks/usePaymentIntentPolling";
 

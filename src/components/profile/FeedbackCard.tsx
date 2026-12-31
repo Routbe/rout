@@ -3,13 +3,13 @@ import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Check, Send, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { useI18n } from "@/shared/i18n";
 import { getPublicFeedback, sendFeedbackResponse } from "@/lib/feedback.functions";
 import { feedbackPath, validFeedbackAnswer, type PublicFeedback } from "@/lib/feedback";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export function FeedbackCard({ item, style, preview = false }: { item: PublicFeedback; style?: CSSProperties; preview?: boolean }) {
   const { t } = useI18n();

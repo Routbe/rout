@@ -2,7 +2,7 @@
  * Sends the site status mails (sign-in, developer console, subdomain).
  * Never throws and never blocks: a failing mail must not break the action.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { mailLang, type MailLang, type Rendered } from "@/emails/verification-mails";
 
 type Row = Record<string, unknown>;

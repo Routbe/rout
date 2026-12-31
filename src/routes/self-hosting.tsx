@@ -5,7 +5,7 @@ import { RouteErrorFallback, RoutePendingSkeleton } from "@/components/RouteFall
 import { canonicalLink, canonicalMeta, socialImageMeta } from "@/lib/site";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { CodeBlock } from "@/components/CodeBlock";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 import { GITHUB_ACCOUNT, GITHUB_REPO_URL } from "@/lib/social-links";
 

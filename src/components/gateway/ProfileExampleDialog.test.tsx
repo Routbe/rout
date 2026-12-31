@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ProfileExampleDialog } from "./ProfileExampleDialog";
 
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ locale: "nl" }) }));
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ locale: "nl" }) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("homepage previews cannot create transactions", () => {

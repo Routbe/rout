@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Check, Code2, Copy, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
-import { i18n as trI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { cn } from "@/shared/lib/utils";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type ThemeMode = "auto" | "light" | "dark";
 type Size = "sm" | "md";

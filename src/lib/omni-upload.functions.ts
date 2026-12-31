@@ -10,7 +10,7 @@ export const uploadGridCover = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean; url?: string; message?: string }> => {
     const bytes = decodeGridWebp(data.base64);
     if (!bytes) return { ok: false, message: "Gebruik een geldige WebP-afbeelding onder 5 MB." };
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { LIFETIME_MAX_FILES } = await import("@/lib/asset-retention");
     const counts = await sql`select ((select count(*) from public.gallery_objects where user_id=${context.userId}) +
       (select count(*) from public.omni_jobs where user_id=${context.userId} and status='ready'))::int as n`;

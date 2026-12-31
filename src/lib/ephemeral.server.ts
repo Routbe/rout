@@ -1,7 +1,7 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { statusInput, spotlightCandidates, type StatusInput, type PresenceStory } from "./presence";
 import { normalizeSocialGridTarget } from "./social-grid";
-import type { ProfileBlock } from "./profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 
 export async function publicPresence(handle: string, space: string): Promise<PresenceStory[]> {
   const rows = await sql`select public.rout_presence_public(${handle},${space}) as stories` as Record<string,unknown>[];

@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 const pricingSchema = z.object({
   baseCents: z.number().int().min(0).max(1_000_000),
@@ -22,7 +22,7 @@ export const savePricingSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { savePricing } = await import("./pricing-settings.server");
+    const { savePricing } = await import("@/shared/platform/pricing-settings.server");
     const saved = await savePricing(
       {
         baseCents: data.baseCents,

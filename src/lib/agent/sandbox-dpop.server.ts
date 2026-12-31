@@ -9,9 +9,9 @@ import { SANDBOX_DPOP_ALGS } from "./agent-protocol";
  * instance is refused on every other. Without 0295 every proof is refused.
  */
 async function claimSharedJti(jtiHash: string, holdSeconds: number): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0295"))) throw new ReplayStoreUnavailable("0295 missing");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_dpop_jti_claim(${jtiHash}, ${holdSeconds}) as ok`) as { ok: boolean }[];
   return rows[0]?.ok === true;
 }

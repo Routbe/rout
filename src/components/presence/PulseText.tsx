@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { PulseAlign, PulseBg, PulseFont } from "@/lib/presence";
 
 /** Visual text pulse used by the viewer and the composer preview (one render path). */

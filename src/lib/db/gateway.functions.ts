@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { QueryDescriptor, QueryResult, RpcDescriptor } from "./types";
-import { querySchema } from "./query-schema";
+import type { QueryDescriptor, QueryResult, RpcDescriptor } from "@/shared/platform/db-types";
+import { querySchema } from "@/shared/platform/db-query-schema";
 
 /**
  * The single door between the browser and Neon.
@@ -22,7 +22,7 @@ export const runDbQuery = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<QueryResult> => {
     const { authorizeQuery } = await import("./policy.server");
     const { executeDescriptor } = await import("./execute.server");
-    const { withDbContext } = await import("@/lib/neon");
+    const { withDbContext } = await import("@/shared/platform/neon");
     const userId = await currentUserId();
     return withDbContext({ userId, workspaceId: null }, async () => {
     const decision = await authorizeQuery(data, userId);
@@ -43,7 +43,7 @@ export const runDbRpc = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<QueryResult> => {
     const { authorizeRpc } = await import("./policy.server");
     const { executeRpc } = await import("./execute.server");
-    const { withDbContext } = await import("@/lib/neon");
+    const { withDbContext } = await import("@/shared/platform/neon");
     const userId = await currentUserId();
     return withDbContext({ userId, workspaceId: null }, async () => {
     const decision = authorizeRpc(data.fn, userId);

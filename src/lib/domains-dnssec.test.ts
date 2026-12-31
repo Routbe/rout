@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/neon", () => ({ sql: vi.fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: vi.fn() }));
 import { checkDomainDns, queryWithDnssec } from "./domains.server";
 
 // EU DoH wire mock: decode the ?dns= question, answer in wire format.

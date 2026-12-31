@@ -27,10 +27,10 @@ export const Route = createFileRoute("/api_/v1/support/checkout")({
         if (limited) return limited;
         // Shared fail-closed DB cap next to the in-memory guard, so the
         // limit holds across instances and during a counter outage.
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
         const dbLimit = await hitRateLimit("support-checkout", clientIp(request), { limit: 10, windowSec: 3600 }, { failClosed: true });
         if (!dbLimit.ok) {
-          const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+          const { tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
           return tooManyRequests(dbLimit.retryAfter);
         }
         const parsed = body.safeParse(await request.json().catch(() => null));
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api_/v1/support/checkout")({
         const user = await currentUser().catch(() => null);
         const { startSupport } = await import("@/lib/support/support.server");
         const run = () => startSupport({ ...parsed.data, signedIn: Boolean(user), origin: origin ?? self });
-        const { withDbContext } = await import("@/lib/neon");
+        const { withDbContext } = await import("@/shared/platform/neon");
         const result = user ? await withDbContext({ userId: user.id, workspaceId: null }, run) : await run();
         if (!result.ok) {
           const status = result.reason === "sign_in_required" ? 401 : result.reason === "invalid_amount" ? 400 : 503;

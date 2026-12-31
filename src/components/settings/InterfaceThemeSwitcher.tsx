@@ -1,8 +1,8 @@
 import { Check, Layers, SquareMousePointer } from "lucide-react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useTheme } from "@/hooks/useTheme";
-import { cn } from "@/lib/utils";
-import type { InterfaceTheme } from "@/lib/internal-interface-theme";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { useTheme } from "@/shared/hooks/useTheme";
+import { cn } from "@/shared/lib/utils";
+import type { InterfaceTheme } from "@/shared/lib/internal-interface-theme";
 
 const OPTIONS: { value: InterfaceTheme; label: string; hint: string; Icon: typeof Layers }[] = [
   { value: "mechanical", label: "Mechanical", hint: "Rustig en precies: dunne randen, pill-knoppen, een tastbare klik op hoofdacties.", Icon: SquareMousePointer },

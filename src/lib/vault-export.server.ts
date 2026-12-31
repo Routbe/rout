@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { exportMyData } from "./my-data.server";
 
 /**

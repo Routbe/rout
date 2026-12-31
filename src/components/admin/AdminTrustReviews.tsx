@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { adminDecideTrustEvidence, adminListTrustReviews, adminOpenTrustEvidence } from "@/lib/org-attestation/attestation-admin.functions";
 
 type Review = { id: string; workspaceSlug: string; workspaceName: string; domain: string | null; subject: string; evidenceKind: string; byteSize: number; sha256: string; requesterLegalIdentity: boolean; ownRequest: boolean; submittedAt: string; purgeDueAt: string };

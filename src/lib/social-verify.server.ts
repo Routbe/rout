@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   canRefresh,
   isSocialPlatform,
@@ -6,7 +6,7 @@ import {
   socialProfileUrl,
   type SocialLinkDTO,
   type SocialPlatform,
-} from "@/lib/social-verify";
+} from "@/shared/lib/social-verify";
 
 /**
  * Server-only laag voor sociale eigendomsverificatie en gecachte

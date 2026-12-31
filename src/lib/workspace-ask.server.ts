@@ -3,7 +3,7 @@
  * verifies the Hashcash proof and envelope shape, then hands ciphertext to the definers.
  * Before 0285 is applied every call answers "unavailable".
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { b64uDecode } from "@/lib/booking-engine/sealed-booking";
 import { bytesToHex } from "@/lib/booking-engine/sealed-schema.server";
 import { checkSealedPow } from "@/lib/crypto-enclave/sealed-pow";

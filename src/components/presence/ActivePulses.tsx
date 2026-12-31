@@ -3,10 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { Image as ImageIcon, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { deleteMyPulse, listMyPulses } from "@/lib/ephemeral.functions";
 import { presenceKey } from "@/lib/presence";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 function remaining(iso: string, locale: string): string {
   const hours = Math.max(0, (Date.parse(iso) - Date.now()) / 3_600_000);

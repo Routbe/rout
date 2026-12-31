@@ -13,7 +13,7 @@ const input = z.object({
 export const hardwarePublicationStatus = createServerFn({ method: "GET" }).middleware([requireAuth]).handler(async () => {
  const { storageConfigured } = await import("@/lib/storage/s3.server");
  const { readMyHandle } = await import("@/lib/claim.server");
- const { currentDbUserId } = await import("@/lib/neon");
+ const { currentDbUserId } = await import("@/shared/platform/neon");
  const { prekeyRp } = await import("./prekey-publish.server");
  const uid = currentDbUserId();
  if (!uid) throw new Error("Authentication required");
@@ -31,7 +31,7 @@ export const publishHardwareIdentity = createServerFn({ method: "POST" }).middle
  const { productionPublishDeps, publishPrekey } = await import("./prekey-publish.server");
  const { AnonHostChainStore } = await import("@/lib/anon-booking/host-chain-store.server");
  const { fromB64u, parseCoseKey } = await import("@/lib/anon-booking/zkp-anchor");
- const { runQuery, withDbContext } = await import("@/lib/neon");
+ const { runQuery, withDbContext } = await import("@/shared/platform/neon");
  const deps = await productionPublishDeps();
  const store = new AnonHostChainStore(async (uid, q, p) => (await withDbContext({ userId: uid, workspaceId: null }, () => runQuery(q, [...p]))).rows, deps);
  const pk = await store.passkey(context.userId, data.prekey.credentialId);

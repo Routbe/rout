@@ -1,5 +1,5 @@
 /** Outbound webhooks: enqueue + signed delivery with exponential backoff (db/0129). */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { MAX_ATTEMPTS, SIGNATURE_HEADER, nextRetryDelaySec, signWebhook } from "./signature";
 
 export async function enqueueWebhookEvent(ownerUserId: string, eventType: string, payload: Record<string, unknown>) {

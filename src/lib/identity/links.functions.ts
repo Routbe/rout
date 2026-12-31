@@ -32,11 +32,11 @@ export const linkRelMeIdentity = createServerFn({ method: "POST" })
     z.object({ url: z.string().min(8).max(500), code: z.string().regex(/^\d{6}$/) }).strict().parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("identity-relme-link", context.userId, { limit: 10, windowSec: 3600 }, { failClosed: true });
     if (!limit.ok) throw new Error("Te veel pogingen. Probeer het later opnieuw.");
     await consumeStepUp(context.userId, data.code);
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { siteOrigin } = await import("@/lib/site-mail.server");
     const rows = (await sql`select username as handle from public.profiles where id = ${context.userId} and username is not null limit 1`) as { handle: string }[];
     const handle = rows[0]?.handle;

@@ -1,4 +1,5 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
+import { sealedVaultPort } from "@/shared/ports/admin-ports";
 import { bankIdentityStatus } from "./admin-control-rules";
 
 type Row = Record<string, unknown>;
@@ -82,8 +83,7 @@ export async function infrastructureOverview(input: { kind: "webhooks" | "subdom
       and (${input.cursor}::uuid is null or id > ${input.cursor}::uuid) order by id limit 51` as Row[];
   } else {
     // The forwarding address is a private column: admins read it through the admin definer.
-    const { adminPrivateProfilesSource } = await import("@/lib/profile-private.server");
-    const priv = await adminPrivateProfilesSource();
+    const priv = sql.unsafe(await sealedVaultPort().adminPrivateProfilesText());
     rows = await sql`with aliases as (
       select 'alias:' || a.id::text as id, a.alias, a.target_email, a.status, p.username,
         to_json(a.updated_at) as updated_at_iso from public.email_aliases a left join public.profiles p on p.id = a.user_id

@@ -1,8 +1,8 @@
 import { Check, Loader2, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useI18n } from "@/lib/i18n";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { useI18n } from "@/shared/i18n";
 
 export type HandleState = "idle" | "checking" | "ok" | "taken" | "error";
 

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AtSign, CheckCircle2, Clock, Copy, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { APP_DOMAINS, aliasAddress, type AppDomain } from "@/lib/app-domains";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
+import { APP_DOMAINS, aliasAddress, type AppDomain } from "@/shared/lib/app-domains";
 import { getMyEmailAliases, setMyEmailAliases } from "@/lib/email-aliases.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Domain picker for the personal e-mail alias: `handle@rout.be`,

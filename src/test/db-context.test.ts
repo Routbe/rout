@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanContextId, contextStatements } from "@/lib/db-context";
+import { cleanContextId, contextStatements } from "@/shared/platform/db-context";
 
 const U = "11111111-2222-3333-4444-555555555555";
 

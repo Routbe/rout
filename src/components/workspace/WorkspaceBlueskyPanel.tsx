@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Check, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { getWorkspaceBluesky, linkWorkspaceBlueskyHandle } from "@/lib/workspace-social.functions";
 
 /** Claim a rout.be Bluesky handle for the workspace: <slug>.w.rout.be or <domain>.rout.be. */

@@ -4,7 +4,7 @@
  * applied by the database owner, reads degrade (`available: false`) and
  * writes throw a 503-style error. Authentication always fails closed.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 // Card status/design reads are system-only definers (db/0324).
 const sysQuery = (query: string, params: unknown[]) =>

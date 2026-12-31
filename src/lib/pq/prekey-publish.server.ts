@@ -100,7 +100,7 @@ export async function prekeyRp(): Promise<{ rpId: string; origins: string[] }> {
 export async function productionPublishDeps(): Promise<PrekeyPublishDeps> {
   const rp = await prekeyRp();
   const { AnonHostChainStore } = await import("@/lib/anon-booking/host-chain-store.server");
-  const { runQuery, withDbContext } = await import("@/lib/neon");
+  const { runQuery, withDbContext } = await import("@/shared/platform/neon");
   const store = new AnonHostChainStore(
     async (userId, query, params) => (await withDbContext({ userId, workspaceId: null }, () => runQuery(query, [...params]))).rows,
     rp,

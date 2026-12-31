@@ -26,7 +26,6 @@ import { describe, expect, it } from "vitest";
 
 /** Admin-only by path, plus admin-only handler files without "admin" in the name. */
 const ADMIN_ONLY_FILES = new Set([
-  "src/lib/auth/quarantine.functions.ts",
   "src/lib/email-test.functions.ts",
   "src/lib/env-health.functions.ts",
   "src/lib/integration-switches.functions.ts",

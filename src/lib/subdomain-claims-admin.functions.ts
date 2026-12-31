@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { domainEventPort, requireAuth } from "@/shared/ports/admin-ports";
 
 /** Volledige audit-log van root-subdomein claims (alleen beheerders). */
 export const adminListRootClaims = createServerFn({ method: "GET" })
@@ -21,7 +21,7 @@ export const adminListRootClaims = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { fetchRootClaims } = await import("./subdomain-claims.server");
+    const { fetchRootClaims } = domainEventPort();
     return fetchRootClaims({
       status: data.status,
       ...(data.search ? { search: data.search } : {}),
@@ -35,7 +35,7 @@ export const adminPromoteRootClaim = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { promoteClaim } = await import("./subdomain-claims.server");
+    const { promoteClaim } = domainEventPort();
     await promoteClaim(data.userId);
     return { ok: true };
   });
@@ -47,7 +47,7 @@ export const adminResendClaimMail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { resendClaimMails } = await import("./subdomain-claims.server");
+    const { resendClaimMails } = domainEventPort();
     return resendClaimMails(data.claimId);
   });
 

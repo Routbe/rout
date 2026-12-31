@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, Phone } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { adminApprovePhoneVerification, adminListPhoneVerifications } from "@/lib/admin-ops.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** Admin Ops: handmatige goedkeuring van openstaande telefoonverificaties. */
 export function PhoneVerificationQueue() {

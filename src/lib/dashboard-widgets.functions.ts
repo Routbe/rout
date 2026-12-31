@@ -38,7 +38,7 @@ const prefsSchema = z.object({
 
 /** Command Center preferences live on the ROUT profile (display_prefs.commandCenter), so they follow the member across devices. */
 export const getCommandCenterPrefs = createServerFn({ method: "GET" }).middleware([requireAuth]).handler(async ({ context }) => {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const { resolveDashboardCity } = await import("./dashboard-shared");
   const rows = await sql`select display_prefs -> 'commandCenter' as cc, display_prefs ->> 'locationBadge' as badge, blocks
     from public.profiles where id = ${context.userId}`;
@@ -52,7 +52,7 @@ export const getCommandCenterPrefs = createServerFn({ method: "GET" }).middlewar
 export const saveCommandCenterPrefs = createServerFn({ method: "POST" }).middleware([requireAuth])
   .inputValidator((input: unknown) => prefsSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { normalizeDashboardLayout } = await import("./dashboard-layout");
     const patch: Record<string, unknown> = {};
     if (data.layout !== undefined) patch["layout"] = normalizeDashboardLayout(data.layout);
@@ -64,7 +64,7 @@ export const saveCommandCenterPrefs = createServerFn({ method: "POST" }).middlew
 
 /** Every service linked to the ROUT profile (Studio, Command Center or Hub), for the account overview. Never returns tokens. */
 export const getAllMyLinkedServices = createServerFn({ method: "GET" }).middleware([requireAuth]).handler(async ({ context }) => {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const [presence, integrations] = await Promise.all([
     sql`select provider, show_on_profile, created_at from public.user_presence_connections where user_id = ${context.userId}`.catch(() => []),
     sql`select provider, visible, coalesce(connection_status, 'connected') as status, created_at from public.user_integrations where user_id = ${context.userId}`.catch(() => []),

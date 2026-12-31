@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface Section {
   id?: string;

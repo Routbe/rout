@@ -9,7 +9,7 @@
  * Client-safe: no server-only imports.
  */
 
-import { normalizeHandleInput } from "./handle-rules";
+import { normalizeHandleInput } from "@/shared/lib/handle-rules";
 
 export const HANDLE_SEPARATORS = [".", "-", "_"] as const;
 export type HandleSeparator = (typeof HANDLE_SEPARATORS)[number];

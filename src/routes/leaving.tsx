@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RoutLogo } from "@/components/RoutLogo";
-import { Button } from "@/components/ui/button";
+import { RoutLogo } from "@/shared/components/RoutLogo";
+import { Button } from "@/shared/ui/button";
 import { validatedRedirectTarget } from "@/lib/security/redirect-target";
 
 export const Route = createFileRoute("/leaving")({

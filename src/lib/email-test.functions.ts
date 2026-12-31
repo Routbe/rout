@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
 
 /**
  * Dev-only test email sender. Sends a real ROUT auth mail through Brevo so the
@@ -79,7 +79,7 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     await assertAdminRole(context.userId);
 
     // Test mails only go to the signed-in admin's own address.
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const own = (await sql`select email from public.users where id = ${context.userId} limit 1`) as { email: string | null }[];
     const ownEmail = own[0]?.email?.trim().toLowerCase();
     if (!ownEmail || ownEmail !== data.email.trim().toLowerCase()) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { errorText, useConsoleApp, useSaveApp, useSaveSettings, type AppPatch, type SettingsPatch } from "./console-data";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** Shared hook for console sub-pages: the current app plus a save action with toasts. */
 export function useAppPage(appId: string) {

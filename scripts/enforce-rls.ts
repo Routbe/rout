@@ -7,7 +7,7 @@
  *      that may bypass RLS, otherwise they return no rows.
  * Usage: bun scripts/enforce-rls.ts
  */
-import { runQuery } from "../src/lib/neon";
+import { runQuery } from "@/shared/platform/neon";
 import { enforcementBlockers } from "./rls-enforcement-preflight";
 const result = await runQuery(`select current_user as connection_role, r.rolbypassrls as bypass, r.rolsuper as superuser,
   exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relowner=r.oid) as owns_tables,

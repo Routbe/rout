@@ -18,8 +18,8 @@ export const Route = createFileRoute("/api_/auth-passkey/recovery")({
         const verifying = body?.["action"] === "confirm";
         if (!EMAIL.test(email) || email.length > 254) return Response.json({ code: "email_invalid", message: "Vul een geldig e-mailadres in." }, { status: 400, headers: noStore });
 
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-recovery`, RATE_RULES.authAttempt, { failClosed: true });
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         const { verifyAltcha } = await import("@/lib/altcha.server");
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/api_/auth-passkey/recovery")({
           }
         }
         // Mailbox throttle is independent of IP; never expose account existence.
-        const { sha256Hex } = await import("@/lib/rate-limit-db.server");
+        const { sha256Hex } = await import("@/shared/platform/rate-limit-db.server");
         const mailboxLimit = await hitRateLimit("recovery-email", await sha256Hex(email), { limit: 3, windowSec: 600 }, { failClosed: true });
         const { generateToken } = await import("@/lib/auth/token-hash.server");
         let challenge = generateToken();

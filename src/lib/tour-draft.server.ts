@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { parseTourDraft, type TourDraft } from "@/lib/tour-draft";
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();

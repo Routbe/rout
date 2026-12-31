@@ -10,7 +10,7 @@ import { reasonFromStatus, type SpotifyReason } from "./spotify-status-rules";
  *      PUBLIC_SITE_URL (redirect base, default https://rout.be).
  */
 import { createHmac, timingSafeEqual } from "crypto";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { encryptionConfigured, open, seal } from "@/lib/crypto/secretbox.server";
 
 const SCOPES = "user-read-currently-playing user-read-playback-state";

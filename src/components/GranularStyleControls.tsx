@@ -1,8 +1,8 @@
 import type { JSX } from "react";
-import { cn } from "@/lib/utils";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { cn } from "@/shared/lib/utils";
+import { Slider } from "@/shared/ui/slider";
+import { Switch } from "@/shared/ui/switch";
+import { Label } from "@/shared/ui/label";
 import type { DotType, CornerSquareType, CornerDotType } from "qr-code-styling";
 
 interface GranularStyleControlsProps {

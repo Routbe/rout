@@ -17,7 +17,7 @@ import {
   type AvatarFrameOverlay,
   type FrameTheme,
 } from "@/lib/avatar-frames";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Kleine decoratieve SVG-overlay bovenop de rand. */
 function FrameOverlay({ overlay }: { overlay: AvatarFrameOverlay }) {

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import { GalleryImageDialog } from "@/components/dashboard/GalleryImageDialog";
 import {
   GALLERY_LAYOUTS,

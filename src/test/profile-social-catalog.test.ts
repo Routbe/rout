@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_KINDS, blockHref } from "@/lib/profile";
+import { BLOCK_KINDS, blockHref } from "@/shared/lib/profile";
 
 describe("social component catalog", () => {
   it("includes each requested platform once", () => {

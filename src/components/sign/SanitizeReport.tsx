@@ -1,5 +1,5 @@
 import { ShieldCheck } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import type { HiddenKind } from "@/lib/sign/pdf-sanitizer";
 
 /** What the sanitizer removed, shown before anyone signs. */

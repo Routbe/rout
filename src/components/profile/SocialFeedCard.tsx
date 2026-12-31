@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getSocialFeed } from "@/lib/social-feed.functions";
 import { parseSocialFeedConfig } from "@/lib/social-feed";
 import { proxied } from "@/lib/image-proxy-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Automatically loaded Bluesky/Mastodon posts, as a grid or horizontal carousel. */
 export function SocialFeedCard({ value, style, profile, blockId }: { value: string; style?: React.CSSProperties; profile?: string; blockId?: string }) {

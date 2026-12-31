@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canClaim, personHandleBase, pickApproved } from "./approved-handles";
+import { canClaim, personHandleBase, pickApproved } from "@/shared/lib/approved-handles";
 import { verifiedTabUnlocked } from "./studio-access";
 
 describe("approved handle whitelist", () => {

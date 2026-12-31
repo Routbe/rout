@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: query }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query }));
 import { readPublicProfile } from "@/lib/studio-profile.server";
 import { findHandleForHost } from "@/lib/domains.server";
 

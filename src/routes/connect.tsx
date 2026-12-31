@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bot, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { RoutLogo } from "@/components/RoutLogo";
+import { Button } from "@/shared/ui/button";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { getConnectClient } from "@/lib/agent/connect.functions";
 
 /**

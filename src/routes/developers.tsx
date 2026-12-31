@@ -7,9 +7,9 @@ import { RoutButtonKit } from "@/components/dev/RoutButtonKit";
 import { DISCOVERY_URL, emailUpdatedSample, WEBHOOK_VERIFY_SNIPPET } from "@/lib/oauth/integration-templates";
 
 const EMAIL_SAMPLE = emailUpdatedSample();
-import { RATE_RULES } from "@/lib/rate-limit-rules";
+import { RATE_RULES } from "@/shared/lib/rate-limit-rules";
 import { Trans } from "react-i18next";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 const TITLE = "Developers — Login met ROUT, verificaties en API";
 const DESC = "Integreer Login met ROUT (OIDC + PKCE), begrijp hoe verificaties werken en bekijk alle endpoints, foutcodes en limieten.";

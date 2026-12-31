@@ -1,0 +1,103 @@
+# Track D split-drain ratchet + clean-room exports (Draft gate).
+# ROUT / Delplanche. No merge/live authority: measurement + proof only.
+name: Split-drain + exports
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tools/split-drain/**"
+      - "exports/**"
+      - ".github/workflows/split-drain-exports.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: split-drain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ratchet-standalone:
+    name: Recount ratchet 0 + standalone admin subset tsc
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.3
+      - name: Recount admin->os+web (ratchet, never rises)
+        run: python3 tools/split-drain/recount.py --max 0
+      - name: Negative fixture must break the ratchet
+        run: |
+          set -euo pipefail
+          printf 'import { x } from "@/lib/profile-private.server";\nexport const y = x;\n' > src/components/admin/__ratchet_fixture.tsx
+          if python3 tools/split-drain/recount.py --max 0 > /dev/null; then
+            echo "ratchet accepted a planted admin->os edge" >&2; exit 1
+          fi
+          rm src/components/admin/__ratchet_fixture.tsx
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Standalone rout-admin clean subset tsc (os sources absent)
+        run: |
+          set -euo pipefail
+          python3 tools/split-drain/standalone_admin.py /tmp/rout-admin-standalone
+          ln -s "$PWD/node_modules" /tmp/rout-admin-standalone/node_modules
+          node node_modules/typescript/bin/tsc --noEmit -p /tmp/rout-admin-standalone/tsconfig.json
+          cat /tmp/rout-admin-standalone/CLEAN-SUBSET.json | head -n 5
+
+  exports:
+    name: 6 clean-room exports vet/deny/gitleaks, no node_forge
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate 6 exports (asserts node_forge absent)
+        run: python3 exports/generate.py /tmp/exports
+      - name: Install cargo-vet + cargo-deny (pinned, locked)
+        run: |
+          cargo install cargo-vet --version 0.10.2 --locked
+          cargo install cargo-deny --version 0.19.0 --locked
+      - name: cargo-vet + cargo-deny + validator per export
+        run: |
+          set -euo pipefail
+          for e in rout-spec rout-web-public rout-ops rout-mail rout-post rout-core; do
+            echo "== $e"
+            (cd "/tmp/exports/$e/validator" && cargo vet --locked && cargo deny check)
+            cargo run -q --manifest-path "/tmp/exports/$e/validator/Cargo.toml" -- "/tmp/exports/$e"
+            if grep -r -q "node""-forge" "/tmp/exports/$e"; then
+              echo "node_forge found in $e" >&2; exit 1
+            fi
+          done
+      - name: Install gitleaks (checksum-pinned)
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum --check --strict -
+          tar -xzf "$tarball" gitleaks
+      - name: gitleaks per export (negative fixture first)
+        run: |
+          set -euo pipefail
+          planted="$(mktemp -d)"
+          printf -- '-----BEGIN %s PRIVATE KEY-----\n%s\n-----END %s PRIVATE KEY-----\n' \
+            "RSA" "MIIEowIBAAKCAQEA7syntheticplantedkeymaterialfortestingonly0000" "RSA" \
+            > "$planted/planted.pem"
+          if ./gitleaks dir --no-banner --redact --exit-code 1 "$planted"; then
+            echo "gitleaks accepted a planted synthetic secret" >&2; exit 1
+          fi
+          rm -rf "$planted"
+          for e in rout-spec rout-web-public rout-ops rout-mail rout-post rout-core; do
+            echo "== $e"
+            (cd "/tmp/exports/$e" && "$GITHUB_WORKSPACE/gitleaks" dir --no-banner --redact --exit-code 1 --gitleaks-ignore-path .gitleaksignore .)
+          done

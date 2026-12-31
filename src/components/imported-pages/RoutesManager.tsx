@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@/lib/router-compat";
+import { Link, useNavigate } from "@/shared/lib/router-compat";
 import { ExternalLink, Loader2, Mail } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { QrsPanel } from "@/components/dashboard/QrsPanel";
 import { EmailForwardingPanel } from "@/components/dashboard/EmailForwardingPanel";
 import { SecureShieldWalletCard } from "@/components/dashboard/SecureShieldWalletCard";

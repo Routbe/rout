@@ -16,7 +16,7 @@
  * (one object, one request_uri). Display paths (resolve/describe)
  * only peek: they issue nothing, so they must not burn the object.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 export async function claimRequestObjectJti(input: {
   clientId: string;

@@ -1,10 +1,10 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { socialHandleKey, publicFollowerCount } from "./social-block-rules";
-import type { PublicSocialLink } from "./social-verify";
+import type { PublicSocialLink } from "@/shared/lib/social-verify";
 export async function readSocialBlockLinks(profileId: string): Promise<PublicSocialLink[]> {
   // Public pages read verified links through the narrow definer (no verification code or error column);
   // from db-pending/0277 on, social_links rows are visible only to their owner.
-  const { hasSchemaFeature } = await import("./schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   const verified = (await hasSchemaFeature("0276"))
     ? await sql`select platform, username, follower_count, checked_at from public.rout_public_social_links(${profileId}::uuid)`
     : await sql`select platform, username, follower_count, coalesce(last_synced_at, verified_at) as checked_at from public.social_links where profile_id = ${profileId} and is_verified = true`;
@@ -14,7 +14,7 @@ export async function readSocialBlockLinks(profileId: string): Promise<PublicSoc
       and (provider <> 'youtube' or connection_status = 'connected')`;
   const rows = [...verified, ...integrations];
   const settings = await sql`select platform, handle, show_followers from public.social_block_settings where profile_id = ${profileId}`;
-  const { BLOCK_KINDS, blockHref } = await import("./profile");
+  const { BLOCK_KINDS, blockHref } = await import("@/shared/lib/profile");
   return rows.filter(r => BLOCK_KINDS.some(b => b.kind === r["platform"])).map(r => {
     const platform = String(r["platform"]);
     const username = String(r["username"]);

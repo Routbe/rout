@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Bot, Check, Loader2, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { RoutLogo } from "@/components/RoutLogo";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { describeDeviceRequest, decideDeviceRequest } from "@/lib/oauth/device.functions";
 import { withStepUp } from "@/components/auth/StepUpDialog";
 

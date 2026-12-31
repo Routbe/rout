@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { PRIMARY_DOMAIN, domainFromHost, type AppDomain } from "@/lib/app-domains";
+import { PRIMARY_DOMAIN, domainFromHost, type AppDomain } from "@/shared/lib/app-domains";
 
 const subscribe = () => () => {};
 

@@ -1,8 +1,8 @@
-import { PROFILE_THEMES } from "@/lib/profile";
+import { PROFILE_THEMES } from "@/shared/lib/profile";
 import { TYPOGRAPHY_STYLES, type Typography } from "@/lib/profile-display";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Stap 2: thema en lettertype — het voorbeeld verandert meteen mee. */
 export function TourDesignStep({

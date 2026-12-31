@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 /** Admin console: signup-block counts (never subscriber addresses). */
 export const adminNewsletterOverview = createServerFn({ method: "POST" })

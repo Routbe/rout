@@ -1,4 +1,4 @@
-import { i18n } from "@/lib/i18n";
+import { i18n } from "@/shared/i18n";
 
 /**
  * Client-side safety net for sign-in.

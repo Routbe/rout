@@ -3,14 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import {
   checkRootWorkspaceSlug, claimCleanWorkspaceSlug, claimRootWorkspaceSlug, getWorkspaceSettings, renameWorkspaceSlugBase,
   type WorkspaceSettings as WsSettings,
 } from "@/lib/workspaces.functions";
 import { canManageTeam, workspacePublicPath } from "@/lib/workspace-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Er ging iets mis.");
 

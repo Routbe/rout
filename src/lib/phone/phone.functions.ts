@@ -19,7 +19,7 @@ export const requestPhoneVerification = createServerFn({ method: "POST" })
     const phone = normalizePhone(data.countryCode, data.number);
     if (!phone) return { status: "invalid_number" as const };
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { clientIp } = await import("@/lib/rate-limit-db.server");
+    const { clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const { requestPhoneCode } = await import("./phone-otp.server");
     return requestPhoneCode(context.userId, phone, clientIp(getRequest()));
   });

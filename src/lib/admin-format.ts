@@ -1,4 +1,4 @@
-import { notifyError } from "@/lib/notify";
+import { notifyError } from "@/shared/lib/notify";
 import { describeAdminError } from "@/lib/admin-errors";
 
 /** Consistent, actionable failure toast for every admin action. */

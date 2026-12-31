@@ -17,7 +17,7 @@ describe("relay as an e-mail choice", () => {
 
 // Server path with the database mocked: choice is stored, and userinfo claims return it.
 const store = { assignment: null as Record<string, unknown> | null, ruleActive: false };
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (strings: TemplateStringsArray, ...vals: unknown[]) => {
     const q = strings.join("?");
     if (q.includes("from public.users u left join public.profiles")) return Promise.resolve([{ email: "j@mail.be", email_confirmed_at: "2026-01-01" }]);

@@ -9,7 +9,7 @@ export const enqueueOmniUrl = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: unknown) => ingestPayloadSchema.parse(input))
   .handler(async ({ data, context }): Promise<{ ok: boolean; jobId?: string; error?: string }> => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("omni_ingest");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("omni_ingest");
     const { enqueueOmniJob } = await import("@/lib/omni-ingest.server");
     try {
       return { ok: true, jobId: await enqueueOmniJob({ userId: context.userId, source: "studio", url: data.target_url, title: data.title, mediaUrl: data.media_url }) };
@@ -29,7 +29,7 @@ export const dismissOmniJob = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`delete from public.omni_jobs where id=${data.id} and user_id=${context.userId} and status='failed'`;
     return { ok: true };
   });
@@ -38,7 +38,7 @@ export const retryOmniJob = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`update public.omni_jobs set status='queued', attempts=0, error=null, lease_token=null, next_attempt_at=now(), updated_at=now()
       where id=${data.id} and user_id=${context.userId} and status='failed'`;
     return { ok: true };
@@ -47,7 +47,7 @@ export const retryOmniJob = createServerFn({ method: "POST" })
 export const getIngestTokenStatus = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<{ active: boolean; createdAt: string | null }> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select created_at from public.omni_ingest_tokens where user_id=${context.userId}`) as { created_at: string }[];
     return { active: rows.length > 0, createdAt: rows[0] ? new Date(rows[0].created_at).toISOString() : null };
   });
@@ -58,7 +58,7 @@ export const rotateIngestToken = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<{ token: string }> => {
     const token = crypto.randomUUID();
     const { sha256Hex } = await import("@/lib/omni-ingest.server");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const hash = await sha256Hex(token);
     await sql`insert into public.omni_ingest_tokens (user_id, token_hash) values (${context.userId}, ${hash})
       on conflict (user_id) do update set token_hash = excluded.token_hash, created_at = now()`;
@@ -68,7 +68,7 @@ export const rotateIngestToken = createServerFn({ method: "POST" })
 export const revokeIngestToken = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`delete from public.omni_ingest_tokens where user_id=${context.userId}`;
     return { ok: true };
   });

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { confirmIdentityRevoke, describeIdentityRevoke } from "@/lib/identity/links.functions";
 
 export const Route = createFileRoute("/identity/revoke")({

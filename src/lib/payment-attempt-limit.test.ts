@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ hitRateLimit: vi.fn(), clientIp: vi.fn(() => "203.0.113.10") }));
-vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: mocks.hitRateLimit, clientIp: mocks.clientIp }));
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({ hitRateLimit: mocks.hitRateLimit, clientIp: mocks.clientIp }));
 
 import {
   assertPaymentAttemptAllowed,

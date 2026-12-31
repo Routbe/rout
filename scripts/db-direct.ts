@@ -5,7 +5,7 @@
  * { results } in ONE transaction, all or nothing). No vendor proxy involved.
  */
 import postgres from "postgres";
-import { databaseTlsOptions } from "../src/lib/db-tls";
+import { databaseTlsOptions } from "@/shared/platform/db-tls";
 
 type Statement = { query: string; params?: unknown[] };
 type Result = { rows: Record<string, unknown>[]; rowCount: number | null; command: string };

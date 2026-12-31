@@ -3,7 +3,7 @@
  * functions, never direct table access (tables are revoked from
  * rout_app; caller checks live in the function bodies).
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { toHex } from "./anchor";
 import type { ZkAnchorRow, ZkDbPort, ZkKeyRow, ZkKeyStatus } from "./port";
 

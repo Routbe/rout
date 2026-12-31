@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api_/public/avatar")({
         if (!PATH_RE.test(path)) return new Response("Invalid path", { status: 400 });
 
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           type AvatarRow = { content_type: string; data: string };
           let rows: AvatarRow[];
           try {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { scheduledBlocks, type ProfileBlock } from "@/lib/profile";
-import { isProfileSectionKind, usesSectionFallback } from "@/lib/profile-section-blocks";
+import { scheduledBlocks, type ProfileBlock } from "@/shared/lib/profile";
+import { isProfileSectionKind, usesSectionFallback } from "@/shared/lib/profile-section-blocks";
 describe("positionable profile sections", () => {
   for (const kind of ["widget:questions", "widget:guestbook", "widget:badges", "widget:reach"] as const) {
     it(`${kind} uses fallback only without an explicit block`, () => {

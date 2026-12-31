@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { DocHelpLink } from "@/components/seo/DocHelpLink";
-import { Link, useNavigate } from "@/lib/router-compat";
+import { Link, useNavigate } from "@/shared/lib/router-compat";
 import { useSearch } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -42,29 +42,29 @@ import { EncryptedLedgerPanel } from "@/components/settings/EncryptedLedgerPanel
 import { startPrimaryEmailChange } from "@/lib/auth/email-safety.functions";
 import { withStepUp } from "@/components/auth/StepUpDialog";
 
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db/client";
 import { updateAuthUser } from "@/lib/auth.functions";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
-import { authClient } from "@/lib/auth-client";
-import { LOCALES, LOCALE_LABELS, useI18n } from "@/lib/i18n";
+import { authClient } from "@/shared/lib/auth-client";
+import { LOCALES, LOCALE_LABELS, useI18n } from "@/shared/i18n";
 import { useLanguagePreference } from "@/hooks/useLanguagePreference";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 import { InterfaceThemePicker } from "@/components/settings/InterfaceThemeSwitcher";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { ACCOUNT_SECTIONS, SETTINGS_PORTALS, resolveSettingsView, settingsHref, type SettingsView } from "@/lib/settings-portal";
 
 /** /studio/account — three portals: Profiel & Account, Beveiliging & Enclave, Sessie & Activiteit. */

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useUiPreferences } from "@/hooks/useUiPreferences";
-import { setUiPreferences } from "@/lib/ui-preferences-store";
+import { useUiPreferences } from "@/shared/hooks/useUiPreferences";
+import { setUiPreferences } from "@/shared/lib/ui-preferences-store";
 import { getAccountUiMaterial, saveAccountUiMaterial } from "@/lib/ui-preferences.functions";
 
 /**

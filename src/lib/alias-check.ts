@@ -1,6 +1,6 @@
-import { normalizeHandle } from "@/lib/profile";
-import { strictHandleIssue } from "@/lib/handle-validation";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { normalizeHandle } from "@/shared/lib/profile";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 
 /** Live availability probes per member per minute (counted in Neon, fail-closed). */
 export const ALIAS_CHECK_RULE = { limit: 30, windowSec: 60 } as const;

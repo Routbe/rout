@@ -157,7 +157,7 @@ export async function handleRead(request: Request, streamId: string, store: Ledg
 
 /** Neon-backed store: only security-definer functions from db/0208; the app role has no table access. */
 export async function neonLedgerStore(): Promise<LedgerStore> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   return {
     async head(stream) {
       const rows = (await sql`select controller, head_seq::text as seq, head_hash from public.rout_protocol_head(${stream})`) as Array<{ controller: string; seq: string; head_hash: string }>;

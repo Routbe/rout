@@ -1,4 +1,4 @@
-import { hasDatabase, runQuery } from "@/lib/neon";
+import { hasDatabase, runQuery } from "@/shared/platform/neon";
 
 /**
  * Weather-only database boundary. Uses the shared Neon transport

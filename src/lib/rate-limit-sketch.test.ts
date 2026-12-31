@@ -13,7 +13,7 @@ import {
   sketchHit,
   sketchPeek,
   subjectDigest,
-} from "@/lib/rate-limit-sketch.server";
+} from "@/shared/platform/rate-limit-sketch.server";
 
 const DAY = 86_400_000;
 // A fixed instant safely inside one UTC day and one 60s window.

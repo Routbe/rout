@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n";
-import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/shared/i18n";
+import { Switch } from "@/shared/ui/switch";
 import { getSocialBlockStatus, toggleSocialBlockFollowers } from "@/lib/social-block.functions";
 import { saveSocialLink, verifySocialOwnership } from "@/lib/social-verify.functions";
-import { isSocialPlatform } from "@/lib/social-verify";
-import { authClient } from "@/lib/auth-client";
+import { isSocialPlatform } from "@/shared/lib/social-verify";
+import { authClient } from "@/shared/lib/auth-client";
 
 export function SocialBlockSettings({ platform, handle }: { platform: string; handle: string }) {
   const { t } = useI18n();

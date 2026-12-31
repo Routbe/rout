@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 const handleSchema = z
   .string()
@@ -14,7 +14,7 @@ const handleSchema = z
   .pipe(z.string().regex(/^[a-z0-9._-]{1,64}$/));
 
 async function db() {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   return sql;
 }
 

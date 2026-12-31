@@ -8,9 +8,9 @@ import {
   Smartphone,
   UserCog,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -18,8 +18,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { notifyError, notifySuccess } from "@/lib/notify";
+} from "@/shared/ui/dialog";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
 import { findUsers } from "@/lib/admin.functions";
 import {
   blockUserFeature,
@@ -29,7 +29,7 @@ import {
   setLegalName,
   setUserVerifiedStatus,
 } from "@/lib/admin-access.functions";
-import { verifiedHandleSuggestionList } from "@/lib/verified-handle";
+import { verifiedHandleSuggestionList } from "@/shared/lib/verified-handle";
 
 type Grant = Awaited<ReturnType<typeof listAdminAccess>>[number];
 type Insight = Awaited<ReturnType<typeof getUserInsightForAdmin>>;

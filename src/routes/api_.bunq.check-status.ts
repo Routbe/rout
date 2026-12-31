@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api_/bunq/check-status")({
         const user = await currentUser().catch(() => null);
         if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-        const { sql, withDbContext } = await import("@/lib/neon");
+        const { sql, withDbContext } = await import("@/shared/platform/neon");
         // Owner-scoped read: the member context limits the table to this member's rows (0229).
         const rows = (await withDbContext({ userId: user.id, workspaceId: null }, () => sql`
           select id, user_id, status, provider, provider_ref

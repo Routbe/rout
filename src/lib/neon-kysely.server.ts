@@ -17,7 +17,7 @@ import {
   type Kysely,
   type QueryResult,
 } from "kysely";
-import { runQuery } from "@/lib/neon";
+import { runQuery } from "@/shared/platform/neon";
 import { planSessionQuery, sessionHardeningEnabled } from "@/lib/auth/session-token-adapter";
 import { planVerificationQuery } from "@/lib/auth/verification-id-adapter";
 

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAuth } from "@/lib/auth/middleware";
-import type { SocialLinkDTO } from "@/lib/social-verify";
+import type { SocialLinkDTO } from "@/shared/lib/social-verify";
 
 /**
  * RPC-laag voor sociale links: toevoegen, verifiëren (bio-link), handmatig

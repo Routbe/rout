@@ -3,9 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Download, KeyRound, Loader2, Plus, ShieldOff, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   createCardBatchFn,
   exportCardBatchFn,
@@ -15,7 +15,7 @@ import {
   registerCardStationFn,
   retireCardStationFn,
 } from "@/lib/wallet/card-admin.functions";
-import { parseCardManifest } from "@/lib/wallet/card-manifest";
+import { parseCardManifest } from "@/shared/lib/card-manifest";
 
 export const Route = createFileRoute("/_authenticated/admin/cards")({
   head: () => ({

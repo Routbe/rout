@@ -2,7 +2,7 @@
  * Adminwachtrij voor fysieke cadeaubonnen (gratis levering in België).
  * Digitale bonnen komen hier nooit in: die vertrekken meteen per e-mail.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

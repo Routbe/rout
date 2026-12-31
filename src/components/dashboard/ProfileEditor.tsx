@@ -1,10 +1,10 @@
-import { SpatialChoice } from "@/components/ui/spatial-choice";
+import { SpatialChoice } from "@/shared/ui/spatial-choice";
 import { StudioToggleCard } from "@/components/studio/StudioToggleCard";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { FeedbackPanel } from "@/components/studio/FeedbackPanel";
 import { FediverseProfileField } from "@/components/dashboard/FediverseProfileField";
 import { EventsPanel } from "@/components/studio/EventsPanel";
-import { isProfileSectionKind, PROFILE_SECTION_LABELS } from "@/lib/profile-section-blocks";
+import { isProfileSectionKind, PROFILE_SECTION_LABELS } from "@/shared/lib/profile-section-blocks";
 import { integrationById } from "@/lib/integrations-catalog";
 import { ProfileWidgetsAccordion } from "@/components/studio/ProfileWidgetsAccordion";
 import { ensureStudioWidget } from "@/lib/studio-widget-rules";
@@ -55,26 +55,26 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import { InfoHint } from "@/components/InfoHint";
 import { VerifiedBadgeCard } from "@/components/dashboard/VerifiedBadgeCard";
 import { SocialSharingCard } from "@/components/dashboard/SocialSharingCard";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
+import { Drawer, DrawerContent, DrawerTitle } from "@/shared/ui/drawer";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import { FileUploadInput } from "@/components/FileUploadInput";
 
 import { useAuth } from "@/hooks/useAuth";
 import { useEditorHistory } from "@/hooks/useEditorHistory";
 import { Undo2, Redo2, Trash2, Save, CloudOff } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { PopoverClose } from "@radix-ui/react-popover";
 import { useUrlStyle } from "@/hooks/useUrlStyle";
 import { useIdentitySpace } from "@/hooks/useIdentitySpace";
@@ -94,7 +94,7 @@ import {
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   BLOCK_CATEGORIES,
   BLOCK_KINDS,
@@ -109,7 +109,7 @@ import {
   resolveLinkMode,
   type ProfileBlock,
   type ProfileRecord,
-} from "@/lib/profile";
+} from "@/shared/lib/profile";
 import { normalizeDesignLayers } from "@/lib/design-layers";
 import { cityFromBadge } from "@/lib/ambient-weather";
 import { ConversionCoachFab } from "@/components/studio/ConversionCoachFab";
@@ -120,11 +120,11 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import { strictHandleIssue, MSG_ALIAS_DIGITS, ALIAS_DIGITS_HINT } from "@/lib/handle-validation";
+} from "@/shared/ui/accordion";
+import { strictHandleIssue, MSG_ALIAS_DIGITS, ALIAS_DIGITS_HINT } from "@/shared/lib/handle-validation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { HandleErrorBanner } from "@/components/HandleValidationMessage";
+import { HandleErrorBanner } from "@/shared/components/HandleValidationMessage";
 import { VerifiedHandleBuilder } from "@/components/settings/VerifiedHandleBuilder";
 import { ProfileFavoritesAccordion } from "@/components/studio/ProfileFavoritesAccordion";
 import { MAX_FAVORITES } from "@/lib/favorites";
@@ -165,12 +165,12 @@ import { WorkspaceBlueskyPanel } from "@/components/workspace/WorkspaceBlueskyPa
 import { LiveStatusAccordion } from "@/components/studio/LiveStatusAccordion";
 import { ShareMenu } from "@/components/profile/ShareMenu";
 import { DesignTemplatesPanel } from "@/components/settings/DesignTemplatesPanel";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { SaveErrorDialog } from "@/components/dashboard/SaveErrorDialog";
 import { classifySaveError, type SaveErrorInfo } from "@/lib/save-errors";
 import { draftFingerprint, isUnreachableSaveError, localDraftOffer, saveIndicator, studioDraftKey } from "@/lib/local-first/studio-draft-rules";
 import { deleteStudioDraft, getStudioDraft, putStudioDraft } from "@/lib/local-first/studio-draft-store";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export type ProfileVariant = "verified" | "alias" | "workspace";
 

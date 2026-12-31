@@ -6,7 +6,7 @@ export const saveBioTranslations = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: unknown) => saveBioSchema.parse(input))
   .handler(async ({ context, data }) => {
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const bio = data.descriptions[data.sourceLocale];
     if (data.variant === "alias") {
       await sql`update public.alias_profiles set profile_descriptions = ${JSON.stringify(data.descriptions)}::jsonb,

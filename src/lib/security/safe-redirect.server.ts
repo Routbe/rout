@@ -1,5 +1,5 @@
 import { redirectDestination } from "./redirect-target";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export async function safeExternalRedirect(raw: string, trustedOwner = false): Promise<string | null> {
   let ownDomains: string[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePlatformFeatures, isPlatformFeatureId } from "./platform-features";
+import { resolvePlatformFeatures, isPlatformFeatureId } from "@/shared/lib/platform-features";
 import { designButtonStyle, normalizeDesignPrefs } from "./profile-design";
 import { applyScopedPatch, DEFAULT_GLASS } from "./theme-engine";
 

@@ -5,9 +5,9 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { formatDate } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+} from "@/shared/ui/dialog";
+import { formatDate } from "@/shared/lib/format";
+import { useI18n } from "@/shared/i18n";
 
 /**
  * Opens from the verification indicator in the profile header and states the

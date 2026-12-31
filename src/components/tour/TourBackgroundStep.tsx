@@ -1,5 +1,5 @@
 import { StudioSectionIcon } from "@/components/studio/StudioSectionIcon";
-import { PROFILE_THEMES } from "@/lib/profile";
+import { PROFILE_THEMES } from "@/shared/lib/profile";
 import {
   BACKGROUND_STYLES,
   GRADIENT_PRESETS,
@@ -7,10 +7,10 @@ import {
   type BackgroundStyle,
   type WallpaperType,
 } from "@/lib/profile-display";
-import { Input } from "@/components/ui/input";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { Input } from "@/shared/ui/input";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Stap 3: 🖼️ Achtergrond & Visual FX — thema, achtergrondstijl en wallpaper. */
 export function TourBackgroundStep({

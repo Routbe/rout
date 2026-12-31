@@ -8,7 +8,7 @@ import { Loader2, Pin } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getPinnedNotes, postGuestbookNote } from "@/lib/guestbook.functions";
 import { GUESTBOOK_MAX } from "@/lib/guestbook-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Theme = { card: string; border: string; text: string; muted: string };
 

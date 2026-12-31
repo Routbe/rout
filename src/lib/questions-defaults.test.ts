@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
-vi.mock("@/lib/neon", () => ({ sql: vi.fn() }));
-import { sql } from "@/lib/neon";
+vi.mock("@/shared/platform/neon", () => ({ sql: vi.fn() }));
+import { sql } from "@/shared/platform/neon";
 import { publicQa, questionsEnabled } from "./questions.server";
 
 beforeEach(() => vi.mocked(sql).mockReset());

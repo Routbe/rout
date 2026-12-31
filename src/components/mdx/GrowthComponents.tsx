@@ -2,13 +2,13 @@ import { useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Minus, ShieldCheck, ArrowRight, AlertTriangle, X } from "lucide-react";
 import { ROLE_LABELS, canAssignRole, canEditWorkspaceHub, canManageTeam, canUseDeveloperTools, checkWorkspaceDelete, type WorkspaceRole } from "@/lib/workspace-rules";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
+import { Input } from "@/shared/ui/input";
+import { Slider } from "@/shared/ui/slider";
 import { mmToPx } from "@/components/DPISelector";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { docs, DOC_LABELS, type DocCategory } from "@/lib/docs-catalog";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 export function FAQ({ items }: { items: { question: string; answer: string }[] }) {
   return <Accordion type="single" collapsible>{items.map((item, index) => <AccordionItem value={String(index)} key={item.question}><AccordionTrigger>{item.question}</AccordionTrigger><AccordionContent>{item.answer}</AccordionContent></AccordionItem>)}</Accordion>;
 }

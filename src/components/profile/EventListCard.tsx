@@ -13,7 +13,7 @@ import {
   visibleEvents,
   type EventListConfig,
 } from "@/lib/events";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Publieke agenda: datumbadge, locatie, ticketknop en kalender-pill. */
 /**

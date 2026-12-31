@@ -21,7 +21,7 @@ export const uploadGalleryMedia = createServerFn({ method: "POST" })
     const bytes = Math.floor((data.base64.length * 3) / 4);
     if (bytes > GALLERY_MAX_BYTES) return { ok: false, message: "Houd de foto onder 10 MB." };
 
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     // Free storage: uploaded gallery photos are capped per member; image links never count.
     const { LIFETIME_MAX_FILES } = await import("@/lib/asset-retention");
     const used = (await sql`select count(*)::int as n from public.gallery_objects where user_id = ${context.userId}`) as { n: number }[];

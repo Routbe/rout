@@ -5,7 +5,7 @@
  * The frequency is mutually exclusive (monthly OR yearly, never both) and a
  * strict minimum applies: €1.00 per month, or the proportional €12.00 per year.
  */
-import type { DonationPlan } from "./profile";
+import type { DonationPlan } from "@/shared/lib/profile";
 
 export const MIN_MONTHLY_CENTS = 100;
 export const MIN_YEARLY_CENTS = 1200;

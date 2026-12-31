@@ -1,10 +1,10 @@
 import { readProblemReport } from "@/lib/problem-report";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { toast } from "sonner";
 import {
   Check,
@@ -19,8 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { BlueskyIcon, MastodonIcon } from "@/components/SocialIcons";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
 import { submitContactMessage } from "@/lib/contact.functions";
 import {
   ATTACHMENT_ACCEPT,

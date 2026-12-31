@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useSearch } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { confirmEmailChange, emergencyFreezeEmailChange } from "@/lib/auth/email-safety.functions";
 import { withStepUp } from "@/components/auth/StepUpDialog";
 export function EmailSafetyAction({ freeze }: { freeze: boolean }) {

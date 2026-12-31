@@ -5,7 +5,7 @@ import { normalizeQrSettings } from "@/lib/qr-settings";
 export const getQrSettingsFn = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql`select display_prefs->'qrSettings' as style from public.profiles where id = ${context.userId}`;
     return normalizeQrSettings(rows[0]?.style);
   });
@@ -21,7 +21,7 @@ export const getWorkspaceQrSettingsFn = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { getWorkspaceRole } = await import("@/lib/workspaces.server");
     if (!(await getWorkspaceRole(context.userId, data.workspaceId))) throw new Error("forbidden");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql`select coalesce(d.payload->'displayPrefs'->'qrSettings', w.public_profile->'studio'->'displayPrefs'->'qrSettings') as style
       from public.workspaces w left join public.workspace_profile_drafts d on d.workspace_id = w.id
       where w.id = ${data.workspaceId}`;

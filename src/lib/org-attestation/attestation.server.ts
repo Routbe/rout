@@ -8,7 +8,7 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { randomInt, randomUUID } from "node:crypto";
-import { runQuery, withDbContext } from "@/lib/neon";
+import { runQuery, withDbContext } from "@/shared/platform/neon";
 import { identityPepper } from "@/lib/kyc/pepper.server";
 import { checkDnsTxt, checkWellKnown } from "./dns-verifier.server";
 import { checkLei, checkVat } from "./vies-gleif.server";

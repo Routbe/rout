@@ -14,7 +14,7 @@ import { requireAuth } from "@/lib/auth/middleware";
  */
 
 async function deviceRateLimit(userId: string): Promise<boolean> {
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const rl = await hitRateLimit(
     "oauth-device-consent",
     userId,

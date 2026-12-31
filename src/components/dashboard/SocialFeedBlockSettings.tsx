@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import { parseSocialFeedConfig, serializeSocialFeedConfig, SOCIAL_FEED_MAX_COLUMNS, SOCIAL_FEED_MAX_COUNT, type SocialFeedConfig } from "@/lib/social-feed";
 
 const chip = (on: boolean) =>

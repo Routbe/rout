@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, getRequest } from "@tanstack/react-start/server";
-import { isLocale, type Locale } from "@/lib/i18n";
+import { isLocale, type Locale } from "@/shared/i18n";
 import { negotiateLocale, readCookieValue } from "@/lib/locale-negotiation";
 
 /**

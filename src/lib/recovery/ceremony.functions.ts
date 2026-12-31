@@ -36,7 +36,7 @@ const PUT_V3 = "public.rout_recovery_ceremony_put_v3(text,text,text,text,text,te
 
 /** Whether this database can store a 3-of-4 vault (db-pending/0268 applied). */
 async function canStoreVersion3(): Promise<boolean> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select to_regprocedure(${PUT_V3}) is not null as ok`) as { ok: boolean }[];
   return rows[0]?.ok === true;
 }
@@ -53,7 +53,7 @@ async function audit(userId: string, eventType: string, payload: Record<string, 
 export const getRecoveryCeremonyStatus = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async () => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select * from public.rout_recovery_ceremony_status_v2()`) as { ceremony_id: string; key_id: string; created_at: string; ceremony_version: number }[];
     const r = rows[0];
     const login = r ? ((await sql`select public.rout_recovery_ceremony_login_key() is not null as ok`) as { ok: boolean }[]) : [];
@@ -100,7 +100,7 @@ export const saveRecoveryCeremony = createServerFn({ method: "POST" })
     } catch {
       return { ok: false as const, error: "server_shard_mismatch" };
     }
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     try {
       await sql`select public.rout_recovery_ceremony_put_v3(${c.ceremonyId}, ${c.keyId}, ${c.sealedMaster}, ${c.shards.device_prf}, ${c.shards.paper_guardian}, ${c.shards.server_guardian}, ${c.shards.nfc_card}, ${data.deviceCredential}, ${data.loginKey})`;
     } catch (e) {
@@ -119,7 +119,7 @@ export const deleteRecoveryCeremony = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { requirePasskeyStepUp } = await import("@/lib/auth/step-up-guard.server");
     await requirePasskeyStepUp(context.userId, "recovery_vault");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`select public.rout_recovery_ceremony_delete()`;
     const { notifyUser } = await import("@/lib/notifications.server");
     await notifyUser(context.userId, "recovery_vault_changed", { action: "deleted" });
@@ -131,13 +131,13 @@ export const deleteRecoveryCeremony = createServerFn({ method: "POST" })
 export const beginCeremonyRestore = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("recoveryCeremonyRestore", context.userId, { limit: CEREMONY_RESTORES_PER_HOUR, windowSec: 3600 }, { failClosed: true });
     if (!limit.ok) {
       await audit(context.userId, "recovery_ceremony.rate_limited");
       return { ok: false as const, error: "rate_limited" as const };
     }
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select * from public.rout_recovery_ceremony_get_v2()`) as CeremonyRow[];
     const r = rows[0];
     if (!r) return { ok: false as const, error: "no_ceremony" as const };

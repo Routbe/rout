@@ -9,8 +9,8 @@ import {
   Github,
   MessageCircle,
 } from "lucide-react";
-import { RoutLogo } from "@/components/RoutLogo";
-import { useI18n } from "@/lib/i18n";
+import { RoutLogo } from "@/shared/components/RoutLogo";
+import { useI18n } from "@/shared/i18n";
 
 /** Short param -> presentation. Kept in sync with SOCIAL_HUB_PARAMS. */
 const LINKS = [

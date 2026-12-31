@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { domainEventPort, requireAuth } from "@/shared/ports/admin-ports";
 
 /** Admin-only: recent Stripe/SEPA webhook deliveries with payload and errors. */
 export const listWebhookEvents = createServerFn({ method: "POST" })
@@ -22,7 +22,7 @@ export const listWebhookEvents = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { fetchWebhookEvents } = await import("./monitoring.server");
+    const { fetchWebhookEvents } = domainEventPort();
     return fetchWebhookEvents({
       limit: data.limit ?? 100,
       status: data.status ?? "all",

@@ -12,7 +12,7 @@ import {
   normalizePhone,
   generateOtp,
 } from "@/lib/phone/otp-rules";
-import { decideRateLimit, tooManyRequests } from "@/lib/rate-limit-rules";
+import { decideRateLimit, tooManyRequests } from "@/shared/lib/rate-limit-rules";
 import { securityHeaders, sessionCookieProblems } from "@/lib/security-headers";
 
 describe("redirect URIs", () => {
@@ -130,7 +130,7 @@ describe("security headers", () => {
   });
 });
 
-import { decideSlidingLimit, slidingEstimate } from "@/lib/rate-limit-rules";
+import { decideSlidingLimit, slidingEstimate } from "@/shared/lib/rate-limit-rules";
 describe("sliding window rate limit", () => {
   const rule = { limit: 10, windowSec: 60 };
   it("counts the previous window for its remaining overlap", () => {

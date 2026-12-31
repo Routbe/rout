@@ -13,7 +13,7 @@ export async function consumeAgentBudget(
   kind: AgentBudgetKind,
 ): Promise<Response | null> {
   const budget = AGENT_BUDGETS[kind];
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   let rows: Array<{ allowed: boolean; used: number; retry_after: number }>;
   try {
     rows = (await withDbContext(

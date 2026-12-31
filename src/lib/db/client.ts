@@ -5,9 +5,9 @@
  * every statement is routed through the guarded gateway server function and
  * executed on our own Neon Postgres.
  */
-import { createDbClient } from "./builder";
+import { createDbClient } from "@/shared/platform/db-builder";
 import { runDbQuery, runDbRpc } from "./gateway.functions";
-import type { QueryResult } from "./types";
+import type { QueryResult } from "@/shared/platform/db-types";
 
 function fail(error: unknown, isRow: boolean): QueryResult {
   return {

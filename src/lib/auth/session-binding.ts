@@ -21,7 +21,7 @@
  * rotation with reuse detection (session-token-adapter.ts) plus the
  * passkey step-up. Pure and browser-safe.
  */
-import { parseIp } from "@/lib/client-ip";
+import { parseIp } from "@/shared/platform/client-ip";
 
 export type SessionContext = {
   /** Canonical client IP, or null when no trusted edge header carried one. */

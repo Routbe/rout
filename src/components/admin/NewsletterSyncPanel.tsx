@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Lock, Mail, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { adminNewsletterOverview } from "@/lib/admin-newsletter.functions";
 
 type Overview = Awaited<ReturnType<typeof adminNewsletterOverview>>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupOpenRequests, siblingsToClose } from "./verification-dedupe";
+import { groupOpenRequests, siblingsToClose } from "@/shared/lib/verification-dedupe";
 
 const rows = [
   { paymentId: "a", userId: "u1", tier: "creator", status: "pending" },

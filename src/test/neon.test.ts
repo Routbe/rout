@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, expect, it, vi } from "vitest";
-import { GatewayPool, bindParam, connectionStringForRole, dbRoleSplitEnabled, jsonText, roleGuard, roleSwitch, runBatch, runSystemQuery, withDbContext } from "@/lib/neon";
-import { contextStatements } from "@/lib/db-context";
+import { GatewayPool, bindParam, connectionStringForRole, dbRoleSplitEnabled, jsonText, roleGuard, roleSwitch, runBatch, runSystemQuery, withDbContext } from "@/shared/platform/neon";
+import { contextStatements } from "@/shared/platform/db-context";
 const { postgresMock } = vi.hoisted(() => ({ postgresMock: vi.fn() }));
 vi.mock("postgres", () => ({ default: postgresMock }));
 

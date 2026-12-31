@@ -5,7 +5,7 @@
  * zelf: geen opslag van documenten, altijd het actuele ROUT-ontwerp, en de
  * nummering blijft identiek aan de mail die bij de betaling verstuurd werd.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

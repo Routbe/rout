@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({
   query: null as null | ((text: string, params: unknown[]) => Promise<Record<string, unknown>[]>),
 }));
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   hasDatabase: () => true,
   sql: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     if (!state.query) throw new Error("test database not ready");

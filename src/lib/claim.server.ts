@@ -2,7 +2,7 @@
  * Server-only helpers for the /claim flow: reading the caller's current handle
  * and atomically writing a free handle onto their profile.
  */
-import type { DbClient } from "@/lib/db/builder";
+import type { DbClient } from "@/shared/platform/db-builder";
 
 export async function readMyHandle(userId: string) {
   const { dbAdmin } = await import("@/lib/db/admin.server");
@@ -12,7 +12,7 @@ export async function readMyHandle(userId: string) {
     .eq("id", userId)
     .maybeSingle();
   const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const alias = (await sql`
     select a.handle, coalesce(d.published_revision, 0) > 0 as published
       from public.alias_profiles a
@@ -124,7 +124,7 @@ export async function claimHandleFor(
    */
   asUser?: DbClient,
 ) {
-  const { normalizeHandle, isHandleFree } = await import("./onboarding.server");
+  const { normalizeHandle, isHandleFree } = await import("@/shared/platform/onboarding.server");
   const { hasValidDigitSuffix } = await import("./handle-suggestions");
   const normalized = normalizeHandle(raw);
   const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");
@@ -153,7 +153,7 @@ export async function claimHandleFor(
     }
   } else {
     // Free/unverified members keep the existing length + digit-suffix rules.
-    const { handleLengthMessage } = await import("./handle-rules");
+    const { handleLengthMessage } = await import("@/shared/lib/handle-rules");
     const lengthIssue = handleLengthMessage(normalized);
     if (lengthIssue) {
       return {
@@ -163,7 +163,7 @@ export async function claimHandleFor(
         reason: lengthIssue,
       };
     }
-    const { digitCount, FREE_HANDLE_MIN_DIGITS } = await import("./handle-rules");
+    const { digitCount, FREE_HANDLE_MIN_DIGITS } = await import("@/shared/lib/handle-rules");
     if (digitCount(normalized) < FREE_HANDLE_MIN_DIGITS) {
       return {
         ok: false as const,

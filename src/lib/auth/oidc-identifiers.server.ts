@@ -2,7 +2,7 @@
  * Identifier layers for "Login met ROUT": the internal user id never leaves the
  * server; apps get a pairwise subject and, with `sybil:verify`, a per-app nullifier.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { appSybilNullifier } from "./oidc-identifiers";
 import { HANDLE_RESERVATION_CLAIM, HANDLE_RESERVATION_SCOPE } from "@/lib/oauth/handle-reservation";
 import { disclosedSensitive, nationalIdDecision, splitLegalName, tierAllows, type Tier } from "@/lib/oauth/scope-rules";

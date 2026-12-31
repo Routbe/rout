@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
-import { PortalContext } from "@/components/layout/PortalContext";
+import { PortalContext } from "@/shared/components/PortalContext";
 import { AdminFrame } from "@/components/admin/AdminFrame";
 import { useRouterState } from "@tanstack/react-router";
-import { isAdminPath } from "@/lib/app-mode";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { BrandLoader } from "@/components/BrandLoader";
+import { isAdminPath } from "@/shared/lib/app-mode";
+import { Button } from "@/shared/ui/button";
+import { useAdminIsAdmin, useAdminSession } from "@/shared/ports/admin-ports";
+import { BrandLoader } from "@/shared/components/BrandLoader";
 
 /**
  * Admin shell (rout.dlp.li): portal context for the sidebar navigation plus a role gate.
@@ -15,8 +14,8 @@ import { BrandLoader } from "@/components/BrandLoader";
  * Signed-out visitors fall through to the _authenticated sign-in redirect.
  */
 export default function AdminAppShell({ children }: { children: ReactNode }) {
-  const { user, loading, signOut } = useAuth();
-  const { isAdmin, checking } = useIsAdmin();
+  const { user, loading, signOut } = useAdminSession();
+  const { isAdmin, checking } = useAdminIsAdmin();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const protectedPage = isAdminPath(path);
 

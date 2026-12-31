@@ -24,12 +24,12 @@ export const requestForwardingChange = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit, RateLimitError } = await import("./rate-limit.server");
+    const { enforceRateLimit, RateLimitError } = await import("@/shared/platform/rate-limit.server");
     try {
       enforceRateLimit(`forwarding:${context.userId}`, 3, 10 * 60 * 1000);
       // Max. 5 bevestigingsmails per dag per lid en max. 2 per ontvanger.
       enforceRateLimit(`forwarding-day:${context.userId}`, 5, 24 * 60 * 60 * 1000);
-      const { hitRateLimit } = await import("./rate-limit-db.server");
+      const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
       const toLimit = await hitRateLimit("forwarding-to", data.email.trim().toLowerCase(), { limit: 3, windowSec: 86_400 });
       if (!toLimit.ok) return { ok: false as const, reason: "rate_limited" as const };
     } catch (error) {

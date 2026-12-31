@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giftDiscount, giftIssueSchema, requireGiftActivation } from "@/lib/gift-issue-rules";
+import { giftDiscount, giftIssueSchema, requireGiftActivation } from "@/shared/lib/gift-issue-rules";
 import { credentialVisible, mayIssueCredential } from "@/lib/credential-rules";
 
 describe("Gift issuance", () => {

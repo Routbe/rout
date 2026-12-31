@@ -34,7 +34,7 @@ async function failureOf(e: unknown): Promise<{ ok: false; error: Failure }> {
 
 /** The member's Better Auth sign-in address: the one a password sign-in types. */
 async function memberEmail(userId: string): Promise<string | null> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select bu.email from public.users u
     join neon_auth."user" bu on bu.id::text = coalesce(u.auth_user_id::text, u.user_metadata->>'neon_auth_id')
     where u.id = ${userId} limit 1`) as { email: string | null }[];

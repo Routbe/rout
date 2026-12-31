@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { DocHelpLink } from "@/components/seo/DocHelpLink";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { featureForPath, scopedPath } from "@/lib/scope-routes";
 import { WorkspaceIcon } from "@/components/workspace/WorkspaceIcon";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { getWorkspaceContext, setActiveWorkspace } from "@/lib/workspaces.functions";
 
 export const WORKSPACE_QUERY_KEY = ["workspace-context"] as const;

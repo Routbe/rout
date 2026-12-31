@@ -2,7 +2,7 @@
  * Referral-graaf op Neon: wie nodigde wie uit, hoeveel daarvan geverifieerd
  * zijn, en welke beloning dat oplevert. Server-only.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { referralReward, type ReferralReward, type ReferralStats } from "./referral-rewards";
 
 type Row = Record<string, unknown>;

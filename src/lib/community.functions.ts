@@ -7,7 +7,7 @@ export type CommunityReview = { id: string; authorName: string; handle: string |
 export const getCommunityStats = createServerFn({ method: "GET" }).handler(
   async (): Promise<CommunityStats | null> => {
     try {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const rows = (await sql`
         select count(*)::int as members from public.profiles where username is not null
       `) as { members: number }[];
@@ -32,7 +32,7 @@ export const getCommunityStats = createServerFn({ method: "GET" }).handler(
 export const listApprovedReviews = createServerFn({ method: "GET" }).handler(
   async (): Promise<CommunityReview[]> => {
     try {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const rows = (await sql`
         select id, author_name, handle, quote from public.community_reviews
          where status = 'approved' order by approved_at desc nulls last limit 12

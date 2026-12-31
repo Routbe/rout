@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAuth } from "@/lib/auth/middleware";
-import { sql } from "@/lib/neon";
-import { isMissingColumnError, withoutColumns } from "@/lib/optional-columns";
+import { sql } from "@/shared/platform/neon";
+import { isMissingColumnError, withoutColumns } from "@/shared/lib/optional-columns";
 
 type Row = Record<string, unknown>;
 

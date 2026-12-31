@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { DynStyle } from "@/components/DynStyle";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/shared/ui/tabs";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Realtime voorbeeld van een gedeelde profiellink per platform. */
 export function SocialPreview({

@@ -13,7 +13,7 @@
  * placeholder rows in booking_requests. Those are only read, so existing requests stay
  * visible; nothing writes request JSON to object storage anymore.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { sendSealedBookingRequestToHost } from "@/lib/brevo/client";
 import { checkSealedPow } from "@/lib/crypto-enclave/sealed-pow";
 import { b64uDecode, isHostEnvelopeFor, isSealedGuestEmail } from "./sealed-booking";

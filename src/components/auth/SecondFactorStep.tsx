@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Fingerprint, KeyRound, Loader2, MessageSquareText, Smartphone } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { authClient } from "@/lib/auth-client";
-import type { SecondFactorMethod } from "@/lib/auth/sign-in-policy";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { authClient } from "@/shared/lib/auth-client";
+import type { SecondFactorMethod } from "@/shared/lib/sign-in-policy";
 
 type Options = { pending: boolean; methods: SecondFactorMethod[]; smsTo: string | null };
 type Code = Exclude<SecondFactorMethod, "passkey">;

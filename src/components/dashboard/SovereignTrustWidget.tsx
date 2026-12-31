@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Fingerprint, ShieldCheck } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
 import { getMyVerifiedClaims } from "@/lib/verified-claims.functions";
 import { NO_CLAIMS, TIER_LABELS, trustTier } from "@/lib/verified-claims";
 

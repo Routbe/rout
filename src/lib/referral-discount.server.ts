@@ -9,14 +9,14 @@ import {
   priceAfterPromo,
   type CheckoutMethod,
   type PromoDiscount,
-} from "./checkout-pricing";
+} from "@/shared/lib/checkout-pricing";
 
 export async function bestPriceCents(
   method: CheckoutMethod,
   promo: PromoDiscount | null,
   userId: string,
 ): Promise<number> {
-  const { getPricing } = await import("./pricing-settings.server");
+  const { getPricing } = await import("@/shared/platform/pricing-settings.server");
   const pricing = await getPricing();
   const promoPrice = priceAfterPromo(method, promo, pricing);
   try {
@@ -28,10 +28,10 @@ export async function bestPriceCents(
       methodFeeCents(method, pricing);
     // New members who came in through an invite get 10% off (inviter rewards above still apply to inviters).
     const { inviteePriceCents } = await import("./referral-rewards");
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     // A1: from db/0287 on, referred_by is answered by an owner-only definer (the CONTRACT withholds the column).
     const { profileSealingLive } = await import("./profile-private/sealed-profile.server");
-    const { withDbContext } = await import("./neon");
+    const { withDbContext } = await import("@/shared/platform/neon");
     const referred = (await profileSealingLive())
       ? (((await withDbContext({ userId, workspaceId: null }, () => sql`select public.rout_profile_referred_mine() as referred`)) as { referred: boolean }[])[0]?.referred === true)
       : !!(((await sql`select referred_by from public.profiles where id = ${userId} limit 1`) as { referred_by: string | null }[])[0]?.referred_by);

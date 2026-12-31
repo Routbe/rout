@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { generateClaimToken, hashClaimToken } from "./agent-claims";
 
 /**

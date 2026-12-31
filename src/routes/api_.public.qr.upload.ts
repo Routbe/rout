@@ -20,8 +20,8 @@ export const Route = createFileRoute("/api_/public/qr/upload")({
         const { guardRequest } = await import("@/lib/api-guard.server");
         const limited = guardRequest(request, "qr-upload", 20, 60000);
         if (limited) return limited;
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES } = await import("@/lib/rate-limit-rules");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES } = await import("@/shared/lib/rate-limit-rules");
         const shared = await guardShared(request, "qr-upload", RATE_RULES.qrUpload);
         if (shared) return shared;
 
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api_/public/qr/upload")({
           // the client (L9); anything else (storage/provider errors) is logged
           // server-side and answered generically.
           const raw = error instanceof Error ? error.message : "";
-          const { logServerError, GENERIC_TEMPORARY_ERROR } = await import("@/lib/security/safe-errors");
+          const { logServerError, GENERIC_TEMPORARY_ERROR } = await import("@/shared/platform/safe-errors");
           logServerError("qr-upload", error);
           const safe =
             SAFE_UPLOAD_MESSAGES.has(raw) || /^Je hebt al \d+ actieve gedeelde bestanden\.$/.test(raw)

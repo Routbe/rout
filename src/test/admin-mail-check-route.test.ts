@@ -8,11 +8,23 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/session.server", () => ({ currentUser: mocks.currentUser }));
 vi.mock("@/lib/admin.server", () => ({ assertAdminRole: mocks.assertAdminRole }));
-vi.mock("@/lib/neon", () => ({ hasDatabase: mocks.hasDatabase, sql: mocks.sql }));
+vi.mock("@/shared/platform/neon", () => ({ hasDatabase: mocks.hasDatabase, sql: mocks.sql }));
 vi.mock("@/emails/send.server", () => ({ isMailConfigured: () => true, sendMail: vi.fn() }));
-vi.mock("@/lib/app-mode", () => ({ appMode: () => "test" }));
+vi.mock("@/shared/lib/app-mode", () => ({ appMode: () => "test" }));
 
+// Real composition root: the route reaches the session through SessionAuthPort.
+import "@/lib/composition/admin-ports.server";
 import { Route } from "@/routes/api_.admin.mail-check";
+
+const sessionUser = (id: string) => ({
+  id,
+  email: `${id}@example.eu`,
+  emailConfirmedAt: null,
+  userMetadata: {},
+  appMetadata: {},
+  createdAt: "2026-01-01T00:00:00Z",
+  lastSignInAt: null,
+});
 
 const get = () => (Route.options as unknown as { server: { handlers: { GET: () => Promise<Response> } } }).server.handlers.GET();
 
@@ -29,13 +41,13 @@ describe("admin mail diagnostics", () => {
   });
 
   it("returns 403 for a signed-in non-admin", async () => {
-    mocks.currentUser.mockResolvedValue({ id: "member-1" });
+    mocks.currentUser.mockResolvedValue(sessionUser("member-1"));
     mocks.assertAdminRole.mockRejectedValue(new Error("forbidden"));
     expect((await get()).status).toBe(403);
   });
 
   it("returns diagnostics only after the admin check", async () => {
-    mocks.currentUser.mockResolvedValue({ id: "admin-1" });
+    mocks.currentUser.mockResolvedValue(sessionUser("admin-1"));
     mocks.assertAdminRole.mockResolvedValue(undefined);
     const response = await get();
     expect(response.status).toBe(200);

@@ -11,12 +11,12 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { HumanLinkedIcon } from "@/components/profile/HumanLinkedIcon";
 import { FleurDeLisIcon } from "@/components/profile/EarlyBelieverBadge";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { BUNNY_PATH } from "@/lib/site";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { CommunityMetrics, ReviewsStrip } from "@/components/community/Community";
 import type { CommunityReview, CommunityStats } from "@/lib/community.functions";
 import { Code2, Youtube, AtSign, Link2 } from "lucide-react";

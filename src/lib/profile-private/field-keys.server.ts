@@ -10,7 +10,7 @@
 import { randomBytes } from "@noble/hashes/utils.js";
 import { kekProvider, type KekProvider } from "@/lib/kek/kek-provider.server";
 import { decodeTransitWrap, encodeTransitWrap, isTransitWrap, sameBytes } from "@/lib/kek/wrap-format";
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import {
   deriveFieldKek,
   FieldKeyError,

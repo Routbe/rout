@@ -19,7 +19,7 @@ const token32 = () => b64uEncode(crypto.getRandomValues(new Uint8Array(32)));
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
 
 async function ready(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0294");
 }
 
@@ -48,7 +48,7 @@ export async function createVpRequest(userId: string, iss: string, input: { labe
   const nonce = token32();
   const state = token32();
   const dcql = dcqlFor(claims);
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const id = await withDbContext({ userId, workspaceId: null }, async () => {
     const rows = (await sql`select public.rout_vp_request_create(${input.label}, ${nonce}, ${state}, ${JSON.stringify(dcql)}::jsonb) as id`) as { id: string | null }[];
     return rows[0]?.id ?? null;
@@ -129,7 +129,7 @@ export async function checkPresentation(
 /** direct_post handler body: vp_token (JSON object keyed by DCQL id) + state, or a wallet error. */
 export async function handleVpResponse(id: string, form: URLSearchParams, iss: string): Promise<{ status: number; body: Record<string, unknown> }> {
   if (!(await ready())) return { status: 503, body: { error: "temporarily_unavailable" } };
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const req = ((await withDbContext({ userId: null, workspaceId: null }, () => sql`select * from public.rout_vp_request_for_wallet(${id}::uuid)`)) as Record<string, unknown>[])[0]; // db/0325
   const state = form.get("state") ?? "";
   if (!req || req["status"] !== "pending" || new Date(String(iso(req["expires_at"]))).getTime() <= Date.now() || state !== req["state"]) {
@@ -180,7 +180,7 @@ export type VpRequestView = { label: string; status: "pending" | "verified" | "r
 
 export async function readMyVpRequest(userId: string, id: string): Promise<VpRequestView | null> {
   if (!(await ready())) return null;
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const row = await withDbContext({ userId, workspaceId: null }, async () => ((await sql`select * from public.rout_vp_request_mine(${id}::uuid)`) as Record<string, unknown>[])[0]);
   if (!row) return null;
   return {

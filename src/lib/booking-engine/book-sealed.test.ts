@@ -7,7 +7,7 @@ import { parseBookingRequest, PLAINTEXT_GUEST_FIELDS } from "./types";
 
 const calls: { text: string; values: unknown[] }[] = [];
 let failWith: unknown = null;
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     calls.push({ text: strings.join("?"), values });
     if (failWith) throw failWith;

@@ -1,5 +1,5 @@
 
-import { DynStyle } from "@/components/DynStyle";/**
+import { DynStyle } from "@/shared/components/DynStyle";/**
  * Minimalist symbol used to preview a theme: the three outer "finder" markers
  * every QR code has (top-left, top-right, bottom-left squares-in-squares).
  * Replaces the busy mini-QR module grid that used to fill theme cards.

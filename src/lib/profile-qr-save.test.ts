@@ -9,7 +9,7 @@ const { state, sql } = vi.hoisted(() => {
   }, { transaction: state.transaction });
   return { state, sql: tag };
 });
-vi.mock("@/lib/neon", () => ({ sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql }));
 import { savePublishedProfileQr } from "./profile-drafts.server";
 
 describe("standalone profile QR save", () => {

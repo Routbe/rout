@@ -1,17 +1,17 @@
 import { useState, useMemo, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { BRAND_SHAPES, detectBrand, loadLogoDataUrl } from "@/lib/brand";
 import { toast } from "sonner";
 import { contrastRatio, AA_TARGET } from "@/lib/wcag";
 import { BrandSuggestionCard, type BrandApplyOptions } from "./BrandSuggestionCard";
 import { roundImageDataUrl } from "@/lib/logo-image";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/shared/ui/slider";
+import { Switch } from "@/shared/ui/switch";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { cn } from "@/shared/lib/utils";
 import { QRType } from "./QRTypeSelector";
 import { FileUploadInput } from "./FileUploadInput";
 import { ThemePresets, themePresets, ThemePreset } from "./ThemePresets";
@@ -34,7 +34,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
+} from "@/shared/ui/accordion";
 import { Upload } from "lucide-react";
 import { SelectionIndicator } from "./SelectionIndicator";
 import { NoneGlyph } from "./NoneGlyph";
@@ -42,9 +42,9 @@ import { PickerAnnouncer } from "./PickerAnnouncer";
 
 import { useRovingRadioGroup } from "@/hooks/useRovingRadioGroup";
 
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
-import { RoutLogo, routBunnySrc } from "./RoutLogo";
+import { RoutLogo, routBunnySrc } from "@/shared/components/RoutLogo";
 
 import type { DotType, CornerSquareType, CornerDotType } from "qr-code-styling";
 

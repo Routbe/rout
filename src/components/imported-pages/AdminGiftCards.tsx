@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Package, Printer, RefreshCw, Truck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
 import { euro } from "@/lib/gift-cards";
 import { listGiftShipments, setGiftShipmentStatus } from "@/lib/admin-gift-cards.functions";
-import { AppLayout } from "@/components/layout/AppLayout";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import type { GiftShipmentRow } from "@/lib/admin-gift-cards.server";
 import { IssuePersonalGift } from "@/components/admin/IssuePersonalGift";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const STEP_LABEL: Record<string, string> = {
   pending_print: "Te drukken",

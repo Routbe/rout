@@ -3,10 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertCircle, BadgeCheck, Loader2, Pencil, ShieldCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -14,11 +14,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { assignAliasHandle, assignHandle } from "@/lib/admin.functions";
-import { strictHandleIssue } from "@/lib/handle-validation";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
-import { i18n as trI18n } from "@/lib/i18n";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Elke gebruiker draagt twee identiteiten:

@@ -6,7 +6,7 @@
  * writes carry only ciphertext and blind indexes, reads decrypt in this process, and lookups
  * compare blind indexes. Plaintext never goes back into Neon.
  */
-import { hasSchemaFeature } from "@/lib/schema-features.server";
+import { hasSchemaFeature } from "@/shared/platform/schema-features.server";
 import type { IndexedProfileField, IndexOnlyField, PrivateProfileField } from "./field-seal";
 import { withProfileFieldKeys } from "./field-keys.server";
 import { bidxColumn, indexCandidates, indexOnlyValue, isIndexed, openProfileRow, sealedColumn, sealProfilePatch, type ProfileFieldValues } from "./sealed-profile";
@@ -85,7 +85,7 @@ export async function writeProfilePrivateFields(profileId: string, values: Profi
   const cols = Object.keys(patch);
   if (!cols.length) return;
   if (!cols.every((c) => COLUMN_NAME.test(c))) throw new Error("profile_field_column_invalid");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const text = `update public.profiles set ${cols.map((c, i) => `${c} = $${i + 2}`).join(", ")}, updated_at = now() where id = $1`;
   await sql.query(text, [profileId, ...cols.map((c) => patch[c] ?? null)]);
 }

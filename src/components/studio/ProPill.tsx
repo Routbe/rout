@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /** Minimal "PRO" marker next to features that will be part of ROUT Pro. */
 export function ProPill({ className }: { className?: string }) {
