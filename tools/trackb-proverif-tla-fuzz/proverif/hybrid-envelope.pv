@@ -114,7 +114,7 @@ let sender(payload: bitstring, leak: bitstring) =
   let sig = sign(h(cat(transcript, ct)), skS) in
   event SenderSent(pk(skS), pk(skR), h(payload), transcript);
   (if leak = leakX then out(c, ssx) else
-   if leak = leakM then out(c, ssm));
+   if leak = leakM then out(c, ssm) else out(c, leakNone));
   out(c, (xpk, mpk, ctx, ctm, ct, sig)).
 
 let recipient =

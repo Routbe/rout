@@ -98,7 +98,7 @@ let verifier(e: bitstring, t: bitstring, pin: bitstring) =
      event PolicyAccepted(e, t, v, pin)
    else if checksign(sigA, pk(skD2)) = body && checksign(sigB, pk(skD3)) = body then
      event PolicyAccepted(e, t, v, pin)
-   ).
+   else out(c, pin)).
 
 query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
   event(PolicyAccepted(e, t, v, pin)) ==>
