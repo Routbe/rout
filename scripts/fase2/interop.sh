@@ -26,16 +26,11 @@ if command -v gpg >/dev/null; then
 else R[gnupg]=BLOCKED; R[gnupg_packets]=BLOCKED; fi
 # --- Sequoia sq: v6 key generation + fingerprint cross-check ---
 if command -v sq >/dev/null; then
+  sq key generate --help >"$WORK/sq-gen.log" 2>&1 || true
   SQ_OK=0
-  for args in "--own-key --without-password --name ROUT --email fase2@routmail.eu --cipher-suite cv25519" \
-              "--own-key --without-password --name ROUT --email fase2@routmail.eu" \
-              "--without-password --name ROUT --email fase2@routmail.eu" \
-              "--userid fase2@routmail.eu" \
-              "--name ROUT --email fase2@routmail.eu"; do
-    # shellcheck disable=SC2086
-    if sq key generate $args --export "$WORK/sq.asc" >"$WORK/sq-gen.log" 2>&1; then SQ_OK=1; break; fi
-  done
-  if [ "$SQ_OK" = 1 ]; then
+  sq key generate --userid 'ROUT Fase2 <fase2@routmail.eu>' --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1 && SQ_OK=1
+  [ "$SQ_OK" = 1 ] || sq key generate --own-key --without-password --name 'ROUT Fase2' --email fase2@routmail.eu --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1 && SQ_OK=1
+  if [ "$SQ_OK" = 1 ] && [ -s "$WORK/sq.asc" ]; then
     "$PGP_BIN" "$WORK/sq.asc" | tee "$WORK/sq.txt" && R[sequoia]=PASS || R[sequoia]=FAIL
   else R[sequoia]=FAIL; fi
 else R[sequoia]=BLOCKED; fi
@@ -72,7 +67,7 @@ if command -v smtpd >/dev/null; then
   printf 'listen on lo port 2525\n' > "$WORK/smtpd.conf"
   smtpd -n -f "$WORK/smtpd.conf" >/dev/null 2>&1 && R[opensmtpd]=PASS || R[opensmtpd]=FAIL
 else R[opensmtpd]=BLOCKED; fi
-[ -f "$WORK/sq-gen.log" ] && tail -5 "$WORK/sq-gen.log" | sed "s/^/sq_log: /"
+[ -f "$WORK/sq-gen.log" ] && head -40 "$WORK/sq-gen.log" | sed "s/^/sq_log: /"
 echo "=== INTEROP SUMMARY ==="
 for k in gnupg gnupg_packets sequoia openssl openssl_tamper qpdf postfix opensmtpd; do
   echo "$k=${R[$k]:-BLOCKED}"
