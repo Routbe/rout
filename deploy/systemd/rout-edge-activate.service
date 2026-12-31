@@ -1,0 +1,97 @@
+# ROUT edge activator (draft unit, gen59 frozen, not
+# installed anywhere by this change). Oneshot gate: reads an
+# image + Glance record + ROUTMF03 frame from a read-only
+# staging directory, applies the in-process Landlock+seccomp
+# sandbox (no filesystem, no sockets, no exec) before
+# parsing, and exits 0 only on ACCEPT. Activation itself
+# (mount/veritysetup) is a separate privileged step gated on
+# this unit's success; this unit can never perform it.
+[Unit]
+Description=ROUT edge image activation gate (ROUT / Delplanche)
+Documentation=https://rout.be
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# Arguments are deployment-specific (image paths, salt,
+# epoch/generation, witness count) and are supplied by the
+# provisioning step via a drop-in, never baked into the unit.
+ExecStart=/usr/lib/rout/rout-edge-activate
+RemainAfterExit=no
+TimeoutStartSec=120s
+
+DynamicUser=yes
+User=rout-activate
+Group=rout-activate
+UMask=0077
+RemoveIPC=yes
+
+# No capabilities at all: validation is pure computation over
+# bytes already read into RAM.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+SecureBits=keep-caps-locked noroot-locked no-setuid-fixup-locked
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Read-only staging view; the in-process Landlock domain
+# grants no path at all after the inputs are in RAM, so even
+# this directory is unreachable during parsing.
+ReadOnlyPaths=/var/lib/rout/staging
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=yes
+DevicePolicy=closed
+DeviceAllow=/dev/null rw
+
+PrivateUsers=yes
+PrivateNetwork=yes
+# No network namespace connectivity at all: the activator is
+# networkless by design (witness verification is offline
+# pinned-key checking).
+RestrictNamespaces=yes
+RestrictAddressFamilies=none
+IPAddressDeny=any
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+KeyringMode=private
+
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @module @obsolete @debug @cpu-emulation @keyring @network-io
+# landlock_*/seccomp are in no systemd syscall set; without
+# this line the outer filter would block the in-process
+# sandbox from installing itself. @resources (setrlimit for
+# RLIMIT_CORE=0) and @privileged/@memlock (mlockall) stay
+# allowed for the same reason; systemd-analyze flags both,
+# intentionally. execve stays allowed at this layer because
+# systemd installs its filter before exec-ing the daemon;
+# the in-process filter denies every later execve EACCES.
+SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self seccomp
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+
+LimitCORE=0
+LimitMEMLOCK=256M
+LimitNOFILE=64
+LimitNPROC=16
+TasksMax=16
+MemoryMax=512M
+MemorySwapMax=0
+
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rout-edge-activate
+
+[Install]
+WantedBy=multi-user.target

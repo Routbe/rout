@@ -1,0 +1,26 @@
+# ROUT MAIL socket activation: systemd owns the listen socket
+# so the daemon needs no CAP_NET_BIND_SERVICE and can run as a
+# DynamicUser with an empty capability bounding set. The
+# socket arrives as fd 3, which the kernel sandbox keep-list
+# preserves while closing every other inherited descriptor.
+[Unit]
+Description=ROUT MAIL SMTP listen socket (ROUT / Delplanche)
+Documentation=https://rout.be
+
+[Socket]
+ListenStream=25
+# One listen socket, inherited by the service. No Accept=yes:
+# the daemon accepts itself under its seccomp allowlist.
+Accept=no
+Backlog=128
+# Bound pending connections per source at the socket layer too.
+MaxConnections=256
+MaxConnectionsPerSource=32
+ReusePort=no
+NoDelay=yes
+# The socket file/descriptor must not leak into children;
+# the daemon cannot exec anyway (seccomp EACCES).
+FileDescriptorName=rout-mail-smtp
+
+[Install]
+WantedBy=sockets.target

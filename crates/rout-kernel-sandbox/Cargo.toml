@@ -1,0 +1,32 @@
+[package]
+name = "rout-kernel-sandbox"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "ROUT kernel zero-disk sandbox: Landlock + seccomp-bpf + prctl/rlimit/mlock hardening for rout-mail-engine and rout-edge-activate (ROUT / Delplanche)"
+rust-version = "1.87"
+
+# Zero dependencies by design: this crate is the syscall TCB for
+# the mail engine and the edge activator. Every kernel call is a
+# raw syscall instruction issued from src/sys.rs, so the whole
+# trusted surface is this crate plus the kernel. No libc, no
+# landlock/seccomp helper crates, nothing to audit upstream.
+
+[[bin]]
+name = "rout-kernel-probe"
+path = "src/bin/rout-kernel-probe.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+incremental = false
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

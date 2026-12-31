@@ -508,6 +508,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
+name = "rout-kernel-sandbox"
+version = "0.1.0"
+
+[[package]]
 name = "rout-mail-engine"
 version = "0.1.0"
 dependencies = [
@@ -517,6 +521,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom",
  "hmac 0.12.1",
+ "rout-kernel-sandbox",
  "rsa",
  "sha2 0.10.9",
  "sha2 0.11.3",
