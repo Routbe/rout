@@ -1,0 +1,48 @@
+name: rout-fase2-seams
+# Track E Fase2 interop + zero-disk + chaos + clean-room gates.
+# Isolated paths only; production gen59 frozen. ROUT / Delplanche.
+on:
+  pull_request:
+    paths:
+      - "crates/rout-fase2-seams/**"
+      - "scripts/fase2/**"
+      - ".github/workflows/rout-fase2-seams.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seams:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - name: Install interop tools (GnuPG, Sequoia, qpdf, OpenSSL, Postfix, OpenSMTPD, strace, gitleaks)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gnupg sq qpdf openssl postfix opensmtpd strace
+          GITLEAKS_VERSION=8.24.3
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: fmt + clippy + test
+        working-directory: crates/rout-fase2-seams
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --release --locked -- -D warnings
+          cargo test --release --locked
+          cargo build --release --locked --examples
+      - name: zero-disk gate (strace, 10000 mails)
+        run: bash scripts/fase2/zero_disk_gate.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench 10000
+      - name: chaos (SIGKILL / OOM; clock+quota in unit tests)
+        run: bash scripts/fase2/chaos.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench
+      - name: interop (GnuPG/Sequoia/qpdf/OpenSSL/Postfix/OpenSMTPD)
+        run: bash scripts/fase2/interop.sh
+      - name: clean-room supply chain (cargo-vet / cargo-deny / gitleaks)
+        working-directory: crates/rout-fase2-seams
+        run: |
+          cargo install cargo-vet --locked --version 0.10.2
+          cargo vet check --locked
+          cargo install cargo-deny --locked
+          cargo deny check
+          gitleaks detect --no-git --source . --redact --exit-code 1
