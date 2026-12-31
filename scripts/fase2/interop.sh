@@ -26,13 +26,13 @@ if command -v gpg >/dev/null; then
 else R[gnupg]=BLOCKED; R[gnupg_packets]=BLOCKED; fi
 # --- Sequoia sq: v6 key generation + fingerprint cross-check ---
 if command -v sq >/dev/null; then
-  sq key generate --own-key --without-password --name 'ROUT Fase2' \
-     --email fase2@routmail.eu --cipher-suite cv25519 \
-     --export "$WORK/sq.asc" >"$WORK/sq-gen.log" 2>&1 \
-    || sq key generate --own-key --without-password --name 'ROUT Fase2' \
-     --email fase2@routmail.eu --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1
-    && "$PGP_BIN" "$WORK/sq.asc" | tee "$WORK/sq.txt" \
-    && R[sequoia]=PASS || R[sequoia]=FAIL
+  if sq key generate --own-key --without-password --name 'ROUT Fase2' \
+       --email fase2@routmail.eu --cipher-suite cv25519 \
+       --export "$WORK/sq.asc" >"$WORK/sq-gen.log" 2>&1 \
+     || sq key generate --own-key --without-password --name 'ROUT Fase2' \
+       --email fase2@routmail.eu --export "$WORK/sq.asc" >>"$WORK/sq-gen.log" 2>&1; then
+    "$PGP_BIN" "$WORK/sq.asc" | tee "$WORK/sq.txt" && R[sequoia]=PASS || R[sequoia]=FAIL
+  else R[sequoia]=FAIL; fi
 else R[sequoia]=BLOCKED; fi
 # --- OpenSSL: X509 chain + CMS sign/verify ---
 if command -v openssl >/dev/null; then
