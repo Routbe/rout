@@ -1,0 +1,21 @@
+[package]
+name = "track2a-trace-sigsum-pqtls"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT Track 2A: Rust traces -> TLC trace validation, offline Sigsum verifier, Zero-Muse-Key guard (ROUT / Delplanche)"
+
+[lib]
+name = "track2a"
+path = "src/lib.rs"
+
+[[bin]]
+name = "track2a"
+path = "src/main.rs"
+
+[dependencies]
+sha2 = { version = "0.10", default-features = false }
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+
+[profile.release]
+overflow-checks = true

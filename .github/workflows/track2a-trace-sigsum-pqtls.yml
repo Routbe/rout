@@ -1,0 +1,154 @@
+# ROUT Track 2A (Draft, isolated): Rust traces -> TLC trace validation,
+# offline Sigsum verification against real captured log data, and
+# Caddy/Go edge PQ-TLS X25519MLKEM768 negotiation proof.
+# Freeze: path-filtered, no live target, no credential, 0 merges/deploys.
+name: track2a trace+sigsum+pq-tls
+
+on:
+  pull_request:
+    paths:
+      - "tools/track2a-trace-sigsum-pqtls/**"
+      - "docs/track2a-trace-sigsum-pqtls/**"
+      - ".github/workflows/track2a-trace-sigsum-pqtls.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: track2a-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-tla-sigsum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Same pinned tla2tools as tla-genesis-ratchet.yml (#390); bump together.
+      TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+
+      - name: Rust tests (chaos traces, Zero-Muse-Key, Sigsum + tamper negatives)
+        working-directory: tools/track2a-trace-sigsum-pqtls
+        run: cargo test --locked
+
+      - name: Regenerate traces and diff against committed traces
+        working-directory: tools/track2a-trace-sigsum-pqtls
+        run: |
+          cargo build --locked --release
+          mkdir -p "$RUNNER_TEMP/traces-regen"
+          ./target/release/track2a emit-traces "$RUNNER_TEMP/traces-regen"
+          diff -r traces "$RUNNER_TEMP/traces-regen"
+          echo "traces reproducible: committed == regenerated"
+
+      - name: Sigsum offline verification (real barreleye log data)
+        working-directory: tools/track2a-trace-sigsum-pqtls
+        run: ./target/release/track2a verify-sigsum fixtures/sigsum-barreleye.txt
+
+      - name: Fetch and verify tla2tools.jar
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/tla2tools.jar" "$TLA_TOOLS_URL"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+
+      - name: TLC trace validation (3 good traces PASS, 4 mutants FAIL)
+        working-directory: tools/track2a-trace-sigsum-pqtls
+        env:
+          JAVA: ${{ env.JAVA_HOME_21_X64 }}/bin/java
+          TLA_JAR: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUT: ${{ runner.temp }}/tlc-track2a
+        run: |
+          "$JAVA" -version
+          bash formal/run-trace-validation.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### Track 2A trace validation'
+            echo '```'
+            cat "$RUNNER_TEMP/tlc-track2a/summary.txt" 2>/dev/null || echo 'no summary'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TLC logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tlc-track2a
+          path: |
+            ${{ runner.temp }}/tlc-track2a/*/tlc.log
+            ${{ runner.temp }}/tlc-track2a/summary.txt
+          retention-days: 30
+
+  pq-tls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CADDY_VERSION: 2.11.9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache: false
+
+      - name: Go edge PQ-TLS test (MLKEM-only client, classical negative)
+        working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
+        run: |
+          go version
+          go vet ./...
+          go test -v ./...
+          go build -o "$RUNNER_TEMP/pqtls" .
+
+      - name: Download Caddy (pinned release, checksum-verified)
+        run: |
+          base="https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/caddy.tar.gz" \
+            "$base/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/caddy_checksums.txt" \
+            "$base/caddy_${CADDY_VERSION}_checksums.txt"
+          cd "$RUNNER_TEMP"
+          grep "caddy_${CADDY_VERSION}_linux_amd64.tar.gz" caddy_checksums.txt | sha256sum --check --strict
+          tar -xzf caddy.tar.gz caddy
+          ./caddy version
+
+      - name: Caddy PQ edge (curves x25519mlkem768): MLKEM-only dial must PASS
+        working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/caddy-pq-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-pq-config"
+          "$RUNNER_TEMP/caddy" run --config Caddyfile.pq --adapter caddyfile > "$RUNNER_TEMP/caddy-pq.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/caddy-pq.pid"
+          for i in $(seq 1 30); do
+            "$RUNNER_TEMP/pqtls" dial localhost:18443 mlkem && break
+            sleep 1
+            [ "$i" = 30 ] && { cat "$RUNNER_TEMP/caddy-pq.log"; exit 1; }
+          done
+          "$RUNNER_TEMP/pqtls" dial localhost:18443 x25519
+          kill "$(cat "$RUNNER_TEMP/caddy-pq.pid")"
+
+      - name: Caddy classical-only edge: MLKEM-only dial must FAIL (negative)
+        working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/caddy-classical-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-classical-config"
+          "$RUNNER_TEMP/caddy" run --config Caddyfile.classical --adapter caddyfile > "$RUNNER_TEMP/caddy-classical.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/caddy-classical.pid"
+          for i in $(seq 1 30); do
+            "$RUNNER_TEMP/pqtls" dial localhost:18444 x25519 && break
+            sleep 1
+            [ "$i" = 30 ] && { cat "$RUNNER_TEMP/caddy-classical.log"; exit 1; }
+          done
+          "$RUNNER_TEMP/pqtls" dial localhost:18444 mlkem expect-fail
+          kill "$(cat "$RUNNER_TEMP/caddy-classical.pid")"

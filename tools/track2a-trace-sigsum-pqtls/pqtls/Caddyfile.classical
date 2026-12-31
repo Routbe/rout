@@ -1,0 +1,14 @@
+# ROUT Track 2A CI negative fixture: the silent-downgrade configuration.
+# A classical-only curves list removes X25519MLKEM768; an MLKEM-only
+# client MUST fail against this server or the PQ proof is vacuous.
+{
+	auto_https off
+	admin off
+}
+
+https://localhost:18444 {
+	tls internal {
+		curves x25519 secp256r1
+	}
+	respond "rout-classical-only"
+}
