@@ -32,7 +32,12 @@ jobs:
         run: cargo fmt --check
       - name: clippy
         working-directory: crates/rout-fase2-seams
-        run: cargo clippy --all-targets --release --locked -- -D warnings
+        run: |
+          set +e
+          cargo clippy --all-targets --release --locked -- -D warnings 2>&1 | tee /tmp/clippy.log
+          rc=${PIPESTATUS[0]}
+          grep -E '^(error|warning)' /tmp/clippy.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+          exit $rc
       - name: test + examples
         working-directory: crates/rout-fase2-seams
         run: |
