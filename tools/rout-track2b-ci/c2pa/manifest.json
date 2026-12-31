@@ -1,0 +1,15 @@
+{
+  "claim_version": 2,
+  "alg": "es256",
+  "private_key": "c2patool/sample/es256_private.key",
+  "sign_cert": "c2patool/sample/es256_certs.pem",
+  "claim_generator_info": [{"name": "ROUT Track2B v0-software", "version": "0.1.0"}],
+  "title": "ROUT Track 2B test asset (v0-software, hardware_claim=false)",
+  "assertions": [
+    {"label": "c2pa.actions", "data": {"actions": [
+      {"action": "c2pa.created",
+       "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCreation"}]}},
+    {"label": "rout.track2b", "data": {"signing": "v0-software",
+      "hardware_claim": false, "attribution": "ROUT / Delplanche"}}
+  ]
+}

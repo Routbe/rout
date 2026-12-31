@@ -1,0 +1,16 @@
+{
+  "attribution": "ROUT / Delplanche",
+  "profile": "rout-track2b-allowlist-v0",
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "architectures": ["SCMP_ARCH_X86_64"],
+  "syscalls": [
+    {"names": ["read","write","close","exit_group","brk","mmap","mprotect","munmap",
+               "rt_sigaction","rt_sigprocmask","clock_gettime","getpid","sched_yield",
+               "futex","restart_syscall","getrandom","prlimit64"],
+     "action": "SCMP_ACT_ALLOW"}
+  ],
+  "forbidden_asserted": ["io_uring_setup","io_uring_enter","io_uring_register",
+    "ptrace","bpf","userfaultfd","mount","umount2","unshare","clone","clone3",
+    "execve","execveat","openat","socket","connect","init_module","kexec_load"]
+}

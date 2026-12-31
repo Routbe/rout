@@ -1,0 +1,95 @@
+# ROUT Track 2B: ctgrind/seccomp/geiger/digest/SLSA/C2PA.
+# Draft-only proof track: path-filtered, no deploy, no live wiring,
+# gen59 frozen, 0 merges. Attribution: ROUT / Delplanche.
+name: track2b-ci
+on:
+  pull_request:
+    paths:
+      - "tools/rout-track2b-ci/**"
+      - ".github/workflows/track2b-ci.yml"
+  push:
+    branches: ["draft/**"]
+    paths:
+      - "tools/rout-track2b-ci/**"
+      - ".github/workflows/track2b-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ctgrind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install valgrind (ctgrind method on memcheck)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          valgrind --version
+      - name: Pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: ctgrind taint per crate + zeroize ASM (fat LTO)
+        run: bash tools/rout-track2b-ci/ct/run-ct.sh
+  seccomp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install libseccomp
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libseccomp-dev
+          dpkg -l libseccomp-dev | grep '^ii'
+      - name: Seccomp allowlist artefact + forbidden asserts
+        run: bash tools/rout-track2b-ci/seccomp/run-seccomp.sh
+  geiger-exports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: Pinned toolchain + cargo-geiger 0.14.0
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          cargo install cargo-geiger --version 0.14.0 --locked
+          cargo geiger --version
+      - name: cargo-geiger 6 clean-room exports (pinned PR #388 head)
+        run: bash tools/rout-track2b-ci/geiger/run-geiger.sh
+  repro-slsa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    container:
+      # rust:1.95.0-bookworm, digest-pinned (resolved 2026-12-31)
+      image: rust:1.95.0-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install diffoscope (digest-pinned container, apt tool)
+        run: |
+          apt-get update
+          apt-get install -y diffoscope
+          diffoscope --version
+      - name: Cross TZ/locale/user/path double-build + SLSA v1 provenance
+        run: bash tools/rout-track2b-ci/repro/run-repro.sh
+      - name: GitHub build provenance attestation (SLSA)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: /tmp/track2b-out/rout-track2b-ct-harness
+  c2pa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: c2patool C2PA sign+verify (v0-software)
+        run: bash tools/rout-track2b-ci/c2pa/run-c2pa.sh
