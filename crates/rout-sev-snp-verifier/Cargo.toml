@@ -1,0 +1,24 @@
+[package]
+name = "rout-sev-snp-verifier"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT AMD SEV-SNP attestation verifier: pinned ARK -> ASK -> VCEK chain, report signature, TCB and dm-verity report_data binding, fail-closed (ROUT / Delplanche)"
+
+[lib]
+name = "rout_sev_snp_verifier"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rout-sev-snp-verifier"
+path = "src/main.rs"
+
+# Direct dependency surface is deliberately two crates: P-384 ECDSA and
+# SHA-2. The X.509/DER parser is hand-written in src/lib.rs so the whole
+# certificate path is auditable in one file; no TLS/X.509 stack is trusted.
+[dependencies]
+p384 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+sha2 = { version = "0.10", default-features = false }
+
+[profile.release]
+overflow-checks = true
