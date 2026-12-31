@@ -53,14 +53,14 @@ free secretX: bitstring [private].
 free secretM: bitstring [private].
 
 (* Ideal signatures. *)
-free sigfail: bitstring.
+fun sigfail(bitstring): bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
 fun checksign(bitstring, bitstring): bitstring
   reduc forall m: bitstring, k: bitstring;
     checksign(sign(m, k), pk(k)) = m
   otherwise forall s: bitstring, q: bitstring;
-    checksign(s, q) = sigfail.
+    checksign(s, q) = sigfail(s).
 
 (* KEM abstraction for both legs. kem_ss is private: only the
    encapsulator (who chose r) and the decapsulator (who holds sk)

@@ -10,14 +10,14 @@ free skD2: bitstring [private].
 free epoch1: bitstring.
 free tier0: bitstring.
 free pin1: bitstring.
-free sigfail: bitstring.
+fun sigfail(bitstring): bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
 fun checksign(bitstring, bitstring): bitstring
   reduc forall m: bitstring, k: bitstring;
     checksign(sign(m, k), pk(k)) = m
   otherwise forall s: bitstring, q: bitstring;
-    checksign(s, q) = sigfail.
+    checksign(s, q) = sigfail(s).
 fun cat(bitstring, bitstring): bitstring.
 fun fst(bitstring): bitstring
   reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
