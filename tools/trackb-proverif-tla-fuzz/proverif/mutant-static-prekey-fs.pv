@@ -10,13 +10,13 @@ free skR: bitstring [private].
 free xsk: bitstring [private].
 free msk: bitstring [private].
 free secret: bitstring [private].
-free fail: bitstring.
+free sigfail: bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
 reduc forall m: bitstring, k: bitstring;
   checksign(sign(m, k), pk(k)) = m
 otherwise forall s: bitstring, q: bitstring;
-  checksign(s, q) = fail.
+  checksign(s, q) = sigfail.
 fun kem_pk(bitstring): bitstring.
 fun kem_enc(bitstring, bitstring): bitstring.
 fun kem_ss(bitstring): bitstring [private].

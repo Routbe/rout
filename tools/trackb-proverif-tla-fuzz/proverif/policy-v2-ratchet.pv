@@ -48,13 +48,13 @@ free pin2: bitstring.
 free pin3: bitstring.
 free pin4: bitstring.
 
-free fail: bitstring.
+free sigfail: bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
 reduc forall m: bitstring, k: bitstring;
   checksign(sign(m, k), pk(k)) = m
 otherwise forall s: bitstring, q: bitstring;
-  checksign(s, q) = fail.
+  checksign(s, q) = sigfail.
 fun cat(bitstring, bitstring): bitstring.
 reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
 reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.

@@ -55,7 +55,7 @@ jobs:
             ls -l proverif
             echo "$RUNNER_TEMP/proverif2.05" >> "$GITHUB_PATH"
           fi
-          proverif -help 2>&1 | head -n 3 || true
+          if command -v proverif >/dev/null; then proverif -help 2>&1 | head -n 3 || true; fi
 
       - name: ProVerif models (main all-true, 5 mutants false)
         working-directory: tools/trackb-proverif-tla-fuzz
