@@ -9,8 +9,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v valgrind >/dev/null || { echo "BLOCKED: valgrind absent" >&2; exit 1; }
 valgrind --version
-rustc -vV | head -3
-grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -E '^(avx|avx2|avx512f|sse4_1|ssse3)$' | sort -u | tr '\n' ' '; echo
+rustc --version
+python3 -c "
+flags = next(ln.split(':',1)[1].split() for ln in open('/proc/cpuinfo') if ln.startswith('flags'))
+print('cpuflags:', ' '.join(f for f in ('avx','avx2','avx512f','sse4_1','ssse3') if f in flags))
+"
 
 build() { # name rustflags
   local name="$1" flags="$2"
