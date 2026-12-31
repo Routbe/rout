@@ -25,7 +25,7 @@ import {
 import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { DEFAULT_DISPLAY_PREFS } from "@/lib/profile-display";
-import { themeOf, type ProfileBlock, type ProfileRecord } from "@/lib/profile";
+import { themeOf, type ProfileBlock, type ProfileRecord } from "@/shared/lib/profile";
 import { DynStyle } from "@/shared/components/DynStyle";
 
 /**

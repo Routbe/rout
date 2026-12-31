@@ -99,7 +99,7 @@ export const createWorkspace = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => wizardSchema.parse(d))
   .handler(async ({ data, context }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("workspaces");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("workspaces");
     const { sql } = await import("@/shared/platform/neon");
     const { setActiveWorkspaceCookie } = await import("./workspaces.server");
     const { matrixWorkspaceSlug, isValidWorkspaceSlug } = await import("./workspace-rules");
@@ -276,7 +276,7 @@ export const claimCleanWorkspaceSlug = createServerFn({ method: "POST" })
     const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { workspaceEffectivePlan } = await import("./entitlement-engine.server");
-    const { hasBrandRelease } = await import("./reserved-brands.server");
+    const { hasBrandRelease } = await import("@/shared/platform/reserved-brands.server");
     const { isReservedName } = await import("@/shared/lib/reserved-brands");
     const { checkCleanSlugClaim, matrixWorkspaceSlug } = await import("./workspace-rules");
     const role = await getWorkspaceRole(context.userId, data.workspaceId);
@@ -366,9 +366,9 @@ export const renameWorkspace = createServerFn({ method: "POST" })
 async function rootSlugDecision(userId: string, workspaceId: string, slug: string) {
   const { sql } = await import("@/shared/platform/neon");
   const { workspaceEffectivePlan } = await import("./entitlement-engine.server");
-  const { hasBrandRelease } = await import("./reserved-brands.server");
+  const { hasBrandRelease } = await import("@/shared/platform/reserved-brands.server");
   const { isReservedName } = await import("@/shared/lib/reserved-brands");
-  const { findHandleOwner } = await import("./handle-namespace.server");
+  const { findHandleOwner } = await import("@/shared/platform/handle-namespace.server");
   const { RESERVED_SLUGS } = await import("@/shared/lib/reserved-slugs");
   const { checkRootSlugClaim } = await import("./workspace-rules");
   const reserved = isReservedName(slug).reserved;

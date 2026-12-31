@@ -42,7 +42,7 @@ export async function fetchAdminOverview(): Promise<AdminOverview> {
 
   let webhooks: AdminOverview["webhooks"] = [];
   try {
-    const { fetchWebhookEvents } = await import("./monitoring.server");
+    const { fetchWebhookEvents } = await import("@/lib/monitoring.server");
     webhooks = (await fetchWebhookEvents({ limit: 8 })).map((event) => ({
       id: event.id,
       source: event.source,

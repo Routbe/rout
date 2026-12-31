@@ -30,7 +30,7 @@ async function sha256Hex(text: string): Promise<string> {
  * one instance is refused on every other. Without 0295 the endpoints refuse (fail closed).
  */
 async function claimSharedJti(jtiHash: string, holdSeconds: number): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0295"))) throw new ReplayStoreUnavailable("0295 missing");
   const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_dpop_jti_claim(${jtiHash}, ${holdSeconds}) as ok`) as { ok: boolean }[];
@@ -68,7 +68,7 @@ export function newTxCode(): string {
 }
 
 async function ready(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0294");
 }
 

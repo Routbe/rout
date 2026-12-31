@@ -89,7 +89,7 @@ export async function claimHandle(userId: string, handle: string) {
   const entries = await myApprovedHandles(userId);
   if (!canClaim(entries, handle)) return { ok: false as const, reason: "Deze naam staat niet op je goedgekeurde lijst." };
   const key = handle.toLowerCase();
-  const { isHandleAvailableFor } = await import("@/lib/handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (!(await isHandleAvailableFor(key, userId))) return { ok: false as const, reason: "Deze naam is intussen bezet." };
   const current = (await sql`select username from public.profiles where id = ${userId} limit 1`) as Row[];
   const { preserveFreeAliasHandle } = await import("@/lib/alias-profile.server");

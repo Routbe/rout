@@ -1,7 +1,7 @@
 /** Minor protection storage + parent mails (db/0174). Server-only. */
 import { sql, withDbContext } from "@/shared/platform/neon";
 import { SITE_ORIGIN } from "@/lib/site";
-import { escapeMailParam } from "@/lib/mail-param-escape";
+import { escapeMailParam } from "@/shared/lib/mail-param-escape";
 import { isQaLevel, MINOR_AGE, PARENT_PAYMENT_HOURS, QA_LEVEL_LABELS, type QaLevel } from "./minor-safety";
 
 type Row = Record<string, unknown>;
@@ -46,7 +46,7 @@ export async function recordSignupAge(email: string, ageFloor: number, parentEma
   const minor = ageFloor < MINOR_AGE;
   const token = minor ? newParentToken() : null;
   const hash = token ? await hashParentToken(token) : null;
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   const rows = (await hasSchemaFeature("0291"))
     ? ((await sql`select public.rout_record_signup_age_floor(${email}, ${ageFloor}::smallint, ${minor ? parentEmail : null}, ${hash}) as id`) as Row[])
     : ((await sql`select public.rout_record_signup_age(${email}, ${legacyDateForFloor(ageFloor)}::date, ${minor ? parentEmail : null}, ${hash}) as id`) as Row[]);
@@ -132,7 +132,7 @@ export async function setQaLevel(token: string, level: QaLevel): Promise<boolean
  * "no sheet"; the older sign-up path still records its age).
  */
 export async function myAgeFloorMissing(userId: string): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0291"))) return false;
   const { withDbContext } = await import("@/shared/platform/neon");
   const rows = await withDbContext({ userId, workspaceId: null }, async () =>
@@ -149,7 +149,7 @@ export type MyAgeOutcome = "ok" | "already_set" | "dob_invalid" | "parent_requir
 export async function recordMyAge(userId: string, ownEmail: string, ageFloor: number | null, parentEmail: string | null): Promise<MyAgeOutcome> {
   const { isAgeFloor } = await import("@/lib/age/age-floor");
   if (!isAgeFloor(ageFloor)) return "dob_invalid";
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0291"))) return "unavailable";
   const minor = ageFloor < MINOR_AGE;
   const parent = minor ? (parentEmail ?? "").trim().toLowerCase() : null;

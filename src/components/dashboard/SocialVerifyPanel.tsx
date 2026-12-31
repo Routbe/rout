@@ -19,7 +19,7 @@ import {
   formatFollowers,
   type SocialLinkDTO,
   type SocialPlatform,
-} from "@/lib/social-verify";
+} from "@/shared/lib/social-verify";
 import {
   getSocialLinks,
   refreshSocialLink,

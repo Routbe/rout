@@ -21,7 +21,7 @@ export const adminListRootClaims = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { fetchRootClaims } = await import("./subdomain-claims.server");
+    const { fetchRootClaims } = await import("@/lib/subdomain-claims.server");
     return fetchRootClaims({
       status: data.status,
       ...(data.search ? { search: data.search } : {}),
@@ -35,7 +35,7 @@ export const adminPromoteRootClaim = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { promoteClaim } = await import("./subdomain-claims.server");
+    const { promoteClaim } = await import("@/lib/subdomain-claims.server");
     await promoteClaim(data.userId);
     return { ok: true };
   });
@@ -47,7 +47,7 @@ export const adminResendClaimMail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { resendClaimMails } = await import("./subdomain-claims.server");
+    const { resendClaimMails } = await import("@/lib/subdomain-claims.server");
     return resendClaimMails(data.claimId);
   });
 

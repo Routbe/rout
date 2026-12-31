@@ -31,7 +31,7 @@ import {
   TYPOGRAPHY_STYLES,
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
-import { CARD_STYLES, themeOf } from "@/lib/profile";
+import { CARD_STYLES, themeOf } from "@/shared/lib/profile";
 import { DynStyle } from "@/shared/components/DynStyle";
 
 const AVATAR_SHAPE_LABELS: Record<string, string> = { circle: "Rond", rounded: "Afgerond", squircle: "Squircle", hexagon: "Zeshoek" };

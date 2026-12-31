@@ -124,7 +124,7 @@ export async function attestDidit(input: {
   const { sql, withDbContext } = await import("@/shared/platform/neon");
   const id = await import("@/lib/identity/identity.server");
   const { DIDIT_MONTHLY_LIMIT } = await import("@/lib/identity/identity-rules");
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
 
   // Every step below is idempotent, and the session row is consumed only at the very end: a
   // transient failure answers 503, Didit redelivers, and the retry finds the session again.

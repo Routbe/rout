@@ -4,7 +4,7 @@ import { Download, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { downloadMyInvoice, listMyInvoices } from "@/lib/billing.functions";
 import { i18n as trI18n } from "@/shared/i18n";
 

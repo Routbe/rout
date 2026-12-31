@@ -70,7 +70,7 @@ export const adminResendGift = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole, writeAudit } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { resolvePromo } = await import("./promo.server");
+    const { resolvePromo } = await import("@/shared/platform/promo.server");
     const promo = await resolvePromo(data.code);
     if (!promo) throw new Error("gift_not_available");
     const { sql } = await import("@/shared/platform/neon");

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api_/wallet/$kind/$id")({
           const { isVerifiedMember } = await import("@/lib/wallet/wallet-verified.server");
           if (!(await isVerifiedMember(user.id))) return Response.json({ error: "not_verified" }, { status: 403, headers });
         }
-        const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+        const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
         if (!(await isPlatformFeatureEnabled("wallet"))) return Response.json({ error: "feature_disabled" }, { status: 403, headers: { "cache-control": "no-store" } });
         const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "wallet-pass", { limit: 30, windowSec: 60 });

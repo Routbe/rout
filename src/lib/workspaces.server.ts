@@ -63,7 +63,7 @@ export type ResolvedInvite = { email: string | null; userId: string | null; role
 /** Turns e-mail / @username invite fields into stored invites. Unknown usernames are refused; the caller is skipped. */
 export async function resolveInvites(list: { target: string; role: string }[], selfId: string): Promise<ResolvedInvite[]> {
   const out: ResolvedInvite[] = [];
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (await hasSchemaFeature("0276")) {
     for (const item of list) {
       const t = parseInviteTarget(item.target);

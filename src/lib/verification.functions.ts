@@ -49,7 +49,7 @@ export const startVerification = createServerFn({ method: "POST" })
 
     // Prijs volgt de betaalmethode; de promocode wordt hier opnieuw gevalideerd
     // zodat een aangepaste client nooit zijn eigen korting kan verzinnen.
-    const { resolvePromo, recordPromoRedemption } = await import("./promo.server");
+    const { resolvePromo, recordPromoRedemption } = await import("@/shared/platform/promo.server");
     const { bestPriceCents } = await import("./referral-discount.server");
     const promo = await resolvePromo(data.promoCode ?? null);
     const baseCents = await bestPriceCents("card", promo, context.userId);
@@ -147,7 +147,7 @@ export const startCardPaymentIntent = createServerFn({ method: "POST" })
     const { clampContribution } = await import("./contributions");
     const donationCents = clampContribution(donationPlan, data.donationCents ?? null);
 
-    const { resolvePromo, recordPromoRedemption } = await import("./promo.server");
+    const { resolvePromo, recordPromoRedemption } = await import("@/shared/platform/promo.server");
     const { bestPriceCents } = await import("./referral-discount.server");
     const promo = await resolvePromo(data.promoCode ?? null);
     const baseCents = await bestPriceCents("card", promo, context.userId);
@@ -359,7 +359,7 @@ export const startSepaVerification = createServerFn({ method: "POST" })
     // bank statement matches what the CTA promised.
     const donationCents = clampContribution(donationPlan, data.donationCents ?? null);
 
-    const { resolvePromo } = await import("./promo.server");
+    const { resolvePromo } = await import("@/shared/platform/promo.server");
     const { bestPriceCents } = await import("./referral-discount.server");
     const promo = await resolvePromo(data.promoCode ?? null);
     const baseCents = await bestPriceCents("sepa", promo, context.userId);

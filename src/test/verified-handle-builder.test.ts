@@ -4,7 +4,7 @@ import {
   verifiedHandleCandidates,
   validateChosenVerifiedHandle,
   isSafeVerifiedHandleShape,
-} from "@/lib/verified-handle-builder";
+} from "@/shared/lib/verified-handle-builder";
 import { isReservedSlug, isProtectedPublicSlug } from "@/shared/lib/reserved-slugs";
 
 const reserved = (h: string) => isReservedSlug(h) || isProtectedPublicSlug(h);

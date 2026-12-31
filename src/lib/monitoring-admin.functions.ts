@@ -22,7 +22,7 @@ export const listWebhookEvents = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { fetchWebhookEvents } = await import("./monitoring.server");
+    const { fetchWebhookEvents } = await import("@/lib/monitoring.server");
     return fetchWebhookEvents({
       limit: data.limit ?? 100,
       status: data.status ?? "all",

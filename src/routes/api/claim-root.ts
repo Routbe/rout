@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/claim-root")({
 
         // 4. Naamruimte bewaken via de gedeelde controle: username,
         // subdomain_alias en alias_profiles.handle delen één naamruimte.
-        const { isHandleAvailableFor } = await import("@/lib/handle-namespace.server");
+        const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
         const free = await isHandleAvailableFor(cleanHandle, userId);
         if (!free) {
           return Response.json(

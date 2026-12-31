@@ -13,7 +13,7 @@ export async function getMember360(userId: string) {
   if (!p) return null;
   const email = (((await sql`select email from public.users where id = ${userId} limit 1`.catch(() => [])) as Row[])[0]?.["email"] as string | undefined) ?? null;
 
-  const { listIdentities } = await import("./identities.server");
+  const { listIdentities } = await import("@/lib/identities.server");
   const identities = (await listIdentities(userId).catch(() => [])).map((i) => {
     const r = i as unknown as Row;
     return { id: String(r["id"]), provider: String(r["provider"] ?? r["providerId"] ?? "?"), label: (r["label"] as string | null) ?? null };

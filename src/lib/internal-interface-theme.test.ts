@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_INTERFACE_THEME, isInternalInterface, parseInterfaceTheme } from "./internal-interface-theme";
+import { DEFAULT_INTERFACE_THEME, isInternalInterface, parseInterfaceTheme } from "@/shared/lib/internal-interface-theme";
 
 describe("internal interface policy", () => {
   it("defaults to Mechanical", () => expect(DEFAULT_INTERFACE_THEME).toBe("mechanical"));

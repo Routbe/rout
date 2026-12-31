@@ -2,7 +2,7 @@
  * Conversie-coach: kleine, deterministische regels die de Studio inline toont
  * bij de linklijst. Client-safe en puur, zodat het ook testbaar blijft.
  */
-import type { ProfileBlock } from "./profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 
 export interface ConversionTip {
   id: string;

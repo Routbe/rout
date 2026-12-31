@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api_/wallet/google")({
         if (!target || !/^[\w.-]{1,100}$/.test(username)) {
           return Response.json({ error: "invalid_request" }, { status: 400 });
         }
-        const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+        const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
         if (!(await isPlatformFeatureEnabled("wallet"))) return Response.json({ error: "feature_disabled" }, { status: 403, headers: { "cache-control": "no-store" } });
         const space = url.searchParams.get("space") === "alias" ? "alias" : url.searchParams.get("space") === "root" ? "root" : undefined;
         const { guardShared } = await import("@/shared/platform/rate-limit-db.server");

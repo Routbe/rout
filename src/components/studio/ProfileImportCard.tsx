@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/shared/i18n";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 import { IMPORT_MAX_BYTES, mergeImportedBlocks, parseProfileImport, type ProfileImport } from "@/lib/profile-import";
 
 interface Props {

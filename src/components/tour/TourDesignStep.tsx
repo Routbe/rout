@@ -1,4 +1,4 @@
-import { PROFILE_THEMES } from "@/lib/profile";
+import { PROFILE_THEMES } from "@/shared/lib/profile";
 import { TYPOGRAPHY_STYLES, type Typography } from "@/lib/profile-display";
 import { useI18n } from "@/shared/i18n";
 import { cn } from "@/shared/lib/utils";

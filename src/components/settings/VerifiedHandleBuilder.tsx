@@ -20,7 +20,7 @@ import {
   type HandleSeparator,
   type MiddleMode,
   type NameOrder,
-} from "@/lib/verified-handle-builder";
+} from "@/shared/lib/verified-handle-builder";
 
 interface Props {
   /** Volledige wettelijke naam op het profiel, bv. "Jona Zeno De Smet". */

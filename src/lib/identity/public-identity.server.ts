@@ -1,5 +1,5 @@
 import { sql } from "@/shared/platform/neon";
-import { hasSchemaFeature } from "@/lib/schema-features.server";
+import { hasSchemaFeature } from "@/shared/platform/schema-features.server";
 import { isLegacyReviewed } from "./legacy-mark";
 
 /**

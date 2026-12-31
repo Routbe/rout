@@ -8,7 +8,7 @@
  * Client-safe: geen server-imports.
  */
 
-import { BLOCK_KINDS, wsocialHandle } from "@/lib/profile";
+import { BLOCK_KINDS, wsocialHandle } from "@/shared/lib/profile";
 
 /** Platform-specifieke extractieregels voor volledige geplakte URLs. */
 const PLATFORM_PATTERNS: Record<string, RegExp[]> = {

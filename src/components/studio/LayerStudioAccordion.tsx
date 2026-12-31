@@ -30,7 +30,7 @@ import {
   type Decoration,
   type DesignLayers,
 } from "@/lib/design-layers";
-import { countLogoLinks, LOGO_BAR_CHOICE_FROM, resolveLinkMode, type ProfileBlock } from "@/lib/profile";
+import { countLogoLinks, LOGO_BAR_CHOICE_FROM, resolveLinkMode, type ProfileBlock } from "@/shared/lib/profile";
 import { cn } from "@/shared/lib/utils";
 
 type Props = {

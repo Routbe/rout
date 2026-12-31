@@ -5,9 +5,9 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { notifyError, notifySuccess } from "@/shared/lib/notify";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { DEFAULT_PRICING } from "@/shared/lib/pricing-settings";
-import { getPricingSettings } from "@/lib/pricing.functions";
+import { getPricingSettings } from "@/shared/platform/pricing.functions";
 import { savePricingSettings } from "@/lib/pricing-admin.functions";
 import { getBunqApiHealth } from "@/lib/bunq-admin.functions";
 

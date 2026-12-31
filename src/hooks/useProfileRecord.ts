@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getPublicProfileByHandle } from "@/lib/studio-profile.functions";
 import { getPublicAliasProfileByHandle } from "@/lib/alias-profile.functions";
-import type { ProfileBlock, ProfileRecord } from "@/lib/profile";
+import type { ProfileBlock, ProfileRecord } from "@/shared/lib/profile";
 import { findDemoProfile } from "@/lib/demo-profiles";
 
 type Row = Record<string, unknown> & { blocks?: unknown };

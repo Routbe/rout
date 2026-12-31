@@ -4,7 +4,7 @@ import { useI18n } from "@/shared/i18n";
 import { cn } from "@/shared/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { StudioSectionIcon, type StudioSymbol } from "@/components/studio/StudioSectionIcon";
-import type { ProfileRecord } from "@/lib/profile";
+import type { ProfileRecord } from "@/shared/lib/profile";
 import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Virtual phone viewport the profile is laid out in before it is scaled to the stage. */

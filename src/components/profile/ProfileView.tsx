@@ -13,7 +13,7 @@ import { socialHandleKey } from "@/lib/social-block-rules";
 import { useTranslation } from "react-i18next";
 import { ProfileYouTubeCard } from "@/components/profile/YouTubeCard";
 import { ProfileFeedback } from "@/components/profile/FeedbackCard";
-import { isProfileSectionKind, usesSectionFallback } from "@/lib/profile-section-blocks";
+import { isProfileSectionKind, usesSectionFallback } from "@/shared/lib/profile-section-blocks";
 import { SteamCard } from "@/components/profile/SteamCard";
 import { LastfmCard } from "@/components/profile/LastfmCard";
 import { CustomStatusPill, NowPlaying, useNowPlaying } from "@/components/profile/NowPlaying";
@@ -54,7 +54,7 @@ import {
   themeOf,
   type ProfileBlock,
   type ProfileRecord,
-} from "@/lib/profile";
+} from "@/shared/lib/profile";
 import {
   BookingBlock,
   NewsletterBlock,
@@ -64,7 +64,7 @@ import {
 import { BookingCard } from "@/components/profile/BookingCard";
 import { VisualWidgetCard } from "@/components/profile/VisualWidgetCard";
 import { DragMarquee } from "@/components/community/DragMarquee";
-import { isVisualWidget } from "@/lib/profile-widgets";
+import { isVisualWidget } from "@/shared/lib/profile-widgets";
 import { CountdownCard } from "@/components/profile/CountdownCard";
 import { toast } from "sonner";
 import { parseBookingConfig } from "@/lib/booking";
@@ -84,7 +84,7 @@ import { parseFaqConfig, parseMapConfig, parsePollConfig } from "@/lib/interacti
 import { parseGalleryConfig } from "@/lib/gallery";
 import { parseSocialGridConfig } from "@/lib/social-grid";
 import { SocialPlatformIcon } from "@/lib/social-icons";
-import { PLATFORM_LABEL, formatFollowers } from "@/lib/social-verify";
+import { PLATFORM_LABEL, formatFollowers } from "@/shared/lib/social-verify";
 import { formatReach } from "@/lib/total-reach";
 import { FavoritesShowcase } from "@/components/profile/FavoritesShowcase";
 import { ProfileTimeline } from "@/components/profile/ProfileTimeline";

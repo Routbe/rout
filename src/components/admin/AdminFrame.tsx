@@ -3,7 +3,7 @@ import { ExternalLink, LogOut, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { RoutLogo } from "@/shared/components/RoutLogo";
 import { Button } from "@/shared/ui/button";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { AdminPortalNav } from "./AdminPortalNav";
 import type { PortalFrameProps } from "@/shared/components/PortalContext";

@@ -37,7 +37,7 @@ export const getPublicWorkspace = createServerFn({ method: "GET" })
     const studio = studioRaw && workspaceStudioIsPublic(studioRaw) ? studioRaw : null;
     const { relMeHrefs } = await import("./relme-links");
     // rel="me" vouches for an account: only proven rows (db/0304); none before 0304 exists.
-    const { hasSchemaFeature } = await import("./schema-features.server");
+    const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
     const relRows = (await hasSchemaFeature("0304")
       ? await sql`select * from public.rout_public_workspace_relme_verified(${data.slug})`.catch(() => [])
       : []) as { platform: string; username: string }[];

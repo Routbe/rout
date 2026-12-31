@@ -64,7 +64,7 @@ import { LOCALES, LOCALE_LABELS, useI18n } from "@/shared/i18n";
 import { useLanguagePreference } from "@/hooks/useLanguagePreference";
 import { i18n as trI18n } from "@/shared/i18n";
 import { InterfaceThemePicker } from "@/components/settings/InterfaceThemeSwitcher";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { ACCOUNT_SECTIONS, SETTINGS_PORTALS, resolveSettingsView, settingsHref, type SettingsView } from "@/lib/settings-portal";
 
 /** /studio/account — three portals: Profiel & Account, Beveiliging & Enclave, Sessie & Activiteit. */

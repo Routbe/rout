@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isReservedName } from "@/shared/lib/reserved-brands";
-import { isReservedHandle } from "./profile";
+import { isReservedHandle } from "@/shared/lib/profile";
 import { isValidWorkspaceSlug, matrixWorkspaceSlug, randomSlugSuffix } from "./workspace-rules";
 
 describe("brand protection", () => {

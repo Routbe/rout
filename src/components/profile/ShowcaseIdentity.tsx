@@ -6,7 +6,7 @@ import type { ShowcaseCard } from "@/lib/showcase.functions";
 import { showcaseDisplay } from "@/lib/showcase-display";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
 import { avatarShapeStyle, fontPairingOf, nameAccentStyle } from "@/lib/profile-display";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import { AvatarFrameWrapper } from "./AvatarFrameWrapper";
 import { BadgeBackdrop } from "./BadgeBackdrop";
 import { CreatorBadgeIcon } from "./CreatorBadgeIcon";

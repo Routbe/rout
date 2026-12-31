@@ -1,5 +1,5 @@
 import { BarChart3, Globe, Link2, Palette, Settings } from "lucide-react";
-import { BLOCK_KINDS } from "@/lib/profile";
+import { BLOCK_KINDS } from "@/shared/lib/profile";
 import type { RangeOption, StudioTabDef } from "@/types/profile-editor";
 
 /**

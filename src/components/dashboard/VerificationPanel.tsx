@@ -16,7 +16,7 @@ import {
 } from "@/shared/ui/dialog";
 import { db } from "@/lib/db/client";
 import { useAuth } from "@/hooks/useAuth";
-import { DONATION_PLANS, euro, type DonationPlan } from "@/lib/profile";
+import { DONATION_PLANS, euro, type DonationPlan } from "@/shared/lib/profile";
 import { clampContribution, contributionErrorKey, minContributionCents } from "@/lib/contributions";
 import { useI18n } from "@/shared/i18n";
 import { formatDateTime } from "@/shared/lib/format";
@@ -48,9 +48,9 @@ import {
   methodPriceCents,
   priceAfterPromo,
   type PromoDiscount,
-} from "@/lib/checkout-pricing";
+} from "@/shared/lib/checkout-pricing";
 import { DEFAULT_PRICING, type PricingSettings } from "@/shared/lib/pricing-settings";
-import { getPricingSettings } from "@/lib/pricing.functions";
+import { getPricingSettings } from "@/shared/platform/pricing.functions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import {
   Command,

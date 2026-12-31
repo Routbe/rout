@@ -3,7 +3,7 @@ import { GIFT_MAIL_RULE, giftDiscount, requireGiftActivation, type GiftIssueInpu
 import { createGiftOrder, markGiftCardPaid } from "./gift-cards.server";
 import { generatePromoCode } from "./promo-admin.server";
 import { sendMail } from "@/emails/send.server";
-import { logPromoEvent } from "./promo.server";
+import { logPromoEvent } from "@/shared/platform/promo.server";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
 const copy = {

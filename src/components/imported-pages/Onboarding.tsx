@@ -17,7 +17,7 @@ import { cn } from "@/shared/lib/utils";
 import { checkHandleAvailability, suggestHandlesFromEmailAddress } from "@/lib/bootstrap.functions";
 import { claimHandle, getMyHandle } from "@/lib/claim.functions";
 import { saveStudioProfile } from "@/lib/studio-profile.functions";
-import { PROFILE_THEMES, themeOf, type ProfileBlock, type ProfileRecord } from "@/lib/profile";
+import { PROFILE_THEMES, themeOf, type ProfileBlock, type ProfileRecord } from "@/shared/lib/profile";
 import { DEFAULT_DISPLAY_PREFS, TYPOGRAPHY_STYLES, type Typography } from "@/lib/profile-display";
 import { handleLengthMessage, normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 import { strictHandleIssue } from "@/shared/lib/handle-validation";

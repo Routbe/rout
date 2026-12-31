@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INTERFACE_THEME_KEY } from "@/lib/internal-interface-theme";
+import { INTERFACE_THEME_KEY } from "@/shared/lib/internal-interface-theme";
 const location = vi.hoisted(() => ({ path: "/studio", routes: ["/studio"] }));
 vi.mock("@tanstack/react-router", () => ({
   useMatches: ({ select }: { select: (matches: { routeId: string }[]) => unknown }) => select(location.routes.map(routeId => ({ routeId }))),
   useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) => select({ location: { pathname: location.path } }),
 }));
-import { ThemeProvider, useTheme } from "./useTheme";
+import { ThemeProvider, useTheme } from "@/shared/hooks/useTheme";
 function Controls() {
   const { interfaceTheme, setInterfaceTheme } = useTheme();
   return <><output>{interfaceTheme}</output><button onClick={() => setInterfaceTheme("glass")}>Creator</button><button onClick={() => setInterfaceTheme("mechanical")}>Sovereign</button></>;

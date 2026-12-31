@@ -114,7 +114,7 @@ async function resolve(
   try {
     // EU resolvers only (doh-eu.server); any failure is null = fail
     // closed, exactly as with the previous single-resolver path.
-    const { dohQuery } = await import("./doh-eu.server");
+    const { dohQuery } = await import("@/shared/platform/doh-eu.server");
     const j = await dohQuery(host, type, { signal, timeoutMs: 3000 });
     if (j.status !== 0) return null;
     const want = type === "A" ? 1 : 28;

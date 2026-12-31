@@ -1,5 +1,5 @@
 import { Moon, Sun, Monitor } from "lucide-react";
-import { useTheme, ThemeMode } from "@/hooks/useTheme";
+import { useTheme, ThemeMode } from "@/shared/hooks/useTheme";
 import { cn } from "@/shared/lib/utils";
 
 interface ThemeToggleProps {

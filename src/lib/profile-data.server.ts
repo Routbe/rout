@@ -108,7 +108,7 @@ export async function writeProfileSettings(userId: string, input: ProfileSetting
     if (!entitlement.entitled) {
       throw new Error("handle_requires_paid");
     }
-    const { isHandleAvailableFor } = await import("./handle-namespace.server");
+    const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
     if (requested && !(await isHandleAvailableFor(requested, userId))) {
       throw new Error("That handle is already taken.");
     }

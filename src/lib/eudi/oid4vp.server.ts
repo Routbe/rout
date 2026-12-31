@@ -19,7 +19,7 @@ const token32 = () => b64uEncode(crypto.getRandomValues(new Uint8Array(32)));
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
 
 async function ready(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0294");
 }
 

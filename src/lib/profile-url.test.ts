@@ -11,7 +11,7 @@ import {
   URL_STYLES,
   type UrlStyle,
 } from "./profile-url";
-import { isReservedHandle, RESERVED_HANDLES } from "./profile";
+import { isReservedHandle, RESERVED_HANDLES } from "@/shared/lib/profile";
 
 /**
  * End-to-end routing contract for the flexible profile URL.

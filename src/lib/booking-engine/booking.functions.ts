@@ -51,7 +51,7 @@ export const holdBookingSlot = createServerFn({ method: "POST" })
       altcha: z.string().max(4000).nullable().optional(),
     }).parse(input))
   .handler(async ({ data }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("bookings");
     const { hitRateLimit, sha256Hex } = await import("@/shared/platform/rate-limit-db.server");
     const ip = await visitorIp();
     // Fail-closed per-IP and per-event-type caps plus a burned
@@ -106,7 +106,7 @@ export const getHostBookingKeys = createServerFn({ method: "GET" })
 export const createBooking = createServerFn({ method: "POST" })
   .inputValidator(parseBookingRequest)
   .handler(async ({ data }) => {
-    await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
+    await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("bookings");
     const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const ip = await visitorIp();
     const rl = await hitRateLimit("booking_create", ip, { limit: 10, windowSec: 3600 }, { failClosed: true });

@@ -11,7 +11,7 @@ import { postPresence } from "@/lib/ephemeral.functions";
 import { MICRO_TEXT_MAX, PULSE_ALIGNS, PULSE_BGS, PULSE_FONTS, PULSE_STICKERS, presenceKey, spotlightCandidates, type PulseAlign, type PulseBg, type PulseFont, type StatusInput } from "@/lib/presence";
 import { pendingStatuses, savePending, removePending } from "@/lib/presence-local";
 import { shareStoryFile, supportsStoryShare } from "@/lib/qa/native-share";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 import { ProceduralStoryBackground } from "./ProceduralStoryBackground";
 import { PulseText } from "@/components/presence/PulseText";
 import { cn } from "@/shared/lib/utils";

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { parseDisplayPrefs } from "@/lib/profile-display";
 import { ogSvg, type OgBadge, type OgAvatarShape } from "@/lib/og-card";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import { profileSurface } from "@/lib/profile-surface";
 import { fontPairingOf } from "@/lib/profile-design";
 import { ogHeadingFont } from "@/lib/og-fonts";

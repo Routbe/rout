@@ -80,7 +80,7 @@ export async function treasuryAccount(): Promise<TreasuryAccount | null> {
 }
 
 async function ready(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0293");
 }
 

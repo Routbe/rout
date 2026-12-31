@@ -11,7 +11,7 @@ import type { ProfileDisplayPrefs } from "@/lib/profile-display";
 import { Switch } from "@/shared/ui/switch";
 import { PresenceComposer } from "@/components/qa/PresenceComposer";
 import { ActivePulses } from "@/components/presence/ActivePulses";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 import type { ReactNode } from "react";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;

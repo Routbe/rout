@@ -10,7 +10,7 @@ import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { getProfileShareUrl, styledProfilePath, type UrlStyle } from "@/lib/profile-url";
 import { type ProfileDisplayPrefs } from "@/lib/profile-display";
-import { type ProfileBlock } from "@/lib/profile";
+import { type ProfileBlock } from "@/shared/lib/profile";
 import { cn } from "@/shared/lib/utils";
 import { VerifiedModal } from "./VerifiedModal";
 import { BadgeCheck, Clock } from "lucide-react";

@@ -29,7 +29,7 @@ vi.mock("@/shared/platform/neon", () => {
   };
   return { sql: run, withDbContext: (c: { userId: string }, fn: () => unknown) => ctx.run(c, fn) };
 });
-vi.mock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
+vi.mock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
 vi.mock("@/lib/verification.server", () => ({ stripeKey: () => null }));
 
 const MEMBER = "00000000-0000-4000-8000-0000000003a1";

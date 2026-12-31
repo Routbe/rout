@@ -11,7 +11,7 @@ import { holderMatchesLegalName } from "./legal-name-match";
 const FIELDS = ["legal_first_name", "legal_last_name"] as const;
 
 async function live(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return (await hasSchemaFeature("0287")) && (await hasSchemaFeature("0290"));
 }
 
@@ -23,7 +23,7 @@ async function live(): Promise<boolean> {
  * buffers; the copies made here are wiped by sealProfileField. False (nothing written) before 0287.
  */
 export async function storeSealedLegalName(userId: string, name: { first: Uint8Array; last: Uint8Array }): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0287"))) return false;
   if (!name.first.length || !name.last.length) return false;
   const { kekProvider } = await import("@/lib/kek/kek-provider.server");
@@ -125,7 +125,7 @@ export async function withOwnLegalNameParts<T>(
   use: (name: { first: string; last: string }) => T,
 ): Promise<T | null> {
   try {
-    const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+    const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
     if (!(await hasSchemaFeature("0287"))) return null;
     const { sql } = await import("@/shared/platform/neon");
     const [row] = (await sql`select legal_first_name_sealed as f, legal_last_name_sealed as l

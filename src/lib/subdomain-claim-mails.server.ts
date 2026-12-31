@@ -1,5 +1,5 @@
 /** Subdomain-claim mails (admin + member) via the shared MailAdapter (`sendMail`). Server-only. */
-import { escapeMailParam } from "@/lib/mail-param-escape";
+import { escapeMailParam } from "@/shared/lib/mail-param-escape";
 
 export type ClaimMailStatus = "sent" | "failed" | "failed_brevo_key" | "failed_network";
 export interface ClaimMailResult { status: ClaimMailStatus; error: string | null }

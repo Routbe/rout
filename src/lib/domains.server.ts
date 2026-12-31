@@ -6,7 +6,7 @@
  * (which is not available there). No US resolver sees these queries.
  */
 import { sql } from "@/shared/platform/neon";
-import { dohQuery } from "./doh-eu.server";
+import { dohQuery } from "@/shared/platform/doh-eu.server";
 import { DOMAIN_CNAME_TARGET } from "./domain-targets";
 
 type Row = Record<string, unknown>;

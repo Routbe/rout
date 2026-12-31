@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ProfileQrApplyContext, ProfileQrDesignContext } from "@/lib/qr-design-bridge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { HANDLE_MIN_LENGTH, handleIssue, normalizeHandle, profilePath } from "@/lib/profile";
+import { HANDLE_MIN_LENGTH, handleIssue, normalizeHandle, profilePath } from "@/shared/lib/profile";
 import { i18n as trI18n } from "@/shared/i18n";
 
 interface Props {

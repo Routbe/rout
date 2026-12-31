@@ -22,7 +22,7 @@ export const savePricingSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { savePricing } = await import("./pricing-settings.server");
+    const { savePricing } = await import("@/shared/platform/pricing-settings.server");
     const saved = await savePricing(
       {
         baseCents: data.baseCents,

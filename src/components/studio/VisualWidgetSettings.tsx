@@ -8,7 +8,7 @@ import { Switch } from "@/shared/ui/switch";
 import { Slider } from "@/shared/ui/slider";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
-import { BLOCK_SIZES, type BlockSize } from "@/lib/profile";
+import { BLOCK_SIZES, type BlockSize } from "@/shared/lib/profile";
 import {
   checkWidgetUrl,
   countdownDays,
@@ -18,7 +18,7 @@ import {
   type VisualWidgetKind,
   type WidgetConfig,
   type WidgetPlace,
-} from "@/lib/profile-widgets";
+} from "@/shared/lib/profile-widgets";
 import { searchWidgetPlaces } from "@/lib/visual-widgets.functions";
 
 interface Props {

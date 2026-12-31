@@ -18,7 +18,7 @@ import {
   parseLegalName,
   toStorageHandle,
   type HandleBuilderConfig,
-} from "./verified-handle-builder";
+} from "@/shared/lib/verified-handle-builder";
 import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 
 type Row = Record<string, unknown>;
@@ -72,7 +72,7 @@ export async function activateVerifiedRootHandle(
     return { ok: true, handle: current, aliasHandle: null };
   }
 
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   let chosen: string | null = null;
   for (const candidate of candidates) {
     if (await isHandleAvailableFor(candidate, userId)) {
@@ -84,7 +84,7 @@ export async function activateVerifiedRootHandle(
 
   // De oude (gratis) naam blijft bestaan als /u/-pagina.
   const { preserveFreeAliasHandle, ensureFreeAliasProfile } = await import(
-    "./alias-profile.server"
+    "@/lib/alias-profile.server"
   );
   const preserved = await preserveFreeAliasHandle(userId, current);
   if (!preserved.ok) await ensureFreeAliasProfile(userId, { seed: name });
@@ -110,7 +110,7 @@ export async function activateVerifiedRootHandle(
  * in één databasetransactie geclaimd (public.rout_claim_verified_root_handle).
  * ------------------------------------------------------------------------- */
 
-import type { HandleCandidate, LegalHandleTiers, VerifiedHandleRejection } from "./verified-handle-builder";
+import type { HandleCandidate, LegalHandleTiers, VerifiedHandleRejection } from "@/shared/lib/verified-handle-builder";
 
 export type VerifiedHandleOptions =
   | {
@@ -128,7 +128,7 @@ export type ClaimVerifiedHandleResult =
   | { ok: false; reason: VerifiedHandleRejection | "identity_required" | "name_unavailable" | "not_ready" | "cooldown" | "failed" };
 
 async function registryReady(): Promise<boolean> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   return hasSchemaFeature("0298");
 }
 
@@ -139,8 +139,8 @@ async function takenRootHandles(handles: string[]): Promise<Set<string>> {
 }
 
 async function tiersFromSealedName(userId: string): Promise<LegalHandleTiers | null> {
-  const { withOwnLegalNameParts } = await import("./kyc/legal-name-vault.server");
-  const { legalHandleTiers } = await import("./verified-handle-builder");
+  const { withOwnLegalNameParts } = await import("@/lib/kyc/legal-name-vault.server");
+  const { legalHandleTiers } = await import("@/shared/lib/verified-handle-builder");
   return withOwnLegalNameParts(userId, (name) => legalHandleTiers(name));
 }
 
@@ -155,7 +155,7 @@ function aliasHasLinks(blocks: unknown): boolean {
 /** Vrije varianten voor het keuzescherm. Alleen na een geslaagde Didit-verificatie. */
 export async function listVerifiedHandleOptions(userId: string): Promise<VerifiedHandleOptions> {
   if (!(await registryReady())) return { ok: false, reason: "not_ready" };
-  const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");
+  const { memberMayHoldRootHandle } = await import("@/lib/kyc/root-handle-gate.server");
   if (!(await memberMayHoldRootHandle(userId))) return { ok: false, reason: "identity_required" };
   const tiers = await tiersFromSealedName(userId);
   if (!tiers) return { ok: false, reason: "name_unavailable" };
@@ -212,12 +212,12 @@ export async function claimVerifiedRootHandle(
   opts: { copyLinks: boolean; hideAlias: boolean },
 ): Promise<ClaimVerifiedHandleResult> {
   if (!(await registryReady())) return { ok: false, reason: "not_ready" };
-  const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");
+  const { memberMayHoldRootHandle } = await import("@/lib/kyc/root-handle-gate.server");
   if (!(await memberMayHoldRootHandle(userId))) return { ok: false, reason: "identity_required" };
   const tiers = await tiersFromSealedName(userId);
   if (!tiers) return { ok: false, reason: "name_unavailable" };
   const taken = await takenRootHandles(allHandles(tiers));
-  const { validateChosenFromTiers } = await import("./verified-handle-builder");
+  const { validateChosenFromTiers } = await import("@/shared/lib/verified-handle-builder");
   const { isProtectedPublicSlug, isReservedSlug } = await import("@/shared/lib/reserved-slugs");
   const verdict = validateChosenFromTiers(tiers, rawHandle, {
     isTaken: (h) => taken.has(h),
@@ -230,7 +230,7 @@ export async function claimVerifiedRootHandle(
   const rows = (await sql`select username from public.profiles where id = ${userId}::uuid limit 1`) as Row[];
   const current = (rows[0]?.["username"] as string | null) ?? null;
   if (current && current.toLowerCase() !== handle) {
-    const { preserveFreeAliasHandle } = await import("./alias-profile.server");
+    const { preserveFreeAliasHandle } = await import("@/lib/alias-profile.server");
     await preserveFreeAliasHandle(userId, current).catch(() => undefined);
   }
 

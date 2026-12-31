@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api_/wallet/key")({
         if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers });
         const { isVerifiedMember } = await import("@/lib/wallet/wallet-verified.server");
         if (!(await isVerifiedMember(user.id))) return Response.json({ error: "not_verified" }, { status: 403, headers });
-        const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+        const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
         if (!(await isPlatformFeatureEnabled("wallet"))) return Response.json({ error: "feature_disabled" }, { status: 403, headers });
         const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "wallet-key", { limit: 10, windowSec: 60 });

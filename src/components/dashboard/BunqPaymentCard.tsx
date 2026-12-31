@@ -1,7 +1,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { useI18n } from "@/shared/i18n";
 
 interface BunqPaymentCardProps {

@@ -1,5 +1,5 @@
 import { StudioSectionIcon } from "@/components/studio/StudioSectionIcon";
-import { PROFILE_THEMES } from "@/lib/profile";
+import { PROFILE_THEMES } from "@/shared/lib/profile";
 import {
   BACKGROUND_STYLES,
   GRADIENT_PRESETS,

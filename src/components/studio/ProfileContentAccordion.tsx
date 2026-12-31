@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui/button";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { ProfileLinksManager } from "@/components/dashboard/editor/ProfileLinksManager";
 import { AddComponentModal } from "@/components/studio/AddComponentModal";
-import { scheduledBlocks, type ProfileBlock, type ProfileLinkMode } from "@/lib/profile";
+import { scheduledBlocks, type ProfileBlock, type ProfileLinkMode } from "@/shared/lib/profile";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { ProfileImportCard } from "./ProfileImportCard";
 import { Switch } from "@/shared/ui/switch";

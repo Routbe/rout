@@ -598,7 +598,7 @@ export async function activateVerification(paymentId: string, providerRef: strin
     const { ensureFreeAliasProfile } = await import("./alias-profile.server");
     await ensureFreeAliasProfile(userId);
     if (hasLegalName) {
-      const { activateVerifiedRootHandle } = await import("./verified-root-handle.server");
+      const { activateVerifiedRootHandle } = await import("@/shared/platform/verified-root-handle.server");
       await activateVerifiedRootHandle(
         userId,
         profileRows[0]?.["verified_legal_name"] as string | null,

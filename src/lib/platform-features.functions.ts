@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 /** Public: which platform features are on (no personal data), for hiding disabled UI. */
 export const getPlatformFeatures = createServerFn({ method: "GET" }).handler(async () => {
-  const { readPlatformFeatures } = await import("./platform-features.server");
+  const { readPlatformFeatures } = await import("@/shared/platform/platform-features.server");
   return readPlatformFeatures();
 });
 

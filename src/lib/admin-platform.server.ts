@@ -3,7 +3,7 @@
  * Server-only; every caller is checked with assertAdminRole first.
  */
 import { sql } from "@/shared/platform/neon";
-import { isReservedHandle } from "./profile";
+import { isReservedHandle } from "@/shared/lib/profile";
 
 type Row = Record<string, unknown>;
 const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);

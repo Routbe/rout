@@ -14,7 +14,7 @@ import {
   videoEmbed,
   type VisualWidgetKind,
   type WidgetConfig,
-} from "@/lib/profile-widgets";
+} from "@/shared/lib/profile-widgets";
 import { weatherStateFromCode } from "@/lib/ambient-weather";
 import { galleryImageSrc, proxied } from "@/lib/image-proxy-rules";
 import { getWidgetWeather } from "@/lib/visual-widgets.functions";

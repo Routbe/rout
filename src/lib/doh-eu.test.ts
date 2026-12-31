@@ -5,7 +5,7 @@ import {
   dohQuery,
   dohWireUrl,
   encodeDohQuery,
-} from "./doh-eu.server";
+} from "@/shared/platform/doh-eu.server";
 
 const nameBytes = (name: string) => [
   ...name.split(".").flatMap((l) => [l.length, ...Buffer.from(l)]),

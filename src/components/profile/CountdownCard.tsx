@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { countdownParts, countdownTarget } from "@/lib/profile";
+import { countdownParts, countdownTarget } from "@/shared/lib/profile";
 import { DynStyle } from "@/shared/components/DynStyle";
 
 /**

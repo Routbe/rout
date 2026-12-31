@@ -10,6 +10,6 @@ export const getReferralAnalytics = createServerFn({ method: "GET" })
       .select("username")
       .eq("id", context.userId)
       .maybeSingle();
-    const { fetchReferralAnalytics } = await import("./monitoring.server");
+    const { fetchReferralAnalytics } = await import("@/lib/monitoring.server");
     return fetchReferralAnalytics(context.userId, (profile?.username as string | null) ?? null);
   });

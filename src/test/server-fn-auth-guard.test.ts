@@ -75,7 +75,7 @@ const PUBLIC_SERVER_FNS = new Set([
   "src/lib/parent.functions.ts#getParentView",
   "src/lib/parent.functions.ts#setParentQaLevel",
   "src/lib/parent.functions.ts#startParentPayment",
-  "src/lib/pricing.functions.ts#getPricingSettings",
+  "src/shared/platform/pricing.functions.ts#getPricingSettings",
   "src/lib/questions.functions.ts#getQaPublic",
   "src/lib/recovery/recovery-login.functions.ts#openRecoveryLogin",
   "src/lib/recovery/recovery-login.functions.ts#startRecoveryLogin",

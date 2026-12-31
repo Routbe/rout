@@ -4,7 +4,7 @@ import { useI18n } from "@/shared/i18n";
 import { FeedbackPanel } from "@/components/studio/FeedbackPanel";
 import { FediverseProfileField } from "@/components/dashboard/FediverseProfileField";
 import { EventsPanel } from "@/components/studio/EventsPanel";
-import { isProfileSectionKind, PROFILE_SECTION_LABELS } from "@/lib/profile-section-blocks";
+import { isProfileSectionKind, PROFILE_SECTION_LABELS } from "@/shared/lib/profile-section-blocks";
 import { integrationById } from "@/lib/integrations-catalog";
 import { ProfileWidgetsAccordion } from "@/components/studio/ProfileWidgetsAccordion";
 import { ensureStudioWidget } from "@/lib/studio-widget-rules";
@@ -109,7 +109,7 @@ import {
   resolveLinkMode,
   type ProfileBlock,
   type ProfileRecord,
-} from "@/lib/profile";
+} from "@/shared/lib/profile";
 import { normalizeDesignLayers } from "@/lib/design-layers";
 import { cityFromBadge } from "@/lib/ambient-weather";
 import { ConversionCoachFab } from "@/components/studio/ConversionCoachFab";

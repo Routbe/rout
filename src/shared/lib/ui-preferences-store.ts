@@ -1,7 +1,7 @@
 import {
   COLOR_MODE_KEY, DEFAULT_UI_PREFERENCES, INTERFACE_THEME_KEY, MATERIAL_COOKIE, MODE_COOKIE,
   parseColorMode, parseInterfaceTheme, parseUiCookies, type UiPreferences,
-} from "@/lib/internal-interface-theme";
+} from "@/shared/lib/internal-interface-theme";
 
 /** Device-wide preference store shared by the document shell and ThemeProvider. */
 type Listener = () => void;

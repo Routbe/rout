@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { db } from "@/lib/db/client";
-import { handleIssue, handleRuleHint, normalizeHandle } from "@/lib/profile";
+import { handleIssue, handleRuleHint, normalizeHandle } from "@/shared/lib/profile";
 import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { HandleErrorBanner } from "@/shared/components/HandleValidationMessage";

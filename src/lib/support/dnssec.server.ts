@@ -40,7 +40,7 @@ export async function dnssecStatus(domain: string, fetcher: typeof fetch = fetch
   let state: DnssecState = "unknown";
   if (fetcher === fetch) {
     try {
-      const { dohQuery } = await import("../doh-eu.server");
+      const { dohQuery } = await import("@/shared/platform/doh-eu.server");
       const r = await dohQuery(d, "SOA", { timeoutMs: 3000 });
       state = r.status !== 0 ? "unknown" : r.ad ? "valid" : "unsigned";
     } catch { state = "unknown"; }

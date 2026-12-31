@@ -5,11 +5,11 @@ import { isReservedSlug } from "@/shared/lib/reserved-slugs";
  * Kept deliberately small: handle + identity + an ordered list of blocks.
  */
 import { handleRuleMessage, type HandleRuleContext } from "@/shared/lib/handle-rules";
-import type { PublicSocialLink } from "./social-verify";
+import type { PublicSocialLink } from "@/shared/lib/social-verify";
 import { verifiedHandleError } from "@/shared/lib/verified-handle";
 import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
-import { isVisualWidget } from "./profile-widgets";
-import { isProfileSectionKind } from "./profile-section-blocks";
+import { isVisualWidget } from "@/shared/lib/profile-widgets";
+import { isProfileSectionKind } from "@/shared/lib/profile-section-blocks";
 
 export interface ProfileBlock {
   id: string;

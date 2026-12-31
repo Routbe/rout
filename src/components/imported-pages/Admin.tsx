@@ -38,7 +38,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { toCsv, downloadCsv } from "@/shared/lib/csv";
 import { inboundFailureReason } from "@/lib/payments";
 import {

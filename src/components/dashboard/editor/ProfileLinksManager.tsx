@@ -48,10 +48,10 @@ import {
   type LinkDisplay,
   type ProfileLinkMode,
   type ProfileBlock,
-} from "@/lib/profile";
-import { applySharedPlace, isVisualWidget, sharedWidgetPlace, type VisualWidgetKind } from "@/lib/profile-widgets";
+} from "@/shared/lib/profile";
+import { applySharedPlace, isVisualWidget, sharedWidgetPlace, type VisualWidgetKind } from "@/shared/lib/profile-widgets";
 import { VisualWidgetSettings } from "@/components/studio/VisualWidgetSettings";
-import { isProfileSectionKind } from "@/lib/profile-section-blocks";
+import { isProfileSectionKind } from "@/shared/lib/profile-section-blocks";
 import { BlockRulesPopover } from "@/components/studio/BlockRulesPopover";
 import { BookingBlockSettings } from "@/components/dashboard/BookingBlockSettings";
 import { GalleryBlockSettings } from "@/components/dashboard/GalleryBlockSettings";

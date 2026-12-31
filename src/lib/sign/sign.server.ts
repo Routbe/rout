@@ -24,7 +24,7 @@ export type SignRequestSummary = { id: string; status: SignStatus; createdAt: st
 export class SignError extends Error {}
 
 async function ready(): Promise<void> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (!(await hasSchemaFeature("0290"))) throw new SignError("unavailable");
 }
 

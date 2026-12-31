@@ -7,7 +7,7 @@
 import { sql } from "@/shared/platform/neon";
 import { sendMail } from "@/emails/send.server";
 import { asEmailLanguage, type EmailLanguage } from "@/emails/template-ids";
-import { isPromoAvailable, logPromoEvent, normalizePromoCode } from "./promo.server";
+import { isPromoAvailable, logPromoEvent, normalizePromoCode } from "@/shared/platform/promo.server";
 
 export interface CreatePromoInput {
   code?: string | null;

@@ -36,7 +36,7 @@ export const startBunqVerification = createServerFn({ method: "POST" })
     if (!legal.ok) return { ok: false as const, reason: legal.reason };
 
     const { clampContribution } = await import("./contributions");
-    const { resolvePromo } = await import("./promo.server");
+    const { resolvePromo } = await import("@/shared/platform/promo.server");
     const { bestPriceCents } = await import("./referral-discount.server");
 
     const donationPlan = normalizeDonationPlan(data.donationPlan ?? "none");
@@ -63,7 +63,7 @@ export const startBunqVerification = createServerFn({ method: "POST" })
       const { activateVerification } = await import("./verification.server");
       await activateVerification(payment.id, `promo:${promo?.code ?? "free"}`);
       if (promo) {
-        const { recordPromoRedemption } = await import("./promo.server");
+        const { recordPromoRedemption } = await import("@/shared/platform/promo.server");
         await recordPromoRedemption(promo.code);
       }
       return { ok: true as const, free: true as const, reference, totalCents };

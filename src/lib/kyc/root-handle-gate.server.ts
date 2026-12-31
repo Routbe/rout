@@ -4,7 +4,7 @@ import { rootHandleAllowed, type DiditEvidence } from "./root-handle-gate";
 export async function memberMayHoldRootHandle(userId: string): Promise<boolean> {
   try {
     const { sql } = await import("@/shared/platform/neon");
-    const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+    const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
     const attestations = (await hasSchemaFeature("0288"))
       ? ((await sql`select provider, evidence, has_legal_identity from public.verified_identity_nullifiers
            where user_id = ${userId}::uuid`) as DiditEvidence["attestations"])

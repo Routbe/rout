@@ -11,7 +11,7 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { Link } from "@/shared/lib/router-compat";
 import type { LucideIcon } from "lucide-react";

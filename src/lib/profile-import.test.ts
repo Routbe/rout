@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blockFromUrl, mergeImportedBlocks, parseProfileImport, sanitizeImportedBlock, IMPORT_MAX_BLOCKS } from "./profile-import";
-import type { ProfileBlock } from "./profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 
 describe("profile import", () => {
   it("restores blocks, name and subtitle from a ROUT export", () => {

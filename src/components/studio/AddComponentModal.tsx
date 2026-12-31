@@ -12,8 +12,8 @@ import { getMyPresence, setSpotifyPresenceVisible } from "@/lib/presence.functio
 import { IntegrationVault } from "./IntegrationVault";
 import { SocialVerifyPanel } from "@/components/dashboard/SocialVerifyPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { isProfileSectionKind } from "@/lib/profile-section-blocks";
-import { BLOCK_KINDS } from "@/lib/profile";
+import { isProfileSectionKind } from "@/shared/lib/profile-section-blocks";
+import { BLOCK_KINDS } from "@/shared/lib/profile";
 import { SocialPlatformIcon } from "@/lib/social-icons";
 import { VideoBlockDialog } from "./VideoBlockDialog";
 import { ProUpgradeModal } from "./ProUpgradeModal";

@@ -1,7 +1,7 @@
 import { hasProfilePro } from "./profile-entitlements";
 import { isHandleBlock, normalizeSocialHandle } from "./social-handles";
 import { sql } from "@/shared/platform/neon";
-import { isReservedHandle, normalizeHandle } from "@/lib/profile";
+import { isReservedHandle, normalizeHandle } from "@/shared/lib/profile";
 import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 
 /**
@@ -201,7 +201,7 @@ export async function writeStudioProfile(userId: string, input: StudioProfileInp
   }
 
   // Eén gedeelde naamruimte: root-handles, root-domeinnamen én aliashandles.
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (!(await isHandleAvailableFor(username, userId))) throw new Error("handle_taken");
 
   // Geverifieerde accounts blijven aan hun wettelijke naam gekoppeld: de handle
@@ -296,7 +296,7 @@ export async function isHandleFree(rawHandle: string, userId: string | null) {
   const username = normalizeHandle(rawHandle);
   if (!username) return { ok: false, reason: "invalid" as const };
   if (isReservedHandle(username)) return { ok: false, reason: "reserved" as const };
-  const { isHandleAvailableFor } = await import("./handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   if (await isHandleAvailableFor(username, userId)) return { ok: true, reason: null };
   return { ok: false, reason: "taken" as const };
 }

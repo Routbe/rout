@@ -442,7 +442,7 @@ export async function changeAliasHandle(opts: {
   const { sql } = await import("@/shared/platform/neon");
   const { normalizeHandleForStorage } = await import("@/shared/lib/handle-rules");
   const { strictHandleIssue } = await import("@/shared/lib/handle-validation");
-  const { isReservedHandle } = await import("./profile");
+  const { isReservedHandle } = await import("@/shared/lib/profile");
 
   const handle = normalizeHandleForStorage(opts.handle);
   if (!handle) return { ok: false as const, reason: "Alias cannot be empty." };
@@ -854,7 +854,7 @@ export async function fetchTransactionsPage(opts: {
 
 /** "Jan De Vries" (bank name) → free handle suggestions for name matching. */
 export async function suggestHandlesFromBankName(bankName: string): Promise<string[]> {
-  const { isHandleFree } = await import("./onboarding.server");
+  const { isHandleFree } = await import("@/shared/platform/onboarding.server");
   const clean = bankName
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -947,7 +947,7 @@ export async function reprocessInboundPayment(eventId: string, adminId: string) 
       .maybeSingle();
     const { ensureFreeAliasProfile } = await import("@/lib/alias-profile.server");
     await ensureFreeAliasProfile(payment.user_id);
-    const { activateVerifiedRootHandle } = await import("@/lib/verified-root-handle.server");
+    const { activateVerifiedRootHandle } = await import("@/shared/platform/verified-root-handle.server");
     await activateVerifiedRootHandle(
       payment.user_id,
       (named as { verified_legal_name?: string | null } | null)?.verified_legal_name ?? null,

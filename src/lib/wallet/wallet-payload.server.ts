@@ -70,7 +70,7 @@ export async function generateWalletPayload(
     if (opts.space === undefined && !r?.["root"]) opts = { ...opts, space: "alias" };
     handle = pick;
   }
-  const { themeOf } = await import("@/lib/profile");
+  const { themeOf } = await import("@/shared/lib/profile");
   const base = walletOrigin();
   const build = async (p: Record<string, unknown>, space: "root" | "alias") =>
     walletCardPayload(

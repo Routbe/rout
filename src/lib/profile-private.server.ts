@@ -6,7 +6,7 @@
  * used (src/test/private-profile-columns.test.ts keeps every other module off them).
  */
 import { currentDbUserId, sql, withDbContext } from "@/shared/platform/neon";
-import { hasSchemaFeature } from "@/lib/schema-features.server";
+import { hasSchemaFeature } from "@/shared/platform/schema-features.server";
 
 export type PrivateProfile = {
   email: string | null;
@@ -46,9 +46,9 @@ export async function exportMyProfileRow(userId: string): Promise<Record<string,
       const row = rows[0]?.row ?? null;
       if (!row) return null;
       // A1 (db/0287): the owner's export shows sealed fields opened, never ciphertext or indexes.
-      const { sealedBytesFromJson, withoutSealedColumns } = await import("./profile-private/sealed-profile");
-      const { openProfileRowOne } = await import("./profile-private/sealed-profile.server");
-      const { PRIVATE_PROFILE_FIELDS } = await import("./profile-private/field-seal");
+      const { sealedBytesFromJson, withoutSealedColumns } = await import("@/lib/profile-private/sealed-profile");
+      const { openProfileRowOne } = await import("@/lib/profile-private/sealed-profile.server");
+      const { PRIVATE_PROFILE_FIELDS } = await import("@/lib/profile-private/field-seal");
       const opened = await openProfileRowOne(sealedBytesFromJson(row), PRIVATE_PROFILE_FIELDS);
       return opened ? withoutSealedColumns(opened) : null;
     }

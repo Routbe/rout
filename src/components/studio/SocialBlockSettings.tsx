@@ -7,7 +7,7 @@ import { useI18n } from "@/shared/i18n";
 import { Switch } from "@/shared/ui/switch";
 import { getSocialBlockStatus, toggleSocialBlockFollowers } from "@/lib/social-block.functions";
 import { saveSocialLink, verifySocialOwnership } from "@/lib/social-verify.functions";
-import { isSocialPlatform } from "@/lib/social-verify";
+import { isSocialPlatform } from "@/shared/lib/social-verify";
 import { authClient } from "@/shared/lib/auth-client";
 
 export function SocialBlockSettings({ platform, handle }: { platform: string; handle: string }) {

@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api_/v1/workspaces/commit")({
           throw e;
         }
         try {
-          await (await import("@/lib/platform-features.server")).assertPlatformFeature("workspaces");
+          await (await import("@/shared/platform/platform-features.server")).assertPlatformFeature("workspaces");
         } catch {
           return json({ error: "workspaces_disabled" }, 403);
         }

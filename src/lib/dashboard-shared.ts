@@ -7,7 +7,7 @@
  * profile location badge. Spotify uses the one shared Live Presence link.
  */
 import { cityFromBadge } from "./ambient-weather";
-import { sharedWidgetPlace } from "./profile-widgets";
+import { sharedWidgetPlace } from "@/shared/lib/profile-widgets";
 
 export type DashboardCitySource = "dashboard" | "widget" | "profile" | "none";
 

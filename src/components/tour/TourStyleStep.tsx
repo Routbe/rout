@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { ROUT_PRESETS } from "@/lib/profile-design";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import { useI18n } from "@/shared/i18n";
 import { cn } from "@/shared/lib/utils";
 import { DynStyle } from "@/shared/components/DynStyle";

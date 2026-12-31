@@ -67,7 +67,7 @@ function toMine(r: Row): MyIntegration {
 export async function ssoHandles(userId: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const { listIdentities } = await import("./identities.server");
+    const { listIdentities } = await import("@/lib/identities.server");
     const ids = await listIdentities(userId);
     for (const id of ids) {
       const p = id.provider.toLowerCase();

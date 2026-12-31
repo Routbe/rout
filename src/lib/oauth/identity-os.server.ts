@@ -9,7 +9,7 @@ import type { IdentityOsInput } from "./identity-os-scopes";
 import { ageVectorFromFloor } from "@/lib/kyc/age-vector";
 
 export async function readIdentityOsInput(userId: string, legalName: IdentityOsInput["legalName"]): Promise<IdentityOsInput> {
-  const { hasSchemaFeature } = await import("@/lib/schema-features.server");
+  const { hasSchemaFeature } = await import("@/shared/platform/schema-features.server");
   if (await hasSchemaFeature("0290")) {
     const { sql, withDbContext } = await import("@/shared/platform/neon");
     const row = await withDbContext({ userId, workspaceId: null }, async () =>

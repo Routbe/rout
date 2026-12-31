@@ -5,7 +5,7 @@
  * normal autosave then writes it to the private draft through the same
  * server-side validation as any manual edit. Nothing is published directly.
  */
-import { BLOCK_KINDS, newBlockId, type ProfileBlock } from "./profile";
+import { BLOCK_KINDS, newBlockId, type ProfileBlock } from "@/shared/lib/profile";
 
 export type ImportSource = "rout" | "linkstack";
 

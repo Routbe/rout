@@ -9,14 +9,14 @@ import {
   priceAfterPromo,
   type CheckoutMethod,
   type PromoDiscount,
-} from "./checkout-pricing";
+} from "@/shared/lib/checkout-pricing";
 
 export async function bestPriceCents(
   method: CheckoutMethod,
   promo: PromoDiscount | null,
   userId: string,
 ): Promise<number> {
-  const { getPricing } = await import("./pricing-settings.server");
+  const { getPricing } = await import("@/shared/platform/pricing-settings.server");
   const pricing = await getPricing();
   const promoPrice = priceAfterPromo(method, promo, pricing);
   try {

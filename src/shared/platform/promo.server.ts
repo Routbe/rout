@@ -1,4 +1,4 @@
-import type { PromoDiscount } from "./checkout-pricing";
+import type { PromoDiscount } from "@/shared/lib/checkout-pricing";
 import { sql } from "@/shared/platform/neon";
 
 /**

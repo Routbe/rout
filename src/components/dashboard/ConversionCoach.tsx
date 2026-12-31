@@ -1,6 +1,6 @@
 import { AlertTriangle, Lightbulb, MoveVertical } from "lucide-react";
 import { conversionTips } from "@/lib/conversion-coach";
-import type { ProfileBlock } from "@/lib/profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 
 const ICON = {
   warning: AlertTriangle,

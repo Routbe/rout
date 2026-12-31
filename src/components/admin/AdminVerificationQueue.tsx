@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { StatusBadge } from "@/components/admin/AdminPrimitives";
-import { euro } from "@/lib/profile";
+import { euro } from "@/shared/lib/profile";
 import { adminToastError, TIER_BADGE } from "@/lib/admin-format";
 import { logQuietly } from "@/shared/lib/notify";
 import { parseRoutReference } from "@/shared/lib/reference-parser";

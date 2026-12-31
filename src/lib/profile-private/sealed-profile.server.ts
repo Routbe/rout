@@ -6,7 +6,7 @@
  * writes carry only ciphertext and blind indexes, reads decrypt in this process, and lookups
  * compare blind indexes. Plaintext never goes back into Neon.
  */
-import { hasSchemaFeature } from "@/lib/schema-features.server";
+import { hasSchemaFeature } from "@/shared/platform/schema-features.server";
 import type { IndexedProfileField, IndexOnlyField, PrivateProfileField } from "./field-seal";
 import { withProfileFieldKeys } from "./field-keys.server";
 import { bidxColumn, indexCandidates, indexOnlyValue, isIndexed, openProfileRow, sealedColumn, sealProfilePatch, type ProfileFieldValues } from "./sealed-profile";

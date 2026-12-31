@@ -7,7 +7,7 @@ export const listReservedBrandReleases = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { listBrandReleases } = await import("./reserved-brands.server");
+    const { listBrandReleases } = await import("@/shared/platform/reserved-brands.server");
     return listBrandReleases();
   });
 
@@ -19,6 +19,6 @@ export const releaseReservedBrand = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdminRole } = await import("./admin.server");
     await assertAdminRole(context.userId);
-    const { releaseBrand } = await import("./reserved-brands.server");
+    const { releaseBrand } = await import("@/shared/platform/reserved-brands.server");
     return releaseBrand(context.userId, data);
   });

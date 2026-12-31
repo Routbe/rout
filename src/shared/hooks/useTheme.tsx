@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, ReactNode } from "react";
 import { useMatches, useRouterState } from "@tanstack/react-router";
-import { isInternalInterface, type ColorMode, type InterfaceTheme } from "@/lib/internal-interface-theme";
-import { setUiPreferences } from "@/lib/ui-preferences-store";
-import { useUiPreferences } from "@/hooks/useUiPreferences";
+import { isInternalInterface, type ColorMode, type InterfaceTheme } from "@/shared/lib/internal-interface-theme";
+import { setUiPreferences } from "@/shared/lib/ui-preferences-store";
+import { useUiPreferences } from "@/shared/hooks/useUiPreferences";
 
 /** What the user picked. 'system' follows the OS preference live. */
 export type ThemeMode = ColorMode;

@@ -20,7 +20,7 @@ import {
 } from "@/shared/ui/select";
 import { cn } from "@/shared/lib/utils";
 import { hexToHsl, hslToHex } from "@/lib/color-hsl";
-import { themeOf } from "@/lib/profile";
+import { themeOf } from "@/shared/lib/profile";
 import {
   BUTTON_RADII,
   BUTTON_EFFECTS,

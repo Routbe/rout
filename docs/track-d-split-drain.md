@@ -75,3 +75,53 @@ package.json/README carry it; excluded from exports). CI runs
 cargo-vet 0.10.2, cargo-deny 0.19.0, validator, and checksum-pinned
 gitleaks 8.30.1 per export, each with a planted-secret negative first.
 Attribution: ROUT / Delplanche only.
+
+## Batch 8 (Track 4 continuation, same Draft #388)
+
+Measured with the same classifier: admin->os+web **111 -> 93**
+(92 os + 1 web), admin->shared 328 -> 346, shared->os+web **7 -> 6**,
+os->admin 16 unchanged. Ratchet in CI lowered 111 -> 93.
+Standalone subset: admin_clean 13/121 (unchanged: admin entrypoints
+still import the auth boundary), shared_clean 181 -> 201, tsc PASS
+locally and in the CI ratchet-standalone job. Full standalone
+rout-admin tsc remains FAIL by construction while 93 edges remain;
+claiming 0 would require moving privileged code into the shared
+package or inventing unwired ports, which is theatre.
+
+Moved verbatim to src/shared (importers rewritten, no shims):
+platform-features.server, reserved-brands.server, promo.server,
+onboarding.server, pricing-settings.server, pricing.functions,
+verified-root-handle.server, schema-features.server,
+handle-namespace.server, doh-eu.server (platform); profile,
+profile-widgets, profile-section-blocks, social-verify,
+checkout-pricing, mail-param-escape, verified-handle-builder,
+identity-label, internal-interface-theme, ui-preferences-store
+(lib); useTheme/useUiPreferences (hooks); ThemeToggle (components).
+Reverted after dynamic-import recount proved relocation, not drain:
+monitoring.server (dynamic db/admin), profile-private.server
+(dynamic sealed-profile/field-seal), identities.server (dynamic
+better-auth), subdomain-claims.server (dynamic profile-private +
+site-mail). Their edges stay counted below.
+
+### Exact remaining 93, by blocker (not 0)
+
+- Auth boundary, 43: auth/middleware 23, useAuth 5, role-probe 3,
+  second-factor 3 (PHONE_ENCRYPTION_KEY), owner-admin 2
+  (ADMIN_BOOTSTRAP_TOKEN), session 2, quarantine 1, auth.functions 1,
+  useIsAdmin 1, LanguageToggle 1 (via useAuth), TwoFactorSetup 1.
+  Needs the decided admin auth boundary (mTLS+FIDO2 vs id.rout.be
+  OIDC) and a session port; moving it to shared would ship the
+  os session bridge inside rout-admin.
+- Privileged DB / vault, 29: db/admin.server 20, vault/sdm-tap 7,
+  vault-port 1, db/client 1 (gateway policy/execute/session).
+  Needs a privileged-DB port and vault IPC; rout-admin must hold
+  0 vault keys, so shared-package relocation is forbidden.
+- Sealed / attestation / storage, 6: sealed-profile 2,
+  org-attestation 3 (KYC pepper, evidence vault), storage/s3 1
+  (transit envelope). Needs enclave/connector ports.
+- Domain-coupled, 15: subdomain-claims 3, profile-private 3,
+  monitoring 2, chronos 2, invoice-delivery 1, identities 1,
+  env-health 1 (Brevo/Stripe connector-key probes), showcase 1,
+  web PhoneShowcase 1. Needs domain API ports (profile-private
+  sealed reads, mail send, payments, better-auth) or a showcase
+  read-model split.

@@ -6,7 +6,7 @@ import {
   normalizeSocialHandle,
   socialUrl,
 } from "@/lib/social-handles";
-import { brandOf } from "@/lib/profile";
+import { brandOf } from "@/shared/lib/profile";
 import { cn } from "@/shared/lib/utils";
 import { DynStyle } from "@/shared/components/DynStyle";
 

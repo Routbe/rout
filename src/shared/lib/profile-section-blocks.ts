@@ -1,4 +1,4 @@
-import type { ProfileBlock } from "./profile";
+import type { ProfileBlock } from "@/shared/lib/profile";
 export const PROFILE_SECTION_LABELS = { "widget:questions": "Anonieme Inbox", "widget:guestbook": "Prikbord", "widget:badges": "ROUT Badges", "widget:reach": "Totaal Bereik", "widget:youtube": "YouTube Kaart" } as const;
 export type ProfileSectionKind = keyof typeof PROFILE_SECTION_LABELS;
 export function isProfileSectionKind(kind: string): kind is ProfileSectionKind { return Object.prototype.hasOwnProperty.call(PROFILE_SECTION_LABELS, kind); }

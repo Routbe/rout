@@ -1,4 +1,4 @@
-import { applyVisibilityRules, liveStateFromPresence, type BlockVisibilityRule } from "./profile";
+import { applyVisibilityRules, liveStateFromPresence, type BlockVisibilityRule } from "@/shared/lib/profile";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
 
 export type TimelineItem = {

@@ -7,7 +7,7 @@ export const createWalletPass = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ handle: z.string().trim().min(1).max(100).regex(/^@?[\w.-]+$/), space: z.enum(["root", "alias"]).optional() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     if (!(await isPlatformFeatureEnabled("wallet"))) return { ok: false as const, error: "feature_disabled" };
     const { generateWalletPayload, walletOrigin } = await import("./wallet-payload.server");
     const own = await generateWalletPayload(context.userId, { space: data.space, allowAccountId: true });
@@ -41,7 +41,7 @@ export const getMyWalletVault = createServerFn({ method: "GET" })
     const env = process.env as Record<string, string | undefined>;
     const { walletStatus } = await import("./wallet-pass");
     const { smartTapConfig, appleNfcConfig } = await import("./wallet-key");
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     const { generateWalletPayload } = await import("./wallet-payload.server");
     const on = await isPlatformFeatureEnabled("wallet");
     const [root, alias] = await Promise.all([
@@ -75,7 +75,7 @@ export const createVaultPass = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ passType: z.enum(["PUBLIC_PROFILE", "STEALTH", "SMART_TAP_KEY"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const env = process.env as Record<string, string | undefined>;
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     if (!(await isPlatformFeatureEnabled("wallet"))) return { ok: false as const, error: "feature_disabled" };
     const { googleWalletConfig, googleLogoUrl } = await import("./wallet-pass");
     const cfg = googleWalletConfig(env);
@@ -144,7 +144,7 @@ export const setMyCardFront = createServerFn({ method: "POST" })
 /** Public: which wallets can issue passes right now (booleans only, never config values). */
 export const getWalletStatus = createServerFn({ method: "GET" }).handler(async () => {
   const { walletStatus } = await import("./wallet-pass");
-  const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+  const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
   // An admin pause switches both wallets off; the 3D card and vCard stay available.
   if (!(await isPlatformFeatureEnabled("wallet"))) return { apple: false, google: false };
   return walletStatus(process.env as Record<string, string | undefined>);
@@ -339,7 +339,7 @@ export const getMyCardSecurity = createServerFn({ method: "GET" })
     const { cardUnlockedUntil } = await import("./card-unlock.server");
     const [mine, twoFactor, unlockedUntil] = await Promise.all([myRootCard(context.userId), memberHasTwoFactor(context.userId), cardUnlockedUntil(context.userId)]);
     const { walletStatus } = await import("./wallet-pass");
-    const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
+    const { isPlatformFeatureEnabled } = await import("@/shared/platform/platform-features.server");
     const status = (await isPlatformFeatureEnabled("wallet")) ? walletStatus(process.env as Record<string, string | undefined>) : { apple: false, google: false };
     // The private card needs its own server key on top of the Google issuer; profile cards do not.
     const { walletKeyIssuanceReady, walletKeySecrets } = await import("./wallet-key.server");

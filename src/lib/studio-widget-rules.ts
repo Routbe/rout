@@ -1,5 +1,5 @@
-import { newBlockId, type ProfileBlock } from "./profile";
-import { PROFILE_SECTION_LABELS } from "./profile-section-blocks";
+import { newBlockId, type ProfileBlock } from "@/shared/lib/profile";
+import { PROFILE_SECTION_LABELS } from "@/shared/lib/profile-section-blocks";
 
 const SIZED_WIDGET_KINDS = new Set(["live", "audio_player", "media_gallery", "countdown", "newsletter", "feedback", "contact_form", "live_poll"]);
 

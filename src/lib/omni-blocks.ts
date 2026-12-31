@@ -1,5 +1,5 @@
 import {z} from "zod";
-import type {ProfileBlock} from "./profile";
+import type {ProfileBlock} from "@/shared/lib/profile";
 export const omniPresentation=z.object({contentType:z.enum(["link","article","podcast","media"]).optional(),kineticTheme:z.enum(["aurora","glass"]).optional()});
 /** Additive schema: retain existing identity, links, content, scheduling and drafts. */
 export function normalizeOmniBlocks<T extends Record<string,unknown>>(blocks:T[]):T[]{

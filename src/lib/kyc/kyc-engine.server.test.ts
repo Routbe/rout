@@ -73,7 +73,7 @@ vi.mock("@/lib/identity/identity.server", () => ({
     return s;
   },
 }));
-vi.mock("@/lib/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
+vi.mock("@/shared/platform/schema-features.server", () => ({ hasSchemaFeature: async () => true }));
 /** Sealed-name writes: the buffers handed over, the member context, and an optional failure. */
 const vault = vi.hoisted(() => ({ calls: [] as { userId: string; ctx: string | null; first: Uint8Array; last: Uint8Array; plain: string }[], fail: false }));
 vi.mock("./legal-name-vault.server", () => ({

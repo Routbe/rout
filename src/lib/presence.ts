@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { scheduledBlocks, blockHref, type ProfileBlock } from "./profile";
+import { scheduledBlocks, blockHref, type ProfileBlock } from "@/shared/lib/profile";
 import { normalizeSocialGridTarget, parseSocialGridConfig } from "./social-grid";
 
 export const STATUS_HOURS = 24;

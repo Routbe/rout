@@ -124,7 +124,7 @@ export async function claimHandleFor(
    */
   asUser?: DbClient,
 ) {
-  const { normalizeHandle, isHandleFree } = await import("./onboarding.server");
+  const { normalizeHandle, isHandleFree } = await import("@/shared/platform/onboarding.server");
   const { hasValidDigitSuffix } = await import("./handle-suggestions");
   const normalized = normalizeHandle(raw);
   const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");

@@ -15,7 +15,7 @@ export const adminListPlatformFeatures = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     await admin(context.userId);
-    const { listPlatformFeatureRows } = await import("./platform-features.server");
+    const { listPlatformFeatureRows } = await import("@/shared/platform/platform-features.server");
     return listPlatformFeatureRows();
   });
 
@@ -26,7 +26,7 @@ export const adminSetPlatformFeature = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await admin(context.userId);
-    const { setPlatformFeature } = await import("./platform-features.server");
+    const { setPlatformFeature } = await import("@/shared/platform/platform-features.server");
     const { writeAudit } = await import("./admin-assert.server");
     await setPlatformFeature(
       {

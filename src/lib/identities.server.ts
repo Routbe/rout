@@ -141,7 +141,7 @@ async function resolveLabels(accounts: BaAccount[]): Promise<Map<string, string>
   } catch {
     /* tabel nog niet gemigreerd: lui resolven zonder cache */
   }
-  const { pickIdentityLabel, decodeJwtPayload } = await import("./identity-label");
+  const { pickIdentityLabel, decodeJwtPayload } = await import("@/shared/lib/identity-label");
   await Promise.all(
     accounts
       .filter((a) => !out.has(a.id))

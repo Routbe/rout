@@ -1,4 +1,4 @@
-import { normalizeHandle } from "@/lib/profile";
+import { normalizeHandle } from "@/shared/lib/profile";
 import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 

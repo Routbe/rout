@@ -253,7 +253,7 @@ export async function approveInfluencerRequest(
     .filter(Boolean)
     .map((h) => normalizeHandleForStorage(String(h)));
 
-  const { isHandleAvailableFor } = await import("@/lib/handle-namespace.server");
+  const { isHandleAvailableFor } = await import("@/shared/platform/handle-namespace.server");
   let granted: string | null = null;
   for (const candidate of wanted) {
     if (candidate && (await isHandleAvailableFor(candidate, userId))) {
