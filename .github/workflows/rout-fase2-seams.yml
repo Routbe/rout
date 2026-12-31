@@ -21,7 +21,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            gnupg sq qpdf openssl postfix opensmtpd strace
+            gnupg qpdf openssl strace
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sequoia-sq \
+            || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sq
           GITLEAKS_VERSION=8.24.3
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | sudo tar -xz -C /usr/local/bin gitleaks
@@ -38,6 +40,18 @@ jobs:
         run: bash scripts/fase2/chaos.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench
       - name: interop (GnuPG/Sequoia/qpdf/OpenSSL/Postfix/OpenSMTPD)
         run: bash scripts/fase2/interop.sh
+      - name: Postfix config check (sequential; conflicts with OpenSMTPD)
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postfix
+          mkdir -p /tmp/postfix-check
+          printf 'myhostname = mail.routmail.eu\nsmtpd_tls_security_level = encrypt\n' > /tmp/postfix-check/main.cf
+          postfix -c /tmp/postfix-check check && echo "postfix=PASS"
+          sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y postfix
+      - name: OpenSMTPD config check (sequential)
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y opensmtpd
+          printf 'listen on lo port 2525\n' > /tmp/smtpd.conf
+          smtpd -n -f /tmp/smtpd.conf && echo "opensmtpd=PASS"
       - name: clean-room supply chain (cargo-vet / cargo-deny / gitleaks)
         working-directory: crates/rout-fase2-seams
         run: |
