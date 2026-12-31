@@ -3,7 +3,7 @@
 # 53012868262 + 53012862155, head b3286872. Any new stack or a
 # count above the ratchet fails. Flagged != clean: see README.
 canary	1	main.rs:0
-range-old	512	main.rs
+range-old	256	main.rs
 range-fixed	0	-
 aead-seal	0	-
 aead-seal-1k	0	-
