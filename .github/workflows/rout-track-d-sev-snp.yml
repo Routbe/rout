@@ -1,0 +1,64 @@
+name: rout-track-d-sev-snp
+# Track D SEV-SNP verifier (ROUT / Delplanche). Isolated Draft paths only;
+# production gen59 frozen, no merge/deploy/live, no hardware claim.
+on:
+  pull_request:
+    paths:
+      - "crates/rout-sev-snp-verifier/**"
+      - "docs/track-d-sev-snp/**"
+      - ".github/workflows/rout-track-d-sev-snp.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sev-snp-verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain 1.95.0
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: forbid(unsafe_code) gate + direct dependency allowlist
+        run: |
+          for f in crates/rout-sev-snp-verifier/src/lib.rs \
+                   crates/rout-sev-snp-verifier/src/main.rs \
+                   crates/rout-sev-snp-verifier/tests/sev_snp.rs \
+                   crates/rout-sev-snp-verifier/tests/cli.rs; do
+            grep -q '#!\[forbid(unsafe_code)\]' "$f" || { echo "FAIL $f"; exit 1; }
+          done
+          if grep -rn 'unsafe' crates/rout-sev-snp-verifier/src/ | grep -v 'forbid(unsafe_code)'; then
+            echo "FAIL: unsafe token outside forbid"; exit 1
+          fi
+          python3 - <<'PY'
+          import re, pathlib
+          toml = pathlib.Path("crates/rout-sev-snp-verifier/Cargo.toml").read_text()
+          deps = re.findall(r"(?m)^([a-z0-9_-]+) = \{ version", toml)
+          assert sorted(deps) == ["p384", "sha2"], deps
+          print("direct deps OK:", deps)
+          PY
+      - name: fmt + clippy + test (locked, synthetic chain + tamper matrix)
+        working-directory: crates/rout-sev-snp-verifier
+        run: |
+          cargo fmt --check
+          cargo clippy --release --all-targets --locked -- -D warnings
+          cargo test --release --locked
+      - name: CLI negative smoke (garbage inputs must FAIL, exit 1)
+        working-directory: crates/rout-sev-snp-verifier
+        run: |
+          printf garbage > /tmp/x.der
+          set +e
+          ./target/release/rout-sev-snp-verifier --ark /tmp/x.der --ask /tmp/x.der \
+            --vcek /tmp/x.der --report /tmp/x.der \
+            --ark-spki-sha256 "$(printf '00%.0s' $(seq 32))" \
+            --measurement "$(printf '00%.0s' $(seq 48))" \
+            --dm-verity-root "$(printf '00%.0s' $(seq 32))" \
+            --nonce "$(printf '00%.0s' $(seq 32))" \
+            --min-tcb 0,0,0,0 --now 1800000000
+          code=$?
+          set -e
+          echo "exit=$code"
+          test "$code" = "1"
