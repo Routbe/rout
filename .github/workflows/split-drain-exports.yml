@@ -37,7 +37,7 @@ jobs:
       - name: Negative fixture must break the ratchet
         run: |
           set -euo pipefail
-          printf 'import { x } from "@/lib/profile";\nexport const y = x;\n' > src/components/admin/__ratchet_fixture.tsx
+          printf 'import { x } from "@/lib/profile-private.server";\nexport const y = x;\n' > src/components/admin/__ratchet_fixture.tsx
           if python3 tools/split-drain/recount.py --max 93 > /dev/null; then
             echo "ratchet accepted a planted admin->os edge" >&2; exit 1
           fi
