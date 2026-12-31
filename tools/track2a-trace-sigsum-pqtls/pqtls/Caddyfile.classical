@@ -2,7 +2,7 @@
 # A classical-only curves list removes X25519MLKEM768; an MLKEM-only
 # client MUST fail against this server or the PQ proof is vacuous.
 {
-	auto_https off
+	auto_https disable_redirects
 	admin off
 }
 

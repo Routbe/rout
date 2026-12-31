@@ -3,7 +3,7 @@
 # listed explicitly (or the line removed entirely). tls internal = local
 # test certificate for CI only, never production. ROUT / Delplanche.
 {
-	auto_https off
+	auto_https disable_redirects
 	admin off
 }
 

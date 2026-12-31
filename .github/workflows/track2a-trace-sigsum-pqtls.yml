@@ -130,6 +130,7 @@ jobs:
         working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/caddy-pq-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-pq-config"
+          "$RUNNER_TEMP/caddy" validate --config Caddyfile.pq --adapter caddyfile
           "$RUNNER_TEMP/caddy" run --config Caddyfile.pq --adapter caddyfile > "$RUNNER_TEMP/caddy-pq.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/caddy-pq.pid"
           for i in $(seq 1 30); do
@@ -137,13 +138,15 @@ jobs:
             sleep 1
             [ "$i" = 30 ] && { cat "$RUNNER_TEMP/caddy-pq.log"; exit 1; }
           done
-          "$RUNNER_TEMP/pqtls" dial localhost:18443 x25519
+          "$RUNNER_TEMP/pqtls" dial localhost:18443 x25519 || { cat "$RUNNER_TEMP/caddy-pq.log"; exit 1; }
           kill "$(cat "$RUNNER_TEMP/caddy-pq.pid")"
+          cat "$RUNNER_TEMP/caddy-pq.log"
 
       - name: "Caddy classical-only edge: MLKEM-only dial must FAIL (negative)"
         working-directory: tools/track2a-trace-sigsum-pqtls/pqtls
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/caddy-classical-data" XDG_CONFIG_HOME="$RUNNER_TEMP/caddy-classical-config"
+          "$RUNNER_TEMP/caddy" validate --config Caddyfile.classical --adapter caddyfile
           "$RUNNER_TEMP/caddy" run --config Caddyfile.classical --adapter caddyfile > "$RUNNER_TEMP/caddy-classical.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/caddy-classical.pid"
           for i in $(seq 1 30); do
@@ -151,5 +154,6 @@ jobs:
             sleep 1
             [ "$i" = 30 ] && { cat "$RUNNER_TEMP/caddy-classical.log"; exit 1; }
           done
-          "$RUNNER_TEMP/pqtls" dial localhost:18444 mlkem expect-fail
+          "$RUNNER_TEMP/pqtls" dial localhost:18444 mlkem expect-fail || { cat "$RUNNER_TEMP/caddy-classical.log"; exit 1; }
           kill "$(cat "$RUNNER_TEMP/caddy-classical.pid")"
+          cat "$RUNNER_TEMP/caddy-classical.log"
