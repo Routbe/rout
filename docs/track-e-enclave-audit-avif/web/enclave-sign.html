@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ROUT — Owner device-enclave Leg2 signing</title>
+<style>body{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;line-height:1.5}textarea,input{width:100%}button{margin:.5rem .5rem .5rem 0;padding:.6rem 1rem}pre{white-space:pre-wrap;word-break:break-all;background:#111;color:#eee;padding:1rem}</style>
+</head>
+<body>
+<h1>ROUT — Owner device-enclave Leg2</h1>
+<p>ROUT / Delplanche. Je private key blijft in de enclave van dit toestel
+(WebAuthn platform-authenticator). Deze pagina ziet hem nooit, laadt niets
+externs (CSP <code>default-src 'none'</code>) en werkt alleen via https op
+het echte rpId-domein. User-verification (biometrie/PIN) is verplicht.</p>
+
+<h2>1. Credential aanmaken (eenmalig)</h2>
+<button id="create">Credential aanmaken (platform, ES256, UV verplicht)</button>
+
+<h2>2. Challenge tekenen</h2>
+<label>Credential-id (base64url, uit stap 1)<input id="cred" autocomplete="off"></label>
+<label>Challenge (base64url, uit <code>rout-enclave-leg2 challenge</code>)
+<textarea id="challenge" rows="3"></textarea></label>
+<button id="sign">Tekenen met enclave</button>
+<button id="download" disabled>assertion.json downloaden</button>
+<pre id="out">Nog niets gedaan.</pre>
+
+<script>
+"use strict";
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+const unb64u = s => Uint8Array.from(atob(s.replaceAll("-","+").replaceAll("_","/")), c => c.charCodeAt(0));
+const out = document.getElementById("out");
+let lastAssertion = null;
+
+document.getElementById("create").onclick = async () => {
+  try {
+    const cred = await navigator.credentials.create({publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: {id: location.hostname, name: "ROUT"},
+      user: {id: crypto.getRandomValues(new Uint8Array(16)), name: "owner", displayName: "ROUT owner"},
+      pubKeyCredParams: [{type: "public-key", alg: -7}], // ES256 only
+      authenticatorSelection: {authenticatorAttachment: "platform",
+        userVerification: "required", residentKey: "preferred"},
+      attestation: "direct", timeout: 120000,
+    }});
+    document.getElementById("cred").value = b64u(cred.rawId);
+    out.textContent = JSON.stringify({
+      credential_id_b64url: b64u(cred.rawId),
+      attestation_object_b64url: b64u(cred.response.attestationObject),
+      client_data_json_b64url: b64u(cred.response.clientDataJSON),
+      note: "Pin credential-id + COSE public key in de policy. hardware_claim blijft false tot de attestation-keten apart geverifieerd is."
+    }, null, 2);
+  } catch (e) { out.textContent = "AFGEKEURD/FOUT: " + e; }
+};
+
+document.getElementById("sign").onclick = async () => {
+  try {
+    const assertion = await navigator.credentials.get({publicKey: {
+      challenge: unb64u(document.getElementById("challenge").value.trim()),
+      rpId: location.hostname,
+      allowCredentials: [{type: "public-key",
+        id: unb64u(document.getElementById("cred").value.trim())}],
+      userVerification: "required", timeout: 120000,
+    }});
+    lastAssertion = {
+      id: b64u(assertion.rawId), type: assertion.type,
+      response: {
+        authenticatorData: b64u(assertion.response.authenticatorData),
+        clientDataJSON: b64u(assertion.response.clientDataJSON),
+        signature: b64u(assertion.response.signature),
+        userHandle: assertion.response.userHandle ? b64u(assertion.response.userHandle) : null,
+      },
+    };
+    document.getElementById("download").disabled = false;
+    out.textContent = JSON.stringify(lastAssertion, null, 2);
+  } catch (e) { out.textContent = "AFGEKEURD/FOUT: " + e; }
+};
+
+document.getElementById("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(lastAssertion)], {type: "application/json"}));
+  a.download = "assertion.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+</script>
+</body>
+</html>

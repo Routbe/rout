@@ -1,0 +1,61 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "architectures": [
+    "SCMP_ARCH_X86_64",
+    "SCMP_ARCH_AARCH64"
+  ],
+  "comment": "ROUT enclave verifier: file read + stdout only. No network, no exec, no ptrace, no mount. Enforced in CI by scripts/track-e/seccomp_run.py (libseccomp); production via systemd SystemCallFilter with the same allowlist.",
+  "syscalls": [
+    {
+      "names": [
+        "read",
+        "write",
+        "openat",
+        "close",
+        "fstat",
+        "newfstatat",
+        "lseek",
+        "mmap",
+        "munmap",
+        "mprotect",
+        "brk",
+        "exit",
+        "exit_group",
+        "rt_sigaction",
+        "rt_sigprocmask",
+        "sigaltstack",
+        "set_tid_address",
+        "set_robust_list",
+        "rseq",
+        "prlimit64",
+        "getrandom",
+        "clock_gettime",
+        "getcwd",
+        "readlink",
+        "access",
+        "faccessat",
+        "ioctl",
+        "poll",
+        "ppoll",
+        "sched_getaffinity",
+        "getpid",
+        "gettid",
+        "futex",
+        "madvise",
+        "arch_prctl",
+        "pread64",
+        "writev",
+        "readv",
+        "statx",
+        "uname",
+        "getuid",
+        "geteuid",
+        "getgid",
+        "getegid",
+        "sysinfo"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    }
+  ]
+}

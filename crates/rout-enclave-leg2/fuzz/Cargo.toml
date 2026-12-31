@@ -1,0 +1,20 @@
+[package]
+name = "rout-enclave-leg2-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rout-enclave-leg2 = { path = ".." }
+
+[[bin]]
+name = "parse_parsers"
+path = "fuzz_targets/parse_parsers.rs"
+test = false
+doc = false
+
+[workspace]
