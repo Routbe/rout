@@ -195,3 +195,108 @@ fn mutant_model_reports_are_printed_and_caught() {
         );
     }
 }
+
+#[test]
+fn protocol_model_reports_are_exact() {
+    // Pinned from CI run 53023673729 annotations. Any successor /
+    // invariant mutation that changes the reachable state space
+    // breaks one of these exact figures.
+    let expected: Vec<(&str, Report)> = vec![
+        (
+            "cutover-abort",
+            Report {
+                states: 444,
+                transitions: 1684,
+                max_depth: 10,
+                violation: None,
+            },
+        ),
+        (
+            "envoy-rollback",
+            Report {
+                states: 228,
+                transitions: 832,
+                max_depth: 10,
+                violation: None,
+            },
+        ),
+        (
+            "openbao-lease-fencing",
+            Report {
+                states: 3096,
+                transitions: 16284,
+                max_depth: 12,
+                violation: None,
+            },
+        ),
+        (
+            "shamir-recovery",
+            Report {
+                states: 1424,
+                transitions: 12776,
+                max_depth: 10,
+                violation: None,
+            },
+        ),
+    ];
+    assert_eq!(all_reports(), expected);
+}
+
+#[test]
+fn mutant_model_reports_are_exact() {
+    use rout_models::{Cutover, CutoverMutant, Envoy, EnvoyMutant};
+    assert_eq!(
+        explore(&Cutover(CutoverMutant::DualWriter)),
+        Report {
+            states: 444,
+            transitions: 1684,
+            max_depth: 10,
+            violation: Some(("two writers with different epochs", 4)),
+        }
+    );
+    assert_eq!(
+        explore(&Cutover(CutoverMutant::AbortAfterPonr)),
+        Report {
+            states: 468,
+            transitions: 1773,
+            max_depth: 10,
+            violation: Some(("rollback after point of no return", 6)),
+        }
+    );
+    assert_eq!(
+        explore(&Cutover(CutoverMutant::IgnoreDrift)),
+        Report {
+            states: 684,
+            transitions: 2586,
+            max_depth: 10,
+            violation: Some(("promoted despite verify drift", 4)),
+        }
+    );
+    assert_eq!(
+        explore(&Envoy(EnvoyMutant::ActivateUnhealthy)),
+        Report {
+            states: 792,
+            transitions: 2988,
+            max_depth: 15,
+            violation: Some(("served a health-bad/unproven version", 4)),
+        }
+    );
+    assert_eq!(
+        explore(&Envoy(EnvoyMutant::RollbackToUnproven)),
+        Report {
+            states: 660,
+            transitions: 2557,
+            max_depth: 12,
+            violation: Some(("served a health-bad/unproven version", 1)),
+        }
+    );
+    assert_eq!(
+        explore(&Envoy(EnvoyMutant::ServePartial)),
+        Report {
+            states: 792,
+            transitions: 2988,
+            max_depth: 13,
+            violation: Some(("served a partially-applied config", 2)),
+        }
+    );
+}
