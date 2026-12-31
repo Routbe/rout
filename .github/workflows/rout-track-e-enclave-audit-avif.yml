@@ -53,7 +53,7 @@ jobs:
               assert [c["bom-ref"] for c in new["components"]] == [c["bom-ref"] for c in old["components"]], f
               print(f, len(new["components"]), "components, refs match committed")
           PY
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: track-e-sbom
           path: /tmp/sbom-out/*.cdx.json
@@ -78,7 +78,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: AVIF generate + decode-verify + truncated negative
         run: bash scripts/track-e/avif-generate.sh docs/track-e-enclave-audit-avif/assets/rout-mark-1024.png avif-out
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: track-e-avif
           path: |
