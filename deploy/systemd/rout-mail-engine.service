@@ -1,0 +1,129 @@
+# ROUT MAIL zero-disk engine (draft unit, gen59 frozen, not
+# installed anywhere by this change).
+#
+# Defence in depth, three independent layers:
+#   1. This unit: systemd sandboxing (mount/user/net
+#      namespaces, syscall filter, capability drop).
+#   2. The process itself: Landlock + seccomp-bpf +
+#      PR_SET_DUMPABLE=0 + RLIMIT_CORE=0 + mlockall via
+#      crates/rout-kernel-sandbox, applied before hostile
+#      input is parsed. ROUT_REQUIRE_MLOCKALL=1 makes mlock
+#      failure fatal here because this unit grants the
+#      headroom (LimitMEMLOCK + CAP_IPC_LOCK ambient).
+#   3. The engine: RAM-only proxy core, no disk writes in
+#      code. Zero-disk is enforced by 1+2 even if 3 regresses.
+[Unit]
+Description=ROUT MAIL zero-disk engine (ROUT / Delplanche)
+Documentation=https://rout.be
+After=network-online.target rout-mail-engine.socket
+Requires=rout-mail-engine.socket
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/lib/rout/rout-mail-engine
+Environment=ROUT_REQUIRE_MLOCKALL=1
+Restart=on-failure
+RestartSec=2s
+WatchdogSec=30s
+TimeoutStopSec=15s
+KillSignal=SIGTERM
+
+# Identity: ephemeral user, no login, no home.
+DynamicUser=yes
+User=rout-mail
+Group=rout-mail
+SupplementaryGroups=
+UMask=0077
+RemoveIPC=yes
+
+# Capabilities: only IPC_LOCK (mlockall under
+# ROUT_REQUIRE_MLOCKALL). Socket activation removes the need
+# for NET_BIND_SERVICE. Everything else is dropped and the
+# bounding set is empty apart from the ambient grant.
+AmbientCapabilities=CAP_IPC_LOCK
+CapabilityBoundingSet=CAP_IPC_LOCK
+NoNewPrivileges=yes
+SecureBits=keep-caps-locked noroot-locked no-setuid-fixup-locked
+
+# Filesystem: strict read-only OS, no writable path at all.
+# Zero-disk means exactly that: no StateDirectory, no
+# CacheDirectory, no LogsDirectory, no PrivateTmp tmpfs to
+# write mail bodies into. Logs go to the journal via stdout.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Even /tmp is a fresh empty tmpfs the daemon's Landlock
+# domain cannot write to; PrivateTmp only isolates the view.
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=yes
+DevicePolicy=closed
+DeviceAllow=/dev/null rw
+# getrandom(2) is the only entropy path.
+
+# Namespaces and personality.
+PrivateUsers=yes
+PrivateNetwork=no
+# Network namespace stays shared (SMTP in/out); address
+# families and IP rules below carry the restriction.
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+# No AF_UNIX: journal/notify use inherited fds, and the
+# seccomp profile refuses AF_UNIX socket creation anyway.
+IPAddressDeny=any
+# Production fills in the upstream MX relay addresses here;
+# the draft unit denies all egress until that review.
+# IPAddressAllow=<upstream-mx>/32
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+KeyringMode=private
+
+# Syscalls: systemd-level filter as the outer layer. The
+# in-process seccomp allowlist is stricter (argument-filtered
+# socket/clone/prctl/mmap); this layer exists so a future
+# binary regression still cannot mount, load modules, ptrace
+# or reboot. @system-service minus the dangerous sets.
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @module @obsolete @debug @cpu-emulation @keyring
+# landlock_*/seccomp are in no systemd syscall set; without
+# this line the outer filter would block the in-process
+# sandbox from installing itself. @resources (setrlimit for
+# RLIMIT_CORE=0) and @privileged/@memlock (mlockall) stay
+# allowed for the same reason; systemd-analyze flags both,
+# intentionally. execve stays allowed at this layer because
+# systemd installs its filter before exec-ing the daemon;
+# the in-process filter denies every later execve EACCES.
+SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self seccomp
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+
+# Resource ceilings. Core dumps off at every layer.
+LimitCORE=0
+LimitMEMLOCK=infinity
+LimitNOFILE=4096
+LimitNPROC=64
+TasksMax=64
+MemoryMax=1G
+MemorySwapMax=0
+# MemorySwapMax=0: secret pages must never reach swap even
+# if mlockall regresses; cgroup swap is refused outright.
+CPUQuota=200%
+
+# stdin/stdout are the journal, never files.
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rout-mail-engine
+
+[Install]
+WantedBy=multi-user.target

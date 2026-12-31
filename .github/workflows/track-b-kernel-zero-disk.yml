@@ -1,0 +1,131 @@
+# Track B kernel zero-disk: Landlock + seccomp-bpf proof.
+# Real kernel refusals on the runner, not unit-test theatre:
+# the probe attempts /tmp writes and execve under each layer
+# and asserts EACCES / SIGSYS. A runner kernel without
+# Landlock reports BLOCKED and FAILS this gate.
+name: track-b-kernel-zero-disk
+
+on:
+  pull_request:
+    paths:
+      - "crates/rout-kernel-sandbox/**"
+      - "crates/rout-mail-engine/**"
+      - "tools/rout-edge-tcb/**"
+      - "deploy/systemd/**"
+      - "scripts/track-b/**"
+      - "docs/track-b-kernel-zero-disk.md"
+      - ".github/workflows/track-b-kernel-zero-disk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: track-b-kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    name: kernel sandbox probe + systemd units
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Kernel + Landlock ABI (evidence, not assumption)
+        run: |
+          uname -a
+          cat /sys/kernel/security/lsm || true
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        working-directory: crates/rout-kernel-sandbox
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        working-directory: crates/rout-kernel-sandbox
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Unit tests (BPF structure, ABI masks, arena)
+        working-directory: crates/rout-kernel-sandbox
+        run: cargo test --locked
+      - name: Negative kernel gate (Landlock/seccomp EACCES + SIGSYS)
+        working-directory: crates/rout-kernel-sandbox
+        run: |
+          cargo build --release --locked --bin rout-kernel-probe
+          ../../scripts/track-b/kernel_negative.sh target/release/rout-kernel-probe
+      - name: systemd unit exposure scores
+        run: |
+          set -euo pipefail
+          for unit in rout-mail-engine rout-edge-activate; do
+            systemd-analyze security --offline=true "deploy/systemd/$unit.service" \
+              | tee "/tmp/$unit.security"
+          done
+          python3 - <<'PY'
+          import re, sys
+          limits = {"rout-mail-engine": 2.0, "rout-edge-activate": 1.0}
+          for unit, limit in limits.items():
+              text = open(f"/tmp/{unit}.security").read()
+              m = re.search(r"Overall exposure level.*?: ([0-9.]+)", text)
+              if not m:
+                  print(f"FAIL {unit}: no exposure score parsed"); sys.exit(1)
+              score = float(m.group(1))
+              print(f"{unit} exposure={score} limit={limit}")
+              if score > limit:
+                  print(f"FAIL {unit} exposure above limit"); sys.exit(1)
+          print("PASS systemd exposure scores")
+          PY
+
+  mail-engine:
+    name: rout-mail-engine wired self-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: crates/rout-mail-engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are failures)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (unit + e2e, unchanged engine behaviour)
+        run: cargo test --locked
+      - name: Daemon self-check under full sandbox
+        run: |
+          cargo build --release --locked --bin rout-mail-engine
+          ./target/release/rout-mail-engine --self-check
+          printf 'EHLO ci.routmail.eu\r\nQUIT\r\n' | ./target/release/rout-mail-engine
+
+  edge-activate:
+    name: rout-edge-activate wired pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: tools/rout-edge-tcb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --no-self-update
+          rustc -vV
+      - name: Format check
+        run: cargo fmt --check
+      # No clippy -D warnings here: #381 code carries 12
+      # pre-existing clippy errors and its own workflow does
+      # not gate on clippy. Fixing those is #381 scope, not
+      # Track B; fmt + tests + pipeline are this job's gate.
+      - name: Tests (unchanged gate behaviour)
+        run: cargo test --locked
+      - name: Fixture ACCEPT + tamper refusal under sandbox
+        run: bash ci/pipeline.sh

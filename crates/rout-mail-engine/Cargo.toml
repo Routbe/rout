@@ -31,6 +31,15 @@ aes = { version = "=0.9.4", default-features = false }
 x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"] }
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"] }
 
+# Track B kernel zero-disk: the daemon binary applies
+# Landlock+seccomp via this path dependency. The library
+# itself stays Sans-IO/forbid(unsafe); only src/bin uses it.
+rout-kernel-sandbox = { path = "../rout-kernel-sandbox" }
+
+[[bin]]
+name = "rout-mail-engine"
+path = "src/bin/rout-mail-engine.rs"
+
 [dev-dependencies]
 # Test-only RSA key generation RNG (already transitive via rsa).
 getrandom = { version = "=0.4.4" }
