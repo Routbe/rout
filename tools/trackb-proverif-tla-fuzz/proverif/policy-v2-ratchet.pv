@@ -51,13 +51,16 @@ free pin4: bitstring.
 free sigfail: bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
-reduc forall m: bitstring, k: bitstring;
-  checksign(sign(m, k), pk(k)) = m
-otherwise forall s: bitstring, q: bitstring;
-  checksign(s, q) = sigfail.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail.
 fun cat(bitstring, bitstring): bitstring.
-reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
-reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
 fun h(bitstring): bitstring.
 
 event LogBound(bitstring, bitstring).

@@ -9,23 +9,28 @@ free secret: bitstring [private].
 free sigfail: bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
-reduc forall m: bitstring, k: bitstring;
-  checksign(sign(m, k), pk(k)) = m
-otherwise forall s: bitstring, q: bitstring;
-  checksign(s, q) = sigfail.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail.
 fun kem_pk(bitstring): bitstring.
 fun kem_enc(bitstring, bitstring): bitstring.
 fun kem_ss(bitstring): bitstring [private].
-reduc forall sk: bitstring, r: bitstring;
-  kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
+fun kem_dec(bitstring, bitstring): bitstring
+  reduc forall sk: bitstring, r: bitstring;
+    kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
 fun kdf(bitstring, bitstring, bitstring): bitstring [private].
 fun aead_enc(bitstring, bitstring, bitstring): bitstring.
-reduc forall k: bitstring, m: bitstring, a: bitstring;
-  aead_dec(aead_enc(k, m, a), k, a) = m.
+fun aead_dec(bitstring, bitstring, bitstring): bitstring
+  reduc forall k: bitstring, m: bitstring, a: bitstring;
+    aead_dec(aead_enc(k, m, a), k, a) = m.
 fun h(bitstring): bitstring.
 fun cat(bitstring, bitstring): bitstring.
-reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
-reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
 event SenderSent(bitstring, bitstring, bitstring, bitstring).
 event RecipientAccepted(bitstring, bitstring, bitstring, bitstring).
 
