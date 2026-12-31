@@ -117,6 +117,15 @@ Models exclusions (run 53024920495: 159/171 = 92.98% before these):
   reachable graph; a future transition that makes those states
   reachable must remove these exclusions.
 
+- `src/lib.rs:574 delete !` (Shamir residue clearing
+  `if !t.crashed && m != ResidueOnCrash`): `residue` can only become
+  true in the ResidueOnCrash mutant model, where the second conjunct
+  is false under both the original and the mutant; in every other
+  model `residue` is always false, so clearing it on crash instead
+  of restart changes no reachable state. Equivalent on the reachable
+  graph (survived exact pinned reports for all Shamir models,
+  run 53027256894: models 164/165 = 99.39% before this exclusion).
+
 Any other survivor in CI is a real failure until killed or documented
 here with the same per-mutant justification.
 
