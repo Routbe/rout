@@ -1,4 +1,5 @@
 import { safeOrTerm } from "@/shared/lib/search-term";
+import { adminRepository } from "@/shared/ports/admin-ports";
 /**
  * Server-only reader for the admin contact-form overview. Every export assumes
  * the caller was already proven to hold the `admin` role (checked in
@@ -29,7 +30,7 @@ export interface ContactQuery {
 }
 
 export async function fetchContactSubmissions(q: ContactQuery): Promise<ContactSubmissionRow[]> {
-  const { dbAdmin } = await import("@/lib/db/admin.server");
+  const dbAdmin = adminRepository();
 
   let query = dbAdmin
     .from("contact_submissions")

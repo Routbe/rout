@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 const pricingSchema = z.object({
   baseCents: z.number().int().min(0).max(1_000_000),

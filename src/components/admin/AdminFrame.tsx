@@ -1,16 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, LogOut, Shield } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
+import { AdminLanguageToggle, useAdminSession } from "@/shared/ports/admin-ports";
 import { RoutLogo } from "@/shared/components/RoutLogo";
 import { Button } from "@/shared/ui/button";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
-import { LanguageToggle } from "@/components/LanguageToggle";
 import { AdminPortalNav } from "./AdminPortalNav";
 import type { PortalFrameProps } from "@/shared/components/PortalContext";
 import { cn } from "@/shared/lib/utils";
 
 export function AdminFrame({ children, heading, width }: PortalFrameProps) {
-  const { user, signOut } = useAuth();
+  const { user, signOut } = useAdminSession();
   return (
     <div className="flex min-h-screen flex-col bg-background" data-shell="admin" data-hardware-ui>
       <header className="sticky top-0 z-50 border-b border-border bg-background">
@@ -18,7 +17,7 @@ export function AdminFrame({ children, heading, width }: PortalFrameProps) {
           <Link to="/admin" aria-label="ROUT beheer"><RoutLogo size={28} /></Link>
           <span className="flex items-center gap-2 text-sm font-medium"><Shield className="size-4 text-primary" aria-hidden /> Beheerportaal</span>
           <div className="ml-auto flex items-center gap-2">
-            <LanguageToggle /><ThemeToggle />
+            <AdminLanguageToggle /><ThemeToggle />
             <Button asChild variant="ghost" size="icon"><a href="https://rout.be" target="_blank" rel="noopener noreferrer" aria-label="Open publieke website" title="Open publieke website"><ExternalLink /></a></Button>
             {user && <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Uitloggen" title="Uitloggen"><LogOut /></Button>}
           </div>

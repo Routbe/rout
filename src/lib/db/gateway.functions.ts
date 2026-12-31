@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { QueryDescriptor, QueryResult, RpcDescriptor } from "./types";
-import { querySchema } from "./query-schema";
+import type { QueryDescriptor, QueryResult, RpcDescriptor } from "@/shared/platform/db-types";
+import { querySchema } from "@/shared/platform/db-query-schema";
 
 /**
  * The single door between the browser and Neon.

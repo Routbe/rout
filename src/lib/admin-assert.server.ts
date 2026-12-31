@@ -8,6 +8,7 @@
  * the public bundle (bundle leak gate).
  */
 import { sql } from "@/shared/platform/neon";
+import { sessionAuthPort } from "@/shared/ports/admin-ports";
 
 type Row = Record<string, unknown>;
 
@@ -31,7 +32,7 @@ export async function assertAdminRole(userId: string) {
 
 /** Admin surfaces answer only once the admin has 2FA switched on. */
 async function assertAdminTwoFactor(userId: string) {
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
   const { adminAccessDecision, ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
   if (adminAccessDecision(true, await memberTwoFactorEnabled(userId)) !== "allow") {
     throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });

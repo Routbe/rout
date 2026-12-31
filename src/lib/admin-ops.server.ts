@@ -7,7 +7,9 @@ import { safeOrTerm } from "@/shared/lib/search-term";
  * Privacy: scan rows only ever contain a coarse device / browser / OS label —
  * no IP addresses, no user agents, no referrers.
  */
-import { dbAdmin } from "@/lib/db/admin.server";
+import { adminRepository } from "@/shared/ports/admin-ports";
+
+const dbAdmin = adminRepository();
 
 export type AdminShortLink = {
   id: string;

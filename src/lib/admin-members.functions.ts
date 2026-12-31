@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth, sealedVaultPort } from "@/shared/ports/admin-ports";
 import { SETTABLE_STATUSES } from "./admin-members-rules";
 
 async function admin(userId: string) {
@@ -85,7 +85,7 @@ export const adminMemberPaymentMethods = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).max(500) }).parse(d))
   .handler(async ({ data, context }) => {
     await admin(context.userId);
-    const { readProfileFieldsByIds } = await import("./profile-private/sealed-profile.server");
+    const { readProfileFieldsByIds } = sealedVaultPort();
     const rows = await readProfileFieldsByIds(data.ids, ["payment_method"] as const);
     return Object.fromEntries(Object.entries(rows).map(([id, r]) => [id, r.payment_method ?? null])) as Record<string, string | null>;
   });

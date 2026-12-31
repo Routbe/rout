@@ -3,6 +3,7 @@
  * insight and per-user feature blocks. Server-only.
  */
 import { sql } from "@/shared/platform/neon";
+import { sealedVaultPort, sessionAuthPort } from "@/shared/ports/admin-ports";
 import { writeAudit } from "./admin-assert.server";
 export { isFeatureBlocked } from "./feature-blocks.server";
 import { normalizeLegalName } from "@/shared/lib/legal-name";
@@ -73,14 +74,14 @@ export async function assertAdminPermission(userId: string, permission: AdminPer
     throw Object.assign(new Error("forbidden"), { statusCode: 403 });
   }
   // Every admin surface requires 2FA switched on.
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
   const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
   if (!(await memberTwoFactorEnabled(userId))) throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });
 }
 
 /** Permissions of the signed-in user, for gating the admin UI. */
 export async function myAdminAccess(userId: string) {
-  const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
+  const { memberTwoFactorEnabled } = sessionAuthPort();
   const twoFactorEnabled = await memberTwoFactorEnabled(userId).catch(() => false);
   const fullAdmin = await isFullAdmin(userId);
   if (fullAdmin) return { fullAdmin, twoFactorEnabled, permissions: [...ADMIN_PERMISSIONS] as AdminPermission[] };
@@ -230,8 +231,7 @@ export async function getUserInsight(userId: string): Promise<UserInsight | null
   const base = rows[0];
   if (!base) return null;
   // Location, legal names and the profile address are private columns: the admin definer answers.
-  const { readAdminPrivateProfiles } = await import("@/lib/profile-private.server");
-  const priv = (await readAdminPrivateProfiles([userId])).get(userId);
+  const priv = (await sealedVaultPort().readAdminPrivateProfiles([userId])).find((p) => p.id === userId);
   const row: Row = { ...base, email: base["email"] ?? priv?.email ?? null, last_country: priv?.last_country ?? null, last_city: priv?.last_city ?? null,
     last_location_at: priv?.last_location_at ?? null, legal_first_name: priv?.legal_first_name ?? null, legal_last_name: priv?.legal_last_name ?? null };
 
@@ -375,8 +375,7 @@ export async function setUserVerified(opts: {
   `) as Row[];
   const base = rows[0];
   if (!base) return { ok: false as const, error: "Gebruiker niet gevonden." };
-  const { readAdminPrivateProfiles } = await import("@/lib/profile-private.server");
-  const priv = (await readAdminPrivateProfiles([opts.userId])).get(opts.userId);
+  const priv = (await sealedVaultPort().readAdminPrivateProfiles([opts.userId])).find((p) => p.id === opts.userId);
   const row: Row = { ...base, legal_first_name: priv?.legal_first_name ?? null, legal_last_name: priv?.legal_last_name ?? null,
     email: priv?.forwarding_email ?? priv?.email ?? null };
 

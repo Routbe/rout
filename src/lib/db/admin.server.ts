@@ -5,7 +5,7 @@
  * no policy layer — the caller is responsible for authorising the operation.
  * Also carries the small auth/storage helpers the old admin client provided.
  */
-import { createDbClient } from "./builder";
+import { createDbClient } from "@/shared/platform/db-builder";
 import { executeDescriptor, executeRpc } from "./execute.server";
 import { sql } from "@/shared/platform/neon";
 

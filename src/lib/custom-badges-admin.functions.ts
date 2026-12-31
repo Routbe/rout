@@ -6,7 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth, sealedVaultPort } from "@/shared/ports/admin-ports";
 import { normalizeBadgeWebsite } from "@/shared/lib/badge-editor-rules";
 
 /** Super Admin: eigen badges beheren. Elke call controleert de admin-rol server-side. */
@@ -77,32 +77,7 @@ export const adminUploadBadgeImage = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ base64: z.string().min(16).max(2_800_000) }).parse(d))
   .handler(async ({ data, context }) => {
     await guard(context.userId);
-    const s = await import("@/lib/storage/s3.server");
-    const bytes = s.base64ToBytes(data.base64);
-    // Bewaar de originele bytes: geen canvas, JPEG-conversie of achtergrond.
-    const svg = new TextDecoder().decode(bytes).trim();
-    // Linear prefix scan (optional XML declaration, then comments, then
-    // <svg): the equivalent regex backtracks exponentially on crafted
-    // comment runs, which CodeQL flags in this admin upload path.
-    let svgRest = svg;
-    if (/^<\?xml/i.test(svgRest)) {
-      const end = svgRest.indexOf("?>");
-      svgRest = end >= 0 ? svgRest.slice(end + 2).trimStart() : "";
-    }
-    while (svgRest.startsWith("<!--")) {
-      const end = svgRest.indexOf("-->", 4);
-      if (end < 0) { svgRest = ""; break; }
-      svgRest = svgRest.slice(end + 3).trimStart();
-    }
-    const safeSvg = /^<svg[\s>]/i.test(svgRest)
-      && !/<(?:script|foreignObject|iframe|object|embed|style)\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|javascript:|data:|url\s*\(/i.test(svg)
-      && !/\b(?:href|src)\s*=\s*["'](?!#)/i.test(svg);
-    const real = s.sniffType(bytes) ?? (safeSvg ? "image/svg+xml" : null);
-    if (!real || real !== "image/svg+xml" && !(s.IMAGE_TYPES as readonly string[]).includes(real)) return { ok: false as const, message: "Gebruik PNG, SVG, JPG of WebP." };
-    const key = `badges/custom/${crypto.randomUUID()}.${real === "image/svg+xml" ? "svg" : s.extFor(real)}`;
-    if (!s.storageConfigured("internal")) return { ok: false as const, message: "Opslag is niet ingesteld (S3_* variabelen ontbreken)." };
-    await s.putObject("internal", key, bytes, { contentType: real, publicRead: true });
-    return { ok: true as const, url: s.publicUrl("internal", key) };
+    return sealedVaultPort().uploadBadgeImage(data.base64);
   });
 
 export const adminListBadgeHolders = createServerFn({ method: "POST" })

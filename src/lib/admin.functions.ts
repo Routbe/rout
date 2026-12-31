@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 
 /** Payments awaiting a manual SEPA/card match. */
 export const listPendingVerifications = createServerFn({ method: "GET" })

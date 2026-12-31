@@ -7,7 +7,7 @@
  * Anything not listed is refused.
  */
 import { sql } from "@/shared/platform/neon";
-import type { QueryDescriptor } from "./types";
+import type { QueryDescriptor } from "@/shared/platform/db-types";
 
 type Access = {
   /** Operations the browser may perform. */

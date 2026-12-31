@@ -5,7 +5,7 @@ import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
 import { Textarea } from "@/shared/ui/textarea";
-import { approveRecoveryRequestFn, denyRecoveryRequestFn, listRecoveryRequestsFn } from "@/lib/auth/quarantine.functions";
+import { approveRecoveryRequestFn, denyRecoveryRequestFn, listRecoveryRequestsFn } from "@/lib/admin-recovery.functions";
 
 type Row = Awaited<ReturnType<typeof listRecoveryRequestsFn>>[number];
 

@@ -23,6 +23,8 @@ vi.mock("@/lib/better-auth.server", () => ({
   resolveAuthSecret: () => ({ secret: "s".repeat(40) }),
 }));
 
+// Real composition root: admin assertions reach 2FA state through SessionAuthPort.
+import "@/lib/composition/admin-ports.server";
 import { assertAdminRole } from "@/lib/admin-assert.server";
 import { handleAuthRequest } from "@/routes/api_.auth.$";
 

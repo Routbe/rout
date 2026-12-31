@@ -2,7 +2,7 @@
  * Server-only helpers for the /claim flow: reading the caller's current handle
  * and atomically writing a free handle onto their profile.
  */
-import type { DbClient } from "@/lib/db/builder";
+import type { DbClient } from "@/shared/platform/db-builder";
 
 export async function readMyHandle(userId: string) {
   const { dbAdmin } = await import("@/lib/db/admin.server");

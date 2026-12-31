@@ -6,7 +6,7 @@ import { Loader2, LogOut, ShieldCheck, ShieldX } from "lucide-react";
 
 import { AdminPortalContext } from "@/components/admin/AdminPortalNav";
 import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
-import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
+import { AdminTwoFactorSetup } from "@/shared/ports/admin-ports";
 import { Button } from "@/shared/ui/button";
 import { myAdminPermissions } from "@/lib/admin-access.functions";
 import { adminAccessDecision } from "@/shared/lib/sign-in-policy";
@@ -78,7 +78,7 @@ function AdminTwoFactorRequired({ onEnabled }: { onEnabled: () => void }) {
             </h1>
             <p className="text-sm text-muted-foreground">{t("auth.mf.setupAdminBody")}</p>
           </div>
-          <TwoFactorSetup onEnabled={onEnabled} />
+          <AdminTwoFactorSetup onEnabled={onEnabled} />
           <Button type="button" variant="ghost" onClick={() => void signOut()} className="w-full gap-2 text-muted-foreground">
             <LogOut className="h-4 w-4" /> {t("auth.mf.signOut")}
           </Button>

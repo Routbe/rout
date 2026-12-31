@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { emptyDescriptor } from "./types";
-import { querySchema } from "./query-schema";
+import { emptyDescriptor } from "@/shared/platform/db-types";
+import { querySchema } from "@/shared/platform/db-query-schema";
 it("validates profile updates and strips extra descriptor claims", () => {
   const parsed = querySchema.parse({ ...emptyDescriptor("profiles"), action: "update", values: { display_name: "Owner" }, admin: true });
   expect(parsed.values).toEqual({ display_name: "Owner" });

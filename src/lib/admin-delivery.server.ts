@@ -4,6 +4,7 @@
  * en kan één afhandeling volledig opnieuw laten lopen.
  */
 import { sql } from "@/shared/platform/neon";
+import { domainEventPort } from "@/shared/ports/admin-ports";
 
 type Row = Record<string, unknown>;
 
@@ -68,7 +69,7 @@ export async function retryDelivery(paymentId: string): Promise<{ ok: boolean; m
           : []),
       ];
 
-  const { deliverPaymentInvoice } = await import("./invoice-delivery.server");
+  const { deliverPaymentInvoice } = domainEventPort();
   const result = await deliverPaymentInvoice({
     paymentId: payment["id"] as string,
     userId: payment["user_id"] as string,

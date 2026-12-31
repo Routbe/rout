@@ -37,7 +37,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
-import { useAuth } from "@/hooks/useAuth";
+import { sessionAuthClientPort, useAdminSession } from "@/shared/ports/admin-ports";
 import { euro } from "@/shared/lib/profile";
 import { toCsv, downloadCsv } from "@/shared/lib/csv";
 import { inboundFailureReason } from "@/lib/payments";
@@ -60,7 +60,6 @@ import {
   isExpired,
   retentionLabel,
 } from "@/shared/lib/export-retention";
-import { amIAdmin } from "@/lib/role-probe.functions";
 import {
   approveVerification,
   banUser,
@@ -121,9 +120,9 @@ export type AdminConsoleTab = (typeof ADMIN_CONSOLE_TABS)[number];
 /** Classic admin console; the portal deep-links each tab via `/admin/console?tab=…`. */
 export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onTabChange?: (tab: AdminConsoleTab) => void } = {}) {
   const nav = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading } = useAdminSession();
 
-  const checkAdmin = useServerFn(amIAdmin);
+  const checkAdmin = sessionAuthClientPort().amIAdmin;
   const loadUsers = useServerFn(listUsers);
   const suspend = useServerFn(suspendProfile);
   const ban = useServerFn(banUser);
@@ -535,7 +534,7 @@ export default function Admin({ tab, onTabChange }: { tab?: AdminConsoleTab; onT
     }
     (async () => {
       try {
-        const res = await checkAdmin({});
+        const res = await checkAdmin();
         if (!res.isAdmin) {
           setAllowed(false);
           nav("/", { replace: true });

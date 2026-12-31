@@ -3,9 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { Textarea } from "@/shared/ui/textarea";
-import { listShowcaseHandles } from "@/lib/showcase.functions";
+import { AdminPhoneShowcase, domainClientPort } from "@/shared/ports/admin-ports";
 import { saveShowcaseHandles } from "@/lib/showcase-admin.functions";
-import { PhoneShowcase } from "@/components/home/PhoneShowcase";
 import { i18n as trI18n } from "@/shared/i18n";
 
 /** Admin: pick which real profiles appear as live examples. */
@@ -15,7 +14,7 @@ export function ShowcaseAdminPanel() {
   const [key, setKey] = useState(0);
   const save = useServerFn(saveShowcaseHandles);
   useEffect(() => {
-    listShowcaseHandles().then((h) => setText(h.map((x) => "@" + x).join("\n"))).catch(() => {});
+    domainClientPort().listShowcaseHandles().then((h) => setText(h.map((x) => "@" + x).join("\n"))).catch(() => {});
   }, []);
   const onSave = async () => {
     setBusy(true);
@@ -39,7 +38,7 @@ export function ShowcaseAdminPanel() {
         <Textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="@maximilien.brussels" />
         <Button onClick={onSave} disabled={busy}>{busy ? "Opslaan…" : "Opslaan"}</Button>
       </div>
-      <PhoneShowcase key={key} />
+      <AdminPhoneShowcase key={key} />
     </div>
   );
 }

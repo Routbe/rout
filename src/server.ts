@@ -1,4 +1,6 @@
 import "./lib/error-capture";
+// Hexagonal composition root: bind rout-admin ports to os adapters before any handler runs.
+import "./lib/composition/admin-ports.server";
 import { installRequestScopedTranslator } from "./lib/i18n-request.server";
 
 import { consumeLastCapturedError } from "./lib/error-capture";

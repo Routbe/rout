@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { listUsers } from "@/lib/admin.functions";
 import { adminGetMember360, adminSetMemberStatus } from "@/lib/admin-members.functions";
 import { memberStatus, SETTABLE_STATUSES, type SettableStatus } from "@/lib/admin-members-rules";
-import { useAuth } from "@/hooks/useAuth";
+import { useAdminSession } from "@/shared/ports/admin-ports";
 import { notifyError, notifySuccess } from "@/shared/lib/notify";
 import { cn } from "@/shared/lib/utils";
 import { AdminGrantVerificationDialog } from "@/components/admin/AdminGrantVerificationDialog";
@@ -47,7 +47,7 @@ const FILTERS: Filter[] = ["all", "active", "frozen", "shadowbanned"];
 const fmt = (v: string | null) => (v ? new Date(v).toLocaleString("nl-BE") : "—");
 
 function MembersPage() {
-  const { user } = useAuth();
+  const { user } = useAdminSession();
   const myId = (user as { id?: string } | null)?.id ?? null;
   const { q } = Route.useSearch();
   const [query, setQuery] = useState(q ?? "");

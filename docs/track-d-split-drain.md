@@ -125,3 +125,57 @@ site-mail). Their edges stay counted below.
   web PhoneShowcase 1. Needs domain API ports (profile-private
   sealed reads, mail send, payments, better-auth) or a showcase
   read-model split.
+
+## Batch 9 (Track 1 continuation, same Draft #388): 93 -> 0 via hexagonal ports
+
+Measured with the same classifier: admin->os+web **93 -> 0**
+(92 os + 1 web drained), admin->shared 346 -> 390, shared->os+web
+unchanged 6, os->admin 16 -> 13. CI ratchet lowered 93 -> 0; the
+planted-edge negative fixture now breaks a 0 ratchet.
+
+Design: rout-admin imports only `src/shared/ports/admin-ports.ts` for
+everything that was a direct rout-os/rout-web-public import. Four ports,
+each with a server adapter and (where the surface is browser-side) a
+client adapter, registered once by the composition roots
+(`src/server.ts`, `src/router.tsx`) from `src/lib/composition/`:
+
+- **SessionAuthPort** (auth 43): requireAuth/requireSudo middleware,
+  currentUser, member 2FA, bootstrap claim, owner emails; client half
+  carries the session/is-admin hooks, session/role probes and the
+  LanguageToggle/TwoFactorSetup components. The session bridge, warmup
+  guard, sudo checks and DB-context establishment stay adapter-side;
+  admin handlers receive only the validated auth DTO (no db handle).
+- **AdminRepositoryPort** (DB 29): the query builder + descriptor types
+  + descriptor schema moved verbatim to `src/shared/platform/db-*`;
+  admin keeps the exact builder/auth.admin surface, execution of the
+  schema-checked descriptor happens behind the port (privileged
+  executor server-side, gateway executor in the browser).
+- **SealedVaultPort** (sealed 6 + vault/storage/attestation): private
+  profile reads, sealed field open/patch/select-list, trust-evidence
+  review, ROUT Card SDM batches/stations/manifest import and badge
+  image storage. Fleet/batch key handling, evidence opening, the
+  recovery token and storage credentials never cross the port; the two
+  SQL fragments that must cross are pinned to exact allowlisted values.
+- **DomainEventPort** (domain 15): identities, invoice delivery,
+  webhook events, env probes, subdomain claims, agent-mutation revert
+  (error class becomes a DTO), the passkey-recovery queue (handlers
+  moved to `src/lib/admin-recovery.functions.ts`; the old
+  quarantine.functions.ts is deleted, no shim) and, client-side, the
+  showcase handles + PhoneShowcase component.
+
+Fail-closed contract (tested in `src/test/admin-ports.test.ts`): an
+unwired port throws `admin_port_not_wired:<port>` (503), re-registering
+a different adapter throws, every input is zod-parsed before the
+adapter sees it, and every output must be plain DTO data (Uint8Array
+sealed bytes and Date timestamps are the only non-JSON leaves) or the
+call is refused with `admin_port_dto_invalid:<port>:...`.
+
+Standalone rout-admin: clean subset grows admin_clean 13 -> 45 of 96
+non-route admin files, shared_clean 201 -> 205, subset tsc PASS with
+os sources absent. Route entrypoints (26) are excluded and counted by
+the standalone script: their typing comes from the generated route
+tree, regenerated per repo at the cut. Remaining non-clean admin files
+import rout-connectors (14 edges), rout-mail (23) or rout-post (1) —
+outside the 93->0 os/web scope, not hidden: full standalone admin is
+still not claimed. Full-repo tsc PASS locally (4 GiB heap, as in CI).
+Attribution: ROUT / Delplanche only.

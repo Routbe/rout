@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth } from "@/shared/ports/admin-ports";
 import { PLATFORM_FEATURES } from "@/shared/lib/platform-features";
 
 async function admin(userId: string) {

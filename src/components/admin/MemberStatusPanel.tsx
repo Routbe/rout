@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { db } from "@/lib/db/client";
+import { adminClientDb } from "@/shared/ports/admin-ports";
+
+const db = adminClientDb();
 import { downloadCsv, toCsv } from "@/shared/lib/csv";
 import { selectTolerant } from "@/shared/lib/optional-columns";
 import { adminMemberPaymentMethods } from "@/lib/admin-members.functions";

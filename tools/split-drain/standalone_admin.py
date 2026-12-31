@@ -2,8 +2,12 @@
 """Materialize standalone rout-admin clean subset (Track D) - ROUT / Delplanche.
 Copies admin+shared files whose transitive internal closure stays inside
 admin+shared (no rout-os/web-public/connectors/mail/post/tcb imports),
-plus tsconfig. Full admin standalone is NOT claimed: remaining admin->os
-edges are counted by recount.py. Usage: standalone_admin.py <outdir>"""
+plus tsconfig. Route entrypoints (src/routes/**) are excluded and counted:
+their createFileRoute typing comes from the generated route tree, which
+is regenerated per repo at the cut (classifier: delete-review), so they
+cannot typecheck against a tree that does not exist standalone yet.
+admin->os+web edges are counted by recount.py (ratchet 0).
+Usage: standalone_admin.py <outdir>"""
 import importlib.util, json, shutil, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -39,7 +43,10 @@ def main():
                 if r: ds.add(r)
         deps[p] = ds
     pool = [p for p in files if target[p] in ("rout-admin", "rout-shared")
-            and p.startswith("src/") and ".test." not in p]
+            and p.startswith("src/") and ".test." not in p
+            and not p.startswith("src/routes/")]
+    routes_excluded = [p for p in files if target[p] == "rout-admin"
+                       and p.startswith("src/routes/") and ".test." not in p]
     clean = set(); changed = True
     while changed:
         changed = False
@@ -64,7 +71,8 @@ def main():
     (out / "tsconfig.json").write_text(json.dumps(ts, indent=1))
     summary = {"admin_total": len(admin_total), "admin_clean": len(admin_clean),
                "shared_clean": len([p for p in clean if target[p] == "rout-shared"]),
+               "routes_excluded": len(routes_excluded),
                "files": sorted(clean)}
     (out / "CLEAN-SUBSET.json").write_text(json.dumps(summary, indent=1))
-    print(json.dumps({k: summary[k] for k in ("admin_total", "admin_clean", "shared_clean")}))
+    print(json.dumps({k: summary[k] for k in ("admin_total", "admin_clean", "shared_clean", "routes_excluded")}))
 if __name__ == "__main__": main()

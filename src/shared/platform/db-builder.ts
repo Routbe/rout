@@ -10,7 +10,7 @@ import {
   type QueryDescriptor,
   type QueryResult,
   type RpcDescriptor,
-} from "./types";
+} from "./db-types";
 
 export type Executor = (descriptor: QueryDescriptor) => Promise<QueryResult>;
 export type RpcExecutor = (descriptor: RpcDescriptor) => Promise<QueryResult>;

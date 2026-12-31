@@ -7,7 +7,7 @@
  */
 import { sql } from "@/shared/platform/neon";
 import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/shared/platform/safe-errors";
-import type { QueryDescriptor, QueryFilter, QueryResult, RpcDescriptor } from "./types";
+import type { QueryDescriptor, QueryFilter, QueryResult, RpcDescriptor } from "@/shared/platform/db-types";
 
 /**
  * Columns that must never leave the database through this gateway, whatever
