@@ -19,7 +19,7 @@ export const getWorkspaceContext = createServerFn({ method: "GET" })
     const { currentUser } = await import("./auth/session.server");
     const user = await currentUser();
     if (!user) return unavailableWorkspaceContext();
-    const { sql, withDbContext } = await import("@/lib/neon");
+    const { sql, withDbContext } = await import("@/shared/platform/neon");
     return await withDbContext({ userId: user.id, workspaceId: null }, async () => {
     const { resolveActiveWorkspace } = await import("./workspaces.server");
     // Pending invites are accepted only for a verified email address, matched server-side.
@@ -63,7 +63,7 @@ export const setWorkspaceIcon = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, icon: z.string().refine(isWorkspaceIconKey).nullable(), avatarUrl: logoUrl.nullable() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole } = await import("./workspaces.server");
     await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin", "editor"]);
     await sql`update public.workspaces set icon = ${data.icon}, avatar_url = ${data.avatarUrl} where id = ${data.workspaceId}::uuid`;
@@ -90,7 +90,7 @@ export const checkWorkspaceSlugBase = createServerFn({ method: "POST" })
     const { isValidWorkspaceSlug, randomSlugSuffix } = await import("./workspace-rules");
     const suffix = randomSlugSuffix();
     if (data.base.length < 3 || !isValidWorkspaceSlug(`${data.base}-${suffix}`)) return { ok: false as const, suffix, reason: "invalid" };
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const taken = await slugTaken(`${data.base}-${suffix}`);
     return { ok: !taken, suffix, reason: taken ? "taken" : null };
   });
@@ -100,7 +100,7 @@ export const createWorkspace = createServerFn({ method: "POST" })
   .inputValidator((d) => wizardSchema.parse(d))
   .handler(async ({ data, context }) => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("workspaces");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { setActiveWorkspaceCookie } = await import("./workspaces.server");
     const { matrixWorkspaceSlug, isValidWorkspaceSlug } = await import("./workspace-rules");
     const { stepError } = await import("./workspace-wizard");
@@ -133,7 +133,7 @@ export const createWorkspace = createServerFn({ method: "POST" })
 
 /** Slug check across all workspaces (RLS hides workspaces the caller is not in, so a definer helper answers). */
 async function slugTaken(slug: string): Promise<boolean> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_workspace_slug_taken(${slug}) as taken`) as { taken: boolean }[];
   return rows[0]?.taken === true;
 }
@@ -142,7 +142,7 @@ export const listWorkspaceTeam = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole } = await import("./workspaces.server");
     const myRole = await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin"]);
     const members = (await sql`select * from public.rout_workspace_team(${data.workspaceId}::uuid)`) as { user_id: string; role: WorkspaceRole; created_at: string; email: string | null; username: string | null }[];
@@ -164,7 +164,7 @@ export const changeMemberRole = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, userId: uuid, role: roleSchema }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole, getWorkspaceRole, countOwners } = await import("./workspaces.server");
     const actor = await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin"]);
     const { ensureStepUpSession } = await import("@/lib/auth/step-up.server");
@@ -182,7 +182,7 @@ export const removeMember = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, userId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole, getWorkspaceRole, countOwners } = await import("./workspaces.server");
     const actor = await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin"]);
     const { ensureStepUpSession } = await import("@/lib/auth/step-up.server");
@@ -200,7 +200,7 @@ export const inviteMember = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, target: z.string().trim().min(3).max(254), role: roleSchema }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole } = await import("./workspaces.server");
     const actor = await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin"]);
     if (!canManageTeam(actor) || !canAssignRole(actor, data.role)) throw new Error("Alleen een eigenaar kan iemand eigenaar maken.");
@@ -217,7 +217,7 @@ export const revokeInvite = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, inviteId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assertWorkspaceRole } = await import("./workspaces.server");
     await assertWorkspaceRole(context.userId, data.workspaceId, ["owner", "admin"]);
     await sql`update public.workspace_invites set status = 'revoked'
@@ -230,7 +230,7 @@ export const activateScopeFromUrl = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceSlug: z.string().trim().max(40).nullable() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole, setActiveWorkspaceCookie } = await import("./workspaces.server");
     if (!data.workspaceSlug) {
       await setActiveWorkspaceCookie(null);
@@ -248,7 +248,7 @@ export const renameWorkspaceSlugBase = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, base: z.string().trim().toLowerCase().max(40) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { slugWithKeptSuffix } = await import("./workspace-rules");
     if (!canManageTeam(await getWorkspaceRole(context.userId, data.workspaceId))) throw new Error("Alleen eigenaars en admins wijzigen de workspace-username.");
@@ -273,11 +273,11 @@ export const claimCleanWorkspaceSlug = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, slug: z.string().trim().toLowerCase().max(40).optional() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { workspaceEffectivePlan } = await import("./entitlement-engine.server");
     const { hasBrandRelease } = await import("./reserved-brands.server");
-    const { isReservedName } = await import("./reserved-brands");
+    const { isReservedName } = await import("@/shared/lib/reserved-brands");
     const { checkCleanSlugClaim, matrixWorkspaceSlug } = await import("./workspace-rules");
     const role = await getWorkspaceRole(context.userId, data.workspaceId);
     if (!canManageTeam(role)) throw new Error("Alleen eigenaars en admins wijzigen het workspace-adres.");
@@ -301,7 +301,7 @@ export const claimCleanWorkspaceSlug = createServerFn({ method: "POST" })
 
 /** Early Verified bonus of the workspace owner (PRO_FOR_LIFE override), mirrored by db/0122. */
 async function ownerEarlyVerified(workspaceId: string): Promise<boolean> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const [r] = (await withDbContext({ userId: null, workspaceId: null }, () => sql`select public.rout_workspace_owner_pro_for_life(${workspaceId}::uuid) as ok`)) as { ok: boolean }[]; // db/0325
   return r?.ok === true;
 }
@@ -323,7 +323,7 @@ export const getWorkspaceSettings = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid }).parse(d))
   .handler(async ({ data, context }): Promise<WorkspaceSettings> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { workspaceEffectivePlan } = await import("./entitlement-engine.server");
     const { planAllowsCleanSlug } = await import("./workspace-rules");
@@ -354,7 +354,7 @@ export const renameWorkspace = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, name: z.string().max(200) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { checkWorkspaceRename } = await import("./workspace-rules");
     const err = checkWorkspaceRename(await getWorkspaceRole(context.userId, data.workspaceId), data.name);
@@ -364,12 +364,12 @@ export const renameWorkspace = createServerFn({ method: "POST" })
   });
 
 async function rootSlugDecision(userId: string, workspaceId: string, slug: string) {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const { workspaceEffectivePlan } = await import("./entitlement-engine.server");
   const { hasBrandRelease } = await import("./reserved-brands.server");
-  const { isReservedName } = await import("./reserved-brands");
+  const { isReservedName } = await import("@/shared/lib/reserved-brands");
   const { findHandleOwner } = await import("./handle-namespace.server");
-  const { RESERVED_SLUGS } = await import("./reserved-slugs");
+  const { RESERVED_SLUGS } = await import("@/shared/lib/reserved-slugs");
   const { checkRootSlugClaim } = await import("./workspace-rules");
   const reserved = isReservedName(slug).reserved;
   const other = (await sql`select 1 from public.workspace_root_aliases where handle = ${slug} and workspace_id <> ${workspaceId} limit 1`) as unknown[];
@@ -399,7 +399,7 @@ export const claimRootWorkspaceSlug = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, slug: z.string().trim().toLowerCase().max(40) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     if (!canManageTeam(await getWorkspaceRole(context.userId, data.workspaceId))) throw new Error("Alleen eigenaars en admins wijzigen het workspace-adres.");
     const err = await rootSlugDecision(context.userId, data.workspaceId, data.slug);
@@ -418,7 +418,7 @@ export const setWorkspaceDomain = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, domain: z.string().trim().toLowerCase().max(253).nullable() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     if (!canManageTeam(await getWorkspaceRole(context.userId, data.workspaceId))) throw new Error("Alleen eigenaars en admins beheren domeinen.");
     const domain = data.domain?.replace(/^https?:\/\//, "").replace(/\/.*$/, "") || null;
@@ -437,7 +437,7 @@ export const verifyWorkspaceDomain = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole } = await import("./workspaces.server");
     const { claimRecordName, claimRecordValue } = await import("./domain-claim-rules");
     const { queryWithDnssec } = await import("./domains.server");
@@ -464,7 +464,7 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d) => z.object({ workspaceId: uuid, confirmation: z.string().max(200) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { getWorkspaceRole, setActiveWorkspaceCookie } = await import("./workspaces.server");
     const { checkWorkspaceDelete } = await import("./workspace-rules");
     const ws = ((await sql`select name from public.workspaces where id = ${data.workspaceId}`) as { name: string }[])[0];

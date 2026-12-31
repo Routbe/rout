@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, Loader2, Search } from "lucide-react";
 import { ProviderLogo } from "@/components/icons/providers/ProviderLogo";
 import { hubCopy } from "@/lib/kyc/hub-copy";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   discoverProviders,
   regionFromLocale,

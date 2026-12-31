@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { isDue, purgeAfter, type DeletionRow } from "./account-deletion-rules";
 import { ANON_BOOKING_PURGE_PROBE, IDENTITY_RECORDS_PURGE_PROBE, accountPurgeStatements } from "./account-purge";
 

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { PauseCircle, PlayCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { useI18n } from "@/shared/i18n";
 import { getAccountStatus, setMyAccountStatus } from "@/lib/account-status.functions";
 
 /** Tab 4 — self-service pause. Signing in later lifts the freeze automatically. */

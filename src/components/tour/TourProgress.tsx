@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Compacte voortgangsbalk boven de rondleiding — leesbaar vanaf 320 px breed. */
 export function TourProgress({ steps, current }: { steps: string[]; current: number }) {

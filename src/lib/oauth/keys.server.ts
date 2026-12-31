@@ -2,7 +2,7 @@
  * Signing keys for "Login met ROUT" (ES256): sealed storage, automatic
  * rotation, JWKS and strict verification-key lookup. Rules live in key-rules.ts.
  */
-import { runSystemQuery } from "@/lib/neon";
+import { runSystemQuery } from "@/shared/platform/neon";
 import {
   RETIRED_KEY_GRACE_MS,
   SIGNING_ALG,

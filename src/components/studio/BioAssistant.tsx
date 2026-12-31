@@ -1,14 +1,14 @@
 import { useId, useRef, useState } from "react";
 import { AlignLeft, Bold, Check, ChevronDown, Italic, List, Type } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { BIO_TEMPLATE_STYLES, bioCharacterCount, buildBioTemplate, formatBioText, type BioFormat, type BioTemplateStyle } from "@/lib/bio-assistance";
 import { BIO_LINK_MESSAGE, BIO_MEMBER_SINCE_MESSAGE, bioClaimsMemberSince, bioContainsLink } from "@/lib/bio-rules";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 const LABELS = {
   nl: { title: "Bio samenstellen", professional: "Professioneel", minimal: "Minimalistisch", creative: "Creatief", role: "Rol of beroep", focus: "Expertise of interesses", location: "Locatie", compose: "Sjabloon invullen", draft: "Voorstel", apply: "Bio toepassen", bold: "Vet", italic: "Cursief", list: "Opsomming", clean: "Tekst opschonen", limit: "Het voorstel is langer dan de toegestane bio.", empty: "Vul minstens één veld in." },

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MessageCircleQuestion, X } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
 import { qaPaths, type QaSpace } from "./useQaPublic";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { storyGesture } from "@/lib/qa/story-gestures";
 import { ProceduralStoryBackground } from "./ProceduralStoryBackground";
 import { activePresence, type PresenceStory } from "@/lib/presence";
@@ -12,7 +12,7 @@ import { galleryImageSrc } from "@/lib/image-proxy-rules";
 import { storedPromptLabel } from "@/lib/qa/prompts";
 import { QaAskForm } from "./QaAskForm";
 import { PulseText } from "@/components/presence/PulseText";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const STORY_MS = 6500;
 

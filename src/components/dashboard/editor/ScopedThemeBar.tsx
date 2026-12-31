@@ -1,9 +1,9 @@
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Slider } from "@/shared/ui/slider";
+import { Switch } from "@/shared/ui/switch";
 import { CustomizeButton } from "@/components/dashboard/DesignTabEditor";
 import { StudioChip } from "@/components/studio/StudioChip";
 import { LiquidGlassFilters, useLiquidGlassRuntime } from "@/components/glass/LiquidGlass";
@@ -25,7 +25,7 @@ import {
   OVERRIDE_BUTTON_RADII,
 } from "@/lib/theme-engine";
 import { BUTTON_EFFECTS, BUTTON_RADII, BUTTON_SIZES, BUTTON_VARIANTS, FONT_PAIRINGS } from "@/lib/profile-design";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;
 

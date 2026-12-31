@@ -2,7 +2,7 @@
  * Operationele kerncijfers voor het admin-overzicht. Alleen aggregaten:
  * geen persoonsgegevens, geen rijen van individuele leden.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

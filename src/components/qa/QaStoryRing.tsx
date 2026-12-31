@@ -1,14 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { activeStories, seenStorageKey } from "@/lib/qa/story";
 import { useQaPublic, type QaSpace } from "./useQaPublic";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getPublicPresence } from "@/lib/ephemeral.functions";
 import { activePresence, presenceKey, type PresenceStory, type StatusInput } from "@/lib/presence";
 import { useAuth } from "@/hooks/useAuth";
 import { pendingStatuses } from "@/lib/presence-local";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const QaStoryViewer = lazy(() => import("./QaStoryViewer").then((m) => ({ default: m.QaStoryViewer })));
 

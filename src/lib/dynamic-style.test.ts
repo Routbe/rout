@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { declarationsToCss, sanitizeCssValue, styleDeclarations } from "./dynamic-style";
+import { declarationsToCss, sanitizeCssValue, styleDeclarations } from "@/shared/lib/dynamic-style";
 
 describe("styleDeclarations", () => {
   it("converts camelCase, vendor prefixes and custom properties", () => {

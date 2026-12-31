@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CreditCard, FileText, Fingerprint, Server, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { captureCardSecret, cardCaptureSupported } from "@/lib/recovery/card-capture";
 import type { CardHandoffPurpose } from "@/lib/recovery/card-handoff";
 import type { CardTapParams } from "@/lib/wallet/card-tap-url";

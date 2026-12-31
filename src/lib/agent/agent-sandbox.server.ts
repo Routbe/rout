@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { agentError } from "./responses";
 import {
   claimCodeHashInput,

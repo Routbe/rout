@@ -4,14 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { eventInputSchema, eventIsOver, eventPath } from "@/lib/event-engine";
 import { changeProfileEvent, createProfileEvent, getMyEvents } from "@/lib/event-engine.functions";
 import { getWorkspaceContext } from "@/lib/workspaces.functions";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 
 const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 

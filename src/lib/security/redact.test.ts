@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskEmail, maskEmailsInText, redactLogPayload } from "./redact";
+import { maskEmail, maskEmailsInText, redactLogPayload } from "@/shared/platform/redact";
 
 describe("maskEmail", () => {
   it("maskeert het lokale deel maar houdt het domein leesbaar", () => {
@@ -58,7 +58,7 @@ describe("redactLogPayload", () => {
 
 describe("IBAN-masking", () => {
   it("maskeert compacte en gegroepeerde IBAN's in tekst", async () => {
-    const { maskIbansInText, redactText } = await import("./redact");
+    const { maskIbansInText, redactText } = await import("@/shared/platform/redact");
     expect(maskIbansInText("naar NL91ABNA0417164300 ok")).toBe("naar NL91***00 ok");
     expect(maskIbansInText("BE68 5390 0754 7034")).toBe("BE68***34");
     expect(redactText("NL91ABNA0417164300 / jonas@rout.be")).toBe("NL91***00 / j***s@rout.be");

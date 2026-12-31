@@ -99,7 +99,7 @@ export const discardWorkspaceStudioDraft = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try {
       await editableWorkspace(context.userId, data.workspaceId);
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const slugRow = ((await sql`select slug from public.workspaces where id = ${data.workspaceId} limit 1`) as { slug: string }[])[0];
       if (!slugRow) throw new Error("workspace_not_found");
       const { readWorkspaceForStudio, discardWorkspaceDraft } = await import("./workspace-studio.server");

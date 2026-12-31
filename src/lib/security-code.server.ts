@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { hashToken } from "@/lib/auth/token-hash.server";
 import { generateOtp } from "@/lib/phone/otp-rules";
 
@@ -33,7 +33,7 @@ export function maskEmail(email: string): string {
 }
 
 export async function issueSecurityCode(userId: string, purpose: SecurityPurpose, request?: Request | null) {
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const limit = await hitRateLimit("security-code", `${userId}:${purpose}`, { limit: 5, windowSec: 15 * 60 }, { failClosed: true });
   if (!limit.ok) return { ok: false as const, reason: "rate_limited" as const };
   const email = await emailOf(userId);
@@ -51,7 +51,7 @@ export async function issueSecurityCode(userId: string, purpose: SecurityPurpose
 /** Six-digit step-up code by SMS to the member's verified number (ROUT card actions only). */
 export async function issueSmsSecurityCode(userId: string, authUserId: string) {
   const purpose: SecurityPurpose = "step_up_sms";
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const limit = await hitRateLimit("security-code", `${userId}:${purpose}`, { limit: 5, windowSec: 15 * 60 }, { failClosed: true });
   if (!limit.ok) return { ok: false as const, reason: "rate_limited" as const };
   const code = generateOtp();

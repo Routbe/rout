@@ -22,7 +22,7 @@ vi.mock("@/lib/site-mail.server", () => ({ later: (task: () => unknown) => task(
 vi.mock("@/lib/auth/email-sync-webhook.server", () => ({
   dispatchEmailUpdated: vi.fn(async (_user: string, changes: unknown[]) => { state.notifications.push(...changes); }),
 }));
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const sql = Object.assign((parts: TemplateStringsArray, ...values: unknown[]) => {
     const query = parts.join("?");
     if (query.includes("insert into")) return { clientId: String(values[1]), email: String(values[2]) };

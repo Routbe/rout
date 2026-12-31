@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
-import { databaseTlsOptions } from "../../src/lib/db-tls";
+import { databaseTlsOptions } from "@/shared/platform/db-tls";
 import { listMigrationFiles, planMigrations } from "../migration-plan";
 import { guardedMigration, migrationDefinerGuardSql } from "../security-definer-policy";
 import { ROLE_PROBES, sqlstate } from "./probes";

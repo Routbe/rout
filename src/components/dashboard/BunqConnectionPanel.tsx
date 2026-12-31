@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Landmark, Link2, Link2Off, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { bunqOAuthStatus, disconnectBunqOAuth, startBunqOAuth } from "@/lib/bunq-oauth.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Status {
   configured: boolean;

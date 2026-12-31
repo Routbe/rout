@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import nl from "@/locales/nl.json";
+import nl from "@/shared/locales/nl.json";
 import { ProfileBadge } from "./ProfileBadge";
 
 const dict = nl as unknown as Record<string, string>;
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ locale: "nl", t: (k: string) => dict[k] ?? k }) }));
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ locale: "nl", t: (k: string) => dict[k] ?? k }) }));
 const verify = vi.fn(async (_att: unknown, _shown: unknown): Promise<"valid" | "invalid" | "unavailable"> => "valid");
 vi.mock("@/lib/identity/badge-verify", () => ({ verifyBadgeAttestation: (a: unknown, s: unknown) => verify(a, s) }));
 const ATT = { kid: "0123456789abcdef", payload: "{}", sig: "A".repeat(86) };

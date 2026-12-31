@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 export const getProWaitlist = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select 1 from public.pro_waitlist where user_id = ${context.userId} limit 1`) as unknown[];
     return { joined: rows.length > 0 };
   });
@@ -14,7 +14,7 @@ export const getProWaitlist = createServerFn({ method: "GET" })
 export const joinProWaitlist = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`insert into public.pro_waitlist (user_id) values (${context.userId}) on conflict do nothing`;
     return { joined: true };
   });

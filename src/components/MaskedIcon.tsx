@@ -1,5 +1,5 @@
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Renders an SVG/PNG brand mark as a CSS mask filled with `currentColor`.

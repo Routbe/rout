@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { QRCodeCanvas } from "qrcode.react";
 import { Copy, Download, Loader2, QrCode, Share2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { qaPaths, type QaSpace } from "./useQaPublic";
 import { shareStoryFile, storyFile, supportsStoryShare } from "@/lib/qa/native-share";
 

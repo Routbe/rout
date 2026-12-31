@@ -15,10 +15,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
+} from "@/shared/ui/dropdown-menu";
+import { Button } from "@/shared/ui/button";
 import { useRouterState } from "@tanstack/react-router";
-import { Link, useNavigate } from "@/lib/router-compat";
+import { Link, useNavigate } from "@/shared/lib/router-compat";
 import { useAuth } from "@/hooks/useAuth";
 import { clearAdminRoleCache } from "@/hooks/useIsAdmin";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -37,7 +37,7 @@ import { spatialHaptic } from "@/lib/spatial-haptics";
  * Account context only. Platform tools live in the burger menu so the two
  * surfaces never duplicate each other.
  */
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 export function ProfileMenu() {
   const { data: wsCtx } = useWorkspaceContext();
   const devTools = canUseDeveloperTools(wsCtx?.activeRole ?? null);

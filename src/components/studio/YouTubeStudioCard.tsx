@@ -2,11 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
 import { YouTubeCardView } from "@/components/profile/YouTubeCard";
 import { disconnectYouTubeVault, getMyYouTube, setYouTubeCardVisible } from "@/lib/youtube.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const previewTheme = {
   card: "var(--card)",

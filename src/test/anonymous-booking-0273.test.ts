@@ -29,7 +29,7 @@ import { NULLIFIER_BYTES, ROOT_PUBLIC_KEY_BYTES, ROOT_SIGNATURE_BYTES, SMT_EMPTY
 import { CODE_SCHEMA_LEVEL } from "@/lib/schema-version";
 import { CAPACITY_TAKE_PROOF_BYTES, ledgerEventsFromJson, verifyAnonLedger } from "@/lib/crypto-enclave/anon-ledger";
 import { HSK_ENVELOPE_BYTES } from "@/lib/crypto-enclave/forward-secure";
-import { contextStatements } from "@/lib/db-context";
+import { contextStatements } from "@/shared/platform/db-context";
 
 const ROOT = join(__dirname, "..", "..");
 const FILE = "0273_anonymous_booking_engine.sql";

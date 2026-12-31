@@ -5,7 +5,7 @@
  * en pas door de webhook op `paid` gezet: een afgebroken betaling telt nooit
  * mee. Alleen geverifieerde/betalende leden kunnen steun ontvangen.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { sendDonationReceipt } from "@/lib/brevo/client";
 
 type Row = Record<string, unknown>;

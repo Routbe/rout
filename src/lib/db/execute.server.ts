@@ -5,8 +5,8 @@
  * value travels as a bind parameter, so a descriptor coming from the browser
  * can never inject SQL.
  */
-import { sql } from "@/lib/neon";
-import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/lib/security/safe-errors";
+import { sql } from "@/shared/platform/neon";
+import { GENERIC_TEMPORARY_ERROR, logServerError } from "@/shared/platform/safe-errors";
 import type { QueryDescriptor, QueryFilter, QueryResult, RpcDescriptor } from "./types";
 
 /**

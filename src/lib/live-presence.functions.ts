@@ -13,7 +13,7 @@ function clean(input: Partial<QuickPresence> | undefined): QuickPresence {
 export const getQuickPresence = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql`select username, display_prefs from public.profiles where id = ${context.userId}`;
     const row = rows[0] as { username: string | null; display_prefs: Record<string, unknown> | null } | undefined;
     return { handle: row?.username ?? null, ...clean((row?.display_prefs ?? {}) as Partial<QuickPresence>) };
@@ -24,7 +24,7 @@ export const setQuickPresence = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: Partial<QuickPresence>) => clean(input))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const patch = JSON.stringify(data);
     const results = await sql.transaction([
       sql`update public.profiles set display_prefs = coalesce(display_prefs, '{}'::jsonb) || ${patch}::jsonb where id = ${context.userId} returning id`,

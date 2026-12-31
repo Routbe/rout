@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, AppWindow, BellRing, Check, Clock, Loader2, MailCheck, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { withStepUp } from "@/components/auth/StepUpDialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
   listAppEmails,
   listConnectedApps,
@@ -18,7 +18,7 @@ import {
   type AppEmailPushResult,
 } from "@/lib/oauth/connected-apps.functions";
 import { PUSH_OUTCOME_LABEL, type PushOutcome } from "@/lib/oauth/email-push";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const SOURCE_LABEL = { primary: "Primair", alias: "Contact-alias", relay: "Privé-relay" } as const;
 

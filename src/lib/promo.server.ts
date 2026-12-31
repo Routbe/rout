@@ -1,5 +1,5 @@
 import type { PromoDiscount } from "./checkout-pricing";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * Promocodes (server-only), opgeslagen in `public.promo_codes`.

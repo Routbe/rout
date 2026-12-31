@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ShieldCheck } from "lucide-react";
-import { RoutLogo } from "@/components/RoutLogo";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 
 /**
  * Frame for /secure/* documents: no app navigation, no third-party widgets.

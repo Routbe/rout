@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { PLATFORM_LABEL, SOCIAL_PLATFORMS, type SocialLinkDTO, type SocialPlatform } from "@/lib/social-verify";
 import {
   getWorkspaceSocial,
@@ -11,7 +11,7 @@ import {
   saveWorkspaceSocial,
   verifyWorkspaceSocialLink,
 } from "@/lib/workspace-social.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Claim Mastodon, Bluesky, … accounts for the workspace. Proof: the workspace

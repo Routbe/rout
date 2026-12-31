@@ -7,7 +7,7 @@
  * never touches Better Auth. Tokens are never logged or returned.
  */
 import { createHmac, timingSafeEqual } from "crypto";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { encryptionConfigured, open, seal } from "@/lib/crypto/secretbox.server";
 import type { YouTubeCard } from "@/lib/youtube-format";
 import { resolveOrigin } from "@/lib/spotify-presence.server";

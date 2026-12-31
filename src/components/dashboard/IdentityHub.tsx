@@ -7,17 +7,17 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { SovereignTrustWidget } from "@/components/dashboard/SovereignTrustWidget";
 import { ConnectedAppsPanel } from "@/components/settings/ConnectedAppsPanel";
 import { withStepUp } from "@/components/auth/StepUpDialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { useAuth } from "@/hooks/useAuth";
 import { useRelayStore } from "@/lib/local-first/useRelayStore";
 import { startPrimaryEmailChange } from "@/lib/auth/email-safety.functions";
 import { bulkUpdateAppEmails, listAppEmails, listConnectedApps, setAppEmail } from "@/lib/oauth/connected-apps.functions";
 import { isPushable, pushableIds, toggleAll, togglePick } from "@/lib/identity-push";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * /dashboard/identity — Identity Relays & Connected Apps.

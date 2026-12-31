@@ -1,4 +1,4 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { statusInput, spotlightCandidates, type StatusInput, type PresenceStory } from "./presence";
 import { normalizeSocialGridTarget } from "./social-grid";
 import type { ProfileBlock } from "./profile";

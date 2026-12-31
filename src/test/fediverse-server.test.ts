@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ sql: vi.fn(), validate: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
 vi.mock("@/lib/security/ssrf-guard.server", () => ({ validateOutboundUrl: mocks.validate, pinnedOutboundFetch: async (url: string, init?: RequestInit) => { await mocks.validate(url); return fetch(url, { ...init, redirect: "error" }); } }));
 import { readFediverseProfile, saveFediverseProfile } from "@/lib/fediverse-profile.server";
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });

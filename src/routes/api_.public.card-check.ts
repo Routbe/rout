@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api_/public/card-check")({
         const url = new URL(request.url);
         const parsed = Query.safeParse({ h: url.searchParams.get("h") ?? "", c: url.searchParams.get("c") ?? "" });
         if (!parsed.success) return json({ fresh: false, reason: "invalid" }, 400);
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
         const limit = await hitRateLimit("card-front-check", clientIp(request), { limit: 60, windowSec: 60 }, { failClosed: true });
         if (!limit.ok) return json({ fresh: false, reason: "limited" }, 429);
         // Per card as well: many IPs together must not be able to guess one member's code.

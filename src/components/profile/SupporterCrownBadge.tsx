@@ -1,7 +1,7 @@
 import { Crown } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Discreet ROUT Supporter / Pro mark. Strictly separate from identity: it says the member

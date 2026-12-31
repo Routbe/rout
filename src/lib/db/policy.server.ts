@@ -6,7 +6,7 @@
  * ownership column per table, and a hard-coded set of callable functions.
  * Anything not listed is refused.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import type { QueryDescriptor } from "./types";
 
 type Access = {

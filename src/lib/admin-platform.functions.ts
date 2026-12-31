@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { PLATFORM_FEATURES } from "./platform-features";
+import { PLATFORM_FEATURES } from "@/shared/lib/platform-features";
 
 async function admin(userId: string) {
   const { assertAdminRole } = await import("./admin.server");
@@ -27,12 +27,16 @@ export const adminSetPlatformFeature = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await admin(context.userId);
     const { setPlatformFeature } = await import("./platform-features.server");
-    await setPlatformFeature({
-      adminId: context.userId,
-      feature: data.feature as (typeof PLATFORM_FEATURES)[number]["id"],
-      enabled: data.enabled,
-      note: data.note || null,
-    });
+    const { writeAudit } = await import("./admin-assert.server");
+    await setPlatformFeature(
+      {
+        adminId: context.userId,
+        feature: data.feature as (typeof PLATFORM_FEATURES)[number]["id"],
+        enabled: data.enabled,
+        note: data.note || null,
+      },
+      writeAudit,
+    );
     return { ok: true as const };
   });
 

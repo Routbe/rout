@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { CalendarHeart, Clock, CloudSun, Image, Map, MessageSquareQuote, Music2, Type, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { VISUAL_WIDGET_KINDS, type VisualWidgetKind } from "@/lib/profile-widgets";
 
 export const VISUAL_WIDGET_ICON: Record<VisualWidgetKind, LucideIcon> = {

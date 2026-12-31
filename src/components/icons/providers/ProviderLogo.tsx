@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Building2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { DiditLogo } from "./DiditLogo";
 import { WIdentityLogo } from "./WIdentityLogo";
 import { PROVIDER_LOGO_FILES } from "./provider-logos";

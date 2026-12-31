@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AppLayout } from "@/components/layout/AppLayout";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import { AdminAccessPanel } from "@/components/admin/AdminAccessPanel";
 
 export const Route = createFileRoute("/_authenticated/admin/team")({

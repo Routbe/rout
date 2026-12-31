@@ -34,7 +34,7 @@ async function questionAccess(h: string, sp: "root" | "alias", userId: string | 
   const level = !qa || !qa.accepting ? ("disabled" as const) : stricterQaLevel(isQaLevel(raw) ? raw : "public_unrestricted", qa.audience);
   let verified = false;
   if (userId && level === "verified_only") {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select coalesce(verified, false) as v from public.profiles where id = ${userId} limit 1`) as Record<string, unknown>[];
     verified = rows[0]?.["v"] === true;
   }
@@ -79,7 +79,7 @@ export const askAnonymousQuestion = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("questions");
-    const { constantTime } = await import("./qa/privacy-keys");
+    const { constantTime } = await import("@/shared/platform/privacy-keys");
     const result = await constantTime<AskResult>(() => sendQuestion(data, context.userId), "unavailable");
     return { result, masked: result === "ok" && data.ghost };
   });
@@ -98,7 +98,7 @@ async function sendQuestion(
   // Bound to this request (host + action + egress bucket): a proof solved
   // elsewhere cannot be transplanted here.
   if (!(await verifyAltcha(data.altcha ?? null, { request: getRequest(), action: "form" })).ok) return "bot";
-  const { clientIp, hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { clientIp, hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const ip = clientIp(getRequest());
   const minute = await hitRateLimit("question-ask", ip, QUESTION_RATE, { failClosed: true });
   const hour = minute.ok ? await hitRateLimit("question-ask-hour", ip, QUESTION_RATE_HOURLY, { failClosed: true }) : minute;
@@ -190,7 +190,7 @@ export const muteSenderOfQuestion = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const s = await import("./questions.server");
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { clientIp } = await import("@/lib/rate-limit-db.server");
+    const { clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const { muterNetKey } = await import("./qa/privacy-keys.server");
     const net = await muterNetKey(clientIp(getRequest())).catch(() => null);
     return { ok: await s.muteSenderByMessage(data.id, net) };

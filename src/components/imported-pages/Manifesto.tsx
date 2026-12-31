@@ -1,8 +1,8 @@
 import { ArrowRight } from "lucide-react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 
 const POINTS = ["one", "two", "three", "four"] as const;
 

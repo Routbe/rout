@@ -1,7 +1,7 @@
 import { LifeBuoy, Phone } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { CRISIS_LINES } from "@/lib/qa/crisis";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /** Quiet help bar with Belgian crisis lines; separate from the unkind-language nudge. */
 export function QaCrisisHelp({ audience, className }: { audience: "sender" | "recipient"; className?: string }) {

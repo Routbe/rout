@@ -1,9 +1,9 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
 import type { ProfileBlock } from "@/lib/profile";
 import { IMPORT_MAX_BYTES, mergeImportedBlocks, parseProfileImport, type ProfileImport } from "@/lib/profile-import";
 

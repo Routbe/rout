@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Settings2 } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import type { BlockContextTag, BlockVisibilityRule, ProfileBlock } from "@/lib/profile";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 const RULES: { id: BlockVisibilityRule; label: string }[] = [
   { id: "always_visible", label: "Altijd zichtbaar" },

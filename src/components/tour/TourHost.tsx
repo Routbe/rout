@@ -4,15 +4,15 @@ import { useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Sparkles, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { IDLE_STATE, isRunning, tourReducer } from "@/lib/tour/machine";
 import { TOURS, isTourId, looksLikeUrl, stepKey, tourForPath, type TourId } from "@/lib/tour/definitions";
 import { placeTooltip, type Insets } from "@/lib/tour/placement";
 import { TOUR_START_EVENT, markTourDone, readCompletedTours } from "@/lib/tour/progress";
 import { completeFirstUseTour, getFirstUseTour } from "@/lib/first-use-tour.functions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const DWELL_MS = 4000;
 const PAD = 6;

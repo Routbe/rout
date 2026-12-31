@@ -103,13 +103,13 @@ describe("zero-IP writer gate", () => {
   });
 
   it("rate limiting touches no database and stores no subject map", () => {
-    const facade = read("src/lib/rate-limit-db.server.ts");
+    const facade = read("src/shared/platform/rate-limit-db.server.ts");
     expect(facade).not.toContain("rout_rate_limit");
     expect(facade).not.toMatch(/from "@\/lib\/neon"/);
-    const sketch = read("src/lib/rate-limit-sketch.server.ts");
+    const sketch = read("src/shared/platform/rate-limit-sketch.server.ts");
     expect(sketch).toContain("CountMinSketch");
     expect(sketch).not.toMatch(/writeFile|appendFile|createWriteStream/);
-    const guard = read("src/lib/rate-limit.server.ts");
+    const guard = read("src/shared/platform/rate-limit.server.ts");
     expect(guard).not.toMatch(/new Map<string, Hit>/);
   });
 });

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { HumanLinkedIcon } from "@/components/profile/HumanLinkedIcon";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
 /**
  * Privacy-schild badge voor alias-profielen (`rout.be/u/[alias]`).

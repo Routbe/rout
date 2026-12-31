@@ -4,7 +4,7 @@ import { GOOGLE_LIMITED_USE } from "@/lib/legal-constants";
 
 const queries: string[] = [];
 let rows: Record<string, unknown>[] = [];
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (s: TemplateStringsArray) => {
     queries.push(s.join("?").replace(/\s+/g, " ").trim());
     return Promise.resolve(rows);

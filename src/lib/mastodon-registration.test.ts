@@ -19,14 +19,14 @@ vi.mock("@/lib/safe-fetch.server", () => ({
   resolvePublicHost: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]),
 }));
 vi.mock("node:https", () => ({ default: { request: mocks.request } }));
-vi.mock("./neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   runSystemQuery: vi.fn(async (query: string) => {
     if (query.includes("rout_mastodon_app_get")) return mocks.stored ? [mocks.stored] : [];
     return [];
   }),
   sql: vi.fn(async () => []),
 }));
-vi.mock("./rate-limit-db.server", () => ({
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({
   hitRateLimit: vi.fn(async () => ({ ok: mocks.rateOk, retryAfter: 60 })),
 }));
 

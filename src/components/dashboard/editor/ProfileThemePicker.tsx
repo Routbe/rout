@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { ScopedThemeBar, ThemeScopeSelect } from "@/components/dashboard/editor/ScopedThemeBar";
 import type { ThemeScope } from "@/lib/theme-engine";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { AvatarFramePicker } from "@/components/studio/AvatarFramePicker";
 import { ProPill } from "@/components/studio/ProPill";
 import { AvatarDecorationPicker } from "@/components/studio/AvatarDecorationPicker";
@@ -19,7 +19,7 @@ import {
   DesignWallpaperSection,
 } from "@/components/dashboard/DesignTabEditor";
 import { avatarFrameLabel } from "@/lib/avatar-frames";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { StudioSectionIcon } from "@/components/studio/StudioSectionIcon";
 import {
   AVATAR_FRAMES,
@@ -32,7 +32,7 @@ import {
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
 import { CARD_STYLES, themeOf } from "@/lib/profile";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const AVATAR_SHAPE_LABELS: Record<string, string> = { circle: "Rond", rounded: "Afgerond", squircle: "Squircle", hexagon: "Zeshoek" };
 

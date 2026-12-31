@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { normalizeRedirectUri, redirectUrisMatch } from "./redirect-match";
 
 export async function getOwnedRedirectMismatch(userId: string, clientId: string, received: string) {

@@ -2,7 +2,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import sources from "virtual:rout-docs";
 import { canonicalLink, SITE_ORIGIN } from "@/lib/site";
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { pageCardImage, type PageKey } from "@/lib/page-cards";
 import { pathCardImage, SECTION_ACCENT } from "@/lib/path-cards";
 

@@ -3,18 +3,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Download, FileText, ImageIcon, Loader2, Music, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Button } from "@/shared/ui/button";
+import { Progress } from "@/shared/ui/progress";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import { deleteMyAsset, getActiveScopeStorage, getMyAssetUrl, listMyAssets, uploadMyAsset } from "@/lib/assets.functions";
 import { LIFETIME_MAX_BYTES, LIFETIME_MAX_FILES } from "@/lib/asset-retention";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const mb = (b: number) => `${Math.round(b / 1024 / 1024)} MB`;
 

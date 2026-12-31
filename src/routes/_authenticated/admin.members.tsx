@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, Search } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { profileUrl } from "@/lib/app-domains";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { profileUrl } from "@/shared/lib/app-domains";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 import { listUsers } from "@/lib/admin.functions";
 import { adminGetMember360, adminSetMemberStatus } from "@/lib/admin-members.functions";
 import { memberStatus, SETTABLE_STATUSES, type SettableStatus } from "@/lib/admin-members-rules";
 import { useAuth } from "@/hooks/useAuth";
-import { notifyError, notifySuccess } from "@/lib/notify";
-import { cn } from "@/lib/utils";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
+import { cn } from "@/shared/lib/utils";
 import { AdminGrantVerificationDialog } from "@/components/admin/AdminGrantVerificationDialog";
 
 export const Route = createFileRoute("/_authenticated/admin/members")({

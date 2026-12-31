@@ -6,8 +6,8 @@ import {
   type FavoriteLayout,
   type ProfileFavorite,
 } from "@/lib/favorites";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface Props {
   favorites: ProfileFavorite[];

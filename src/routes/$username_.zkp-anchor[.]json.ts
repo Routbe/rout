@@ -27,7 +27,7 @@ export const Route = createFileRoute("/$username_/zkp-anchor.json")({
         const handle = anchorHandle(String(params.username ?? ""));
         if (!handle) return json(400, { error: "invalid_handle" }, "no-store");
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           const { canonicalAppUrl } = await import("@/lib/app-url");
           const rpId = new URL(canonicalAppUrl()).hostname;
           const r = await readZkpAnchorDocument(async (q, p) => (await sql.query(q, p)) as Record<string, unknown>[], handle, rpId);

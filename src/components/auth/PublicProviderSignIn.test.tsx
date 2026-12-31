@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { AUTH_ERROR_CODES } from "@/lib/auth/post-auth";
 
 const social = vi.fn(async (_o: unknown) => ({ data: null, error: { message: "x" } }));
-vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: (o: unknown) => social(o) } } }));
+vi.mock("@/shared/lib/auth-client", () => ({ authClient: { signIn: { social: (o: unknown) => social(o) } } }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 import { PublicProviderSignIn } from "./PublicProviderSignIn";

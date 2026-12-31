@@ -31,7 +31,7 @@ export const verifyCardTapFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<CardTapResult> => {
     const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("cache-control", "no-store");
-    const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("card-tap", clientIp(getRequest()), { limit: 20, windowSec: 60 }, { failClosed: true }).catch(() => ({ ok: false }));
     if (!limit.ok) return { status: "limited" };
     const route = cardTapRoute(data.purpose, !!context.userId);

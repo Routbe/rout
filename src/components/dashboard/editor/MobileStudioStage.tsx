@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, Maximize2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { StudioSectionIcon, type StudioSymbol } from "@/components/studio/StudioSectionIcon";
 import type { ProfileRecord } from "@/lib/profile";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Virtual phone viewport the profile is laid out in before it is scaled to the stage. */
 const PHONE_VIEWPORT = 390;

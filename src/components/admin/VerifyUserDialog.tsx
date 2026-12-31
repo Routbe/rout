@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { BadgeCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -12,11 +12,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
+} from "@/shared/ui/dialog";
+import { Switch } from "@/shared/ui/switch";
 import { setUserVerifiedStatus } from "@/lib/admin-access.functions";
-import { verifiedHandleSuggestionList } from "@/lib/verified-handle";
-import { i18n as trI18n } from "@/lib/i18n";
+import { verifiedHandleSuggestionList } from "@/shared/lib/verified-handle";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Handmatige verificatie door een admin: wettelijke voor- en achternaam zijn

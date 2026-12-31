@@ -1,5 +1,5 @@
 /** Minor protection storage + parent mails (db/0174). Server-only. */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { SITE_ORIGIN } from "@/lib/site";
 import { escapeMailParam } from "@/lib/mail-param-escape";
 import { isQaLevel, MINOR_AGE, PARENT_PAYMENT_HOURS, QA_LEVEL_LABELS, type QaLevel } from "./minor-safety";
@@ -134,7 +134,7 @@ export async function setQaLevel(token: string, level: QaLevel): Promise<boolean
 export async function myAgeFloorMissing(userId: string): Promise<boolean> {
   const { hasSchemaFeature } = await import("@/lib/schema-features.server");
   if (!(await hasSchemaFeature("0291"))) return false;
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const rows = await withDbContext({ userId, workspaceId: null }, async () =>
     (await sql`select public.rout_my_age_floor() as f`) as Row[]);
   return rows[0]?.["f"] === null || rows[0]?.["f"] === undefined;
@@ -155,7 +155,7 @@ export async function recordMyAge(userId: string, ownEmail: string, ageFloor: nu
   const parent = minor ? (parentEmail ?? "").trim().toLowerCase() : null;
   const token = minor ? newParentToken() : null;
   const hash = token ? await hashParentToken(token) : null;
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const rows = await withDbContext({ userId, workspaceId: null }, async () =>
     (await sql`select public.rout_record_my_age_floor(${ageFloor}::smallint, ${parent}, ${hash}) as r`) as Row[]);
   const r = String(rows[0]?.["r"] ?? "unavailable");

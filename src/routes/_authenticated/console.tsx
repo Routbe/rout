@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { ConsoleTour } from "@/components/console/ConsoleTour";
 import { useState } from "react";
 import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
@@ -25,7 +25,7 @@ import {
   BookOpen,
   Wallet,
 } from "lucide-react";
-import { RoutLogo } from "@/components/RoutLogo";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { WorkspaceSwitcher, useWorkspaceContext } from "@/components/WorkspaceSwitcher";
@@ -33,7 +33,7 @@ import { canUseDeveloperTools } from "@/lib/workspace-rules";
 import { Footer } from "@/components/Footer";
 import { AppLogo } from "@/components/console/AppLogo";
 import { useConsoleApp } from "@/components/console/console-data";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 
 const GLOBAL_NAV = [
   { to: "/console", label: "Dashboard", icon: LayoutGrid, exact: true },

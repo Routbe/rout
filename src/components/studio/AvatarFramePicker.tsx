@@ -7,7 +7,7 @@ import {
   type AvatarFrame,
   type FrameTheme,
 } from "@/lib/avatar-frames";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Doorzoekbare kiezer met 100+ avatarkaders, favorieten en populaire keuzes. */
 export function AvatarFramePicker({

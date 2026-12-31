@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ get: vi.fn(), claim: vi.fn(), status: vi.fn(), sql: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
 vi.mock("./payments/verification-payment-store.server", () => ({ getPayment: mocks.get, claimPaid: mocks.claim, setPaymentStatus: mocks.status }));
 import { finalizeCardPayment } from "./verification.server";
 const opts = { userId: "member", paymentId: "payment", intentId: "pi_paid" };

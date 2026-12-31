@@ -1,21 +1,21 @@
 import { useContext, useEffect, useState } from "react";
 import { BadgeCheck, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "@/lib/router-compat";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Link } from "@/shared/lib/router-compat";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { getStudioProfile } from "@/lib/studio-profile.functions";
 import { getQrSettingsFn, getWorkspaceQrSettingsFn, saveQrSettingsFn, saveWorkspaceQrSettingsFn } from "@/lib/qr-settings.functions";
 import { getWorkspaceContext, type WorkspaceSummary } from "@/lib/workspaces.functions";
 import { getWorkspaceStudioProfile } from "@/lib/workspace-studio.functions";
 import { canEditWorkspaceHub, workspacePublicPath } from "@/lib/workspace-rules";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { ProfileQrApplyContext, ProfileQrDesignContext } from "@/lib/qr-design-bridge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { HANDLE_MIN_LENGTH, handleIssue, normalizeHandle, profilePath } from "@/lib/profile";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Props {
   values: Record<string, string>;

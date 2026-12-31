@@ -1,7 +1,7 @@
 import { useState, useEffect, useId } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { cn } from "@/shared/lib/utils";
 import { SketchArrow } from "@/components/SketchArrow";
 import { QRType } from "./QRTypeSelector";
 import { FileUploadInput } from "./FileUploadInput";
@@ -11,7 +11,7 @@ import { getRichDefinition, isRichType, validateRich } from "@/lib/rich-qr";
 import { checkUrl, normalizeUrlInput } from "@/lib/url-validation";
 import { ProfileHubPicker } from "./ProfileHubPicker";
 import { AddressSearch } from "./AddressSearch";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { FeedbackQRInput } from "./FeedbackQRInput";
 
 interface QRInputFieldsProps {

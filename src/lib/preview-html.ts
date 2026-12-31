@@ -1,4 +1,4 @@
-import { sanitizeCssValue, type CssDeclaration } from "./dynamic-style";
+import { sanitizeCssValue, type CssDeclaration } from "@/shared/lib/dynamic-style";
 
 /**
  * E-mail/signature previews render generated HTML (full of style

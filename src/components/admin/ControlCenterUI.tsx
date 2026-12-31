@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 export function ControlHeader({ title, subtitle, refreshing, refresh }: { title: string; subtitle: string; refreshing: boolean; refresh: () => void }) {
   return <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">

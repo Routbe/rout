@@ -2,7 +2,7 @@ import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { canonicalLink, SITE_ORIGIN } from "@/lib/site";
 import { PressFileGrid, PressSubpage, type PressFile } from "@/components/press/PressSubpage";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 const TITLE = "Deelafbeeldingen | ROUT perskit";
 const DESCRIPTION = "De officiële deelkaarten (1200×630) die ROUT toont op WhatsApp, LinkedIn, Slack en X, per pagina en per taal, klaar om te bekijken en te gebruiken.";

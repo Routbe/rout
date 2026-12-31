@@ -7,7 +7,7 @@
  * facturatie omzeilen, en wordt elke hapering luid gelogd in plaats van stil
  * te mislukken.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { withRetry } from "./verification.server";
 
 type Row = Record<string, unknown>;

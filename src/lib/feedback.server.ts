@@ -1,4 +1,4 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { feedbackFormSchema, feedbackResponseSchema, type FeedbackForm, type FeedbackFormInput, type FeedbackReview, type PublicFeedback } from "./feedback";
 
 type Row = Record<string, unknown>;

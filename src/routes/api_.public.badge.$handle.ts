@@ -1,4 +1,4 @@
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { createFileRoute } from "@tanstack/react-router";
 
 /**

@@ -12,7 +12,7 @@ export const openEphemeralVault = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.strictObject({ vaultId: z.uuid(), claimProof: z.string().regex(VAULT_PROOF_PATTERN) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`vault-open:${context.userId}`, 10, 60_000);
     const { readVerifiedVault } = await import("./ephemeral-vault.server");
     try {

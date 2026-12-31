@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * Linked sign-in identities: fediverse rows in `public.user_identities` plus

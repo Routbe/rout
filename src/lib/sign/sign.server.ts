@@ -28,9 +28,9 @@ async function ready(): Promise<void> {
   if (!(await hasSchemaFeature("0290"))) throw new SignError("unavailable");
 }
 
-async function asMember<T>(userId: string, run: (sql: typeof import("@/lib/neon").sql) => Promise<T>): Promise<T> {
+async function asMember<T>(userId: string, run: (sql: typeof import("@/shared/platform/neon").sql) => Promise<T>): Promise<T> {
   await ready();
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   return withDbContext({ userId, workspaceId: null }, () => run(sql));
 }
 

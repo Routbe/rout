@@ -1,5 +1,5 @@
 import { Button, Section, Text } from "@react-email/components";
-import { emailT } from "@/locales/emails";
+import { emailT } from "@/shared/locales/emails/index";
 import { MAIL, TemplateWrapper } from "./TemplateWrapper";
 
 export interface MagicLinkEmailProps {

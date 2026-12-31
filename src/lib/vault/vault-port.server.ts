@@ -13,7 +13,7 @@
  */
 import { parseSdmTapRow, type SdmTapResult } from "./sdm-tap-consume.server";
 import { z } from "zod";
-import { cleanContextId } from "@/lib/db-context";
+import { cleanContextId } from "@/shared/platform/db-context";
 import { ENVELOPE_MAX_BYTES } from "@/lib/crypto-enclave/pqc-envelope";
 import { isTapGrant, OPAQUE_TOKEN_KINDS, opaqueTokenKind, parseOpaqueToken, type OpaqueToken, type OpaqueTokenKind, type TapGrant } from "./token-boundary";
 export type { TapGrant } from "./token-boundary";
@@ -322,7 +322,7 @@ function callerId(caller: VaultCaller): string {
 }
 
 async function defaultExecutor(userId: string, query: string, params: readonly unknown[], opts?: { serializable?: boolean }) {
-  const { runQuery, runSerializable, withDbContext } = await import("@/lib/neon");
+  const { runQuery, runSerializable, withDbContext } = await import("@/shared/platform/neon");
   const run = opts?.serializable ? runSerializable : runQuery;
   return (await withDbContext({ userId, workspaceId: null }, () => run(query, [...params]))).rows;
 }

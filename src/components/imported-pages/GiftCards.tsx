@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Gift, Loader2, Truck } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { Switch } from "@/shared/ui/switch";
 import { GiftCard3D } from "@/components/gift/GiftCard3D";
 import { startGiftCardPurchase } from "@/lib/gift-cards.functions";
 import { Altcha } from "@/components/Altcha";
@@ -20,8 +20,8 @@ import {
   clampGiftAmount,
   euro,
 } from "@/lib/gift-cards";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Publieke aankooppagina voor cadeaubonnen, met live 3D-voorbeeld. */
 export default function GiftCards() {

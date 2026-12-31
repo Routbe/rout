@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { modeDecision } from '../lib/app-mode';
+import { modeDecision } from '@/shared/lib/app-mode';
 import { DEFAULT_DESTINATION } from '../lib/auth/post-auth';
 
 describe('Admin portal redirect logic', () => {

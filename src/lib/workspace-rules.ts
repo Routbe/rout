@@ -1,4 +1,4 @@
-import { isReservedName } from "./reserved-brands";
+import { isReservedName } from "@/shared/lib/reserved-brands";
 /** Pure workspace/RBAC rules — shared by server checks and UI, unit-tested. */
 
 export const WORKSPACE_ROLES = ["owner", "admin", "developer", "editor", "viewer"] as const;

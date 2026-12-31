@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Loader2, RefreshCw, Trash2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import {
   OPEN_PROTOCOL_PLATFORMS,
   PLATFORM_LABEL,
@@ -27,7 +27,7 @@ import {
   saveSocialLink,
   verifySocialOwnership,
 } from "@/lib/social-verify.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Studio-paneel voor sociale accounts: toevoegen, eigendom verifiëren via een

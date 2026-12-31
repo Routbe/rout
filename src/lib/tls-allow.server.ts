@@ -23,7 +23,7 @@ export async function handleTlsAllow(request: Request): Promise<Response> {
         domain.endsWith(".u.rout.be") || domain.endsWith(".r.rout.be")) {
       return edgeTlsAllowed(domain);
     }
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     // The existing definer resolves only the exact, currently attached verified domain.
     // Deleted workspaces and detached domains cannot resolve; no wildcard or parent match.
     const rows = await sql`select public.rout_workspace_slug_for_domain(${domain}) as slug`;

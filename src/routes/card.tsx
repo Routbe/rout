@@ -1,7 +1,7 @@
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { Button } from "@/components/ui/button";
-import { RoutLogo } from "@/components/RoutLogo";
+import { Button } from "@/shared/ui/button";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import {
   Building2,
   Download,
@@ -15,7 +15,7 @@ import {
 import { decodeCardPayload } from "@/lib/card-link";
 import { downloadVCard } from "@/lib/rich-qr";
 import { toast } from "sonner";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const linkify = (v: string) => (/^[a-z]+:\/\//i.test(v) ? v : `https://${v}`);
 

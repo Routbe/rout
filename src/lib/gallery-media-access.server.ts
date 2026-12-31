@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { localGridMediaPath } from "@/lib/omni-media";
 
 export type GalleryMediaObject = {

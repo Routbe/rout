@@ -12,7 +12,7 @@ import { replayDb } from "../../scripts/formal-rls/replay";
 
 let db: PGlite;
 const ctx = new AsyncLocalStorage<{ userId: string }>();
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
     await db.exec("begin");

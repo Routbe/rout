@@ -1,4 +1,4 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { bankIdentityStatus } from "./admin-control-rules";
 
 type Row = Record<string, unknown>;

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ locale: "nl" }) }));
+import { TooltipProvider } from "@/shared/ui/tooltip";
+vi.mock("@/shared/i18n", () => ({ useI18n: () => ({ locale: "nl" }) }));
 import { BioAssistant } from "./BioAssistant";
 
 afterEach(cleanup);

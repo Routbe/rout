@@ -1,7 +1,7 @@
 import { merkleRoot, verifyDisclosureChain, type DisclosureEntry } from "./disclosure-chain";
 /** Bounded background/on-demand verification. Overflow is unverified, never a green shield. */
 export async function verifyUserDisclosures(userId: string) {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const snapshot = await sql`select u.latest_audit_hash,
     (select coalesce(jsonb_agg(to_jsonb(l) order by l.timestamp,l.id),'[]'::jsonb) from
       (select id, user_id, client_id, disclosed_scopes,

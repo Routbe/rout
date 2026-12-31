@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * Slaat het gekozen factureringsland (ISO 3166-1 alpha-2) op bij het profiel,

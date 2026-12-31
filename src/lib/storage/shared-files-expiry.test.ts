@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ sql: vi.fn(), sign: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
 vi.mock("./s3.server", () => ({ presignedGetUrl: mocks.sign }));
 import { resolveSharedFile } from "./shared-files.server";
 const now = Date.UTC(2026, 11, 6, 8, 0, 0);

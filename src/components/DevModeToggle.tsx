@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { canSwitchShellMode, detectShellMode, isAdminPath, MODE_OVERRIDE_KEY, type ShellMode } from "@/lib/app-mode";
-import { cn } from "@/lib/utils";
+import { canSwitchShellMode, detectShellMode, isAdminPath, MODE_OVERRIDE_KEY, type ShellMode } from "@/shared/lib/app-mode";
+import { cn } from "@/shared/lib/utils";
 
 /** Floating [Publiek] / [Admin] switch for development and previews; never on pinned builds. */
 export function DevModeToggle() {

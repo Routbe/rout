@@ -7,18 +7,18 @@
  */
 import { SlidersHorizontal } from "lucide-react";
 import { TITLE_EFFECTS, TITLE_ENTRANCES } from "@/lib/title-typography";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
+import { Slider } from "@/shared/ui/slider";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+} from "@/shared/ui/select";
+import { cn } from "@/shared/lib/utils";
 import { hexToHsl, hslToHex } from "@/lib/color-hsl";
 import { themeOf } from "@/lib/profile";
 import {
@@ -40,7 +40,7 @@ import {
   presetPrefEntries,
   type ProfileDisplayPrefs,
 } from "@/lib/profile-display";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(
   key: K,

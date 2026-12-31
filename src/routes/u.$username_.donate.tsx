@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Donate from "@/components/imported-pages/TipPage";
 import { canonicalLinks, donateJsonLd } from "@/lib/social-meta";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { shareCardMeta } from "@/lib/og-action-card";
 
 export const Route = createFileRoute("/u/$username_/donate")({

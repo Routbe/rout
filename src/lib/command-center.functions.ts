@@ -41,7 +41,7 @@ const iso = (v: unknown) => new Date(String(v)).toISOString();
 export const getCommandCenter = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<CommandCenterData> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const uid = context.userId;
     const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
       try {

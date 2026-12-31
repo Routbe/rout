@@ -67,7 +67,7 @@ export const completeStepUp = createServerFn({ method: "POST" })
       throw new Error("Deze verificatiemethode is hier niet toegestaan.");
     }
     if (data.method === "backup" || data.method === "password") {
-      const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+      const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
       const limit = await hitRateLimit("step-up-secret", context.userId, { limit: 5, windowSec: 15 * 60 }, { failClosed: true });
       if (!limit.ok) throw new Error("Te veel pogingen. Probeer het over een kwartier opnieuw.");
     }
@@ -143,7 +143,7 @@ export const refreshSessionFreshness = createServerFn({ method: "POST" })
     const raw = getCookie("__Host-better-auth.session_token") ?? getCookie("__Secure-better-auth.session_token") ?? getCookie("better-auth.session_token");
     const token = raw ? decodeURIComponent(raw).split(".")[0] : "";
     if (!token) throw new Error("Geen actieve sessie gevonden.");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     // The database only holds the token's hash (S2); look up by stored form.
     const { storedSessionToken } = await import("./session-token-hash");
     await sql`update neon_auth.session set "createdAt" = now() where token = ${await storedSessionToken(token)} and "expiresAt" > now()`;

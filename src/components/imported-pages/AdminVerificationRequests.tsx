@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Building2, Sparkles, UserCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   adminApproveWithWhitelist,
   adminFindAccount,
@@ -16,8 +16,8 @@ import {
   adminReviewInfluencerRequest,
 } from "@/lib/verification-requests.functions";
 import { VerifyUserDialog } from "@/components/admin/VerifyUserDialog";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { i18n as trI18n } from "@/lib/i18n";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const FOLDERS = [
   { id: "pending", label: "Ingediend" },

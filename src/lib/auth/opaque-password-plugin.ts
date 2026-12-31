@@ -58,7 +58,7 @@ async function ticketOf(ctx: Ctx) {
 }
 
 async function memberIdFor(authId: string): Promise<string> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = await sql`select id from public.users where auth_user_id::text = ${authId} or user_metadata->>'neon_auth_id' = ${authId} limit 1`;
   const id = rows[0]?.["id"];
   return typeof id === "string" ? id : authId;

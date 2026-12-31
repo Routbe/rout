@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Copy, Loader2, ShieldCheck } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { checkIntegrationVerify, getMyRoutUsername } from "@/lib/integrations.functions";
 import type { BioProvider } from "@/lib/open-web-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * "Handmatig verifiëren": the member puts their own link rout.be/<username>

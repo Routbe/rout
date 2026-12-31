@@ -6,8 +6,8 @@ vi.mock("@/lib/api-guard.server", () => ({ guardRequest: mocks.guard }));
 vi.mock("@/lib/altcha.server", () => ({ verifyAltcha: mocks.proof }));
 vi.mock("@/lib/auth/session.server", () => ({ currentUser: mocks.current }));
 vi.mock("@/lib/support/support.server", () => ({ startSupport: mocks.start }));
-vi.mock("@/lib/neon", () => ({ withDbContext: async (_context: unknown, run: () => Promise<unknown>) => run() }));
-vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test" }));
+vi.mock("@/shared/platform/neon", () => ({ withDbContext: async (_context: unknown, run: () => Promise<unknown>) => run() }));
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({ hitRateLimit: async () => ({ ok: true }), clientIp: () => "test" }));
 import { Route } from "@/routes/api_.v1.support.checkout";
 const handler = (Route as unknown as { options: { server: { handlers: { POST: (arg: { request: Request }) => Promise<Response> } } } }).options.server.handlers.POST;
 const request = (origin = "https://rout.be", level = 2) => new Request("https://rout.be/api/v1/support/checkout", {

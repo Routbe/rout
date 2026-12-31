@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { SlidersHorizontal } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { SelectionIndicator } from "./SelectionIndicator";
 import { PickerAnnouncer } from "./PickerAnnouncer";
 
@@ -8,7 +8,7 @@ import { useRovingRadioGroup } from "@/hooks/useRovingRadioGroup";
 import { ARTISTIC_PATTERNS, type ArtisticPatternId } from "@/lib/artistic-patterns";
 
 import { brandAsset } from "@/lib/site";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const patternSquare = brandAsset("/img/pattern-square.svg");
 const patternDots = brandAsset("/img/pattern-dots.svg");

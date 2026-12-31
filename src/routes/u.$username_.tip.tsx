@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Donate from "@/components/imported-pages/TipPage";
 import { canonicalLinks, donateJsonLd } from "@/lib/social-meta";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { shareCardMeta } from "@/lib/og-action-card";
 
 /** Fooi-variant van de steunpagina: `rout.be/u/[alias]/tip`. */

@@ -5,7 +5,7 @@ import { getPublicWsSupport } from "@/lib/workspace-support.functions";
 import { getWsAskPage } from "@/lib/workspace-ask.functions";
 import { getPublicWorkspaceTrust } from "@/lib/org-attestation/attestation.functions";
 import { WorkspaceTrustBadge, type PublicTrust } from "@/components/workspace/WorkspaceTrustBadge";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { seedWorkspaceStudio, workspaceProfileRecord } from "@/lib/workspace-studio";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { workspacePublicPath } from "@/lib/workspace-rules";

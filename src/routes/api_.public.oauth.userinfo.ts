@@ -28,7 +28,7 @@ async function handle(request: Request): Promise<Response> {
       import("@/lib/oauth/provider.server"),
       import("@/lib/auth/oidc-identifiers.server"),
       import("@/lib/oauth/userinfo-handler"),
-      import("@/lib/neon"),
+      import("@/shared/platform/neon"),
     ]);
   return handleUserInfo(request, {
     verifyAccessToken,

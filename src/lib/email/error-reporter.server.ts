@@ -61,7 +61,7 @@ export async function reportError(r: ErrorReport, deps?: ReporterDeps): Promise<
 
 async function defaultDeps(): Promise<ReporterDeps> {
   const { sendMail } = await import("@/emails/send.server");
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const { contactRecipient } = await import("@/lib/contact.server");
   return {
     send: (m) => sendMail({ ...m, category: "system", language: "nl" }),

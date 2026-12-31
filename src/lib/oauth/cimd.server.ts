@@ -32,7 +32,7 @@ const NEGATIVE_TTL_S = 300;
 async function cacheGet(
   url: string,
 ): Promise<{ doc: unknown; negative: boolean; fresh: boolean } | null> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const rows = (await withDbContext(
     { userId: null, workspaceId: null },
     () => sql`select doc, negative, fresh from public.rout_oauth_cimd_cache_get(${url})`,
@@ -41,7 +41,7 @@ async function cacheGet(
 }
 
 async function cachePut(url: string, doc: unknown, negative: boolean): Promise<void> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   await withDbContext(
     { userId: null, workspaceId: null },
     () =>
@@ -93,7 +93,7 @@ export async function resolveCimdClient(clientId: string): Promise<DynamicClient
     return parsed.ok ? parsed.client : null;
   }
   // Fetch-amplification brake: at most a few cold fetches per host.
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const host = new URL(clientId).hostname;
   const rl = await hitRateLimit(
     "cimd-fetch",
@@ -118,7 +118,7 @@ export async function registerDynamicClient(
   kind: "cimd" | "dcr",
   client: DynamicClient,
 ): Promise<boolean> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const rows = (await withDbContext(
     { userId: null, workspaceId: null },
     () =>

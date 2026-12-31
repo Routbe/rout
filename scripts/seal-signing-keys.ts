@@ -10,7 +10,7 @@
  * Uses ROUT_PROVIDER_SIGNING_KEK from the environment (falls back to a KEK
  * derived from the auth secret, with a warning).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { sealLegacyKeys } from "@/lib/oauth/keys.server";
 
 const rows = (await sql`

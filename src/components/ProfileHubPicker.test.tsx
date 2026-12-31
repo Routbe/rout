@@ -13,7 +13,7 @@ vi.mock("@/lib/workspaces.functions", () => ({ getWorkspaceContext: async () => 
 vi.mock("@/lib/workspace-studio.functions", () => ({ getWorkspaceStudioProfile: vi.fn() }));
 vi.mock("@/lib/studio-profile.functions", () => ({ getStudioProfile: load }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
-vi.mock("@/lib/router-compat", () => ({ Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span> }));
+vi.mock("@/shared/lib/router-compat", () => ({ Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { ProfileHubPicker } from "./ProfileHubPicker";
 

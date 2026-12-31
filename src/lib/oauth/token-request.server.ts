@@ -1,4 +1,4 @@
-import { trustedClientIp } from "@/lib/client-ip";
+import { trustedClientIp } from "@/shared/platform/client-ip";
 import { z } from "zod";
 import { OAuthError } from "./provider.server";
 

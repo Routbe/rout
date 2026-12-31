@@ -1,6 +1,6 @@
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { ArrowRight } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 /**
  * Standardised bottom action bar shared by /sovereignty, /privacy and /terms.

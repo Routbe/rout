@@ -1,7 +1,7 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Fingerprint, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/shared/ui/alert-dialog";
 import { toast } from "sonner";
 import { requestStepUp } from "@/components/auth/StepUpDialog";
 import { refreshSessionFreshness } from "@/lib/auth/step-up.functions";

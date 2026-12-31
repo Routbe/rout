@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { EmailFlowTester } from "@/components/admin/EmailFlowTester";
 import { DeliveryMonitorPanel } from "@/components/admin/DeliveryMonitorPanel";
 import { PricingPanel } from "@/components/admin/PricingPanel";
 import { describeAdminError } from "@/lib/admin-errors";
-import { retentionLabel } from "@/lib/export-retention";
+import { retentionLabel } from "@/shared/lib/export-retention";
 import { getDeploymentChecklist } from "@/lib/admin.functions";
 
 type Checklist = Awaited<ReturnType<typeof getDeploymentChecklist>>;

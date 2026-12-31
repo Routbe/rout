@@ -5,10 +5,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Copy, EyeOff, Link2, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Link } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Link } from "@/shared/lib/router-compat";
 import { useAuth } from "@/hooks/useAuth";
 import {
   createCalendar,
@@ -19,7 +19,7 @@ import {
   type CalendarMode,
   type RoutCalendar,
 } from "@/lib/calendars.functions";
-import { i18n as trI18n, useI18n } from "@/lib/i18n";
+import { i18n as trI18n, useI18n } from "@/shared/i18n";
 import { BookingAgendaPanel } from "@/components/imported-pages/BookingStudio";
 
 const TITLE = "Agenda & Boekingen";

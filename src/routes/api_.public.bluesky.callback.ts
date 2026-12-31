@@ -80,7 +80,7 @@ export const Route = createFileRoute("/api_/public/bluesky/callback")({
           response.headers.append("set-cookie", clear);
           return response;
         } catch (error) {
-          const { logServerError } = await import("@/lib/security/safe-errors");
+          const { logServerError } = await import("@/shared/platform/safe-errors");
           logServerError("auth.bluesky.callback", error);
           return redirectTo(
             `/auth/sign-in?error=provider_rejected&bluesky_error=${encodeURIComponent(blueskyFailureMessage(error))}`,

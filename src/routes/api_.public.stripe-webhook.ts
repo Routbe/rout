@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api_/public/stripe-webhook")({
 
         const eventId = event.id ?? null;
         const kind = event.type ?? null;
-        const { sql } = await import("@/lib/neon");
+        const { sql } = await import("@/shared/platform/neon");
 
         // Idempotency: claim het event met één atomaire insert. Een tweede
         // levering van hetzelfde id doet niets meer zolang de eerste liep of

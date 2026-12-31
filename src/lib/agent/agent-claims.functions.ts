@@ -30,7 +30,7 @@ export const previewAgentWorkspaceClaim = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => claimInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`agent-claim-preview:${context.userId}`, 20, 60_000);
     const { previewAgentClaim } = await import("./agent-workspaces.server");
     return previewAgentClaim(context.userId, await claimHash(data));
@@ -41,7 +41,7 @@ export const claimAgentWorkspace = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => claimInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`agent-claim:${context.userId}`, 10, 60_000);
     const { claimAgentWorkspace: claim, recoverSealedAgentDraft } = await import("./agent-workspaces.server");
     const secret = claimSecret(data);

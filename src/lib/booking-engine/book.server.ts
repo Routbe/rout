@@ -7,7 +7,7 @@
  * Status and payment hold come from the event type, never from this code.
  * Sealed bookings (db/0278) enter through rout_booking_create_sealed, which wraps it.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import type { BookingOutcome, BookingRequest } from "./types";
 import { publicEventType } from "./public.server";
 import { b64uDecode, isHostEnvelopeFor, MAX_SEALED_HOSTS } from "./sealed-booking";

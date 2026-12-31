@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate } from "@/shared/lib/router-compat";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { TourAccountStep } from "@/components/tour/TourAccountStep";
 import { TourIntroStep } from "@/components/tour/TourIntroStep";
@@ -10,7 +10,7 @@ import { TourProfileStep, type HandleState } from "@/components/tour/TourProfile
 import { TourProgress } from "@/components/tour/TourProgress";
 import { TourSocialsStep, TOUR_SOCIALS } from "@/components/tour/TourSocialsStep";
 import { TourStyleStep } from "@/components/tour/TourStyleStep";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { checkHandleAvailability } from "@/lib/bootstrap.functions";
 import { beginAuthIntent, saveTourDraftToken } from "@/lib/tour-draft.functions";
 import {
@@ -22,11 +22,11 @@ import {
   writeLocalTourDraft,
   type TourDraft,
 } from "@/lib/tour-draft";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
-import { strictHandleIssue } from "@/lib/handle-validation";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { DEFAULT_DISPLAY_PREFS } from "@/lib/profile-display";
 import { themeOf, type ProfileBlock, type ProfileRecord } from "@/lib/profile";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * /tour — de publieke rondleiding. Op desktop staan de vragen links en het

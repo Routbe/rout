@@ -2,11 +2,11 @@ import { useTranslation } from "react-i18next";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { FavoritesEditor } from "@/components/dashboard/FavoritesEditor";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   FAVORITE_BADGE_COLORS,
   FAVORITE_BADGE_LABEL,
@@ -20,7 +20,7 @@ import {
   type FavoriteLayout,
   type ProfileFavorite,
 } from "@/lib/favorites";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface Props {
   favorites: ProfileFavorite[];

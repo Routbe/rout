@@ -1,5 +1,5 @@
 import { WORKSPACE_ICONS, resolveWorkspaceIcon } from "@/lib/workspace-icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 type Props = {
   avatarUrl?: string | null;

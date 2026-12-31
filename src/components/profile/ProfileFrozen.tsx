@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 /** Shown when the owner has paused (frozen) their own account. */
 export function ProfileFrozen({ username }: { username: string }) {

@@ -3,7 +3,7 @@
  * the sign-in bridge (neon_auth user -> rout_resolve_account in that context);
  * every later read runs in the member's own context.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import type { CeremonyRow } from "./ceremony-wire";
 
 export type { CeremonyRow } from "./ceremony-wire";

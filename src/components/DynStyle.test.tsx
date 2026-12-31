@@ -2,7 +2,7 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { CspNonceProvider, DynStyle } from "./DynStyle";
+import { CspNonceProvider, DynStyle } from "@/shared/components/DynStyle";
 
 describe("DynStyle", () => {
   it("SSR renders a nonce'd scoped style element and no style attribute", () => {

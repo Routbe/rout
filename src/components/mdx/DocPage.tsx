@@ -4,7 +4,7 @@ import { DocsLayout } from "@/layouts/DocsLayout";
 import { SEOLayout } from "@/layouts/SEOLayout";
 import { getDoc } from "@/lib/docs-catalog";
 import { mdxComponents } from "./components";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { docComponent } from "./doc-modules";
 export function DocPage({ path }: { path: string }) {
   const { locale, t } = useI18n();

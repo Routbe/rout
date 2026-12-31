@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api_/auth-passkey/social")({
         return new Response(null, { status: 204, headers: { ...noStore, "set-cookie": clearOnboardingCookie() } });
       },
       POST: async ({ request }) => {
-        const { appMode } = await import("@/lib/app-mode");
+        const { appMode } = await import("@/shared/lib/app-mode");
         if (appMode() === "admin") return Response.json({ code: "signup_disabled", message: "Aanmelden kan niet op het beheerportaal." }, { status: 403, headers: noStore });
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         // The date is read only here, in memory: the wiped-bytes helper turns it into whole years.
@@ -52,8 +52,8 @@ export const Route = createFileRoute("/api_/auth-passkey/social")({
         if (problem) {
           return Response.json({ code: problem, message: problem === "dob_invalid" ? "Vul een geldige geboortedatum in." : "Vul het e-mailadres van je ouder of voogd in (niet je eigen adres)." }, { status: 400, headers: noStore });
         }
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("auth", `${clientIp(request)}:/passkey-social-signup`, RATE_RULES.authAttempt);
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
 

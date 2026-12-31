@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { StudioChip } from "@/components/studio/StudioChip";
 import { OG_FORMATS, OG_FORMAT_ORDER, type OgFormat } from "@/lib/og-formats";
 import { profilePreviewPath } from "@/lib/profile-preview";

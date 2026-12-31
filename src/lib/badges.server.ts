@@ -6,7 +6,7 @@
  * first and falls back to the base columns so a missing migration never
  * breaks the badges panel.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export type BadgeRow = {
   id: string;

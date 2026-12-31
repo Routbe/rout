@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ query: vi.fn(), destination: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ hasDatabase: () => true, sql: { query: mocks.query } }));
-vi.mock("@/lib/rate-limit.server", () => ({ enforceRateLimit: vi.fn(), RateLimitError: class extends Error {} }));
+vi.mock("@/shared/platform/neon", () => ({ hasDatabase: () => true, sql: { query: mocks.query } }));
+vi.mock("@/shared/platform/rate-limit.server", () => ({ enforceRateLimit: vi.fn(), RateLimitError: class extends Error {} }));
 vi.mock("@/lib/security/safe-redirect.server", () => ({ safeExternalRedirect: mocks.destination }));
 import { resolveShortLink } from "./short-link-redirect.server";
 import { linkCache } from "./edge-link-cache";

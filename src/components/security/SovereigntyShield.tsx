@@ -5,15 +5,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Check, Circle, Crown, ShieldAlert, ShieldCheck, ShieldQuestion, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
+import { Button } from "@/shared/ui/button";
 import { HeaderControl } from "@/components/layout/HeaderControls";
 import { getSovereigntyShield } from "@/lib/security/sovereignty-shield.functions";
 import { onSecurityFactorsChanged } from "@/lib/security/shield-events";
 import { shieldChange, type ShieldChange, type ShieldLevel, type SovereigntyHealthScore } from "@/lib/security/sovereignty-score";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /** Owner-keyed: another member's reading can never be shown after an account switch. */
 export const shieldQueryKey = (ownerId: string | null) => ["sovereignty-shield", ownerId] as const;

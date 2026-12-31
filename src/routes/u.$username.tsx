@@ -11,9 +11,9 @@ import { useProfileRecord } from "@/hooks/useProfileRecord";
 import { getPublicAliasProfileByHandle } from "@/lib/alias-profile.functions";
 import { getRequestLocale } from "@/lib/locale.functions";
 import { canonicalLinks, profileJsonLd, profileSocialMeta, socialMeta } from "@/lib/social-meta";
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { parseDisplayPrefs, bioForLocale } from "@/lib/profile-display";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { useRecordVisit } from "@/hooks/useRecordVisit";
 import { fediverseHeadLinks, type FediverseIdentity } from "@/lib/fediverse-profile";
 import {

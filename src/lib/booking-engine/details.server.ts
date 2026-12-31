@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { guestView } from "./public.server";
 import { isSealedGuestEmail } from "./sealed-booking";
 import { canReadBookingAsHost } from "./details-access";

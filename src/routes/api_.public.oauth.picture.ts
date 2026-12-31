@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api_/public/oauth/picture")({
         const notFound = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
         if (!target) return notFound();
         try {
-          const { sql, withDbContext } = await import("@/lib/neon");
+          const { sql, withDbContext } = await import("@/shared/platform/neon");
           const clientId = params.get("c")!;
           const rows = (await withDbContext({ userId: null, workspaceId: null }, () => sql`
             select o.content_type, o.data

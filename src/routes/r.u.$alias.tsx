@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { storeReferrer } from "@/lib/referral";
 import { tagReferralVisit } from "@/lib/referral.functions";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 /** Referral landing for free aliases: `rout.be/r/u/<alias>` → `/u/<alias>`. */
 function AliasReferralLanding() {

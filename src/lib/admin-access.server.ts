@@ -2,10 +2,11 @@
  * Granular admin permissions, manual legal-name management, device/location
  * insight and per-user feature blocks. Server-only.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { writeAudit } from "./admin-assert.server";
-import { normalizeLegalName } from "./legal-name";
-import { verifiedHandleError, verifiedHandleSuggestionList } from "./verified-handle";
+export { isFeatureBlocked } from "./feature-blocks.server";
+import { normalizeLegalName } from "@/shared/lib/legal-name";
+import { verifiedHandleError, verifiedHandleSuggestionList } from "@/shared/lib/verified-handle";
 import { sendVerificationApproved, sendVerificationRejected } from "@/lib/brevo/client";
 
 type Row = Record<string, unknown>;
@@ -66,14 +67,14 @@ export async function hasAdminPermission(
 }
 
 export async function assertAdminPermission(userId: string, permission: AdminPermission) {
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/shared/lib/app-mode");
   if (isPublicMode()) throw new Error("forbidden");
   if (!(await hasAdminPermission(userId, permission))) {
     throw Object.assign(new Error("forbidden"), { statusCode: 403 });
   }
   // Every admin surface requires 2FA switched on.
   const { memberTwoFactorEnabled } = await import("./auth/second-factor.server");
-  const { ADMIN_TWO_FACTOR_REQUIRED } = await import("./auth/sign-in-policy");
+  const { ADMIN_TWO_FACTOR_REQUIRED } = await import("@/shared/lib/sign-in-policy");
   if (!(await memberTwoFactorEnabled(userId))) throw Object.assign(new Error(ADMIN_TWO_FACTOR_REQUIRED), { statusCode: 403 });
 }
 
@@ -300,25 +301,6 @@ export async function listFeatureBlocks(userId: string) {
     }));
   } catch {
     return [];
-  }
-}
-
-/** True when the user is currently blocked from a capability. Never throws so
- *  a missing migration cannot lock everybody out. */
-export async function isFeatureBlocked(
-  userId: string,
-  feature: BlockableFeature,
-): Promise<boolean> {
-  try {
-    const rows = (await sql`
-      select 1 from public.user_feature_blocks
-       where user_id = ${userId} and feature = ${feature}
-         and (until is null or until > now())
-       limit 1
-    `) as Row[];
-    return rows.length > 0;
-  } catch {
-    return false;
   }
 }
 

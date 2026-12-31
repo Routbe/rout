@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { hashToken } from "@/lib/auth/token-hash.server";
 import { canExecute, conversionWorkspaceLogo, pickConversionDesign, suggestedConversionSlug, type ConversionDraft, checkTarget, readConversionDetails, statusAfter, SUNSET_DAYS, SUNSET_MEMBER_ROLE, type ConversionDetails, type TransferStatus } from "./workspace-conversion-rules";
 import { isValidWorkspaceSlug } from "./workspace-rules";

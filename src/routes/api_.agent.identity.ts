@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api_/agent/identity")({
         if (agent instanceof Response) return agent;
         const { agentOk, agentError } = await import("@/lib/agent/responses");
         try {
-          const { withDbContext, sql } = await import("@/lib/neon");
+          const { withDbContext, sql } = await import("@/shared/platform/neon");
           const rows = await withDbContext({ userId: agent.userId, workspaceId: null }, async () =>
             (await sql`
               select coalesce(p.verified, false) as verified_profile,

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ sql: vi.fn(), fediverse: vi.fn(), identity: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
 vi.mock("./fediverse-profile.server", () => ({ readFediverseProfile: mocks.fediverse }));
 vi.mock("./identity/public-identity.server", () => ({ readPublicIdentity: mocks.identity }));
 import { readPublicAliasProfile } from "./alias-profile.server";

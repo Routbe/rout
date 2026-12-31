@@ -4,7 +4,7 @@
  * Admin-only module: public handlers must not import it; the import
  * boundary test and the bundle leak gate enforce that.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { writeAudit } from "./admin-assert.server";
 
 export {
@@ -77,7 +77,7 @@ export async function fetchPendingVerifications(limit = 100): Promise<PendingVer
      order by vp.created_at desc
      limit ${limit}
   `) as Row[];
-  const { groupOpenRequests } = await import("./verification-dedupe");
+  const { groupOpenRequests } = await import("@/shared/lib/verification-dedupe");
   return groupOpenRequests(rows.map(toPendingVerification));
 }
 
@@ -324,7 +324,7 @@ export async function fetchAuditLog(
   const to = filters.to ? new Date(filters.to) : null;
   if (to) to.setHours(23, 59, 59, 999);
 
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("@/shared/platform/audit-search.server");
   const rows = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action,
     from: filters.from ? new Date(filters.from).toISOString() : null,

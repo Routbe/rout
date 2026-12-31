@@ -29,7 +29,7 @@ export const getAltchaChallenge = createServerFn({ method: "POST" })
       // raise the tier for that network only. Fail-open on store errors —
       // a broken counter must never lock everybody out of sign-in.
       try {
-        const { hitRateLimit, peekRateLimit } = await import("./rate-limit-db.server");
+        const { hitRateLimit, peekRateLimit } = await import("@/shared/platform/rate-limit-db.server");
         const bucket = egressBucket(request);
         const recent = await peekRateLimit("pow-challenge", bucket, 600);
         if (recent >= 60) tier = 2;

@@ -1,5 +1,5 @@
 /** Last.fm relay (server-only): visitors never contact Last.fm. 30-second in-memory cache. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { LASTFM_IDLE, isFreshLastfm, mapRecentTracks, parseLastfmUser, type LastfmStatus } from "./lastfm";
 
 function lastfmKey(): string | null {

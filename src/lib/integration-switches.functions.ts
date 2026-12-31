@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 
 async function gate(userId: string) {
-  const { isPublicMode } = await import("./app-mode");
+  const { isPublicMode } = await import("@/shared/lib/app-mode");
   if (isPublicMode()) throw new Error("Forbidden");
   const { assertAdminPermission } = await import("./admin-access.server");
   await assertAdminPermission(userId, "manage_integrations");

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Slider } from "@/shared/ui/slider";
+import { Switch } from "@/shared/ui/switch";
 import { InfoHint } from "@/components/InfoHint";
 import { CustomizeButton } from "@/components/dashboard/DesignTabEditor";
 import { StudioChip } from "@/components/studio/StudioChip";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   VISIT_EFFECTS,
   VISIT_EFFECT_TEST_EVENT,

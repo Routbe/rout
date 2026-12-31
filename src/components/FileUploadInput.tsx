@@ -1,10 +1,10 @@
 import { useState, useRef, useCallback } from "react";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Button } from "@/shared/ui/button";
+import { Progress } from "@/shared/ui/progress";
 import { X, Check, FileText, Image, Music } from "lucide-react";
 import { uploadFile, UploadableFileType } from "@/lib/fileUpload";
-import { useToast } from "@/hooks/use-toast";
-import { DynStyle } from "@/components/DynStyle";
+import { useToast } from "@/shared/hooks/use-toast";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface FileUploadInputProps {
   type: UploadableFileType;

@@ -35,7 +35,7 @@ export async function handleAgentLinks(request: Request, resourcePath: AgentReso
   const { shortLinkTargetBlocked } = await import("@/lib/short-link-target");
   if (shortLinkTargetBlocked(parsed.data.target_url)) return agentError(400, "invalid_request", "This target URL is not allowed.");
   try {
-    const { withDbContext } = await import("@/lib/neon");
+    const { withDbContext } = await import("@/shared/platform/neon");
     return await withDbContext({ userId: agent.userId, workspaceId: null }, async () => {
       const { allocateSlugServer, createTrackedQr } = await import("@/lib/short-links.server");
       const slug = await allocateSlugServer();

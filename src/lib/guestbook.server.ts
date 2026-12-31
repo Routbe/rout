@@ -1,5 +1,5 @@
 /** Guestbook storage. Server-only. Public reads return pinned notes of public profiles only. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { GUESTBOOK_BURST, GUESTBOOK_PIN_LIMIT, GUESTBOOK_WINDOW_MS, normalizeNote } from "./guestbook-rules";
 
 type Row = Record<string, unknown>;

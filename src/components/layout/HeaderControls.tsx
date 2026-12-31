@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { premiumSpringPreset } from "@/lib/spatial-motion";
+import { premiumSpringPreset } from "@/shared/lib/spatial-motion";
 
 const ControlsContext = createContext<{ id: string; active: string | null; setActive: (id: string | null) => void } | null>(null);
 

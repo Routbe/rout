@@ -59,7 +59,7 @@ export const saveMyPspKey = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ provider, secret: z.string().min(10).max(300), publishableKey: z.string().max(300).optional(), acceptDisclaimer: z.literal(true) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`psp-key:${context.userId}`, 10, 60_000);
     const { savePsp } = await import("./tip-page.server");
     return savePsp(context.userId, data.provider, data.secret, data.publishableKey);
@@ -131,7 +131,7 @@ export const fetchTipSocialImages = createServerFn({ method: "POST" })
     const page = await readPublicTipPage(data.handle);
     const src = page?.socialSource;
     if (!page || !src || src.mode !== "latest") return { ok: true as const, images: [] as { url: string; alt: string; postUrl: string }[], skipped: 0 };
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`tip-social:page:${page.handle}`, 20, 60_000);
     const { fetchSocialImages } = await import("./tip-social.server");
     return fetchSocialImages(src.network, src.handle);
@@ -142,7 +142,7 @@ export const previewTipSocialImages = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ network: z.enum(["bluesky", "mastodon"]), handle: z.string().max(120) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`tip-social:user:${context.userId}`, 20, 60_000);
     const { fetchSocialImages } = await import("./tip-social.server");
     return fetchSocialImages(data.network, data.handle);

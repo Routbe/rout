@@ -6,7 +6,7 @@
  * mints through the same path as an authorization code, DPoP-bound
  * when the device presents a proof at the token endpoint.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import {
   DEVICE_CODE_TTL_SECONDS,
   DEVICE_POLL_INTERVAL_SECONDS,

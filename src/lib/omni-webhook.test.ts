@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ sql: vi.fn(), enqueue: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql, withDbContext: (_context: unknown, action: () => unknown) => action() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql, withDbContext: (_context: unknown, action: () => unknown) => action() }));
 vi.mock("@/lib/api-guard.server", () => ({ guardRequest: () => null }));
 vi.mock("@/lib/omni-ingest.server", () => ({ sha256Hex: async () => "hashed", enqueueOmniJob: mocks.enqueue }));
 import { handleIngestWebhook, readIngestToken } from "./omni-ingest-route.server";

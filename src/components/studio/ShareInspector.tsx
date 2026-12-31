@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
 import { profilePreviewPath } from "@/lib/profile-preview";
 import { ShareImageFormats } from "@/components/studio/ShareImageFormats";

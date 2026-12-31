@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { claimLinkInput } from "./stamp-rules";
+import { claimLinkInput } from "@/shared/lib/stamp-rules";
 
 async function guard(userId: string) {
   const { assertAdminRole } = await import("./admin.server");
@@ -18,7 +18,7 @@ export const adminCreateClaimLink = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => claimLinkInput.parse(d))
   .handler(async ({ data, context }) => {
     await guard(context.userId);
-    const { createClaimLink } = await import("./badge-claims.server");
+    const { createClaimLink } = await import("./badge-claims-admin.server");
     return createClaimLink(context.userId, { ...data, reason: data.reason || null });
   });
 
@@ -27,7 +27,7 @@ export const adminListClaimLinks = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ badgeId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await guard(context.userId);
-    const { listClaimLinks } = await import("./badge-claims.server");
+    const { listClaimLinks } = await import("./badge-claims-admin.server");
     return listClaimLinks(data.badgeId);
   });
 
@@ -36,7 +36,7 @@ export const adminRevokeClaimLink = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await guard(context.userId);
-    const { revokeClaimLink } = await import("./badge-claims.server");
+    const { revokeClaimLink } = await import("./badge-claims-admin.server");
     return revokeClaimLink(context.userId, data.id);
   });
 

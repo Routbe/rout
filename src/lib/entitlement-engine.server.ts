@@ -1,5 +1,5 @@
 /** Server-side entitlement engine: loads plan + overrides per scope and grants promotions. */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { getWorkspaceRole } from "./workspaces.server";
 import { scopeStorageSummary, type ScopeStorageSummary, plusCredits, type Override, type Scope, type ScopeInput } from "./entitlement-engine";
 

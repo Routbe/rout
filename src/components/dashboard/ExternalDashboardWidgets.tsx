@@ -5,8 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { CloudSun, Music2, RefreshCw, ExternalLink, LockKeyhole, Users } from "lucide-react";
 import { getDashboardMusic, getDashboardWeather } from "@/lib/dashboard-widgets.functions";
 import { getMyVisitStats } from "@/lib/visits.functions";
-import { Button } from "@/components/ui/button";
-import { DynStyle } from "@/components/DynStyle";
+import { Button } from "@/shared/ui/button";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const MUSIC_REASON: Record<string, string> = {
   not_connected: "Spotify is nog niet gekoppeld aan je ROUT-profiel.",

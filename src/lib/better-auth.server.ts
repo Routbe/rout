@@ -8,14 +8,14 @@ import { hashedBackupCodeStore } from "@/lib/auth/backup-code-hash";
 import { passkey } from "@better-auth/passkey";
 import { github as githubProvider, gitlab as gitlabProvider, google as googleProvider } from "better-auth/social-providers";
 import { capturingProvider } from "@/lib/auth/social-onboarding-capture.server";
-import { GatewayPool, databaseTransport, hasDatabase } from "@/lib/neon";
+import { GatewayPool, databaseTransport, hasDatabase } from "@/shared/platform/neon";
 import { betterAuthDatabase } from "@/lib/neon-kysely.server";
-import { APP_DOMAINS } from "@/lib/app-domains";
+import { APP_DOMAINS } from "@/shared/lib/app-domains";
 import { canonicalAppUrl, isApprovedHost } from "@/lib/app-url";
 import { EXPLICIT_ACCOUNT_LINKING } from "@/lib/identity/link-rules";
 import { SESSION_FRESH_AGE_SEC, SESSION_MAX_AGE_SEC, SESSION_REFRESH_AFTER_SEC, TRUST_DEVICE_MAX_AGE_SEC } from "@/lib/auth/session-policy";
 import { AUTH_COOKIE_ATTRIBUTES, configuredAuthOrigin , chooseAuthBaseUrl } from "@/lib/auth-origin";
-import { logServerError } from "@/lib/security/safe-errors";
+import { logServerError } from "@/shared/platform/safe-errors";
 import { fediverseSession } from "@/lib/auth/fediverse-session";
 import { recoveryLoginSession } from "@/lib/auth/recovery-login-session";
 import { opaquePasswordAuth } from "@/lib/auth/opaque-password-plugin";
@@ -149,7 +149,7 @@ function gitlabIssuer(): string {
 
 /** On the admin portal, sign-in mails go only to admin addresses (silently, no enumeration). */
 async function mayReceiveSignInMail(email: string): Promise<boolean> {
-  const { isAdminMode } = await import("@/lib/app-mode");
+  const { isAdminMode } = await import("@/shared/lib/app-mode");
   if (!isAdminMode()) return true;
   const { canUseAdminEmail } = await import("@/lib/auth/owner-admin.server");
   return canUseAdminEmail(email);
@@ -389,7 +389,7 @@ export function createRoutAuth(request?: Request) {
         afterVerification: async ({ verification, clientData, ctx }: { verification: { authenticationInfo: { userVerified: boolean } }; clientData: { id: string }; ctx: { setCookie: (name: string, value: string, attributes: { httpOnly: boolean; secure: boolean; sameSite: "strict"; path: string; maxAge: number }) => void } }) => {
           // A fresh password/email session is never evidence of biometric verification.
           if (!verification.authenticationInfo.userVerified) return;
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           const rows = await sql`select u.id from public.users u join neon_auth.passkey p
             on p."userId"::text = coalesce(u.auth_user_id::text, u.user_metadata->>'neon_auth_id')
             where p."credentialID" = ${clientData.id} limit 1`;
@@ -466,7 +466,7 @@ export function createRoutAuth(request?: Request) {
           }),
           after: async (session: { id: string; userId?: string; userAgent?: string | null }) => {
             if (!session.userId) return;
-            const { sql } = await import("@/lib/neon");
+            const { sql } = await import("@/shared/platform/neon");
             const rows = await sql`select id from public.users where auth_user_id::text=${session.userId} or user_metadata->>'neon_auth_id'=${session.userId} limit 1`;
             const id = rows[0]?.["id"];
             if (typeof id === "string") {

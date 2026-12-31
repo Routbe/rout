@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Mail, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { sendSaveErrorReport } from "@/lib/error-report.functions";
 import type { SaveErrorCode, SaveErrorInfo } from "@/lib/save-errors";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const EXPLAIN: Record<SaveErrorCode, string> = {
   session_expired: "save.explain.session_expired",

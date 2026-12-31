@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cityFromBadge, WEATHER_STATES, weatherCacheFresh, weatherCitySchema, weatherStateFromCode, type WeatherState } from "./ambient-weather";
 import { weatherQuery } from "./weather-db.server";
-import { withDbContext } from "@/lib/neon";
+import { withDbContext } from "@/shared/platform/neon";
 import { isEntitledProfile } from "./entitlement-rules";
 
 type Row = Record<string, unknown>;

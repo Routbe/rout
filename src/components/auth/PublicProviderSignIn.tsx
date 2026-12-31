@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Fingerprint, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { AUTH_PROVIDERS, FediverseDialog, ProviderMark, type AuthProvider } from "./ProviderKit";
 import { providerAvailable } from "@/lib/auth/provider-availability";
 import type { AuthReadiness } from "@/lib/auth-readiness";
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/shared/lib/auth-client";
 import { POST_AUTH_PATH } from "@/lib/auth/post-auth";
 
 export function PublicProviderSignIn({

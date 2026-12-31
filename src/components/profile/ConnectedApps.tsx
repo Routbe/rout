@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Award, FileBadge, GraduationCap, ArrowUpRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Link } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Link } from "@/shared/lib/router-compat";
 import { getPublicAppCredentials } from "@/lib/app-credentials.functions";
 import { groupAppCredentials, type AppCredential } from "@/lib/app-credentials";
 const icons = { badge: Award, certificate: FileBadge, diploma: GraduationCap };

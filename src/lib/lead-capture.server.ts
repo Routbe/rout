@@ -2,7 +2,7 @@
  * Contactformulier-inzendingen: opslaan in Neon en de profieleigenaar
  * verwittigen via Brevo. Server-only.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { sendMail } from "@/emails/send.server";
 import { parseContactFormConfig } from "@/lib/contact-form";
 import { sendLeadWelcome } from "@/lib/brevo/client";
@@ -74,7 +74,7 @@ export async function captureLead(input: LeadInput): Promise<{ ok: boolean; mess
   }
 
   // Welkomstmail naar de inschrijver zelf — max. één per adres per dag.
-  const { hitRateLimit } = await import("./rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const welcomeLimit = await hitRateLimit("lead-welcome-to", input.email.toLowerCase(), { limit: 1, windowSec: 86_400 });
   if (welcomeLimit.ok) await sendLeadWelcome({
     to: input.email,

@@ -1,4 +1,4 @@
-import { clientIp, hitRateLimit } from "@/lib/rate-limit-db.server";
+import { clientIp, hitRateLimit } from "@/shared/platform/rate-limit-db.server";
 
 export const PAYMENT_ATTEMPT_IP_RULE = { limit: 10, windowSec: 3600 } as const;
 export const PAYMENT_ATTEMPT_CREATOR_RULE = { limit: 200, windowSec: 86_400 } as const;

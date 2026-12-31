@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Ban, Check, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -13,12 +13,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { StatusBadge } from "@/components/admin/AdminPrimitives";
 import { euro } from "@/lib/profile";
 import { adminToastError, TIER_BADGE } from "@/lib/admin-format";
-import { logQuietly } from "@/lib/notify";
-import { parseRoutReference } from "@/lib/reference-parser";
+import { logQuietly } from "@/shared/lib/notify";
+import { parseRoutReference } from "@/shared/lib/reference-parser";
 import {
   approveVerification,
   listIncompletePayments,
@@ -29,7 +29,7 @@ import {
   suggestHandlesForBankName,
 } from "@/lib/admin.functions";
 import type { Pending } from "@/types/admin";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export function AdminVerificationQueue({
   allowed,

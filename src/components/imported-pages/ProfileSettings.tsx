@@ -1,27 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ExternalLink, Loader2, Lock, ShieldCheck, X } from "lucide-react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { db } from "@/lib/db/client";
 import { handleIssue, handleRuleHint, normalizeHandle } from "@/lib/profile";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
-import { strictHandleIssue } from "@/lib/handle-validation";
-import { HandleErrorBanner } from "@/components/HandleValidationMessage";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
+import { HandleErrorBanner } from "@/shared/components/HandleValidationMessage";
 import { useHandleAvailability } from "@/hooks/useHandleAvailability";
 import { styledProfilePath } from "@/lib/profile-url";
 import { useUrlStyle } from "@/hooks/useUrlStyle";
-import { verifiedHandleSuggestionList as verifiedHandleSuggestions } from "@/lib/verified-handle";
+import { verifiedHandleSuggestionList as verifiedHandleSuggestions } from "@/shared/lib/verified-handle";
 
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { selectTolerant } from "@/lib/optional-columns";
+import { cn } from "@/shared/lib/utils";
+import { selectTolerant } from "@/shared/lib/optional-columns";
 
 interface ProfileForm {
   username: string;

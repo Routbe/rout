@@ -4,8 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { ExternalLink } from "lucide-react";
 import type { ShowcaseCard } from "@/lib/showcase.functions";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 import { ShowcaseAvatar, ShowcaseMark, ShowcaseName } from "@/components/profile/ShowcaseIdentity";
 import { profilePreviewPath } from "@/lib/profile-preview";
 

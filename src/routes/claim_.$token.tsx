@@ -4,13 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, Stamp } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { BadgeEmblem } from "@/components/profile/BadgeEmblem";
+import { Button } from "@/shared/ui/button";
+import { BadgeEmblem } from "@/shared/components/BadgeEmblem";
 import { useAuth } from "@/hooks/useAuth";
 import { getStampClaim, redeemStampClaim } from "@/lib/badge-claims.functions";
 
 import { beginAuthIntent } from "@/lib/tour-draft.functions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export const Route = createFileRoute("/claim_/$token")({
   head: () => ({

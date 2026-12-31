@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Switch } from "@/shared/ui/switch";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
 
 interface SigData {

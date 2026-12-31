@@ -1,5 +1,5 @@
 /** Steam relay (server-only): visitors never contact Steam. 5-minute in-memory cache. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { OFFLINE, STEAM_TTL_MS, isFresh, mapSteamPlayer, parseSteamProfileUrl, type SteamStatus } from "./steam-presence";
 
 const API = "https://api.steampowered.com";

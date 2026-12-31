@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api_/access/verify")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
         const limit = await hitRateLimit("access-verify", clientIp(request), { limit: 30, windowSec: 60 }, { failClosed: true });
         if (!limit.ok) return json({ valid: false, error: "limited" }, 429);
         const parsed = Body.safeParse(await request.json().catch(() => null));

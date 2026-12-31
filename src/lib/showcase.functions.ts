@@ -3,7 +3,7 @@ import { showcaseDisplay, type ShowcaseDisplay } from "./showcase-display";
 
 const FALLBACK = ["maximilien.brussels"];
 async function db() {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   return sql;
 }
 
@@ -35,7 +35,7 @@ export const listShowcaseCards = createServerFn({ method: "GET" }).handler(async
   const handles = await listShowcaseHandles();
   if (!handles.length) return [];
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select id, username, display_name, tagline, bio, avatar_url, display_prefs,
              theme, is_business, is_influencer, subdomain_alias

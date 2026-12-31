@@ -4,7 +4,7 @@
  * Owner/admin checks, eligibility (Didit owner OR verified domain) and the holder-name match
  * all run inside the database definers; this module only shapes input and output.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { isValidIban } from "@/lib/epc-qr";
 import { checkStripeKey } from "@/lib/tip-rules";
 

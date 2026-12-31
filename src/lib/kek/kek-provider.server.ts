@@ -25,7 +25,7 @@
  * be downgraded by planting the other format in the database.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
-import { appMode } from "@/lib/app-mode";
+import { appMode } from "@/shared/lib/app-mode";
 import { KekProviderError, TransitClient, type KekAuditSink, type TransitTransport } from "./transit-client.server";
 
 export type KekPurpose = "vault-seed" | "profile-field" | "psp" | "support-credential";

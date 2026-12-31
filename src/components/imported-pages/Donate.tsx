@@ -5,21 +5,21 @@ import { CheckCircle2, HeartHandshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ProfileBadge } from "@/components/profile/ProfileBadge";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   getDonationStatus,
   getDonationTarget,
   startDonationCheckout,
 } from "@/lib/donations.functions";
 import type { BadgeNameFormat, BadgeType } from "@/lib/profile-display";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
-import { i18n as trI18n } from "@/lib/i18n";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Target = Awaited<ReturnType<typeof getDonationTarget>>;
 

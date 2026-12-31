@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Copy, Loader2, LockKeyhole, MessageCircleQuestion } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Textarea } from "@/shared/ui/textarea";
 import { enclave } from "@/lib/crypto-enclave/client";
 import { workspaceTokenHash } from "@/lib/crypto-enclave/workspace-seal";
 import { b64uDecode, b64uEncode } from "@/lib/booking-engine/sealed-booking";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { getWsAnswer, getWsAskPage, submitWsQuestion } from "@/lib/workspace-ask.functions";
 import { WS_ASK_MAX_LENGTH, wsAskCanSend, wsAskSendErrorKey, wsAskStatusKey, wsAskTokenFromHash } from "@/lib/workspace-ask-view";
 

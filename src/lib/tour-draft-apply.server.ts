@@ -103,7 +103,7 @@ export async function applyTourDraftToUser(
 }
 
 async function defaultDeps(): Promise<DraftApplyDeps> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const { claimHandleFor } = await import("@/lib/claim.server");
   const { readStudioProfile } = await import("@/lib/studio-profile.server");
   const { readOrCreateProfileDraft, patchProfileDraft } = await import("@/lib/profile-drafts.server");
@@ -134,8 +134,8 @@ async function defaultDeps(): Promise<DraftApplyDeps> {
     },
     claimHandle: (userId, handle) => claimHandleFor(userId, handle) as Promise<{ ok: boolean; handle?: string }>,
     checkAlias: async (userId, handle) => {
-      const { normalizeHandleForStorage } = await import("@/lib/handle-rules");
-      const { strictHandleIssue } = await import("@/lib/handle-validation");
+      const { normalizeHandleForStorage } = await import("@/shared/lib/handle-rules");
+      const { strictHandleIssue } = await import("@/shared/lib/handle-validation");
       const { isAliasHandleFree } = await import("@/lib/alias-profile.server");
       const normalized = normalizeHandleForStorage(handle);
       if (!normalized || strictHandleIssue(normalized, { alias: true })) return { ok: false };

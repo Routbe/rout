@@ -1,4 +1,4 @@
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { getMySnapchat, updateMySnapchat } from "@/lib/snapchat.functions";
 import { useMemo, useState, type ComponentType } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,13 +11,13 @@ import { getMyIntegrations, saveIntegration } from "@/lib/integrations.functions
 import { getMyPresence, setSpotifyPresenceVisible } from "@/lib/presence.functions";
 import { IntegrationVault } from "./IntegrationVault";
 import { SocialVerifyPanel } from "@/components/dashboard/SocialVerifyPanel";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { isProfileSectionKind } from "@/lib/profile-section-blocks";
 import { BLOCK_KINDS } from "@/lib/profile";
 import { SocialPlatformIcon } from "@/lib/social-icons";
 import { VideoBlockDialog } from "./VideoBlockDialog";
 import { ProUpgradeModal } from "./ProUpgradeModal";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** Eén component uit de bibliotheek. `video` opent de embed/upload-keuze. */
 interface LibraryItem {

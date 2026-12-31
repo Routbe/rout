@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalActionBar } from "@/components/LegalActionBar";
 import { LegalPage } from "@/components/LegalPage";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 function heading(n: string, text: string) {
   return (

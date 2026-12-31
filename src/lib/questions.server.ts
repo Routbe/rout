@@ -3,7 +3,7 @@
  * New questions enter only through rout_qa_submit; the runtime role cannot read
  * sender columns, so nothing here can ever return who sent a question.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { ANSWER_MAX, QUESTION_MAX, normalizeText } from "./questions-rules";
 import type { QaPublic } from "./qa/types";
 

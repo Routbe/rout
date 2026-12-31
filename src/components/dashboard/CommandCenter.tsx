@@ -32,11 +32,11 @@ import {
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { QaInbox } from "@/components/qa/QaInbox";
-import { BrandLoader } from "@/components/BrandLoader";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Link } from "@/lib/router-compat";
+import { BrandLoader } from "@/shared/components/BrandLoader";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Switch } from "@/shared/ui/switch";
+import { Link } from "@/shared/lib/router-compat";
 import { useAuth } from "@/hooks/useAuth";
 import { getCommandCenter, type ChronosEvent, type ChronosKind, type CommandCenterData } from "@/lib/command-center.functions";
 import { useLocalFirst } from "@/lib/local-first/useLocalFirst";
@@ -46,18 +46,18 @@ import { getQuickPresence, setQuickPresence, type QuickPresence } from "@/lib/li
 import { PRESENCE_DEFS } from "@/lib/avatar-decorations";
 import { PresenceComposer } from "@/components/qa/PresenceComposer";
 import { ActivePulses } from "@/components/presence/ActivePulses";
-import { SpatialChoice } from "@/components/ui/spatial-choice";
-import { Input } from "@/components/ui/input";
+import { SpatialChoice } from "@/shared/ui/spatial-choice";
+import { Input } from "@/shared/ui/input";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { DASHBOARD_WIDGETS, OPTIONAL_DASHBOARD_WIDGETS, normalizeDashboardLayout, moveDashboardWidgetTo, heightStep, widthStep, type DashboardLayout, type DashboardTile, type DashboardWidgetId } from "@/lib/dashboard-layout";
 import { DashboardMusic, DashboardWeather, DashboardVisitors, UpcomingDashboardWidget } from "./ExternalDashboardWidgets";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/shared/ui/dialog";
 import { getCommandCenterPrefs, saveCommandCenterPrefs } from "@/lib/dashboard-widgets.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 import { ShareWidget, CardWidget } from "./ShareCardWidgets";
 import { useMyHandle } from "@/hooks/useMyHandle";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const KIND_ICON: Record<ChronosKind, typeof Inbox> = {
   notification: Inbox,

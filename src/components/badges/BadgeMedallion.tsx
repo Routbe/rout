@@ -19,8 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { BadgeRarity } from "@/lib/badges";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Zichtbare badgevorm + logo.

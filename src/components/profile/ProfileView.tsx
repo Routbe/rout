@@ -25,7 +25,7 @@ import { ProfileGuestbook } from "@/components/profile/ProfileGuestbook";
 import { QaStoryRing } from "@/components/qa/QaStoryRing";
 import { ProfileQuestions } from "@/components/profile/ProfileQuestions";
 import { useWireframeMode, WireframeOverlay } from "@/components/profile/WireframeMode";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   backgroundLayerStyle,
   blockStyleOverride,
@@ -128,14 +128,14 @@ import { downloadVCard, parseVCardConfig } from "@/lib/vcard";
 import { ShareMenu } from "@/components/profile/ShareMenu";
 import { profileText } from "@/lib/profile-i18n";
 
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { showsSupporterCrown } from "@/lib/badge-rules";
 import { SupporterCrownBadge } from "./SupporterCrownBadge";
 import { VerifiedSupporterCrown } from "@/components/support/VerifiedSupporterCrown";
 import { useServerFn } from "@tanstack/react-start";
 import { recordLinkClickFn } from "@/lib/visits.functions";
 import { initialsFrom } from "@/components/UserAvatar";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Swaps the browser tab icon for the profile's own favicon (or avatar). */
 function useProfileFavicon(url?: string | null) {

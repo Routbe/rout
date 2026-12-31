@@ -24,7 +24,7 @@ export const getPublicWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<PublicWorkspace | null> => {
     const { isValidWorkspaceSlug } = await import("./workspace-rules");
     if (!isValidWorkspaceSlug(data.slug)) return null;
-    const { hasDatabase, sql } = await import("@/lib/neon");
+    const { hasDatabase, sql } = await import("@/shared/platform/neon");
     if (!hasDatabase()) return null;
     const rows = (await sql`select * from public.rout_public_workspace(${data.slug})`) as {
       name: string; slug: string; avatar_url: string | null; description: string | null; domain: string | null; domain_verified_at: string | null; profile_handle: string | null; public_profile: unknown;
@@ -54,7 +54,7 @@ export const resolveWorkspaceRootAlias = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: z.string().trim().toLowerCase().max(40) }).parse(d))
   .handler(async ({ data }): Promise<string | null> => {
     if (!/^[a-z0-9-]{3,40}$/.test(data.handle)) return null;
-    const { hasDatabase, sql } = await import("@/lib/neon");
+    const { hasDatabase, sql } = await import("@/shared/platform/neon");
     if (!hasDatabase()) return null;
     const rows = (await sql`select public.workspace_slug_for_root_alias(${data.handle}) as slug`.catch(() => [])) as { slug: string | null }[];
     return rows[0]?.slug ?? null;
@@ -65,7 +65,7 @@ export const resolveMigratedHandle = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: z.string().trim().toLowerCase().max(40), space: z.enum(["root", "alias"]) }).parse(d))
   .handler(async ({ data }): Promise<string | null> => {
     if (!/^[a-z0-9._-]{2,40}$/.test(data.handle)) return null;
-    const { hasDatabase, sql } = await import("@/lib/neon");
+    const { hasDatabase, sql } = await import("@/shared/platform/neon");
     if (!hasDatabase()) return null;
     const rows = (await sql`select public.rout_migrated_workspace_for_handle(${data.handle}, ${data.space}) as slug`.catch(() => [])) as { slug: string | null }[];
     return rows[0]?.slug ?? null;

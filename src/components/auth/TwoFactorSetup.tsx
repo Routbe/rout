@@ -6,10 +6,10 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { Loader2, MessageSquareText, Smartphone } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { RecoveryCodes } from "@/components/settings/RecoveryCodes";
 import { PhoneVerification } from "@/components/settings/PhoneVerification";
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/shared/lib/auth-client";
 import { getPhoneStatus } from "@/lib/phone/phone.functions";
 
 /**

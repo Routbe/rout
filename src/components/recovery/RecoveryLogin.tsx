@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Fingerprint, KeyRound, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
 import { enclave } from "@/lib/crypto-enclave/client";
 import type { RecoveryCeremony } from "@/lib/crypto-enclave/recovery-mpc";
 import { ceremonyFromWire, fromB64, toB64, wordCount, WIRE_THRESHOLD } from "@/lib/recovery/ceremony-wire";

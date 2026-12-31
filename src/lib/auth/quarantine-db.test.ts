@@ -30,7 +30,7 @@ const mail = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("@/emails/send.server", () => ({ sendMail: mail.send }));
 const ctx = new AsyncLocalStorage<{ userId: string }>();
 
-vi.mock("@/lib/neon", () => {
+vi.mock("@/shared/platform/neon", () => {
   const run = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ""), "");
     await db.exec("begin");

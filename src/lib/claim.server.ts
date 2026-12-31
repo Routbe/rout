@@ -12,7 +12,7 @@ export async function readMyHandle(userId: string) {
     .eq("id", userId)
     .maybeSingle();
   const { memberMayHoldRootHandle } = await import("./kyc/root-handle-gate.server");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const alias = (await sql`
     select a.handle, coalesce(d.published_revision, 0) > 0 as published
       from public.alias_profiles a
@@ -153,7 +153,7 @@ export async function claimHandleFor(
     }
   } else {
     // Free/unverified members keep the existing length + digit-suffix rules.
-    const { handleLengthMessage } = await import("./handle-rules");
+    const { handleLengthMessage } = await import("@/shared/lib/handle-rules");
     const lengthIssue = handleLengthMessage(normalized);
     if (lengthIssue) {
       return {
@@ -163,7 +163,7 @@ export async function claimHandleFor(
         reason: lengthIssue,
       };
     }
-    const { digitCount, FREE_HANDLE_MIN_DIGITS } = await import("./handle-rules");
+    const { digitCount, FREE_HANDLE_MIN_DIGITS } = await import("@/shared/lib/handle-rules");
     if (digitCount(normalized) < FREE_HANDLE_MIN_DIGITS) {
       return {
         ok: false as const,

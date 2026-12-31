@@ -9,7 +9,7 @@
  * - Double opt-in: the visitor confirms through a one-time link; optional Brevo
  *   sync happens after that confirmation only.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import {
   newSubscriberToken,
   openSubscriberEmail,
@@ -106,7 +106,7 @@ export async function subscribeToNewsletter(params: {
     return { ok: false, status: "error", message: msg.unavailable };
   }
 
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const emailHash = await subscriberEmailHash(email);
   const [byIp, byEmail] = await Promise.all([
     hitRateLimit("signup-ip", `${params.ip ?? "unknown"}:${handle}`, { limit: 5, windowSec: 600 }, { failClosed: true }),

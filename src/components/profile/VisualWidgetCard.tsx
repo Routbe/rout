@@ -18,8 +18,8 @@ import {
 import { weatherStateFromCode } from "@/lib/ambient-weather";
 import { galleryImageSrc, proxied } from "@/lib/image-proxy-rules";
 import { getWidgetWeather } from "@/lib/visual-widgets.functions";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Visual profile widget (wg_*). Third-party players only load after the

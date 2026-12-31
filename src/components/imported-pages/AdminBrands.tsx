@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { listReservedBrandReleases, releaseReservedBrand } from "@/lib/brand-admin.functions";
-import { RESERVED_BRANDS } from "@/lib/reserved-brands";
-import { i18n as trI18n } from "@/lib/i18n";
+import { RESERVED_BRANDS } from "@/shared/lib/reserved-brands";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Release = { term: string; userId: string; email: string | null; username: string | null; evidence: string; createdAt: string };
 

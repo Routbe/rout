@@ -1,6 +1,6 @@
 import { CreditCard, Landmark } from "lucide-react";
 import { siPaypal, siVenmo, siCashapp, siPix, siAlipay, siWechat, siBitcoin } from "simple-icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 const brands: Record<string, { title: string; path: string }> = { paypal: siPaypal, venmo: siVenmo, cashapp: siCashapp, pix: siPix, alipay: siAlipay, wechat: siWechat, crypto: siBitcoin };
 const names: Record<string, string> = { bancontact: "Bancontact", payconiq: "Payconiq", iban: "SEPA / EPC credit transfer", wero: "Wero" };

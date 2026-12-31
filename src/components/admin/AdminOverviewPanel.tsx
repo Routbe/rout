@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { adminOverview } from "@/lib/admin.functions";
 import { euro } from "@/lib/profile";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Overview {
   verifiedUsers: number;

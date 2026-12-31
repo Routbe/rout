@@ -11,7 +11,7 @@ const db = {
   logs: [] as unknown[][],
   logFailure: false,
 };
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   withDbContext: (_context: unknown, fn: () => unknown) => fn(),
   sql: (strings: TemplateStringsArray, ...vals: unknown[]) => {
     const q = strings.join("?");

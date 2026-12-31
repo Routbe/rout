@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { withStepUp } from "@/components/auth/StepUpDialog";
 import {
   answerPasswordRegistration,

@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import type { SwitchMap, SwitchMode } from "./integration-switches";
 
 type Row = Record<string, unknown>;

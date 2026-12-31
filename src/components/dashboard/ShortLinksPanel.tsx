@@ -4,21 +4,21 @@ import { Copy, Link2, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "@/lib/db/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { updateShortLinkTarget } from "@/lib/short-link-edit.functions";
-import { formatDate } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { formatDate } from "@/shared/lib/format";
+import { useI18n } from "@/shared/i18n";
 import { paginate } from "@/lib/paginate";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface Row {
   id: string;

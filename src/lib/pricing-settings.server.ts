@@ -6,8 +6,8 @@
  * Faalt de database, dan valt alles terug op de defaults — de checkout blijft
  * dus altijd een geldige prijs tonen.
  */
-import { sql } from "@/lib/neon";
-import { DEFAULT_PRICING, sanitizePricing, type PricingSettings } from "./pricing-settings";
+import { sql } from "@/shared/platform/neon";
+import { DEFAULT_PRICING, sanitizePricing, type PricingSettings } from "@/shared/lib/pricing-settings";
 
 const CACHE_MS = 60_000;
 let cache: { value: PricingSettings; at: number } | null = null;

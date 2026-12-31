@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api_/public/gallery-media")({
         if (!PATH_RE.test(path)) return new Response("Invalid path", { status: 400 });
 
         try {
-          const { sql, withDbContext } = await import("@/lib/neon");
+          const { sql, withDbContext } = await import("@/shared/platform/neon");
           if (path.split("/")[1]?.startsWith("omni-")) {
             const { currentUser } = await import("@/lib/auth/session.server");
             const user = await currentUser();

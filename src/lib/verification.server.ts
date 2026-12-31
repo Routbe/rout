@@ -1,7 +1,7 @@
 /** Server-only helpers for the paid Early Believer verification flow.
  *  One-time €3.99 lifetime verification, optionally combined with a recurring
  *  "Keep ROUT Alive" donation (€1/month or €5/year). */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export type Tier = "early_believer";
 export type DonationPlan = "none" | "one_time" | "monthly" | "yearly";
@@ -48,7 +48,7 @@ export function normalizeDonationPlan(plan: string | undefined | null): Donation
 type Row = Record<string, unknown>;
 
 export async function saveLegalName(userId: string, legalName: string) {
-  const { legalNameError, normalizeLegalName } = await import("./legal-name");
+  const { legalNameError, normalizeLegalName } = await import("@/shared/lib/legal-name");
   const value = normalizeLegalName(legalName);
   const issue = legalNameError(value);
   if (issue) return { ok: false as const, reason: issue };

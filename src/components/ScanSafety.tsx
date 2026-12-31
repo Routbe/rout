@@ -8,10 +8,10 @@ import {
   Wrench,
 } from "lucide-react";
 import { analyzeScanability, scanQuality, type ScanReport } from "@/lib/scanability";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export function useScanReport(
   fgColor: string,

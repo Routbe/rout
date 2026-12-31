@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Admins must have 2FA switched on, and can never switch it off. */
 const state = vi.hoisted(() => ({ admin: true, twoFactor: false }));
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   hasDatabase: () => true,
   sql: vi.fn(async (strings: TemplateStringsArray) => {
     const q = strings.join("?");

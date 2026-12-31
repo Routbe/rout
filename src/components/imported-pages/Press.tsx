@@ -4,14 +4,14 @@ import { toast } from "sonner";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PressNav } from "@/components/press/PressSubpage";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { submitContactMessage } from "@/lib/contact.functions";
 import { RoutButtonKit } from "@/components/dev/RoutButtonKit";
-import { i18n as trI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { i18n as trI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Asset = {
   name: string;

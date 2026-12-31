@@ -13,7 +13,7 @@
  * of, lokaal, op `http://localhost:3000`.
  */
 
-import { APP_DOMAINS, normalizeHost, PRIMARY_DOMAIN } from "@/lib/app-domains";
+import { APP_DOMAINS, normalizeHost, PRIMARY_DOMAIN } from "@/shared/lib/app-domains";
 
 /**
  * Hosts waarop we auth-callbacks vertrouwen — exact, nooit via suffix.

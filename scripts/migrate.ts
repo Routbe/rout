@@ -14,7 +14,7 @@
  * runtime role must never be used for DDL, and vice versa).
  */
 import postgres from "postgres";
-import { databaseTlsOptions } from "../src/lib/db-tls";
+import { databaseTlsOptions } from "@/shared/platform/db-tls";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checksumDrift, checksumOf, listMigrationFiles, migrationNumber, planMigrations } from "./migration-plan";

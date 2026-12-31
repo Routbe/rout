@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, RotateCw, Settings2, Sparkles, X } from "lucide-react";
 import { BrandSuggestion, BRAND_SHAPE_LABELS, type BrandShapeKey } from "@/lib/brand";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** What "Brand it" is allowed to touch, plus the tweaks the user made. */
 export interface BrandApplyOptions {

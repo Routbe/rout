@@ -9,7 +9,7 @@
  */
 
 const SW_URL = "/sw.js";
-import { isAdminMode } from "./app-mode";
+import { isAdminMode } from "@/shared/lib/app-mode";
 
 function isRefusedContext(): boolean {
   if (typeof window === "undefined") return true;

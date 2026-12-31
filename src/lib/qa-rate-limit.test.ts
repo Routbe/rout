@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 // The counter is a volatile in-process sketch now (zero-IP, db/0334);
 // simulate its internal failure to prove fail-closed callers still
 // refuse instead of waving public submissions through.
-vi.mock("@/lib/rate-limit-sketch.server", () => ({
+vi.mock("@/shared/platform/rate-limit-sketch.server", () => ({
   sketchHit: () => {
     throw new Error("sketch unavailable");
   },
@@ -10,7 +10,7 @@ vi.mock("@/lib/rate-limit-sketch.server", () => ({
     throw new Error("sketch unavailable");
   },
 }));
-import { hitRateLimit } from "./rate-limit-db.server";
+import { hitRateLimit } from "@/shared/platform/rate-limit-db.server";
 afterEach(() => vi.restoreAllMocks());
 it("refuses Q&A and rewrite requests when the sketch counter fails", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});

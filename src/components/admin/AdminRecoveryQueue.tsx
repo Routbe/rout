@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, Copy, Loader2, X } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Textarea } from "@/shared/ui/textarea";
 import { approveRecoveryRequestFn, denyRecoveryRequestFn, listRecoveryRequestsFn } from "@/lib/auth/quarantine.functions";
 
 type Row = Awaited<ReturnType<typeof listRecoveryRequestsFn>>[number];

@@ -32,7 +32,7 @@ export async function hashForwardingToken(value: string): Promise<string> {
 }
 
 export async function readForwardingState(userId: string): Promise<ForwardingState> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`
     select username, forwarding_email_verified
       from public.profiles
@@ -104,7 +104,7 @@ async function checkAndRecordSend(
   recipient: string,
 ): Promise<"rate_limited_user" | "rate_limited_recipient" | "unavailable" | null> {
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
 
     // Check and record in one serialised database step (db/0240), so parallel
     // requests cannot slip past the limits together.
@@ -140,7 +140,7 @@ export async function requestForwardingConfirmation(
   const limited = await checkAndRecordSend(userId, email);
   if (limited) return { ok: false, sent: false, reason: limited };
 
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const value = token();
 
   try {

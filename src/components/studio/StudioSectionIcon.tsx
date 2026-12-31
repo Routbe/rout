@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 export type StudioSymbol = "profile" | "content" | "live" | "favorites" | "avatar" | "typography" | "footer" | "background" | "badges" | "questions" | "guestbook" | "settings" | "design" | "analytics" | "identity" | "domain" | "bluesky" | "layers";
 const drawings: Record<StudioSymbol, string> = {

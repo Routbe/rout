@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Badge } from "@/shared/ui/badge";
+import { Textarea } from "@/shared/ui/textarea";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
+} from "@/shared/ui/accordion";
 import { CodeBlock } from "@/components/CodeBlock";
 import type { McpToolDef } from "@/lib/mcp-tools";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
 import { Check, Globe, KeyRound, Loader2, Lock, Play, Plus, Terminal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const FALLBACK_ORIGIN = "https://rout.be";
 

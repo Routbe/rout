@@ -1,4 +1,4 @@
-import { safeOrTerm } from "@/lib/db/search-term";
+import { safeOrTerm } from "@/shared/lib/search-term";
 /**
  * Server-only helpers for the admin operations console (short links, badges
  * and QR scan counters). Every export assumes the caller was already proven

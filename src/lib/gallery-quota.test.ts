@@ -4,7 +4,7 @@ const { sql } = vi.hoisted(() => {
   const tag = Object.assign(async () => [{ n: 50 }], { query: vi.fn(async () => []) });
   return { sql: tag };
 });
-vi.mock("@/lib/neon", () => ({ sql }));
+vi.mock("@/shared/platform/neon", () => ({ sql }));
 vi.mock("@/lib/auth/middleware", () => ({ requireAuth: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {

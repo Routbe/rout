@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api_/wallet/$kind/$id")({
           if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers });
           const space = url.searchParams.get("space") === "alias" ? "alias" : "root";
           const { generateWalletPayload } = await import("@/lib/wallet/wallet-payload.server");
-          const { withDbContext } = await import("@/lib/neon");
+          const { withDbContext } = await import("@/shared/platform/neon");
           const own = await withDbContext({ userId: user.id, workspaceId: null }, () => generateWalletPayload(user.id, { space, allowAccountId: true }));
           const { canClaimWalletCard } = await import("@/lib/wallet/wallet-claim");
           if (!canClaimWalletCard(own, params.id, space)) return Response.json({ error: "forbidden" }, { status: 403, headers });
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api_/wallet/$kind/$id")({
         }
         const { isPlatformFeatureEnabled } = await import("@/lib/platform-features.server");
         if (!(await isPlatformFeatureEnabled("wallet"))) return Response.json({ error: "feature_disabled" }, { status: 403, headers: { "cache-control": "no-store" } });
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "wallet-pass", { limit: 30, windowSec: 60 });
         if (limited) return limited;
         try {

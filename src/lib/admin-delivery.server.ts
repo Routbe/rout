@@ -3,7 +3,7 @@
  * Brevo-bevestiging, en welke moet opnieuw. Leest `public.invoice_deliveries`
  * en kan één afhandeling volledig opnieuw laten lopen.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

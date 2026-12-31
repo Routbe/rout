@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { writeAudit } from "./admin.server";
 import { memberStatus, type SettableStatus } from "./admin-members-rules";
 

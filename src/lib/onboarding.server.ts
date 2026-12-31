@@ -3,9 +3,9 @@
  * name → handle suggestion and the dev-only super-admin bootstrap.
  */
 
-import { sql } from "@/lib/neon";
-import { RESERVED_SLUGS } from "./reserved-slugs";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sql } from "@/shared/platform/neon";
+import { RESERVED_SLUGS } from "@/shared/lib/reserved-slugs";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 
 const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
 const RESERVED = RESERVED_SLUGS;
@@ -62,7 +62,7 @@ export async function isHandleFree(normalized: string): Promise<HandleAvailabili
     };
   }
   // < 3 too short, 3–4 reserved for VIP grants, 5+ open to everyone.
-  const { handleRuleMessage } = await import("./handle-rules");
+  const { handleRuleMessage } = await import("@/shared/lib/handle-rules");
   const lengthIssue = handleRuleMessage(normalized, { tier: "free" });
   if (lengthIssue) {
     return { ok: false, normalized, code: "rules", reason: lengthIssue };

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { INTEGRATIONS } from "@/lib/integrations-catalog";
 import type { SwitchMode } from "@/lib/integration-switches";
 import { adminFlushIntegrationCache, adminListSwitches, adminSetSwitch } from "@/lib/integration-switches.functions";
-import { notifyError, notifySuccess } from "@/lib/notify";
-import { cn } from "@/lib/utils";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
+import { cn } from "@/shared/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({

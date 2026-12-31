@@ -4,8 +4,8 @@
  * All queries are explicitly scoped to the caller's own profile row; the
  * showcase/reserved-handle lookups are public read-only reference data.
  */
-import { sql } from "@/lib/neon";
-import { isMissingColumnError, withoutColumns } from "@/lib/optional-columns";
+import { sql } from "@/shared/platform/neon";
+import { isMissingColumnError, withoutColumns } from "@/shared/lib/optional-columns";
 
 type Row = Record<string, unknown>;
 

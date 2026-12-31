@@ -7,7 +7,7 @@ import { canIssueDeveloperCredentials, LEGAL_IDENTITY_REQUIRED } from "./console
 
 export async function hasDeveloperLegalIdentity(userId: string): Promise<boolean> {
   const { readPublicIdentity } = await import("@/lib/identity/public-identity.server");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const [pub, profile] = await Promise.all([
     readPublicIdentity(userId),
     (sql`select is_banned, is_suspended from public.profiles where id = ${userId} limit 1` as Promise<Record<string, unknown>[]>).catch(() => []),

@@ -1,14 +1,14 @@
 import { useRef, useState, type ReactElement } from "react";
-import { Link } from "@/lib/router-compat";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { Link } from "@/shared/lib/router-compat";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { GdprSeal } from "./GdprSeal";
 import { ClientSideSeal } from "./ClientSideSeal";
 import { AgplSeal } from "./AgplSeal";

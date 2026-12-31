@@ -81,7 +81,7 @@ async function main() {
     const url = process.env[urlEnv];
     if (!url) throw new Error(`${urlEnv} is not set`);
     const { default: postgres } = await import("postgres");
-    const { databaseTlsOptions } = await import("../src/lib/db-tls");
+    const { databaseTlsOptions } = await import("@/shared/platform/db-tls");
     // Same gate as every other client: "require" while DATABASE_TLS_* is
     // unset, verify-full against the internal CA once configured.
     const pg = postgres(url, { ssl: databaseTlsOptions(process.env, url), max: 1, prepare: false });

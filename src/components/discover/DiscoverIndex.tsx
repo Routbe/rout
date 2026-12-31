@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Link } from "@/lib/router-compat";
-import { useI18n } from "@/lib/i18n";
+import { Link } from "@/shared/lib/router-compat";
+import { useI18n } from "@/shared/i18n";
 import { discoverCopy } from "@/lib/discover/copy";
 import { TOPIC_SLUGS } from "@/lib/discover/topics";
 import { TopicVisual } from "./TopicVisual";

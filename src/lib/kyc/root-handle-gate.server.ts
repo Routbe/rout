@@ -3,7 +3,7 @@ import { rootHandleAllowed, type DiditEvidence } from "./root-handle-gate";
 /** True only after a successful Didit KYC for this member. Fails closed on read errors. */
 export async function memberMayHoldRootHandle(userId: string): Promise<boolean> {
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { hasSchemaFeature } = await import("@/lib/schema-features.server");
     const attestations = (await hasSchemaFeature("0288"))
       ? ((await sql`select provider, evidence, has_legal_identity from public.verified_identity_nullifiers

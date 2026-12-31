@@ -15,7 +15,7 @@ const calls: { text: string; values: unknown[] }[] = [];
 let createReply: Record<string, unknown> = { ok: true, id: "i1" };
 let sealedRows: Record<string, unknown>[] = [];
 let legacyRows: Record<string, unknown>[] = [];
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join("?");
     calls.push({ text, values });
@@ -177,7 +177,7 @@ describe("host reads", () => {
 
 describe("deciding a legacy sealed request", () => {
   it("sends no mail to the guest", async () => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     vi.mocked(sql).mockImplementation((async (strings: TemplateStringsArray) => {
       const text = strings.join("?");
       if (text.includes("rout_booking_request_resolve")) return [{ id: "r1", profile_id: HOST, guest_name: "RVE1", guest_email: `${PID}@sealed.invalid`, preferred_date: "2099-12-01", preferred_time: "10:30", guest_message: null, duration_minutes: 30, title: "Intro" }];

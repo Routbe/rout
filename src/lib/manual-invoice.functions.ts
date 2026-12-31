@@ -24,7 +24,7 @@ export const sendManualInvoice = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => schema.parse(data))
   .handler(async ({ data, context }) => {
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`invoices:manual:${context.userId}`, 6, 60_000);
     const { createAndSendManualInvoice } = await import("./manual-invoice.server");
     return createAndSendManualInvoice(context.userId, {

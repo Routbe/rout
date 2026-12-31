@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
     handlers: {
       GET: async ({ request }) => {
         const { agentError, agentOk } = await import("@/lib/agent/responses");
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "agent-sandbox-challenge", { limit: 20, windowSec: 3600 });
         if (limited) return limited;
         try {
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
       },
       POST: async ({ request }) => {
         const { agentError, agentOk } = await import("@/lib/agent/responses");
-        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
         const { verifiedEdgeIp } = await import("@/lib/agent/egress-bucket");
         const { egressBucketFor } = await import("@/lib/agent/agent-sandbox.server");
         const { SANDBOX_VELOCITY_PER_HOUR } = await import("@/lib/agent/agent-protocol");
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api_/agent/sandbox")({
           limit: SANDBOX_VELOCITY_PER_HOUR[egressBucket],
           windowSec: 3600,
         });
-        if (!velocity.ok) return (await import("@/lib/rate-limit-rules")).tooManyRequests(velocity.retryAfter);
+        if (!velocity.ok) return (await import("@/shared/lib/rate-limit-rules")).tooManyRequests(velocity.retryAfter);
         const { sandboxRegisterInput } = await import("@/lib/agent/agent-sandbox");
         const rawBody: unknown = await request.json().catch(() => null);
         const parsed = sandboxRegisterInput.safeParse(rawBody);

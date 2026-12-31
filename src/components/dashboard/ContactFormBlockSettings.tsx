@@ -1,5 +1,5 @@
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import {
   parseContactFormConfig,
   serializeContactFormConfig,

@@ -1,5 +1,5 @@
 /** Server-only: social accounts claimed by a workspace. Editors manage, members read. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { canRefresh, isSocialPlatform, normalizeSocialUsername, type SocialLinkDTO, type SocialPlatform } from "@/lib/social-verify";
 import { canEditWorkspaceHub } from "./workspace-rules";
 import { getWorkspaceRole, isUuid } from "./workspaces.server";

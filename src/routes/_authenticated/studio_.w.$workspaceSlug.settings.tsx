@@ -3,8 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { TeamTab } from "@/components/settings/TeamTab";
 import { DocHelpLink } from "@/components/seo/DocHelpLink";
 import { ScopeActivationState, isForbidden } from "@/components/workspace/ScopeActivationState";
@@ -23,7 +23,7 @@ import { getActiveScopeStorage } from "@/lib/assets.functions";
 import { listWorkspaceAgentAudit } from "@/lib/agent/chronos.functions";
 import { canRevert } from "@/lib/agent/chronos";
 import { canManageTeam } from "@/lib/workspace-rules";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/_authenticated/studio_/w/$workspaceSlug/settings")({
   head: () => ({

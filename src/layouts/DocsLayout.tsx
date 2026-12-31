@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { ArrowLeft, ArrowRight, ChevronRight, Menu, Search, X, ArrowUpRight, BookOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { docs, getDoc, docsInCategory, DOC_CATEGORIES, DOC_LABELS, type DocEntry } from "@/lib/docs-catalog";
 import { useEditorialMotion } from "@/hooks/useEditorialMotion";
 import aboutImage from "@/assets/rout-infrastructure.jpg";

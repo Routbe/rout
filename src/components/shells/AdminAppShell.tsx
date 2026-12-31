@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
-import { PortalContext } from "@/components/layout/PortalContext";
+import { PortalContext } from "@/shared/components/PortalContext";
 import { AdminFrame } from "@/components/admin/AdminFrame";
 import { useRouterState } from "@tanstack/react-router";
-import { isAdminPath } from "@/lib/app-mode";
-import { Button } from "@/components/ui/button";
+import { isAdminPath } from "@/shared/lib/app-mode";
+import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { BrandLoader } from "@/components/BrandLoader";
+import { BrandLoader } from "@/shared/components/BrandLoader";
 
 /**
  * Admin shell (rout.dlp.li): portal context for the sidebar navigation plus a role gate.

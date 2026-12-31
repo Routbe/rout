@@ -1,4 +1,4 @@
-import { parseTrustedPeers } from "./client-ip";
+import { parseTrustedPeers } from "@/shared/platform/client-ip";
 
 /** Strict ASCII DNS names only: no URL, port, wildcard, address or normalization tricks. */
 export function tlsDomain(raw: string | null): string | null {

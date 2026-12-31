@@ -1,6 +1,6 @@
-import { Link } from "@/lib/router-compat";
+import { Link } from "@/shared/lib/router-compat";
 import { Fingerprint, Link2, ShieldCheck, Sparkles } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 const ICONS = [Fingerprint, Link2, ShieldCheck, Sparkles];
 

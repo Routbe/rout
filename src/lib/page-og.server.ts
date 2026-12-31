@@ -1,7 +1,7 @@
 import qrcode from "qrcode-generator";
 import { BRAND, bunny, bunnyWithRings } from "@/lib/brand/logo";
 import { PAGE_CARDS, type PageKey } from "@/lib/page-cards";
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { TOPIC_CARD_ACCENT, TOPIC_SLUGS, type TopicSlug } from "@/lib/discover/topics";
 
 /**

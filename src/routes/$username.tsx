@@ -17,12 +17,12 @@ import {
   urlStyleHasAt,
 } from "@/lib/profile-url";
 import { looksLikeBase36Slug } from "@/lib/base36";
-import { RESERVED_SLUGS } from "@/lib/reserved-slugs";
+import { RESERVED_SLUGS } from "@/shared/lib/reserved-slugs";
 import { ShortLinkResolver } from "@/components/imported-pages/ShortLink";
 import { getPublicProfileByHandle } from "@/lib/studio-profile.functions";
 import { getRequestLocale } from "@/lib/locale.functions";
 import { canonicalLinks, profileJsonLd, profileSocialMeta, socialMeta } from "@/lib/social-meta";
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { parseDisplayPrefs, bioForLocale } from "@/lib/profile-display";
 import { useRecordVisit } from "@/hooks/useRecordVisit";
 import { fediverseHeadLinks, type FediverseIdentity } from "@/lib/fediverse-profile";
@@ -113,7 +113,7 @@ export const Route = createFileRoute("/$username")({
         if (!looksLikeBase36Slug(params.username)) return next();
         const { resolveShortLink, redirectResponse, rateLimitedResponse, pausedResponse } =
           await import("@/lib/short-link-redirect.server");
-        const { RateLimitError } = await import("@/lib/rate-limit.server");
+        const { RateLimitError } = await import("@/shared/platform/rate-limit.server");
         try {
           const result = await resolveShortLink(params.username, request);
           if (result?.status === "ok") return redirectResponse(result.targetUrl);

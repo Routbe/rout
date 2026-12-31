@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { clientIpFromHeader } from "@/lib/client-ip";
+import { clientIpFromHeader } from "@/shared/platform/client-ip";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 import { availabilityRule, caldavCredentials, eventTypeInput, icsFeedCredentials, parseBookingRequest } from "./types";
@@ -52,7 +52,7 @@ export const holdBookingSlot = createServerFn({ method: "POST" })
     }).parse(input))
   .handler(async ({ data }) => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
-    const { hitRateLimit, sha256Hex } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit, sha256Hex } = await import("@/shared/platform/rate-limit-db.server");
     const ip = await visitorIp();
     // Fail-closed per-IP and per-event-type caps plus a burned
     // proof-of-work: IP rotation alone must not keep a host's slots
@@ -107,7 +107,7 @@ export const createBooking = createServerFn({ method: "POST" })
   .inputValidator(parseBookingRequest)
   .handler(async ({ data }) => {
     await (await import("@/lib/platform-features.server")).assertPlatformFeature("bookings");
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const ip = await visitorIp();
     const rl = await hitRateLimit("booking_create", ip, { limit: 10, windowSec: 3600 }, { failClosed: true });
     if (!rl.ok) return { ok: false as const, reason: "rate_limited" as const };

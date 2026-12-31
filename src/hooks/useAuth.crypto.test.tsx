@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-query", () => {
 });
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: mocks.invalidate, navigate: mocks.navigate }) }));
 vi.mock("@/lib/auth.functions", () => ({ getSessionUser: mocks.get }));
-vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: mocks.signOut } }));
+vi.mock("@/shared/lib/auth-client", () => ({ authClient: { signOut: mocks.signOut } }));
 vi.mock("@/lib/crypto-enclave/client", () => ({ terminateEnclave: mocks.terminate }));
 vi.mock("@/lib/signup-profile.functions", () => ({ syncSignupProfile: vi.fn(async () => {}) }));
 vi.mock("@/lib/referral.functions", () => ({ claimReferral: vi.fn() }));

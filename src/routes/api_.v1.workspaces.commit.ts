@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api_/v1/workspaces/commit")({
         if (!parsed.success) return json({ error: "invalid_request" }, 400);
         const d = parsed.data;
 
-        const { enforceRateLimit, RateLimitError } = await import("@/lib/rate-limit.server");
+        const { enforceRateLimit, RateLimitError } = await import("@/shared/platform/rate-limit.server");
         try {
           enforceRateLimit(`vault-commit:${user.id}`, 10, 60_000);
         } catch (e) {
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api_/v1/workspaces/commit")({
           return json({ error: "workspaces_disabled" }, 403);
         }
 
-        const { withDbContext, sql } = await import("@/lib/neon");
+        const { withDbContext, sql } = await import("@/shared/platform/neon");
         const { readVerifiedVault, commitEphemeralVault } = await import("@/lib/vault/ephemeral-vault.server");
         const { matrixWorkspaceSlug, isValidWorkspaceSlug } = await import("@/lib/workspace-rules");
         return withDbContext({ userId: user.id, workspaceId: null }, async () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const { postgresMock } = vi.hoisted(() => ({ postgresMock: vi.fn() }));
 vi.mock("postgres", () => ({ default: postgresMock }));
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 const USER = "3ee53fa5-3c3c-49c4-a197-87d2461a1ae1";
 

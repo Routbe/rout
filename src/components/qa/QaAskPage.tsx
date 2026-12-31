@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, MessageCircleQuestion } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { profileImageSrc } from "@/lib/image-proxy-rules";
 import { promptHeadline } from "@/lib/qa/prompts";
-import { RoutLogo } from "@/components/RoutLogo";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { QaAskForm } from "./QaAskForm";
 import { QaStoryRing } from "./QaStoryRing";
 import { qaPaths, useQaPublic, type QaSpace } from "./useQaPublic";

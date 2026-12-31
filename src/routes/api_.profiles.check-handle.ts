@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api_/profiles/check-handle")({
         const url = new URL(request.url);
         const raw = (url.searchParams.get("handle") ?? "").slice(0, 64);
 
-        const { normalizeHandleForStorage } = await import("@/lib/handle-rules");
+        const { normalizeHandleForStorage } = await import("@/shared/lib/handle-rules");
         const handle = normalizeHandleForStorage(raw);
         if (!handle) {
           return answer({ handle: "", available: false, reason: "invalid" });

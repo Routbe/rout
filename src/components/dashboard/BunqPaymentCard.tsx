@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { euro } from "@/lib/profile";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 interface BunqPaymentCardProps {
   /** Officiële bunq.me-betaallink (doel van QR + knop). */

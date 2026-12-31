@@ -14,8 +14,8 @@ export const Route = createFileRoute("/api_/public/oauth/par")({
         const headers = { "cache-control": "no-store", pragma: "no-cache" };
         const fail = (code: string, description: string, status = 400) =>
           Response.json({ error: code, error_description: description }, { status, headers });
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("oauth-par", clientIp(request), RATE_RULES.oauthToken, {
           failClosed: true,
         });

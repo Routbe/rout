@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/shared/ui/button";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { StudioSectionIcon } from "./StudioSectionIcon";
 import { StudioToggleCard } from "./StudioToggleCard";
 import { QuestionsInboxAccordion } from "./QuestionsInboxAccordion";
@@ -22,8 +22,8 @@ import { applySharedPlace, isVisualWidget, isWidgetReady, parseWidgetConfig, ser
 import { VisualWidgetCatalog, VISUAL_WIDGET_ICON } from "./VisualWidgetCatalog";
 import { VisualWidgetSettings } from "./VisualWidgetSettings";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/shared/ui/switch";
+import { cn } from "@/shared/lib/utils";
 import type { Dispatch, SetStateAction } from "react";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;

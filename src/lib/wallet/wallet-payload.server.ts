@@ -56,7 +56,7 @@ export async function generateWalletPayload(
   if (!handle) return null;
   if (UUID.test(handle)) {
     if (!opts.allowAccountId) return null;
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select p.username as root, a.handle as alias
         from public.users u

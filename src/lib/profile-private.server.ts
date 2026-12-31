@@ -5,7 +5,7 @@
  * db/0276 definer for its purpose. Until 0276 runs, the legacy column reads are
  * used (src/test/private-profile-columns.test.ts keeps every other module off them).
  */
-import { currentDbUserId, sql, withDbContext } from "@/lib/neon";
+import { currentDbUserId, sql, withDbContext } from "@/shared/platform/neon";
 import { hasSchemaFeature } from "@/lib/schema-features.server";
 
 export type PrivateProfile = {

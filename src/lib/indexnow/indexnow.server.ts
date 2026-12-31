@@ -62,7 +62,7 @@ function inBackground(work: () => Promise<readonly string[]>): void {
 /** A verified root profile was published: ping its public URL if it is indexable. */
 export function notifyRootProfilePublished(userId: string): void {
   inBackground(async () => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { PUBLIC_MEMBER_PREDICATE } = await import("@/lib/sitemap-index.server");
     const { styledProfilePath, urlStyleForAtPreference, urlStyleHasAt, storedUrlStyle } = await import("@/lib/profile-url");
     const rows = (await sql.query(
@@ -79,7 +79,7 @@ export function notifyRootProfilePublished(userId: string): void {
 /** A workspace page was published: ping /w/<slug> when its Studio page is public. */
 export function notifyWorkspacePublished(workspaceId: string): void {
   inBackground(async () => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { readPublishedStudio, workspaceStudioIsPublic } = await import("@/lib/workspace-studio");
     const rows = (await sql.query(
       `select slug, domain, domain_verified_at, public_profile from public.workspaces where id = $1::uuid limit 1`,

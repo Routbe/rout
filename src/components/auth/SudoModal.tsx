@@ -8,12 +8,12 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+} from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
 import { getStepUpOptions } from "@/lib/auth/step-up.functions";
 import { activateSudo, registerSudoOpener } from "@/lib/auth/sudo-client";
-import { authClient } from "@/lib/auth-client";
-import { useTranslation } from "@/lib/i18n";
+import { authClient } from "@/shared/lib/auth-client";
+import { useTranslation } from "@/shared/i18n";
 
 /** Minimal passkey prompt for Sudo Mode; mounted once in __root, opened through requestSudo(). */
 export function SudoModal() {

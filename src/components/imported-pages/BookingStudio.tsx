@@ -3,15 +3,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowUp, CalendarClock, CalendarDays, Check, Copy, Link2, Loader2, RefreshCw, Trash2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useI18n } from "@/lib/i18n";
-import { Link } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Badge } from "@/shared/ui/badge";
+import { Switch } from "@/shared/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { useI18n } from "@/shared/i18n";
+import { Link } from "@/shared/lib/router-compat";
 import {
   actOnBooking, addBookingCalendar, getBookingStudio, removeBookingCalendar, saveAvailabilityRules,
   saveBookingEventType, setBookingEventTypeActive, syncBookingCalendar, addAvailabilityException, removeAvailabilityException,
@@ -40,7 +40,7 @@ function relative(iso: string | null, locale: string) {
 }
 
 import { PrivacyBadge } from "@/components/PrivacyBadge";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Studio side of bookings: designing and configuring booking forms (event types,

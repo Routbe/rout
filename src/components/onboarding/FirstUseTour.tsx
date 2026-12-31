@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { useI18n } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
 import { CircleHelp } from "lucide-react";
 import { AnchoredTour } from "./AnchoredTour";
 import { getFirstUseTour, completeFirstUseTour } from "@/lib/first-use-tour.functions";

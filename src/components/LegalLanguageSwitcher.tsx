@@ -4,14 +4,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/shared/ui/dropdown-menu";
 import {
   EXTENDED_LOCALES,
   PRIMARY_LOCALES,
   useLegalLocale,
   type LegalLocale,
 } from "@/lib/legal-locale";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 const pill =
   "inline-flex h-8 min-w-9 items-center justify-center rounded-full border px-2.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";

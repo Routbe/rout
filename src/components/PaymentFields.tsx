@@ -1,14 +1,14 @@
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import { InfoHint } from "@/components/InfoHint";
 import { getPaymentMethod, validateIban } from "@/lib/payments";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 interface PaymentFieldsProps {
   methodId: string;

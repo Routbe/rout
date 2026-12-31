@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 const state = { fedi: [] as Record<string, unknown>[], password: false, ba: [] as Record<string, unknown>[] };
 const deleted: string[] = [];
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?").trim();
     if (q.startsWith("delete")) {

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { BadgeCheck, Play } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Card wrapper with a cursor-following radial glow (CSS vars, no re-render). */
 export function GlowCard({ children, className }: { children: ReactNode; className?: string }) {

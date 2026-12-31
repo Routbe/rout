@@ -11,7 +11,7 @@
  * with two-factor on taken from rout.current_user_id (the request context set
  * by the auth middleware), and the raw token never leaves this process.
  */
-import { currentDbUserId, sql } from "@/lib/neon";
+import { currentDbUserId, sql } from "@/shared/platform/neon";
 
 const enc = new TextEncoder();
 const CACHE_MS = 30_000;

@@ -19,7 +19,7 @@ import { SEO_KEYWORDS, knowledgeGraphScripts } from "@/lib/knowledge-graph";
 import { BRAND } from "@/lib/page-title";
 import { useRouterState } from "@tanstack/react-router";
 import { DevModeToggle } from "@/components/DevModeToggle";
-import { CspNonceProvider } from "@/components/DynStyle";
+import { CspNonceProvider } from "@/shared/components/DynStyle";
 
 import appCss from "../styles.css?url";
 import workSans400 from "@fontsource/work-sans/files/work-sans-latin-400-normal.woff2?url";
@@ -34,17 +34,17 @@ import { UiPreferencesSeed, useUiPreferences } from "@/hooks/useUiPreferences";
 import { UiPreferenceAccountSync } from "@/components/settings/UiPreferenceAccountSync";
 import { KeyHaptics } from "@/components/settings/KeyHaptics";
 import { useMatches } from "@tanstack/react-router";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider } from "@/shared/i18n";
 import { AuthProvider } from "@/hooks/useAuth";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/shared/ui/tooltip";
+import { Toaster } from "@/shared/ui/toaster";
+import { Toaster as Sonner } from "@/shared/ui/sonner";
 import { ErrorBoundary, StaleChunkReload, willAutoReload } from "@/components/ErrorBoundary";
 import { LanguageSync } from "@/components/LanguageSync";
 import "@/lib/env";
 import { notFound, redirect } from "@tanstack/react-router";
 import PublicAppShell from "@/components/shells/PublicAppShell";
-import { appMode, detectShellMode, isAdminMode, isAdminPath, isModeFixed, modeDecision } from "@/lib/app-mode";
+import { appMode, detectShellMode, isAdminMode, isAdminPath, isModeFixed, modeDecision } from "@/shared/lib/app-mode";
 
 // The public shell is imported statically: a lazy root boundary blanked every server-rendered page while
 // it hydrated. Only the admin shell loads lazily; public builds resolve it to an empty stub

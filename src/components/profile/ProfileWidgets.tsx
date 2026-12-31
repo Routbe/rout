@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { subscribeNewsletter } from "@/lib/newsletter.functions";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DynStyle } from "@/components/DynStyle";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Interactieve kaarten op het publieke profiel (nieuwsbrief, agenda, promo). */
 

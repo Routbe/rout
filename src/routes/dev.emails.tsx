@@ -2,8 +2,8 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { sendTestEmail, SAMPLE_DATA, type TestTemplate } from "@/lib/email-test.functions";
-import { notifyError, notifySuccess } from "@/lib/notify";
-import { DynStyle } from "@/components/DynStyle";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
+import { DynStyle } from "@/shared/components/DynStyle";
 import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
 
 /**

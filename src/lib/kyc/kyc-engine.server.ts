@@ -50,7 +50,7 @@ const PENDING_REVIEW_HOURS = 72;
 const pepper = () => identityPepper();
 
 async function inMemberContext<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   return withDbContext({ userId, workspaceId: null }, fn);
 }
 
@@ -67,7 +67,7 @@ export async function startDiditKyc(userId: string, originInput: string | null):
     if (!diditAvailable(await id.diditSuccessCount())) return { ok: false, reason: "limit_reached" };
     // One open Didit session per member, so the status endpoint can see a decline; a hosted Didit
     // flow can take longer than the generic 30-minute session window.
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`delete from public.identity_verification_sessions where user_id = ${userId} and provider = 'didit'`;
     const state = await id.createSession(userId, "didit", null);
     await sql`update public.identity_verification_sessions set expires_at = now() + interval '24 hours'
@@ -95,7 +95,7 @@ export async function kycStatus(userId: string): Promise<{ state: KycState; real
   return inMemberContext(userId, async () => {
     const s = await id.getIdentityStatus(userId);
     if (s.tier2LegalIdentity) return { state: "verified", realHuman, legalIdentity: true };
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select 1 as x from public.identity_verification_sessions
       where user_id = ${userId} and provider = 'didit' and expires_at > now() limit 1`.catch(() => [])) as unknown[];
     return { state: rows.length ? "pending" : "none", realHuman, legalIdentity: false };
@@ -121,7 +121,7 @@ export async function attestDidit(input: {
    */
   afterAttest?: () => Promise<void>;
 }): Promise<AttestResult> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const id = await import("@/lib/identity/identity.server");
   const { DIDIT_MONTHLY_LIMIT } = await import("@/lib/identity/identity-rules");
   const { hasSchemaFeature } = await import("@/lib/schema-features.server");
@@ -245,7 +245,7 @@ export async function handleDiditWebhook(request: Request): Promise<Response> {
 
   try {
     return await inMemberContext(member.userId, async () => {
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       if (status === "Declined" || status === "Abandoned" || status === "Expired" || status === "Kyc Expired") {
         await sql`delete from public.identity_verification_sessions where state = ${member.state} and provider = 'didit'`;
         return json({ ok: true, result: "closed" });

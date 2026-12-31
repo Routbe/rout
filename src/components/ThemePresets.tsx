@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { SpatialChoice } from "@/components/ui/spatial-choice";
-import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { SpatialChoice } from "@/shared/ui/spatial-choice";
+import { cn } from "@/shared/lib/utils";
 import { NoneGlyph } from "./NoneGlyph";
 import { SelectionIndicator } from "./SelectionIndicator";
 import { PickerAnnouncer } from "./PickerAnnouncer";

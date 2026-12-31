@@ -2,18 +2,18 @@ import { StudioSectionIcon } from "@/components/studio/StudioSectionIcon";
 import { useMemo, useState } from "react";
 import { STICKER_CATEGORIES } from "@/lib/sticker-library";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Plus, Trash2 } from "lucide-react";
-import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Slider } from "@/shared/ui/slider";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 import {
   LAYER_PRESETS,
   MAX_BACKGROUNDS,
@@ -31,7 +31,7 @@ import {
   type DesignLayers,
 } from "@/lib/design-layers";
 import { countLogoLinks, LOGO_BAR_CHOICE_FROM, resolveLinkMode, type ProfileBlock } from "@/lib/profile";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 type Props = {
   value: string;

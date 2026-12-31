@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Link } from "@/lib/router-compat";
+import { Button } from "@/shared/ui/button";
+import { Link } from "@/shared/lib/router-compat";
 import { ExploreGallery } from "@/components/explore/ExploreGallery";
 import { listShowcaseCards, type ShowcaseCard } from "@/lib/showcase.functions";
 

@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BadgeCheck, ChevronDown, Plus, RefreshCw } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import { BrandIcon } from "@/components/integrations/BrandIcon";
 import { integrationById } from "@/lib/integrations-catalog";
 import { LIVE_CAPABLE_PROVIDERS, liveConnectionCount } from "@/lib/live-presence-rules";
@@ -20,7 +20,7 @@ import { VerifyOwnership } from "@/components/studio/VerifyOwnership";
 import { OfficialVerifyButton, hasOfficialVerify } from "@/components/studio/OfficialVerifyButton";
 import { isBioVerifiable } from "@/lib/open-web-rules";
 import { CustomPresencePanel } from "@/components/studio/CustomPresencePanel";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /** Telt de actieve live diensten (Spotify + kluisrijen met live data). */
 export function useLiveIntegrationCount(): number {

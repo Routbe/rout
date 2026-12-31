@@ -1,4 +1,4 @@
-import {sql} from "./neon";
+import {sql} from "@/shared/platform/neon";
 import {broadcastInput,broadcastProvider,type BroadcastConfig} from "./broadcast-rules";
 import {seal,open,encryptionConfigured} from "./crypto/secretbox.server";
 import {assertPublicHost} from "./safe-fetch.server";

@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-start/server", () => ({
   },
 }));
 
-const { i18n } = await import("@/lib/i18n");
+const { i18n } = await import("@/shared/i18n");
 const { installRequestScopedTranslator, currentRequestLocale } = await import("./i18n-request.server");
 installRequestScopedTranslator();
 

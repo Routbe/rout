@@ -17,7 +17,7 @@ import { readCatalog } from "../../scripts/schema-catalog";
 import { migrationDefinerGuardSql, migrationDefinerViolations } from "../../scripts/security-definer-policy";
 import { Verifier } from "../../scripts/formal-rls-verifier";
 import { CLOSED_BY_0276, CLOSED_BY_0277, F8A, KNOWN_OPEN, PRIVATE_PROFILE_COLUMNS } from "../../scripts/formal-rls/tenant-model";
-import { contextStatements } from "@/lib/db-context";
+import { contextStatements } from "@/shared/platform/db-context";
 
 const ROOT = join(__dirname, "..", "..");
 const read = (f: string) => readFileSync(join(ROOT, "db-pending", f), "utf8");

@@ -1,5 +1,5 @@
 import { Check, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { formatPlanPrice, planAmountCents, quotaLabel, type BillingCycle, type WorkspacePricingPlan } from "@/lib/workspace-pricing";
 
 export function PricingCard({ plan, cycle, selected, recommended, badge, onSelect }: {

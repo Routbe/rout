@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Label } from "@/shared/ui/label";
 import { PER_PAGE_OPTIONS, SYNC_LABEL, STATUS_STYLE, shortDateTime } from "@/lib/admin-format";
 
 /**

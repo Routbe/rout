@@ -2,7 +2,7 @@ import { ShowcaseAdminPanel } from "@/components/admin/ShowcaseAdminPanel";
 import { UserCustomBadgesCard } from "@/components/imported-pages/AdminCustomBadges";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate } from "@/shared/lib/router-compat";
 import {
   Download,
   Loader2,
@@ -15,20 +15,20 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { logQuietly, notifyError } from "@/lib/notify";
-import { AppLayout } from "@/components/layout/AppLayout";
+import { logQuietly, notifyError } from "@/shared/lib/notify";
+import { AdminLayout as AppLayout } from "@/components/admin/AdminLayout";
 import { AdminVipPanel } from "@/components/admin/AdminVipPanel";
 import { AdminAccessPanel } from "@/components/admin/AdminAccessPanel";
 import { MemberStatusPanel } from "@/components/admin/MemberStatusPanel";
 import { PromoInvitePanel } from "@/components/admin/PromoInvitePanel";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -36,10 +36,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { euro } from "@/lib/profile";
-import { toCsv, downloadCsv } from "@/lib/csv";
+import { toCsv, downloadCsv } from "@/shared/lib/csv";
 import { inboundFailureReason } from "@/lib/payments";
 import {
   BUILTIN_AUDIT_VIEWS,
@@ -51,7 +51,7 @@ import {
   viewMatches,
   type AuditFilters,
   type SavedAuditView,
-} from "@/lib/audit-views";
+} from "@/shared/lib/audit-views";
 import { describeAdminError } from "@/lib/admin-errors";
 import {
   EXPORT_JOB_TIMEOUT_MS,
@@ -59,7 +59,7 @@ import {
   expiresAt,
   isExpired,
   retentionLabel,
-} from "@/lib/export-retention";
+} from "@/shared/lib/export-retention";
 import { amIAdmin } from "@/lib/role-probe.functions";
 import {
   approveVerification,
@@ -90,7 +90,7 @@ import {
   suggestHandlesForBankName,
   suspendProfile,
 } from "@/lib/admin.functions";
-import { parseRoutReference } from "@/lib/reference-parser";
+import { parseRoutReference } from "@/shared/lib/reference-parser";
 import type { UserSegment } from "@/lib/admin-segments";
 import type { BulkAction, KpiMetric, Pending, UserRow } from "@/types/admin";
 import { AdminOverviewPanel } from "@/components/admin/AdminOverviewPanel";
@@ -101,7 +101,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
+} from "@/shared/ui/accordion";
 import { AdminAnalyticsSummary } from "@/components/admin/AdminAnalyticsSummary";
 import { AdminUserTable } from "@/components/admin/AdminUserTable";
 import { AdminVerificationQueue } from "@/components/admin/AdminVerificationQueue";
@@ -109,7 +109,7 @@ import { AdminSettings } from "@/components/admin/AdminSettings";
 import { StatusBadge, SyncBadge, Pager } from "@/components/admin/AdminPrimitives";
 import { adminToastError, shortDate, shortDateTime } from "@/lib/admin-format";
 import type { TxRow, AliasRow, AliasHealth, Confirmation } from "@/types/admin";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type Checklist = Awaited<ReturnType<typeof getDeploymentChecklist>>;
 type InboundRow = Awaited<ReturnType<typeof listInboundPayments>>["rows"][number];

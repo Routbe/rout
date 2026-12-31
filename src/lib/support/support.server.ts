@@ -5,7 +5,7 @@
  * Everything database-side goes through the db/0293 definers; without 0293 the page shows
  * the ledger as empty and starting a donation answers `not_ready`.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { buildEpcPayload, isValidIban } from "@/lib/epc-qr";
 import { formatOgm, generateOgm } from "./ogm";
 import {

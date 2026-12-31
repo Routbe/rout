@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, Download, Plus, Trash2, Upload } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/shared/lib/utils";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
+import { useToast } from "@/shared/hooks/use-toast";
 import {
   FACTORY_PRESETS,
   loadPresets,

@@ -4,7 +4,7 @@
  * free). A positive answer is cached for the isolate; a negative one for a minute.
  * Remove a detector together with its legacy path once the CONTRACT is in db/.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 const MARKERS = {
   /** db-pending/0276_tenant_column_expand.sql */

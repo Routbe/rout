@@ -33,7 +33,7 @@ export const requestFediverseEmailCode = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { raw, pending } = await readPending();
     if (!raw || !pending) throw new Error("Deze aanmelding is verlopen. Begin opnieuw.");
-    const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`fedi-otp-send:${pending.provider}:${pending.accountId}`, 5, 15 * 60 * 1000);
     const { issueCode } = await import("@/lib/fediverse-otp.server");
     await issueCode(raw, data.email);

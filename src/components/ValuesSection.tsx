@@ -1,6 +1,6 @@
 import { ShieldCheck, PenTool, GitBranch, Mail, Award } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { Link } from "@/lib/router-compat";
+import { useI18n } from "@/shared/i18n";
+import { Link } from "@/shared/lib/router-compat";
 
 export function ValuesSection() {
   const { t } = useI18n();

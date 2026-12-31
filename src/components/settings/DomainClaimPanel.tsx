@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
 import { listMyDomainClaims, releaseDomainClaim, startDomainClaim, verifyDomainClaim } from "@/lib/domain-claims.functions";
 import type { DomainClaim } from "@/lib/domain-claims.server";
 

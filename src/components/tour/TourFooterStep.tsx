@@ -1,10 +1,10 @@
 import { StudioSectionIcon } from "@/components/studio/StudioSectionIcon";
 import { FOOTER_STYLES, type FooterStyle } from "@/lib/profile-display";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 
 /** Stap 5: 🏷️ Footer & Branding — slotzin, stijl, accentkleur en ROUT-badge. */
 export function TourFooterStep({

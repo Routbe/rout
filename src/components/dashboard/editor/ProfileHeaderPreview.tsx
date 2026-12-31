@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Monitor, Smartphone } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { ProfileView } from "@/components/profile/ProfileView";
 import type { ProfileRecord } from "@/lib/profile";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Virtueel telefoonviewport (iPhone-breedte) en de schaal naar het frame. */
 const PHONE_VIEWPORT = 390;

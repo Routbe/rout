@@ -8,13 +8,13 @@ import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
 import { errorText } from "@/components/console/console-data";
 import { useAppPage } from "@/components/console/useAppPage";
 import { rotateOAuthSecret, setOAuthBackchannelWebhook } from "@/lib/oauth/console.functions";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { i18n as trI18n } from "@/lib/i18n";
+} from "@/shared/ui/alert-dialog";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/_authenticated/console/apps/$appId/credentials")({
   head: () => ({ meta: [{"title": "Credentials \u2014 ROUT Developer Console"}, {"name": "description", "content": "Manage credentials for your ROUT application."}, {"property": "og:title", "content": "Credentials \u2014 ROUT Developer Console"}, {"property": "og:description", "content": "Manage credentials for your ROUT application."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}] }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backoffDelay, withSerializableRetry } from "@/lib/db-retry";
+import { backoffDelay, withSerializableRetry } from "@/shared/platform/db-retry";
 
 const sqlErr = (code: string) => Object.assign(new Error("x"), { code });
 const noSleep = { sleep: async () => {}, random: () => 0.5 };

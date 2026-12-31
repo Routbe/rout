@@ -47,7 +47,7 @@ export const bookingKeyStorageReady = sealedSchemaReady;
 
 /** Every host of a public event type with a valid key, or host_key_missing when any host lacks one. */
 export async function eventTypeHostKeys(eventTypeId: string): Promise<EventTypeHostKeys> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_booking_event_host_keys(${eventTypeId}::uuid) as r`) as { r: { hosts: number; keys: unknown[] } | null }[];
   const r = rows[0]?.r;
   if (!r || !Number(r.hosts)) return { ok: false, reason: "inactive" };
@@ -59,7 +59,7 @@ export async function eventTypeHostKeys(eventTypeId: string): Promise<EventTypeH
 /** Key behind a profile's visible request form, or null. */
 export async function profileHostKey(profileId: string): Promise<EventTypeHostKey | null> {
   if (!UUID.test(profileId)) return null;
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_booking_profile_host_key(${profileId}::uuid) as r`) as { r: unknown }[];
   return checkPublicHostKey(rows[0]?.r ?? null);
 }
@@ -67,7 +67,7 @@ export async function profileHostKey(profileId: string): Promise<EventTypeHostKe
 /** The caller's own key (RLS booking_host_keys_owner_read); runs inside the caller's db context. */
 export async function readOwnBookingKey(userId: string): Promise<HostBookingKeyDoc | null> {
   if (!UUID.test(userId)) return null;
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select kid, public_key, sealed_seed, key_id from public.booking_host_keys where host_user_id = ${userId}::uuid limit 1`) as Record<string, unknown>[];
   const row = rows[0];
   if (!row) return null;
@@ -84,7 +84,7 @@ export async function publishOwnBookingKey(raw: unknown, replace: boolean): Prom
   const doc = checkBookingKeyDoc(raw);
   if (!doc) return { ok: false, reason: "input" };
   const ref = hostRefOf(b64uDecode(doc.publicKey)!);
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select public.rout_booking_host_key_publish(${ref}::uuid, ${doc.kid}, ${doc.publicKey}, ${doc.sealedSeed}, ${doc.keyId}, ${replace}) as r`) as { r: { ok: boolean; kid?: string; reason?: string } | null }[];
   const r = rows[0]?.r;
   if (r?.ok) return { ok: true, kid: doc.kid };

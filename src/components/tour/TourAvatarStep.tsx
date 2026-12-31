@@ -1,6 +1,6 @@
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useI18n } from "@/lib/i18n";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { useI18n } from "@/shared/i18n";
 
 /** Stap 6: profielfoto — een URL volstaat; uploaden kan later in de Studio. */
 export function TourAvatarStep({

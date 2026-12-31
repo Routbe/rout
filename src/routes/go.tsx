@@ -1,6 +1,6 @@
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { RoutLogo } from "@/components/RoutLogo";
+import { RoutLogo } from "@/shared/components/RoutLogo";
 import { resolveGoDestination } from "@/lib/go-link.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { validatedRedirectTarget } from "@/lib/security/redirect-target";

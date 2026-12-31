@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { galleryImageSrc } from "@/lib/image-proxy-rules";
 import { isSocialGridMediaUrl } from "@/lib/social-grid";
 import { isAllowedProxyUrl } from "@/lib/image-proxy-rules";
 import { ImagePlus, Loader2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { uploadGalleryMedia } from "@/lib/gallery-media.functions";
 import { uploadGridCover } from "@/lib/omni-upload.functions";
 import {
@@ -18,7 +18,7 @@ import {
     newGalleryItemId,
   type GalleryItem,
 } from "@/lib/gallery";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /** Leest een bestand als pure base64 (zonder data-URL prefix). */
 function readBase64(file: File): Promise<string> {

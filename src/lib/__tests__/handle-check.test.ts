@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handleRuleMessage } from "@/lib/handle-rules";
-import { isReservedSlug } from "@/lib/reserved-slugs";
+import { handleRuleMessage } from "@/shared/lib/handle-rules";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 import { hasValidDigitSuffix } from "@/lib/handle-suggestions";
 
 describe("handle rules", () => {

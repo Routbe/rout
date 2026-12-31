@@ -2,10 +2,10 @@ import { BusinessInfluencerRequests } from "@/components/dashboard/BusinessInflu
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Check, CreditCard, Landmark, Loader2, Lock, QrCode, Tag } from "lucide-react";
-import { notifyError, notifyInfo, notifySuccess } from "@/lib/notify";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { notifyError, notifyInfo, notifySuccess } from "@/shared/lib/notify";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -13,15 +13,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { db } from "@/lib/db/client";
 import { useAuth } from "@/hooks/useAuth";
 import { DONATION_PLANS, euro, type DonationPlan } from "@/lib/profile";
 import { clampContribution, contributionErrorKey, minContributionCents } from "@/lib/contributions";
-import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/format";
-import { legalNameError } from "@/lib/legal-name";
-import { VERIFIED_STRUCTURE_MESSAGE, verifiedHandleError } from "@/lib/verified-handle";
+import { useI18n } from "@/shared/i18n";
+import { formatDateTime } from "@/shared/lib/format";
+import { legalNameError } from "@/shared/lib/legal-name";
+import { VERIFIED_STRUCTURE_MESSAGE, verifiedHandleError } from "@/shared/lib/verified-handle";
 import {
   confirmCardPaymentIntent,
   resumeCardPaymentIntent,
@@ -49,9 +49,9 @@ import {
   priceAfterPromo,
   type PromoDiscount,
 } from "@/lib/checkout-pricing";
-import { DEFAULT_PRICING, type PricingSettings } from "@/lib/pricing-settings";
+import { DEFAULT_PRICING, type PricingSettings } from "@/shared/lib/pricing-settings";
 import { getPricingSettings } from "@/lib/pricing.functions";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import {
   Command,
   CommandEmpty,
@@ -59,12 +59,12 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/shared/ui/command";
 import { ChevronsUpDown } from "lucide-react";
 import { countryName, flagEmoji, sortedCountries } from "@/lib/countries";
 import { currencyForCountry } from "@/lib/bunq-currency";
 import { saveBillingCountry, getBillingCountry } from "@/lib/billing-country.functions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type PaymentMethod = "stripe" | "sepa" | "bunq";
 

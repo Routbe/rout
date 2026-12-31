@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   writes: [] as unknown[][],
 }));
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join("?");
     if (text.includes("rout_session_binding_read")) return Promise.resolve([mocks.row]);

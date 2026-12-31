@@ -8,11 +8,11 @@ import { ConsoleCard, ConsolePage } from "@/components/console/ConsolePage";
 import { APPS_KEY, errorText } from "@/components/console/console-data";
 import { useAppPage } from "@/components/console/useAppPage";
 import { deleteOAuthClient } from "@/lib/oauth/console.functions";
-import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { i18n as trI18n } from "@/lib/i18n";
+import { Switch } from "@/shared/ui/switch";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Textarea } from "@/shared/ui/textarea";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/_authenticated/console/apps/$appId/security")({
   head: () => ({ meta: [{"title": "Security \u2014 ROUT Developer Console"}, {"name": "description", "content": "Manage security for your ROUT application."}, {"property": "og:title", "content": "Security \u2014 ROUT Developer Console"}, {"property": "og:description", "content": "Manage security for your ROUT application."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}] }),

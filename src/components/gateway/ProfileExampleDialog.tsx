@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { CalendarDays, Heart, Coffee, CreditCard, Landmark, ArrowRight, Check, Globe } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/shared/ui/dialog";
+import { useI18n } from "@/shared/i18n";
 
 export type ProfileExampleAction = "website" | "booking" | "support";
 

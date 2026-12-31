@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarCheck, CalendarX, Download, Hourglass, Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
 import { getBookingSummary } from "@/lib/booking-engine/booking.functions";
 
 export default function BookingDone({ bookingId, paid, token }: { bookingId: string; paid: boolean; token?: string }) {

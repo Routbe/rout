@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api_/readyz")({
         }
         let ready = true;
         try {
-          const { sql } = await import("@/lib/neon");
+          const { sql } = await import("@/shared/platform/neon");
           await sql`SELECT 1`;
         } catch {
           ready = false;

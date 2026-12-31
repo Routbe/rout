@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { giftIssueSchema } from "./gift-issue-rules";
+import { giftIssueSchema } from "@/shared/lib/gift-issue-rules";
 
 /** Adminlijst met fysieke cadeaubon-zendingen (België). */
 export const listGiftShipments = createServerFn({ method: "POST" })
@@ -73,12 +73,12 @@ export const adminResendGift = createServerFn({ method: "POST" })
     const { resolvePromo } = await import("./promo.server");
     const promo = await resolvePromo(data.code);
     if (!promo) throw new Error("gift_not_available");
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql`select max_redemptions, to_json(expires_at) as expires from public.rout_promo_admin_terms(${data.code})`;
     const row = rows[0];
     if (!row) throw new Error("gift_not_available");
     const { sendAdminGift, storedGiftRecipient, giftMailAuditNote } = await import("./admin-gift-issue.server");
-    const { resendTarget } = await import("./gift-issue-rules");
+    const { resendTarget } = await import("@/shared/lib/gift-issue-rules");
     // A gift with a stored recipient is only ever re-sent to that recipient.
     const stored = await storedGiftRecipient(data.code);
     const input = resendTarget(stored, { ...data.input, sendEmail: true,

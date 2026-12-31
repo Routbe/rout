@@ -7,7 +7,7 @@
  */
 import { createDbClient } from "./builder";
 import { executeDescriptor, executeRpc } from "./execute.server";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 const base = createDbClient(
   (descriptor) => executeDescriptor(descriptor),

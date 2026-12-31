@@ -1,5 +1,5 @@
-import { useI18n } from "@/lib/i18n";
-import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/shared/i18n";
+import { Switch } from "@/shared/ui/switch";
 import { ScopedThemeBar, ThemeScopeSelect } from "@/components/dashboard/editor/ScopedThemeBar";
 import { QaAskForm } from "@/components/qa/QaAskForm";
 import { QA_PAGE_SURFACE, qaDesign } from "@/lib/qa/design";

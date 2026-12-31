@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * Saved card designs ("Ontwerp 1, 2, 3…"). A template is a snapshot of the

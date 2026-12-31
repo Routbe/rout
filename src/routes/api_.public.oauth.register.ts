@@ -19,8 +19,8 @@ export const Route = createFileRoute("/api_/public/oauth/register")({
             { status, headers: { ...cors, "cache-control": "no-store" } },
           );
 
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit(
           "oauth-register",
           clientIp(request),

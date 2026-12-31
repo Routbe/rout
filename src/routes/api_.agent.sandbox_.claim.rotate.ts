@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api_/agent/sandbox_/claim/rotate")({
         if (!ctx.workspaceId) return agentError(404, "not_found", "This sandbox has no workspace yet, so there is no claim to rotate.");
         // Per-sandbox velocity on top of the lifetime cap (db/0314): retries
         // of a lost response stay possible, minting pairs does not scale.
-        const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+        const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
         const velocity = await hitRateLimit("agent-sandbox-claim-rotate", ctx.sandboxId, { limit: 10, windowSec: 3600 }, { failClosed: true });
         if (!velocity.ok) {
           const res = agentError(429, "rate_limited", "Too many claim rotations for this sandbox. Retry later; the current claim link and code stay valid.");

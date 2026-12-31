@@ -5,9 +5,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { getReferralAnalytics } from "@/lib/monitoring.functions";
 import { getMyAccount } from "@/lib/account.functions";
 import { fetchUserBadges, type UnlockedBadge } from "@/lib/badges";
-import { useI18n } from "@/lib/i18n";
-import { formatNumber } from "@/lib/format";
-import { logQuietly } from "@/lib/notify";
+import { useI18n } from "@/shared/i18n";
+import { formatNumber } from "@/shared/lib/format";
+import { logQuietly } from "@/shared/lib/notify";
 
 interface Funnel {
   signups: number;

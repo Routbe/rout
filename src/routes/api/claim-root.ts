@@ -1,10 +1,10 @@
 import { sendClaimMails, type ClaimMailStatus } from "@/lib/subdomain-claim-mails.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { hasDatabase, sql } from "@/lib/neon";
+import { hasDatabase, sql } from "@/shared/platform/neon";
 import { z } from "zod";
 import { currentUser } from "@/lib/auth/session.server";
 import { clientIp } from "@/lib/api-guard.server";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
 
 const claimSchema = z.object({
   userId: z.string().uuid(),

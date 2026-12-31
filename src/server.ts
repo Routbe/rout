@@ -9,8 +9,8 @@ import { fetchMetadataDecision } from "./lib/fetch-metadata";
 import { redirectDocument, withRedirectBody } from "./lib/seo/redirect-body";
 import { originRedirect, withEdgeHeaders } from "./lib/seo/response-edge";
 import { installGracefulShutdown } from "./lib/draining";
-import { appMode, hostAllowed, serverModeDecision } from "./lib/app-mode";
-import { sanitizeSelfhostForwardingHeaders } from "./lib/client-ip";
+import { appMode, hostAllowed, serverModeDecision } from "@/shared/lib/app-mode";
+import { sanitizeSelfhostForwardingHeaders } from "@/shared/platform/client-ip";
 
 type ServerEntry = {
   fetch: (

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Page from "@/components/imported-pages/ShortLink";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 
 /**
  * `rout.be/u/<alias>/<code>` — eigen korte link van een gratis profiel.
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/u/$username_/$slug")({
       GET: async ({ request, params, next }) => {
         const { resolveShortLink, redirectResponse, rateLimitedResponse, pausedResponse } =
           await import("@/lib/short-link-redirect.server");
-        const { RateLimitError } = await import("@/lib/rate-limit.server");
+        const { RateLimitError } = await import("@/shared/platform/rate-limit.server");
         const alias = sanitizeHandleInput(params.username);
         // ROUT Card front codes are not short links: they always open the profile below.
         const isCardCode = /^(?:\d{4}|\d{6})$/.test(params.slug);

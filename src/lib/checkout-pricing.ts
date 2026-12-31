@@ -11,7 +11,7 @@ import {
   methodPriceCents,
   type CheckoutMethod,
   type PricingSettings,
-} from "./pricing-settings";
+} from "@/shared/lib/pricing-settings";
 
 export type { CheckoutMethod, PricingSettings };
 export { DEFAULT_PRICING, methodFeeCents, methodPriceCents };

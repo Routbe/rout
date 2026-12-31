@@ -3,7 +3,7 @@ import { Quote } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ShowcaseCard } from "@/lib/showcase.functions";
 import type { CommunityReview, CommunityStats } from "@/lib/community.functions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { DragMarquee } from "./DragMarquee";
 import { ShowcaseAvatar, ShowcaseMark, ShowcaseName } from "@/components/profile/ShowcaseIdentity";
 

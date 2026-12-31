@@ -1,8 +1,8 @@
 import { hasProfilePro } from "./profile-entitlements";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { isReservedHandle, normalizeHandle } from "@/lib/profile";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
-import { strictHandleIssue } from "@/lib/handle-validation";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
 import { isHandleBlock, normalizeSocialHandle } from "./social-handles";
 
 /**

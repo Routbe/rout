@@ -1,6 +1,6 @@
-import { Link } from "@/lib/router-compat";
-import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Link } from "@/shared/lib/router-compat";
+import { cn } from "@/shared/lib/utils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /** Factual, verifiable claims — no marketing superlatives. */
 export const TRUST_BADGES: { id: string; label: string; detail: string; tooltip: string }[] = [

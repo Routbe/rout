@@ -1,8 +1,8 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RotateCcw, ChevronDown, Trash2, Send } from "lucide-react";
 import { problemReportHref } from "@/lib/problem-report";
-import { Button } from "@/components/ui/button";
-import { i18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { i18n } from "@/shared/i18n";
 import { useTranslation } from "react-i18next";
 
 interface Props {

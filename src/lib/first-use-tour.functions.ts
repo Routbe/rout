@@ -5,7 +5,7 @@ const areaSchema = z.object({ area: z.enum(["studio", "dashboard", "commandCente
 export const getFirstUseTour = createServerFn({ method: "GET" })
   .middleware([requireAuth]).inputValidator((data) => areaSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql`select display_prefs->'firstUseTours' as tours from public.profiles where id = ${context.userId} limit 1`;
     const tours = rows[0]?.tours as Record<string, unknown> | undefined;
     return { seen: tours?.[data.area] === true };
@@ -13,7 +13,7 @@ export const getFirstUseTour = createServerFn({ method: "GET" })
 export const completeFirstUseTour = createServerFn({ method: "POST" })
   .middleware([requireAuth]).inputValidator((data) => areaSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql`update public.profiles set display_prefs = jsonb_set(
       coalesce(display_prefs, '{}'::jsonb), '{firstUseTours}',
       coalesce(display_prefs->'firstUseTours', '{}'::jsonb) || jsonb_build_object(${data.area}::text, true), true)

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
-import { useI18n } from "@/lib/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/shared/ui/drawer";
+import { useI18n } from "@/shared/i18n";
 import { QRTypeRow, QRType, qrTypeCategories, categoryOf } from "./QRTypeSelector";
 
 interface Props {

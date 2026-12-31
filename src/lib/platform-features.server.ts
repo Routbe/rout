@@ -1,5 +1,5 @@
-import { sql } from "@/lib/neon";
-import { FEATURE_DISABLED_MESSAGE, resolvePlatformFeatures, type PlatformFeatureId, type PlatformFeatureMap } from "./platform-features";
+import { sql } from "@/shared/platform/neon";
+import { FEATURE_DISABLED_MESSAGE, resolvePlatformFeatures, type PlatformFeatureId, type PlatformFeatureMap } from "@/shared/lib/platform-features";
 
 type Row = Record<string, unknown>;
 
@@ -51,7 +51,19 @@ export async function listPlatformFeatureRows() {
   }));
 }
 
-export async function setPlatformFeature(opts: { adminId: string; feature: PlatformFeatureId; enabled: boolean; note: string | null }) {
+/** Audit-write port (split-drain batch 1): the admin host injects its
+ *  append-only audit writer; rout-os never imports admin modules. */
+export type AuditWritePort = (entry: {
+  adminId: string;
+  action: string;
+  targetLabel?: string | null;
+  notes?: string | null;
+}) => Promise<void>;
+
+export async function setPlatformFeature(
+  opts: { adminId: string; feature: PlatformFeatureId; enabled: boolean; note: string | null },
+  audit: AuditWritePort,
+) {
   await sql`
     insert into public.platform_feature_switches (feature, enabled, note, updated_by, updated_at)
     values (${opts.feature}, ${opts.enabled}, ${opts.note}, ${opts.adminId}::uuid, now())
@@ -59,8 +71,7 @@ export async function setPlatformFeature(opts: { adminId: string; feature: Platf
       updated_by = excluded.updated_by, updated_at = now()
   `;
   cache = null;
-  const { writeAudit } = await import("./admin-assert.server");
-  await writeAudit({
+  await audit({
     adminId: opts.adminId,
     action: opts.enabled ? "feature.enable" : "feature.disable",
     targetLabel: opts.feature,

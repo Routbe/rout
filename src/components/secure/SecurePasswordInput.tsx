@@ -2,9 +2,9 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { enclave } from "@/lib/crypto-enclave/client";
 import type { PasswordSource } from "@/lib/crypto-enclave/protocol";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { cn } from "@/shared/lib/utils";
 import { detectTouch, effectivePasswordMode } from "@/lib/secure/touch-input";
 
 export type PasswordInputMode = "normal" | "paranoid";

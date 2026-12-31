@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Users } from "lucide-react";
 import { getPublicCustomBadges } from "@/lib/custom-badges.functions";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { BadgeEmblem } from "./BadgeEmblem";
-import { DynStyle } from "@/components/DynStyle";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { BadgeEmblem } from "@/shared/components/BadgeEmblem";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Item = Awaited<ReturnType<typeof getPublicCustomBadges>>[number];
 

@@ -8,7 +8,7 @@ import { BrandIcon } from "@/components/integrations/BrandIcon";
 import { integrationById, shownLiveStats, type LiveStatKey } from "@/lib/integrations-catalog";
 import { paymentUri } from "@/lib/integrations-rules";
 import { proxied } from "@/lib/image-proxy-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Item = {
   provider: string;

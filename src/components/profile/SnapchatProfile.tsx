@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getPublicSnapchat } from "@/lib/snapchat.functions";
 import { proxied } from "@/lib/image-proxy-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type T = { card: string; border: string; text: string; muted: string };
 

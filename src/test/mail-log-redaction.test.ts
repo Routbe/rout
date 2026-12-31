@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { describeErrorForLog } from "@/lib/security/safe-errors";
+import { describeErrorForLog } from "@/shared/platform/safe-errors";
 
 vi.mock("@/lib/brevo-key", () => ({ brevoKeyStatus: () => ({}), describeBrevoFailure: () => "" }));
 

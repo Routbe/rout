@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAllRoutReferences, parseRoutReference } from "./reference-parser";
+import { parseAllRoutReferences, parseRoutReference } from "@/shared/lib/reference-parser";
 
 describe("parseRoutReference", () => {
   it("extracts a plain reference", () => {

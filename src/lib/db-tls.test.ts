@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { databaseTlsOptions } from "./db-tls";
+import { databaseTlsOptions } from "@/shared/platform/db-tls";
 import { TEST_CA_PEM, TEST_CLIENT_CERT_PEM } from "../test/db-tls-fixture";
 
 const URL_OK = "postgresql://rout_app@postgres.rout.internal:5432/rout";

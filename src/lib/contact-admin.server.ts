@@ -1,4 +1,4 @@
-import { safeOrTerm } from "@/lib/db/search-term";
+import { safeOrTerm } from "@/shared/lib/search-term";
 /**
  * Server-only reader for the admin contact-form overview. Every export assumes
  * the caller was already proven to hold the `admin` role (checked in

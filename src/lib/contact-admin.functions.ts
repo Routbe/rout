@@ -29,6 +29,6 @@ export const analyzeContactMessage = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((data: unknown) => contactTriageInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { analyzeContactForSupport } = await import("./contact-triage.server");
+    const { analyzeContactForSupport } = await import("./contact-triage-admin.server");
     return analyzeContactForSupport(context.userId, data);
   });

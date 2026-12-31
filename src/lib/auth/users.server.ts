@@ -1,5 +1,5 @@
-import { sql } from "@/lib/neon";
-import { maskEmail, maskEmailsInText } from "@/lib/security/redact";
+import { sql } from "@/shared/platform/neon";
+import { maskEmail, maskEmailsInText } from "@/shared/platform/redact";
 
 import {
   asNotificationLocale,

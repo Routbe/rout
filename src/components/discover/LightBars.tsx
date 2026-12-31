@@ -1,5 +1,5 @@
 
-import { DynStyle } from "@/components/DynStyle";/** Neon-style light bars behind a hero; deterministic so SSR and hydration match. */
+import { DynStyle } from "@/shared/components/DynStyle";/** Neon-style light bars behind a hero; deterministic so SSR and hydration match. */
 const BARS = Array.from({ length: 36 }, (_, i) => {
   const h = 30 + ((i * 37) % 60);
   const d = ((i * 53) % 40) / 10;

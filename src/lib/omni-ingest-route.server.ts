@@ -51,7 +51,7 @@ export async function handleIngestWebhook(request: Request): Promise<Response> {
   const parsed = ingestPayloadSchema.safeParse(body);
   if (!parsed.success) return json({ error: "invalid_payload" }, 422);
 
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const { sha256Hex, enqueueOmniJob } = await import("@/lib/omni-ingest.server");
   try {
     const owner = ((await sql`select public.rout_ingest_token_owner(${await sha256Hex(token)}) as id`) as { id: string | null }[])[0]?.id;

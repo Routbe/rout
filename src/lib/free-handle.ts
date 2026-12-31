@@ -8,9 +8,9 @@
  * Client-safe: geen server-only imports.
  */
 
-import { normalizeHandleForStorage } from "./handle-rules";
-import { strictHandleIssue } from "./handle-validation";
-import { isReservedSlug } from "./reserved-slugs";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
+import { strictHandleIssue } from "@/shared/lib/handle-validation";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 
 /** Letters van een basiswoord (naam, e-mailprefix) overhouden. */
 function lettersOf(raw: string): string {

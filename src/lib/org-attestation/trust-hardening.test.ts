@@ -8,7 +8,7 @@ vi.mock("@/lib/org-attestation/attestation.server", async (orig) => ({
   ...(await orig<typeof import("./attestation.server")>()),
   attestationSweep: sweep,
 }));
-vi.mock("@/lib/neon", () => ({ runQuery }));
+vi.mock("@/shared/platform/neon", () => ({ runQuery }));
 
 const WS = "11111111-2222-4333-8444-555555555555";
 const SECRET = "cron-secret-0123456789abcdef";

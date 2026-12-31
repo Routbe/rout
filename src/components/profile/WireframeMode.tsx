@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Box = { x: number; y: number; w: number; h: number; pad: string };
 

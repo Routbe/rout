@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api_/audit/revert/$logId")({
         if (!/^[0-9a-f-]{36}$/i.test(params.logId)) {
           return Response.json({ error: "Ongeldige log-id." }, { status: 400 });
         }
-        const { enforceRateLimit, RateLimitError } = await import("@/lib/rate-limit.server");
+        const { enforceRateLimit, RateLimitError } = await import("@/shared/platform/rate-limit.server");
         try {
           enforceRateLimit(`audit-revert:${user.id}`, 20, 60_000);
           const { revertAgentMutation } = await import("@/lib/agent/chronos.server");

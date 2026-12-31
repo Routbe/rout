@@ -125,7 +125,7 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
 
   // Velocity per network bucket, separate from the unclaimed quota in the
   // database: shared provider egress gets room, unknown networks stay strict.
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const { SANDBOX_VELOCITY_PER_HOUR, UNCLAIMED_SANDBOX_QUOTA } = await import("./agent-protocol");
   const egressBucket = await sandbox.egressBucketFor(ip);
   const velocity = await hitRateLimit("agent-sandbox-register", `${egressBucket}:${ip}`, {
@@ -134,7 +134,7 @@ export async function createAgentWorkspace(request: Request): Promise<Response> 
   });
   if (!velocity.ok) {
     await releaseIdem();
-    const { tooManyRequests } = await import("@/lib/rate-limit-rules");
+    const { tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
     return tooManyRequests(velocity.retryAfter);
   }
 

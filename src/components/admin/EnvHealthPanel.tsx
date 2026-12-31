@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { getEnvHealth } from "@/lib/env-health.functions";
 
 /** "Environment & API Health Status" — groen/rood per externe dienst. */

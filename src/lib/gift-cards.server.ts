@@ -3,7 +3,7 @@
  * betaling de bon activeren (als promocode), factuur + digitale bon mailen en
  * de publieke 3D-weergave van veilige velden voorzien.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   clampGiftAmount,
   generateGiftCode,

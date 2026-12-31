@@ -1,7 +1,7 @@
 import { BadgeCheck } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useI18n } from "@/lib/i18n";
-import { DynStyle } from "@/components/DynStyle";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useI18n } from "@/shared/i18n";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Groen vinkje bij een gekoppeld account: opent dezelfde uitleg-popover als de identiteitsbadge. */
 export function VerifiedAccountCheck({

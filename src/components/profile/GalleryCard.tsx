@@ -1,10 +1,10 @@
 import { galleryImageSrc } from "@/lib/image-proxy-rules";
 import { useTranslation } from "react-i18next";
 import { useState, type CSSProperties } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
 import { galleryLinkHref, type GalleryConfig, type GalleryItem } from "@/lib/gallery";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Lazy-loaded foto met blur-up placeholder. */
 function GalleryImage({

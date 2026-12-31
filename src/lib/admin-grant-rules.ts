@@ -1,5 +1,5 @@
 /** Pure rules for an admin granting verification without a request (client-safe, tested). */
-import { personHandleBase } from "./approved-handles";
+import { personHandleBase } from "@/shared/lib/approved-handles";
 
 export const GRANT_TIERS = ["pro", "influencer", "business"] as const;
 export type GrantTier = (typeof GRANT_TIERS)[number];

@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { authenticateTokenClient, OAuthError, issuer, sha256Base64Url, signJwt, verifyAccessToken, identityClaims } from "./provider.server";
 
 export async function exchangeRefreshToken(input: { token: string; clientId: string; clientSecret: string | null; clientAssertion?: string | null; clientAssertionType?: string | null; ip: string | null; requestedScope?: string | null; resource?: string | null; dpopJkt?: string | null }) {

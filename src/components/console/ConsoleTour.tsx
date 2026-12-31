@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { useAuth } from "@/hooks/useAuth";
 import { getConsoleTourSeen, markConsoleTourSeen } from "@/lib/console-tour.functions";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const steps = ["workspace", "apps", "api", "docs", "settings"] as const;
 

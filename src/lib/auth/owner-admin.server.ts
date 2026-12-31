@@ -1,4 +1,4 @@
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 /**
  * Bootstrap van de beheerdersrol.
@@ -57,7 +57,7 @@ export function configuredOwnerEmails(): string[] {
 
 /** Owner auto-grant; the database also requires the e-mail on admin_owner_emails (db/0227). */
 async function grantOwnerAdmin(userId: string): Promise<void> {
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   await withDbContext({ userId, workspaceId: null }, () => sql`select public.rout_admin_grant_owner()`);
 }
 
@@ -120,7 +120,7 @@ export async function claimBootstrapAdmin(userId: string, token: string): Promis
     (byte) => byte.toString(16).padStart(2, "0"),
   ).join("");
   // The database re-checks: no admin yet, caller is the oldest account, digest unused.
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const rows = (await withDbContext({ userId, workspaceId: null }, () =>
     sql`select public.rout_admin_bootstrap_claim(${digest}) as ok`)) as { ok: boolean }[];
   return rows[0]?.ok === true;

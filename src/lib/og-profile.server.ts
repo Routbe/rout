@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { parseDisplayPrefs } from "@/lib/profile-display";
 
 /** Public-only data, selected explicitly by namespace (no ambiguous fallback). */

@@ -4,7 +4,7 @@ import { b64uEncode, hostRefOf } from "./sealed-booking";
 
 const calls: { text: string; values: unknown[] }[] = [];
 let reply: (text: string) => unknown[] = () => [];
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join("?");
     calls.push({ text, values });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { euro, giftDesign } from "@/lib/gift-cards";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * 3D-weergave van een cadeaubon: pure CSS-perspectief, geen WebGL, dus ook

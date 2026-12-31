@@ -12,8 +12,8 @@ import {
   type SocialGridConfig,
   type SocialGridItem,
 } from "@/lib/social-grid";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Scrim and icon colours sit on top of a photo, so they do not follow the profile theme. */
 

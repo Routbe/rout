@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { UserAvatar } from "@/components/UserAvatar";
 import { uploadAvatar } from "@/lib/avatar.functions";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { compressImageToWebP } from "@/lib/image-compression";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";

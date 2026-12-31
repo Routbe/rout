@@ -2,7 +2,7 @@
  * Owner-side booking management. Every entry point takes the session user id
  * and checks ownership (personal) or workspace role (owner/admin) server-side.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { assertWorkspaceRole, resolveActiveWorkspace } from "@/lib/workspaces.server";
 import { recomputeUser } from "./recompute.server";
 import type { EventTypeInput, AvailabilityRule } from "./types";

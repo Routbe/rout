@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: query }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query }));
 import { postNote } from "./guestbook.server";
 
 describe("guestbook verified membership", () => {

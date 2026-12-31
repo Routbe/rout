@@ -25,7 +25,7 @@ import { Verifier, loadSnapshot, type Report } from "../../scripts/formal-rls-ve
 import { parsePolicyExpr } from "../../scripts/formal-rls/sql-expr";
 import { CLOSED_BY_0276, CLOSED_BY_0277, F8A, INVOKER_VIEWS, KNOWN_OPEN, OPENED_BY_0287, SUPERSEDED_BY_0287 } from "../../scripts/formal-rls/tenant-model";
 import { CODE_SCHEMA_LEVEL } from "@/lib/schema-version";
-import { contextStatements } from "@/lib/db-context";
+import { contextStatements } from "@/shared/platform/db-context";
 
 const ROOT = join(__dirname, "..", "..");
 const FILE = "0275_rls_non_interference_hardening.sql";

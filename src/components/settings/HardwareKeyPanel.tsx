@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { authClient } from "@/lib/auth-client";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { authClient } from "@/shared/lib/auth-client";
 import { signalSecurityFactorsChanged } from "@/lib/security/shield-events";
 import { requestStepUp } from "@/components/auth/StepUpDialog";
 import { refreshSessionFreshness } from "@/lib/auth/step-up.functions";

@@ -84,7 +84,7 @@ export const checkIntegrationVerify = createServerFn({ method: "POST" })
 export const getMyRoutUsername = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select username from public.profiles where id = ${context.userId} limit 1`) as { username: string | null }[];
     return { username: rows[0]?.username ?? null };
   });

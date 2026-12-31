@@ -7,7 +7,7 @@ export const statusListUri = (issuer: string) => `${issuer}/api/public/status/${
 export async function activeStatusIndices(): Promise<number[]> {
   const { hasSchemaFeature } = await import("@/lib/schema-features.server");
   if (!(await hasSchemaFeature("0294"))) return [];
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`select status_idx from public.rout_public_status_active()`) as { status_idx: unknown }[];
   return rows.map((r) => Number(r.status_idx));
 }

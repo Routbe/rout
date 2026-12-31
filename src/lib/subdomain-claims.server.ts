@@ -3,7 +3,7 @@ import { escapeMailParam } from "@/lib/mail-param-escape";
  * Root-subdomein claims: audit-log leesacties, handmatige promotie en de
  * geautomatiseerde DNS-propagatiecontrole. Server-only (Neon).
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 export type ClaimRow = {
   id: string;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import en from "@/locales/pages/interface.en.json";
-import nl from "@/locales/pages/interface.nl.json";
-import fr from "@/locales/pages/interface.fr.json";
-import de from "@/locales/pages/interface.de.json";
+import en from "@/shared/locales/pages/interface.en.json";
+import nl from "@/shared/locales/pages/interface.nl.json";
+import fr from "@/shared/locales/pages/interface.fr.json";
+import de from "@/shared/locales/pages/interface.de.json";
 
 const bundles = { en, nl, fr, de } as Record<string, Record<string, string>>;
 

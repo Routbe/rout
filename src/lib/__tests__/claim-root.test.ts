@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
 
 /**
  * Unit-dekking rond het root-subdomein claimproces.

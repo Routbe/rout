@@ -2,7 +2,7 @@ import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { canonicalLink, SITE_ORIGIN } from "@/lib/site";
 import { PressFileGrid, PressSubpage, type PressFile } from "@/components/press/PressSubpage";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 const TITLE = "Google Wallet-beelden | ROUT perskit";
 const DESCRIPTION = "Officiële ROUT-beelden voor Google Wallet: logo 660×660, breed logo 1280×400, hero 1032×336 en modules, in code getekend uit het echte logo.";

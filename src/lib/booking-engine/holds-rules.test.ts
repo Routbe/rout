@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("@/lib/neon", () => ({ sql: () => Promise.resolve([]), withDbContext: (_: unknown, fn: () => unknown) => fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: () => Promise.resolve([]), withDbContext: (_: unknown, fn: () => unknown) => fn() }));
 import { describe, expect, it } from "vitest";
 import { bookableStarts } from "./bitmap";
 import { applyHostConstraints, effectiveMaxDaysAhead, mergeHostStarts } from "./slot-rules";

@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { PricingCard } from "./PricingCard";
 import { PricingFeatureTable } from "./PricingFeatureTable";
 import { WORKSPACE_PRICING, recommendedWorkspacePlan, recommendationLabel, type WorkspacePlanId, type BillingCycle } from "@/lib/workspace-pricing";

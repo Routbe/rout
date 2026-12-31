@@ -4,7 +4,7 @@
  *  • optioneel (BYOK): betaling op het eigen Stripe/Mollie-account van de maker.
  * Elke functie controleert zelf of de maker een geverifieerde root-handle heeft.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { isValidIban } from "@/lib/epc-qr";
 import {
   TIP_IBAN_REQUIRED,

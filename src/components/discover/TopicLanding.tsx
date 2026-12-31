@@ -1,16 +1,16 @@
 import type { PointerEvent, ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, Fingerprint } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Button } from "@/components/ui/button";
-import { Link } from "@/lib/router-compat";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { Link } from "@/shared/lib/router-compat";
+import { useI18n } from "@/shared/i18n";
 import { useReveal } from "@/hooks/useReveal";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { discoverCopy } from "@/lib/discover/copy";
 import { TOPICS, TOPIC_SLUGS, type TopicSlug } from "@/lib/discover/topics";
 import { TopicVisual } from "./TopicVisual";
 import { LightBars } from "./LightBars";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 export function Reveal({ children, className, as: Tag = "div" }: { children: ReactNode; className?: string; as?: "div" | "section" | "li" }) {
   const { ref, visible } = useReveal<HTMLDivElement>();

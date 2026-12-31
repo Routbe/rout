@@ -1,5 +1,5 @@
-import { sql } from "@/lib/neon";
-import { hitRateLimit, sha256Hex } from "@/lib/rate-limit-db.server";
+import { sql } from "@/shared/platform/neon";
+import { hitRateLimit, sha256Hex } from "@/shared/platform/rate-limit-db.server";
 import {
   crockfordSupportedByProbeOutcome,
   formatLoginCode,

@@ -15,7 +15,7 @@ export type ConnectedApp = {
 export const listConnectedApps = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<ConnectedApp[]> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`select g.client_id, c.name, c.logo_url, c.homepage_url, g.scopes, g.granted_at
       from public.oauth_consents g join public.oauth_clients c on c.client_id = g.client_id
       where g.user_id = ${context.userId} and g.revoked_at is null
@@ -37,7 +37,7 @@ export const revokeConnectedApp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requirePasskeyStepUp } = await import("@/lib/auth/step-up-guard.server");
     await requirePasskeyStepUp(context.userId, "app_email_revoke");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     await sql.transaction([
       sql`update public.oauth_consents set revoked_at = now()
         where user_id = ${context.userId} and client_id = ${data.clientId} and revoked_at is null`,
@@ -60,7 +60,7 @@ export type AppEmailState = {
 export const listAppEmails = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<{ primary: string | null; apps: AppEmailState[]; stale: string[] }> => {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { emailOptionsOf, appEmailFor } = await import("./email-broker.server");
     const { staleAssignments } = await import("./backchannel");
     const consents = (await sql`select client_id from public.oauth_consents
@@ -96,7 +96,7 @@ export const setAppEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requirePasskeyStepUp } = await import("@/lib/auth/step-up-guard.server");
     await requirePasskeyStepUp(context.userId, "app_email_reassign");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const consent = await sql`select 1 from public.oauth_consents where user_id = ${context.userId} and client_id = ${data.clientId} and revoked_at is null and 'email' = any(scopes) limit 1`;
     if (!consent.length) throw new Error("Deze app is niet verbonden of mag je e-mailadres niet zien.");
     const before = ((await sql`select assigned_email from public.app_email_assignments where user_id = ${context.userId} and client_id = ${data.clientId}`) as Record<string, unknown>[])[0];
@@ -120,7 +120,7 @@ export const bulkUpdateAppEmails = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requirePasskeyStepUp } = await import("@/lib/auth/step-up-guard.server");
     await requirePasskeyStepUp(context.userId, "app_email_reassign");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { planBulkEmailUpdate } = await import("./backchannel");
     const u = ((await sql`select email from public.users where id = ${context.userId} limit 1`) as Record<string, unknown>[])[0];
     const primary = (u?.["email"] as string | null) ?? null;
@@ -163,7 +163,7 @@ export const pushAppEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ results: AppEmailPushResult[] }> => {
     const { requirePasskeyStepUp } = await import("@/lib/auth/step-up-guard.server");
     await requirePasskeyStepUp(context.userId, "app_email_reassign");
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const { assignAppEmail } = await import("./email-broker.server");
     const { pushOutcome } = await import("./email-push");
     const ids = [...new Set(data.clientIds)];

@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 /**
  * Bezoekregistratie voor publieke profielen (root én alias).
@@ -55,7 +55,7 @@ const DEDUPE_MS = 30 * 60 * 1000;
 const recent = new Map<string, number>();
 
 async function analyticsEventAllowed(kind: "visit" | "click", visitorHash: string, target: string): Promise<boolean> {
-  const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+  const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
   const result = await hitRateLimit(
     `profile-${kind}`,
     `${visitorHash}:${target}`,

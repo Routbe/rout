@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n";
+import type { Locale } from "@/shared/i18n";
 import { SITE_ORIGIN } from "@/lib/site";
 
 /**

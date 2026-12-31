@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ sql: vi.fn(), hitRateLimit: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: mocks.sql }));
-vi.mock("@/lib/rate-limit-db.server", () => ({ hitRateLimit: mocks.hitRateLimit }));
+vi.mock("@/shared/platform/neon", () => ({ sql: mocks.sql }));
+vi.mock("@/shared/platform/rate-limit-db.server", () => ({ hitRateLimit: mocks.hitRateLimit }));
 
 import { ANALYTICS_DEDUPE_WINDOW_SEC, recordLinkClick, recordVisit } from "./visits.server";
 import { analyticsClientIp } from "./visits-request";

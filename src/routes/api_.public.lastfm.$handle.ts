@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api_/public/lastfm/$handle")({
     handlers: {
       GET: async ({ request, params }) => {
         // Shared, Neon-backed limit (project rule for public routes).
-        const { guardShared } = await import("@/lib/rate-limit-db.server");
+        const { guardShared } = await import("@/shared/platform/rate-limit-db.server");
         const limited = await guardShared(request, "lastfm-public", { limit: 120, windowSec: 60 });
         if (limited) return limited;
         const headers = { "cache-control": "public, max-age=30" };

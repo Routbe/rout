@@ -13,7 +13,7 @@
  * the strict "unknown" bucket. Pure and browser-safe.
  */
 
-import { parseIp, trustedClientIp } from "@/lib/client-ip";
+import { parseIp, trustedClientIp } from "@/shared/platform/client-ip";
 
 export { parseIp };
 

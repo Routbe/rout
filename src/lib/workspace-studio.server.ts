@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { notifyWorkspacePublished } from "@/lib/indexnow/indexnow.server";
 import type { DraftMeta } from "./profile-drafts.server";
 import { readHub } from "./workspace-hub";

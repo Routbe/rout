@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Download, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import { db } from "@/lib/db/client";
-import { downloadCsv, toCsv } from "@/lib/csv";
-import { selectTolerant } from "@/lib/optional-columns";
+import { downloadCsv, toCsv } from "@/shared/lib/csv";
+import { selectTolerant } from "@/shared/lib/optional-columns";
 import { adminMemberPaymentMethods } from "@/lib/admin-members.functions";
-import { formatDateTime } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
-import { i18n as trI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/shared/lib/format";
+import { useI18n } from "@/shared/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 type MemberRow = {
   id: string;

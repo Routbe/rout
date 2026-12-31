@@ -7,8 +7,8 @@ import {
   socialUrl,
 } from "@/lib/social-handles";
 import { brandOf } from "@/lib/profile";
-import { cn } from "@/lib/utils";
-import { DynStyle } from "@/components/DynStyle";
+import { cn } from "@/shared/lib/utils";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 interface Props {
   /** Platform-identifier, bv. "instagram". */

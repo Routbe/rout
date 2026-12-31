@@ -1,6 +1,6 @@
 /** Never resolve ownership by email or handle: only an OAuth-verified immutable subject. */
 export async function federatedSignInResponse(request: Request, provider: "bluesky" | "mastodon", subject: string): Promise<Response> {
-  const { sql, withDbContext } = await import("@/lib/neon");
+  const { sql, withDbContext } = await import("@/shared/platform/neon");
   const rows = await sql.query("select user_id from public.user_identities where provider = $1 and provider_account_id = $2 limit 1", [provider, subject]);
   const memberId = rows[0]?.user_id;
   if (typeof memberId !== "string") return new Response(null, { status: 303, headers: { location: "/auth/sign-in?error=account_not_linked", "cache-control": "no-store" } });

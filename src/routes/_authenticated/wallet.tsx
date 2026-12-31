@@ -4,7 +4,7 @@ import { CreditCard, IdCard } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RoutCardDialog } from "@/components/wallet/RoutCardDialog";
 import { WalletVault } from "@/components/wallet/WalletVault";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { useMyHandle } from "@/hooks/useMyHandle";
 
 const TITLE = "Mijn ROUT-kaart | ROUT";

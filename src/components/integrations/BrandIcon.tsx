@@ -1,6 +1,6 @@
 import { Plug } from "lucide-react";
 import * as icons from "simple-icons";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 const CUSTOM: Record<string, { path: string; hex: string }> = {
   // Official Xbox sphere mark.

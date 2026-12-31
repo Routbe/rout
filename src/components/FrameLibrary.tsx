@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { SvgMarkup } from "@/components/SvgMarkup";
 import { SlidersHorizontal } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
+import { cn } from "@/shared/lib/utils";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Slider } from "@/shared/ui/slider";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { useI18n } from "@/lib/i18n";
+} from "@/shared/ui/dialog";
+import { useI18n } from "@/shared/i18n";
 import { SelectionIndicator, selectionCardClass } from "@/components/SelectionIndicator";
 import { NoneGlyph } from "@/components/NoneGlyph";
 import {
@@ -27,7 +27,7 @@ import {
   DEFAULT_FRAME_TWEAKS,
   type FrameTweaks,
 } from "./QRFrames";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Ready-made callout labels, grouped by use case. Both Dutch and English

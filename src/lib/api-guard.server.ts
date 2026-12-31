@@ -6,11 +6,11 @@
  * afhankelijkheid; het is bewust geen vervanging voor de auth-controles in de
  * handlers zelf.
  */
-import { enforceRateLimit, RateLimitError } from "./rate-limit.server";
-import { clientIp } from "@/lib/client-ip";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
+import { clientIp } from "@/shared/platform/client-ip";
 
 /** Edge-verified client IP (trusted-proxy rule in `@/lib/client-ip`). */
-export { clientIp } from "@/lib/client-ip";
+export { clientIp } from "@/shared/platform/client-ip";
 
 /**
  * Geeft een 429-Response terug zodra het venster vol is, anders `null` zodat de

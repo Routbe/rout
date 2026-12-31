@@ -8,12 +8,12 @@ import { ConsolePage } from "@/components/console/ConsolePage";
 import { APPS_KEY, errorText, useConsoleApps, type ConsoleApp } from "@/components/console/console-data";
 import { AppLogo } from "@/components/console/AppLogo";
 import { deleteOAuthClient } from "@/lib/oauth/console.functions";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { i18n as trI18n } from "@/lib/i18n";
+} from "@/shared/ui/alert-dialog";
+import { i18n as trI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/_authenticated/console/apps/")({
   head: () => ({ meta: [

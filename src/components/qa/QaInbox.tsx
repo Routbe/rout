@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { EyeOff, Loader2, MessageCircleReply, MoreHorizontal, Send, Share2, Sparkles, Trash2, VolumeX } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import {
   answerMyQuestion,
   deleteMyQuestion,
@@ -16,11 +16,11 @@ import {
 } from "@/lib/questions.functions";
 import { ANSWER_MAX } from "@/lib/questions-rules";
 import { storedPromptLabel } from "@/lib/qa/prompts";
-import { fuzzyArrival } from "@/lib/qa/privacy-keys";
+import { fuzzyArrival } from "@/shared/platform/privacy-keys";
 import { needsCrisisHelp } from "@/lib/qa/crisis";
 import { QaCrisisHelp } from "./QaCrisisHelp";
 import { INBOX_PAGE_SIZE, INBOX_SYNC_MS, UNDO_DELETE_MS, answerRatio, filterInbox, mergeNewest, type InboxFilter } from "@/lib/qa/inbox-rules";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,9 +30,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+} from "@/shared/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { cn } from "@/shared/lib/utils";
 import { QaShareDialog, type QaShareTarget } from "./QaShareDialog";
 import type { QaSpace } from "./useQaPublic";
 

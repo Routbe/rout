@@ -17,7 +17,7 @@ export const adminListShortLinks = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { fetchShortLinks } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:list:${context.userId}`, 60, 60_000);
     return fetchShortLinks(data.search, data.limit);
   });
@@ -44,7 +44,7 @@ export const adminUpdateShortLink = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { patchShortLink } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:write:${context.userId}`, 60, 60_000);
     const { id, ...patch } = data;
     return patchShortLink(id, patch);
@@ -57,7 +57,7 @@ export const adminDeleteShortLink = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { removeShortLink } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:write:${context.userId}`, 60, 60_000);
     return removeShortLink(data.id);
   });
@@ -87,7 +87,7 @@ export const adminPurgeScans = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { purgeScans } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:write:${context.userId}`, 60, 60_000);
     return purgeScans(data.trackedQrId, data.olderThanDays);
   });
@@ -111,7 +111,7 @@ export const adminGrantBadge = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { grantBadge } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:write:${context.userId}`, 60, 60_000);
     return grantBadge(data.userId, data.badgeSlug, context.userId);
   });
@@ -125,7 +125,7 @@ export const adminRevokeBadge = createServerFn({ method: "POST" })
     const { assertAdminRole } = await import("./admin.server");
     const { revokeBadge } = await import("./admin-ops.server");
     await assertAdminRole(context.userId);
-    const { enforceRateLimit } = await import("./rate-limit.server");
+    const { enforceRateLimit } = await import("@/shared/platform/rate-limit.server");
     enforceRateLimit(`admin-ops:write:${context.userId}`, 60, 60_000);
     return revokeBadge(data.userId, data.badgeSlug);
   });

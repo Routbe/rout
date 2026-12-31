@@ -13,7 +13,7 @@ vi.mock("better-auth/api", () => ({
   createAuthEndpoint: (_p: string, _o: unknown, h: unknown) => h,
 }));
 vi.mock("better-auth/cookies", () => ({ setSessionCookie: mock.setCookie }));
-vi.mock("@/lib/neon", () => ({ withDbContext: (_c: unknown, f: () => unknown) => f() }));
+vi.mock("@/shared/platform/neon", () => ({ withDbContext: (_c: unknown, f: () => unknown) => f() }));
 vi.mock("@/lib/audit-log.server", () => ({ recordSecurityEvent: mock.audit }));
 vi.mock("@/lib/recovery/recovery-login.server", () => ({
   RECOVERY_CHALLENGE_PREFIX: "rout-recovery:", ceremonyForMember: mock.ceremonyFor, authIdForMember: mock.authId,

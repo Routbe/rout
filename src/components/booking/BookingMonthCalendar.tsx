@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { useI18n } from "@/shared/i18n";
 import {
   addDays,
   monthGrid,

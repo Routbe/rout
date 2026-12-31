@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 /** Monochrome brand marks not covered by lucide-react. */
 

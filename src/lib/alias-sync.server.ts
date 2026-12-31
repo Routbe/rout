@@ -7,7 +7,7 @@
  * status is mirrored on `profiles.alias_sync_status` so the admin UI can show
  * Synced 🟢 / Pending Sync 🟡 / Sync Failed 🔴 with a last-updated timestamp.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 
 export type AliasSyncAction = "provision" | "rename" | "pause" | "resume" | "delete" | "freeze";
 

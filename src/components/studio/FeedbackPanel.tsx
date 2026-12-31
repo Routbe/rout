@@ -4,14 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Plus, Trash2, Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { FEEDBACK_TYPES, feedbackFormSchema, feedbackPath, type FeedbackForm, type FeedbackType } from "@/lib/feedback";
 import { createFeedbackForm, getMyFeedback, changeFeedback } from "@/lib/feedback.functions";
 import { getWorkspaceContext } from "@/lib/workspaces.functions";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { FeedbackCard } from "@/components/profile/FeedbackCard";
 
 export function FeedbackPanel({ handle, space = "alias", onPick, picker = false }: { handle?: string; space?: "root" | "alias"; onPick?: (form: FeedbackForm) => void; picker?: boolean }) {

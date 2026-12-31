@@ -5,7 +5,7 @@
 import { securityHeaders, isSecureDocumentPath, HSTS_VALUE } from "@/lib/security-headers";
 import { requestNonce } from "@/lib/csp-nonce";
 import { strippedSearch } from "./tracking-params";
-import { ADMIN_ROBOTS_TAG, type AppMode } from "@/lib/app-mode";
+import { ADMIN_ROBOTS_TAG, type AppMode } from "@/shared/lib/app-mode";
 
 export { isTrackingParam } from "./tracking-params";
 

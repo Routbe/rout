@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/shared/lib/auth-client";
 import { activateSudo } from "@/lib/auth/sudo-client";
 import { hardwarePublicationStatus, publishHardwareIdentity } from "@/lib/pq/hardware-publication.functions";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { captureEnclaveScope, enclave } from "@/lib/crypto-enclave/client";
 
 export function HardwarePublication() {

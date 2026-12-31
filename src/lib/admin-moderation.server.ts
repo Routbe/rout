@@ -1,4 +1,4 @@
-import { safeOrTerm } from "@/lib/db/search-term";
+import { safeOrTerm } from "@/shared/lib/search-term";
 import type { UserSegment } from "./admin-segments";
 /**
  * Server-only moderation, short-handle allocation, pagination and alias
@@ -8,9 +8,9 @@ import type { UserSegment } from "./admin-segments";
  * that check lives in `admin.functions.ts` via `assertAdminRole`.
  */
 
-import { VIP_HANDLE_GRANT, needsVipGrant, normalizeHandleInput } from "./handle-rules";
+import { VIP_HANDLE_GRANT, needsVipGrant, normalizeHandleInput } from "@/shared/lib/handle-rules";
 import { writeAudit } from "./admin.server";
-import { selectTolerant } from "./optional-columns";
+import { selectTolerant } from "@/shared/lib/optional-columns";
 import { openProfileRows, profileFieldPatch, sealedSelectList } from "./profile-private/sealed-profile.server";
 
 const PERMANENT_BAN = "876000h"; // ~100 years
@@ -98,7 +98,7 @@ async function readAliasHandles(
   const map = new Map<string, { handle: string; enabled: boolean }>();
   if (userIds.length === 0) return map;
   try {
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = (await sql`
       select user_id, handle, enabled
         from public.alias_profiles
@@ -271,7 +271,7 @@ export async function setSuspension(opts: {
     .eq("id", opts.userId);
   if (error) return { ok: false as const, reason: error.message };
 
-  await (await import("./security-events.server")).writeSecurityEvent({
+  await (await import("@/shared/platform/security-events.server")).writeSecurityEvent({
     userId: opts.userId,
     kind: opts.suspended ? "profile_suspended" : "profile_reinstated",
     severity: opts.suspended ? "warning" : "info",
@@ -398,7 +398,7 @@ export async function changeHandle(opts: {
 
   const reason = opts.reason?.trim() || null;
 
-  await (await import("./security-events.server")).writeSecurityEvent({
+  await (await import("@/shared/platform/security-events.server")).writeSecurityEvent({
     userId: opts.userId,
     kind: "handle_changed_by_admin",
     severity: "warning",
@@ -439,9 +439,9 @@ export async function changeAliasHandle(opts: {
   adminId: string;
   reason?: string | null;
 }) {
-  const { sql } = await import("@/lib/neon");
-  const { normalizeHandleForStorage } = await import("./handle-rules");
-  const { strictHandleIssue } = await import("./handle-validation");
+  const { sql } = await import("@/shared/platform/neon");
+  const { normalizeHandleForStorage } = await import("@/shared/lib/handle-rules");
+  const { strictHandleIssue } = await import("@/shared/lib/handle-validation");
   const { isReservedHandle } = await import("./profile");
 
   const handle = normalizeHandleForStorage(opts.handle);
@@ -572,7 +572,7 @@ export async function fetchAuditPage(
   const safePerPage = Math.min(100, Math.max(10, perPage));
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("@/shared/platform/audit-search.server");
   const data = await searchAuditLog({
     adminEmail: filters.adminEmail, action: filters.action, search: filters.search,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,
@@ -589,7 +589,7 @@ export async function fetchAuditPage(
 
 /** Distinct action names, for the audit filter dropdown. */
 export async function listAuditActions(): Promise<string[]> {
-  const { auditActions } = await import("./audit-search.server");
+  const { auditActions } = await import("@/shared/platform/audit-search.server");
   return auditActions();
 }
 
@@ -712,7 +712,7 @@ export async function markUserPaid(opts: {
   await enqueueAliasJob(opts.userId, opts.paid ? "provision" : "delete");
   const sync = await drainAliasSyncQueue(5);
 
-  await (await import("./security-events.server")).writeSecurityEvent({
+  await (await import("@/shared/platform/security-events.server")).writeSecurityEvent({
     userId: opts.userId,
     kind: opts.paid ? "manual_payment_verified" : "manual_payment_revoked",
     severity: "info",
@@ -1042,7 +1042,7 @@ export async function exportInboundPayments(
 ) {
   const { dbAdmin } = await import("@/lib/db/admin.server");
   const { INBOUND_CSV_COLUMNS, inboundCsvRows } = await import("./payments");
-  const { toCsv } = await import("./csv");
+  const { toCsv } = await import("@/shared/lib/csv");
 
   const q = dbAdmin
     .from("webhook_events")
@@ -1178,7 +1178,7 @@ export async function revokeVipGrant(opts: {
     .eq("id", opts.userId);
   if (error) return { ok: false as const, reason: error.message };
 
-  await (await import("./security-events.server")).writeSecurityEvent({
+  await (await import("@/shared/platform/security-events.server")).writeSecurityEvent({
     userId: opts.userId,
     kind: "vip_handle_revoked",
     severity: "warning",
@@ -1338,7 +1338,7 @@ export async function fetchVipAuditLog(filters: VipAuditFilters = {}): Promise<V
   let to: string | null = null;
   if (filters.to) { const d = new Date(filters.to); d.setHours(23, 59, 59, 999); to = d.toISOString(); }
   const handle = filters.handle?.trim().replace(/^@/, "").toLowerCase() || null;
-  const { searchAuditLog } = await import("./audit-search.server");
+  const { searchAuditLog } = await import("@/shared/platform/audit-search.server");
   return [...await searchAuditLog({
     adminEmail: filters.adminEmail, actions, search: handle,
     from: filters.from ? new Date(filters.from).toISOString() : null, to,
@@ -1461,7 +1461,7 @@ export type AdminKpis = {
 export async function getAdminKpis(): Promise<AdminKpis> {
   const { dbAdmin } = await import("@/lib/db/admin.server");
   const { aliasConfigured } = await import("./alias.server");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
 
   const [totalUsers, pendingUnique, incompletePayments, pendingSepaPayments, failedAliasSyncs] =
     await Promise.all([
@@ -1526,7 +1526,7 @@ export type AdminKpiRow = {
  * klikken en meteen ziet om welke accounts het gaat.
  */
 export async function getAdminKpiRows(metric: AdminKpiMetric, limit = 200): Promise<AdminKpiRow[]> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const cap = Math.min(500, Math.max(1, limit));
   type Row = Record<string, unknown>;
   let rows: Row[] = [];
@@ -1592,7 +1592,7 @@ export type ReferenceMatch = {
  * admin gets a pre-filled match instead of relying on name matching alone.
  */
 export async function matchPaymentByReference(text: string): Promise<ReferenceMatch> {
-  const { parseRoutReference } = await import("./reference-parser");
+  const { parseRoutReference } = await import("@/shared/lib/reference-parser");
   const reference = parseRoutReference(text);
   if (!reference) {
     return {

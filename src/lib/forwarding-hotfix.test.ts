@@ -9,7 +9,7 @@ const db = vi.hoisted(() => ({
   aliases: [] as { user_id: string; handle: string; domain: string; forward_to: string; status: string; sync_error: string | null }[],
 }));
 
-vi.mock("@/lib/neon", () => ({
+vi.mock("@/shared/platform/neon", () => ({
   sql: Object.assign(
     async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const q = strings.join("?");
@@ -60,7 +60,7 @@ vi.mock("@/lib/profile-private.server", () => ({
   },
 }));
 
-import { isReservedSlug, MAIL_SYSTEM_SLUGS } from "./reserved-slugs";
+import { isReservedSlug, MAIL_SYSTEM_SLUGS } from "@/shared/lib/reserved-slugs";
 import { FRAME_ANCESTORS, securityHeaders } from "./security-headers";
 import { isApprovedHost } from "./app-url";
 import { confirmForwardGet, confirmForwardPost } from "./forwarding-confirm-route.server";

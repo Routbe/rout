@@ -18,7 +18,7 @@
  *   PUBLIC_SITE_URL         (default https://rout.be)
  */
 import { createHmac, timingSafeEqual } from "crypto";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

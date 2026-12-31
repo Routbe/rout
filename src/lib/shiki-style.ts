@@ -1,4 +1,4 @@
-import { sanitizeCssValue, type CssDeclaration } from "./dynamic-style";
+import { sanitizeCssValue, type CssDeclaration } from "@/shared/lib/dynamic-style";
 
 /**
  * Shiki tokens as data, never as HTML.

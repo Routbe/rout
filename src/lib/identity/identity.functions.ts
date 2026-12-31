@@ -9,7 +9,7 @@ export const getMyIdentityStatus = createServerFn({ method: "POST" })
     const { diditAvailable } = await import("./identity-rules");
     const status = await getIdentityStatus(context.userId);
     const count = await diditSuccessCount().catch(() => 0);
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const pioneer = (await sql`select coalesce(is_early_believer, false) or coalesce(is_paid, false) as p
       from public.profiles where id = ${context.userId} limit 1`.catch(() => [])) as { p: boolean }[];
     return {
@@ -40,7 +40,7 @@ export const startIdentityVerification = createServerFn({ method: "POST" })
     // Per-user fail-closed cap on verification starts: each start can
     // burn provider credits (Didit session) or mint session rows (W),
     // and the monthly cap counts successes only, not starts.
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const [hourly, daily] = await Promise.all([
       hitRateLimit("identity-verify-start-hour", context.userId, { limit: 3, windowSec: 3600 }, { failClosed: true }),
       hitRateLimit("identity-verify-start-day", context.userId, { limit: 10, windowSec: 86_400 }, { failClosed: true }),

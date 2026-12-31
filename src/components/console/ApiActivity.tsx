@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ConsoleCard } from "@/components/console/ConsolePage";
 import { listMyApiActivity } from "@/lib/oauth/console.functions";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { cn } from "@/shared/lib/utils";
 
 type Row = Awaited<ReturnType<typeof listMyApiActivity>>[number];
 

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { Switch } from "@/shared/ui/switch";
+import { Label } from "@/shared/ui/label";
 import { useEffect, useState } from "react";
 import { detectTouch } from "@/lib/secure/touch-input";
 

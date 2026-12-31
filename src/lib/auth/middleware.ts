@@ -21,7 +21,7 @@ export const requireAuth = createMiddleware({ type: "function" }).server(async (
     email_confirmed_at: user.emailConfirmedAt,
     email_verified: Boolean(user.emailConfirmedAt),
   };
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const workspaceId = await activeWorkspaceCookie();
   return withDbContext({ userId: user.id, workspaceId }, async () => {
     return next({ context: { userId: user.id, user, claims, db } });
@@ -44,7 +44,7 @@ export const optionalAuth = createMiddleware({ type: "function" }).server(async 
     : null;
   const run = () => next({ context: { userId: user?.id ?? null, user, claims, db } });
   if (!user) return run();
-  const { withDbContext } = await import("@/lib/neon");
+  const { withDbContext } = await import("@/shared/platform/neon");
   const workspaceId = await activeWorkspaceCookie();
   return withDbContext({ userId: user.id, workspaceId }, run);
 });

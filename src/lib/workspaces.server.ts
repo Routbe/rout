@@ -1,5 +1,5 @@
 /** Server-only workspace access. Every role decision is made here, never in the browser. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { inviteTargetLabel, isWorkspaceRole, parseInviteTarget, type WorkspaceRole } from "./workspace-rules";
 
 export const ACTIVE_WORKSPACE_COOKIE = "__Host-active_workspace_id";

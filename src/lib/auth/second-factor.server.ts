@@ -3,8 +3,8 @@
  * Works on Better Auth user ids (`neon_auth.user.id`) and maps them onto
  * `public.users` only where member data (phone, roles) lives.
  */
-import { sql } from "@/lib/neon";
-import { smsSecondFactorAvailable, type SecondFactorFacts } from "./sign-in-policy";
+import { sql } from "@/shared/platform/neon";
+import { smsSecondFactorAvailable, type SecondFactorFacts } from "@/shared/lib/sign-in-policy";
 
 type Row = Record<string, unknown>;
 

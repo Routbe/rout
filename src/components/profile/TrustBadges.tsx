@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { PioneerEmblem } from "./PioneerEmblem";
 import { TrustBadgeModal, TrustRow } from "./TrustBadgeModal";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Theme = { border: string; text: string; muted: string };
 

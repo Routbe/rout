@@ -3,15 +3,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import {
   confirmPhoneVerification,
   getPhoneStatus,
   removePhoneNumber,
   requestPhoneVerification,
 } from "@/lib/phone/phone.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const KEY = ["phone-status"];
 const COUNTRIES = ["+32", "+31", "+33", "+49", "+352", "+44"];

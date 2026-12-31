@@ -10,7 +10,7 @@
  *    one signed object yields at most one request_uri. A `fapi2`
  *    client (fapi-profile.ts) may only use this shape.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import {
   openPushedParams,
   sealPushedParams,

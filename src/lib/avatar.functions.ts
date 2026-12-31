@@ -46,7 +46,7 @@ export const uploadAvatar = createServerFn({ method: "POST" })
         }
       }
 
-      const { sql } = await import("@/lib/neon");
+      const { sql } = await import("@/shared/platform/neon");
       const prefix = data.purpose === "workspace-logo" ? "workspace-logo" : "avatar";
       const path = `${context.userId}/${prefix}-${Date.now()}.${s.extFor(real)}`;
       await sql.query(

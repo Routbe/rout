@@ -11,7 +11,7 @@
  * delplanchej, jona.d …). Het lid kan de vorm achteraf altijd zelf wijzigen.
  */
 
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   DEFAULT_BUILDER_CONFIG,
   buildHandle,
@@ -19,7 +19,7 @@ import {
   toStorageHandle,
   type HandleBuilderConfig,
 } from "./verified-handle-builder";
-import { isReservedSlug } from "./reserved-slugs";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 
 type Row = Record<string, unknown>;
 
@@ -160,7 +160,7 @@ export async function listVerifiedHandleOptions(userId: string): Promise<Verifie
   const tiers = await tiersFromSealedName(userId);
   if (!tiers) return { ok: false, reason: "name_unavailable" };
   const taken = await takenRootHandles(allHandles(tiers));
-  const { isProtectedPublicSlug, isReservedSlug } = await import("./reserved-slugs");
+  const { isProtectedPublicSlug, isReservedSlug } = await import("@/shared/lib/reserved-slugs");
   const rows = (await sql`
     select p.username, a.handle as alias_handle, a.blocks as alias_blocks
       from public.profiles p left join public.alias_profiles a on a.user_id = p.id
@@ -218,7 +218,7 @@ export async function claimVerifiedRootHandle(
   if (!tiers) return { ok: false, reason: "name_unavailable" };
   const taken = await takenRootHandles(allHandles(tiers));
   const { validateChosenFromTiers } = await import("./verified-handle-builder");
-  const { isProtectedPublicSlug, isReservedSlug } = await import("./reserved-slugs");
+  const { isProtectedPublicSlug, isReservedSlug } = await import("@/shared/lib/reserved-slugs");
   const verdict = validateChosenFromTiers(tiers, rawHandle, {
     isTaken: (h) => taken.has(h),
     isReserved: (h) => isReservedSlug(h) || isProtectedPublicSlug(h),

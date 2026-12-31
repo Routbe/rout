@@ -85,7 +85,7 @@ export async function writeProfilePrivateFields(profileId: string, values: Profi
   const cols = Object.keys(patch);
   if (!cols.length) return;
   if (!cols.every((c) => COLUMN_NAME.test(c))) throw new Error("profile_field_column_invalid");
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const text = `update public.profiles set ${cols.map((c, i) => `${c} = $${i + 2}`).join(", ")}, updated_at = now() where id = $1`;
   await sql.query(text, [profileId, ...cols.map((c) => patch[c] ?? null)]);
 }

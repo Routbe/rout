@@ -18,7 +18,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { applyPending, applyReleased, replayDb } from "../../scripts/formal-rls/replay";
-import { MAIL_SYSTEM_SLUGS, PROTECTED_PUBLIC_SLUGS, SYSTEM_ROUTE_SLUGS, SYSTEM_SLUGS, RESERVED_SLUGS } from "@/lib/reserved-slugs";
+import { MAIL_SYSTEM_SLUGS, PROTECTED_PUBLIC_SLUGS, SYSTEM_ROUTE_SLUGS, SYSTEM_SLUGS, RESERVED_SLUGS } from "@/shared/lib/reserved-slugs";
 import { universalNullifier } from "@/lib/kyc/nullifier";
 
 const PEPPER = "p".repeat(48);

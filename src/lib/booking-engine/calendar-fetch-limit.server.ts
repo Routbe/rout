@@ -1,5 +1,5 @@
-import { hitRateLimit } from "@/lib/rate-limit-db.server";
-import { RATE_RULES } from "@/lib/rate-limit-rules";
+import { hitRateLimit } from "@/shared/platform/rate-limit-db.server";
+import { RATE_RULES } from "@/shared/lib/rate-limit-rules";
 
 /**
  * Adding or refreshing an outside calendar makes the server fetch an address

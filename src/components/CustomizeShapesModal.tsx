@@ -4,16 +4,16 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
+} from "@/shared/ui/dialog";
+import { Slider } from "@/shared/ui/slider";
+import { Switch } from "@/shared/ui/switch";
+import { Label } from "@/shared/ui/label";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { cn } from "@/shared/lib/utils";
 import type { DotType, CornerSquareType, CornerDotType } from "qr-code-styling";
 import { ARTISTIC_PATTERNS, isArtisticPattern } from "@/lib/artistic-patterns";
 import { PATTERNS, PatternGlyph, type BodyShape } from "./BodyShapeSelector";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 interface CustomizeShapesModalProps {
   open: boolean;

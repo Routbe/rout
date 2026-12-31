@@ -1,13 +1,13 @@
-import { isReservedName } from "./reserved-brands";
-import { isReservedSlug } from "./reserved-slugs";
+import { isReservedName } from "@/shared/lib/reserved-brands";
+import { isReservedSlug } from "@/shared/lib/reserved-slugs";
 /**
  * ROUT Profile & Link Hub — data model for the public rout.be/@handle page.
  * Kept deliberately small: handle + identity + an ordered list of blocks.
  */
-import { handleRuleMessage, type HandleRuleContext } from "./handle-rules";
+import { handleRuleMessage, type HandleRuleContext } from "@/shared/lib/handle-rules";
 import type { PublicSocialLink } from "./social-verify";
-import { verifiedHandleError } from "./verified-handle";
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
+import { verifiedHandleError } from "@/shared/lib/verified-handle";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
 import { isVisualWidget } from "./profile-widgets";
 import { isProfileSectionKind } from "./profile-section-blocks";
 

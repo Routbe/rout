@@ -2,7 +2,7 @@
  * Applies an approve/reject decision from a signed admin e-mail link.
  * Only runs after the confirmation page POSTs — opening the link never changes anything.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { verifyReviewToken, type ReviewPayload } from "./review-links.server";
 
 type Row = Record<string, unknown>;
@@ -68,15 +68,15 @@ export async function confirmReview(token: string, note: string | null) {
     const proposed = p.k === "influencer"
       ? ((r["handle_choices"] as string[] | null) ?? [])
       : [String(r["website_domain"] ?? ""), String(r["company_name"] ?? "")].filter(Boolean);
-    const { approveWithWhitelist } = await import("./approved-handles.server");
+    const { approveWithWhitelist } = await import("@/shared/platform/approved-handles.server");
     const res = await approveWithWhitelist(p.k, p.r, admin, proposed);
     return res.ok ? { ok: true as const, done: "approved" as const } : { ok: false as const, reason: res.reason };
   }
 
-  const srv = await import("./verification-requests.server");
+  const srv = await import("@/shared/platform/verification-requests.server");
   if (p.k === "influencer") await srv.rejectInfluencerRequest(p.r, admin, note);
   else await srv.rejectBusinessRequest(p.r, admin, note);
-  const { notifyRejected } = await import("./approved-handles.server");
+  const { notifyRejected } = await import("@/shared/platform/approved-handles.server");
   await notifyRejected(userId, p.k, note);
   return { ok: true as const, done: "rejected" as const };
 }

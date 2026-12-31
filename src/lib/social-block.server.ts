@@ -1,4 +1,4 @@
-import { sql } from "./neon";
+import { sql } from "@/shared/platform/neon";
 import { socialHandleKey, publicFollowerCount } from "./social-block-rules";
 import type { PublicSocialLink } from "./social-verify";
 export async function readSocialBlockLinks(profileId: string): Promise<PublicSocialLink[]> {

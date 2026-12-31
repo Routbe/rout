@@ -1,13 +1,13 @@
 import { InfoHint } from "@/components/InfoHint";
 import { SelectedOptionCard } from "@/components/SelectionIndicator";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/shared/ui/select";
 
 interface DPISelectorProps {
   // Output pixel size (square)

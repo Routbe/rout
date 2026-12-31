@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Heart, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { filterDecor } from "@/lib/decor-filter";
 
 export type DecorItem = { id: string; label: string; category: string; keywords?: string };

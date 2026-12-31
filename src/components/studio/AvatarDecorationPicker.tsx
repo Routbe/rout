@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { DecorGrid } from "@/components/studio/DecorGrid";
 import { AvatarFrameWrapper } from "@/components/profile/AvatarFrameWrapper";
 import {
@@ -9,7 +9,7 @@ import {
   type PresenceStatus,
 } from "@/lib/avatar-decorations";
 import type { AvatarFrame, FrameTheme } from "@/lib/avatar-frames";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Discord-achtige avatardecoraties + aanwezigheidsstatus, met live voorbeeld

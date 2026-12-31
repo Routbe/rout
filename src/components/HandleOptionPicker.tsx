@@ -1,5 +1,5 @@
 import { Check, Lock, RefreshCw, X } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 export type HandleOptionStatus = "available" | "taken" | "reserved";
 export interface HandleOption {

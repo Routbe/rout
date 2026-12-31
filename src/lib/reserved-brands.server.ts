@@ -1,5 +1,5 @@
-import { sql } from "@/lib/neon";
-import { brandKey, isReservedName } from "./reserved-brands";
+import { sql } from "@/shared/platform/neon";
+import { brandKey, isReservedName } from "@/shared/lib/reserved-brands";
 
 type Row = Record<string, unknown>;
 

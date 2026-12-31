@@ -13,11 +13,11 @@ import { APPS_KEY, errorText } from "@/components/console/console-data";
 import { saveOAuthClient, saveOAuthClientSettings } from "@/lib/oauth/console.functions";
 import { MAX_REDIRECT_URIS, redirectUriSchema } from "@/lib/oauth/console-schemas";
 import { DISCOVERY_URL, type AppType } from "@/lib/oauth/integration-templates";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
+import { Textarea } from "@/shared/ui/textarea";
+import { cn } from "@/shared/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/console/apps/new")({
   head: () => ({ meta: [{ title: "Nieuwe app — ROUT Developer Console" }, { name: "description", content: "Registreer een app voor ROUT OIDC met veilige redirectadressen en PKCE." }, { property: "og:title", content: "Nieuwe app — ROUT Developer Console" }, { property: "og:description", content: "Registreer een app voor ROUT OIDC met veilige redirectadressen en PKCE." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),

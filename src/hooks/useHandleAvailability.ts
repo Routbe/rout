@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { normalizeHandleForStorage } from "@/lib/handle-rules";
+import { normalizeHandleForStorage } from "@/shared/lib/handle-rules";
 
 export type HandleAvailabilityState = "idle" | "checking" | "available" | "taken" | "error";
 

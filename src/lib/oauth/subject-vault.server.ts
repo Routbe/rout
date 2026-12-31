@@ -4,7 +4,7 @@
  * public.oidc_subjects (unique per user + sector + version, and per sector + subject).
  * The raw account id is never returned, so it can never reach a JWT.
  */
-import { sql, withDbContext } from "@/lib/neon";
+import { sql, withDbContext } from "@/shared/platform/neon";
 import { CURRENT_SUBJECT_VERSION, scopedSubject, sectorFor } from "./subject-vault";
 
 type SubjectClient = { clientId: string; subjectType: "public" | "pairwise"; sectorId: string | null };

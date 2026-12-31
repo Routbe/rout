@@ -47,7 +47,7 @@ export async function handleAgentProfileDraft(request: Request, resourcePath: Ag
   if (invalid) return agentError(400, "invalid_request", invalid.__invalid);
 
   try {
-    const { withDbContext, sql } = await import("@/lib/neon");
+    const { withDbContext, sql } = await import("@/shared/platform/neon");
     return await withDbContext({ userId: agent.userId, workspaceId: null }, async () => {
       if (space === "verified") {
         const rows = (await sql`select coalesce(verified, false) as v from public.profiles where id = ${agent.userId}`) as Record<string, unknown>[];

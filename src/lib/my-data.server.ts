@@ -2,7 +2,7 @@
  * Neon-backed export/delete for "my data" (used by AccountSettings & MyData
  * pages). Mirrors the old `delete_account()` RPC, scoped to the caller only.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 
 type Row = Record<string, unknown>;
 

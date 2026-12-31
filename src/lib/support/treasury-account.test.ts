@@ -11,7 +11,7 @@ const bunq = vi.hoisted(() => ({
   fail: false,
 }));
 
-vi.mock("@/lib/neon", () => ({ sql: vi.fn() }));
+vi.mock("@/shared/platform/neon", () => ({ sql: vi.fn() }));
 vi.mock("@/lib/bunq.server", () => ({
   bunqConfigured: () => bunq.configured,
   listMonetaryAccounts: async () => {

@@ -41,7 +41,7 @@ export const signGoLink = createServerFn({ method: "POST" })
     // Only signed-in members get auto-redirecting links; anonymous links show the confirmation page.
     if (!context.userId) return { sig: null };
     if (![data.i, data.a, data.w].every(isWebUrl)) return { sig: null };
-    const { sql } = await import("./neon");
+    const { sql } = await import("@/shared/platform/neon");
     const rows = await sql.query("select tier_1_real_human, tier_2_legal_identity from public.verified_identities where user_id=$1 limit 1", [context.userId]) as { tier_1_real_human: boolean; tier_2_legal_identity: boolean }[];
     if (!rows[0]?.tier_1_real_human && !rows[0]?.tier_2_legal_identity) return { sig: null };
     return { sig: await hmac(canonical(data)) };

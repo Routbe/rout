@@ -1,5 +1,5 @@
 
-import { DynStyle } from "@/components/DynStyle";/**
+import { DynStyle } from "@/shared/components/DynStyle";/**
  * One avatar for every surface: the provider image when we have one
  * (Google / GitHub `avatar_url` or `picture`), a calm initials fallback
  * with a deterministic tint otherwise.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDescriptor, type QueryDescriptor } from "./types";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("@/lib/neon", () => ({ sql: { query } }));
+vi.mock("@/shared/platform/neon", () => ({ sql: { query } }));
 
 import { authorizeQuery } from "./policy.server";
 import { executeDescriptor } from "./execute.server";

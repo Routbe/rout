@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import {
   MEDIA_EMBED_RATIOS,
   parseMediaEmbedConfig,

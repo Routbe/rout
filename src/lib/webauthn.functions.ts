@@ -1,5 +1,5 @@
 /** Passkeys (WebAuthn) via Better Auth's passkey plugin on our own server. */
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/shared/lib/auth-client";
 import { passkeyErrorMessage } from "@/lib/passkey-errors";
 
 export const passkeysAvailable = true;

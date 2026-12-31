@@ -4,21 +4,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, FileDown, ImageDown, Nfc, QrCode, Share2, Wallet } from "lucide-react";
 import { RoutCardDialog } from "@/components/wallet/RoutCardDialog";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+} from "@/shared/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { downloadCardPdf, downloadCardPng, type CardInput } from "@/lib/business-card";
 import { joinNfcWaitlist } from "@/lib/nfc-waitlist.functions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { DEFAULT_PROFILE_QR_STYLE, type ProfileQrStyle } from "@/lib/profile-qr";
 import { renderProfileQr } from "@/lib/profile-qr-render";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type Props = {
   url: string;

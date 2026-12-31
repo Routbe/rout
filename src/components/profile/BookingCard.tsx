@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { getNextBookingSlots } from "@/lib/booking-engine/booking.functions";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
 import { getProfileBookingKey, requestBooking } from "@/lib/booking.functions";
@@ -18,7 +18,7 @@ import {
   todayIso,
   type BookingConfig,
 } from "@/lib/booking";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /**
  * Publieke boekingskaart. Modus "direct" toont het ROUT-aanvraagformulier,

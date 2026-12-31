@@ -9,10 +9,10 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { notifySuccess } from "@/lib/notify";
+import { Button } from "@/shared/ui/button";
+import { notifySuccess } from "@/shared/lib/notify";
 import { SEPA_DETAILS } from "@/lib/profile";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency } from "@/shared/lib/format";
 import { buildLocalPaymentQr } from "@/lib/local-payment-qr";
 import { TransferLifecycle } from "@/components/dashboard/TransferLifecycle";
 

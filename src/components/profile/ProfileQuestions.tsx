@@ -1,11 +1,11 @@
 import { MessageCircleQuestion } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { promptHeadline } from "@/lib/qa/prompts";
 import { QaAskForm, type QaTheme } from "@/components/qa/QaAskForm";
 import { qaPaths, useQaPublic, type QaSpace } from "@/components/qa/useQaPublic";
 import { qaDesign } from "@/lib/qa/design";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 /** Hub block: NGL-style anonymous message card plus the answered Q&As. */
 export function ProfileQuestions({ handle, space, theme, prefs, preview = false }: { handle: string; space: QaSpace; theme: QaTheme; prefs?: ProfileDisplayPrefs; preview?: boolean }) {

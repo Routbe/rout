@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Button } from "@/shared/ui/button";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { BUNNY_URL, SITE_ORIGIN } from "@/lib/site";
 import { HtmlPreviewFrame } from "@/components/HtmlPreviewFrame";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 /**
  * Twee kant-en-klare, ultraschone HTML-mailtemplates in ROUT-huisstijl:

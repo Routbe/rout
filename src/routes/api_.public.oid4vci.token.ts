@@ -8,8 +8,8 @@ export const Route = createFileRoute("/api_/public/oid4vci/token")({
       OPTIONS: async () =>
         new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, dpop" } }),
       POST: async ({ request }) => {
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("oid4vci-token", clientIp(request), RATE_RULES.oauthToken);
         if (!limit.ok) return tooManyRequests(limit.retryAfter, cors);
         let form: URLSearchParams;

@@ -8,7 +8,7 @@
  * request/preview host: Snap rejects any URI that is not an exact match.
  */
 import { createHmac, timingSafeEqual } from "crypto";
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { SITE_ORIGIN } from "@/lib/site";
 
 const SCOPES = [

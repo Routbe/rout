@@ -1,4 +1,4 @@
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { claimRecordName, claimRecordValue, domainClaimHandle, nextClaimStatus, type ClaimStatus } from "./domain-claim-rules";
 
 type Row = Record<string, unknown>;

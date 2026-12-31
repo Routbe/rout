@@ -2,9 +2,9 @@ import { canonicalLink } from "@/lib/site";
 import { pathCardMeta } from "@/lib/path-cards";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/ui/accordion";
 import { PillarDetails } from "@/components/PrivacyBadge";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { PILLAR_IDS, pillar } from "@/lib/privacy-pillars";
 import { securityStatus, type StatusLevel } from "@/lib/security-status";
 

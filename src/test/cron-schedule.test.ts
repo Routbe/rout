@@ -13,7 +13,7 @@ import { CRON_JOBS } from "../../scripts/cron-schedule";
 import { runCronJob } from "../../scripts/cron-runner";
 import { generatedCronFiles } from "../../scripts/generate-cron-systemd";
 import { devOriginsAllowed, selfhostEnabled } from "@/lib/runtime-env";
-import { trustedClientIp } from "@/lib/client-ip";
+import { trustedClientIp } from "@/shared/platform/client-ip";
 import { beginDraining, installGracefulShutdown, isDraining, resetDrainingForTest } from "@/lib/draining";
 
 const ROOT = join(import.meta.dirname, "..", "..");

@@ -1,5 +1,5 @@
 /** Server-only logica voor de ROUT SecureShield™ prepaid wallet. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import {
   WALLET_TOPUP_MAX_CENTS,
   WALLET_TOPUP_MIN_CENTS,

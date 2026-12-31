@@ -10,9 +10,9 @@ import {
   AlertDialogDescription,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+} from "@/shared/ui/alert-dialog";
+import { Button } from "@/shared/ui/button";
+import { Label } from "@/shared/ui/label";
 import { getMyAgeStatus, submitMyAge } from "@/lib/parent.functions";
 import { isMinorDob } from "@/lib/minor-safety";
 

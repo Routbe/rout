@@ -9,9 +9,9 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-} from "@/components/ui/command";
+} from "@/shared/ui/command";
 import { parseOmniInput } from "@/lib/omni-parser";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { TOURS, TOUR_IDS, type TourId } from "@/lib/tour/definitions";
 import { startTour } from "@/lib/tour/progress";
 

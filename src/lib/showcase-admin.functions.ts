@@ -14,7 +14,7 @@ const handleSchema = z
   .pipe(z.string().regex(/^[a-z0-9._-]{1,64}$/));
 
 async function db() {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   return sql;
 }
 

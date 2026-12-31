@@ -1,4 +1,4 @@
-import { clientIp } from "@/lib/client-ip";
+import { clientIp } from "@/shared/platform/client-ip";
 import { publicShortLinkDestination } from "@/lib/security/redirect-target";
 import { safeExternalRedirect } from "@/lib/security/safe-redirect.server";
 /**
@@ -15,9 +15,9 @@ import { safeExternalRedirect } from "@/lib/security/safe-redirect.server";
  * per-process random salt, keep the digest in memory only, and never persist or
  * log it.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { parseAgent } from "@/lib/user-agent";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
+import { enforceRateLimit, RateLimitError } from "@/shared/platform/rate-limit.server";
 
 export type ResolveStatus =
   "ok" | "not_found" | "disabled" | "expired" | "suspended" | "paused" | "error";
@@ -65,7 +65,7 @@ export async function resolveShortLink(
   const code = slug.trim().toLowerCase();
   if (!code) return { status: "not_found" };
 
-  const { hasDatabase } = await import("@/lib/neon");
+  const { hasDatabase } = await import("@/shared/platform/neon");
   if (!hasDatabase()) return null;
 
   // Per-caller and per-code sliding windows. Spam protection only, not a

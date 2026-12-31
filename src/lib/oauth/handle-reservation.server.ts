@@ -1,5 +1,5 @@
 /** Server side of `identity:handle_reservation`: rate limit, integrity facts, claim. */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import { buildReservationClaim, HANDLE_RESERVATION_RATE, type HandleReservationClaim, type ReservationFacts } from "./handle-reservation";
 
 type Row = Record<string, unknown>;
@@ -25,7 +25,7 @@ async function factsOf(userId: string): Promise<ReservationFacts | null> {
 export async function handleReservationClaim(userId: string, clientId: string, sub: string): Promise<HandleReservationClaim> {
   const nowSec = Math.floor(Date.now() / 1000);
   try {
-    const { hitRateLimit } = await import("@/lib/rate-limit-db.server");
+    const { hitRateLimit } = await import("@/shared/platform/rate-limit-db.server");
     const limit = await hitRateLimit("handle-reservation", `${clientId}:${userId}`, HANDLE_RESERVATION_RATE, { failClosed: true });
     let verifiedHuman = false;
     try {

@@ -7,18 +7,18 @@ import { Check, CheckCircle2, Copy, CreditCard, Landmark, Loader2, Lock } from "
 import { toast } from "sonner";
 import { Altcha } from "@/components/Altcha";
 import { takeProof } from "@/lib/altcha-client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { UserAvatar } from "@/components/UserAvatar";
 import { buildEpcPayload } from "@/lib/epc-qr";
 import { fetchTipSocialImages, getPublicTipPage, startTipPayment } from "@/lib/tip-page.functions";
 import { ExternalTipButton } from "@/components/tip/ExternalTipButton";
 import { proxied } from "@/lib/image-proxy-rules";
 import { TIP_MAX_IMAGES } from "@/lib/tip-rules";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 const StripeEmbeddedPay = lazy(() => import("@/components/tip/StripeEmbeddedPay"));
-import { sanitizeHandleInput } from "@/lib/validations/sanitizeHandle";
-import { cn } from "@/lib/utils";
+import { sanitizeHandleInput } from "@/shared/lib/sanitizeHandle";
+import { cn } from "@/shared/lib/utils";
 
 type Page = NonNullable<Awaited<ReturnType<typeof getPublicTipPage>>>;
 

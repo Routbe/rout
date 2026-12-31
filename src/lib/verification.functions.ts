@@ -153,7 +153,7 @@ export const startCardPaymentIntent = createServerFn({ method: "POST" })
     const baseCents = await bestPriceCents("card", promo, context.userId);
     const totalCents = baseCents + donationCents;
 
-    const { sql } = await import("@/lib/neon");
+    const { sql } = await import("@/shared/platform/neon");
     const email = (context.claims as { email?: string } | null)?.email ?? null;
 
     // Gebruikersnaam voor de Stripe-omschrijving (nooit een lege kolom).

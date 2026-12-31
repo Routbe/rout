@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import {
   Calendar,
   Check,
@@ -23,9 +23,9 @@ import {
   Wifi,
 } from "lucide-react";
 import { PAYMENT_METHODS, isPaymentType, PaymentId } from "@/lib/payments";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 import { PaymentBrandIcon } from "./PaymentBrandIcon";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { siSteam } from "simple-icons";
 
 export type QRType =

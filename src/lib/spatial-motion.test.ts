@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { premiumSpringPreset, profileSpringPreset } from "./spatial-motion";
+import { premiumSpringPreset, profileSpringPreset } from "@/shared/lib/spatial-motion";
 
 describe("requested mechanical physics", () => {
   it("uses mass 1.2, stiffness 320 and damping 24 for general interaction", () => {

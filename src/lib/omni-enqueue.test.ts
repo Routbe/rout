@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 const query = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/neon", () => ({ sql: query }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query }));
 import { enqueueOmniJob, listOmniJobs } from "./omni-ingest.server";
 beforeEach(() => { query.mockReset(); process.env.OMNI_RENDER_HOSTS = "example.com"; });
 it("rejects unapproved hosts before any database write", async () => {

@@ -62,7 +62,7 @@ export async function verifyStepUpCookie(raw: string | null | undefined, userId:
 
 /** Sign-in factors of a member (public user id). Unknown facts count as absent. */
 export async function enrolledFactors(userId: string): Promise<EnrolledFactors & { authUserId: string | null }> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = (await sql`
     select bu.id::text as auth_id,
            -- neon_auth.passkey/"twoFactor"."userId" are text while "user".id is uuid: compare as text,
@@ -80,7 +80,7 @@ export async function enrolledFactors(userId: string): Promise<EnrolledFactors &
   let sms = false;
   try {
     const { phoneStatus } = await import("@/lib/phone/phone-otp.server");
-    const { smsSecondFactorAvailable } = await import("./sign-in-policy");
+    const { smsSecondFactorAvailable } = await import("@/shared/lib/sign-in-policy");
     const phone = await phoneStatus(userId);
     sms = smsSecondFactorAvailable(phone.verified, phone.configured);
   } catch {

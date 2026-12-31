@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { notifyError, notifySuccess } from "@/shared/lib/notify";
 import { allowedHandlesFor, type GrantTier } from "@/lib/admin-grant-rules";
 import { adminGrantVerification, adminListUserWorkspaces } from "@/lib/admin-members.functions";
-import { i18n as trI18n } from "@/lib/i18n";
+import { i18n as trI18n } from "@/shared/i18n";
 
 const TIERS: { value: GrantTier; label: string; hint: string }[] = [
   { value: "pro", label: "Pro", hint: "Blauw vinkje, gebruikersnaam op echte naam" },

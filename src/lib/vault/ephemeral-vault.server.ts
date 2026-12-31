@@ -3,7 +3,7 @@
  * DEFINER `rout_ephemeral_vault_*` functions. The raw ephemeral secret exists
  * only in the provisioning response; it is never stored or logged.
  */
-import { sql } from "@/lib/neon";
+import { sql } from "@/shared/platform/neon";
 import type { SandboxContext } from "@/lib/agent/agent-sandbox.server";
 import { generateEphemeralSecret, sealVaultPayload, vaultClaimProof, type VaultConfig } from "./ephemeral-vault";
 import { hashClaimProof, verifyClaimProof } from "./vault-hash";

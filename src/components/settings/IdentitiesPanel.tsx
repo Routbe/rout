@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
-import { authClient } from "@/lib/auth-client";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
+import { authClient } from "@/shared/lib/auth-client";
 import { getMyIdentities, unlinkMyIdentity } from "@/lib/identities.functions";
 import type { IdentityRow } from "@/lib/identities.server";
 import { EMAIL_TRUST_LABEL, emailTrust } from "@/lib/email-trust";

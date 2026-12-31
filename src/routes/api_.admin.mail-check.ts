@@ -24,9 +24,9 @@ export const Route = createFileRoute("/api_/admin/mail-check")({
       GET: async () => {
         const denied = await adminDenied();
         if (denied) return denied;
-        const { hasDatabase, sql } = await import("@/lib/neon");
+        const { hasDatabase, sql } = await import("@/shared/platform/neon");
         const { isMailConfigured } = await import("@/emails/send.server");
-        const { appMode } = await import("@/lib/app-mode");
+        const { appMode } = await import("@/shared/lib/app-mode");
         let dbReachable = false;
         if (hasDatabase()) {
           try { await sql`select 1`; dbReachable = true; } catch (err) { console.error("[admin-mail-check] db", err); }
@@ -44,8 +44,8 @@ export const Route = createFileRoute("/api_/admin/mail-check")({
         );
       },
       POST: async ({ request }) => {
-        const { hitRateLimit, clientIp } = await import("@/lib/rate-limit-db.server");
-        const { RATE_RULES, tooManyRequests } = await import("@/lib/rate-limit-rules");
+        const { hitRateLimit, clientIp } = await import("@/shared/platform/rate-limit-db.server");
+        const { RATE_RULES, tooManyRequests } = await import("@/shared/lib/rate-limit-rules");
         const limit = await hitRateLimit("auth", `${clientIp(request)}:admin-mail-check`, RATE_RULES.authAttempt);
         if (!limit.ok) return tooManyRequests(limit.retryAfter);
         // Only a signed-in admin may trigger the test mail.

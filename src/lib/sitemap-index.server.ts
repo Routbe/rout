@@ -48,7 +48,7 @@ export function staticEntries(): SitemapEntry[] {
 
 /** Verified, public, unsuspended member profiles at their single main URL. Aliases (privacy) are never listed. */
 export async function profileEntries(): Promise<SitemapEntry[]> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = await readSitemapPages((after, limit) => sql.query(`
     select p.username, p.url_style, p.updated_at from public.profiles p
     where ${PUBLIC_MEMBER_PREDICATE} and p.username > $1
@@ -66,7 +66,7 @@ export async function profileEntries(): Promise<SitemapEntry[]> {
 
 /** Workspaces whose Studio page is published publicly. */
 export async function workspaceEntries(): Promise<SitemapEntry[]> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const { readPublishedStudio, workspaceStudioIsPublic } = await import("@/lib/workspace-studio");
   const rows = await readSitemapPages((after, limit) => sql.query(`
     select slug, domain, domain_verified_at, public_profile
@@ -89,7 +89,7 @@ export async function workspaceEntries(): Promise<SitemapEntry[]> {
  * them out of search. Sovereign /a/ pages are stealth and never listed.
  */
 export async function calendarEntries(): Promise<SitemapEntry[]> {
-  const { sql } = await import("@/lib/neon");
+  const { sql } = await import("@/shared/platform/neon");
   const rows = await readSitemapPages((after, limit) => sql.query(`
     select p.username, max(c.updated_at) as updated_at
     from public.rout_calendars c join public.profiles p on p.id = c.user_id

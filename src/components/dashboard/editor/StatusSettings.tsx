@@ -1,13 +1,13 @@
-import { SpatialChoice } from "@/components/ui/spatial-choice";
-import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { SpatialChoice } from "@/shared/ui/spatial-choice";
+import { Button } from "@/shared/ui/button";
+import { useI18n } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Input } from "@/shared/ui/input";
+import { Switch } from "@/shared/ui/switch";
 import { PRESENCE_DEFS } from "@/lib/avatar-decorations";
 import { BUBBLE_FONTS, BUBBLE_STYLES, singleEmoji, type BubblePosition } from "@/lib/status-bubble";
 import type { ProfileDisplayPrefs } from "@/lib/profile-display";
-import { DynStyle } from "@/components/DynStyle";
+import { DynStyle } from "@/shared/components/DynStyle";
 
 type SetPref = <K extends keyof ProfileDisplayPrefs>(key: K, value: ProfileDisplayPrefs[K]) => void;
 const pill = (on: boolean) =>

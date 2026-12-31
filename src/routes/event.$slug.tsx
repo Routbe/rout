@@ -6,7 +6,7 @@ import { WalletDialog } from "@/components/wallet/WalletDialog";
 import { getPublicEvents } from "@/lib/event-engine.functions";
 import { eventIsOver, toCalendarItem, type PublicEvent } from "@/lib/event-engine";
 import { eventGoogleUrl, eventIcsDataUrl } from "@/lib/events";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/shared/i18n";
 
 export const Route = createFileRoute("/event/$slug")({
   loader: ({ params }) => getPublicEvents({ data: { slug: params.slug } }),

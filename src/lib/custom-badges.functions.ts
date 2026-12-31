@@ -9,6 +9,6 @@ import { z } from "zod";
 export const getPublicCustomBadges = createServerFn({ method: "GET" })
   .inputValidator((d: { handle: string }) => z.object({ handle: z.string().max(80) }).parse(d))
   .handler(async ({ data }) => {
-    const { publicBadgesForHandle } = await import("./custom-badges.server");
+    const { publicBadgesForHandle } = await import("@/shared/platform/custom-badges.server");
     return publicBadgesForHandle(data.handle);
   });

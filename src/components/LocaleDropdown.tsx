@@ -1,4 +1,4 @@
-import { LOCALES, LOCALE_LABELS, useI18n, type Locale } from "@/lib/i18n";
+import { LOCALES, LOCALE_LABELS, useI18n, type Locale } from "@/shared/i18n";
 import { useLanguagePreference } from "@/hooks/useLanguagePreference";
 export function LocaleDropdown() {
   const { locale, t } = useI18n();

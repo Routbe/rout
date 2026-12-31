@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowUpRight, Check, Fingerprint, Globe, Link2, Music2, ShieldCheck, CalendarDays, MessageCircle, Heart, Braces, Users } from "lucide-react";
-import { SpatialChoice } from "@/components/ui/spatial-choice";
-import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { SpatialChoice } from "@/shared/ui/spatial-choice";
+import { useI18n } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
 import { ProfileExampleDialog, type ProfileExampleAction } from "./ProfileExampleDialog";
 
 export function ProfileScene() {

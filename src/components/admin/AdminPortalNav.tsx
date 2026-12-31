@@ -4,7 +4,7 @@ import {
   AtSign, Award, BadgeCheck, Building2, CreditCard, Gift, Globe, Inbox, KeyRound, LayoutDashboard, Landmark, Lock, Mail, Nfc, Plug, Power,
   Rocket, ScrollText, Shield, Sparkles, Tag, UserCog, UserSearch, Users, Webhook, Wrench,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { AdminConsoleTab } from "@/components/imported-pages/Admin";
 
 /** True inside the /admin layout so AppLayout renders the portal sidebar. */

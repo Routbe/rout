@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
+import { Input } from "@/shared/ui/input";
 import {
   POLL_MAX_OPTIONS,
   parseFaqConfig,

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const query = vi.hoisted(() => vi.fn());
-vi.mock("./neon", () => ({ sql: query }));
+vi.mock("@/shared/platform/neon", () => ({ sql: query }));
 import { eventInputSchema, eventVisibleOnProfile } from "./event-engine";
 import { changeEvent, createEvent } from "./event-engine.server";
 beforeEach(() => query.mockReset());
