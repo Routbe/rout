@@ -96,6 +96,27 @@ CI does not burn the full timeout per run, counted here):
 - `src/lib.rs:457:27 replace && with || in <impl Model for Lease>`
   (models): state-space explosion, timed out at 180 s in the same run.
 
+Models exclusions (run 53024920495: 159/171 = 92.98% before these):
+
+- `src/lib.rs:164/314/449 replace + with -` in the skew actions:
+  `for d in [-1i8, 1] { skew = (skew - d).clamp(-1, 1) }` enumerates
+  exactly the same successor set as `skew + d`, because the delta set
+  is symmetric. Equivalent for every input.
+- `src/lib.rs:469 replace > with <` (Lease belief-drop on
+  `skew[i] > 0`): no other guard reads `skew`, and skew actions are
+  sign-symmetric, so the mutated graph is isomorphic under
+  `skew -> -skew` with identical states/transitions/depth/violation.
+  Equivalent up to skew-sign relabeling; the sign convention itself
+  is pinned by the code comment, not by the state space.
+- `src/lib.rs:177 replace && with ||` (Cutover `ponr` set on
+  `new_writer && phase == New`) and `src/lib.rs:245 replace || with
+  &&` (Cutover aborted violation): both survived exact pinned
+  reports for the correct model and all three Cutover mutant models,
+  i.e. they are indistinguishable on the reachable state space
+  (the distinguishing states are unreachable). Equivalent on the
+  reachable graph; a future transition that makes those states
+  reachable must remove these exclusions.
+
 Any other survivor in CI is a real failure until killed or documented
 here with the same per-mutant justification.
 
