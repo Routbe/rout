@@ -300,3 +300,45 @@ fn mutant_model_reports_are_exact() {
         }
     );
 }
+
+#[test]
+fn lease_shamir_mutant_reports_are_exact() {
+    use rout_models::{Lease, LeaseMutant, Shamir, ShamirMutant};
+    // Pinned from CI run 53026308821 annotations.
+    assert_eq!(
+        explore(&Lease(LeaseMutant::NoFencing)),
+        Report {
+            states: 4140,
+            transitions: 21444,
+            max_depth: 15,
+            violation: Some(("stale-epoch write accepted by resource", 4)),
+        }
+    );
+    assert_eq!(
+        explore(&Shamir(ShamirMutant::OneShare)),
+        Report {
+            states: 2160,
+            transitions: 19840,
+            max_depth: 10,
+            violation: Some(("reconstructed from fewer than 2 valid shares", 2)),
+        }
+    );
+    assert_eq!(
+        explore(&Shamir(ShamirMutant::UseCorrupt)),
+        Report {
+            states: 3584,
+            transitions: 31872,
+            max_depth: 14,
+            violation: Some(("reconstructed from fewer than 2 valid shares", 3)),
+        }
+    );
+    assert_eq!(
+        explore(&Shamir(ShamirMutant::ResidueOnCrash)),
+        Report {
+            states: 2352,
+            transitions: 21160,
+            max_depth: 12,
+            violation: Some(("plaintext residue reachable after crash", 4)),
+        }
+    );
+}
