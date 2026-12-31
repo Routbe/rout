@@ -38,6 +38,8 @@ jobs:
           else
             echo "apt proverif unavailable; building ProVerif 2.05 from official source"
             sudo apt-get install -y --no-install-recommends ocaml-nox ocaml-findlib
+            # lablgtk2 is only for proverif_interact; not in noble, non-fatal.
+            sudo apt-get install -y --no-install-recommends liblablgtk2-ocaml-dev || echo "liblablgtk2-ocaml-dev unavailable (interact simulator skipped)" 
             ocaml -version
             curl --fail --silent --show-error --location --retry 3 \
               -o "$RUNNER_TEMP/proverif2.05.tar.gz" \
@@ -45,7 +47,11 @@ jobs:
             echo "4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  $RUNNER_TEMP/proverif2.05.tar.gz" | sha256sum --check --strict
             tar -xzf "$RUNNER_TEMP/proverif2.05.tar.gz" -C "$RUNNER_TEMP"
             cd "$RUNNER_TEMP/proverif2.05"
-            ./build
+            # ./build also builds proverif_interact, which needs lablgtk2
+            # (absent on ubuntu-24.04). The main proverif binary is built
+            # first; tolerate the interact failure only if it exists.
+            ./build || echo "build exited nonzero (expected: lablgtk2/interact); verifying main binary"
+            test -x ./proverif
             ls -l proverif
             echo "$RUNNER_TEMP/proverif2.05" >> "$GITHUB_PATH"
           fi
