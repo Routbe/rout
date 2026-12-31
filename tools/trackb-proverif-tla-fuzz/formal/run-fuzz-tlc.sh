@@ -32,13 +32,15 @@ run_one() {
   local name dir rc
   name="$(basename "$trace" .ndjson)"
   dir="$OUT/results/$name"
-  mkdir -p "$dir"
+  mkdir -p "$dir/tmp"
   cp formal/TraceValidation.tla formal/TraceValidation.cfg "$dir/"
   if ! "$BIN" emit-tla "$trace" > "$dir/TraceData.tla" 2> "$dir/emit-tla.err"; then
     echo "FAIL $name emit-tla" > "$dir/verdict.txt"; return 0
   fi
   set +e
-  (cd "$dir" && timeout 300 "$JAVA" -Xmx256m -XX:+UseParallelGC \
+  # Per-run java.io.tmpdir: parallel TLC JVMs otherwise race extracting
+  # standard modules (observed: /tmp/Integers.tla parse NPE, rc=150).
+  (cd "$dir" && timeout 300 "$JAVA" -Djava.io.tmpdir="$dir/tmp" -Xmx256m -XX:+UseParallelGC \
       -jar "$TLA_JAR" -config TraceValidation.cfg TraceValidation.tla) \
       > "$dir/tlc.log" 2>&1
   rc=$?
