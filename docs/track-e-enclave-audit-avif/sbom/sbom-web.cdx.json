@@ -1,0 +1,66 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:ef77396e-e611-5503-9cbb-37e1b60b4f6d",
+  "version": 1,
+  "metadata": {
+    "tools": [
+      {
+        "vendor": "ROUT / Delplanche",
+        "name": "generate-sbom.py",
+        "version": "1"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "file:web/enclave-sign.html",
+      "name": "enclave-sign web page",
+      "licenses": [
+        {
+          "expression": "MPL-2.0"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "rout:assurance-tier",
+        "value": "cross-domain-genesis-v0"
+      },
+      {
+        "name": "rout:hardware-claim",
+        "value": "false"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "file",
+      "bom-ref": "file:web/enclave-sign.html",
+      "name": "enclave-sign.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef61c6ea8a88d369ee8815dd648ad30803ce4310db853121dab7b6fb337a36b0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rout:size-bytes",
+          "value": "4266"
+        },
+        {
+          "name": "rout:external-resources",
+          "value": "none (CSP default-src 'none')"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "file:web/enclave-sign.html",
+      "dependsOn": [
+        "file:web/enclave-sign.html"
+      ]
+    }
+  ]
+}

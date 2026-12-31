@@ -1,0 +1,122 @@
+name: rout-track-e-enclave-audit-avif
+# Track E enclave+audit+AVIF (ROUT / Delplanche). Isolated Draft paths
+# only; production gen59 frozen, no merge/deploy/live, no owner keys in CI.
+on:
+  pull_request:
+    paths:
+      - "crates/rout-enclave-leg2/**"
+      - "docs/track-e-enclave-audit-avif/**"
+      - "scripts/track-e/**"
+      - ".github/workflows/rout-track-e-enclave-audit-avif.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-wasm-sbom-seccomp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain 1.95.0
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+      - name: fmt + clippy + test (locked, real ES256/TPM wire tests)
+        working-directory: crates/rout-enclave-leg2
+        run: |
+          cargo fmt --check
+          cargo clippy --release --all-targets --locked -- -D warnings
+          cargo test --release --locked
+      - name: WASM build (exports present)
+        working-directory: crates/rout-enclave-leg2
+        env:
+          RUSTFLAGS: '--cfg getrandom_backend="wasm_js"'
+        run: |
+          cargo build --release --locked --lib --target wasm32-unknown-unknown
+          python3 -c "
+          d=open('target/wasm32-unknown-unknown/release/rout_enclave_leg2.wasm','rb').read()
+          for n in [b'rout_enclave_leg2_abi_version',b'rout_enclave_accept_sign_count',b'rout_enclave_challenge_window_ok']:
+              assert n in d, n
+          print('wasm exports OK', len(d), 'bytes')"
+          sha256sum target/wasm32-unknown-unknown/release/rout_enclave_leg2.wasm
+      - name: CycloneDX SBOM regenerate + compare with committed
+        run: |
+          python3 scripts/track-e/generate-sbom.py --require-wasm --out /tmp/sbom-out
+          python3 - <<'PY'
+          import json, pathlib
+          for f in ["sbom-rust.cdx.json", "sbom-wasm.cdx.json", "sbom-web.cdx.json"]:
+              new = json.loads(pathlib.Path(f"/tmp/sbom-out/{f}").read_text())
+              old = json.loads(pathlib.Path(f"docs/track-e-enclave-audit-avif/sbom/{f}").read_text())
+              assert new["bomFormat"] == "CycloneDX" and new["specVersion"] == "1.5"
+              assert [c["bom-ref"] for c in new["components"]] == [c["bom-ref"] for c in old["components"]], f
+              print(f, len(new["components"]), "components, refs match committed")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: track-e-sbom
+          path: /tmp/sbom-out/*.cdx.json
+      - name: invariant map evidence check
+        run: python3 scripts/track-e/check-invariant-map.py
+      - name: seccomp enforced run + strace no-network proof
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libseccomp2 strace
+          BIN=crates/rout-enclave-leg2/target/release/rout-enclave-leg2
+          python3 scripts/track-e/seccomp_run.py --self-test -- "$BIN" version
+          if strace -e trace=socket,connect "$BIN" version 2>&1 | grep -E '^(socket|connect)\('; then
+            echo "FAIL: verifier opened a socket"; exit 1
+          fi
+          echo "strace OK: no socket/connect syscalls"
+  avif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install ffmpeg (libaom-av1)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: AVIF generate + decode-verify + truncated negative
+        run: bash scripts/track-e/avif-generate.sh docs/track-e-enclave-audit-avif/assets/rout-mark-1024.png avif-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: track-e-avif
+          path: |
+            avif-out/rout-mark-1024.avif
+            avif-out/SHA256SUMS
+  tla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Java (runner preinstalled)
+        run: java -version
+      - name: TLC model check EnclaveLeg
+        working-directory: docs/track-e-enclave-audit-avif/tla
+        run: |
+          curl -fsSL -o tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          java -jar tla2tools.jar -config EnclaveLeg.cfg EnclaveLeg.tla
+  kani:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: model-checking/kani-github-action@69d357bade1eb7b32bc3fc3d5c3d173c5bfa5237 # v1.1.0
+        with:
+          working-directory: crates/rout-enclave-leg2
+          args: --harness sign_count_never_accepts_rollback --harness challenge_window_never_accepts_expired_or_long_ttl --harness hardware_claim_requires_verified_chain
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nightly + cargo-fuzz 0.13.2 (pinned)
+        run: |
+          rustup toolchain install nightly --profile minimal --no-self-update
+          cargo +nightly install cargo-fuzz --version 0.13.2 --locked
+      - name: libFuzzer parsers 60s
+        working-directory: crates/rout-enclave-leg2
+        run: cargo +nightly fuzz run parse_parsers -- -max_total_time=60 -timeout=10

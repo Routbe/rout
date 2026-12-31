@@ -1,0 +1,200 @@
+{
+  "schema": "rout-invariant-map-v1",
+  "attribution": "ROUT / Delplanche",
+  "assurance_tier": "cross-domain-genesis-v0",
+  "hardware_claim": false,
+  "claims": [
+    {
+      "id": "E-01",
+      "claim": "Challenge is domain-separated and binds purpose+digest+nonce+expiry; replay across purpose/digest fails",
+      "threat": "coordinator/substituted digest",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "challenge_binding_and_window"
+        }
+      ]
+    },
+    {
+      "id": "E-02",
+      "claim": "Challenge TTL <=600s and expired challenges are rejected",
+      "threat": "stale/replayed ceremony",
+      "evidence": [
+        {
+          "kind": "kani",
+          "path": "crates/rout-enclave-leg2/src/lib.rs",
+          "needle": "challenge_window_never_accepts_expired_or_long_ttl"
+        }
+      ]
+    },
+    {
+      "id": "E-03",
+      "claim": "WebAuthn assertion requires UP and UV flags",
+      "threat": "stolen unlocked device / silent signing",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "webauthn_negatives_fail_closed"
+        }
+      ]
+    },
+    {
+      "id": "E-04",
+      "claim": "rpIdHash, origin allowlist, crossOrigin=false and pinned credential are enforced",
+      "threat": "phishing origin / credential substitution",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "RpIdMismatch"
+        }
+      ]
+    },
+    {
+      "id": "E-05",
+      "claim": "signCount must strictly increase (clone detection)",
+      "threat": "cloned authenticator",
+      "evidence": [
+        {
+          "kind": "kani",
+          "path": "crates/rout-enclave-leg2/src/lib.rs",
+          "needle": "sign_count_never_accepts_rollback"
+        }
+      ]
+    },
+    {
+      "id": "E-06",
+      "claim": "ES256 signature over authenticatorData||SHA256(clientDataJSON) verifies; tamper fails",
+      "threat": "forged assertion",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "webauthn_happy_path_uv_and_counter"
+        }
+      ]
+    },
+    {
+      "id": "E-07",
+      "claim": "COSE key pinning accepts only ES256/P-256 EC2 keys on-curve",
+      "threat": "algorithm confusion (EdDSA/RSA substitution)",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "cose_es256_roundtrip_and_rejects"
+        }
+      ]
+    },
+    {
+      "id": "E-08",
+      "claim": "TPM quote magic/type/extraData/clock-safe are enforced",
+      "threat": "fake TPM / replayed quote",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "tpm_quote_happy_and_negatives"
+        }
+      ]
+    },
+    {
+      "id": "E-09",
+      "claim": "PCR digest is recomputed from supplied values and required PCRs must be selected",
+      "threat": "boot-state lying / PCR omission",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/tests/enclave.rs",
+          "needle": "TpmPcrDigestMismatch"
+        }
+      ]
+    },
+    {
+      "id": "E-10",
+      "claim": "hardware_claim is fail-closed: fmt=none or unverified chain or no UV never claims hardware",
+      "threat": "theatre labelling",
+      "evidence": [
+        {
+          "kind": "kani",
+          "path": "crates/rout-enclave-leg2/src/lib.rs",
+          "needle": "hardware_claim_requires_verified_chain"
+        }
+      ]
+    },
+    {
+      "id": "E-11",
+      "claim": "Parsers never panic on arbitrary bytes (bounded lengths, no trailing bytes)",
+      "threat": "DoS / parser differential",
+      "evidence": [
+        {
+          "kind": "fuzz",
+          "path": "crates/rout-enclave-leg2/fuzz/fuzz_targets/parse_parsers.rs",
+          "needle": "parse_anything_no_panic"
+        }
+      ]
+    },
+    {
+      "id": "E-12",
+      "claim": "Verifier seccomp profile defaults to EPERM with file/stdout allowlist only (no socket/connect/ptrace/mount; no execve in production profile, CI loader permits execve once to start the fixed binary and strace proves the verifier itself never execs or opens sockets)",
+      "threat": "compromised verifier exfiltrating",
+      "evidence": [
+        {
+          "kind": "seccomp",
+          "path": "docs/track-e-enclave-audit-avif/seccomp-profile.json",
+          "needle": "defaultAction"
+        }
+      ]
+    },
+    {
+      "id": "E-13",
+      "claim": "Challenge lifecycle: issued -> signed -> verified -> consumed, never verified twice",
+      "threat": "double-spend of one ceremony",
+      "evidence": [
+        {
+          "kind": "tla",
+          "path": "docs/track-e-enclave-audit-avif/tla/EnclaveLeg.tla",
+          "needle": "NoDoubleVerify"
+        }
+      ]
+    },
+    {
+      "id": "E-14",
+      "claim": "CycloneDX SBOM covers Rust deps, WASM artifact and web files with SHA-256 hashes",
+      "threat": "supply-chain blind spot",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "scripts/track-e/generate-sbom.py",
+          "needle": "CycloneDX"
+        }
+      ]
+    },
+    {
+      "id": "E-15",
+      "claim": "AVIF assets are generated in CI, decode-verified, truncated input rejected",
+      "threat": "corrupt/substituted media",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "scripts/track-e/avif-generate.sh",
+          "needle": "ftypavif"
+        }
+      ]
+    },
+    {
+      "id": "E-16",
+      "claim": "CLI refuses private-key material at the door; signing stays in the enclave",
+      "threat": "key exfiltration via tooling",
+      "evidence": [
+        {
+          "kind": "ci-test",
+          "path": "crates/rout-enclave-leg2/src/main.rs",
+          "needle": "never accepts private-key material"
+        }
+      ]
+    }
+  ]
+}

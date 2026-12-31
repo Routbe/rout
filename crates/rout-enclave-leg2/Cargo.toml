@@ -1,0 +1,29 @@
+[package]
+name = "rout-enclave-leg2"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT owner device-enclave Leg2 verifier: WebAuthn ES256 + TPM2 quote, fail-closed (ROUT / Delplanche)"
+
+[lib]
+name = "rout_enclave_leg2"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "rout-enclave-leg2"
+path = "src/main.rs"
+
+[dependencies]
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std", "alloc"] }
+sha2 = { version = "0.10", default-features = false }
+serde_json = { version = "1.0", default-features = false, features = ["std", "alloc"] }
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
