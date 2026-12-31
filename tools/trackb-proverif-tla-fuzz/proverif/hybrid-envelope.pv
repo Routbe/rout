@@ -9,7 +9,8 @@
    - Sender verifies the bundle signature against the pinned recipient
      identity pk, encapsulates to BOTH prekeys, derives
        K = KDF(ss_x25519, ss_mlkem, transcript)
-     (private combiner: both shared secrets are mandatory inputs),
+     (public combiner: both shared secrets are mandatory inputs;
+       secrecy must rest on the unknown leg, not on KDF secrecy),
      AEAD-encrypts the payload with associated data = transcript, and
      signs h(transcript, ciphertext) with the sender identity key.
    - Recipient decapsulates both legs, re-derives K, verifies the sender
@@ -72,8 +73,9 @@ fun kem_dec(bitstring, bitstring): bitstring
   reduc forall sk: bitstring, r: bitstring;
     kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
 
-(* Hybrid combiner: private, both legs + transcript mandatory. *)
-fun kdf(bitstring, bitstring, bitstring): bitstring [private].
+(* Hybrid combiner: PUBLIC function (real KDFs are public);
+   both legs + transcript are mandatory inputs. *)
+fun kdf(bitstring, bitstring, bitstring): bitstring.
 
 (* Ideal AEAD with associated data. *)
 fun aead_enc(bitstring, bitstring, bitstring): bitstring.

@@ -8,7 +8,7 @@ cross-domain-genesis-v0). Freeze: no live target, no credential,
 
 - `hybrid-envelope.pv` — one-way envelope to a signed one-time prekey
   bundle; sender encapsulates to **both** X25519 and ML-KEM-768
-  prekeys, `K = KDF(ss_x, ss_m, transcript)` (private combiner, both
+  prekeys, `K = KDF(ss_x, ss_m, transcript)` (public combiner, both
   legs mandatory), AEAD with transcript as associated data, sender
   signature over `h(transcript, ciphertext)`. Queries: secrecy +
   forward secrecy (phase 1 leaks both long-term identity keys),

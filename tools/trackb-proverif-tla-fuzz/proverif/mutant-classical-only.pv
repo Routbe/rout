@@ -21,7 +21,7 @@ fun kem_ss(bitstring): bitstring [private].
 fun kem_dec(bitstring, bitstring): bitstring
   reduc forall sk: bitstring, r: bitstring;
     kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
-fun kdf1(bitstring, bitstring): bitstring [private].
+fun kdf1(bitstring, bitstring): bitstring.
 fun aead_enc(bitstring, bitstring, bitstring): bitstring.
 fun aead_dec(bitstring, bitstring, bitstring): bitstring
   reduc forall k: bitstring, m: bitstring, a: bitstring;
