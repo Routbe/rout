@@ -1,0 +1,156 @@
+(* ROUT Track B (Draft, isolated): hybrid X25519 + ML-KEM-768 envelope.
+   Attribution: ROUT / Delplanche. hardware_claim=false (tier 0).
+
+   Protocol modelled (one-way envelope to an offline recipient):
+   - Recipient publishes a signed one-time prekey bundle:
+       (X25519 prekey pk, ML-KEM-768 prekey pk), signed by the recipient
+       long-term identity key. Ephemeral prekey secrets are fresh per
+       bundle and are never output (deleted after use = forward secrecy).
+   - Sender verifies the bundle signature against the pinned recipient
+     identity pk, encapsulates to BOTH prekeys, derives
+       K = KDF(ss_x25519, ss_mlkem, transcript)
+     (public combiner: both shared secrets are mandatory inputs;
+       secrecy must rest on the unknown leg, not on KDF secrecy),
+     AEAD-encrypts the payload with associated data = transcript, and
+     signs h(transcript, ciphertext) with the sender identity key.
+   - Recipient decapsulates both legs, re-derives K, verifies the sender
+     signature against the pinned sender pk, AEAD-decrypts, accepts.
+
+   Abstractions (honest limits):
+   - X25519 ephemeral/static DH is abstracted as a KEM (kem_enc/kem_dec).
+     DH algebra, small-order points and contributory behaviour are NOT
+     modelled; the real implementation must validate points and use a
+     KDF that binds both legs + transcript (as modelled here).
+   - ML-KEM-768 is abstracted as an IND-CCA KEM. Implementation flaws,
+     side channels and decapsulation-failure behaviour are out of scope.
+   - Signatures are ideal (Ed25519 / ML-DSA class). AEAD is ideal.
+   - Replay of a whole envelope is not excluded by this model
+     (non-injective correspondence); replay/rollback exclusion is the
+     POLICY-V2 monotone store's job, checked in the TLA trace fuzz and
+     in policy-v2-ratchet.pv epoch binding. A production envelope must
+     additionally carry a nonce/epoch checked against that store.
+
+   Queries (all must be true):
+   1. attacker(secretFS)  - secrecy + forward secrecy: phase 1 leaks BOTH
+      long-term identity keys (sender + recipient); past envelopes stay
+      secret because prekey secrets were never output.
+   2. attacker(secretX)   - classical leg broken: ss_x25519 is handed to
+      the attacker (quantum break of X25519 / leaked classical secret);
+      secrecy rests on ML-KEM-768 alone and must hold.
+   3. attacker(secretM)   - PQ leg broken: ss_mlkem is handed to the
+      attacker; secrecy rests on X25519 alone and must hold.
+   4. RecipientAccepted ==> SenderSent (same sender pk, recipient pk,
+      payload hash, transcript): sender authentication + integrity.
+   5. Reachability: RecipientAccepted can happen (non-vacuity).
+*)
+
+free c: channel.
+
+(* Long-term identity keys and payloads. *)
+free skS: bitstring [private].
+free skR: bitstring [private].
+free secretFS: bitstring [private].
+free secretX: bitstring [private].
+free secretM: bitstring [private].
+
+(* Ideal signatures. *)
+fun sigfail(bitstring): bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail(s).
+
+(* KEM abstraction for both legs. kem_ss is private: only the
+   encapsulator (who chose r) and the decapsulator (who holds sk)
+   can obtain the shared secret. *)
+fun kem_pk(bitstring): bitstring.
+fun kem_enc(bitstring, bitstring): bitstring.
+fun kem_ss(bitstring): bitstring [private].
+fun kem_dec(bitstring, bitstring): bitstring
+  reduc forall sk: bitstring, r: bitstring;
+    kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
+
+(* Hybrid combiner: PUBLIC function (real KDFs are public);
+   both legs + transcript are mandatory inputs. *)
+fun kdf(bitstring, bitstring, bitstring): bitstring.
+
+(* Ideal AEAD with associated data. *)
+fun aead_enc(bitstring, bitstring, bitstring): bitstring.
+fun aead_dec(bitstring, bitstring, bitstring): bitstring
+  reduc forall k: bitstring, m: bitstring, a: bitstring;
+    aead_dec(aead_enc(k, m, a), k, a) = m.
+
+fun h(bitstring): bitstring.
+fun cat(bitstring, bitstring): bitstring.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+
+event SenderSent(bitstring, bitstring, bitstring, bitstring).
+event RecipientAccepted(bitstring, bitstring, bitstring, bitstring).
+
+(* leak: 0 = none (FS test), 1 = leak ss_x, 2 = leak ss_m.
+   The leak is modelled by outputting that leg's shared secret on the
+   public channel; the other leg must still protect the payload. *)
+free leakNone: bitstring.
+free leakX: bitstring.
+free leakM: bitstring.
+
+let sender(payload: bitstring, leak: bitstring) =
+  in(c, (xpk: bitstring, mpk: bitstring, bsig: bitstring));
+  let bundle = checksign(bsig, pk(skR)) in
+  if bundle = cat(xpk, mpk) then
+  new rx: bitstring;
+  new rm: bitstring;
+  let ctx = kem_enc(xpk, rx) in
+  let ctm = kem_enc(mpk, rm) in
+  let ssx = kem_ss(rx) in
+  let ssm = kem_ss(rm) in
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let k = kdf(ssx, ssm, transcript) in
+  let ct = aead_enc(k, payload, transcript) in
+  let sig = sign(h(cat(transcript, ct)), skS) in
+  event SenderSent(pk(skS), pk(skR), h(payload), transcript);
+  if leak = leakX then
+    out(c, ssx); out(c, (xpk, mpk, ctx, ctm, ct, sig))
+  else if leak = leakM then
+    out(c, ssm); out(c, (xpk, mpk, ctx, ctm, ct, sig))
+  else
+    out(c, (xpk, mpk, ctx, ctm, ct, sig)).
+
+let recipient =
+  new xsk: bitstring;
+  new msk: bitstring;
+  let xpk = kem_pk(xsk) in
+  let mpk = kem_pk(msk) in
+  out(c, (xpk, mpk, sign(cat(xpk, mpk), skR)));
+  in(c, (=xpk, =mpk, ctx: bitstring, ctm: bitstring, ct: bitstring, sig: bitstring));
+  let ssx = kem_dec(ctx, xsk) in
+  let ssm = kem_dec(ctm, msk) in
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let signed = checksign(sig, pk(skS)) in
+  if signed = h(cat(transcript, ct)) then
+  let k = kdf(ssx, ssm, transcript) in
+  let payload = aead_dec(ct, k, transcript) in
+  event RecipientAccepted(pk(skS), pk(skR), h(payload), transcript).
+
+query attacker(secretFS).
+query attacker(secretX).
+query attacker(secretM).
+query spk: bitstring, rpk: bitstring, ph: bitstring, tr: bitstring;
+  event(RecipientAccepted(spk, rpk, ph, tr)) ==>
+  event(SenderSent(spk, rpk, ph, tr)).
+query spk: bitstring, rpk: bitstring, ph: bitstring, tr: bitstring;
+  event(RecipientAccepted(spk, rpk, ph, tr)).
+
+process
+  ((!sender(secretFS, leakNone)) |
+   (!sender(secretX, leakX)) |
+   (!sender(secretM, leakM)) |
+   (!recipient) |
+   out(c, (pk(skS), pk(skR))) |
+   (phase 1; out(c, (skS, skR))))

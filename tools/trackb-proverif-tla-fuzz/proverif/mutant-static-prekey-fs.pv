@@ -1,0 +1,63 @@
+(* MUTANT (must FAIL): recipient prekeys are STATIC long-term keys
+   (no one-time bundle, no deletion). Phase 1 compromise of the
+   recipient device leaks identity + both prekey secrets, so past
+   envelopes decrypt: forward secrecy must be false. This is the
+   control proving the phase-1 query in hybrid-envelope.pv bites.
+   Attribution: ROUT / Delplanche. *)
+free c: channel.
+free skS: bitstring [private].
+free skR: bitstring [private].
+free xsk: bitstring [private].
+free msk: bitstring [private].
+free payloadSecret: bitstring [private].
+fun sigfail(bitstring): bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail(s).
+fun kem_pk(bitstring): bitstring.
+fun kem_enc(bitstring, bitstring): bitstring.
+fun kem_ss(bitstring): bitstring [private].
+fun kem_dec(bitstring, bitstring): bitstring
+  reduc forall sk: bitstring, r: bitstring;
+    kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
+fun kdf(bitstring, bitstring, bitstring): bitstring.
+fun aead_enc(bitstring, bitstring, bitstring): bitstring.
+fun aead_dec(bitstring, bitstring, bitstring): bitstring
+  reduc forall k: bitstring, m: bitstring, a: bitstring;
+    aead_dec(aead_enc(k, m, a), k, a) = m.
+fun h(bitstring): bitstring.
+fun cat(bitstring, bitstring): bitstring.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+
+let sender =
+  let xpk = kem_pk(xsk) in
+  let mpk = kem_pk(msk) in
+  new rx: bitstring;
+  new rm: bitstring;
+  let ctx = kem_enc(xpk, rx) in
+  let ctm = kem_enc(mpk, rm) in
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let ct = aead_enc(kdf(kem_ss(rx), kem_ss(rm), transcript), payloadSecret, transcript) in
+  out(c, (ctx, ctm, ct, sign(h(cat(transcript, ct)), skS))).
+
+let recipient =
+  in(c, (ctx: bitstring, ctm: bitstring, ct: bitstring, sig: bitstring));
+  let transcript = cat(cat(pk(skS), pk(skR)),
+    cat(cat(kem_pk(xsk), kem_pk(msk)), cat(ctx, ctm))) in
+  if checksign(sig, pk(skS)) = h(cat(transcript, ct)) then
+  let payload = aead_dec(ct,
+    kdf(kem_dec(ctx, xsk), kem_dec(ctm, msk), transcript), transcript) in
+  out(c, h(payload)).
+
+query attacker(payloadSecret).
+process
+  ((!sender) | (!recipient) |
+   out(c, (pk(skS), pk(skR), kem_pk(xsk), kem_pk(msk))) |
+   (phase 1; out(c, (skS, skR, xsk, msk))))

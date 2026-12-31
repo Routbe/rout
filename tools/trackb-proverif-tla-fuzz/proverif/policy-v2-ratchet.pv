@@ -1,0 +1,128 @@
+(* ROUT Track B (Draft, isolated): ROUT-POLICY-V2 / genesis ratchet
+   authentication in ProVerif. Attribution: ROUT / Delplanche.
+   hardware_claim=false at tier 0 (cross-domain-genesis-v0).
+
+   Modelled: a policy for epoch e / tier t / variant v is accepted by a
+   verifier only if it carries
+   - a checkpoint-log inclusion attestation: sign(cat(e, v), skLog)
+     (the append-only log binds exactly one variant per epoch; this is
+     the load-bearing anti-split-view mechanism from #390), and
+   - a 2-of-3 cross-domain quorum: signatures by two DISTINCT domain
+     keys over cat(cat(e, t), cat(v, pin)), where pin is the pinned
+     key-set identifier for the epoch.
+   Epochs/tiers/pins are public constants epoch1..epoch4 with the
+   ratchet schedule tier(epoch1)=tier0, tier(epoch2)=tier1,
+   tier(epoch3)=tier(epoch4)=tier2 and pin = epoch key set. The
+   verifier process is instantiated per scheduled (epoch, tier, pin)
+   triple, so a downgrade (wrong tier for the epoch), an attacker pin
+   or a single-vendor pin cannot even be presented to a matching
+   verifier instance; monotone acceptance across epochs (no rollback /
+   replay of an older accepted epoch) is stateful and is therefore
+   proved by the TLA model (#390) + the randomized Rust/TLC trace fuzz
+   in this Draft, NOT by ProVerif. This file proves the cryptographic
+   authentication core: no acceptance without log binding + quorum.
+
+   Queries (all must be true):
+   1. PolicyAccepted(e,t,v,pin) ==> LogBound(e,v) AND QuorumSigned(e,t,v,pin)
+      (correspondence, non-injective: re-delivery of the same logged,
+      quorum-signed policy is a monotone-store reject, see TLA fuzz).
+   2. Reachability of PolicyAccepted (non-vacuity).
+*)
+
+free c: channel.
+
+free skLog: bitstring [private].
+free skD1: bitstring [private].
+free skD2: bitstring [private].
+free skD3: bitstring [private].
+
+free epoch1: bitstring.
+free epoch2: bitstring.
+free epoch3: bitstring.
+free epoch4: bitstring.
+free tier0: bitstring.
+free tier1: bitstring.
+free tier2: bitstring.
+free pin1: bitstring.
+free pin2: bitstring.
+free pin3: bitstring.
+free pin4: bitstring.
+
+fun sigfail(bitstring): bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail(s).
+fun cat(bitstring, bitstring): bitstring.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+fun h(bitstring): bitstring.
+
+event LogBound(bitstring, bitstring).
+event QuorumSigned(bitstring, bitstring, bitstring, bitstring).
+event PolicyAccepted(bitstring, bitstring, bitstring, bitstring).
+
+(* Honest log: binds exactly the scheduled variant per epoch (one
+   process instance per epoch, no signing oracle for attacker-chosen
+   variants). The attack surface modelled is a network attacker trying
+   to get a verifier to accept a variant/epoch/tier/pin combination
+   that was never both log-bound and quorum-signed. *)
+let log(e: bitstring, v: bitstring) =
+  event LogBound(e, v);
+  out(c, sign(cat(e, v), skLog)).
+
+(* Honest quorum: two distinct domains sign the scheduled policy.
+   Domain 3 is the spare leg (2-of-3); any two suffice, one never does. *)
+let quorum(e: bitstring, t: bitstring, v: bitstring, pin: bitstring) =
+  event QuorumSigned(e, t, v, pin);
+  out(c, (sign(cat(cat(e, t), cat(v, pin)), skD1),
+          sign(cat(cat(e, t), cat(v, pin)), skD2))).
+
+(* Verifier for one scheduled (epoch, tier, pin) ratchet step. *)
+let verifier(e: bitstring, t: bitstring, pin: bitstring) =
+  in(c, (v: bitstring, logsig: bitstring,
+         sigA: bitstring, sigB: bitstring));
+  let logged = checksign(logsig, pk(skLog)) in
+  if logged = cat(e, v) then
+  let body = cat(cat(e, t), cat(v, pin)) in
+  (* Two distinct domain keys: check all three unordered pairs. A single
+     compromised domain signing twice cannot satisfy any pair. *)
+  if checksign(sigA, pk(skD1)) = body && checksign(sigB, pk(skD2)) = body then
+     event PolicyAccepted(e, t, v, pin)
+   else if checksign(sigA, pk(skD1)) = body && checksign(sigB, pk(skD3)) = body then
+     event PolicyAccepted(e, t, v, pin)
+   else if checksign(sigA, pk(skD2)) = body && checksign(sigB, pk(skD3)) = body then
+     event PolicyAccepted(e, t, v, pin)
+   else out(c, pin).
+
+query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
+  event(PolicyAccepted(e, t, v, pin)) ==>
+  event(LogBound(e, v)).
+query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
+  event(PolicyAccepted(e, t, v, pin)) ==>
+  event(QuorumSigned(e, t, v, pin)).
+query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
+  event(PolicyAccepted(e, t, v, pin)).
+
+process
+  new v1: bitstring;
+  new v2: bitstring;
+  new v3: bitstring;
+  new v4: bitstring;
+  ((!log(epoch1, v1)) | (!log(epoch2, v2)) |
+   (!log(epoch3, v3)) | (!log(epoch4, v4)) |
+   (quorum(epoch1, tier0, v1, pin1) |
+    quorum(epoch2, tier1, v2, pin2) |
+    quorum(epoch3, tier2, v3, pin3) |
+    quorum(epoch4, tier2, v4, pin4)) |
+   (!verifier(epoch1, tier0, pin1)) |
+   (!verifier(epoch2, tier1, pin2)) |
+   (!verifier(epoch3, tier2, pin3)) |
+   (!verifier(epoch4, tier2, pin4)) |
+   out(c, (v1, v2, v3, v4)) |
+   out(c, (pk(skLog), pk(skD1), pk(skD2), pk(skD3))))

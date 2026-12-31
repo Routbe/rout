@@ -1,0 +1,19 @@
+[package]
+name = "trackb-proverif-tla-fuzz"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "ROUT Track B: randomized Rust traces -> TLC trace validation fuzz (ROUT / Delplanche)"
+
+[lib]
+name = "trackb"
+path = "src/lib.rs"
+
+[[bin]]
+name = "trackb"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+overflow-checks = true

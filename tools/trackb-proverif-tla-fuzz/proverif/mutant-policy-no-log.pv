@@ -1,0 +1,45 @@
+(* MUTANT (must FAIL): verifier accepts a quorum-signed policy WITHOUT
+   checkpoint-log binding. Split-view: two different variants of the
+   same epoch can both be quorum-signed (compromised author double-sign)
+   and different verifiers accept different variants. Correspondence
+   PolicyAccepted ==> LogBound must be false (no log exists here).
+   Attribution: ROUT / Delplanche. *)
+free c: channel.
+free skD1: bitstring [private].
+free skD2: bitstring [private].
+free epoch1: bitstring.
+free tier0: bitstring.
+free pin1: bitstring.
+fun sigfail(bitstring): bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+fun checksign(bitstring, bitstring): bitstring
+  reduc forall m: bitstring, k: bitstring;
+    checksign(sign(m, k), pk(k)) = m
+  otherwise forall s: bitstring, q: bitstring;
+    checksign(s, q) = sigfail(s).
+fun cat(bitstring, bitstring): bitstring.
+fun fst(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+fun snd(bitstring): bitstring
+  reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+event LogBound(bitstring, bitstring).
+event PolicyAccepted(bitstring, bitstring, bitstring, bitstring).
+
+let quorum(v: bitstring) =
+  let body = cat(cat(epoch1, tier0), cat(v, pin1)) in
+  out(c, (v, sign(body, skD1), sign(body, skD2))).
+
+let verifier =
+  in(c, (v: bitstring, sigA: bitstring, sigB: bitstring));
+  let body = cat(cat(epoch1, tier0), cat(v, pin1)) in
+  if checksign(sigA, pk(skD1)) = body &&
+     checksign(sigB, pk(skD2)) = body then
+  event PolicyAccepted(epoch1, tier0, v, pin1).
+
+query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
+  event(PolicyAccepted(e, t, v, pin)) ==>
+  event(LogBound(e, v)).
+process
+  new vFork: bitstring;
+  ((quorum(vFork)) | (!verifier) | out(c, (pk(skD1), pk(skD2))))
