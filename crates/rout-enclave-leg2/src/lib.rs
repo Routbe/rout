@@ -386,18 +386,27 @@ impl<'a> Cbor<'a> {
             2 | 3 => {
                 let len = usize::try_from(self.arg(ai)?)
                     .map_err(|_| Reject::Malformed("cbor skip len"))?;
-                if self.pos + len > self.buf.len() {
+                // checked: a fuzz-found u64::MAX length overflowed pos+len.
+                if len > self.buf.len().saturating_sub(self.pos) {
                     return Err(Reject::Malformed("cbor skip bounds"));
                 }
                 self.pos += len;
             }
             4 => {
-                for _ in 0..self.arg(ai)? {
+                let n = self.arg(ai)?;
+                if n > (self.buf.len() - self.pos) as u64 {
+                    return Err(Reject::Malformed("cbor array bounds"));
+                }
+                for _ in 0..n {
                     self.skip(depth + 1)?;
                 }
             }
             5 => {
-                for _ in 0..self.arg(ai)? {
+                let n = self.arg(ai)?;
+                if n > (self.buf.len() - self.pos) as u64 {
+                    return Err(Reject::Malformed("cbor map bounds"));
+                }
+                for _ in 0..n {
                     self.skip(depth + 1)?;
                     self.skip(depth + 1)?;
                 }
@@ -467,7 +476,7 @@ struct Reader<'a> {
 }
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Verdict<&'a [u8]> {
-        if self.pos + n > self.buf.len() {
+        if n > self.buf.len().saturating_sub(self.pos) {
             return Err(Reject::Malformed("tpm truncated"));
         }
         let s = &self.buf[self.pos..self.pos + n];

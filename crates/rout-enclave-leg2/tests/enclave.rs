@@ -278,3 +278,15 @@ fn b64url_hex_roundtrip() {
     assert!(b64url_decode("a+b/").is_err()); // standard alphabet refused
     assert!(hex_decode("zz").is_err());
 }
+
+#[test]
+fn fuzz_crash_cbor_huge_length_regression() {
+    // Minimized libFuzzer crash from CI run 52964891634 (crash-2f5be9c1...):
+    // COSE map -> skip() with a u64::MAX CBOR string length overflowed.
+    let crash: Vec<u8> = [
+        165, 38, 165, 123, 255, 255, 255, 255, 255, 255, 255, 255, 161, 161, 50,
+    ]
+    .to_vec();
+    parse_anything_no_panic(&crash);
+    assert!(cose_es256_to_sec1(&crash).is_err());
+}
