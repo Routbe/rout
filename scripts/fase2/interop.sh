@@ -64,7 +64,7 @@ if command -v postfix >/dev/null; then
   postfix -c "$WORK/postfix" check >/dev/null 2>&1 && R[postfix]=PASS || R[postfix]=FAIL
 else R[postfix]=BLOCKED; fi
 if command -v smtpd >/dev/null; then
-  printf 'listen on lo port 2525\n' > "$WORK/smtpd.conf"
+  printf 'listen on lo port 2525\naction "local" mbox\nmatch for local action "local"\n' > "$WORK/smtpd.conf"
   smtpd -n -f "$WORK/smtpd.conf" >/dev/null 2>&1 && R[opensmtpd]=PASS || R[opensmtpd]=FAIL
 else R[opensmtpd]=BLOCKED; fi
 [ -f "$WORK/sq-gen.log" ] && grep -E "export|revocation|output" "$WORK/sq-gen.log" | head -10; tail -20 "$WORK/sq-gen.log" | sed "s/^/sq_log: /"
