@@ -1,0 +1,97 @@
+# Model-checks the Genesis ratchet + ROUT-POLICY-V2 state machine
+# (formal/genesis-ratchet) with TLC: cross-domain genesis v0 -> hardware
+# v1 -> multi-vendor v2 -> tier-2 rotation, monotone epoch / key pinning,
+# 1 compromised signer, network delay/drop/replay, restart, clock drift.
+# Fails when an invariant, action property or liveness property breaks,
+# when a mutant no longer produces its counterexample, or when a
+# reachability witness is no longer reached.
+name: TLA+ genesis ratchet
+
+on:
+  pull_request:
+    paths:
+      - "formal/genesis-ratchet/**"
+      - ".github/workflows/tla-genesis-ratchet.yml"
+  push:
+    branches: [main]
+    paths:
+      - "formal/genesis-ratchet/**"
+      - ".github/workflows/tla-genesis-ratchet.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-genesis-ratchet-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # TLC 2.19 (tla2tools v1.7.4), immutable release asset, pinned by SHA-256.
+      # Same pin as tla-recovery-v4.yml / tla-mail-6a.yml; bump together.
+      TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify tla2tools.jar
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/tla2tools.jar" "$TLA_TOOLS_URL"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+
+      - name: Run TLC (main models, mutants, witnesses)
+        env:
+          JAVA: ${{ env.JAVA_HOME_21_X64 }}/bin/java
+          TLA_JAR: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUT: ${{ runner.temp }}/tlc-genesis-ratchet
+          JAVA_TOOL_OPTIONS: -Xmx6g
+        run: |
+          "$JAVA" -version
+          formal/genesis-ratchet/run-tlc.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### TLA+ Genesis ratchet'
+            echo '```'
+            cat "$RUNNER_TEMP/tlc-genesis-ratchet/summary.txt" 2>/dev/null || echo 'no summary'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TLC logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tlc-genesis-ratchet
+          path: |
+            ${{ runner.temp }}/tlc-genesis-ratchet/*.log
+            ${{ runner.temp }}/tlc-genesis-ratchet/summary.txt
+          retention-days: 30
+
+      # Assurance Graph evidence (docs/security/ASSURANCE-GRAPH.md): only
+      # runs when every step above succeeded, binds report + source hashes
+      # to this commit.
+      - name: Assurance evidence (tla-genesis-ratchet)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/assurance-evidence-tla-genesis-ratchet"
+          mkdir -p "$DIR"
+          cp "$RUNNER_TEMP"/tlc-genesis-ratchet/*.log "$RUNNER_TEMP"/tlc-genesis-ratchet/summary.txt "$DIR/"
+          reports=()
+          for f in "$DIR"/*; do reports+=(--report "$f"); done
+          node scripts/assurance-graph.mjs evidence --kind tla-genesis-ratchet \
+            --out "$DIR/evidence.json" "${reports[@]}" \
+            --source-dir formal/genesis-ratchet --source .github/workflows/tla-genesis-ratchet.yml --fact "tlaToolsSha256=$TLA_TOOLS_SHA256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assurance-evidence-tla-genesis-ratchet
+          path: ${{ runner.temp }}/assurance-evidence-tla-genesis-ratchet/
+          retention-days: 90
