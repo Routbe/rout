@@ -113,9 +113,12 @@ let sender(payload: bitstring, leak: bitstring) =
   let ct = aead_enc(k, payload, transcript) in
   let sig = sign(h(cat(transcript, ct)), skS) in
   event SenderSent(pk(skS), pk(skR), h(payload), transcript);
-  (if leak = leakX then out(c, ssx) else
-   if leak = leakM then out(c, ssm) else out(c, leakNone));
-  out(c, (xpk, mpk, ctx, ctm, ct, sig)).
+  if leak = leakX then
+    out(c, ssx); out(c, (xpk, mpk, ctx, ctm, ct, sig))
+  else if leak = leakM then
+    out(c, ssm); out(c, (xpk, mpk, ctx, ctm, ct, sig))
+  else
+    out(c, (xpk, mpk, ctx, ctm, ct, sig)).
 
 let recipient =
   new xsk: bitstring;

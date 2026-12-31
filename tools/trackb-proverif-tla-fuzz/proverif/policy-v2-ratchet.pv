@@ -92,13 +92,13 @@ let verifier(e: bitstring, t: bitstring, pin: bitstring) =
   let body = cat(cat(e, t), cat(v, pin)) in
   (* Two distinct domain keys: check all three unordered pairs. A single
      compromised domain signing twice cannot satisfy any pair. *)
-  (if checksign(sigA, pk(skD1)) = body && checksign(sigB, pk(skD2)) = body then
+  if checksign(sigA, pk(skD1)) = body && checksign(sigB, pk(skD2)) = body then
      event PolicyAccepted(e, t, v, pin)
    else if checksign(sigA, pk(skD1)) = body && checksign(sigB, pk(skD3)) = body then
      event PolicyAccepted(e, t, v, pin)
    else if checksign(sigA, pk(skD2)) = body && checksign(sigB, pk(skD3)) = body then
      event PolicyAccepted(e, t, v, pin)
-   else out(c, pin)).
+   else out(c, pin).
 
 query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
   event(PolicyAccepted(e, t, v, pin)) ==>
