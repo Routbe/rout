@@ -6,7 +6,7 @@
 free c: channel.
 free skS: bitstring [private].
 free skR: bitstring [private].
-free secret: bitstring [private].
+free payloadSecret: bitstring [private].
 fun sigfail(bitstring): bitstring.
 fun pk(bitstring): bitstring.
 fun sign(bitstring, bitstring): bitstring.
@@ -42,7 +42,7 @@ let sender =
   let ctm = kem_enc(mpk, rm) in
   let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
   let k = kdf1(kem_ss(rx), transcript) in
-  let ct = aead_enc(k, secret, transcript) in
+  let ct = aead_enc(k, payloadSecret, transcript) in
   out(c, kem_ss(rx));
   out(c, (xpk, mpk, ctx, ctm, ct, sign(h(cat(transcript, ct)), skS))).
 
@@ -61,5 +61,5 @@ let recipient =
     cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm)))) in
   out(c, h(payload)).
 
-query attacker(secret).
+query attacker(payloadSecret).
 process ((!sender) | (!recipient))
