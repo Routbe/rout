@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigsum verification — ROUT Track 2A</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 44rem; padding: 0 1rem; line-height: 1.5; }
+  code, pre { font-family: ui-monospace, monospace; font-size: .9em; overflow-wrap: anywhere; }
+  .pass { color: #0a6b2d; font-weight: 700; }
+  .blocked { color: #9a5b00; font-weight: 700; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #999; padding: .35rem .6rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Sigsum verification — ROUT Track 2A</h1>
+<p>Attribution: ROUT / Delplanche. <code>hardware_claim=false</code>.
+Static page: no scripts, no cookies, no secrets.</p>
+
+<h2>Real public log data, verified offline</h2>
+<table>
+<tr><th>Policy</th><td><code>sigsum-test1-2025</code> (quorum 2-of-3 witnesses)</td></tr>
+<tr><th>Log</th><td><code>https://test.sigsum.org/barreleye</code></td></tr>
+<tr><th>Origin</th><td><code>sigsum.org/v1/tree/4e89cc51651f0d95f3c6127c15e1a42e3ddf7046c5b17b752689c402e773bb4d</code></td></tr>
+<tr><th>Tree head</th><td>size 296311, root <code>507c64c2984da1da787a400e51e986d0e0d2160fd8fdbaebd3c07f936914de08</code></td></tr>
+<tr><th>Witnesses verified</th><td>3/3: poc.sigsum.org/nisse, rgdd.se/poc-witness, witness1.smartit.nu/witness1 (15 cosignatures present)</td></tr>
+<tr><th>Leaf</th><td>index 0, hash <code>cf3bece01de1b707d55ba9759a9517e3cb00a0dbc67d60c961c5ddbf2586925c</code></td></tr>
+<tr><th>Proofs</th><td><span class="pass">PASS</span> inclusion (296311), inclusion (100000), consistency 100000 → 296311, log signature, witness cosignatures</td></tr>
+<tr><th>Captured</th><td>2026-12-31, read-only GETs; fixture <code>tools/track2a-trace-sigsum-pqtls/fixtures/sigsum-barreleye.txt</code></td></tr>
+</table>
+
+<h2>Reproduce</h2>
+<pre>cd tools/track2a-trace-sigsum-pqtls
+cargo run --release -- verify-sigsum fixtures/sigsum-barreleye.txt
+cargo test --locked</pre>
+
+<h2>Submission: <span class="blocked">BLOCKED</span></h2>
+<p>Submitting a ROUT leaf needs a submitter signing key plus a domain
+hint authorised in DNS. Holding that key in an agent or CI would violate
+Zero-Muse-Key, and no ROUT DNS authorisation exists. No submission was
+attempted; no ROUT leaf is claimed logged. This page proves offline
+verifier correctness against real log data only.</p>
+</body>
+</html>

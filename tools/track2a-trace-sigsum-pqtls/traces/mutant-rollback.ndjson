@@ -1,0 +1,6 @@
+{"seq":1,"action":"genesis","epoch":1,"tier":0,"variant":0,"pin":1,"legs":8,"reason":"mutant","accepted_epoch":0,"accepted_tier":-1,"pin_after":0,"log_tip_after":0,"tuf_version_after":1,"shares_max":1,"hardware_claim":false}
+{"seq":2,"action":"log_append","epoch":1,"tier":0,"variant":0,"pin":1,"legs":8,"reason":"mutant","accepted_epoch":0,"accepted_tier":-1,"pin_after":0,"log_tip_after":1,"tuf_version_after":1,"shares_max":1,"hardware_claim":false}
+{"seq":3,"action":"accept","epoch":1,"tier":0,"variant":0,"pin":1,"legs":8,"reason":"mutant","accepted_epoch":1,"accepted_tier":0,"pin_after":1,"log_tip_after":1,"tuf_version_after":1,"shares_max":1,"hardware_claim":false}
+{"seq":4,"action":"log_append","epoch":2,"tier":1,"variant":0,"pin":2,"legs":8,"reason":"mutant","accepted_epoch":1,"accepted_tier":0,"pin_after":1,"log_tip_after":2,"tuf_version_after":1,"shares_max":1,"hardware_claim":false}
+{"seq":5,"action":"accept","epoch":2,"tier":1,"variant":0,"pin":2,"legs":8,"reason":"mutant","accepted_epoch":2,"accepted_tier":1,"pin_after":2,"log_tip_after":2,"tuf_version_after":1,"shares_max":1,"hardware_claim":true}
+{"seq":6,"action":"accept","epoch":1,"tier":0,"variant":0,"pin":1,"legs":8,"reason":"mutant","accepted_epoch":1,"accepted_tier":0,"pin_after":1,"log_tip_after":2,"tuf_version_after":1,"shares_max":1,"hardware_claim":false}
