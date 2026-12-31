@@ -1,0 +1,39 @@
+(* MUTANT (must FAIL): verifier accepts ONE domain signature instead of
+   the 2-of-3 cross-domain quorum, and domain 1 is compromised (its key
+   is public). The attacker forges a policy that was never quorum-signed:
+   PolicyAccepted ==> QuorumSigned must be false. This is the
+   Zero-Muse-Key control: one domain must never suffice.
+   Attribution: ROUT / Delplanche. *)
+free c: channel.
+free skLog: bitstring [private].
+free skD1: bitstring [private].
+free skD2: bitstring [private].
+free epoch1: bitstring.
+free tier0: bitstring.
+free pin1: bitstring.
+free fail: bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring;
+  checksign(sign(m, k), pk(k)) = m
+otherwise forall s: bitstring, q: bitstring;
+  checksign(s, q) = fail.
+fun cat(bitstring, bitstring): bitstring.
+reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+event QuorumSigned(bitstring, bitstring, bitstring, bitstring).
+event PolicyAccepted(bitstring, bitstring, bitstring, bitstring).
+
+let verifier =
+  in(c, (v: bitstring, logsig: bitstring, sigA: bitstring));
+  if checksign(logsig, pk(skLog)) = cat(epoch1, v) &&
+     checksign(sigA, pk(skD1)) = cat(cat(epoch1, tier0), cat(v, pin1)) then
+  event PolicyAccepted(epoch1, tier0, v, pin1).
+
+query e: bitstring, t: bitstring, v: bitstring, pin: bitstring;
+  event(PolicyAccepted(e, t, v, pin)) ==>
+  event(QuorumSigned(e, t, v, pin)).
+process
+  new v1: bitstring;
+  ((!verifier) |
+   out(c, (v1, sign(cat(epoch1, v1), skLog), skD1)))

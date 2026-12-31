@@ -1,0 +1,59 @@
+(* MUTANT (must FAIL): recipient does not verify the sender signature.
+   Anyone can encapsulate to the public prekey bundle and be accepted
+   as the sender: authentication correspondence must be false.
+   Attribution: ROUT / Delplanche. *)
+free c: channel.
+free skS: bitstring [private].
+free skR: bitstring [private].
+free secret: bitstring [private].
+free fail: bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring;
+  checksign(sign(m, k), pk(k)) = m
+otherwise forall s: bitstring, q: bitstring;
+  checksign(s, q) = fail.
+fun kem_pk(bitstring): bitstring.
+fun kem_enc(bitstring, bitstring): bitstring.
+fun kem_ss(bitstring): bitstring [private].
+reduc forall sk: bitstring, r: bitstring;
+  kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
+fun kdf(bitstring, bitstring, bitstring): bitstring [private].
+fun aead_enc(bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, m: bitstring, a: bitstring;
+  aead_dec(aead_enc(k, m, a), k, a) = m.
+fun h(bitstring): bitstring.
+fun cat(bitstring, bitstring): bitstring.
+reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+event SenderSent(bitstring, bitstring, bitstring, bitstring).
+event RecipientAccepted(bitstring, bitstring, bitstring, bitstring).
+
+let sender =
+  in(c, (xpk: bitstring, mpk: bitstring, bsig: bitstring));
+  if checksign(bsig, pk(skR)) = cat(xpk, mpk) then
+  new rx: bitstring;
+  new rm: bitstring;
+  let ctx = kem_enc(xpk, rx) in
+  let ctm = kem_enc(mpk, rm) in
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let ct = aead_enc(kdf(kem_ss(rx), kem_ss(rm), transcript), secret, transcript) in
+  event SenderSent(pk(skS), pk(skR), h(secret), transcript);
+  out(c, (xpk, mpk, ctx, ctm, ct)).
+
+let recipient =
+  new xsk: bitstring;
+  new msk: bitstring;
+  let xpk = kem_pk(xsk) in
+  let mpk = kem_pk(msk) in
+  out(c, (xpk, mpk, sign(cat(xpk, mpk), skR)));
+  in(c, (=xpk, =mpk, ctx: bitstring, ctm: bitstring, ct: bitstring));
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let payload = aead_dec(ct,
+    kdf(kem_dec(ctx, xsk), kem_dec(ctm, msk), transcript), transcript) in
+  event RecipientAccepted(pk(skS), pk(skR), h(payload), transcript).
+
+query spk: bitstring, rpk: bitstring, ph: bitstring, tr: bitstring;
+  event(RecipientAccepted(spk, rpk, ph, tr)) ==>
+  event(SenderSent(spk, rpk, ph, tr)).
+process ((!sender) | (!recipient))

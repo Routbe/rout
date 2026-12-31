@@ -1,0 +1,60 @@
+(* MUTANT (must FAIL): combiner uses ONLY the X25519 leg; the ML-KEM
+   leg is encapsulated but dropped from the KDF (silent downgrade).
+   With ss_x leaked (quantum break), secrecy must be false. If ProVerif
+   ever reports this true, the hybrid-envelope proof is vacuous.
+   Attribution: ROUT / Delplanche. *)
+free c: channel.
+free skS: bitstring [private].
+free skR: bitstring [private].
+free secret: bitstring [private].
+free fail: bitstring.
+fun pk(bitstring): bitstring.
+fun sign(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring;
+  checksign(sign(m, k), pk(k)) = m
+otherwise forall s: bitstring, q: bitstring;
+  checksign(s, q) = fail.
+fun kem_pk(bitstring): bitstring.
+fun kem_enc(bitstring, bitstring): bitstring.
+fun kem_ss(bitstring): bitstring [private].
+reduc forall sk: bitstring, r: bitstring;
+  kem_dec(kem_enc(kem_pk(sk), r), sk) = kem_ss(r).
+fun kdf1(bitstring, bitstring): bitstring [private].
+fun aead_enc(bitstring, bitstring, bitstring): bitstring.
+reduc forall k: bitstring, m: bitstring, a: bitstring;
+  aead_dec(aead_enc(k, m, a), k, a) = m.
+fun h(bitstring): bitstring.
+fun cat(bitstring, bitstring): bitstring.
+reduc forall a: bitstring, b: bitstring; fst(cat(a, b)) = a.
+reduc forall a: bitstring, b: bitstring; snd(cat(a, b)) = b.
+
+let sender =
+  in(c, (xpk: bitstring, mpk: bitstring, bsig: bitstring));
+  if checksign(bsig, pk(skR)) = cat(xpk, mpk) then
+  new rx: bitstring;
+  new rm: bitstring;
+  let ctx = kem_enc(xpk, rx) in
+  let ctm = kem_enc(mpk, rm) in
+  let transcript = cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm))) in
+  let k = kdf1(kem_ss(rx), transcript) in
+  let ct = aead_enc(k, secret, transcript) in
+  out(c, kem_ss(rx));
+  out(c, (xpk, mpk, ctx, ctm, ct, sign(h(cat(transcript, ct)), skS))).
+
+let recipient =
+  new xsk: bitstring;
+  new msk: bitstring;
+  let xpk = kem_pk(xsk) in
+  let mpk = kem_pk(msk) in
+  out(c, (xpk, mpk, sign(cat(xpk, mpk), skR)));
+  in(c, (=xpk, =mpk, ctx: bitstring, ctm: bitstring, ct: bitstring, sig: bitstring));
+  if checksign(sig, pk(skS)) = h(cat(cat(cat(pk(skS), pk(skR)),
+        cat(cat(xpk, mpk), cat(ctx, ctm))), ct)) then
+  let payload = aead_dec(ct,
+    kdf1(kem_dec(ctx, xsk),
+         cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm)))),
+    cat(cat(pk(skS), pk(skR)), cat(cat(xpk, mpk), cat(ctx, ctm)))) in
+  out(c, h(payload)).
+
+query attacker(secret).
+process ((!sender) | (!recipient))

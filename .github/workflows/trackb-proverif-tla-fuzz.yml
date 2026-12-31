@@ -1,0 +1,130 @@
+# ROUT Track B (Draft, isolated): ProVerif hybrid-envelope + POLICY-V2
+# models with mutants, and randomized Rust traces replayed in TLC at
+# scale (400 traces). Freeze: path-filtered, no live target, no
+# credential, 0 merges/deploys. Attribution: ROUT / Delplanche.
+name: trackb proverif+tla-fuzz
+
+on:
+  pull_request:
+    paths:
+      - "tools/trackb-proverif-tla-fuzz/**"
+      - "docs/trackb-proverif-tla-fuzz/**"
+      - ".github/workflows/trackb-proverif-tla-fuzz.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trackb-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proverif:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ProVerif (apt package, else pinned 2.05 source build)
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          if sudo apt-get install -y --no-install-recommends proverif; then
+            dpkg-query -W proverif || true
+            command -v proverif
+          else
+            echo "apt proverif unavailable; building ProVerif 2.05 from official source"
+            sudo apt-get install -y --no-install-recommends ocaml-nox
+            ocaml -version
+            curl --fail --silent --show-error --location --retry 3 \
+              -o "$RUNNER_TEMP/proverif2.05.tar.gz" \
+              https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz
+            sha256sum "$RUNNER_TEMP/proverif2.05.tar.gz"
+            tar -xzf "$RUNNER_TEMP/proverif2.05.tar.gz" -C "$RUNNER_TEMP"
+            cd "$RUNNER_TEMP/proverif2.05"
+            ./build
+            ls -l proverif
+            echo "$RUNNER_TEMP/proverif2.05" >> "$GITHUB_PATH"
+          fi
+          proverif -help 2>&1 | head -n 3 || true
+
+      - name: ProVerif models (main all-true, 5 mutants false)
+        working-directory: tools/trackb-proverif-tla-fuzz
+        env:
+          PV_OUT: ${{ runner.temp }}/proverif-trackb
+        run: bash proverif/run-proverif.sh
+
+      - name: Upload ProVerif logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proverif-trackb
+          path: ${{ runner.temp }}/proverif-trackb/*.log
+          retention-days: 30
+
+  rust-tla-fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Same pinned tla2tools as tla-genesis-ratchet.yml (#390) / Track 2A.
+      TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+      FUZZ_COUNT: "400"
+      FUZZ_SEED: "1000000"
+      JOBS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          rustup default 1.95.0
+          rustc -vV
+
+      - name: Rust tests (500-seed fuzz invariants, determinism, mutants)
+        working-directory: tools/trackb-proverif-tla-fuzz
+        run: cargo test --locked
+
+      - name: Fetch and verify tla2tools.jar
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/tla2tools.jar" "$TLA_TOOLS_URL"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+
+      - name: TLC trace-validation fuzz (400 randomized traces + 4 mutants)
+        working-directory: tools/trackb-proverif-tla-fuzz
+        env:
+          JAVA: ${{ env.JAVA_HOME_21_X64 }}/bin/java
+          TLA_JAR: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUT: ${{ runner.temp }}/tlc-trackb
+        run: |
+          "$JAVA" -version
+          cargo build --locked --release
+          bash formal/run-fuzz-tlc.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '### Track B TLC fuzz'
+            echo '```'
+            cat "$RUNNER_TEMP/tlc-trackb/summary.txt" 2>/dev/null || echo 'no summary'
+            head -n 5 "$RUNNER_TEMP/tlc-trackb/traces/manifest.txt" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TLC verdicts + manifest
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tlc-trackb
+          path: |
+            ${{ runner.temp }}/tlc-trackb/summary.txt
+            ${{ runner.temp }}/tlc-trackb/emit.log
+            ${{ runner.temp }}/tlc-trackb/traces/manifest.txt
+            ${{ runner.temp }}/tlc-trackb/results/*/verdict.txt
+          retention-days: 30
