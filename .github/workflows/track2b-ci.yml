@@ -53,11 +53,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
-      - name: Pinned toolchain + cargo-geiger 0.14.0
+      - name: Pinned toolchain + cargo-geiger 0.13.0
         run: |
           rustup toolchain install 1.95.0 --profile minimal --no-self-update
           rustup default 1.95.0
-          cargo install cargo-geiger --version 0.14.0 --locked
+          cargo install cargo-geiger --version 0.13.0 --locked
           cargo geiger --version
       - name: cargo-geiger 6 clean-room exports (pinned PR #388 head)
         run: bash tools/rout-track2b-ci/geiger/run-geiger.sh

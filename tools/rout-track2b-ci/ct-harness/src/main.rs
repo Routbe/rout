@@ -222,6 +222,10 @@ fn run_ct(only: &str) -> i32 {
     let sealed = cipher
         .encrypt(&nonce, plaintext.as_slice())
         .expect("seal with TEST key");
+    // Ciphertext+tag are public output: declassify before decrypt
+    // (first CI run: 1 flagged conditional in decrypt tag path on
+    // tainted sealed bytes; key stays tainted).
+    make_defined(&sealed);
     let opened = cipher
         .decrypt(&nonce, sealed.as_slice())
         .expect("open with TEST key");
@@ -280,8 +284,16 @@ fn run_ct(only: &str) -> i32 {
     make_undefined(&seed);
     let signing = SigningKey::from_bytes(&seed);
     let sig = signing.sign(b"rout-track2b-test-message");
+    // Signature is public output: declassify its bytes before the
+    // (vartime, public-input) verify path. First CI run flagged
+    // 690 errors all in verify/signature handling of tainted sig
+    // bytes; the secret sign path itself must stay clean.
+    let mut sig_bytes = sig.to_bytes();
+    make_defined(&sig_bytes);
+    let public_sig = ed25519_dalek::Signature::from_bytes(&sig_bytes);
+    sig_bytes.zeroize();
     let public = SigningKey::from_bytes(&[0x42u8; 32]);
-    let ok = public.verifying_key().verify(b"rout-track2b-test-message", &sig).is_ok();
+    let ok = public.verifying_key().verify(b"rout-track2b-test-message", &public_sig).is_ok();
     let mut byte = [u8::from(ok)];
     make_defined(&byte);
     println!("ct ed25519_sign verdict={}", if byte[0] == 1 { "accept" } else { "reject" });
@@ -298,9 +310,13 @@ fn run_ct(only: &str) -> i32 {
     let mut seed = [0x24u8; 32];
     make_undefined(&seed);
     let (pk, sk) = fips204::ml_dsa_65::KG::keygen_from_seed(&seed);
-    let sig = sk.try_sign_with_seed(&[0u8; 32], b"rout-track2b-test-message", &[])
+    let mut sig = sk.try_sign_with_seed(&[0u8; 32], b"rout-track2b-test-message", &[])
         .expect("ML-DSA-65 sign with TEST seed");
+    // Sig is public; declassify so the ratchet counts only the
+    // secret keygen/sign path (rejection sampling), not verify.
+    make_defined(&sig);
     let ok = pk.verify(b"rout-track2b-test-message", &sig, &[]);
+    sig.zeroize();
     let mut byte = [u8::from(ok)];
     make_defined(&byte);
     println!("ct mldsa65_sign verdict={}", if byte[0] == 1 { "accept" } else { "reject" });
