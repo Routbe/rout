@@ -50,7 +50,12 @@ jobs:
       - name: chaos (SIGKILL / OOM; clock+quota in unit tests)
         run: bash scripts/fase2/chaos.sh crates/rout-fase2-seams/target/release/examples/zerodisk_bench
       - name: interop (GnuPG/Sequoia/qpdf/OpenSSL/Postfix/OpenSMTPD)
-        run: bash scripts/fase2/interop.sh
+        run: |
+          set +e
+          bash scripts/fase2/interop.sh 2>&1 | tee /tmp/interop.log
+          rc=${PIPESTATUS[0]}
+          grep -E '^[a-z_]+=(PASS|FAIL|BLOCKED)' /tmp/interop.log | while IFS= read -r line; do echo "::error file=scripts/fase2/interop.sh,line=1::$line"; done
+          exit $rc
       - name: Postfix config check (sequential; conflicts with OpenSMTPD)
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postfix
