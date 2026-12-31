@@ -249,3 +249,144 @@ fn san_covers_is_exact() {
     assert!(!san_covers(&["*.rout.be".to_string()], "rout.be"));
     assert!(san_covers(&["*.rout.be".to_string()], "a.rout.be"));
 }
+
+#[test]
+fn der_long_form_length_boundaries_are_exact() {
+    // n = 4 length bytes is legal long form; the resulting huge
+    // length overruns the input (not "bad long-form length").
+    assert_eq!(
+        parse_tlv(&[0x30, 0x84, 0x01, 0x00, 0x00, 0x80]).unwrap_err(),
+        "TLV content overruns input"
+    );
+    // n = 5 is refused outright.
+    assert_eq!(
+        parse_tlv(&[0x30, 0x85, 0x01, 0x00, 0x00, 0x00, 0x80]).unwrap_err(),
+        "bad DER long-form length"
+    );
+    // Header truncated inside the length bytes.
+    assert_eq!(
+        parse_tlv(&[0x30, 0x84, 0x01, 0x00]).unwrap_err(),
+        "bad DER long-form length"
+    );
+}
+
+#[test]
+fn cert_time_negative_era_is_exact() {
+    assert_eq!(
+        parse_cert_time(0x18, b"00010101000000Z").unwrap(),
+        -62_135_596_800
+    );
+    assert_eq!(
+        parse_cert_time(0x18, b"00000101000000Z").unwrap(),
+        -62_167_219_200
+    );
+    assert_eq!(
+        parse_cert_time(0x18, b"19000101000000Z").unwrap(),
+        -2_208_988_800
+    );
+    assert_eq!(parse_cert_time(0x18, b"20000101000000Z").unwrap(), 946_684_800);
+}
+
+#[cfg(not(miri))]
+#[test]
+fn now_unix_is_a_real_clock() {
+    let now = rout_verify::now_unix().unwrap();
+    assert!(now > 1_700_000_000, "now_unix {now}");
+    assert!(now < 4_000_000_000, "now_unix {now}");
+}
+
+/// Minimal DER builder for a synthetic leaf certificate.
+fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
+    let mut out = vec![tag];
+    if content.len() < 128 {
+        out.push(content.len() as u8);
+    } else {
+        out.push(0x81);
+        out.push(content.len() as u8);
+    }
+    out.extend_from_slice(content);
+    out
+}
+
+fn atv(oid_content: &[u8], value_tag: u8, value: &[u8]) -> Vec<u8> {
+    let mut body = tlv(0x06, oid_content);
+    body.extend_from_slice(&tlv(value_tag, value));
+    tlv(0x31, &tlv(0x30, &body))
+}
+
+fn synthetic_leaf(with_version: bool, san_critical: bool) -> Vec<u8> {
+    // Issuer: CN=rout-test, O=ROUT, plus an unrelated OU attribute.
+    let mut issuer = atv(&[0x55, 0x04, 0x03], 0x0c, b"rout-test");
+    issuer.extend_from_slice(&atv(&[0x55, 0x04, 0x0a], 0x0c, b"ROUT"));
+    issuer.extend_from_slice(&atv(&[0x55, 0x04, 0x0b], 0x0c, b"ignored"));
+    let issuer = tlv(0x30, &issuer);
+
+    let mut validity = tlv(0x17, b"261214000000Z");
+    validity.extend_from_slice(&tlv(0x17, b"271214000000Z"));
+    let validity = tlv(0x30, &validity);
+
+    let subject = tlv(0x30, &atv(&[0x55, 0x04, 0x03], 0x0c, b"rout.be"));
+    let spki = tlv(0x30, &[0x30, 0x00, 0x03, 0x02, 0x00, 0xaa]);
+
+    // SAN extension: dNSName rout.be + *.rout.be + one IP name (0x87).
+    let mut names = tlv(0x82, b"rout.be");
+    names.extend_from_slice(&tlv(0x82, b"*.rout.be"));
+    names.extend_from_slice(&tlv(0x87, &[127, 0, 0, 1]));
+    let san_value = tlv(0x04, &tlv(0x30, &names));
+    let mut san_ext = tlv(0x06, &[0x55, 0x1d, 0x11]);
+    if san_critical {
+        san_ext.extend_from_slice(&tlv(0x01, &[0xff]));
+    }
+    san_ext.extend_from_slice(&san_value);
+    // A non-SAN extension that must be skipped.
+    let mut other_ext = tlv(0x06, &[0x55, 0x1d, 0x0f]);
+    other_ext.extend_from_slice(&tlv(0x04, &[0x03, 0x02, 0x00, 0x80]));
+    let mut extensions = tlv(0x30, &other_ext);
+    extensions.extend_from_slice(&tlv(0x30, &san_ext));
+    let extensions = tlv(0xa3, &tlv(0x30, &extensions));
+
+    let mut tbs = Vec::new();
+    if with_version {
+        tbs.extend_from_slice(&tlv(0xa0, &tlv(0x02, &[2])));
+    }
+    tbs.extend_from_slice(&tlv(0x02, &[0x01])); // serial
+    tbs.extend_from_slice(&tlv(0x30, &[])); // signature algorithm
+    tbs.extend_from_slice(&issuer);
+    tbs.extend_from_slice(&validity);
+    tbs.extend_from_slice(&subject);
+    tbs.extend_from_slice(&spki);
+    tbs.extend_from_slice(&extensions);
+    tlv(0x30, &tlv(0x30, &tbs))
+}
+
+#[test]
+fn inspect_leaf_synthetic_certificate_is_exact() {
+    use rout_verify::x509::inspect_leaf;
+    for with_version in [true, false] {
+        for san_critical in [true, false] {
+            let leaf = inspect_leaf(&synthetic_leaf(with_version, san_critical)).unwrap();
+            assert_eq!(leaf.not_before_unix, 1_797_206_400);
+            assert_eq!(leaf.not_after_unix, 1_828_742_400);
+            assert_eq!(leaf.san_dns, vec!["rout.be", "*.rout.be"]);
+            assert_eq!(leaf.issuer_cn.as_deref(), Some("rout-test"));
+            assert_eq!(leaf.issuer_o.as_deref(), Some("ROUT"));
+            assert_eq!(
+                leaf.spki_der,
+                vec![0x30, 0x06, 0x30, 0x00, 0x03, 0x02, 0x00, 0xaa]
+            );
+        }
+    }
+    // Trailing bytes and wrong outer tag are refusals with exact text.
+    let mut trailing = synthetic_leaf(true, false);
+    trailing.push(0x00);
+    assert_eq!(
+        inspect_leaf(&trailing).unwrap_err(),
+        "trailing bytes after certificate"
+    );
+    assert_eq!(
+        inspect_leaf(&tlv(0x31, &[])).unwrap_err(),
+        "expected certificate SEQUENCE (tag 0x30), got 0x31"
+    );
+    assert!(inspect_leaf(&[]).is_err());
+    assert!(inspect_leaf(&tlv(0x30, &[])).is_err());
+}

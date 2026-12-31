@@ -154,3 +154,44 @@ fn protocol_models_are_named_ordered_and_clean() {
     // Deterministic across runs.
     assert_eq!(all_reports(), reports);
 }
+
+#[test]
+fn mutant_model_reports_are_printed_and_caught() {
+    use rout_models::{
+        Cutover, CutoverMutant, Envoy, EnvoyMutant, Lease, LeaseMutant, Shamir, ShamirMutant,
+    };
+    let mutants: Vec<(&str, Report)> = vec![
+        ("cutover/dual-writer", explore(&Cutover(CutoverMutant::DualWriter))),
+        (
+            "cutover/abort-after-ponr",
+            explore(&Cutover(CutoverMutant::AbortAfterPonr)),
+        ),
+        (
+            "cutover/ignore-drift",
+            explore(&Cutover(CutoverMutant::IgnoreDrift)),
+        ),
+        (
+            "envoy/activate-unhealthy",
+            explore(&Envoy(EnvoyMutant::ActivateUnhealthy)),
+        ),
+        (
+            "envoy/rollback-unproven",
+            explore(&Envoy(EnvoyMutant::RollbackToUnproven)),
+        ),
+        ("envoy/serve-partial", explore(&Envoy(EnvoyMutant::ServePartial))),
+        ("lease/no-fencing", explore(&Lease(LeaseMutant::NoFencing))),
+        ("shamir/one-share", explore(&Shamir(ShamirMutant::OneShare))),
+        ("shamir/use-corrupt", explore(&Shamir(ShamirMutant::UseCorrupt))),
+        (
+            "shamir/residue-on-crash",
+            explore(&Shamir(ShamirMutant::ResidueOnCrash)),
+        ),
+    ];
+    for (name, report) in &mutants {
+        assert!(report.violation.is_some(), "mutant {name} NOT caught");
+        println!(
+            "MUTANTMODEL {name}: states={} transitions={} max_depth={} violation={:?}",
+            report.states, report.transitions, report.max_depth, report.violation
+        );
+    }
+}

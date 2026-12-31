@@ -49,8 +49,55 @@ reclassifies a missed mutant; an equivalent-mutant exemption is a
 reviewed doc change plus a `#[mutants::skip]`-style exclusion in the
 workflow scope, never a lowered threshold.
 
-Currently documented equivalent mutants: none. Any survivor in CI is
-therefore a real failure until killed or documented here.
+## First measured run (Draft #396, run 53019160595)
+
+Before the killer tests and exclusions below were complete:
+
+- rout-verify pure: 306 mutants, 242 caught, 50 missed, 14 unviable,
+  kill rate 242/292 = 82.88%.
+- rout-crypto-core pure: 288 mutants, 181 caught, 79 missed,
+  27 unviable, 1 timeout, kill rate 181/260 = 69.62%. 68 of the 79
+  missed were `kani_proofs` bodies (see exclusions).
+- rout-models: 179 mutants, 104 caught, 67 missed, 7 unviable,
+  1 timeout, kill rate 104/171 = 60.82%.
+
+## Documented exclusions (each `--exclude-re` in the workflow)
+
+Equivalent (provably indistinguishable for every input):
+
+- `replace | with ^` in hex/base64 codecs and the DER length walker:
+  every site joins disjoint bit fields (`(nibble << 4) | nibble`,
+  `(n << 6) | value` with `value < 64`, `(len << 8) | byte`, masked
+  6-bit groups), so `|` and `^` agree on all inputs.
+- `replace % with + in base64url_decode`: the `len % 4 == 1` guard
+  becomes `len + 4 == 1` (never true), but a final chunk of length 1
+  still hits the `_ => return None` match arm, so every input that
+  the guard refused is refused identically.
+
+Not compiled in the test build (another gate owns them):
+
+- `kani_proofs::*` / `proofs::*`: `cfg(kani)` proof bodies. Mutating
+  them cannot fail `cargo test`; the Kani CI jobs are their gate.
+- `replace sha256_hex`: `cfg(feature = "full")`, outside the pure
+  zero-dependency scope of this job.
+
+Unobservable without UB:
+
+- `<impl Drop for SecretBytes>::drop` replaced with `()`: zeroize on
+  drop cannot be observed from safe Rust; reading freed memory to
+  test it would be UB. Owned by code inspection + the `zeroize`
+  crate's own tests.
+
+Killed by timeout (detected, but by hang, not assertion; excluded so
+CI does not burn the full timeout per run, counted here):
+
+- `replace < with <= in hkdf_expand` (crypto): `while okm.len() <= len`
+  loops forever taking 0 bytes. Timed out at 300 s in run 53019160595.
+- `src/lib.rs:457:27 replace && with || in <impl Model for Lease>`
+  (models): state-space explosion, timed out at 180 s in the same run.
+
+Any other survivor in CI is a real failure until killed or documented
+here with the same per-mutant justification.
 
 ## BLOCKED: named crates that do not exist on main
 

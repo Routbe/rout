@@ -367,3 +367,17 @@ fn base64_codecs_are_exact() {
     assert_eq!(hex_encode(&[0x00, 0x0f, 0x10, 0xff]), "000f10ff");
     assert_eq!(hex_encode(&[]), "");
 }
+
+#[test]
+fn hmac_block_boundary_key_is_not_prehashed() {
+    // A key of exactly 64 bytes is used as-is (RFC 2104: only keys
+    // LONGER than the block are hashed first).
+    assert_eq!(
+        hex_encode(&hmac_sha256(&[0x0b; 64], b"x")),
+        "5d377530059731d6804d2aa2a245f5b2620bb55d4fa118d5d8ea1919b23b4ba2"
+    );
+    assert_ne!(
+        hmac_sha256(&[0x0b; 64], b"x"),
+        hmac_sha256(&sha256(&[0x0b; 64]), b"x")
+    );
+}
