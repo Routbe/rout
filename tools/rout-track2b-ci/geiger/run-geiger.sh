@@ -26,15 +26,15 @@ total = 0; pkgs = 0
 def walk(x):
     global total, pkgs
     if isinstance(x, dict):
-        if "unsafe" in x and isinstance(x["unsafe"], dict):
+        if "unsafety" in x and isinstance(x["unsafety"], dict):
             pkgs += 1
-            total += sum(v for v in x["unsafe"].values() if isinstance(v, int))
+            total += sum(v for v in x["unsafety"].values() if isinstance(v, int))
         for v in x.values(): walk(v)
     elif isinstance(x, list):
         for v in x: walk(v)
 walk(d)
 print(f"GEIGERRESULT export={name} packages_with_counts={pkgs} unsafe_total={total} verdict={'PASS' if total == 0 else 'FAIL'}")
-sys.exit(0 if total == 0 else 1)
+sys.exit(0 if total == 0 and pkgs >= 1 else 1)
 PYEOF
 done
 echo "== negative fixture: planted unsafe must be counted"
@@ -55,8 +55,8 @@ d = json.load(open(sys.argv[1])); total = 0
 def walk(x):
     global total
     if isinstance(x, dict):
-        if isinstance(x.get("unsafe"), dict):
-            total += sum(v for v in x["unsafe"].values() if isinstance(v, int))
+        if isinstance(x.get("unsafety"), dict):
+            total += sum(v for v in x["unsafety"].values() if isinstance(v, int))
         for v in x.values(): walk(v)
     elif isinstance(x, list):
         for v in x: walk(v)
