@@ -2612,6 +2612,12 @@ const ApiPublicCronAuditCheckpointRoute =
     path: '/api/public/cron/audit-checkpoint',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronAuditOutboxRelayRoute =
+  ApiPublicCronAuditOutboxRelayRouteImport.update({
+    id: '/api_/public/cron/audit-outbox-relay',
+    path: '/api/public/cron/audit-outbox-relay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronAvailabilityRoute =
   ApiPublicCronAvailabilityRouteImport.update({
     id: '/api_/public/cron/availability',
@@ -2623,12 +2629,6 @@ const ApiPublicCronCheckDnsRoute = ApiPublicCronCheckDnsRouteImport.update({
   path: '/api/public/cron/check-dns',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicCronAuditOutboxRelayRoute =
-  ApiPublicCronAuditOutboxRelayRouteImport.update({
-    id: '/api_/public/cron/audit-outbox-relay',
-    path: '/api/public/cron/audit-outbox-relay',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicCronCleanupAssetsRoute =
   ApiPublicCronCleanupAssetsRouteImport.update({
     id: '/api_/public/cron/cleanup-assets',
